@@ -67,6 +67,12 @@ namespace pwiz.Skyline.Model.Results
         private BlockWriter _blockWriter;
         private bool _isSrm;
 
+        // For SRM delivered as spectra: the union of product m/z channels measured at each precursor
+        // m/z, collected in a pre-scan. A single SRM spectrum carries only part of a Q1's channels (a
+        // compound's transitions can arrive in separate scans), so a peptide must be matched to a
+        // shared Q1 against this aggregate rather than any one spectrum.
+        private Dictionary<SignedMz, List<SignedMz>> _srmProductsByPrecursor;
+
         private readonly ChromatogramSet _chromatogramSet;
 
         private readonly object _disposeLock = new object();
@@ -186,8 +192,17 @@ namespace pwiz.Skyline.Model.Results
 
         private void InitSpectrumReader(MsDataFileImpl dataFile)
         {
+            // SRM delivered as spectra: pre-scan the file to collect, per precursor m/z, the union of
+            // product channels actually measured. The per-spectrum view is incomplete (a Q1's
+            // transitions can arrive in separate scans), so resolving which peptide(s) a shared Q1
+            // belongs to must use this aggregate. Reads the spectra once up front -- acceptable for
+            // this uncommon SRM-as-spectra path.
+            if (dataFile.HasSrmSpectra)
+                _srmProductsByPrecursor = BuildSrmProductsByPrecursor(dataFile);
+
             // Create the spectra object responsible for delivering spectra for extraction
-            _spectra = new Spectra(_document, _filter, _allChromData, dataFile);
+            // A sample index is set only for a file holding several samples, such as a multi-injection .wiff
+            _spectra = new Spectra(_document, _filter, _allChromData, dataFile, FileInfo.FilePath.GetSampleIndex() < 0);
 
             // Determine what type of demultiplexer, if any, to use based on settings in the
             // IsolationScheme menu
@@ -197,6 +212,36 @@ namespace pwiz.Skyline.Model.Results
             {
                 _spectra.RunAsync();
             }
+        }
+
+        /// <summary>
+        /// Collect, per precursor m/z, the union of product m/z channels measured across every SRM
+        /// spectrum in the file. Used to match peptides to a shared Q1 against the complete set of
+        /// channels actually targeted, since any single spectrum may carry only some of them.
+        /// </summary>
+        private static Dictionary<SignedMz, List<SignedMz>> BuildSrmProductsByPrecursor(MsDataFileImpl dataFile)
+        {
+            var result = new Dictionary<SignedMz, List<SignedMz>>();
+            int count = dataFile.SpectrumCount;
+            for (int i = 0; i < count; i++)
+            {
+                // Read each scan once, in forward order. GetSrmSpectrum returns an empty spectrum
+                // (no precursors) for non-SRM scans, which the guard below skips, so no separate
+                // metadata pre-check is needed.
+                var spectrum = dataFile.GetSrmSpectrum(i);
+                if (spectrum?.Precursors == null || spectrum.Precursors.Count == 0 || spectrum.Mzs == null)
+                    continue;
+                var precursorMz = spectrum.Precursors[0].PrecursorMz ?? SignedMz.ZERO;
+                if (!result.TryGetValue(precursorMz, out var products))
+                    result[precursorMz] = products = new List<SignedMz>();
+                foreach (var mz in spectrum.Mzs)
+                {
+                    var productMz = new SignedMz(mz, precursorMz.IsNegative);
+                    if (!products.Contains(productMz)) // product lists per Q1 are small
+                        products.Add(productMz);
+                }
+            }
+            return result;
         }
 
         private void InitChromatogramExtraction()
@@ -268,9 +313,32 @@ namespace pwiz.Skyline.Model.Results
             var chromMapGlobal = new ChromDataCollectorSet(ChromSource.unknown, TimeSharing.single, _allChromData, _blockWriter);
             var chromMaps = new[] {chromMap, chromMapSim, chromMapMs1Pos, chromMapMs1Neg, chromMapGlobal};
 
-            var dictPrecursorMzToIndex = new Dictionary<SignedMz, int>(); // For SRM processing
+            // Key includes the matched peptide's GlobalIndex so that compounds
+            // sharing a Q1 m/z each get their own ChromDataCollector. Keying by
+            // PeptideDocNode directly would dispatch to its structural Equals,
+            // which is the wrong primitive for reference-style identity; -1
+            // serves as the no-match sentinel (GlobalIndex is always >= 1).
+            // ValueTuple avoids per-spectrum heap allocations in this hot loop.
+            // Collapsing same-Q1 peptides onto a single filterIndex routes one
+            // of them to a collector tagged with the other's ChromatogramGroupId,
+            // and the losing peptide ends up with an empty ChromInfoList after import.
+            var dictKeyToIndex = new Dictionary<(SignedMz, int), int>(); // For SRM processing
 
             var peptideFinder = _spectra.HasSrmSpectra ? new PeptideFinder(_document) : null;
+
+            // Per precursor m/z, the peptides this file actually targets: those matching at least half
+            // of their transitions against the aggregate product channels measured at that Q1 (see
+            // PeptideFinder.FindMatchingPeptides). Resolved once so a same-Q1 collision is handled
+            // consistently for every spectrum, and an incidental Q1 neighbor is not handed another
+            // compound's signal.
+            Dictionary<SignedMz, List<PeptideDocNode>> srmPeptidesByPrecursor = null;
+            if (peptideFinder != null && _srmProductsByPrecursor != null)
+            {
+                srmPeptidesByPrecursor = new Dictionary<SignedMz, List<PeptideDocNode>>();
+                foreach (var entry in _srmProductsByPrecursor)
+                    srmPeptidesByPrecursor[entry.Key] =
+                        peptideFinder.FindMatchingPeptides(entry.Key, entry.Value).ToList();
+            }
 
             while (_spectra.NextSpectrum())
             {
@@ -303,24 +371,55 @@ namespace pwiz.Skyline.Model.Results
                 {
 
                     var precursorMz = dataSpectrum.Precursors[0].PrecursorMz ?? SignedMz.ZERO;
-                    int filterIndex;
-                    if (!dictPrecursorMzToIndex.TryGetValue(precursorMz, out filterIndex))
+
+                    // Build the spectrum-level arrays once and share them across
+                    // every colliding peptide's emit (read-only after this point),
+                    // so the per-peptide loop doesn't re-convert the same data.
+                    var intensitiesIn = dataSpectrum.Intensities;
+                    var intensityFloats = new float[intensitiesIn.Length];
+                    for (int i = 0; i < intensitiesIn.Length; i++)
+                        intensityFloats[i] = (float) intensitiesIn[i];
+                    var mzsIn = dataSpectrum.Mzs;
+                    var productFilters = new SpectrumProductFilter[mzsIn.Length];
+                    for (int i = 0; i < mzsIn.Length; i++)
+                        productFilters[i] = new SpectrumProductFilter(new SignedMz(mzsIn[i], precursorMz.IsNegative), 0, 0);
+                    var time = (float) dataSpectrum.RetentionTime.Value;
+
+                    void EmitForPeptide(PeptideDocNode peptideNode)
                     {
-                        filterIndex = dictPrecursorMzToIndex.Count;
-                        dictPrecursorMzToIndex.Add(precursorMz, filterIndex);
+                        var key = (precursorMz, peptideNode?.Id.GlobalIndex ?? -1);
+                        if (!dictKeyToIndex.TryGetValue(key, out var filterIndex))
+                        {
+                            filterIndex = dictKeyToIndex.Count;
+                            dictKeyToIndex.Add(key, filterIndex);
+                        }
+
+                        var spectrum = new ExtractedSpectrum(
+                            ChromatogramGroupId.ForPeptide(peptideNode, null),
+                            peptideNode != null ? peptideNode.Color : PeptideDocNode.UNKNOWN_COLOR,
+                            precursorMz,
+                            IonMobilityFilter.EMPTY, // ion mobility unknown
+                            ChromExtractor.summed, filterIndex, productFilters, intensityFloats, null);
+                        chromMap.ProcessExtractedSpectrum(time, _collectors, -1, spectrum, null);
                     }
 
-                    // Process the one SRM spectrum
-                    var peptideNode = peptideFinder != null ? peptideFinder.FindPeptide(precursorMz) : null;
-                    ProcessSrmSpectrum(
-                        (float) dataSpectrum.RetentionTime.Value,
-                        ChromatogramGroupId.ForPeptide(peptideNode, null),
-                        peptideNode != null ? peptideNode.Color : PeptideDocNode.UNKNOWN_COLOR,
-                        precursorMz,
-                        filterIndex,
-                        dataSpectrum.Mzs,
-                        dataSpectrum.Intensities,
-                        chromMap);
+                    // Emit one chromatogram per peptide whose Q1 AND product ions match this
+                    // spectrum, so same-Q1 compounds each get their own data while an incidental
+                    // Q1 neighbor (matching only a strict subset of another's transitions) is not
+                    // handed that compound's signal. If nothing matches, emit once with null so
+                    // unmatched data still surfaces in the cache.
+                    var matched = false;
+                    if (srmPeptidesByPrecursor != null &&
+                        srmPeptidesByPrecursor.TryGetValue(precursorMz, out var matchedPeptides))
+                    {
+                        foreach (var peptideNode in matchedPeptides)
+                        {
+                            matched = true;
+                            EmitForPeptide(peptideNode);
+                        }
+                    }
+                    if (!matched)
+                        EmitForPeptide(null);
                 }
                 else if (_filter.EnabledMsMs || _filter.EnabledMs)
                 {
@@ -534,25 +633,6 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
-        private void ProcessSrmSpectrum(float time,
-                                               ChromatogramGroupId chromatogramGroupId,
-                                               Color peptideColor,
-                                               SignedMz precursorMz,
-                                               int filterIndex,
-                                               double[] mzs,
-                                               double[] intensities,
-                                               ChromDataCollectorSet chromMap)
-        {
-            float[] intensityFloats = new float[intensities.Length];
-            for (int i = 0; i < intensities.Length; i++)
-                intensityFloats[i] = (float) intensities[i];
-            var productFilters = mzs.Select(mz => new SpectrumProductFilter(new SignedMz(mz, precursorMz.IsNegative), 0, 0)).ToArray();
-            var spectrum = new ExtractedSpectrum(chromatogramGroupId, peptideColor, precursorMz,
-            IonMobilityFilter.EMPTY, // ion mobility unknown
-                ChromExtractor.summed, filterIndex, productFilters, intensityFloats, null);
-            chromMap.ProcessExtractedSpectrum(time, _collectors, -1, spectrum, null);
-        }
-
         public override IEnumerable<ChromKeyProviderIdPair> ChromIds
         {
             get
@@ -744,12 +824,20 @@ namespace pwiz.Skyline.Model.Results
             _isDisposing = true;
             lock (_disposeLock)
             {
-                _spectra.Dispose();
-                _spectrumMetadatas = null;
-                if (_chromGroups != null)
+                try
                 {
-                    _chromGroups.Dispose();
-                    _chromGroups = null;
+                    _spectra.Dispose();
+                }
+                finally
+                {
+                    _spectrumMetadatas = null;
+                    // Closes the spill files and releases their buffers from the shared budget, even when
+                    // closing the data file fails
+                    if (_chromGroups != null)
+                    {
+                        _chromGroups.Dispose();
+                        _chromGroups = null;
+                    }
                 }
             }
             _collectors = null;
@@ -760,6 +848,20 @@ namespace pwiz.Skyline.Model.Results
             return dataFile.SpectrumCount > 0;
         }
 
+        /// <summary>
+        /// Returns true if a spectrum has no m/z values and should be ignored.
+        /// A spectrum which measured no ions is a valid measurement of zero intensity, but only if
+        /// we know which m/z values it was measuring. That range comes from the scan window limits,
+        /// so a spectrum which declares them is not considered empty.
+        /// </summary>
+        public static bool IsEmptySpectrum(MsDataSpectrum spectrum)
+        {
+            if (spectrum.PeakCount != 0)
+                return false;
+            return spectrum.Metadata?.ScanWindowLowerLimit == null &&
+                   spectrum.Metadata?.ScanWindowUpperLimit == null;
+        }
+
         private class Spectra : IDisposable
         {
             private bool _runningAsync;
@@ -768,6 +870,7 @@ namespace pwiz.Skyline.Model.Results
             private readonly object _dataFileLock = new object();
             private MsDataFileImpl _dataFile;
             private LookaheadContext _lookaheadContext;
+            private RawFilePrefetcher _prefetcher;
             private readonly int _countSpectra;
             private readonly int _countCycles;
             private readonly ChromatogramLoadingStatus.TransitionData _allChromData;
@@ -790,14 +893,15 @@ namespace pwiz.Skyline.Model.Results
             private QueueWorker<SpectrumInfo> _unprocessedInfoList;
             private SpectrumInfo _currentInfo;
 
-            public Spectra(SrmDocument document, SpectrumFilter filter, ChromatogramLoadingStatus.TransitionData allChromData, MsDataFileImpl dataFile)
+            public Spectra(SrmDocument document, SpectrumFilter filter, ChromatogramLoadingStatus.TransitionData allChromData,
+                MsDataFileImpl dataFile, bool singleSample)
             {
                 _document = document;
                 _filter = filter;
                 _dataFile = dataFile;
 
                 _allChromData = allChromData;
-                
+
                 _lookaheadContext = new LookaheadContext(_filter, _dataFile);
                 _countSpectra = dataFile.SpectrumCount;
 
@@ -832,6 +936,21 @@ namespace pwiz.Skyline.Model.Results
                         _allChromData.Progressive = true;
                     }
                 }
+
+                // Last, so a failure above leaves no prefetch thread running, and the vendor reader's
+                // opening reads are over before the prefetch competes with them. Only for a source holding
+                // a single sample, since the position estimate assumes the files hold just this one.
+                if (singleSample)
+                {
+                    // The MS levels ReadSpectrum reads, and whether each is read centroided. With SRM spectra,
+                    // only those are read, whatever the full-scan filtering.
+                    bool readsMs1 = !HasSrmSpectra &&
+                                    (_filter.EnabledMs || _filter.IsFilteringFullGradientMs1 || _filter.IsElectronIonizationMse);
+                    bool readsMs2 = _filter.EnabledMsMs || HasSrmSpectra;
+                    _prefetcher = RawFilePrefetcher.Create(dataFile.FilePath, _countSpectra,
+                        readsMs1 ? dataFile.RequireVendorCentoridedMs1 : null,
+                        readsMs2 ? dataFile.RequireVendorCentoridedMs2 : null);
+                }
             }
 
             public bool HasSrmSpectra { get; private set; }
@@ -847,7 +966,7 @@ namespace pwiz.Skyline.Model.Results
 
             public bool? CurrentSpectrumIsNegative
             {
-                get { return _currentInfo != null ? _currentInfo.DataSpectrum.NegativeCharge : (bool?)null; }
+                get { return _currentInfo != null ? _currentInfo.DataSpectrum.NegativeCharge : null; }
             }
 
             public MsDataSpectrum[] CurrentSpectra
@@ -883,12 +1002,17 @@ namespace pwiz.Skyline.Model.Results
             public MsDataFileImpl Detach()
             {
                 MsDataFileImpl dataFile;
+                RawFilePrefetcher prefetcher;
 
                 lock (_dataFileLock)
                 {
                     dataFile = _dataFile;
                     _dataFile = null;
+                    prefetcher = _prefetcher;
+                    _prefetcher = null;
                 }
+                // Outside the lock, since stopping waits for the prefetch thread to finish its current read
+                prefetcher?.Dispose();
 
                 if (_runningAsync)
                 {
@@ -1026,7 +1150,7 @@ namespace pwiz.Skyline.Model.Results
             {
                 // If the spectrum contains an IMS array, then it needs to be ordered
                 // Once the sorter thread is created, all spectra must go through it
-                if (nextInfo.DataSpectrum?.IonMobilities != null)
+                if (nextInfo.DataSpectrum?.HasIonMobilities == true)
                 {
                     // If not running async just sort on the current thread
                     if (!_runningAsync)
@@ -1053,7 +1177,9 @@ namespace pwiz.Skyline.Model.Results
             private void SortSpectrum(SpectrumInfo spectrumInfo, int i)
             {
                 var spectrum = spectrumInfo.DataSpectrum;
-                ArrayUtil.Sort(spectrum.Mzs, spectrum.Intensities, spectrum.IonMobilities);
+                // The buffers, not the Mzs/Intensities/IonMobilities properties, which would trim
+                // them to length with a copy of each
+                ArrayUtil.Sort(spectrum.MzBuffer, spectrum.PeakCount, spectrum.IntensityBuffer, spectrum.IonMobilityBuffer);
                 spectrumInfo.SortEvent.Set();
             }
 
@@ -1061,6 +1187,7 @@ namespace pwiz.Skyline.Model.Results
             {
                 while ((i = _lookaheadContext.NextIndex(i)) < _countSpectra)
                 {
+                    _prefetcher?.ReadingSpectrum(i);
                     try
                     {
                         if (HasSrmSpectra)
@@ -1139,7 +1266,7 @@ namespace pwiz.Skyline.Model.Results
                             // Assertion for testing ID to spectrum index support
                             //                        int iFromId = dataFile.GetSpectrumIndex(dataSpectrum.Id);
                             //                        Assume.IsTrue(i == iFromId);
-                            if (nextSpectrum.Mzs.Length == 0)
+                            if (IsEmptySpectrum(nextSpectrum))
                                 continue;
 
                             double? rt = nextSpectrum.RetentionTime;
@@ -1149,13 +1276,13 @@ namespace pwiz.Skyline.Model.Results
                             // For Waters msE skip any lockspray data
                             if (_filter.IsWatersMse)
                             {
-                                // looking for the 3 in 3.0.1 (or the 10 in 10.0.1) or the 2 in 1.2.3 if it's combined ion mobility'
-                                if (MsDataSpectrum.WatersFunctionNumberFromId(nextSpectrum.Id, _dataFile.HasCombinedIonMobilitySpectra && nextSpectrum.IonMobilities != null) > 2)
+                                // Functions above 2 are lockspray, not data. Null when the file carries no
+                                // function number, in which case only an explicit MS:1000928 identifies lockspray.
+                                if (nextSpectrum.WatersFunctionNumber > 2 || nextSpectrum.IsCalibrationSpectrum)
                                     continue;
                             }
                             else if (_filter.IsWatersFile)
                             {
-                                // looking for the 3 in id string 3.0.1 (or the 10 in 10.0.1)
                                 if (_dataFile.IsWatersLockmassSpectrum(nextSpectrum))
                                     continue;
                             }
@@ -1201,22 +1328,21 @@ namespace pwiz.Skyline.Model.Results
                     Index = index;
                     AllSpectra = allSpectra;
                     RetentionTime = retentionTime;
-                    // Size should be dominated by the array lengths
-                    int arrayLen = 0, arrayCount = 0;
+                    // Size should be dominated by the arrays. Count the buffers as allocated rather
+                    // than PeakCount: a reader's buffer can be longer than the peaks it holds.
+                    long arrayLen = 0;
                     if (allSpectra != null)
                     {
                         DataSpectrum = allSpectra[0];
-                        arrayLen = allSpectra.Sum(s => s.Intensities.Length);
-                        arrayCount = 2;
+                        arrayLen = allSpectra.Sum(s => (long) (s.MzBuffer?.Length ?? 0) +
+                                                       (s.IntensityBuffer?.Length ?? 0) +
+                                                       (s.IonMobilityBuffer?.Length ?? 0));
                     }
 
-                    if (DataSpectrum != null && DataSpectrum.IonMobilities != null)
-                    {
+                    if (DataSpectrum != null && DataSpectrum.HasIonMobilities)
                         SortEvent = new ManualResetEvent(false);
-                        arrayCount++;
-                    }
 
-                    Size = arrayLen * arrayCount * sizeof(double);
+                    Size = (int) Math.Min(int.MaxValue, arrayLen * sizeof(double));
                 }
 
                 public ManualResetEvent SortEvent { get; private set; }
@@ -1495,7 +1621,7 @@ namespace pwiz.Skyline.Model.Results
                     while (_lookAheadIndex++ < _lenSpectra)
                     {
                         _rt = dataSpectrum.RetentionTime;
-                        if (_rt.HasValue && dataSpectrum.Mzs.Length != 0)
+                        if (_rt.HasValue && !IsEmptySpectrum(dataSpectrum))
                         {
                             spectrumList.Add(dataSpectrum);
                             if (!rtReported.HasValue)
@@ -1551,7 +1677,7 @@ namespace pwiz.Skyline.Model.Results
                     while (_lookAheadIndex++ < _lenSpectra)
                     {
                         _rt = dataSpectrum.RetentionTime;
-                        if (_rt.HasValue && dataSpectrum.Mzs.Length != 0)
+                        if (_rt.HasValue && !IsEmptySpectrum(dataSpectrum))
                         {
                             spectrumList.Add(dataSpectrum);
                             rtTotal += dataSpectrum.RetentionTime.Value;
@@ -1570,7 +1696,7 @@ namespace pwiz.Skyline.Model.Results
                 {
                     // No need to search forward, this isn't IMS or Agilent ramped-CE data
                     rtReported = dataSpectrum.RetentionTime;
-                    if (rtReported.HasValue && dataSpectrum.Mzs.Length != 0)
+                    if (rtReported.HasValue && !IsEmptySpectrum(dataSpectrum))
                     {
                         spectrumList.Add(dataSpectrum);
                     }
@@ -1625,7 +1751,6 @@ namespace pwiz.Skyline.Model.Results
 
         public bool ProvidesCollisionalCrossSectionConverter { get { return _dataFile.ProvidesCollisionalCrossSectionConverter; } }
         public eIonMobilityUnits IonMobilityUnits { get { return _dataFile.IonMobilityUnits; } }
-        public bool HasCombinedIonMobility { get { return _dataFile.HasCombinedIonMobilitySpectra; } } // When true, data source provides IMS data in 3-array format, which affects spectrum ID format
 
         public IonMobilityValue IonMobilityFromCCS(double ccs, double mz, int charge, object obj)
         {
@@ -1754,6 +1879,7 @@ namespace pwiz.Skyline.Model.Results
                     chromCollector = new ChromCollector(chromIndex, IsSingleTime, spectrum.MassErrors != null);
                     // If more than a single ion scan, add any zeros necessary
                     // to make this new chromatogram have an entry for each time.
+                    // (No-op when this collector owns its own times — see ChromCollector.FillZeroes.)
                     if (ionScanCount > 1 && lenTimes > 1)
                     {
                         chromCollector.FillZeroes(chromIndex, lenTimes - 1, _blockWriter);
@@ -1772,7 +1898,7 @@ namespace pwiz.Skyline.Model.Results
                     intensity = float.NaN;
                 chromCollector.AddPoint(chromIndex,
                     intensity,
-                    spectrum.MassErrors != null ? spectrum.MassErrors[j] : (float?)null,
+                    spectrum.MassErrors != null ? spectrum.MassErrors[j] : null,
                     _blockWriter);
             }
 
@@ -1782,6 +1908,7 @@ namespace pwiz.Skyline.Model.Results
 
             // If this was a multiple ion scan and not all ions had measurements,
             // make sure missing ions have zero intensities in the chromatogram.
+            // (No-op for collectors that own their own times — see ChromCollector.AddPoint.)
             if (ionScanCount > 1 &&
                 (ionCount != ionScanCount || ionCount != collector.ProductIntensityMap.Count))
             {

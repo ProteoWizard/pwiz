@@ -1,6 +1,7 @@
 /*
  * Original author: Brian Pratt <bspratt .at. proteinms dot net>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2018 University of Washington - Seattle, WA
  * 
@@ -19,29 +20,25 @@
 
 
 //
-// Small wrapper program for SkylineNightly
-// Accepts same argmuments as SkylineNightly, but first updates local SkylineNightly.exe from GitHub artifacts before invoking it
-// 
+// Small wrapper program for SkylineNightly, which is what the scheduled task runs. It updates the local
+// SkylineNightly.exe (and itself) from the TeamCity artifacts, then starts a SkylineNightly run. What the
+// run is comes from SkylineNightly's saved settings, so any arguments the task passes are ignored.
+//
 
 // ReSharper disable LocalizableElement
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
-using System.Net;
 using Ionic.Zip;
+using SkylineNightly;
 
 namespace SkylineNightlyShim
 {
     static class Program
     {
-        private const string TEAM_CITY_ZIP_URL =
-            "https://teamcity.labkey.org/guestAuth/repository/download/{0}/.lastFinished/SkylineNightly.zip{1}";
-
         private const string TEAM_CITY_BUILD_TYPE_64_MASTER = "bt209";
-        private const string TEAM_CITY_USER_NAME = "guest";
-        private const string TEAM_CITY_USER_PASSWORD = "guest";
         private const string SKYLINENIGHTLY_ZIP = "SkylineNightly.zip";
 
         static void Log(string what)
@@ -78,7 +75,8 @@ namespace SkylineNightlyShim
 
             try
             {
-                File.Move(fileName, tmpName);
+                if (File.Exists(fileName)) // A file new to this zip has nothing to move aside
+                    File.Move(fileName, tmpName);
             }
             catch (Exception e)
             {
@@ -112,50 +110,53 @@ namespace SkylineNightlyShim
         static void Main(string[] args)
         {
 
-            // The current recommendation from MSFT for future-proofing HTTPS https://docs.microsoft.com/en-us/dotnet/framework/network-programming/tls
-            // is don't specify TLS levels at all, let the OS decide. But we worry that this will mess up Win7 and Win8 installs, so we continue to specify explicitly
+            // Refuse to launch SkylineNightly if the test machine isn't configured with
+            // a TeamCity token — without one, the nightly run can't fetch SkylineTester
+            // either, and a clear message from the shim beats an obscure failure later.
+            string teamCityToken;
             try
             {
-                var Tls13 = (SecurityProtocolType)12288; // From decompiled SecurityProtocolType - compiler has no definition for some reason
-                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12 | Tls13;
+                teamCityToken = TeamCityNightlyAuth.GetRequiredToken();
             }
-            catch (NotSupportedException)
+            catch (IOException e)
             {
-                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12; // Probably an older Windows Server
+                Log(e.Message);
+                return;
             }
 
-            // Do our work in the SkylineNightly directory
-            var file = System.Reflection.Assembly.GetExecutingAssembly().CodeBase;
-            if (file.StartsWith(@"file:"))
-            {
-                file = file.Substring(5);
-            }
-            while (file.StartsWith(@"/"))
-            {
-                file = file.Substring(1);
-            }
-            var nightlyDirectory = Path.GetDirectoryName(file);
+            // Do our work in the SkylineNightly directory. AppContext.BaseDirectory replaces
+            // Assembly.CodeBase, which was a file: URL and needed the unescaping below; it is
+            // already a plain directory path, and unlike Assembly.Location it survives a
+            // single-file publish. It carries a trailing separator, which GetDirectoryName
+            // never produced, so trim it to keep the logged and combined paths as they were.
+            // TrimEndingDirectorySeparator rather than TrimEnd: it leaves a path root alone, so an
+            // install at a drive root stays "C:\" instead of becoming "C:", which Windows reads as
+            // drive-relative and would resolve the ZIP path and working directory against the
+            // drive's current directory rather than this one.
+            var nightlyDirectory = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
             if (!string.IsNullOrEmpty(nightlyDirectory))
                 Directory.SetCurrentDirectory(nightlyDirectory);
 
             try
             {
-                using (var client = new WebClient())
+                // Attempt to update SkylineNightly.exe
+                string zipFileLink = TeamCityNightlyAuth.GetArtifactUrl(TEAM_CITY_BUILD_TYPE_64_MASTER, SKYLINENIGHTLY_ZIP, TeamCityNightlyAuth.GetSkylineNightlyBranchQuery(), false);
+                var fileName = Path.Combine(nightlyDirectory, SKYLINENIGHTLY_ZIP);
+                Log("Update " + nightlyDirectory + " with " + zipFileLink);
+                TeamCityNightlyAuth.DownloadArtifact(zipFileLink, fileName, teamCityToken);
+                using (var zipFile = new ZipFile(fileName))
                 {
-                    // Attempt to update SkylineNightly.exe
-                    client.Credentials = new NetworkCredential(TEAM_CITY_USER_NAME, TEAM_CITY_USER_PASSWORD);
-                    string zipFileLink = string.Format(TEAM_CITY_ZIP_URL, TEAM_CITY_BUILD_TYPE_64_MASTER, "?branch=master");
-                    var fileName = Path.Combine(nightlyDirectory ?? throw new InvalidOperationException(), SKYLINENIGHTLY_ZIP);
-                    Log("Update " + nightlyDirectory + " with " + zipFileLink);
-                    client.DownloadFile(zipFileLink, fileName);
-                    using (var zipFile = new ZipFile(fileName))
+                    // Every top-level file in the zip, not a fixed list of names: a fixed list is
+                    // what broke the update when the zip's contents changed from .NET Framework
+                    // to .NET (see CreateZipInstallerWindow in SkylineTester).
+                    var names = new List<string>();
+                    foreach (var entry in zipFile.Entries)
                     {
-                        AttemptUpdate("SkylineNightly.exe", zipFile);
-                        AttemptUpdate("SkylineNightly.pdb", zipFile);
-                        AttemptUpdate("DotNetZip.dll", zipFile);
-                        AttemptUpdate("SkylineNightlyShim.exe", zipFile);
-                        AttemptUpdate("Microsoft.Win32.TaskScheduler.dll", zipFile);
+                        if (!entry.IsDirectory && !entry.FileName.Contains('/'))
+                            names.Add(entry.FileName);
                     }
+                    foreach (var name in names)
+                        AttemptUpdate(name, zipFile);
                 }
             }
             catch (Exception e)
@@ -164,7 +165,7 @@ namespace SkylineNightlyShim
                 Log("Trouble updating SkylineNightly.exe, proceeding with existing installation");
             }
 
-            // Invoke SkylineNightly with any args provided
+            // Start the run SkylineNightly's settings describe
             Process nightly = new Process
             {
                 StartInfo =
@@ -173,8 +174,8 @@ namespace SkylineNightlyShim
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                     FileName = "SkylineNightly.exe",
-                    WorkingDirectory = nightlyDirectory ?? throw new InvalidOperationException(),
-                    Arguments = string.Join(" ", args.Select(arg => string.Format("\"{0}\"", arg))),
+                    WorkingDirectory = nightlyDirectory,
+                    Arguments = "run",
                     CreateNoWindow = true
                 }
             };

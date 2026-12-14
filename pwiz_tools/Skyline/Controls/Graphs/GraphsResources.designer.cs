@@ -19,7 +19,7 @@ namespace pwiz.Skyline.Controls.Graphs {
     // class via a tool like ResGen or Visual Studio.
     // To add or remove a member, edit your .ResX file then rerun ResGen
     // with the /str option, or rebuild your VS project.
-    [global::System.CodeDom.Compiler.GeneratedCodeAttribute("System.Resources.Tools.StronglyTypedResourceBuilder", "17.0.0.0")]
+    [global::System.CodeDom.Compiler.GeneratedCodeAttribute("System.Resources.Tools.StronglyTypedResourceBuilder", "4.0.0.0")]
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
     [global::System.Runtime.CompilerServices.CompilerGeneratedAttribute()]
     public class GraphsResources {
@@ -223,11 +223,11 @@ namespace pwiz.Skyline.Controls.Graphs {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} cutoff value must be greater or equal than 0. and lesser or equal than 1..
+        ///   Looks up a localized string similar to Outliers.
         /// </summary>
-        public static string AreaChartPropertyDlg_ValidateDotpRange__0__must_be_betwen_0_and_1 {
+        public static string AreaAbundanceComparisonGraphPane_Outliers {
             get {
-                return ResourceManager.GetString("AreaChartPropertyDlg_ValidateDotpRange__0__must_be_betwen_0_and_1", resourceCulture);
+                return ResourceManager.GetString("AreaAbundanceComparisonGraphPane_Outliers", resourceCulture);
             }
         }
         
@@ -239,16 +239,16 @@ namespace pwiz.Skyline.Controls.Graphs {
                 return ResourceManager.GetString("AreaAbundanceComparisonGraphPane_XAxis_Replicate", resourceCulture);
             }
         }
-
+        
         /// <summary>
-        ///   Looks up a localized string similar to Outliers.
+        ///   Looks up a localized string similar to {0} cutoff value must be greater or equal than 0. and lesser or equal than 1..
         /// </summary>
-        public static string AreaAbundanceComparisonGraphPane_Outliers {
+        public static string AreaChartPropertyDlg_ValidateDotpRange__0__must_be_betwen_0_and_1 {
             get {
-                return ResourceManager.GetString("AreaAbundanceComparisonGraphPane_Outliers", resourceCulture);
+                return ResourceManager.GetString("AreaChartPropertyDlg_ValidateDotpRange__0__must_be_betwen_0_and_1", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Not enough data.
         /// </summary>
@@ -888,7 +888,7 @@ namespace pwiz.Skyline.Controls.Graphs {
                 return ResourceManager.GetString("Extensions_CustomToString_CV_2D_Histogram", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to CV Histogram.
         /// </summary>
@@ -897,7 +897,7 @@ namespace pwiz.Skyline.Controls.Graphs {
                 return ResourceManager.GetString("Extensions_CustomToString_CV_Histogram", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Histogram.
         /// </summary>
@@ -942,7 +942,7 @@ namespace pwiz.Skyline.Controls.Graphs {
                 return ResourceManager.GetString("Extensions_CustomToString_Relative_Abundance", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Relative Abundance Comparison.
         /// </summary>
@@ -951,7 +951,7 @@ namespace pwiz.Skyline.Controls.Graphs {
                 return ResourceManager.GetString("Extensions_CustomToString_Relative_Abundance_Comparison", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Replicate Comparison.
         /// </summary>
@@ -1420,11 +1420,29 @@ namespace pwiz.Skyline.Controls.Graphs {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Heatmap must be visible to show mobilogram.
+        /// </summary>
+        public static string GraphFullScan_MobilogramRequiresHeatmap {
+            get {
+                return ResourceManager.GetString("GraphFullScan_MobilogramRequiresHeatmap", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to {0} spectra are not available in this data file. Showing {1} instead..
         /// </summary>
         public static string GraphFullScan_SetSpectraUI__peak_type_not_available {
             get {
                 return ResourceManager.GetString("GraphFullScan_SetSpectraUI__peak_type_not_available", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Show SONAR Heatmap.
+        /// </summary>
+        public static string GraphFullScan_ToggleSonarHeatmap {
+            get {
+                return ResourceManager.GetString("GraphFullScan_ToggleSonarHeatmap", resourceCulture);
             }
         }
 
@@ -1436,13 +1454,22 @@ namespace pwiz.Skyline.Controls.Graphs {
                 return ResourceManager.GetString("GraphFullScan_ToolTip_Intensity", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to m/z.
         /// </summary>
         public static string GraphFullScan_ToolTip_mz {
             get {
                 return ResourceManager.GetString("GraphFullScan_ToolTip_mz", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Summed Intensity.
+        /// </summary>
+        public static string GraphFullScan_ToolTip_Summed_Intensity {
+            get {
+                return ResourceManager.GetString("GraphFullScan_ToolTip_Summed_Intensity", resourceCulture);
             }
         }
 
@@ -1454,7 +1481,7 @@ namespace pwiz.Skyline.Controls.Graphs {
                 return ResourceManager.GetString("GraphFullScan_ToolTip_Transition", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to {0:0.0000}.
         /// </summary>
@@ -1527,6 +1554,7 @@ namespace pwiz.Skyline.Controls.Graphs {
             }
         }
         
+        /// <summary>
         ///   Looks up a localized string similar to Peptides.
         /// </summary>
         public static string MassErrorBinFinder_DisplayName_Peptides {
@@ -1534,7 +1562,7 @@ namespace pwiz.Skyline.Controls.Graphs {
                 return ResourceManager.GetString("MassErrorBinFinder_DisplayName_Peptides", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to {0} ppm.
         /// </summary>
@@ -1543,7 +1571,7 @@ namespace pwiz.Skyline.Controls.Graphs {
                 return ResourceManager.GetString("MassErrorBinFinder_GetDisplayText_Mass_Error", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to m/z.
         /// </summary>
@@ -1570,7 +1598,7 @@ namespace pwiz.Skyline.Controls.Graphs {
                 return ResourceManager.GetString("MassErrorHistogram2DGraphPane_ToolTip_Count_Format", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Peptides.
         /// </summary>
@@ -1579,7 +1607,7 @@ namespace pwiz.Skyline.Controls.Graphs {
                 return ResourceManager.GetString("MassErrorHistogram2DGraphPane_ToolTip_Peptides", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to  +{0} more.
         /// </summary>
@@ -1588,7 +1616,7 @@ namespace pwiz.Skyline.Controls.Graphs {
                 return ResourceManager.GetString("MassErrorHistogram2DGraphPane_ToolTip_Plus_N_More", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Transitions.
         /// </summary>
@@ -1597,7 +1625,7 @@ namespace pwiz.Skyline.Controls.Graphs {
                 return ResourceManager.GetString("MassErrorHistogram2DGraphPane_ToolTip_Transitions", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Mass Errors Unavailable.
         /// </summary>
@@ -1804,7 +1832,7 @@ namespace pwiz.Skyline.Controls.Graphs {
                 return ResourceManager.GetString("RelativeAbundanceGraph_ToolTip_Replicate_All", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Replicate.
         /// </summary>
@@ -1996,6 +2024,60 @@ namespace pwiz.Skyline.Controls.Graphs {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0}-terminal z={1}.
+        /// </summary>
+        public static string RulerGroupKey_ToString__0__terminal_z__1_ {
+            get {
+                return ResourceManager.GetString("RulerGroupKey_ToString__0__terminal_z__1_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Disable Rulers.
+        /// </summary>
+        public static string SequenceRulerMenu_DisableRulers {
+            get {
+                return ResourceManager.GetString("SequenceRulerMenu_DisableRulers", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Enable Rulers.
+        /// </summary>
+        public static string SequenceRulerMenu_EnableRulers {
+            get {
+                return ResourceManager.GetString("SequenceRulerMenu_EnableRulers", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Pin Ruler.
+        /// </summary>
+        public static string SequenceRulerMenu_PinRuler {
+            get {
+                return ResourceManager.GetString("SequenceRulerMenu_PinRuler", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Unpin Ruler.
+        /// </summary>
+        public static string SequenceRulerMenu_UnpinRuler {
+            get {
+                return ResourceManager.GetString("SequenceRulerMenu_UnpinRuler", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Unpin All Rulers.
+        /// </summary>
+        public static string SequenceRulerMenu_UnpinAllRulers {
+            get {
+                return ResourceManager.GetString("SequenceRulerMenu_UnpinAllRulers", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Detection.
         /// </summary>
         public static string SkylineWindow_CreateGraphDetections_Counts {
@@ -2031,6 +2113,42 @@ namespace pwiz.Skyline.Controls.Graphs {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to {0} spectrum for {1}.
+        /// </summary>
+        public static string SpectrumGraphItem_GetTitle__0__spectrum_for__1_ {
+            get {
+                return ResourceManager.GetString("SpectrumGraphItem_GetTitle__0__spectrum_for__1_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} spectrum for {1}, charge {2}.
+        /// </summary>
+        public static string SpectrumGraphItem_GetTitle__0__spectrum_for__1___charge__2_ {
+            get {
+                return ResourceManager.GetString("SpectrumGraphItem_GetTitle__0__spectrum_for__1___charge__2_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} spectrum for charge {1}.
+        /// </summary>
+        public static string SpectrumGraphItem_GetTitle__0__spectrum_for_charge__1_ {
+            get {
+                return ResourceManager.GetString("SpectrumGraphItem_GetTitle__0__spectrum_for_charge__1_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to spectrum for charge {0}.
+        /// </summary>
+        public static string SpectrumGraphItem_GetTitle_spectrum_for_charge__0_ {
+            get {
+                return ResourceManager.GetString("SpectrumGraphItem_GetTitle_spectrum_for_charge__0_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to {0}{1}, Charge {2}.
         /// </summary>

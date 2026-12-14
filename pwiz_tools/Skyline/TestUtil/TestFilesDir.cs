@@ -25,6 +25,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Util.Extensions;
+using TestRunnerLib;
 
 namespace pwiz.SkylineTestUtil
 {
@@ -39,6 +40,42 @@ namespace pwiz.SkylineTestUtil
     /// </summary>
     public sealed class TestFilesDir
     {
+        /// <summary>
+        /// Environment variable which keeps downloaded test data in the downloads folder at every
+        /// <see cref="DesiredCleanupLevel"/>:
+        /// <list type="bullet">
+        /// <item>unset or "0": no override, the cleanup level decides</item>
+        /// <item>"1": keep the downloaded zips, but delete their persistent extractions</item>
+        /// <item>"2": keep both the downloaded zips and their persistent extractions</item>
+        /// </list>
+        /// TestRunner sets the level to "all" on every TeamCity agent, which is right for a
+        /// single-run cloud VM but makes a long-lived agent re-download all of its perf and
+        /// tutorial data (about 30 minutes per run) every time. Set it on such an agent.
+        /// </summary>
+        public const string SKYLINE_KEEP_DOWNLOADS = @"SKYLINE_KEEP_DOWNLOADS";
+
+        private static int KeepDownloadsLevel
+        {
+            get
+            {
+                return int.TryParse(Environment.GetEnvironmentVariable(SKYLINE_KEEP_DOWNLOADS), out var level)
+                    ? level
+                    : 0;
+            }
+        }
+
+        /// <summary>True if downloaded test data zips should be kept (SKYLINE_KEEP_DOWNLOADS is 1 or 2)</summary>
+        public static bool IsKeepDownloads()
+        {
+            return KeepDownloadsLevel >= 1;
+        }
+
+        /// <summary>True if persistent extractions of downloaded zips should also be kept (SKYLINE_KEEP_DOWNLOADS is 2)</summary>
+        public static bool IsKeepPersistentFiles()
+        {
+            return KeepDownloadsLevel >= 2;
+        }
+
         private TestContext TestContext { get; set; }
 
         /// <summary>
@@ -231,7 +268,7 @@ namespace pwiz.SkylineTestUtil
 
         public enum VendorDir
         {
-            ABI,
+            Sciex,
             Agilent,
             Bruker,
             Mobilion,
@@ -312,11 +349,21 @@ namespace pwiz.SkylineTestUtil
             CheckForFileLocks(RootPath, desiredCleanupLevel == DesiredCleanupLevel.all);
             // Also check for file locks on the persistent files directory
             // since it is essentially an extension of the test directory.
-            if (!TestContext.Properties.Contains("ParallelTest")) // It is a shared directory in parallel tests, though, so leave it alone in parallel mode
+            if (!TestContext.Properties.Contains(RunTests.PARALLEL_TEST_PROPERTY)) // It is a shared directory in parallel tests, though, so leave it alone in parallel mode
             {
-                if (!PathEx.IsDownloadsPathShared())
+                // A shared downloads folder holds other users' cached data too, so normally
+                // leave their extractions alone. Cleanup level "all" is the exception:
+                // TestRunner sets it only on a single-run CI VM, or when a developer asks for
+                // it with teamcity-cleanup=on - cases where there is no other user and
+                // reclaiming the space is the entire point. Without this the CI agents delete
+                // every downloaded zip but keep every extraction, which is the worst of both:
+                // the perf run re-downloads data it already fetched AND fills the disk anyway.
+                // SKYLINE_KEEP_DOWNLOADS=2 keeps the extraction along with its zip, so the next run
+                // reuses both, but it is still checked for locks.
+                if (!PathEx.IsDownloadsPathShared() || desiredCleanupLevel == DesiredCleanupLevel.all)
                 {
-                    CheckForFileLocks(PersistentFilesDir, desiredCleanupLevel != DesiredCleanupLevel.none);
+                    var deletePersistentFiles = desiredCleanupLevel != DesiredCleanupLevel.none && !IsKeepPersistentFiles();
+                    CheckForFileLocks(PersistentFilesDir, deletePersistentFiles);
                 }
             }
         }

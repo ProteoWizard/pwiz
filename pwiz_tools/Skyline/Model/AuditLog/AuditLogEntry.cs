@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -128,7 +129,7 @@ namespace pwiz.Skyline.Model.AuditLog
         private static byte[] CalculateRootHash(IEnumerable<Hash> hashes)
         {
             // Calculate root hash
-            using (var sha1 = new SHA1CryptoServiceProvider())
+            using (var sha1 = SHA1.Create())
             {
                 var blockHash = new BlockHash(sha1);
                 hashes.ForEach(h => blockHash.ProcessBytes(Encoding.UTF8.GetBytes(h.HashString)));
@@ -298,7 +299,10 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             try
             {
-                using (var reader = new XmlTextReader(fileName))
+                // Open the stream here, because given a path XmlTextReader parses it as a URI,
+                // which fails for paths like \\wsl$\... that Windows opens fine
+                using (var stream = File.OpenRead(fileName))
+                using (var reader = new XmlTextReader(stream))
                 {
                     return ReadFromXmlTextReader(reader, out result);
                 }
@@ -358,7 +362,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 result.RootHash = Hash.FromBase64(rootHashString);
             }
             result.VerifyHashValues();
-            if (loggedSkylineDocumentHash != null)
+            if (!string.IsNullOrEmpty(loggedSkylineDocumentHash))
             {
                 result.DocumentHash = Hash.FromBase64(loggedSkylineDocumentHash);
             }
@@ -1143,7 +1147,7 @@ namespace pwiz.Skyline.Model.AuditLog
             var diffTree = DiffTree.FromEnumerator(
                 Reflector<Targets>.EnumerateDiffNodes(objInfo, property, docType, false,
                     ignoreTransitions
-                        ? (Func<DiffNode, bool>) (node => !IsTransitionDiff(node.Property.PropertyType))
+                        ? (node => !IsTransitionDiff(node.Property.PropertyType))
                         : null));
 
             if (diffTree.Root != null)
@@ -1532,7 +1536,7 @@ namespace pwiz.Skyline.Model.AuditLog
             if (User == null || UndoRedo == null || Summary == null || _allInfoNoUndoRedo == null)
                 return null;
 
-            using (var sha1 = new SHA1CryptoServiceProvider())
+            using (var sha1 = SHA1.Create())
             {
                 var enc = Encoding.UTF8;
                 var encodedBytes = new List<byte[]>(7+_allInfoNoUndoRedo.Count());
@@ -1567,7 +1571,7 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             var bytes = BitConverter.GetBytes(TimeStampUTC.ToFileTime() / TimeSpan.TicksPerSecond); // We only serialize to hour:min:sec precision, lose the ticks so we can roundtrip
             if (!BitConverter.IsLittleEndian)
-                return bytes.Reverse().ToArray(); // For crossplatform stability
+                return Enumerable.Reverse(bytes).ToArray(); // For crossplatform stability
             return bytes;
         }
     }

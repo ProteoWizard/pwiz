@@ -8,18 +8,17 @@ set PWIZ_ROOT=%PWIZ_ROOT:~0,-1%
 pushd %PWIZ_ROOT%
 
 echo   Cleaning .NET applications...
+REM # Skyline is not swept here: Skyline\CleanSkyline.bat (called below) sweeps its own
+REM # tree, so that running it on its own cleans Skyline completely.
 call :CleanBinaries Shared
-call :CleanBinaries Skyline
-call :CleanBinaries SeeMS
-call :CleanBinaries MSConvertGUI
-call :CleanBinaries Bumbershoot
+call :CleanBinaries Osprey
+REM # Osprey's tests and regression.ps1 write their run output here (gitignored); a few
+REM # regression sweeps reach 100+ GB.
+IF EXIST Osprey\TestResults rmdir /s/q Osprey\TestResults
 
 IF EXIST Shared\CommonTest rmdir /s/q Shared\CommonTest
 
-IF EXIST SeeMS\CleanSeeMS.bat call SeeMS\CleanSeeMS.bat
 IF EXIST Skyline\CleanSkyline.bat call Skyline\CleanSkyline.bat
-IF EXIST BiblioSpec\CleanBiblioSpec.bat call BiblioSpec\CleanBiblioSpec.bat
-IF EXIST Bumbershoot\CleanBumbershoot.bat call Bumbershoot\CleanBumbershoot.bat
 
 popd
 rem Exit the script

@@ -25,6 +25,7 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Newtonsoft.Json.Linq;
+using pwiz.Common.Controls;
 using pwiz.Common.SystemUtil;
 using pwiz.PanoramaClient;
 using pwiz.PanoramaClient.Properties;
@@ -65,6 +66,7 @@ namespace pwiz.PanoramaClient
         protected PanoramaFolderBrowser(List<PanoramaServer> servers, string state, string selectedPath = null)
         {
             InitializeComponent();
+            ImageListScaler.ScaleToDpi(this, imageList1);   // 16x16 icons are a 96-DPI design (issue #4599)
             ServerList = servers;
             TreeState = state;
             InitialPath = selectedPath?.TrimEnd('/');
@@ -498,7 +500,7 @@ public class LKContainerBrowser : PanoramaFolderBrowser
             {
                 // Network errors are expected when servers are unreachable
                 // NetworkRequestException extends IOException
-                listErrorServers.Add(new Tuple<PanoramaServer, string>(server, ex.Message ?? string.Empty));
+                listErrorServers.Add(new Tuple<PanoramaServer, string>(server, ex.Message));
             }
             // Let all other exceptions propagate (ArgumentException, NullReferenceException, etc. are programming defects)
         }
@@ -907,7 +909,7 @@ public class WebDavBrowser : PanoramaFolderBrowser
             catch (Exception ex)
             {
                 var error = ex.Message;
-                listErrors.Add(new Tuple<string, string, string>(error ?? string.Empty, folderInfo.FolderPath, query?.ToString() ?? string.Empty));
+                listErrors.Add(new Tuple<string, string, string>(error, folderInfo.FolderPath, query?.ToString() ?? string.Empty));
             }
         }
         

@@ -86,7 +86,17 @@ namespace pwiz.Skyline.Properties {
                 return ResourceManager.GetString("AbstractSpectrumGraphItem_GetLabel_rank__0__", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap AddFolder {
+            get {
+                object obj = ResourceManager.GetObject("AddFolder", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized resource of type System.Drawing.Bitmap.
         /// </summary>
@@ -1376,6 +1386,16 @@ namespace pwiz.Skyline.Properties {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap CometLogo {
+            get {
+                object obj = ResourceManager.GetObject("CometLogo", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Error: A value is required for the following argument to upload the document to Panorama:
         ///{0}.
@@ -3165,6 +3185,16 @@ namespace pwiz.Skyline.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap CruxLogo {
+            get {
+                object obj = ResourceManager.GetObject("CruxLogo", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Ion.
         /// </summary>
         public static string CustomIon_DisplayName_Ion {
@@ -3409,6 +3439,16 @@ namespace pwiz.Skyline.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap DiannLogo {
+            get {
+                object obj = ResourceManager.GetObject("DiannLogo", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Digesting {0} proteome with {1}.
         /// </summary>
         public static string DigestHelper_Digest_Digesting__0__proteome_with__1__ {
@@ -3536,6 +3576,16 @@ namespace pwiz.Skyline.Properties {
         public static string DsvFileReader_ReadLine_Line__0__has__1__fields_when__2__expected_ {
             get {
                 return ResourceManager.GetString("DsvFileReader_ReadLine_Line__0__has__1__fields_when__2__expected_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap Edit_Item {
+            get {
+                object obj = ResourceManager.GetObject("Edit_Item", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
             }
         }
         
@@ -5427,6 +5477,16 @@ namespace pwiz.Skyline.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap IonMobilityHeatmap {
+            get {
+                object obj = ResourceManager.GetObject("IonMobilityHeatmap", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to will be deleted because the libraries they depend on have changed. Do you want to continue?.
         /// </summary>
         public static string IonMobilityLibraryList_AcceptList_will_be_deleted_because_the_libraries_they_depend_on_have_changed__Do_you_want_to_continue_ {
@@ -5908,6 +5968,16 @@ namespace pwiz.Skyline.Properties {
         /// <summary>
         ///   Looks up a localized resource of type System.Drawing.Bitmap.
         /// </summary>
+        public static System.Drawing.Bitmap MacroMenuArrow {
+            get {
+                object obj = ResourceManager.GetObject("MacroMenuArrow", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
         public static System.Drawing.Bitmap magnifier_zoom_in {
             get {
                 object obj = ResourceManager.GetObject("magnifier_zoom_in", resourceCulture);
@@ -6145,6 +6215,16 @@ namespace pwiz.Skyline.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap Mobilogram {
+            get {
+                object obj = ResourceManager.GetObject("Mobilogram", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to   Would you like to create a new empty document?.
         /// </summary>
         public static string ModeUIAwareFormHelper_EnableNeededButtonsForModeUI___Would_you_like_to_create_a_new_empty_document_ {
@@ -6292,6 +6372,16 @@ namespace pwiz.Skyline.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap MSFraggerLogo {
+            get {
+                object obj = ResourceManager.GetObject("MSFraggerLogo", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Downloading {0}.
         /// </summary>
         public static string MultiFileAsynchronousDownloadClient_DownloadFileAsync_Downloading__0 {
@@ -6306,6 +6396,56 @@ namespace pwiz.Skyline.Properties {
         public static string MzMatchException_suggestion {
             get {
                 return ResourceManager.GetString("MzMatchException_suggestion", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap NavigatorAddNew {
+            get {
+                object obj = ResourceManager.GetObject("NavigatorAddNew", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap NavigatorFirst {
+            get {
+                object obj = ResourceManager.GetObject("NavigatorFirst", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap NavigatorLast {
+            get {
+                object obj = ResourceManager.GetObject("NavigatorLast", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap NavigatorNext {
+            get {
+                object obj = ResourceManager.GetObject("NavigatorNext", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap NavigatorPrevious {
+            get {
+                object obj = ResourceManager.GetObject("NavigatorPrevious", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
             }
         }
         
@@ -7273,6 +7413,27 @@ namespace pwiz.Skyline.Properties {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to The replicate &quot;{0}&quot; on line {1} contains multiple files, so the replicate name alone is ambiguous. Add a SampleName column to select a single file within the replicate, or use a FileName column instead..
+        /// </summary>
+        public static string PeakBoundaryImporter_FindReplicateFileMatch_The_replicate___0___on_line__1__contains_multiple_files__so_the_replicate_name_alone_is_ambiguous__Specify_a_FileName__and_optionally_a_SampleName__to_identify_a_single_file_ {
+            get {
+                return ResourceManager.GetString("PeakBoundaryImporter_FindReplicateFileMatch_The_replicate___0___on_line__1__conta" +
+                        "ins_multiple_files__so_the_replicate_name_alone_is_ambiguous__Specify_a_FileName" +
+                        "__and_optionally_a_SampleName__to_identify_a_single_file_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The sample &quot;{0}&quot; on line {1} does not match a single file in the replicate &quot;{2}&quot;..
+        /// </summary>
+        public static string PeakBoundaryImporter_FindReplicateFileMatch_The_sample___0___on_line__1__does_not_match_a_single_file_in_the_replicate___2__ {
+            get {
+                return ResourceManager.GetString("PeakBoundaryImporter_FindReplicateFileMatch_The_sample___0___on_line__1__does_not" +
+                        "_match_a_single_file_in_the_replicate___2__", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Failed to find the necessary headers {0} in the first line.
         /// </summary>
@@ -8435,7 +8596,7 @@ namespace pwiz.Skyline.Properties {
                         "ne_based_on_consistency_", resourceCulture);
             }
         }
-        
+
         /// <summary>
         ///   Looks up a localized string similar to intercept.
         /// </summary>
@@ -11448,15 +11609,6 @@ namespace pwiz.Skyline.Properties {
         public static string UpgradeManager_updateCheck_Complete_Failed_attempting_to_check_for_an_upgrade_ {
             get {
                 return ResourceManager.GetString("UpgradeManager_updateCheck_Complete_Failed_attempting_to_check_for_an_upgrade_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Failed attempting to upgrade..
-        /// </summary>
-        public static string UpgradeManager_updateCheck_Complete_Failed_attempting_to_upgrade_ {
-            get {
-                return ResourceManager.GetString("UpgradeManager_updateCheck_Complete_Failed_attempting_to_upgrade_", resourceCulture);
             }
         }
         

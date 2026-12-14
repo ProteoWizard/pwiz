@@ -22,7 +22,6 @@ using pwiz.Common.Collections;
 using pwiz.Common.Spectra;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model.DocSettings;
-using pwiz.Skyline.Model.Results.Spectra;
 using pwiz.Skyline.Util;
 using System;
 using System.Collections;
@@ -76,6 +75,11 @@ namespace pwiz.Skyline.Model.Results
                 Ms1ProductFilters = new[] {new SpectrumProductFilter(SignedMz.ZERO, 0, 0)};
                 SimProductFilters = Ms1ProductFilters;  // We want TIC and BPC for all scans, even if they have narrow machine settings and look like SIM
             }
+
+            if (false == precursorTextId.ChromatogramGroupId?.SpectrumClassFilter.IsEmpty)
+            {
+                SpectrumMetadataPredicate = precursorTextId.ChromatogramGroupId.SpectrumClassFilter.MakePredicate();
+            }
         }
 
         public int Id { get; private set; }
@@ -83,16 +87,17 @@ namespace pwiz.Skyline.Model.Results
         public bool HighAccQ1 { get; private set; }
         public bool HighAccQ3 { get; private set; }
         public ChromatogramGroupId ChromatogramGroupId { get; }
-        public SpectrumClassFilter SpectrumClassFilter => ChromatogramGroupId?.SpectrumClassFilter ?? default;
+        public Predicate<SpectrumMetadata> SpectrumMetadataPredicate { get; }
+
         public Color PeptideColor { get; private set; }
         public SignedMz Q1 { get; private set; }
         public double? MinTime
         {
-            get { return _hasMinTime ? _minTime : (double?) null; }
+            get { return _hasMinTime ? _minTime : null; }
         }
         public double? MaxTime
         {
-            get { return _hasMaxTime ? _maxTime : (double?) null; }
+            get { return _hasMaxTime ? _maxTime : null; }
         }
         public double? MinIonMobilityValue { get; set; }
         public double? MaxIonMobilityValue { get; set; }
@@ -104,7 +109,6 @@ namespace pwiz.Skyline.Model.Results
         public int? OptStep { get; }
         private double? CollisionEnergy { get; }
         private IonMobilityFilter IonMobilityInfo { get; set; }
-        private bool HasCombinedIonMobility { get; set; } // When true, data was read in 3-array format, which affects spectrum ID format
         internal SpectrumProductFilter[] Ms1ProductFilters { get; set; }
         private SpectrumProductFilter[] SimProductFilters { get; set; }
         public SpectrumProductFilter[] Ms2ProductFilters { get; set; }
@@ -262,8 +266,10 @@ namespace pwiz.Skyline.Model.Results
 
                 spectrumCount++;
 
-                var mzArray = spectrum.Mzs;
-                if (mzArray == null || mzArray.Length == 0)
+                // Buffers, of which the first peakCount elements are peaks
+                var mzArray = spectrum.MzBuffer;
+                int peakCount = spectrum.PeakCount;
+                if (peakCount == 0)
                     continue;
 
                 // It's not unusual for mzarray and centerArray to have no overlap, esp. with ion mobility data
@@ -274,8 +280,8 @@ namespace pwiz.Skyline.Model.Results
                         continue;
                 }
 
-                var intensityArray = spectrum.Intensities;
-                var imsArray = spectrum.IonMobilities;
+                var intensityArray = spectrum.IntensityBuffer;
+                var imsArray = spectrum.IonMobilityBuffer;
 
                 // Search for matching peaks for each Q3 filter
                 // N.B. this code searches both MS1 data and MS2, for MS1 Q1 is nominal precursor mz and "Q3" is isotope mz, so it's really Q1
@@ -290,8 +296,8 @@ namespace pwiz.Skyline.Model.Results
                     // In this context HighEnergyIonMobilityValue* may represent the effect of higher CE,
                     // or it may reflect the use of the information found in DIA PASEF window group tables
                     // Ensure uncombined IM spectra are within range
-                    if (spectrum.IonMobilities == null &&
-                        !ContainsIonMobilityValue(spectrum.IonMobility, 
+                    if (!spectrum.HasIonMobilities &&
+                        !ContainsIonMobilityValue(spectrum.IonMobility,
                             useIonMobilityHighEnergyOffset ? productFilter.HighEnergyIonMobilityValueOffsetLow : 0,
                             useIonMobilityHighEnergyOffset ? productFilter.HighEnergyIonMobilityValueOffsetHigh : 0))
                     {
@@ -332,14 +338,18 @@ namespace pwiz.Skyline.Model.Results
                         double startFilter = targetMz - filterWindow / 2;
                         endFilter = startFilter + filterWindow;
 
-                        if (iPeak < mzArray.Length)
+                        if (iPeak < peakCount)
                         {
-                            iPeak = Array.BinarySearch(mzArray, iPeak, mzArray.Length - iPeak, startFilter);
+                            iPeak = Array.BinarySearch(mzArray, iPeak, peakCount - iPeak, startFilter);
                             if (iPeak < 0)
                                 iPeak = ~iPeak;
                         }
-                        if (iPeak >= mzArray.Length)
+                        if (iPeak >= peakCount)
+                        {
+                            // The extracted intensities for the remaining targets will be zero so we can stop extracting
+                            // Consider: we probably still need to keep checking "hasScanWindowCoverage"
                             break; // No further overlap
+                        }
                     }
                     
                     // TODO:(bspratt) for full frame diaPASEF MS2, try not sorting - make IM the initial binary search range (and deal with mz that rolls over)
@@ -352,7 +362,7 @@ namespace pwiz.Skyline.Model.Results
                     };
 
                     var isMs2DiaPasefWithoutPrecursorIM = spectrum.WindowGroup > 0 && !MinIonMobilityValue.HasValue;
-                    for (int iNext = iPeak; iNext < mzArray.Length && mzArray[iNext] < endFilter; iNext++)
+                    for (int iNext = iPeak; iNext < peakCount && mzArray[iNext] < endFilter; iNext++)
                     {
                         // Avoid adding points that are not within the allowed ion mobility range
                         // In the case of full-frame MS2 DiaPASEF this also enforces mz range
@@ -590,12 +600,7 @@ namespace pwiz.Skyline.Model.Results
 
         public bool MatchesSpectrum(SpectrumMetadata spectrumMetadata)
         {
-            if (SpectrumClassFilter.IsEmpty)
-            {
-                return true;
-            }
-
-            return SpectrumClassFilter.MakePredicate()(spectrumMetadata);
+            return false != SpectrumMetadataPredicate?.Invoke(spectrumMetadata);
         }
 
         public override string ToString() // For debug convenience
@@ -641,7 +646,7 @@ namespace pwiz.Skyline.Model.Results
                 else
                 {
                     var spectrum = spectra[0];
-                    if (spectrum.IonMobilities != null)
+                    if (spectrum.HasIonMobilities)
                     {
                         double startSpectrumIonMobility = spectrum.MinIonMobility.Value;
                         double endSpectrumIonMobility = spectrum.MaxIonMobility.Value;

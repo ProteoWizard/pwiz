@@ -111,6 +111,24 @@ namespace pwiz.Skyline.Model.Databinding
             return rowSourceName != null && _factoriesByName.ContainsKey(rowSourceName);
         }
 
+        /// <summary>
+        /// Resolves a row source name to its registered <see cref="IRowSource"/> and
+        /// element type. Used by paths that materialize rows in memory rather than
+        /// streaming to a file.
+        /// </summary>
+        public bool TryGetRowSource(string rowSourceName, out IRowSource rowSource, out Type itemType)
+        {
+            if (rowSourceName != null && _factoriesByName.TryGetValue(rowSourceName, out var factory))
+            {
+                rowSource = factory;
+                itemType = factory.ItemType;
+                return true;
+            }
+            rowSource = null;
+            itemType = null;
+            return false;
+        }
+
         private class Factory : IRowSource
         {
             public Factory(string rowSourceName, Type itemType, Func<IEnumerable> listItemsFunc)
@@ -190,13 +208,24 @@ namespace pwiz.Skyline.Model.Databinding
             ExportReport(CancellationToken, stream, viewInfo, layout, factory, rowItemExporter, progressMonitor, ref status);
         }
 
+        /// <summary>
+        /// True if a report shown with the layout can stream its rows instead of going through
+        /// BindingListSource, which is the only thing that applies sorts, filters, pivots and clustering.
+        /// The report itself can still need BindingListSource, when
+        /// <c>ViewInfo.GetStreamingRowItemEnumerator</c> returns null.
+        /// </summary>
+        public static bool CanStreamRows(ViewLayout layout)
+        {
+            return layout == null || (layout.RowTransforms.Count == 0 && layout.ClusterSpec == null);
+        }
+
         public static void ExportReport(CancellationToken cancellationToken, Stream stream,
             ViewInfo viewInfo, ViewLayout layout, IRowSource rowSource,
             IReportExporter rowItemExporter, IProgressMonitor progressMonitor,
             ref IProgressStatus status)
         {
             RowItemEnumerator rowItemEnumerator = null;
-            if (layout == null || layout.RowTransforms.Count == 0)
+            if (CanStreamRows(layout))
             {
                 rowItemEnumerator = viewInfo.GetStreamingRowItemEnumerator(cancellationToken, rowSource);
             }

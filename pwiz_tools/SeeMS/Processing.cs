@@ -21,15 +21,23 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using System.Windows.Forms;
 using System.Drawing;
-using pwiz.CLI.cv;
-using pwiz.CLI.data;
-using pwiz.CLI.msdata;
-using pwiz.CLI.analysis;
+using Pwiz.Data.Common.Cv;
+using Pwiz.Data.Common.Params;
+using Pwiz.Data.MsData;
+using Pwiz.Data.MsData.Spectra;
+using Pwiz.Data.MsData.Readers;
+using Pwiz.Data.MsData.Mzml;
+using Pwiz.Analysis;
+using Pwiz.Analysis.PeakFilters;
+using Pwiz.Analysis.PeakPicking;
+using Pwiz.Data.MsData.Processing;
+using Pwiz.Util.Misc;
 
-namespace seems
+namespace Pwiz.SeeMS
 {
     public interface IProcessing
     {
@@ -39,7 +47,7 @@ namespace seems
         string ToString();
 
         /// <summary>
-        /// Takes a inner SpectrumList/ChromatogramList and wraps it with a
+        /// Takes a inner ISpectrumList/IChromatogramList and wraps it with a
         /// SpectrumListWrapper to cause some processing to happen to any
         /// spectra/chromatograms that are retrieved through the returned list
         /// </summary>
@@ -110,21 +118,18 @@ namespace seems
     public class SmoothingProcessor : ProcessingBase
     {
         Panel panel = processingPanels.smootherPanel;
-        private Smoother algorithm;
+        private ISmoother algorithm;
         private int polynomialOrder, windowSize;
-        private double lambda;
 
         public SmoothingProcessor()
         {
             polynomialOrder = 2;
             windowSize = 15;
-            lambda = 2.0;
             algorithm = new SavitzkyGolaySmoother( polynomialOrder, windowSize );
 
             processingPanels.smootherAlgorithmComboBox.SelectedIndexChanged += new EventHandler( optionsChanged );
             processingPanels.smootherSavitzkyGolayPolynomialOrderTrackBar.ValueChanged += new EventHandler( optionsChanged );
             processingPanels.smootherSavitzkyGolayWindowSizeTrackBar.ValueChanged += new EventHandler( optionsChanged );
-            processingPanels.smootherWhittakerLambdaTextBox.TextChanged += new EventHandler( optionsChanged );
         }
 
         void optionsChanged( object sender, EventArgs e )
@@ -156,10 +161,6 @@ namespace seems
                     }
                     algorithm = new SavitzkyGolaySmoother( polynomialOrder, windowSize );
                     break;
-                case 1:
-                    lambda = Convert.ToDouble( processingPanels.smootherWhittakerLambdaTextBox.Text );
-                    algorithm = new WhittakerSmoother( lambda );
-                    break;
             }
             OnOptionsChanged( sender, e );
         }
@@ -168,8 +169,6 @@ namespace seems
         {
             if( algorithm is SavitzkyGolaySmoother )
                 return "Smoother (Savitzky-Golay)";
-            else if( algorithm is WhittakerSmoother )
-                return "Smoother (Whittaker)";
             else
                 throw new Exception( "Invalid smoothing algorithm!" );
         }
@@ -178,9 +177,7 @@ namespace seems
         {
             ProcessingMethod pm = new ProcessingMethod();
             if( algorithm is SavitzkyGolaySmoother )
-                pm.userParams.Add( new UserParam( "algorithm", "Savitzky-Golay", "SeeMS" ) );
-            else if( algorithm is WhittakerSmoother )
-                pm.userParams.Add( new UserParam( "algorithm", "Whittaker", "SeeMS" ) );
+                pm.UserParams.Add( new UserParam( "algorithm", "Savitzky-Golay", "SeeMS" ) );
             return pm;
         }
 
@@ -188,9 +185,9 @@ namespace seems
 
         public override ProcessableListType ProcessList<ProcessableListType>( ProcessableListType innerList )
         {
-            if( innerList is SpectrumList )
-                return new SpectrumList_Smoother( innerList as SpectrumList, algorithm, new int[] { 1, 2, 3, 4, 5, 6 } ) as ProcessableListType;
-            else //if( innerList is ChromatogramList )
+            if( innerList is ISpectrumList )
+                return new SpectrumList_Smoother( innerList as ISpectrumList, algorithm, new IntegerSet( 1, 6 ) ) as ProcessableListType;
+            else //if( innerList is IChromatogramList )
                 return innerList;
         }
 
@@ -200,17 +197,11 @@ namespace seems
             {
                 panel.Tag = null;
 
-                if( algorithm is SavitzkyGolaySmoother )
-                    processingPanels.smootherAlgorithmComboBox.SelectedIndex = 0;
-                else
-                    processingPanels.smootherAlgorithmComboBox.SelectedIndex = 1;
-
-                processingPanels.smootherSavitzkyGolayParameters.Visible = algorithm is SavitzkyGolaySmoother;
-                processingPanels.smootherWhittakerParameters.Visible = algorithm is WhittakerSmoother;
+                processingPanels.smootherAlgorithmComboBox.SelectedIndex = 0;
+                processingPanels.smootherSavitzkyGolayParameters.Visible = true;
 
                 processingPanels.smootherSavitzkyGolayPolynomialOrderTrackBar.Value = polynomialOrder;
                 processingPanels.smootherSavitzkyGolayWindowSizeTrackBar.Value = windowSize;
-                processingPanels.smootherWhittakerLambdaTextBox.Text = lambda.ToString();
                 panel.Tag = this;
 
                 return panel;
@@ -221,7 +212,7 @@ namespace seems
     public class PeakPickingProcessor : ProcessingBase
     {
         Panel panel = processingPanels.peakPickerPanel;
-        private PeakDetector algorithm;
+        private IPeakDetector algorithm;
         private bool preferVendorPeakPicking;
         private uint localMaximumWindowSize;
         private double minSNR;
@@ -233,7 +224,7 @@ namespace seems
             localMaximumWindowSize = 3;
             minSNR = 1;
             minPeakSpace = 0.1;
-            algorithm = new CwtPeakDetector(minSNR, minPeakSpace);
+            algorithm = new CwtPeakDetector(minSNR, 0, minPeakSpace);
 
             processingPanels.peakPickerPreferVendorCentroidingCheckbox.CheckedChanged += optionsChanged;
             processingPanels.peakPickerAlgorithmComboBox.SelectedIndexChanged += optionsChanged;
@@ -252,12 +243,12 @@ namespace seems
             {
                 case 0:
                     localMaximumWindowSize = (uint) processingPanels.peakPickerLocalMaximumWindowSizeTrackBar.Value;
-                    algorithm = new LocalMaximumPeakDetector( localMaximumWindowSize );
+                    algorithm = new LocalMaximumPeakDetector( (int) localMaximumWindowSize );
                     break;
                 case 1:
                     minSNR = Convert.ToDouble(processingPanels.peakPickerCantWaitMinSNRTextBox.Text);
                     minPeakSpace = Convert.ToDouble(processingPanels.peakPickerCantWaitMinPeakSpaceTextBox.Text);
-                    algorithm = new CwtPeakDetector( minSNR, minPeakSpace );
+                    algorithm = new CwtPeakDetector( minSNR, 0, minPeakSpace );
                     break;
             }
 
@@ -281,9 +272,9 @@ namespace seems
         {
             ProcessingMethod pm = new ProcessingMethod();
             if( algorithm is LocalMaximumPeakDetector )
-                pm.userParams.Add( new UserParam( "algorithm", "Local Maximum", "SeeMS" ) );
+                pm.UserParams.Add( new UserParam( "algorithm", "Local Maximum", "SeeMS" ) );
             else if( algorithm is CwtPeakDetector )
-                pm.userParams.Add( new UserParam( "algorithm", "CWT", "SeeMS" ) );
+                pm.UserParams.Add( new UserParam( "algorithm", "CWT", "SeeMS" ) );
             return pm;
         }
 
@@ -291,9 +282,9 @@ namespace seems
 
         public override ProcessableListType ProcessList<ProcessableListType>( ProcessableListType innerList )
         {
-            if( innerList is SpectrumList )
-                return new SpectrumList_PeakPicker( innerList as SpectrumList, algorithm, preferVendorPeakPicking, new int[] { 1, 2, 3, 4, 5, 6 } ) as ProcessableListType;
-            else //if( innerList is ChromatogramList )
+            if( innerList is ISpectrumList )
+                return new SpectrumList_PeakPicker( innerList as ISpectrumList, algorithm, preferVendorPeakPicking, new IntegerSet( 1, 6 ) ) as ProcessableListType;
+            else //if( innerList is IChromatogramList )
                 return innerList;
         }
 
@@ -312,7 +303,9 @@ namespace seems
                 processingPanels.peakPickerCantWaitParameters.Visible = algorithm is CwtPeakDetector;
 
                 processingPanels.peakPickerLocalMaximumWindowSizeTrackBar.Value = (int)localMaximumWindowSize;
+                // ReSharper disable once SpecifyACultureInStringConversionExplicitly
                 processingPanels.peakPickerCantWaitMinSNRTextBox.Text = minSNR.ToString();
+                // ReSharper disable once SpecifyACultureInStringConversionExplicitly
                 processingPanels.peakPickerCantWaitMinPeakSpaceTextBox.Text = minPeakSpace.ToString();
 
                 panel.Tag = this;
@@ -325,8 +318,8 @@ namespace seems
     public class ThresholdingProcessor : ProcessingBase
     {
         Panel panel = processingPanels.thresholderPanel;
-        private ThresholdFilter.ThresholdingBy_Type type;
-        private ThresholdFilter.ThresholdingOrientation orientation;
+        private ThresholdingBy type;
+        private ThresholdingOrientation orientation;
         private double threshold;
 
         public double Threshold
@@ -339,7 +332,7 @@ namespace seems
             }
         }
 
-        public ThresholdFilter.ThresholdingOrientation Orientation
+        public ThresholdingOrientation Orientation
         {
             get { return orientation; }
             set
@@ -349,7 +342,7 @@ namespace seems
             }
         }
 
-        public ThresholdFilter.ThresholdingBy_Type Type
+        public ThresholdingBy Type
         {
             get { return type; }
             set
@@ -359,29 +352,30 @@ namespace seems
             }
         }
 
-        private double defaultThreshold(ThresholdFilter.ThresholdingBy_Type type)
+        // ReSharper disable once ParameterHidesMember
+        private double defaultThreshold(ThresholdingBy type)
         {
             switch (type)
             {
                 default:
-                case ThresholdFilter.ThresholdingBy_Type.ThresholdingBy_Count:
-                case ThresholdFilter.ThresholdingBy_Type.ThresholdingBy_CountAfterTies:
+                case ThresholdingBy.Count:
+                case ThresholdingBy.CountAfterTies:
                     return 100;
 
-                case ThresholdFilter.ThresholdingBy_Type.ThresholdingBy_AbsoluteIntensity:
-                case ThresholdFilter.ThresholdingBy_Type.ThresholdingBy_FractionOfBasePeakIntensity:
-                case ThresholdFilter.ThresholdingBy_Type.ThresholdingBy_FractionOfTotalIntensity:
+                case ThresholdingBy.AbsoluteIntensity:
+                case ThresholdingBy.FractionOfBasePeakIntensity:
+                case ThresholdingBy.FractionOfTotalIntensity:
                     return 0;
 
-                case ThresholdFilter.ThresholdingBy_Type.ThresholdingBy_FractionOfTotalIntensityCutoff:
+                case ThresholdingBy.FractionOfTotalIntensityCutoff:
                     return 1;
             }
         }
 
         public ThresholdingProcessor()
         {
-            type = ThresholdFilter.ThresholdingBy_Type.ThresholdingBy_Count;
-            orientation = ThresholdFilter.ThresholdingOrientation.Orientation_MostIntense;
+            Type = ThresholdingBy.Count;
+            orientation = ThresholdingOrientation.MostIntense;
             threshold = defaultThreshold(type);
 
             processingPanels.thresholderValueTextBox.TextChanged += new EventHandler( optionsChanged );
@@ -392,17 +386,17 @@ namespace seems
         public ThresholdingProcessor( ProcessingMethod method )
         {
             // parse type, orientation, and threshold from method
-            UserParam param = method.userParam( "threshold" );
-            if( param.type == "SeeMS" )
-                threshold = (double) param.value;
+            UserParam param = method.Params.UserParam( "threshold" );
+            if( param.Type == "SeeMS" )
+                threshold = param.ValueAs<double>();
 
-            param = method.userParam( "type" );
-            if( param.type == "SeeMS" )
-                type = (ThresholdFilter.ThresholdingBy_Type) (int) param.value;
+            param = method.Params.UserParam( "type" );
+            if( param.Type == "SeeMS" )
+                type = (ThresholdingBy) param.ValueAs<int>();
 
-            param = method.userParam( "orientation" );
-            if( param.type == "SeeMS" )
-                orientation = (ThresholdFilter.ThresholdingOrientation) (int) param.value;
+            param = method.Params.UserParam( "orientation" );
+            if( param.Type == "SeeMS" )
+                orientation = (ThresholdingOrientation) param.ValueAs<int>();
         }
 
         void optionsChanged( object sender, EventArgs e )
@@ -410,8 +404,8 @@ namespace seems
             if( panel.Tag != this )
                 return;
 
-            type = (ThresholdFilter.ThresholdingBy_Type) processingPanels.thresholderTypeComboBox.SelectedIndex;
-            orientation = (ThresholdFilter.ThresholdingOrientation)processingPanels.thresholderOrientationComboBox.SelectedIndex;
+            type = (ThresholdingBy) processingPanels.thresholderTypeComboBox.SelectedIndex;
+            orientation = (ThresholdingOrientation)processingPanels.thresholderOrientationComboBox.SelectedIndex;
 
             if (!Double.TryParse(processingPanels.thresholderValueTextBox.Text, out threshold))
                 threshold = defaultThreshold(type);
@@ -424,40 +418,40 @@ namespace seems
             switch( type )
             {
                 default:
-                case ThresholdFilter.ThresholdingBy_Type.ThresholdingBy_Count:
-                case ThresholdFilter.ThresholdingBy_Type.ThresholdingBy_CountAfterTies:
+                case ThresholdingBy.Count:
+                case ThresholdingBy.CountAfterTies:
                     return String.Format( "Thresholder (keeping {0} {1} points)",
                                           threshold,
-                                          orientation == ThresholdFilter.ThresholdingOrientation.Orientation_MostIntense ? "most intense" : "least intense" );
+                                          orientation == ThresholdingOrientation.MostIntense ? "most intense" : "least intense" );
 
-                case ThresholdFilter.ThresholdingBy_Type.ThresholdingBy_AbsoluteIntensity:
+                case ThresholdingBy.AbsoluteIntensity:
                     return String.Format( "Thresholder (keeping points {1} than {0})",
                                           threshold,
-                                          orientation == ThresholdFilter.ThresholdingOrientation.Orientation_MostIntense ? "more intense" : "less intense" );
+                                          orientation == ThresholdingOrientation.MostIntense ? "more intense" : "less intense" );
 
-                case ThresholdFilter.ThresholdingBy_Type.ThresholdingBy_FractionOfBasePeakIntensity:
+                case ThresholdingBy.FractionOfBasePeakIntensity:
                     return String.Format( "Thresholder (keeping points {1} than {0}% of BPI)",
                                           threshold * 100,
-                                          orientation == ThresholdFilter.ThresholdingOrientation.Orientation_MostIntense ? "more intense" : "less intense" );
+                                          orientation == ThresholdingOrientation.MostIntense ? "more intense" : "less intense" );
 
-                case ThresholdFilter.ThresholdingBy_Type.ThresholdingBy_FractionOfTotalIntensity:
+                case ThresholdingBy.FractionOfTotalIntensity:
                     return String.Format( "Thresholder (keeping points {1} than {0}% of TIC)",
                                           threshold * 100,
-                                          orientation == ThresholdFilter.ThresholdingOrientation.Orientation_MostIntense ? "more intense" : "less intense" );
+                                          orientation == ThresholdingOrientation.MostIntense ? "more intense" : "less intense" );
 
-                case ThresholdFilter.ThresholdingBy_Type.ThresholdingBy_FractionOfTotalIntensityCutoff:
+                case ThresholdingBy.FractionOfTotalIntensityCutoff:
                     return String.Format( "Thresholder (keeping points that make up the {1} {0}% of TIC)",
                                           threshold * 100,
-                                          orientation == ThresholdFilter.ThresholdingOrientation.Orientation_MostIntense ? "most intense" : "least intense" );
+                                          orientation == ThresholdingOrientation.MostIntense ? "most intense" : "least intense" );
             }
         }
 
         public override ProcessingMethod ToProcessingMethod()
         {
             ProcessingMethod pm = new ProcessingMethod();
-            pm.userParams.Add( new UserParam( "threshold", threshold.ToString(), "SeeMS" ) );
-            pm.userParams.Add( new UserParam( "type", type.ToString(), "SeeMS" ) );
-            pm.userParams.Add( new UserParam( "orientation", orientation.ToString(), "SeeMS" ) );
+            pm.UserParams.Add( new UserParam( "threshold", threshold.ToString(CultureInfo.InvariantCulture), "SeeMS" ) );
+            pm.UserParams.Add( new UserParam( "type", type.ToString(), "SeeMS" ) );
+            pm.UserParams.Add( new UserParam( "orientation", orientation.ToString(), "SeeMS" ) );
             return pm;
         }
 
@@ -465,9 +459,9 @@ namespace seems
 
         public override ProcessableListType ProcessList<ProcessableListType>( ProcessableListType innerList )
         {
-            if( innerList is SpectrumList )
-                return new SpectrumList_PeakFilter( innerList as SpectrumList, new ThresholdFilter(type, threshold, orientation) ) as ProcessableListType;
-            else //if( innerList is ChromatogramList )
+            if( innerList is ISpectrumList )
+                return new SpectrumListPeakFilter( innerList as ISpectrumList, new ThresholdFilter(type, threshold, orientation) ) as ProcessableListType;
+            else //if( innerList is IChromatogramList )
                 return innerList;
         }
 
@@ -478,6 +472,7 @@ namespace seems
                 panel.Tag = null;
                 processingPanels.thresholderTypeComboBox.SelectedIndex = (int) type;
                 processingPanels.thresholderOrientationComboBox.SelectedIndex = (int) orientation;
+                // ReSharper disable once SpecifyACultureInStringConversionExplicitly
                 processingPanels.thresholderValueTextBox.Text = threshold.ToString();
                 panel.Tag = this;
 
@@ -537,9 +532,9 @@ namespace seems
 
         public override ProcessableListType ProcessList<ProcessableListType>( ProcessableListType innerList )
         {
-            if( innerList is SpectrumList )
-                return new SpectrumList_ChargeStateCalculator( innerList as SpectrumList, overrideExistingCharge, maxCharge, minCharge, threshold ) as ProcessableListType;
-            else //if( innerList is ChromatogramList )
+            if( innerList is ISpectrumList )
+                return new SpectrumList_ChargeStateCalculator( innerList as ISpectrumList, overrideExistingCharge, maxCharge, minCharge, threshold ) as ProcessableListType;
+            else //if( innerList is IChromatogramList )
                 return innerList;
         }
 
@@ -551,6 +546,7 @@ namespace seems
                 processingPanels.chargeStateCalculatorOverrideExistingCheckBox.Checked = overrideExistingCharge;
                 processingPanels.chargeStateCalculatorMinChargeUpDown.Value = minCharge;
                 processingPanels.chargeStateCalculatorMaxChargeUpDown.Value = maxCharge;
+                // ReSharper disable once SpecifyACultureInStringConversionExplicitly
                 processingPanels.chargeStateCalculatorIntensityFraction.Text = threshold.ToString();
                 panel.Tag = this;
 
@@ -592,8 +588,8 @@ namespace seems
         public override ProcessingMethod ToProcessingMethod()
         {
             ProcessingMethod pm = new ProcessingMethod();
-            pm.userParams.Add(new UserParam("mz", mz.ToString(), "SeeMS"));
-            pm.userParams.Add(new UserParam("tolerance", tolerance.ToString(), "SeeMS"));
+            pm.UserParams.Add(new UserParam("mz", mz.ToString(CultureInfo.InvariantCulture), "SeeMS"));
+            pm.UserParams.Add(new UserParam("tolerance", tolerance.ToString(CultureInfo.InvariantCulture), "SeeMS"));
             return pm;
         }
 
@@ -601,9 +597,9 @@ namespace seems
 
         public override ProcessableListType ProcessList<ProcessableListType>(ProcessableListType innerList)
         {
-            if (innerList is SpectrumList)
-                return new SpectrumList_LockmassRefiner(innerList as SpectrumList, mz, mz, tolerance) as ProcessableListType; // TODO - seperate value for negative scans
-            else //if( innerList is ChromatogramList )
+            if (innerList is ISpectrumList)
+                return new SpectrumList_LockmassRefiner(innerList as ISpectrumList, mz, mz, tolerance) as ProcessableListType; // TODO - seperate value for negative scans
+            else //if( innerList is IChromatogramList )
                 return innerList;
         }
 
@@ -612,7 +608,9 @@ namespace seems
             get
             {
                 panel.Tag = null;
+                // ReSharper disable once SpecifyACultureInStringConversionExplicitly
                 processingPanels.lockmassMzTextBox.Text = mz.ToString();
+                // ReSharper disable once SpecifyACultureInStringConversionExplicitly
                 processingPanels.lockmassToleranceTextBox.Text = tolerance.ToString();
                 panel.Tag = this;
 

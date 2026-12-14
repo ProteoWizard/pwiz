@@ -812,6 +812,18 @@ Skylineにインポートする前に必要に応じてライブラリをフィ�
   <data name="HardklorLogo" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\hardklor_logo.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>
+  <data name="CometLogo" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\comet_logo.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="CruxLogo" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\crux_logo.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="DiannLogo" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\diann_logo.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="MSFraggerLogo" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\msfragger_logo.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
   <data name="MProphetPeakScoringModel_CreateTransitionGroups_MProphetScoringModel_was_given_a_peak_with__0__features__but_it_has__1__peak_feature_calculators" xml:space="preserve">
     <value>MProphetScoringModeには{0}個の機能を持つピークが与えられましたが、ピーク機能カルキュレータが{1}個あります</value>
   </data>
@@ -1079,7 +1091,7 @@ Skylineにインポートする前に必要に応じてライブラリをフィ�
     <value>分子式</value>
   </data>
   <data name="MSAmandaLogo" type="System.Resources.ResXFileRef, System.Windows.Forms">
-    <value>..\Resources\LogoAmanda_32.bmp;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+    <value>..\Resources\msamanda_logo.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>
   <data name="OpenDataSourceDialog_lookInComboBox_SelectionChangeCommitted_My_Network_Place" xml:space="preserve">
     <value>マイネットワークプレース</value>
@@ -1413,9 +1425,6 @@ Skylineにインポートする前に必要に応じてライブラリをフィ�
   </data>
   <data name="ImportFastaControl_ImportFasta_Please_enter_a_valid_number_of_decoys_per_target_greater_than_0_" xml:space="preserve">
     <value>0を上回るターゲット毎にデコイの有効な数を入力してください。</value>
-  </data>
-  <data name="UpgradeManager_updateCheck_Complete_Failed_attempting_to_upgrade_" xml:space="preserve">
-    <value>アップグレードに失敗しました。</value>
   </data>
   <data name="IsolationWindow_DoValidate_Isolation_window_margins_cover_the_entire_isolation_window_at_the_extremes_of_the_instrument_range" xml:space="preserve">
     <value>単離ウィンドウのマージンは、装置範囲の極限で単離ウィンドウ全体に及びます。</value>
@@ -3950,6 +3959,12 @@ Skylineでの列の順序は、列のヘッダーを左右にドラッグする�
   </data>
   <data name="ImsDB" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\ImsDB.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="Mobilogram" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\Mobilogram.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="IonMobilityHeatmap" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\IonMobilityHeatmap.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>
   <data name="OptDB" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\OptDB.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>

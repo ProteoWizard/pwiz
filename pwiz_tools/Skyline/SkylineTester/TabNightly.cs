@@ -1,6 +1,7 @@
 /*
  * Original author: Don Marsh <donmarsh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2013 University of Washington - Seattle, WA
  * 
@@ -24,10 +25,13 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.IO.Pipes;
 using System.Linq;
-using System.ServiceModel;
+using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32.TaskScheduler;
+using pwiz.Common.SystemUtil;
 using ZedGraph;
 using Timer = System.Windows.Forms.Timer;
 
@@ -36,6 +40,13 @@ namespace SkylineTester
     public class TabNightly : TabBase, SkylineTesterWindow.IMemoryGraphContainer
     {
         public const string NIGHTLY_TASK_NAME = "SkylineTester scheduled run"; // Not to be confused with the SkylineNightly task
+
+        // Run type names as they appear in the combo box and in the nightlyRunType element of a
+        // .skytr file, which is how SkylineNightly chooses the run - so don't change them casually.
+        public const string RUN_TYPE_STANDARD = "Standard";
+        public const string RUN_TYPE_LEAK_CHECKING = "Leak checking";
+        public const string RUN_TYPE_PERF = "Perf";
+        public const string RUN_TYPE_STANDARD_WITH_LEAK_CHECKING = "Standard with leak checking"; // Pass 0, 1 and 2 in one run, as every nightly was before the split
 
         private const int MINUTES_PER_INCREMENT = 60; // 1 hour
 
@@ -65,6 +76,8 @@ namespace SkylineTester
                 MainWindow.NightlyRunDate.SelectedIndex = 0;
             if (MainWindow.NightlyBuildType.SelectedIndex == -1)
                 MainWindow.NightlyBuildType.SelectedIndex = 0;
+            if (MainWindow.NightlyRunType.SelectedIndex == -1)
+                MainWindow.NightlyRunType.SelectedIndex = 0;
 
             MainWindow.NightlyDeleteRun.Enabled = MainWindow.Summary.Runs.Count > 0;
 
@@ -177,7 +190,7 @@ namespace SkylineTester
                 td.Settings.Priority = ProcessPriorityClass.High;
 
                 // Add a trigger that will fire the task every other day
-                DailyTrigger dt = (DailyTrigger) td.Triggers.Add(new DailyTrigger {DaysInterval = 1});
+                DailyTrigger dt = td.Triggers.Add(new DailyTrigger {DaysInterval = 1});
                 dt.StartBoundary = startTime;
                 dt.ExecutionTimeLimit = new TimeSpan(23, 30, 0);
                 dt.Enabled = true;
@@ -327,7 +340,7 @@ namespace SkylineTester
                 lock (MainWindow.NewNightlyRun)
                 {
                     MainWindow.NewNightlyRun.Revision = _revision = revision;
-                    MainWindow.Invoke(new System.Action(() => MainWindow.UpdateRun(MainWindow.NewNightlyRun, MainWindow.NightlyRunDate)));
+                    MainWindow.Invoke(() => MainWindow.UpdateRun(MainWindow.NewNightlyRun, MainWindow.NightlyRunDate));
                 }
             };
             revisionWorker.RunWorkerAsync();
@@ -343,7 +356,7 @@ namespace SkylineTester
                 {
                     _updateTimer.Stop();
 
-                    MessageBox.Show(string.Format("Unexpected Error: {0}", x));
+                    MainWindow.ReportOrShow(string.Format("Unexpected Error: {0}", x));
 
                     Stop(false);
                 }
@@ -368,32 +381,28 @@ namespace SkylineTester
                 ? @"https://github.com/ProteoWizard/pwiz"
                 : MainWindow.NightlyBranchUrl.Text;
             var buildRoot = Path.Combine(MainWindow.GetNightlyBuildRoot(), "pwiz");
-            // Build Skyline.exe without testing during the build
-            if (!TabBuild.CreateBuildCommands(branchUrl, buildRoot, architectureList, true, false, false))
+            // Build Skyline.exe without testing during the build.
+            // Honor the Build tab's nuke/update choice rather than always nuking: SkylineNightly's
+            // --reuse-checkout writes updateBuild into the .skytr so an existing tree is synced with
+            // "git pull" instead of deleted and re-cloned. Defaults are unchanged - nukeBuild is the
+            // designer default, and a .skytr that says nothing still nukes.
+            // withTutorialPerf: a nightly selects its tests at run time, so TestTutorial and
+            // TestPerf have to be staged. build.bat now always builds them; the flag is kept so
+            // the intent stays stated here.
+            // warningsAsErrors: false, so a warning cannot keep the nightly from building and
+            // running its tests; TeamCity's code inspection statuses report warnings instead.
+            if (!TabBuild.CreateBuildCommands(branchUrl, buildRoot, architectureList,
+                    MainWindow.NukeBuild.Checked, MainWindow.UpdateBuild.Checked, false, true,
+                    warningsAsErrors: false))
                 MainWindow.CommandShell.Add("# Nightly cancelled.");
             else
             {
                 // Then add the testing command
-                int stressTestLoopCount;
-                if (!int.TryParse(MainWindow.NightlyRepeat.Text, out stressTestLoopCount))
-                    stressTestLoopCount = 0;
-
-                // Skip the special first pass if we're here to do stress tests or perftests
-                var pass0 = (stressTestLoopCount > 1 || MainWindow.NightlyRunPerfTests.Checked)
-                    ? "pass0=off " : "pass0=on ";
-
-                // Skip the leak test passes if we're here to do stress tests.
-                // Note that perftest runs perform leak testing, but only on the tests that regular nightlies do not.
-                var pass1 = (stressTestLoopCount > 1) ? "pass1=off " : "pass1=on ";
-
                 MainWindow.AddTestRunner("offscreen=on quality=on loop=-1 " +
-                                         pass0 + pass1 +
-                                         (MainWindow.NightlyRunPerfTests.Checked ? " perftests=on" : string.Empty) +
+                                         GetRunTypeArgs(MainWindow.NightlyRunType.SelectedItem as string) +
                                          " runsmallmoleculeversions=on" + // Run any provided tests that convert the document to small molecules
                                          " retrydatadownloads=on" + // In case of test failure, re-download test data in case staleness was the issue
-                                         (MainWindow.NightlyRandomize.Checked ? " random=on" : " random=off") +
-                                         (stressTestLoopCount > 1 ? " repeat=" + MainWindow.NightlyRepeat.Text : string.Empty)
-                                         + " dmpdir=" + MainWindow.GetMinidumpDir());
+                                         " dmpdir=" + MainWindow.GetMinidumpDir());
                 MainWindow.CommandShell.Add("# Nightly finished.");
             }
             MainWindow.CommandShell.IsUnattended = MainWindow.NightlyExit.Checked;
@@ -406,6 +415,26 @@ namespace SkylineTester
                 _updateTimer.Start();
             if (_stopTimer != null)
                 _stopTimer.Start();
+        }
+
+        /// <summary>
+        /// The TestRunner arguments for a nightly run type. Each type is one job: a standard run
+        /// cycles the suite, a leak checking run repeats pass 1, and a perf run puts the perf tests
+        /// first. Only the pre-split combined run does pass 0, 1 and 2 in one night.
+        /// </summary>
+        public static string GetRunTypeArgs(string runType)
+        {
+            switch (runType)
+            {
+                case RUN_TYPE_LEAK_CHECKING:
+                    return "pass0=off pass1=on pass2=off";
+                case RUN_TYPE_PERF:
+                    return "pass0=off pass1=off pass2=on perftests=on perffirst=on";
+                case RUN_TYPE_STANDARD_WITH_LEAK_CHECKING:
+                    return "pass0=on pass1=on pass2=on";
+                default:
+                    return "pass0=on pass1=off pass2=on";
+            }
         }
 
         /// <summary>
@@ -423,6 +452,10 @@ namespace SkylineTester
                 DateTime.Now.ToString("MM/dd/yyyy HH:mm:ss.ffffff", CultureInfo.InvariantCulture),
                 message));
             var frames = stackTrace.GetFrames();
+            // Kept although net10 annotates GetFrames non-null, for the same reason as the ClrMD
+            // walks in HangDetection and GcRootReporter: this is a diagnostic path, and an NRE here
+            // would cost the nightly record it exists to write
+            // ReSharper disable once ConditionIsAlwaysTrueOrFalse
             if (frames == null || frames.Length == 0)
                 lines.Add("    !!no stack!!");
             else
@@ -441,13 +474,13 @@ namespace SkylineTester
                 MainWindow.CommandShell.AddImmediate("# Nightly listener already exists");
             else
             {
-                // With extra logging and exception handling because the unhandled exception
-                // "a registration already exists for net.pipe://localhost/Nightly/SetEndTime"
-                // was causing SkylineTester to crash on some computers
+                // With extra logging and exception handling, because registering the listener
+                // fails when another SkylineTester already holds it (formerly crashing
+                // SkylineTester on some computers)
                 try
                 {
                     MainWindow.CommandShell.AddImmediate("# Adding nightly listener...");
-                    _nightlyListener = new NightlyListener(_stopTimer);
+                    _nightlyListener = new NightlyListener(SetEndTime);
                     MainWindow.CommandShell.AddImmediate("# Added listener");
                 }
                 catch (Exception e)
@@ -457,6 +490,40 @@ namespace SkylineTester
                 }
             }
             MainWindow.RefreshLogs();
+        }
+
+        /// <summary>
+        /// Moves the end of the current nightly run to the given time, as requested by SkylineNightly
+        /// when it detects a hang. The listener is created before the stop timer, so the timer is
+        /// looked up here, at call time, and only touched on the UI thread that owns it.
+        /// </summary>
+        /// <returns>True if the end time was changed; false if there is no run to change</returns>
+        private bool SetEndTime(DateTime endTime)
+        {
+            var applied = false;
+            // Synchronous, so applied is set before this returns
+            RunUI(() =>
+            {
+                if (_stopTimer == null)
+                    return;
+
+                _stopTimer.Stop();
+
+                // Timer.Interval must be at least 1
+                var remainingMsec = (endTime - DateTime.Now).TotalMilliseconds;
+                if (remainingMsec < 1)
+                {
+                    _stopTimer = null;
+                    MainWindow.StopByTimer();
+                }
+                else
+                {
+                    _stopTimer.Interval = (int) Math.Min(remainingMsec, int.MaxValue);
+                    _stopTimer.Start();
+                }
+                applied = true;
+            });
+            return applied;
         }
 
         private int _architecture;
@@ -687,7 +754,8 @@ namespace SkylineTester
 
         public void BrowseBuild()
         {
-            using (var dlg = new FolderBrowserDialog())
+            // TODO: classic Browse-For-Folder, for parity with .NET Framework; revisit to adopt the newer picker
+            using (var dlg = FormUtil.CreateFolderBrowserDialog())
             {
                 dlg.Description = "Select or create a root folder for build source files.";
                 dlg.ShowNewFolderButton = true;
@@ -805,52 +873,113 @@ namespace SkylineTester
 
         BackgroundWorker SkylineTesterWindow.IMemoryGraphContainer.UpdateWorker { get; set; }
 
-        // Facilitates IPC so that we can receive signals from SkylineNightly
-        [ServiceBehavior(InstanceContextMode = InstanceContextMode.Single)]
-        public class NightlyListener: IEndTimeSetter
+        /// <summary>
+        /// Receives end-time requests from SkylineNightly, which moves the end of a run when it detects
+        /// a hang, so the hung process stays alive for a debugger. A plain named pipe, because .NET 10
+        /// cannot host WCF. Each request is one line, the end time in round-trip ("o") format, answered
+        /// with "OK" or an error line.
+        /// </summary>
+        public class NightlyListener
         {
-            private readonly ServiceHost _host;
-            private readonly Timer _stopTimer;
+            // Must match END_TIME_PIPE_NAME in SkylineNightly's Nightly.cs
+            public const string PIPE_NAME = @"SkylineNightly.SetEndTime";
+            // A client that connects and goes silent must not hold the single pipe instance for long
+            private const int REQUEST_TIMEOUT_MSEC = 5000;
 
-            public NightlyListener(Timer stopTimer)
+            private readonly Func<DateTime, bool> _setEndTime;
+            private readonly object _lock = new object();
+            private readonly CancellationTokenSource _cancel = new CancellationTokenSource();
+            private NamedPipeServerStream _server;
+            private bool _stopped;
+
+            public NightlyListener(Func<DateTime, bool> setEndTime)
             {
-                _host = new ServiceHost(this, new Uri("net.pipe://localhost/Nightly"));
-                _host.AddServiceEndpoint(typeof(IEndTimeSetter), new NetNamedPipeBinding(), "SetEndTime");
-                _host.Open();
-
-                _stopTimer = stopTimer;
+                _setEndTime = setEndTime;
+                // Created here, so that a failure (e.g. another SkylineTester already listening)
+                // reaches InitNightlyListener
+                _server = CreateServer();
+                new Thread(Listen) { IsBackground = true, Name = @"Nightly listener" }.Start();
             }
 
             public void Stop()
             {
-                _host.Close();
-            }
-
-            public void SetEndTime(DateTime endTime)
-            {
-                if (_stopTimer == null)
-                    return;
-
-                _stopTimer.Stop();
-
-                var now = DateTime.Now;
-                if (endTime <= now)
+                lock (_lock)
                 {
-                    MainWindow.StopByTimer();
-                    return;
+                    _stopped = true;
+                    // Ends a pending wait for a connection. Disposing the pipe alone does not, and
+                    // the pipe instance would outlive this listener.
+                    _cancel.Cancel();
+                    _server?.Dispose();
+                    _server = null;
                 }
-
-                _stopTimer.Interval = (int) endTime.Subtract(now).TotalMilliseconds;
-                _stopTimer.Start();
             }
-        }
 
-        // Allows SkylineNightly to change the stop time of a nightly run via IPC
-        [ServiceContract]
-        public interface IEndTimeSetter
-        {
-            [OperationContract]
-            void SetEndTime(DateTime endTime);
+            private static NamedPipeServerStream CreateServer()
+            {
+                // Asynchronous (overlapped), so that a pending wait for a connection can be canceled
+                return new NamedPipeServerStream(PIPE_NAME, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            }
+
+            private void Listen()
+            {
+                while (true)
+                {
+                    NamedPipeServerStream server;
+                    lock (_lock)
+                    {
+                        if (_stopped)
+                            return;
+                        server = _server;
+                    }
+
+                    try
+                    {
+                        server.WaitForConnectionAsync(_cancel.Token).Wait();
+                        HandleRequest(server);
+                    }
+                    catch (Exception)
+                    {
+                        // Stop() canceled the wait, or the client broke the connection
+                    }
+
+                    lock (_lock)
+                    {
+                        server.Dispose();
+                        if (_stopped)
+                            return;
+                        try
+                        {
+                            _server = CreateServer();
+                        }
+                        catch (Exception)
+                        {
+                            // Nothing more can be received
+                            _server = null;
+                            return;
+                        }
+                    }
+                }
+            }
+
+            private void HandleRequest(NamedPipeServerStream server)
+            {
+                // One deadline for the request and the reply, so that a client which connects and then
+                // neither writes nor reads cannot hold the single pipe instance. Listen catches the
+                // cancellation and disposes the server.
+                using var deadline = new CancellationTokenSource(REQUEST_TIMEOUT_MSEC);
+                using var reader = new StreamReader(server, Encoding.UTF8, false, 1024, true);
+                var line = reader.ReadLineAsync(deadline.Token).AsTask().Result;
+                string reply;
+                if (!DateTime.TryParse(line, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var endTime))
+                    reply = @"ERROR: Unrecognized end time " + line;
+                else if (!_setEndTime(endTime.ToLocalTime()))
+                    reply = @"ERROR: No nightly run to change";
+                else
+                    reply = @"OK";
+                var replyBytes = Encoding.UTF8.GetBytes(reply + "\n");
+                server.WriteAsync(replyBytes, 0, replyBytes.Length, deadline.Token).Wait();
+            }
         }
     }
 }

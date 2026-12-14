@@ -28,7 +28,7 @@ using System.Text;
 using System.Windows.Forms;
 using DigitalRune.Windows.Docking;
 
-namespace seems
+namespace Pwiz.SeeMS
 {
     public class SelectColumnsDialog : DockableForm
     {
@@ -41,6 +41,7 @@ namespace seems
             columnToCheckboxMap = new Map<string, CheckBox>();
 
             this.Name = "SelectColumnsDialog";
+            // ReSharper disable once VirtualMemberCallInConstructor
             this.Text = "Select Columns";
 
             SplitContainer splitContainer = new SplitContainer();

@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>pwiz.Osprey.Tasks</RootNamespace>
+    <AssemblyName>Osprey.Tasks</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Osprey" />
+    <InternalsVisibleTo Include="Osprey.Test" />
+  </ItemGroup>
+
+  <!-- ProfilerHooks (the per-file scoring MeasureProfiler bracket) lives in the
+       Tasks layer, alongside the scoring task bodies a developer brackets when
+       profiling; this package reference backs it. -->
+  <ItemGroup>
+    <PackageReference Include="JetBrains.Profiler.Api" Version="1.4.0" />
+    <!-- Serializes the model-diagnostics data model to the JSON blob embedded
+         in the self-contained HTML report. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+
+  <!-- The self-contained model-diagnostics HTML page (markup + CSS + JS);
+       ModelDiagnosticsHtml splices the run's JSON data in at render time. -->
+  <ItemGroup>
+    <EmbeddedResource Include="ModelDiagnostics\model-diagnostics-template.html" />
+  </ItemGroup>
+
+  <!-- Tasks is the pipeline layer: the task bodies (scoring, calibration,
+       FirstPassFDR, SecondPassFDR, per-file rescore) call into every domain library.
+       Diagnostics carries IOspreyDiagnostics, which PipelineContext exposes so
+       tasks emit dumps through the context instead of the exe-only static
+       facade. Nothing below Tasks references Tasks, so this stays acyclic. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\CarafeSharp\CarafeSharp.Contracts\CarafeSharp.Contracts.csproj" />
+    <ProjectReference Include="..\Osprey.Core\Osprey.Core.csproj" />
+    <ProjectReference Include="..\Osprey.Diagnostics\Osprey.Diagnostics.csproj" />
+    <ProjectReference Include="..\Osprey.IO\Osprey.IO.csproj" />
+    <ProjectReference Include="..\Osprey.ML\Osprey.ML.csproj" />
+    <ProjectReference Include="..\Osprey.Chromatography\Osprey.Chromatography.csproj" />
+    <ProjectReference Include="..\Osprey.Scoring\Osprey.Scoring.csproj" />
+    <ProjectReference Include="..\Osprey.FDR\Osprey.FDR.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- User-facing text. The Designer is checked in; VS regenerates it when the .resx is saved. -->
+    <Compile Update="OspreyTasksResources.Designer.cs">
+      <DesignTime>True</DesignTime>
+      <AutoGen>True</AutoGen>
+      <DependentUpon>OspreyTasksResources.resx</DependentUpon>
+    </Compile>
+    <EmbeddedResource Update="OspreyTasksResources.resx">
+      <Generator>PublicResXFileCodeGenerator</Generator>
+      <LastGenOutput>OspreyTasksResources.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+  </ItemGroup>
+
+</Project>

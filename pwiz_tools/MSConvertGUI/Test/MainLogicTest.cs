@@ -1,364 +1,282 @@
 //
-// $Id$
+// Port of pwiz_tools/MSConvertGUI/Test/MainLogicTest.cs (PR #4099 lineage).
 //
+// Round-trips an mzML through both the CLI (Pwiz.Tools.MsConvert.Converter) and the GUI
+// (MainLogic.QueueWork + MainLogic.Work) and asserts the two outputs MSData-diff equal —
+// i.e. clicking "Start" in MSConvertGUI produces the same file as running
+// msconvert from the command line with equivalent switches.
 //
-// Original author: Jay Holman <jay.holman .@. vanderbilt.edu>
-//
-// Copyright 2011 Vanderbilt University - Nashville, TN 37232
-//
-// Licensed under the Apache License, Version 2.0 (the "License"); 
-// you may not use this file except in compliance with the License. 
-// You may obtain a copy of the License at 
-//
-// http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software 
-// distributed under the License is distributed on an "AS IS" BASIS, 
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. 
-// See the License for the specific language governing permissions and 
-// limitations under the License.
-//
+// The cpp test walks pwiz/data/vendor_readers/*.data/* for real vendor inputs and uses
+// msconvert.exe / msdiff.exe subprocesses. We use Examples.InitializeTiny as the canonical
+// input (no vendor SDK needed), Pwiz.Tools.MsConvert.Converter for the CLI side (no
+// subprocess), and Pwiz.Data.MsData.Diff.MSDataDiff for the comparison.
 
-using System;
-using System.Diagnostics;
-using System.IO;
-using System.Text;
-using System.Text.RegularExpressions;
-using System.Collections.Generic;
-using System.Linq;
-using MSConvertGUI;
+using System.Globalization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using pwiz.CLI.msdata;
+using MSConvertGUI;
+using Pwiz.Data.MsData;
+using Pwiz.Data.MsData.Diff;
+using Pwiz.Data.MsData.Encoding;
+using Pwiz.Data.MsData.Mzml;
+using Pwiz.Tools.MsConvert;
 
-namespace Test
+namespace MSConvertGUI.Tests;
+
+/// <summary>
+/// Verifies that the GUI's <see cref="MainLogic"/> conversion pipeline produces the same
+/// output as <see cref="Pwiz.Tools.MsConvert.Converter"/> when given equivalent options —
+/// i.e. the GUI is a thin wrapper around the same writer plumbing the CLI exercises.
+/// </summary>
+[TestClass]
+public class MainLogicTest
 {
-    
-    /// <summary>
-    ///This is a test class for MainLogicTest and is intended
-    ///to contain all MainLogicTest Unit Tests
-    ///</summary>
-    [TestClass]
-    public class MainLogicTest
+    private string _tempDir;
+
+    [TestInitialize]
+    public void Setup()
     {
-        private readonly static string _workingDirectory = AppDomain.CurrentDomain.BaseDirectory;
-        private readonly static string _pwizRoot = Regex.Match(_workingDirectory, @"(.*)\\build-nt-x86\\.*").Groups[1].ToString();
-        private readonly static string _vendorReadersDirectory = Path.Combine(_pwizRoot, @"pwiz\data\vendor_readers");
-        private readonly static string[] _testPaths;
+        _tempDir = Path.Combine(Path.GetTempPath(), "MsConvertGuiTests_" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(_tempDir);
+    }
 
-        static MainLogicTest ()
+    [TestCleanup]
+    public void Teardown()
+    {
+        try { if (Directory.Exists(_tempDir)) Directory.Delete(_tempDir, recursive: true); }
+        catch { /* best-effort */ }
+    }
+
+    /// <summary>Writes the <see cref="Examples.InitializeTiny"/> document to a temp .mzML and
+    /// returns the path. Used as the canonical test input by every CLI-vs-GUI parity test.</summary>
+    private string WriteTinyInput()
+    {
+        var msd = new MSData();
+        Examples.InitializeTiny(msd);
+        string path = Path.Combine(_tempDir, "input.mzML");
+        using var fs = File.Create(path);
+        new MzmlWriter().Write(msd, fs);
+        return path;
+    }
+
+    /// <summary>Runs an input file through msconvert-sharp's CLI pipeline (no subprocess —
+    /// uses <see cref="Converter"/> directly, the same code msconvert-sharp.exe runs).</summary>
+    private string RunCli(string inputPath, params string[] extraArgs)
+    {
+        string outDir = Path.Combine(_tempDir, "cli");
+        Directory.CreateDirectory(outDir);
+        var args = new List<string> { inputPath, "--outdir", outDir, "--64" };
+        args.AddRange(extraArgs);
+        var cfg = ArgParser.Parse(args);
+        new Converter(cfg).Run();
+        return Directory.GetFiles(outDir).Single();
+    }
+
+    /// <summary>Runs an input file through the GUI's <see cref="MainLogic"/> pipeline by
+    /// queuing a single job and calling <see cref="MainLogic.Work"/> synchronously (drains
+    /// the queue on the current thread — same code path the GUI's worker thread runs).</summary>
+    private string RunGui(string inputPath, params string[] extraArgs)
+    {
+        string outDir = Path.Combine(_tempDir, "gui");
+        Directory.CreateDirectory(outDir);
+        var logic = new MainLogic(new ProgressForm.JobInfo(),
+            new Map<string, int>(),
+            calculateSHA1Mutex: new object());
+        // ParseCommandLine takes pipe-delimited args (matches the cpp test's --64 baseline).
+        string argString = string.Join("|",
+            new[] { "--64" }
+                .Concat(extraArgs)
+                .Concat(new[] { inputPath })
+                .Where(s => !string.IsNullOrEmpty(s)));
+        var config = logic.ParseCommandLine(outDir, argString);
+        logic.QueueWork(config);
+        // Drain the shared queue on this thread; processFile runs synchronously and
+        // releases the work item.
+        MainLogic.Work();
+        return Directory.GetFiles(outDir).Single();
+    }
+
+    /// <summary>Diffs two mzML files; asserts MSData-level equivalence (binary arrays,
+    /// CV terms, refs).</summary>
+    private static void AssertEquivalentMzml(string a, string b)
+    {
+        var msdA = new MzmlReader().Read(File.ReadAllText(a));
+        var msdB = new MzmlReader().Read(File.ReadAllText(b));
+        string diff = MSDataDiff.Describe(msdA, msdB);
+        Assert.AreEqual(string.Empty, diff,
+            $"CLI vs GUI mzML differ:\n  cli: {a}\n  gui: {b}\n\n{diff}");
+    }
+
+    /// <summary>The bedrock parity test: GUI mzML→mzML equals CLI mzML→mzML.</summary>
+    [TestMethod]
+    public void MzML_To_MzML_GuiMatchesCli()
+    {
+        string input = WriteTinyInput();
+        string cliOut = RunCli(input);
+        string guiOut = RunGui(input);
+        AssertEquivalentMzml(cliOut, guiOut);
+    }
+
+    /// <summary>The GUI always converts with --continueOnError, and the writers report each
+    /// skipped spectrum on Console.Error. A WinForms app has no console, so those lines must be
+    /// forwarded to the progress window's log or a file with missing spectra reports nothing.</summary>
+    [TestMethod]
+    public void StderrCapture_ForwardsLinesToTheProgressLog()
+    {
+        var original = Console.Error;
+        var captured = new System.Text.StringBuilder();
+        var senders = new System.Collections.Concurrent.ConcurrentBag<object>();
+        EventHandler<string> handler = (sender, text) => { captured.Append(text); senders.Add(sender ?? "none"); };
+        Program.StderrCaptured += handler;
+        try
         {
-            var testPaths = new List<string>();
-            foreach (string dataPath in Directory.GetDirectories(_vendorReadersDirectory, "*.data", SearchOption.AllDirectories))
-                foreach (string sourcePath in Directory.GetFiles(dataPath, "*").Union(Directory.GetDirectories(dataPath, "*")))
-                {
-                    string sourceType = ReaderList.FullReaderList.identify(sourcePath);
+            Program.CaptureStderr();
+            Console.Error.WriteLine("Skipping spectrum 1 \"scan=2\": unreadable scan");
+            Assert.AreEqual("Skipping spectrum 1 \"scan=2\": unreadable scan" + Environment.NewLine, captured.ToString());
+            CollectionAssert.AreEqual(new object[] { "none" }, senders.Distinct().ToArray(),
+                "text written outside a conversion names no job");
 
-                    // HACK: Bruker FID isn't working with the unit test framework for some reason
-                    if (!String.IsNullOrEmpty(sourceType) && sourceType != "Bruker FID")
-                        testPaths.Add(sourcePath);
-                }
-            _testPaths = testPaths.ToArray();
-        }
-
-        /// <summary>
-        ///Gets or sets the test context which provides
-        ///information about and functionality for the current test run.
-        ///</summary>
-        public TestContext TestContext { get; set; }
-
-        #region Additional test attributes
-        // 
-        //You can use the following additional attributes as you write your tests:
-        //
-        //Use ClassInitialize to run code before running the first test in the class
-        //[ClassInitialize()]
-        //public static void MyClassInitialize(TestContext testContext)
-        //{
-        //}
-        //
-        //Use ClassCleanup to run code after all tests in a class have run
-        //[ClassCleanup()]
-        //public static void MyClassCleanup()
-        //{
-        //}
-        //
-        #endregion
-
-        //Use TestInitialize to run code before running each test
-        [TestInitialize]
-        public void MyTestInitialize()
-        {
-            if (!File.Exists(Path.Combine(_workingDirectory, "msconvert.exe")))
-                Assert.Fail("Command Line file not Found: " + Path.Combine(_workingDirectory, "msconvert.exe"));
-        }
-
-        //Use TestCleanup to run code after each test has run
-        [TestCleanup]
-        public void MyTestCleanup()
-        {
-            // delete all directories between tests
-            Directory.GetDirectories(".", "*").ToList().ForEach(o => Directory.Delete(o, true));
-        }
-
-        private string RunFile(IEnumerable<string> testPaths, MainLogic logicAccessor, string[] extraArgs, string extension)
-        {
-            foreach (string filepath in testPaths)
+            // With parallel conversions, each line must name the job that wrote it - including from
+            // a task the conversion started - so the progress window logs it only for that file.
+            var job = new ProgressForm.JobInfo();
+            senders.Clear();
+            Program.CurrentJob.Value = job;
+            try
             {
-                var outputDirectory = Path.GetFileName(filepath);
-                if (!Directory.Exists(outputDirectory))
-                    Directory.CreateDirectory(outputDirectory);
-
-                string[] runIds = ReaderList.FullReaderList.readIds(filepath);
-
-                var psi = new ProcessStartInfo(Path.Combine(_workingDirectory, "msconvert.exe"))
-                              {
-                                  Arguments = String.Format("{0} --64 --outdir \"{1}\" \"{2}\"",
-                                                            String.Join(" ", extraArgs).Replace('|', ' '),
-                                                            outputDirectory,
-                                                            filepath),
-                                  UseShellExecute = false,
-                                  CreateNoWindow = true
-                              };
-                var proc = new Process { StartInfo = psi };
-
-                // start console conversion
-                proc.Start();
-                proc.WaitForExit();
-
-                foreach (string runId in runIds)
-                {
-                    var outputFilepath = Directory.GetFiles(outputDirectory, "*" + runId + "." + extension).First();
-                    var consoleOutput = Path.ChangeExtension(outputFilepath, ".console." + extension);
-                    Assert.IsTrue(File.Exists(outputFilepath), "Console result file not found");
-                    File.Move(outputFilepath, consoleOutput);
-                }
-
-                // start GUI conversion
-                var config = logicAccessor.ParseCommandLine(outputDirectory, String.Format("{0}|{1}", String.Join("|", extraArgs).Replace("\"", String.Empty), filepath).Trim('|'));
-                logicAccessor.QueueWork(config);
-                MainLogic.Work();
-
-                foreach (string runId in runIds)
-                {
-                    var outputFilepath = Directory.GetFiles(outputDirectory, "*" + runId + "." + extension).First();
-                    var guiOutput = Path.ChangeExtension(outputFilepath, ".gui." + extension);
-                    Assert.IsTrue(File.Exists(outputFilepath), "GUI result file not found");
-                    File.Move(outputFilepath, guiOutput);
-                }
+                Console.Error.WriteLine("from the job's thread");
+                System.Threading.Tasks.Task.Run(() => Console.Error.WriteLine("from a task it started")).Wait();
             }
-
-            return extension;
-        }
-
-        private void CompareFiles(string extension)
-        {
-            var consoleOutputs = Directory.GetFiles(".", "*.console." + extension, SearchOption.AllDirectories).OrderBy(o => o).ToList();
-            var guiOutputs = Directory.GetFiles(".", "*.gui." + extension, SearchOption.AllDirectories).OrderBy(o => o).ToList();
-
-            Assert.AreEqual(consoleOutputs.Count, guiOutputs.Count);
-            for (int i = 0; i < consoleOutputs.Count; ++i)
+            finally
             {
-                string consoleOutput = consoleOutputs[i];
-                string guiOutput = guiOutputs[i];
-
-                var consoleInfo = new FileInfo(consoleOutput);
-                var guiInfo = new FileInfo(guiOutput);
-
-                // file sizes should be equal
-                Assert.AreEqual(consoleInfo.Length, guiInfo.Length);
-
-                conversionResult = new StringBuilder();
-                var psi = new ProcessStartInfo(Path.Combine(_workingDirectory, "msdiff.exe"))
-                              {
-                                  Arguments = String.Format("\"{0}\" \"{1}\" -i", consoleOutput, guiOutput),
-                                  UseShellExecute = false,
-                                  CreateNoWindow = true,
-                                  RedirectStandardOutput = true
-                              };
-                var proc = new Process {StartInfo = psi};
-                proc.Start();
-                proc.BeginOutputReadLine();
-                proc.OutputDataReceived += DataReceived;
-                proc.WaitForExit();
-
-                var resultStringByLines = conversionResult.ToString().Split(Environment.NewLine.ToCharArray(), StringSplitOptions.RemoveEmptyEntries);
-                if (resultStringByLines.Length > 0)
-                    Assert.Fail(String.Format("{0} lines of difference found", resultStringByLines.Length));
+                Program.CurrentJob.Value = null;
             }
-        }
+            CollectionAssert.AreEqual(new object[] { job }, senders.Distinct().ToArray(), "every piece names the writing job");
 
-        private StringBuilder conversionResult;
-        private void DataReceived(object sender, DataReceivedEventArgs e)
-        {
-            conversionResult.AppendLine(e.Data);
+            // Lines from threads writing at once each arrive whole, the line end with its text.
+            var pieces = new System.Collections.Concurrent.ConcurrentBag<string>();
+            EventHandler<string> pieceHandler = (_, text) => pieces.Add(text);
+            Program.StderrCaptured += pieceHandler;
+            try
+            {
+                System.Threading.Tasks.Parallel.For(0, 200, i => Console.Error.WriteLine($"line {i}"));
+            }
+            finally
+            {
+                Program.StderrCaptured -= pieceHandler;
+            }
+            CollectionAssert.AreEquivalent(Enumerable.Range(0, 200).Select(i => $"line {i}" + Environment.NewLine).ToArray(),
+                pieces.ToArray(), "a line was split across pieces");
         }
-
-        /// <summary>
-        /// Test that we can read and write any mzML.
-        /// </summary>
-        [TestMethod]
-        public void MzML_To_MzML_Test()
+        finally
         {
-            var logicAccessor = new MainLogic(new ProgressForm.JobInfo());
-            var extension = RunFile(_testPaths.Where(o => o.EndsWith(".mzML")),
-                                    logicAccessor,
-                                    new string[] { },
-                                    "mzML");
-            CompareFiles(extension);
-        }
-
-        /// <summary>
-        /// Test that we can read mzML and write it as mzXML.
-        /// </summary>
-        [TestMethod]
-        public void MzML_To_MzXML_Test()
-        {
-            var logicAccessor = new MainLogic(new ProgressForm.JobInfo());
-            var extension = RunFile(_testPaths.Where(o => o.EndsWith(".mzML")),
-                                    logicAccessor,
-                                    new string[] {"--mzXML"},
-                                    "mzXML");
-            CompareFiles(extension);
-        }
-
-        /// <summary>
-        /// Test that we can read mzML and write it as MGF.
-        /// </summary>
-        [TestMethod]
-        public void MzML_To_MGF_Test ()
-        {
-            var logicAccessor = new MainLogic(new ProgressForm.JobInfo());
-            var extension = RunFile(_testPaths.Where(o => o.EndsWith(".mzML")),
-                                    logicAccessor,
-                                    new string[] {"--mgf"},
-                                    "mgf");
-            CompareFiles(extension);
-        }
-
-        /// <summary>
-        /// Test that we can read mzML and write it as MS2.
-        /// </summary>
-        [TestMethod]
-        public void MzML_To_MS2_Test ()
-        {
-            var logicAccessor = new MainLogic(new ProgressForm.JobInfo());
-            var extension = RunFile(_testPaths.Where(o => o.EndsWith(".mzML")),
-                                    logicAccessor,
-                                    new string[] { "--ms2" },
-                                    "ms2");
-            CompareFiles(extension);
-        }
-
-        /// <summary>
-        /// Test that we can read mzML and write it as CMS2.
-        /// </summary>
-        [TestMethod]
-        public void MzML_To_CMS2_Test ()
-        {
-            var logicAccessor = new MainLogic(new ProgressForm.JobInfo());
-            var extension = RunFile(_testPaths.Where(o => o.EndsWith(".mzML")),
-                                    logicAccessor,
-                                    new string[] { "--cms2" },
-                                    "cms2");
-            CompareFiles(extension);
-        }
-
-        /// <summary>
-        /// Test that we can read vendor formats and write them as mzML.
-        /// </summary>
-        [TestMethod]
-        public void Vendor_To_MzML_Test ()
-        {
-            var logicAccessor = new MainLogic(new ProgressForm.JobInfo());
-            var extension = RunFile(_testPaths.Where(o => !o.EndsWith(".mzML")),
-                                    logicAccessor,
-                                    new string[] { },
-                                    "mzML");
-            CompareFiles(extension);
-        }
-
-        /// <summary>
-        /// Test that we can read any format, filter by MS level, and write as mzML.
-        /// </summary>
-        [TestMethod]
-        public void FilterMsLevelTest ()
-        {
-            var logicAccessor = new MainLogic(new ProgressForm.JobInfo());
-            var extension = RunFile(_testPaths,
-                                    logicAccessor,
-                                    new string[] { "--filter|\"msLevel 1\"" },
-                                    "mzML");
-            CompareFiles(extension);
-        }
-
-        /// <summary>
-        /// Test that we can read any format, run peak picking on it, filter by MS level, and write as mzML.
-        /// </summary>
-        [TestMethod]
-        public void FilterPeakPickingTest ()
-        {
-            var logicAccessor = new MainLogic(new ProgressForm.JobInfo());
-            var extension = RunFile(_testPaths,
-                                    logicAccessor,
-                                    new string[] { "--filter|\"peakPicking true 1\"", "--filter|\"msLevel 1\"" },
-                                    "mzML");
-            CompareFiles(extension);
-        }
-
-        /// <summary>
-        /// Test that we can read any format, run non-flanking zero removal on it, filter by MS level, and write as mzML.
-        /// </summary>
-        [TestMethod]
-        public void FilterZeroSamplesTest()
-        {
-            var logicAccessor = new MainLogic(new ProgressForm.JobInfo());
-            var extension = RunFile(_testPaths,
-                                    logicAccessor,
-                                    new string[] { "--filter|\"zeroSamples removeExtra 1-3\"", "--filter|\"msLevel 1\"" },
-                                    "mzML");
-            CompareFiles(extension);
-        }
-
-        /// <summary>
-        /// Test that we can read any mzML, filter by activation type, and write as mzML.
-        /// </summary>
-        [TestMethod]
-        public void FilterActivationTest ()
-        {
-            var logicAccessor = new MainLogic(new ProgressForm.JobInfo());
-            var extension = RunFile(_testPaths,
-                                    logicAccessor,
-                                    new string[] { "--filter|\"activation ETD\"" },
-                                    "mzML");
-            CompareFiles(extension);
-        }
-
-        /// <summary>
-        /// Test that we can read any mzML, run ETD filter on it, and write as mzML.
-        /// </summary>
-        [TestMethod]
-        public void FilterETDFilterTest ()
-        {
-            var logicAccessor = new MainLogic(new ProgressForm.JobInfo());
-            var extension = RunFile(_testPaths.Where(o => o.EndsWith(".mzML")),
-                                    logicAccessor,
-                                    new string[] { "--filter|\"msLevel 2-\"", "--filter|\"activation ETD\"", "--filter|\"ETDFilter true true true false 3.1 mz\"" },
-                                    "mzML");
-            CompareFiles(extension);
-        }
-
-        /// <summary>
-        /// Test that we can read any mzML, run subset filters on it, and write as mzML.
-        /// </summary>
-        [TestMethod]
-        public void FilterSubsetTest ()
-        {
-            var logicAccessor = new MainLogic(new ProgressForm.JobInfo());
-            var extension = RunFile(_testPaths.Where(o => o.EndsWith(".mzML")),
-                                    logicAccessor,
-                                    new string[] { "--filter|\"scanNumber 1-50\"", "--filter|\"scanTime [1.2,4.2]\"", "--filter|\"mzWindow [400,800]\"" },
-                                    "mzML");
-            CompareFiles(extension);
+            Program.StderrCaptured -= handler;
+            Console.SetError(original);
         }
     }
+
+    /// <summary>mzML→mzXML through both paths must agree (file-name extension + format flag).</summary>
+    [TestMethod]
+    public void MzML_To_MzXML_GuiMatchesCli()
+    {
+        string input = WriteTinyInput();
+        string cliOut = RunCli(input, "--mzXML");
+        string guiOut = RunGui(input, "--mzXML");
+        // mzXML diff via re-read into MSData: Diff covers what survives the lossy mzXML model.
+        var msdA = new MSData();
+        using (var fa = File.OpenRead(cliOut))
+            Pwiz.Data.MsData.MzXml.MzxmlReader.Read(fa, msdA);
+        var msdB = new MSData();
+        using (var fb = File.OpenRead(guiOut))
+            Pwiz.Data.MsData.MzXml.MzxmlReader.Read(fb, msdB);
+        string diff = MSDataDiff.Describe(msdA, msdB);
+        Assert.AreEqual(string.Empty, diff,
+            $"CLI vs GUI mzXML differ:\n  cli: {cliOut}\n  gui: {guiOut}\n\n{diff}");
+    }
+
+    /// <summary>msconvert compresses binary arrays with zlib unless told <c>--zlib=off</c>, and the
+    /// command line the GUI builds has to say the same thing in both directions: an unchecked box
+    /// emits <c>--zlib=off</c>, which must not read back as compression on.</summary>
+    [TestMethod]
+    public void ParseCommandLine_ZlibDefaultsOnAndOffTurnsItOff()
+    {
+        var logic = new MainLogic(new ProgressForm.JobInfo(), new Map<string, int>(), calculateSHA1Mutex: new object());
+        foreach (var (args, expected) in new[]
+                 {
+                     ("input.mzML", BinaryCompression.Zlib),
+                     ("--zlib|input.mzML", BinaryCompression.Zlib),
+                     ("--zlib=off|input.mzML", BinaryCompression.None),
+                 })
+        {
+            var config = logic.ParseCommandLine(_tempDir, args);
+            Assert.AreEqual(expected, config.WriteConfig.EncoderConfig.Compression, args);
+        }
+    }
+
+    /// <summary>The writers stop when a progress update returns Cancel, and the GUI then deletes the
+    /// partial output. A progress window that fails to show an update must not be read as the user
+    /// cancelling, or the conversion is lost; only a real cancel stops it.</summary>
+    [TestMethod]
+    public void Update_CancelsOnlyWhenTheUserCancels()
+    {
+        var logic = new MainLogic(new ProgressForm.JobInfo(), new Map<string, int>(), calculateSHA1Mutex: new object())
+        {
+            PercentageUpdate = (_, _, _) => throw new InvalidOperationException("window handle not created"),
+        };
+        var message = new IterationListener.UpdateMessage { iterationIndex = 5, iterationCount = 20, message = string.Empty };
+        Assert.AreEqual(IterationListener.Status.Ok, logic.update(message), "a failed progress update cancelled the conversion");
+
+        logic.ForceExit();
+        Assert.AreEqual(IterationListener.Status.Cancel, logic.update(message), "a real cancel must still stop the write");
+    }
+
+    /// <summary>mz5 (read-only) and the pwiz text format have no writer. A <c>--mz5</c> or
+    /// <c>--text</c> left in an old command line must fail with an explanation, not be queued as
+    /// an input file.</summary>
+    [TestMethod]
+    public void ParseCommandLine_UnsupportedOutputFormatsAreRejected()
+    {
+        var logic = new MainLogic(new ProgressForm.JobInfo(), new Map<string, int>(), calculateSHA1Mutex: new object());
+        foreach (var flag in new[] { "--mz5", "--text" })
+        {
+            var e = Assert.ThrowsException<Exception>(() => logic.ParseCommandLine(_tempDir, flag + "|input.mzML"), flag);
+            StringAssert.Contains(e.Message, "no longer supported", flag);
+        }
+    }
+
+    /// <summary>mzML→MGF: GUI and CLI should emit the same byte stream (MGF is line-oriented
+    /// text; no XML re-shuffling between the two paths).</summary>
+    [TestMethod]
+    public void MzML_To_MGF_GuiMatchesCli()
+    {
+        string input = WriteTinyInput();
+        string cliOut = RunCli(input, "--mgf");
+        string guiOut = RunGui(input, "--mgf");
+        Assert.AreEqual(File.ReadAllText(cliOut, System.Text.Encoding.UTF8),
+                        File.ReadAllText(guiOut, System.Text.Encoding.UTF8),
+                        "MGF byte streams differ between CLI and GUI");
+    }
+
+#if !NO_VENDOR_SUPPORT
+    /// <summary>A multi-sample WIFF converts to one file per sample, each named for its run.</summary>
+    [TestMethod]
+    public void Wiff_ConvertsEverySample()
+    {
+        string sciexData = null;
+        for (string dir = AppContext.BaseDirectory; !string.IsNullOrEmpty(dir) && sciexData == null; dir = Path.GetDirectoryName(dir))
+        {
+            string candidate = Path.Combine(dir, "pwiz", "data", "vendor_readers", "Sciex", "Reader_Sciex_Test.data");
+            if (Directory.Exists(candidate))
+                sciexData = candidate;
+        }
+        Assert.IsNotNull(sciexData, "Reader_Sciex_Test.data not found above " + AppContext.BaseDirectory);
+
+        string outDir = Path.Combine(_tempDir, "gui");
+        Directory.CreateDirectory(outDir);
+        var logic = new MainLogic(new ProgressForm.JobInfo(), new Map<string, int>(), calculateSHA1Mutex: new object());
+        logic.QueueWork(logic.ParseCommandLine(outDir, Path.Combine(sciexData, "Enolase_repeats_AQv1.4.2.wiff")));
+        MainLogic.Work();
+
+        var expected = Enumerable.Range(1, 10).Select(i => $"Enolase_repeats_AQv1.4.2-20070918_En_{i:00}.mzML");
+        CollectionAssert.AreEquivalent(expected.ToArray(), Directory.GetFiles(outDir).Select(Path.GetFileName).ToArray());
+    }
+#endif
 }

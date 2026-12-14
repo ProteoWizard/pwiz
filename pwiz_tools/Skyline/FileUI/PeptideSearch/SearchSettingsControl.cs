@@ -19,7 +19,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using pwiz.Common.Chemistry;
@@ -33,26 +35,56 @@ using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.Util;
+using pwiz.Skyline.Util.Extensions;
 
 namespace pwiz.Skyline.FileUI.PeptideSearch
 {
     public partial class SearchSettingsControl : UserControl
     {
         private ImportPeptideSearch ImportPeptideSearch { get; set; }
-        private readonly ImportPeptideSearchDlg _documentContainer;
+        private readonly RunPeptideSearchDlg _documentContainer;
         private readonly FullScanSettingsControl _hardklorInstrumentSettingsControl;
-        private SearchEngine? _searchEngine;
+        private SearchEngine? _searchEngine; // The engine ImportPeptideSearch.SearchEngine was made as
+        private MsFraggerSearchEngine.DataType? _engineDataType; // What an MSFragger engine was made to search
+        private bool _engineChosen; // The user, or a preset, chose the engine
+        private readonly int _logoMaxWidth;
+        private SearchEngine? _preferredEngine;
+        private readonly Dictionary<SearchEngine, string> _engineNames = new Dictionary<SearchEngine, string>();
+        private List<SearchEngine> _engineChoices = new List<SearchEngine>();
+        private SearchSettingsPreset _preset; // Applied to its engine whenever that engine is made for the spectra
+        private bool _presetTolerancesSet; // The preset's tolerances are in the text boxes, where the user may since have changed them
 
-        public SearchSettingsControl(ImportPeptideSearchDlg documentContainer, ImportPeptideSearch importPeptideSearch)
+        /// <summary>
+        /// The engines that search DDA spectra.
+        /// </summary>
+        private static readonly SearchEngine[] DDA_SEARCH_ENGINES =
+        {
+            SearchEngine.MSAmanda, SearchEngine.MSGFPlus, SearchEngine.MSFragger, SearchEngine.Comet, SearchEngine.Tide
+        };
+
+        /// <summary>
+        /// The engines that search DIA spectra: the DDA engines through the pseudo-DDA spectra DIA-Umpire makes
+        /// (MSFragger also directly), and DIA-NN directly. The DIA Workflow page after this one shows the
+        /// settings of how the engine chosen searches them.
+        /// </summary>
+        private static readonly SearchEngine[] DIA_SEARCH_ENGINES =
+            DDA_SEARCH_ENGINES.Concat(new[] { SearchEngine.DIANN }).ToArray();
+
+        public SearchSettingsControl(RunPeptideSearchDlg documentContainer, ImportPeptideSearch importPeptideSearch)
         {
             InitializeComponent();
+            _logoMaxWidth = pBLogo.Width;
             ImportPeptideSearch = importPeptideSearch;
             _documentContainer = documentContainer;
 
+            // The designer's items name the engines in SearchEngine order
+            for (int i = 0; i < searchEngineComboBox.Items.Count; i++)
+                _engineNames[(SearchEngine) i] = (string) searchEngineComboBox.Items[i];
+            _engineNames[SearchEngine.DIANN] = @"DIA-NN";
+
             if (ImportPeptideSearch.IsFeatureDetection)
             {
-                SearchEngineComboBox_SelectedIndexChanged(null, null); // Initialize
-                _searchEngine = SearchEngine.Hardklor;
+                MakeSelectedSearchEngine(); // Hardklor
                 // Hide all controls other than the logo picture box
                 foreach (Control control in Controls)
                 {
@@ -65,12 +97,12 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 // Add the Hardklor full scan settings control, used only when the user set FullScan analyzer to "Centroided"
                 // Otherwise just displays the previously designated Full Scan settings
                 _hardklorInstrumentSettingsControl = new FullScanSettingsControl(_documentContainer, ImportPeptideSearch.eFeatureDetectionPhase.hardklor_settings);
-                _hardklorInstrumentSettingsControl.ModifyOptionsForImportPeptideSearchWizard(ImportPeptideSearchDlg.Workflow.feature_detection, false, ImportPeptideSearch.eFeatureDetectionPhase.hardklor_settings);
+                _hardklorInstrumentSettingsControl.ModifyOptionsForImportPeptideSearchWizard(PeptideSearchWizardDlg.Workflow.feature_detection, false, ImportPeptideSearch.eFeatureDetectionPhase.hardklor_settings);
                 Controls.Add(_hardklorInstrumentSettingsControl);
-                _hardklorInstrumentSettingsControl.Location = new System.Drawing.Point(0, 0);
+                _hardklorInstrumentSettingsControl.Location = new Point(0, 0);
                 // And adjust location of the other settings controls
                 groupBoxHardklor.Enabled = groupBoxHardklor.Visible = true;
-                groupBoxHardklor.Location = new System.Drawing.Point(_hardklorInstrumentSettingsControl.GroupBoxMS1Bounds.Left, _hardklorInstrumentSettingsControl.GroupBoxMS1Bounds.Bottom + 10);
+                groupBoxHardklor.Location = new Point(_hardklorInstrumentSettingsControl.GroupBoxMS1Bounds.Left, _hardklorInstrumentSettingsControl.GroupBoxMS1Bounds.Bottom + 10);
                 groupBoxHardklor.Width = _hardklorInstrumentSettingsControl.GroupBoxMS1Bounds.Width;
                 toolTip1.SetToolTip(labelHardklorMinIdotP, toolTip1.GetToolTip(textHardklorMinIdotP));
                 toolTip1.SetToolTip(lblHardklorSignalToNoise, toolTip1.GetToolTip(textHardklorSignalToNoise));
@@ -89,28 +121,160 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         public void InitializeControls()
         {
-            if (_searchEngine == null || ImportPeptideSearch.IsDIASearch && _searchEngine != SearchEngine.MSFragger)
-                searchEngineComboBox.SelectedIndex = ImportPeptideSearch.IsDIASearch ? 2 : 0; // currently only supported by MSFragger
+            if (!ImportPeptideSearch.IsFeatureDetection)
+                LoadEngineChoices();
 
             LoadMassUnitEntries();
         }
 
-        private void SearchEngineComboBox_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            if (_searchEngine == SelectedSearchEngine && ImportPeptideSearch.SearchEngine?.IsDisposed != true)
-                return; // nothing to do
+        private bool IsDiaWorkflow => _documentContainer.WorkflowType == PeptideSearchWizardDlg.Workflow.dia;
 
-            if (ImportPeptideSearch.IsDIASearch && SelectedSearchEngine != SearchEngine.MSFragger) // currently only supported by MSFragger
+        /// <summary>
+        /// The engine the list starts at when the user has not chosen one (the Search menu's DIA-NN
+        /// item), once the list offers it.
+        /// </summary>
+        public void PreferEngine(SearchEngine engine)
+        {
+            _preferredEngine = engine;
+        }
+
+        /// <summary>
+        /// Offers the engines of the workflow chosen on the first page: for DIA, every engine, which the DIA
+        /// Workflow page then sets up; otherwise the DDA engines. Makes the engine again when what it
+        /// searches has changed, since engines are made for it.
+        /// </summary>
+        private void LoadEngineChoices()
+        {
+            var choices = (IsDiaWorkflow ? DIA_SEARCH_ENGINES : DDA_SEARCH_ENGINES).ToList();
+            // DIA spectra are searched directly by MSFragger unless the user chooses otherwise
+            var defaultEngine = IsDiaWorkflow ? SearchEngine.MSFragger : choices[0];
+            SearchEngine engine;
+            if (_preset != null && choices.Contains(_preset.SearchEngine))
+                engine = _preset.SearchEngine;
+            else if (_engineChosen && _searchEngine.HasValue && choices.Contains(_searchEngine.Value))
+                engine = _searchEngine.Value;
+            else if (_preferredEngine.HasValue && choices.Contains(_preferredEngine.Value))
+                engine = _preferredEngine.Value;
+            else if (!IsDiaWorkflow && _searchEngine.HasValue && choices.Contains(_searchEngine.Value))
+                engine = _searchEngine.Value;
+            else
+                engine = defaultEngine;
+
+            searchEngineComboBox.SelectedIndexChanged -= SearchEngineComboBox_SelectedIndexChanged;
+            try
             {
-                MessageDlg.Show(Parent, DdaSearchResources.SearchSettingsControl_SelectedIndexChanged_Only_MSFragger_is_currently_supported);
-                SelectedSearchEngine = _searchEngine.Value; // go back to previous selection
-                return;
+                if (!choices.SequenceEqual(_engineChoices))
+                {
+                    _engineChoices = choices;
+                    searchEngineComboBox.Items.Clear();
+                    searchEngineComboBox.Items.AddRange(choices.Select(choice => (object) _engineNames[choice]).ToArray());
+                    searchEngineComboBox.Enabled = choices.Count > 1;
+                }
+                searchEngineComboBox.SelectedIndex = choices.IndexOf(engine);
+            }
+            finally
+            {
+                searchEngineComboBox.SelectedIndexChanged += SearchEngineComboBox_SelectedIndexChanged;
             }
 
-            _searchEngine = (SearchEngine) searchEngineComboBox.SelectedIndex;
+            if (_searchEngine == engine && ImportPeptideSearch.SearchEngine?.IsDisposed == false && IsEngineMadeForOtherSpectra)
+            {
+                UpdateEngineForSpectra(); // Keeps what the user set on this page
+            }
+            else if (_searchEngine != engine || ImportPeptideSearch.SearchEngine?.IsDisposed != false)
+            {
+                MakeSelectedSearchEngine();
+                if (_preset?.SearchEngine == engine)
+                    ApplyPresetSettings(_preset);
+            }
+        }
+
+        /// <summary>
+        /// What MSFragger searches, as the first page's workflow and the DIA Workflow page set it.
+        /// </summary>
+        private MsFraggerSearchEngine.DataType CurrentMsFraggerDataType => IsDiaWorkflow
+            ? _documentContainer.ConverterSettingsControl.MsFraggerDataType
+            : MsFraggerSearchEngine.DataType.dda;
+
+        // MSFragger's engine is made for the spectra it searches, which the DIA Workflow page can change
+        private bool IsEngineMadeForOtherSpectra => _searchEngine == SearchEngine.MSFragger && _engineDataType != CurrentMsFraggerDataType;
+
+        /// <summary>
+        /// Makes the engine again when the DIA Workflow page changed what it searches (MSFragger with or
+        /// without DIA-Umpire, gas phase fractions or not), keeping the values of this page and the
+        /// additional settings the user changed. True when it did; the caller saves the settings again.
+        /// </summary>
+        public bool UpdateEngineForSpectra()
+        {
+            if (ImportPeptideSearch.IsFeatureDetection || !IsEngineMadeForOtherSpectra)
+                return false;
+            string cutoff = textCutoff.Text;
+            var fragmentIons = cbFragmentIons.SelectedItem;
+            var ms2Analyzer = cbMs2Analyzer.SelectedItem;
+            var maxVariableMods = cbMaxVariableMods.SelectedItem;
+            var changedSettings = ImportPeptideSearch.SearchEngine.AdditionalSettings?.Values
+                .Where(setting => !setting.IsDefault).Select(setting => (setting.Name, setting.Value)).ToList();
+            MakeSelectedSearchEngine();
+            textCutoff.Text = cutoff;
+            if (fragmentIons != null && cbFragmentIons.Items.Contains(fragmentIons))
+                cbFragmentIons.SelectedItem = fragmentIons;
+            if (ms2Analyzer != null && cbMs2Analyzer.Items.Contains(ms2Analyzer))
+                cbMs2Analyzer.SelectedItem = ms2Analyzer;
+            if (maxVariableMods != null)
+                cbMaxVariableMods.SelectedItem = maxVariableMods;
+            var additionalSettings = ImportPeptideSearch.SearchEngine.AdditionalSettings;
+            if (changedSettings != null && additionalSettings != null)
+            {
+                foreach (var (name, value) in changedSettings)
+                {
+                    if (!additionalSettings.TryGetValue(name, out var setting))
+                        continue;
+                    try
+                    {
+                        setting.Value = value;
+                    }
+                    catch (ArgumentException)
+                    {
+                        // Out of range for the spectra the engine is now made for, so its default stays
+                    }
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The engines the search engine list offers.
+        /// </summary>
+        public IList<SearchEngine> SearchEngineChoices => _engineChoices;
+
+        private void SearchEngineComboBox_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (searchEngineComboBox.SelectedIndex < 0 ||
+                _searchEngine == SelectedSearchEngine && ImportPeptideSearch.SearchEngine?.IsDisposed == false)
+                return; // nothing to do
+
+            _engineChosen = true;
+            // An engine the user chose over the preset's is not set back to the preset's
+            if (_preset != null && _preset.SearchEngine != SelectedSearchEngine)
+                _preset = null;
+            MakeSelectedSearchEngine();
+        }
+
+        private void MakeSelectedSearchEngine()
+        {
+            _searchEngine = SelectedSearchEngine;
+            _engineDataType = _searchEngine == SearchEngine.MSFragger ? CurrentMsFraggerDataType : null;
             ImportPeptideSearch.SearchEngine?.Dispose();
             ImportPeptideSearch.SearchEngine = InitSelectedSearchEngine();
             InitializeEngine();
+        }
+
+        private bool _initializingEngine;
+
+        private void cbMs2Analyzer_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (!_initializingEngine && cbMs2Analyzer.SelectedIndex >= 0 && ImportPeptideSearch.SearchEngine != null)
+                ImportPeptideSearch.SearchEngine.SetMs2Analyzer(cbMs2Analyzer.SelectedItem.ToString());
         }
 
         public void UpdateControls()
@@ -137,27 +301,26 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
         }
 
-        public enum SearchEngine
-        {
-            MSAmanda,
-            MSGFPlus,
-            MSFragger,
-            Comet,
-            Tide,
-            Hardklor
 
-        }
+        /// <summary>The name the list shows for the selected engine.</summary>
+        public string SelectedSearchEngineName => _engineNames[SelectedSearchEngine];
 
         public SearchEngine SelectedSearchEngine
         {
             get
             {
-                return ImportPeptideSearch.IsFeatureDetection ? SearchEngine.Hardklor : (SearchEngine) searchEngineComboBox.SelectedIndex;
+                if (ImportPeptideSearch.IsFeatureDetection)
+                    return SearchEngine.Hardklor;
+                int index = searchEngineComboBox.SelectedIndex;
+                return index >= 0 ? _engineChoices[index] : _searchEngine ?? DDA_SEARCH_ENGINES[0];
             }
 
             set
             {
-                searchEngineComboBox.SelectedIndex = (int) value;
+                int index = _engineChoices.IndexOf(value);
+                if (index < 0)
+                    throw new ArgumentOutOfRangeException(nameof(value), value, null);
+                searchEngineComboBox.SelectedIndex = index;
             }
         }
 
@@ -235,8 +398,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     return EnsureRequiredFilesDownloaded(CometSearchEngine.FilesToDownload);
                 case SearchEngine.Tide:
                     return EnsureRequiredFilesDownloaded(TideSearchEngine.FilesToDownload);
-                case SearchEngine.Hardklor:
                 case SearchEngine.MSAmanda:
+                    return EnsureRequiredFilesDownloaded(MSAmandaSearchWrapper.FilesToDownload);
+                case SearchEngine.DIANN:
+                    return DiannDownloadDlg.EnsureDiannInstalled(TopLevelControl, ShowSearchToolsDlg);
+                case SearchEngine.Hardklor:
                     return true;
                 default:
                     throw new NotImplementedException();
@@ -248,8 +414,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             switch (searchEngine)
             {
                 case SearchEngine.Hardklor:
-                case SearchEngine.MSAmanda:
                     return Array.Empty<FileDownloadInfo>();
+                case SearchEngine.MSAmanda:
+                    return MSAmandaSearchWrapper.FilesToDownload;
                 case SearchEngine.MSGFPlus:
                     return MsgfPlusSearchEngine.FilesToDownload;
                 case SearchEngine.MSFragger:
@@ -258,6 +425,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     return CometSearchEngine.FilesToDownload;
                 case SearchEngine.Tide:
                     return TideSearchEngine.FilesToDownload;
+                case SearchEngine.DIANN:
+                    return DiannHelpers.FilesToDownload;
                 default:
                     throw new ArgumentOutOfRangeException();
             }
@@ -278,18 +447,15 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 case SearchEngine.MSGFPlus:
                     return new MsgfPlusSearchEngine();
                 case SearchEngine.MSFragger:
-                    MsFraggerSearchEngine.DataType dataType;
-                    if (!ImportPeptideSearch.IsDIASearch)
-                        dataType = MsFraggerSearchEngine.DataType.dda;
-                    else
-                        dataType = ImportPeptideSearch.IsGpfData ? MsFraggerSearchEngine.DataType.dia_gpf : MsFraggerSearchEngine.DataType.dia;
-                    return new MsFraggerSearchEngine(dataType);
+                    return new MsFraggerSearchEngine(CurrentMsFraggerDataType);
                 case SearchEngine.Comet:
                     return new CometSearchEngine(CutoffScore);
                 case SearchEngine.Tide:
                     return new TideSearchEngine(CutoffScore);
                 case SearchEngine.Hardklor:
                     return new HardklorSearchEngine(ImportPeptideSearch);
+                case SearchEngine.DIANN:
+                    return new DiannSearchEngine(Path.GetDirectoryName(_documentContainer.DocumentFilePath));
                 default:
                     throw new NotImplementedException();
             }
@@ -376,14 +542,45 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 cbMS2TolUnit.SelectedIndex = tmp <= 3 ? 0 : 1;
         }
 
+        /// <summary>
+        /// Shows the engine's logo at the height of its box, against the box's right edge, and no wider
+        /// than the box was made.
+        /// </summary>
+        private void ShowLogo(Image logo)
+        {
+            int right = pBLogo.Right;
+            int width = logo == null ? _logoMaxWidth : Math.Min(_logoMaxWidth, logo.Width * pBLogo.Height / logo.Height);
+            pBLogo.SetBounds(right - width, pBLogo.Top, width, pBLogo.Height);
+            pBLogo.Image = logo;
+        }
+
         public void InitializeEngine()
         {
             //lblSearchEngineName.Text = ImportPeptideSearch.SearchEngine.EngineName;
-            LoadComboboxEntries();
-            pBLogo.Image = ImportPeptideSearch.SearchEngine.SearchEngineLogo;
+            _initializingEngine = true;
+            try
+            {
+                LoadComboboxEntries();
+            }
+            finally
+            {
+                _initializingEngine = false;
+            }
+            ShowLogo(ImportPeptideSearch.SearchEngine.SearchEngineLogo);
             labelCutoff.Text = ImportPeptideSearch.SearchEngine.CutoffScoreLabel + @":";
             HandleSearchEngineBlurb();
             btnAdditionalSettings.Enabled = ImportPeptideSearch.SearchEngine.AdditionalSettings != null;
+            btnImportSettings.Visible = SearchSettingsParamsFileParser.SupportsImport(SelectedSearchEngine);
+
+            // Comet controls fragment tolerance via MS2 Analyzer (High/Low resolution)
+            bool cometFragmentTol = SelectedSearchEngine == SearchEngine.Comet;
+            lblMs2Tolerance.Enabled = !cometFragmentTol;
+            txtMS2Tolerance.Enabled = !cometFragmentTol;
+            label3.Enabled = !cometFragmentTol;
+            cbMS2TolUnit.Enabled = !cometFragmentTol;
+            if (cometFragmentTol)
+                txtMS2Tolerance.Text = string.Empty;
+
             ImportPeptideSearch.RemainingStepsInSearch = ImportPeptideSearch.IsFeatureDetection ? 2 : 1; // Hardklor is followed by one or more BullseyeSharp calls
         }
 
@@ -416,24 +613,44 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 BiblioSpecLiteBuilder.GetDefaultScoreThreshold(ImportPeptideSearch.SearchEngine.CutoffScoreName) ??
                 ImportPeptideSearch.SearchEngine.DefaultCutoffScore;
             ImportPeptideSearch.SearchEngine.SetCutoffScore(CutoffScore);
+
+            // DIA-NN chooses its mass accuracies itself when they are 0. To any other engine an empty
+            // field means its default, so a 0 left by DIA-NN goes back to empty.
+            bool isDiann = SelectedSearchEngine == SearchEngine.DIANN;
+            foreach (var txtTolerance in new[] { txtMS1Tolerance, txtMS2Tolerance })
+            {
+                if (isDiann && string.IsNullOrEmpty(txtTolerance.Text))
+                    txtTolerance.Text = 0.ToString(LocalizationHelper.CurrentCulture);
+                else if (!isDiann && double.TryParse(txtTolerance.Text, out double tolerance) && tolerance.Equals(0.0))
+                    txtTolerance.Text = string.Empty;
+            }
         }
 
         private void LoadMassUnitEntries()
         {
-            void ClearAndRestoreComboBoxItems(ComboBox cb, string[] newEntries)
+            void ClearAndRestoreComboBoxItems(ComboBox cb, TextBox txtTolerance, string[] newEntries)
             {
                 string oldSelection = cb.SelectedItem as string;
                 cb.Items.Clear();
                 cb.Items.AddRange(newEntries);
                 if (oldSelection != null && newEntries.Contains(oldSelection))
+                {
                     cb.SelectedIndex = newEntries.ToList().IndexOf(oldSelection);
+                    return;
+                }
+                // A tolerance in a unit the engine does not take (e.g. Da for DIA-NN) means nothing
+                // in the units it does
+                if (oldSelection != null)
+                    txtTolerance.Text = string.Empty;
+                if (newEntries.Length == 1)
+                    cb.SelectedIndex = 0;
             }
 
             var ms1Entries = ImportPeptideSearch.SearchEngine.PrecursorIonToleranceUnitTypes.Select(t => t.Name).ToArray();
-            ClearAndRestoreComboBoxItems(cbMS1TolUnit, ms1Entries);
+            ClearAndRestoreComboBoxItems(cbMS1TolUnit, txtMS1Tolerance, ms1Entries);
 
             var ms2Entries = ImportPeptideSearch.SearchEngine.FragmentIonToleranceUnitTypes.Select(t => t.Name).ToArray();
-            ClearAndRestoreComboBoxItems(cbMS2TolUnit, ms2Entries);
+            ClearAndRestoreComboBoxItems(cbMS2TolUnit, txtMS2Tolerance, ms2Entries);
         }
 
         private void LoadFragmentIonEntries()
@@ -488,7 +705,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 return false;
 
             var modSettings = _documentContainer.Document.Settings.PeptideSettings.Modifications;
-            var allMods = modSettings.StaticModifications.Union(modSettings.AllHeavyModifications);
+            var allMods = ImportPeptideSearch.SearchEngine.SearchesIsotopeLabels
+                ? modSettings.StaticModifications.Union(modSettings.AllHeavyModifications)
+                : modSettings.StaticModifications;
             ImportPeptideSearch.SearchEngine.SetModifications(allMods, Convert.ToInt32(cbMaxVariableMods.SelectedItem));
 
             if (ImportPeptideSearch.IsFeatureDetection)
@@ -544,13 +763,17 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
             ImportPeptideSearch.SearchEngine.SetPrecursorMassTolerance(PrecursorTolerance);
 
-            if (!helper.ValidateDecimalTextBox(txtMS2Tolerance, 0, 100, out _))
+            // Comet controls fragment tolerance via MS2 Analyzer selection, not text box
+            if (txtMS2Tolerance.Enabled)
             {
-                helper.ShowTextBoxError(txtMS2Tolerance, 
-                    PeptideSearchResources.DdaSearch_SearchSettingsControl_MS2_Tolerance_incorrect);
-                return false;
+                if (!helper.ValidateDecimalTextBox(txtMS2Tolerance, 0, 100, out _))
+                {
+                    helper.ShowTextBoxError(txtMS2Tolerance,
+                        PeptideSearchResources.DdaSearch_SearchSettingsControl_MS2_Tolerance_incorrect);
+                    return false;
+                }
+                ImportPeptideSearch.SearchEngine.SetFragmentIonMassTolerance(FragmentTolerance);
             }
-            ImportPeptideSearch.SearchEngine.SetFragmentIonMassTolerance(FragmentTolerance);
 
             string fragmentIons;
             if (!ValidateCombobox(cbFragmentIons, out fragmentIons))
@@ -616,23 +839,43 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         public MzTolerance PrecursorTolerance
         {
-            get { return new MzTolerance(double.Parse(txtMS1Tolerance.Text), (MzTolerance.Units) cbMS1TolUnit.SelectedIndex); }
+            get
+            {
+                var unitTypes = ImportPeptideSearch.SearchEngine.PrecursorIonToleranceUnitTypes;
+                var unit = cbMS1TolUnit.SelectedIndex >= 0 && cbMS1TolUnit.SelectedIndex < unitTypes.Length
+                    ? unitTypes[cbMS1TolUnit.SelectedIndex].Unit
+                    : MzTolerance.Units.ppm;
+                return new MzTolerance(double.Parse(txtMS1Tolerance.Text), unit);
+            }
 
             set
             {
                 txtMS1Tolerance.Text = value.Value.ToString(LocalizationHelper.CurrentCulture);
-                cbMS1TolUnit.SelectedIndex = (int)value.Unit;
+                var unitTypes = ImportPeptideSearch.SearchEngine.PrecursorIonToleranceUnitTypes;
+                int unitIndex = Array.FindIndex(unitTypes, u => u.Unit == value.Unit);
+                cbMS1TolUnit.SelectedIndex = Math.Max(0, unitIndex);
             }
         }
 
         public MzTolerance FragmentTolerance
         {
-            get { return new MzTolerance(double.Parse(txtMS2Tolerance.Text), (MzTolerance.Units) cbMS2TolUnit.SelectedIndex); }
+            get
+            {
+                var unitTypes = ImportPeptideSearch.SearchEngine.FragmentIonToleranceUnitTypes;
+                var unit = cbMS2TolUnit.SelectedIndex >= 0 && cbMS2TolUnit.SelectedIndex < unitTypes.Length
+                    ? unitTypes[cbMS2TolUnit.SelectedIndex].Unit
+                    : MzTolerance.Units.mz;
+                if (!double.TryParse(txtMS2Tolerance.Text, out double value))
+                    value = 0;
+                return new MzTolerance(value, unit);
+            }
 
             set
             {
                 txtMS2Tolerance.Text = value.Value.ToString(LocalizationHelper.CurrentCulture);
-                cbMS2TolUnit.SelectedIndex = (int)value.Unit;
+                var unitTypes = ImportPeptideSearch.SearchEngine.FragmentIonToleranceUnitTypes;
+                int unitIndex = Array.FindIndex(unitTypes, u => u.Unit == value.Unit);
+                cbMS2TolUnit.SelectedIndex = Math.Max(0, unitIndex);
             }
         }
 
@@ -705,6 +948,48 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             InitializeControls();
         }
 
+        private void btnImportSettings_Click(object sender, EventArgs e)
+        {
+            using (var openDlg = new OpenFileDialog())
+            {
+                // Comet and MSFragger .params files, and DIA-NN's .cfg argument lists
+                openDlg.Filter = TextUtil.FileDialogFiltersAll(TextUtil.FileDialogFilter(
+                    PeptideSearchResources.ImportPeptideSearchDlg_ImportPresetFromFile_Params_files,
+                    @".params", @".cfg"));
+                openDlg.Title = PeptideSearchResources.SearchSettingsControl_ImportFromParamsFile;
+                if (openDlg.ShowDialog(this) != DialogResult.OK)
+                    return;
+
+                string filePath = openDlg.FileName;
+                string defaultName = Path.GetFileNameWithoutExtension(filePath);
+
+                try
+                {
+                    var preset = SearchSettingsParamsFileParser.ImportFromFile(filePath, defaultName);
+
+                    // Check for existing preset with same name
+                    var existingPreset = Settings.Default.SearchSettingsPresets.FirstOrDefault(w => w.Name == defaultName);
+                    if (existingPreset != null)
+                    {
+                        var result = MessageDlg.Show(this,
+                            string.Format(PeptideSearchResources.SearchSettingsControl_OverwriteSettingsPreset_A_settings_preset_named__0__already_exists__Do_you_want_to_replace_it_, defaultName),
+                            false, MessageBoxButtons.YesNo);
+                        if (result != DialogResult.Yes)
+                            return;
+                        Settings.Default.SearchSettingsPresets.Remove(existingPreset);
+                    }
+
+                    _documentContainer.AddImportedPreset(preset);
+                }
+                catch (Exception ex)
+                {
+                    MessageDlg.ShowWithException(this,
+                        PeptideSearchResources.ImportPeptideSearchDlg_ImportPresetFromFile_Failed_to_import_settings_from_params_file,
+                        ex);
+                }
+            }
+        }
+
         private void btnEditSearchTools_Click(object sender, EventArgs e)
         {
             ShowSearchToolsDlg();
@@ -716,6 +1001,71 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             var driverTools = new SettingsListBoxDriver<SearchTool>(listbox, Settings.Default.SearchToolList);
             driverTools.LoadList();
             driverTools.EditList();
+        }
+
+        /// <summary>
+        /// Applies a preset's search engine and settings. A preset whose engine the list does not offer yet
+        /// (e.g. DIA-NN, before the DIA search method page chose it) is applied once it does.
+        /// </summary>
+        public void ApplySearchSettingsPreset(SearchSettingsPreset preset)
+        {
+            _preset = preset;
+            _presetTolerancesSet = false;
+            if (!_engineChoices.Contains(preset.SearchEngine))
+                return;
+
+            // Set search engine first (triggers InitializeEngine via event handler)
+            SelectedSearchEngine = preset.SearchEngine;
+            // The preset's DIA Workflow may have changed the spectra MSFragger searches, and its settings
+            // are checked against the engine made for them
+            if (IsEngineMadeForOtherSpectra)
+                MakeSelectedSearchEngine();
+            ApplyPresetSettings(preset);
+        }
+
+        /// <summary>
+        /// Applies a preset to the engine just made for it. The tolerances go into the text boxes only the
+        /// first time: the boxes keep their text when the engine is made again for other spectra, and the
+        /// user may have changed it since. The rest belongs to the engine and is applied every time.
+        /// </summary>
+        private void ApplyPresetSettings(SearchSettingsPreset preset)
+        {
+            if (!_presetTolerancesSet)
+            {
+                // Zero means clear the fields (use engine defaults), except for DIA-NN, which chooses
+                // them itself when they are 0
+                if (preset.PrecursorToleranceValue > 0 || preset.SearchEngine == SearchEngine.DIANN)
+                    PrecursorTolerance = preset.PrecursorTolerance;
+                else
+                    txtMS1Tolerance.Text = string.Empty;
+                if (preset.FragmentToleranceValue > 0 || preset.SearchEngine == SearchEngine.DIANN)
+                    FragmentTolerance = preset.FragmentTolerance;
+                else
+                    txtMS2Tolerance.Text = string.Empty;
+                _presetTolerancesSet = true;
+            }
+            MaxVariableMods = preset.MaxVariableMods;
+
+            // Set fragment ions if specified
+            if (!string.IsNullOrEmpty(preset.FragmentIons))
+            {
+                var index = cbFragmentIons.Items.IndexOf(preset.FragmentIons);
+                if (index >= 0)
+                    cbFragmentIons.SelectedIndex = index;
+            }
+
+            // Set MS2 analyzer if specified
+            if (!string.IsNullOrEmpty(preset.Ms2Analyzer))
+            {
+                var index = cbMs2Analyzer.Items.IndexOf(preset.Ms2Analyzer);
+                if (index >= 0)
+                    cbMs2Analyzer.SelectedIndex = index;
+            }
+
+            CutoffScore = preset.CutoffScore;
+
+            // Apply additional settings
+            preset.ApplyAdditionalSettings(ImportPeptideSearch.SearchEngine);
         }
     }
 

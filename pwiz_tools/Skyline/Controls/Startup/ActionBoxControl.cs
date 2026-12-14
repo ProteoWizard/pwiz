@@ -20,6 +20,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Controls.Startup
 {
@@ -30,7 +31,7 @@ namespace pwiz.Skyline.Controls.Startup
         }
     }
 
-    public partial class ActionBoxControl : UserControl
+    public partial class ActionBoxControl : UserControl, IButtonControl
     {
         private static readonly Color LIGHT_HOVER_COLOR = Color.FromArgb(217, 228, 243); // Hover color for action box items
         public string Caption { get { return labelCaption.Text; } set { labelCaption.Text = value; } }
@@ -39,22 +40,50 @@ namespace pwiz.Skyline.Controls.Startup
         public Action EventAction { get; set; }
         public bool IsProteomicOnly { get; set; } // If true, don't show in small molecule mode
 
+        /// <summary>
+        /// Surfaces the caption as the control's Text so generic UI automation (and accessibility
+        /// tools) can identify these tiles by their visible label, the same way they would a Button.
+        /// </summary>
+        public override string Text
+        {
+            // labelCaption is null only very early in construction (before InitializeComponent);
+            // fall back to the base value then.
+            get { return labelCaption == null ? base.Text : Caption; }
+            set { if (labelCaption == null) base.Text = value; else Caption = value; }
+        }
+
+        DialogResult IButtonControl.DialogResult { get; set; }
+
+        void IButtonControl.NotifyDefault(bool value)
+        {
+            // No default-button visual state for these tiles.
+        }
+
+        public void PerformClick()
+        {
+            ControlClick(this, EventArgs.Empty);
+        }
+
         public ActionBoxControl(int? imageWidth = null, int? imageHeight = null)
         {
             InitializeComponent();
 
+            // AutoScaleMode.Font has already scaled the designer geometry to the display DPI
+            // (on .NET the control scales itself in InitializeComponent); only the caller-
+            // supplied image sizes are still 96-DPI pixel values (issue #4599). The icon
+            // PictureBox uses StretchImage, so the tutorial bitmaps scale with it.
             if (imageWidth.HasValue)
             {
-                int deltaWidth = imageWidth.Value - iconPictureBox.Width;
+                int deltaWidth = DpiUtil.Scale(this, imageWidth.Value) - iconPictureBox.Width;
                 Width += deltaWidth;
-                iconPictureBox.Width = labelDescription.Width = imageWidth.Value;
+                iconPictureBox.Width = labelDescription.Width = DpiUtil.Scale(this, imageWidth.Value);
             }
             if (imageHeight.HasValue)
             {
-                int deltaHeight = imageHeight.Value - iconPictureBox.Height;
+                int deltaHeight = DpiUtil.Scale(this, imageHeight.Value) - iconPictureBox.Height;
                 Height += deltaHeight;
                 labelCaption.Top += deltaHeight;
-                iconPictureBox.Height = labelDescription.Height = imageHeight.Value;
+                iconPictureBox.Height = labelDescription.Height = DpiUtil.Scale(this, imageHeight.Value);
             }
         }
 

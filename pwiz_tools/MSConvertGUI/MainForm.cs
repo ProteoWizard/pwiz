@@ -31,15 +31,20 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
-using CustomDataSourceDialog;
-using pwiz.CLI.msdata;
-using pwiz.Common.Collections;
+// pwiz.CLI.msdata, pwiz.Common.Collections types (MSData, MSDataFile, ReaderList, ReaderConfig,
+// Map<,>, ...) are provided by Compat.cs in this namespace — no using needed.
+using Pwiz.Data.MsData;
+using pwiz.CommonMsData;
+using pwiz.CommonMsData.RemoteApi;
+using pwiz.CommonMsData.RemoteApi.WatersConnect;
 
 namespace MSConvertGUI
 {
     public partial class MainForm : BaseForm
     {
         IList<string> cmdline_args;
+        private string _loadedPreset; // the preset whose settings the controls currently hold
+        private bool _revertingPresetSelection;
         string SetDefaultsDataType = ""; // watch last-added filetype, offer to set defaults for that type
         string AboutButtonHelpText = "Version: " + Application.ProductVersion + "\r\n\r\n" +
             "Each control has a \"tooltip\": let your cursor rest atop a control for a moment to see a help message for that control.\r\n\r\n" +
@@ -89,24 +94,25 @@ namespace MSConvertGUI
             if (presetName == String.Empty)
                 presetName = "Generic";
             presetName += " Defaults";
+            const string genericDefaults = "Generic Defaults";
 
-            try
+            if (presetComboBox.Items.Contains(presetName))
             {
                 SelectPreset(presetName);
+                // Done unless the preset was refused and Generic Defaults is still untried.
+                if (_loadedPreset == presetName || presetName == genericDefaults)
+                    return;
             }
-            catch (FileNotFoundException)
+
+            if (presetComboBox.Items.Contains(genericDefaults))
             {
-                try
-                {
-                    SelectPreset("Generic Defaults");
-                }
-                catch
-                {
-                    // generic defaults not found, so create it
-                    setCfgFromGUI(MakePresetFilename("Generic Defaults"));
-                    SelectPreset("Generic Defaults");
-                }
+                SelectPreset(genericDefaults);
+                return;
             }
+
+            // generic defaults not found, so create it
+            setCfgFromGUI(MakePresetFilename(genericDefaults));
+            SelectPreset(genericDefaults);
         }
 
         public MainForm(IList<string> args)
@@ -114,6 +120,7 @@ namespace MSConvertGUI
             cmdline_args = args;
             InitializeComponent();
 
+            // ReSharper disable once VirtualMemberCallInConstructor
             Text = "MSConvertGUI" + (Environment.Is64BitProcess ? " (64-bit)" : "");
             LoadPresets();
             EnableDragAndDropRows(FilterDGV);
@@ -126,7 +133,17 @@ namespace MSConvertGUI
             if ("" != text)
                 lastFileboxText = text; // for use in setting browse directory
 
-            if (text.Count(o => "?*".Contains(o)) > 0)
+            if (item is MsDataFileUri msDataFileUri)
+            {
+                FileBox.Tag = msDataFileUri;
+                FileBox.Text = msDataFileUri.GetFileName();
+            }
+            else if (item is CredentialUrl)
+            {
+                FileBox.Tag = item;
+                FileBox.Text = text;
+            }
+            else if (text.Count(o => "?*".Contains(o)) > 0)
             {
                 string directory = Path.GetDirectoryName(text);
                 if (String.IsNullOrEmpty(directory))
@@ -140,30 +157,9 @@ namespace MSConvertGUI
             }
             else if (IsNetworkSource(text))
             {
-                var credentialMatch = Regex.Match(text, "(http[s]?://)([^:]+):([^@]+)@(.*)");
-                if (credentialMatch.Success)
-                {
-                    string url = credentialMatch.Groups[1].Value + credentialMatch.Groups[4].Value;
-                    string[] urlParts = new Uri(url).GetLeftPart(UriPartial.Authority).Split(':');
-                    LastUsedUnifiCredentials = new UnifiBrowserForm.Credentials
-                    {
-                        Username = credentialMatch.Groups[2].Value,
-                        Password = credentialMatch.Groups[3].Value,
-                        IdentityServer = urlParts[0] + ":" + urlParts[1] + ":50333",
-                        ClientScope = "unifi",
-                        ClientSecret = "secret"
-                    };
-                    UnifiCredentialsByUrl[url] = LastUsedUnifiCredentials;
-
-                    // NB: set Tag first because setting Text triggers FileBox_TextChanged
-                    FileBox.Tag = url;
-                    FileBox.Text = url;
-                }
-                else
-                {
-                    FileBox.Tag = text;
-                    FileBox.Text = text;
-                }
+                // NB: set Tag first because setting Text triggers FileBox_TextChanged
+                FileBox.Tag = (object) CredentialUrl.TryCreate(text) ?? text;
+                FileBox.Text = FileBox.Tag.ToString();
             }
             else
             {
@@ -218,20 +214,6 @@ namespace MSConvertGUI
             AnalyzerTypeBox.Text = "Any";
             PolarityBox.Text = "Any";
 
-            if (Properties.Settings.Default.LastUsedUnifiUrl.Length > 0)
-            {
-                try
-                {
-                    var unifiSettings = UnifiBrowserForm.Credentials.ParseUrlWithAuthentication(Properties.Settings.Default.LastUsedUnifiUrl);
-                    LastUsedUnifiHost = unifiSettings.Item1;
-                    LastUsedUnifiCredentials = unifiSettings.Item2;
-                }
-                catch (Exception ex)
-                {
-                    Program.HandleException(ex);
-                }
-            }
-
             FilesToConvertInParallelUpDown.Value = Properties.Settings.Default.NumFilesToConvertInParallel;
 
             thresholdTypeComboBox.Items.AddRange(thresholdTypes.Select(o => o.Key).ToArray());
@@ -240,10 +222,6 @@ namespace MSConvertGUI
             thresholdValueTextBox.Text = "100";
 
             ValidateNumpress(); // make sure numpress settings are reasonable
-
-            networkResourceComboBox.DisplayMember = "DisplayName";
-            networkResourceComboBox.Items.Insert(0, placeholder);
-            networkResourceComboBox.SelectedItem = placeholder;
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -252,84 +230,6 @@ namespace MSConvertGUI
             Process.GetCurrentProcess().Kill();
         }
 
-        class DummyComboBoxItem
-        {
-            public string DisplayName
-            {
-                get
-                {
-                    return "Browse network resource...";
-                }
-            }
-        }
-        private DummyComboBoxItem placeholder = new DummyComboBoxItem();
-
-        private Map<string, UnifiBrowserForm.Credentials> UnifiCredentialsByUrl = new Map<string, UnifiBrowserForm.Credentials>();
-        private string LastUsedUnifiHost;
-        private UnifiBrowserForm.Credentials LastUsedUnifiCredentials;
-
-        private void networkResourceComboBox_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            if (networkResourceComboBox.SelectedItem == null) return;
-            if (networkResourceComboBox.SelectedItem == placeholder) return;
-
-            if (networkResourceComboBox.SelectedItem.ToString() == "UNIFI")
-            {
-                var browser = new UnifiBrowserForm(LastUsedUnifiHost, LastUsedUnifiCredentials);
-                if (browser.ShowDialog() == DialogResult.OK)
-                {
-                    var selectedDataSources = browser.SelectedSampleResults.ToList();
-                    if (selectedDataSources.Count == 1)
-                    {
-                        setFileBoxText(selectedDataSources[0]);
-                        UnifiCredentialsByUrl[selectedDataSources[0].Url] = browser.SelectedCredentials;
-                    }
-                    else if (selectedDataSources.Count > 1)
-                    {
-                        foreach (var dataSource in selectedDataSources)
-                        {
-                            UnifiCredentialsByUrl[dataSource.Url] = browser.SelectedCredentials;
-                            FileListBox.Items.Add(dataSource);
-                        }
-
-                        /*if (String.IsNullOrEmpty(OutputBox.Text) ||
-                            !Directory.Exists(OutputBox.Text))
-                            OutputBox.Text = Path.GetDirectoryName(selectedDataSources[0]);*/
-
-                        RemoveFileButton.Enabled = FileListBox.Items.Count > 0;
-                    }
-                }
-
-                LastUsedUnifiHost = browser.SelectedHost;
-                if (browser.SelectedCredentials != null)
-                {
-                    LastUsedUnifiCredentials = browser.SelectedCredentials;
-                    Properties.Settings.Default.LastUsedUnifiUrl = LastUsedUnifiCredentials.GetUrlWithAuthentication(LastUsedUnifiHost);
-                }
-                else
-                    Properties.Settings.Default.LastUsedUnifiUrl = LastUsedUnifiHost;
-                Properties.Settings.Default.Save();
-            }
-
-            networkResourceComboBox.Items.Add(placeholder);
-            networkResourceComboBox.SelectedItem = placeholder;
-        }
-
-        private void networkResourceComboBox_DropDown(object sender, EventArgs e)
-        {
-            networkResourceComboBox.Items.Remove(placeholder);
-        }
-
-        private void networkResourceComboBox_Leave(object sender, EventArgs e)
-        {
-            //this covers user aborting the selection (by clicking away or choosing the system null drop down option)
-            //The control may not immedietly change, but if the user clicks anywhere else it will reset
-            if (networkResourceComboBox.SelectedItem != placeholder)
-            {
-                if (!networkResourceComboBox.Items.Contains(placeholder)) networkResourceComboBox.Items.Add(placeholder);
-                networkResourceComboBox.SelectedItem = placeholder;
-            }
-        }
 
         private void FilterBox_SelectedIndexChanged(object sender, EventArgs e)
         {
@@ -381,31 +281,45 @@ namespace MSConvertGUI
 
         public static string IdentifySource(object dataSource)
         {
-            if (dataSource is INetworkSource networkSource)
-                return ReaderList.FullReaderList.identify(networkSource.Url);
-            else
-                return ReaderList.FullReaderList.identify(dataSource.ToString());
+            if (dataSource is RemoteUrl)
+                return DataSourceUtil.TYPE_WATERS_RAW; // remote sources are Waters data
+            if (dataSource is MsDataFilePath msDataFilePath)
+                return ReaderList.FullReaderList.identify(msDataFilePath.FilePath);
+            if (dataSource is CredentialUrl credentialUrl)
+                return ReaderList.FullReaderList.identify(credentialUrl.Url);
+            if (dataSource.ToString().StartsWith(WatersConnectUrl.UrlPrefix, StringComparison.InvariantCultureIgnoreCase))
+                return DataSourceUtil.TYPE_WATERS_RAW; // a typed waters_connect path, resolved at conversion time
+            return ReaderList.FullReaderList.identify(dataSource.ToString());
         }
 
         public static bool IsNetworkSource(object dataSource)
         {
-            return dataSource is INetworkSource ||
+            return dataSource is RemoteUrl ||
                    dataSource.ToString().StartsWith("http://", StringComparison.InvariantCultureIgnoreCase) ||
-                   dataSource.ToString().StartsWith("https://", StringComparison.InvariantCultureIgnoreCase);
+                   dataSource.ToString().StartsWith("https://", StringComparison.InvariantCultureIgnoreCase) ||
+                   dataSource.ToString().StartsWith(WatersConnectUrl.UrlPrefix, StringComparison.InvariantCultureIgnoreCase);
         }
 
         public bool IsValidSource(object dataSource)
         {
-            string sourcePath = dataSource.ToString();
+            if (dataSource is RemoteUrl)
+                return !FileListBox.Items.Contains(dataSource);
+            string sourcePath = dataSource is MsDataFilePath fp ? fp.FilePath : dataSource.ToString();
             return (IsNetworkSource(dataSource) || File.Exists(sourcePath) || Directory.Exists(sourcePath)) &&
                    !FileListBox.Items.Contains(dataSource) &&
                    !String.IsNullOrEmpty(IdentifySource(dataSource));
         }
 
+        /// <summary>The path the file box stands for: a browsed file is shown by name only.</summary>
+        private string FileBoxPath => FileBox.Tag is MsDataFilePath msDataFilePath ? msDataFilePath.FilePath : FileBox.Text;
+
         private void FileBox_TextChanged(object sender, EventArgs e)
         {
             string fileBoxText = FileBox.Text.Trim();
-            if (FileBox.Tag == null || FileBox.Tag is string) FileBox.Tag = fileBoxText;
+            // a browsed or listed source stays the Tag only while the box still shows it; once the
+            // text is cleared or edited, the text is the source
+            string shownText = FileBox.Tag is MsDataFileUri msDataFileUri ? msDataFileUri.GetFileName() : FileBox.Tag?.ToString();
+            if (FileBox.Tag == null || FileBox.Tag is string || fileBoxText != shownText) FileBox.Tag = fileBoxText;
             AddFileButton.Enabled = IsValidSource(FileBox.Tag);
         }
 
@@ -416,7 +330,7 @@ namespace MSConvertGUI
                 if (String.IsNullOrEmpty(OutputBox.Text))
                 {
                     if (!IsNetworkSource(FileBox.Tag))
-                        OutputBox.Text = Path.GetDirectoryName(FileBox.Text);
+                        OutputBox.Text = Path.GetDirectoryName(FileBoxPath);
                     else
                         OutputBox.Text = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                 }
@@ -426,7 +340,8 @@ namespace MSConvertGUI
                 presetSetDefaultButton.Text = "Save as defaults for " + SetDefaultsDataType + " data";
                 //setToolTip(presetSetDefaultButton, "Saves the current settings and uses them as the defaults next time you open " + SetDefaultsDataType + " data with MSConvertGUI.");
                 // and add to the list
-                FileListBox.Items.Add(FileBox.Tag);
+                // a typed URL with credentials is listed without them
+                FileListBox.Items.Add(FileBox.Tag is string typed ? (object) CredentialUrl.TryCreate(typed) ?? typed : FileBox.Tag);
                 FileBox.Clear();
                 RemoveFileButton.Enabled = true;
             }
@@ -455,54 +370,29 @@ namespace MSConvertGUI
 
         private void BrowseFileButton_Click(object sender, EventArgs e)
         {
-            var fileList = new List<string>();
-            foreach (var typeExtsPair in ReaderList.FullReaderList.getFileExtensionsByType())
-                if (typeExtsPair.Value.Count > 0) // e.g. exclude UNIFI
-                    fileList.Add(typeExtsPair.Key);
-            fileList.Sort();
-            fileList.Insert(0, "Any spectra format");
-
-            OpenDataSourceDialog browseToFileDialog;
-            browseToFileDialog = String.IsNullOrEmpty(FileBox.Text)
-                                     ? new OpenDataSourceDialog(fileList, lastFileboxText)
-                                     : new OpenDataSourceDialog(fileList, FileBox.Text);
-
-            #region Set up Delegates
-            browseToFileDialog.FolderType = x =>
-                                                {
-                                                    try
-                                                    {
-                                                        string type = ReaderList.FullReaderList.identify(x);
-                                                        if (type == String.Empty)
-                                                            return "File Folder";
-                                                        return type;
-                                                    }
-                                                    catch { return String.Empty; }
-                                                };
-            browseToFileDialog.FileType = x =>
-                                              {
-                                                  try
-                                                  {
-                                                      return ReaderList.FullReaderList.identify(x);
-                                                  }
-                                                  catch { return String.Empty; }
-                                              };
-            #endregion
-
-            if (browseToFileDialog.ShowDialog() == DialogResult.OK)
+            using (var browseToFileDialog = new MSConvertOpenDataSourceDialog())
             {
-                if (browseToFileDialog.DataSources.Count == 1)
-                    setFileBoxText(browseToFileDialog.DataSources[0]);
-                else if (browseToFileDialog.DataSources.Count > 1)
+                string initialDir = String.IsNullOrEmpty(FileBox.Text) ? lastFileboxText : FileBoxPath;
+                if (!String.IsNullOrEmpty(initialDir) && (File.Exists(initialDir) || Directory.Exists(initialDir)))
+                    browseToFileDialog.InitialDirectory = new MsDataFilePath(Path.GetDirectoryName(initialDir) ?? initialDir);
+
+                if (browseToFileDialog.ShowDialog(this) == DialogResult.OK)
                 {
-                    foreach (string dataSource in browseToFileDialog.DataSources)
-                        FileListBox.Items.Add(dataSource);
+                    var dataSources = browseToFileDialog.FileNames;
+                    if (dataSources.Length == 1)
+                        setFileBoxText(dataSources[0]);
+                    else if (dataSources.Length > 1)
+                    {
+                        foreach (var dataSource in dataSources)
+                            FileListBox.Items.Add(dataSource);
 
-                    if (String.IsNullOrEmpty(OutputBox.Text) ||
-                        !Directory.Exists(OutputBox.Text))
-                        OutputBox.Text = Path.GetDirectoryName(browseToFileDialog.DataSources[0]);
+                        var firstPath = dataSources[0] as MsDataFilePath;
+                        if (firstPath != null && (String.IsNullOrEmpty(OutputBox.Text) ||
+                            !Directory.Exists(OutputBox.Text)))
+                            OutputBox.Text = Path.GetDirectoryName(firstPath.FilePath);
 
-                    RemoveFileButton.Enabled = FileListBox.Items.Count > 0;
+                        RemoveFileButton.Enabled = FileListBox.Items.Count > 0;
+                    }
                 }
             }
         }
@@ -579,6 +469,11 @@ namespace MSConvertGUI
                     if (DemuxRemoveNonOverlappingEdgesCheckbox.Checked)
                         demuxArgs += " removeNonOverlappingEdges=true";
 
+                    // The filter validates it, as it does the mass error.
+                    string solveThreads = DemuxSolveThreadsValue.Text.Trim();
+                    if (!String.IsNullOrEmpty(solveThreads) && solveThreads != "1")
+                        demuxArgs += String.Format(" solveThreads={0}", solveThreads);
+
                     FilterDGV.Rows.Add(new[]
                         {
                             "demultiplex",
@@ -639,6 +534,7 @@ namespace MSConvertGUI
                         scanTimeHigh = String.IsNullOrEmpty(ScanTimeHigh.Text) ? "1e8" : ScanTimeHigh.Text;
                     }
 
+                    // ReSharper disable once VariableHidesOuterVariable
                     Action<string, string> addOrUpdateFilter = (filter, args) =>
                     {
                         foreach(DataGridViewRow row in FilterDGV.Rows)
@@ -744,7 +640,7 @@ namespace MSConvertGUI
             var commandLine = new StringBuilder();
             //Get config settings
 
-            if (!OutputExtensionBox.Text.IsNullOrEmpty() && OutputFormatBox.Text != OutputExtensionBox.Text)
+            if (!string.IsNullOrEmpty(OutputExtensionBox.Text) && OutputFormatBox.Text != OutputExtensionBox.Text)
                 commandLine.AppendFormat("--ext|{0}|", OutputExtensionBox.Text);
             ValidateNumpress(); // make sure numpress settings are reasonable
             switch (OutputFormatBox.Text)
@@ -755,14 +651,8 @@ namespace MSConvertGUI
                 case "mzMLb":
                     commandLine.Append("--mzMLb|");
                     break;
-                case "mz5":
-                    commandLine.Append("--mz5|");
-                    break;
                 case "mgf":
                     commandLine.Append("--mgf|");
-                    break;
-                case "text":
-                    commandLine.Append("--text|");
                     break;
                 case "ms1":
                     commandLine.Append("--ms1|");
@@ -784,8 +674,9 @@ namespace MSConvertGUI
             if (!WriteIndexBox.Checked)
                 commandLine.Append("--noindex|");
 
-            if (UseZlibBox.Checked)
-                commandLine.Append("--zlib|");
+            // msconvert.exe defaults --zlib to true, so we must emit --zlib=off explicitly when unchecked --
+            // otherwise this command line would silently re-enable compression when handed back to msconvert.exe.
+            commandLine.Append(UseZlibBox.Checked ? "--zlib|" : "--zlib=off|");
 
             if (GzipBox.Checked)
                 commandLine.Append("--gzip|");
@@ -828,16 +719,28 @@ namespace MSConvertGUI
         // if you update this, you probably need to update ConstructCommandLine too
         {
             // Get config settings
+            // ReSharper disable once StringIndexOfIsCultureSpecific.1
             Precision32.Checked = (commandLine.IndexOf("--32") >= 0);
             Precision64.Checked = !Precision32.Checked;
+            // ReSharper disable once StringIndexOfIsCultureSpecific.1
             WriteIndexBox.Checked = !(commandLine.IndexOf("--noindex") >= 0);
-            UseZlibBox.Checked = (commandLine.IndexOf("--zlib") >= 0);
+            // Match the bare --zlib token (framed by | separators), so --zlib=off does not satisfy a
+            // substring check and incorrectly tick the box.
+            // ReSharper disable once StringIndexOfIsCultureSpecific.1
+            UseZlibBox.Checked = ("|" + commandLine + "|").IndexOf("|--zlib|") >= 0;
+            // ReSharper disable once StringIndexOfIsCultureSpecific.1
             GzipBox.Checked = (commandLine.IndexOf("--gzip") >= 0);
+            // ReSharper disable once StringIndexOfIsCultureSpecific.1
             NumpressLinearBox.Checked = (commandLine.IndexOf("--numpressLinear") >= 0);
+            // ReSharper disable once StringIndexOfIsCultureSpecific.1
             NumpressSlofBox.Checked = (commandLine.IndexOf("--numpressSlof") >= 0);
+            // ReSharper disable once StringIndexOfIsCultureSpecific.1
             NumpressPicBox.Checked = (commandLine.IndexOf("--numpressPic") >= 0);
+            // ReSharper disable once StringIndexOfIsCultureSpecific.1
             CombineIonMobilitySpectraBox.Checked = (commandLine.IndexOf("--combineIonMobilitySpectra") >= 0);
+            // ReSharper disable once StringIndexOfIsCultureSpecific.1
             SimSpectraBox.Checked = (commandLine.IndexOf("--simAsSpectra") >= 0);
+            // ReSharper disable once StringIndexOfIsCultureSpecific.1
             SrmSpectraBox.Checked = (commandLine.IndexOf("--srmAsSpectra") >= 0);
             string OutputExtension = "";
 
@@ -854,9 +757,7 @@ namespace MSConvertGUI
                         break;
                     case "--mzXML":
                     case "--mzMLb":
-                    case "--mz5":
                     case "--mgf":
-                    case "--text":
                     case "--ms1":
                     case "--cms1":
                     case "--ms2":
@@ -874,6 +775,7 @@ namespace MSConvertGUI
                     case "--32":
                     case "--noindex":
                     case "--zlib":
+                    case "--zlib=off":
                     case "--gzip":
                     case "--numpressLinear":
                     case "--numpressSlof":
@@ -926,12 +828,19 @@ namespace MSConvertGUI
         private void presetSaveButton_Click(object sender, EventArgs e)
         {
             string presetName = presetComboBox.SelectedItem as string;
+            if (presetName == null)
+            {
+                // No preset is loaded (one was refused), so ask for a name rather than guess one.
+                presetSaveAsButton_Click(sender, e);
+                return;
+            }
             setCfgFromGUI(MakePresetFilename(presetName));
             SelectPreset(presetName);
         }
 
         private void presetSaveAsButton_Click(object sender, EventArgs e)
         {
+            // ReSharper disable once UsingStatementResourceInitialization
             using (var textInputPrompt = new TextInputPrompt("Preset Name", false, "")
             {
                 StartPosition = FormStartPosition.CenterParent,
@@ -966,15 +875,25 @@ namespace MSConvertGUI
             LoadPresets();
         }
 
-        private void SetGUIfromCfg(string cfgFileName) // populate buttons etc from config file
+        private bool SetGUIfromCfg(string cfgFileName) // populate buttons etc from config file
         {
             if (!File.Exists(cfgFileName))
             {
                 MessageBox.Show("Can't find config file \"" + cfgFileName + "\"");
-                return;
+                return false;
             }
             string cmdline = File.ReadAllText(cfgFileName);
+            foreach (var token in cmdline.Split('|'))
+            {
+                if (UnsupportedWriteFormats.TryGetReason(token, out var reason))
+                {
+                    MessageBox.Show("Preset \"" + Path.GetFileNameWithoutExtension(cfgFileName) + "\" uses " + token + ": " + reason + Environment.NewLine + Environment.NewLine +
+                                    "The preset was not loaded. To replace it, set the options you want and use Save As with the same name.");
+                    return false;
+                }
+            }
             SetControlsFromCommandline(cmdline);
+            return true;
         }
 
         private void StartButton_Click(object sender, EventArgs e)
@@ -993,14 +912,14 @@ namespace MSConvertGUI
 
                 filesToProcess.AddRange(from object item in FileListBox.Items select item);
             }
-            else if (String.IsNullOrEmpty(FileBox.Text) || !File.Exists(FileBox.Text))
+            else if (String.IsNullOrEmpty(FileBox.Text) || !File.Exists(FileBoxPath))
             {
                 MessageBox.Show("No files to process");
                 return;
             }
             else
             {
-                filesToProcess.Add(String.Format("--filelist|\"{0}\"", FileBox.Text));
+                filesToProcess.Add(String.Format("--filelist|\"{0}\"", FileBoxPath));
             }
 
             string outputFolder = String.IsNullOrEmpty(OutputBox.Text) ? Application.StartupPath
@@ -1016,7 +935,7 @@ namespace MSConvertGUI
             }
 
 
-            var pf = new ProgressForm(filesToProcess, outputFolder, commandLine, UnifiCredentialsByUrl);
+            var pf = new ProgressForm(filesToProcess, outputFolder, commandLine);
             pf.Text = "Conversion Progress";
             pf.ShowDialog();
 
@@ -1120,9 +1039,9 @@ namespace MSConvertGUI
             setToolTip(this.AddFileButton, "Adds the current file to the conversion list. You can drag the rows to reorder them.");
             setToolTip(this.FilterDGV, "Use the controls above to add conversion filters. The order can be significant. You can drag the rows to reorder them.");
             setToolTip(this.MakeTPPCompatibleOutputButton, "Check this to use TPP-compatible output settings, e.g. an MGF TITLE format like <basename>.<scan>.<scan>.<charge>.");
-            MSDataFile.WriteConfig mwc = new MSDataFile.WriteConfig(); // for obtaining default numpress tolerance
-            setToolTip(this.NumpressLinearBox, String.Format("Check this to use numpress linear prediction lossy compression for binary mz and rt data in mzML output (relative accuracy loss will not exceed {0}).  Note that not all mzML readers recognize this format.", mwc.numpressLinearErrorTolerance));
-            setToolTip(this.NumpressSlofBox, String.Format("Check this to use numpress short logged float lossy compression for binary intensities in mzML output (relative accuracy loss will not exceed  {0}).  Note that not all mzML readers recognize this format.", mwc.numpressSlofErrorTolerance));
+            var encoderDefaults = new Pwiz.Data.MsData.Encoding.BinaryEncoderConfig(); // for default numpress tolerances
+            setToolTip(this.NumpressLinearBox, String.Format("Check this to use numpress linear prediction lossy compression for binary mz and rt data in mzML output (relative accuracy loss will not exceed {0}).  Note that not all mzML readers recognize this format.", encoderDefaults.NumpressLinearErrorTolerance));
+            setToolTip(this.NumpressSlofBox, String.Format("Check this to use numpress short logged float lossy compression for binary intensities in mzML output (relative accuracy loss will not exceed  {0}).  Note that not all mzML readers recognize this format.", encoderDefaults.NumpressSlofErrorTolerance));
             setToolTip(this.NumpressPicBox, "Check this to use numpress positive integer lossy compression for binary intensities in mzML output (absolute accuracy loss will not exceed 0.5).  Note that not all mzML readers recognize this format.");
             setToolTip(this.CombineIonMobilitySpectraBox, "Check this to collapse the ion mobility dimension by combining mobility spectra together. When combining Bruker TDF data in the mzML format, the mobility of each scan is preserved in a new mobility binary data array. For PASEF data, the MS2s are combined on a per-precursor basis rather than per-frame.");
             setToolTip(this.SimSpectraBox, "Check this to request that SIM mode data be represented as spectra instead of chromatograms. Not all vendor formats support this mode.");
@@ -1202,6 +1121,9 @@ namespace MSConvertGUI
             setToolTip(this.DemuxMassErrorValue, massErrorHelp);
             setToolTip(this.DemuxMassErrorTypeBox, massErrorHelp);
             setToolTip(this.DemuxMassErrorLabel, massErrorHelp);
+            string solveThreadsHelp = "Threads solving each file's demultiplexing. Multiplies with the number of files converted in parallel.";
+            setToolTip(this.DemuxSolveThreadsValue, solveThreadsHelp);
+            setToolTip(this.DemuxSolveThreadsLabel, solveThreadsHelp);
             setToolTip(this.DemuxTypeBox, "Specify the type of multiplexing that was used to acquire the data.");
 
             string outputHelp = "Choose the directory for writing the converted file(s).";
@@ -1300,7 +1222,26 @@ namespace MSConvertGUI
 
         private void presetComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            SetGUIfromCfg(Path.Combine(PresetFolder, (presetComboBox.SelectedItem as string) + ".cmdline"));
+            var presetName = presetComboBox.SelectedItem as string;
+            if (_revertingPresetSelection || presetName == null)
+                return;
+            if (SetGUIfromCfg(Path.Combine(PresetFolder, presetName + ".cmdline")))
+            {
+                _loadedPreset = presetName;
+                return;
+            }
+
+            // The preset was rejected, so show the preset the controls still hold. Otherwise
+            // Save would write those settings into the rejected preset.
+            _revertingPresetSelection = true;
+            try
+            {
+                presetComboBox.SelectedIndex = _loadedPreset == null ? -1 : presetComboBox.Items.IndexOf(_loadedPreset);
+            }
+            finally
+            {
+                _revertingPresetSelection = false;
+            }
         }
 
         private void presetSetDefaultButton_Click(object sender, EventArgs e)
@@ -1394,6 +1335,7 @@ namespace MSConvertGUI
 
         private void DiaUmpireParamsFileBrowseButton_Click(object sender, EventArgs e)
         {
+            // ReSharper disable once UsingStatementResourceInitialization
             using (var ofd = new OpenFileDialog() {Title = "Pick DIA-Umpire Params File", CheckFileExists = true})
             {
                 if (ofd.ShowDialog(this) == DialogResult.Cancel)
