@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4.8) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -352,7 +353,7 @@ namespace pwiz.Osprey.Tasks
             string key = null;
             if (!string.IsNullOrEmpty(path))
             {
-                var info = new FileInfo(path);
+                var info = SearchIdentity.TargetFileInfo(path);
                 // A missing file gets no cache entry: LoadExperimentRecordsFrom owns that
                 // degrade, and caching "absent" would outlive the write that fixes it.
                 if (info.Exists)

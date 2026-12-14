@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4.8) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -198,6 +199,19 @@ namespace pwiz.Osprey.Core
         }
 
         /// <summary>
+        /// Metadata for the file a worker reads. FileInfo measures a symbolic link itself,
+        /// so independently staged links can disagree even when the file is unchanged.
+        /// The name used in the identity is still the one supplied by the caller.
+        /// </summary>
+        public static FileInfo TargetFileInfo(string path)
+        {
+            var info = new FileInfo(path);
+            if (info.Exists && (info.Attributes & FileAttributes.ReparsePoint) != 0)
+                return info.ResolveLinkTarget(returnFinalTarget: true) as FileInfo ?? info;
+            return info;
+        }
+
+        /// <summary>
         /// A fast identity hash for one file: file name + size + mtime, filesystem metadata
         /// only, no content hashing. The DIRECTORY portion is deliberately excluded so the
         /// same file identifies identically across Rust / .NET / OS variations (drive letter
@@ -215,9 +229,9 @@ namespace pwiz.Osprey.Core
                     ? string.Empty
                     : Path.GetFileName(path);
                 sb.AppendFormat("file_name:{0}\n", fileName);
-                if (!string.IsNullOrEmpty(path) && File.Exists(path))
+                var info = string.IsNullOrEmpty(path) ? null : TargetFileInfo(path);
+                if (info != null && info.Exists)
                 {
-                    var info = new FileInfo(path);
                     sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
                         "size:{0}\n", info.Length);
                     // Unix seconds matching Rust's library_identity_hash
