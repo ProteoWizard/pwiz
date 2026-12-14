@@ -73,6 +73,9 @@ namespace pwiz.ProteowizardWrapper
                 yield return typeExtsPair;
         }
 
+        /// <summary>False on processors with no HDF5 library, where mzMLb and mz5 can be neither read nor written.</summary>
+        public static bool SupportsHdf5Formats => Hdf5Support.IsAvailable;
+
         public static bool SupportsVendorPeakPicking(string path)
         {
             return SpectrumList_PeakPicker.SupportsVendorPeakPicking(path);

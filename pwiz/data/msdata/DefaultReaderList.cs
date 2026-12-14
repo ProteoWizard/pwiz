@@ -65,7 +65,8 @@ public sealed class ReaderList : IReader
         foreach (var r in _readers)
         {
             var key = r.TypeName;
-            if (!result.ContainsKey(key))
+            // A reader with no extensions cannot read anything here (mzMLb and mz5 without HDF5).
+            if (r.FileExtensions.Count > 0 && !result.ContainsKey(key))
                 result[key] = new List<string>(r.FileExtensions);
         }
         return result;

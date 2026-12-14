@@ -59,7 +59,9 @@ namespace pwiz.Skyline.Model
             if (diaUmpireConfig.WindowScheme == DiaUmpire.WindowScheme.SWATH_Variable)
                 Assume.IsTrue(diaUmpireConfig.VariableWindows.Any());
 
-            ApplyOutputFormat(_diaUmpireConfig.UseMzMlSpillFile ? @"mzML" : @"mz5");
+            // Without HDF5 (ARM64 builds) msconvert cannot write the mzMLb that stands in for mz5
+            bool useMzMl = _diaUmpireConfig.UseMzMlSpillFile || !MsDataFileImpl.SupportsHdf5Formats;
+            ApplyOutputFormat(useMzMl ? @"mzML" : @"mz5");
         }
 
         public DiaUmpire.Config DiaUmpireConfig => _diaUmpireConfig;

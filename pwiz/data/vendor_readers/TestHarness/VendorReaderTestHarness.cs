@@ -767,7 +767,9 @@ public static class VendorReaderTestHarness
         bool skipRoundTripForProfiler =
             IsCoverageProfilerActive() && !config.RunRoundTripUnderProfiler;
 
-        if (config.TestMzmlbRoundTrip && !skipRoundTripForProfiler && msd.Run.SpectrumList is not null)
+        // Builds for a processor with no libhdf5 (ARM64) cannot write mzMLb at all.
+        if (config.TestMzmlbRoundTrip && !skipRoundTripForProfiler && Hdf5Support.IsAvailable
+            && msd.Run.SpectrumList is not null)
         {
             var encoderConfig = new Pwiz.Data.MsData.Encoding.BinaryEncoderConfig();
             encoderConfig.PrecisionOverrides[CVID.MS_intensity_array] =

@@ -31,4 +31,15 @@
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
   </ItemGroup>
 
+  <!-- The processors HDF.PInvoke has a libhdf5 for. On any other, NO_HDF5 turns mzMLb and mz5
+       off (Hdf5Support.cs). Add a processor here once a libhdf5 1.10 for it ships beside the app,
+       or override one build with -p:PwizHdf5Processors=... -->
+  <PropertyGroup>
+    <PwizHdf5Processors Condition="'$(PwizHdf5Processors)' == ''">x64;x86</PwizHdf5Processors>
+    <_PwizHdf5List>;$(PwizHdf5Processors);</_PwizHdf5List>
+  </PropertyGroup>
+  <PropertyGroup Condition="!$(_PwizHdf5List.Contains(';$(PwizTargetProcessor);'))">
+    <DefineConstants>$(DefineConstants);NO_HDF5</DefineConstants>
+  </PropertyGroup>
+
 </Project>

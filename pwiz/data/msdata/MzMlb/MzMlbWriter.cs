@@ -66,6 +66,8 @@ public sealed class MzMlbWriter
     {
         ArgumentNullException.ThrowIfNull(msd);
         ArgumentException.ThrowIfNullOrEmpty(path);
+        if (!Hdf5Support.IsAvailable)
+            throw Hdf5Support.CreateNotSupportedException("mzMLb");
 
         ContinueOnErrorPolicy.WriteUntilNothingNewIsSkipped(
             excluded => WritePass(msd, path, excluded), canRewrite: true, MzmlWriter.COUNTS_STILL_INCLUDE, SkipLog);

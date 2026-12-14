@@ -22,8 +22,11 @@ public sealed class Mz5ReaderAdapter : IReader
     /// <inheritdoc/>
     public CVID CvType => CVID.MS_mz5_format;
 
+    private static readonly string[] s_extensions = { ".mz5" };
+
     /// <inheritdoc/>
-    public IReadOnlyList<string> FileExtensions { get; } = new[] { ".mz5" };
+    /// <remarks>Empty without HDF5, so file dialogs do not offer mz5.</remarks>
+    public IReadOnlyList<string> FileExtensions => Hdf5Support.IsAvailable ? s_extensions : Array.Empty<string>();
 
     // Same HDF5 magic as mzMLb (every HDF5 file starts with these bytes); the
     // distinguishing check is whether the file has an mz5-shaped FileInformation
@@ -41,6 +44,8 @@ public sealed class Mz5ReaderAdapter : IReader
             bool magic = true;
             for (int i = 0; i < Hdf5Magic.Length; i++)
                 if ((byte)head[i] != Hdf5Magic[i]) { magic = false; break; }
+            if (magic && !Hdf5Support.IsAvailable)
+                return HasExtension(filename) ? CvType : CVID.CVID_Unknown;
             if (magic)
             {
                 // HDF5 file: open under mz5 rules to see if it has a
@@ -57,11 +62,15 @@ public sealed class Mz5ReaderAdapter : IReader
             }
         }
 
-        foreach (var ext in FileExtensions)
-            if (filename.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
-                return CvType;
+        return HasExtension(filename) ? CvType : CVID.CVID_Unknown;
+    }
 
-        return CVID.CVID_Unknown;
+    private static bool HasExtension(string filename)
+    {
+        foreach (var ext in s_extensions)
+            if (filename.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
     }
 
     /// <inheritdoc/>
@@ -69,6 +78,8 @@ public sealed class Mz5ReaderAdapter : IReader
     {
         ArgumentNullException.ThrowIfNull(filename);
         ArgumentNullException.ThrowIfNull(result);
+        if (!Hdf5Support.IsAvailable)
+            throw Hdf5Support.CreateNotSupportedException(TypeName);
 
         // Open and walk the document-level metadata tables. The connection
         // is refcounted: Mz5SpectrumList and Mz5ChromatogramList each AddRef

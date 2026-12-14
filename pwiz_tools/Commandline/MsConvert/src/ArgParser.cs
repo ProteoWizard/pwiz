@@ -50,6 +50,9 @@ internal static class ArgParser
 
         if (config.InputFiles.Count == 0)
             throw new ArgumentException("No input files specified. Use --help for usage.");
+        // Report a missing HDF5 before any input is read, not after converting the first file.
+        if (config.WriteConfig.Format == WriteFormat.MzMLb && !Hdf5Support.IsAvailable)
+            throw new ArgumentException(Hdf5Support.CreateNotSupportedException("mzMLb").Message);
         ApplyZstd(config);
         return config;
     }

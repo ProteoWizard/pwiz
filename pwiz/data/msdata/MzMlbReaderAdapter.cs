@@ -20,8 +20,11 @@ public sealed class MzMlbReaderAdapter : IReader
     /// <inheritdoc/>
     public CVID CvType => CVID.MS_mzMLb_format;
 
+    private static readonly string[] s_extensions = { ".mzMLb", ".mzmlb" };
+
     /// <inheritdoc/>
-    public IReadOnlyList<string> FileExtensions { get; } = new[] { ".mzMLb", ".mzmlb" };
+    /// <remarks>Empty without HDF5, so file dialogs do not offer mzMLb.</remarks>
+    public IReadOnlyList<string> FileExtensions => Hdf5Support.IsAvailable ? s_extensions : Array.Empty<string>();
 
     // HDF5 file signature. Every HDF5 file starts with these 8 bytes regardless
     // of compression / chunking settings; the magic is HDF5's format-version
@@ -42,6 +45,8 @@ public sealed class MzMlbReaderAdapter : IReader
             {
                 if ((byte)head[i] != Hdf5Magic[i]) { magicMatches = false; break; }
             }
+            if (magicMatches && !Hdf5Support.IsAvailable)
+                return HasExtension(filename) ? CvType : CVID.CVID_Unknown;
             if (magicMatches)
             {
                 // Open in identify mode to confirm there's an actual "mzML"
@@ -59,11 +64,7 @@ public sealed class MzMlbReaderAdapter : IReader
             }
         }
 
-        foreach (var ext in FileExtensions)
-            if (filename.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
-                return CvType;
-
-        return CVID.CVID_Unknown;
+        return HasExtension(filename) ? CvType : CVID.CVID_Unknown;
     }
 
     /// <inheritdoc/>
@@ -71,6 +72,8 @@ public sealed class MzMlbReaderAdapter : IReader
     {
         ArgumentNullException.ThrowIfNull(filename);
         ArgumentNullException.ThrowIfNull(result);
+        if (!Hdf5Support.IsAvailable)
+            throw Hdf5Support.CreateNotSupportedException(TypeName);
 
         // The MzMlbConnection owns the HDF5 handles for the file (the mzML
         // dataset + every binary dataset we touch during this read). For the
@@ -134,6 +137,14 @@ public sealed class MzMlbReaderAdapter : IReader
         {
             conn?.Dispose();
         }
+    }
+
+    private static bool HasExtension(string filename)
+    {
+        foreach (var ext in s_extensions)
+            if (filename.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
     }
 
     /// <summary>mzMLb spectrum-byte-offset index loaded from the HDF5

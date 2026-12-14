@@ -61,7 +61,9 @@ internal sealed class ConversionSettings : ObservableObject
     /// <summary>The MGF title TPP expects: &lt;basename&gt;.&lt;scan&gt;.&lt;scan&gt;.&lt;charge&gt;.</summary>
     public const string TppTitleMakerArguments = "<RunId>.<ScanNumber>.<ScanNumber>.<ChargeState> File:\"<SourcePath>\", NativeID:\"<Id>\"";
 
-    public static IReadOnlyList<string> OutputFormats { get; } = new[] { "mzML", "mzXML", "mzMLb", "mgf", "ms1", "cms1", "ms2", "cms2" };
+    public static IReadOnlyList<string> OutputFormats { get; } =
+        new[] { "mzML", "mzXML", "mzMLb", "mgf", "ms1", "cms1", "ms2", "cms2" }
+            .Where(format => format != "mzMLb" || Pwiz.Data.MsData.Hdf5Support.IsAvailable).ToArray();
 
     private string _outputFormat = "mzML";
     private string _outputExtension = string.Empty;
