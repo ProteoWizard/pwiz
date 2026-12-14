@@ -27,6 +27,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
+using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.FDR;
@@ -338,16 +339,7 @@ namespace pwiz.Osprey.Tasks
                 // log, and nothing says WHERE it landed - which matters because --work-dir
                 // redirects this path away from the data directory (ArtifactPaths.ResolveCacheDir),
                 // so a run can rebuild caches that already exist beside the mzML.
-                long cacheBytes = 0;
-                try
-                {
-                    if (File.Exists(cachePath))
-                        cacheBytes = new FileInfo(cachePath).Length;
-                }
-                catch
-                {
-                    cacheBytes = 0;
-                }
+                long cacheBytes = PathEx.GetTargetFileLength(cachePath);
                 ctx.LogInfo(string.Format(OspreyTasksResources.ScoringTaskShared_EnsureSpectraCache_Saved_spectra_cache___0__MS2____1__MS1___2__GB__to___3__,
                     mzmlResult.Ms2Spectra.Count, mzmlResult.Ms1Spectra.Count,
                     cacheBytes / 1024.0 / 1024.0 / 1024.0, cachePath));

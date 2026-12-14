@@ -73,13 +73,11 @@ namespace pwiz.CarafeSharp.Tasks
                 }
                 return identities.Append(']').ToString();
             }
-            var info = new FileInfo(path);
             // Keep the staged name, but measure the file the task reads. A symlink's own
             // length and timestamp can stay unchanged when the FASTA changes.
-            string name = info.Name;
-            if (info.Exists && (info.Attributes & FileAttributes.ReparsePoint) != 0)
-                info = info.ResolveLinkTarget(returnFinalTarget: true) as FileInfo ?? info;
-            if (!info.Exists)
+            string name = Path.GetFileName(path);
+            var info = PathEx.GetTargetFileInfo(path);
+            if (info == null)
                 return name + @":missing";
             return name + @":" + info.Length.ToString(CultureInfo.InvariantCulture) + @":" +
                    info.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture);

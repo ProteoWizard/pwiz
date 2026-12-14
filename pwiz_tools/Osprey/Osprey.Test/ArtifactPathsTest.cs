@@ -26,6 +26,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.IO;
 using pwiz.Osprey.Tasks;
@@ -187,6 +188,80 @@ namespace pwiz.Osprey.Test
                 File.SetLastWriteTimeUtc(source, File.GetLastWriteTimeUtc(source).AddMinutes(-1));
                 Assert.AreNotEqual(identity, SearchIdentity.FileIdentityTerm(second));
                 Assert.AreEqual(SearchIdentity.FileIdentityTerm(source), SearchIdentity.FileIdentityTerm(second));
+            }
+            finally
+            {
+                dir.Delete(true);
+            }
+        }
+
+        /// <summary>
+        /// <c>PathEx.GetTargetFileInfo</c> measures the file a path leads to, through any
+        /// chain of links, and answers null - never an exception - for anything it cannot
+        /// measure. The link cases run wherever the account may create links, which on
+        /// Windows needs Developer Mode or elevation.
+        /// </summary>
+        [TestMethod]
+        public void TestTargetFileInfo()
+        {
+            var dir = Directory.CreateTempSubdirectory();
+            try
+            {
+                string source = Path.Combine(dir.FullName, @"source.bin");
+                File.WriteAllBytes(source, new byte[1234]);
+                var stamp = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+                File.SetLastWriteTimeUtc(source, stamp);
+
+                var info = PathEx.GetTargetFileInfo(source);
+                Assert.IsNotNull(info);
+                Assert.AreEqual(1234, info.Length);
+                Assert.AreEqual(stamp, info.LastWriteTimeUtc);
+                Assert.AreEqual(1234, PathEx.GetTargetFileLength(source));
+
+                string missing = Path.Combine(dir.FullName, @"missing.bin");
+                foreach (string unmeasurable in new[] { null, string.Empty, missing, dir.FullName, "bad\0path" })
+                {
+                    Assert.IsNull(PathEx.GetTargetFileInfo(unmeasurable), unmeasurable);
+                    Assert.AreEqual(0, PathEx.GetTargetFileLength(unmeasurable), unmeasurable);
+                }
+
+                string linkDir = dir.CreateSubdirectory(@"staged").FullName;
+                string link = Path.Combine(linkDir, @"staged.bin");
+                try
+                {
+                    File.CreateSymbolicLink(link, Path.GetRelativePath(linkDir, source));
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    return; // This account may not create links.
+                }
+                string chained = Path.Combine(dir.FullName, @"chained.bin");
+                File.CreateSymbolicLink(chained, link);
+                foreach (string staged in new[] { link, chained })
+                {
+                    info = PathEx.GetTargetFileInfo(staged);
+                    Assert.IsNotNull(info, staged);
+                    Assert.AreEqual(1234, info.Length, staged);
+                    Assert.AreEqual(stamp, info.LastWriteTimeUtc, staged);
+                    Assert.AreEqual(1234, PathEx.GetTargetFileLength(staged), staged);
+                }
+                // Not what the link itself reports.
+                Assert.AreNotEqual(1234, new FileInfo(link).Length);
+
+                // A change behind the link is seen through it.
+                File.WriteAllBytes(source, new byte[99]);
+                Assert.AreEqual(99, PathEx.GetTargetFileLength(chained));
+
+                string dangling = Path.Combine(dir.FullName, @"dangling.bin");
+                File.CreateSymbolicLink(dangling, missing);
+                Assert.IsNull(PathEx.GetTargetFileInfo(dangling));
+
+                string loopA = Path.Combine(dir.FullName, @"loop-a.bin");
+                string loopB = Path.Combine(dir.FullName, @"loop-b.bin");
+                File.CreateSymbolicLink(loopA, loopB);
+                File.CreateSymbolicLink(loopB, loopA);
+                Assert.IsNull(PathEx.GetTargetFileInfo(loopA));
+                Assert.AreEqual(0, PathEx.GetTargetFileLength(loopA));
             }
             finally
             {

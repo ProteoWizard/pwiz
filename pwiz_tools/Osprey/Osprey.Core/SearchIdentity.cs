@@ -27,6 +27,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using pwiz.Common.SystemUtil;
 
 namespace pwiz.Osprey.Core
 {
@@ -199,19 +200,6 @@ namespace pwiz.Osprey.Core
         }
 
         /// <summary>
-        /// Metadata for the file a worker reads. FileInfo measures a symbolic link itself,
-        /// so independently staged links can disagree even when the file is unchanged.
-        /// The name used in the identity is still the one supplied by the caller.
-        /// </summary>
-        public static FileInfo TargetFileInfo(string path)
-        {
-            var info = new FileInfo(path);
-            if (info.Exists && (info.Attributes & FileAttributes.ReparsePoint) != 0)
-                return info.ResolveLinkTarget(returnFinalTarget: true) as FileInfo ?? info;
-            return info;
-        }
-
-        /// <summary>
         /// A fast identity hash for one file: file name + size + mtime, filesystem metadata
         /// only, no content hashing. The DIRECTORY portion is deliberately excluded so the
         /// same file identifies identically across Rust / .NET / OS variations (drive letter
@@ -219,6 +207,9 @@ namespace pwiz.Osprey.Core
         /// paths) -- and so moving a file is free while editing it in place is not.
         /// Size and mtime are omitted for a path that does not exist, leaving the name to
         /// stand alone. Same recipe as Rust's <c>library_identity_hash</c>.
+        /// Size and mtime are those of the file a worker reads
+        /// (<see cref="PathEx.GetTargetFileInfo"/>), so independently staged links to one
+        /// file agree; the name is still the one supplied by the caller.
         /// </summary>
         private static string FileIdentityHash(string path)
         {
@@ -229,8 +220,8 @@ namespace pwiz.Osprey.Core
                     ? string.Empty
                     : Path.GetFileName(path);
                 sb.AppendFormat("file_name:{0}\n", fileName);
-                var info = string.IsNullOrEmpty(path) ? null : TargetFileInfo(path);
-                if (info != null && info.Exists)
+                var info = PathEx.GetTargetFileInfo(path);
+                if (info != null)
                 {
                     sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture,
                         "size:{0}\n", info.Length);
