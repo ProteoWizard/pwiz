@@ -24,25 +24,36 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using pwiz.CommonMsData;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Proteome;
+using pwiz.Skyline.Properties;
+using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineAvalonia.Alerts;
+using pwiz.SkylineAvalonia.Tools;
 
 namespace pwiz.SkylineAvalonia.EditUI;
 
 /// <summary>
-/// As Skyline's AssociateProteinsDlg when the Import Peptide Search wizard shows it for the FASTA file it imported:
-/// the document's peptides organized into the proteins of that file, with the protein parsimony options, the
-/// counts of what is mapped and what the document will hold, and OK once they are computed. The association is
-/// computed again, on another thread, whenever an option changes. Closes with the document that results, or
-/// null when cancelled. Choosing the FASTA file or a background proteome, as Refine > Associate Proteins does,
-/// and decoys and iRT standards are not here yet.
+/// As Skyline's AssociateProteinsDlg: the document's peptides organized into the proteins of a FASTA file or a
+/// background proteome, with the protein parsimony options, the counts of what is mapped and what the document
+/// will hold, and OK once they are computed. The association is computed again, on another thread, whenever an
+/// option changes. The Import Peptide Search wizard shows it for the FASTA file it imported; Refine > Associate
+/// Proteins shows it with a choice of FASTA file or background proteome and without the minimum peptides per
+/// protein. Closes with the document that results, or null when cancelled. Decoys and iRT standards are not
+/// here yet.
 /// </summary>
 internal sealed class AssociateProteinsDlg : Window
 {
     private readonly SrmDocument _document;
-    private readonly string _fastaPath;
+    private readonly string? _fastaPath;
+    private readonly RadioButton _useFasta = new() { Content = "_FASTA file", GroupName = "ProteinSource", IsChecked = true };
+    private readonly RadioButton _useBackgroundProteome = new() { Content = "_Background proteome", GroupName = "ProteinSource" };
+    private readonly TextBox _fastaFile = new() { Width = 340 };
+    private readonly Button _browse = new() { Content = "Bro_wse..." };
+    private readonly ComboBox _backgroundProteome = new() { Width = 340, IsEnabled = false };
     private readonly CheckBox _groupProteins = new() { Content = "Create protein _groups" };
     private readonly CheckBox _geneLevel = new() { Content = "Group at g_ene level" };
     private readonly CheckBox _minimalProteinList = new() { Content = "Find _minimal protein list that explains all peptides" };
@@ -54,8 +65,15 @@ internal sealed class AssociateProteinsDlg : Window
     private readonly Button _ok = new() { Content = "OK", IsDefault = true, MinWidth = 80, IsEnabled = false };
     private CancellationTokenSource? _cancellation;
     private SrmDocument? _documentFinal;
+    private ProteinAssociation? _proteinAssociation;
+    private AssociateProteinsResults.Parameters? _parameters;
 
-    public AssociateProteinsDlg(SrmDocument document, string fastaPath)
+    /// <summary>
+    /// With a FASTA file, as the Import Peptide Search wizard shows it, the peptides associated with that file's
+    /// proteins; without one, as Refine > Associate Proteins shows it, a choice of FASTA file, the one last used
+    /// at first, or background proteome.
+    /// </summary>
+    public AssociateProteinsDlg(SrmDocument document, string? fastaPath = null)
     {
         _document = document;
         _fastaPath = fastaPath;
@@ -81,17 +99,53 @@ internal sealed class AssociateProteinsDlg : Window
             checkBox.IsCheckedChanged += (_, _) => UpdateResults();
         _sharedPeptides.SelectionChanged += (_, _) => UpdateResults();
         _minPeptides.LostFocus += (_, _) => UpdateResults();
+        if (fastaPath == null)
+        {
+            _fastaFile.Text = Settings.Default.LastProteinAssociationFastaFilepath ?? string.Empty;
+            var proteomeNames = Settings.Default.BackgroundProteomeList.Select(spec => spec.Name).ToList();
+            _backgroundProteome.ItemsSource = proteomeNames;
+            _backgroundProteome.SelectedIndex = Math.Max(0, proteomeNames.IndexOf(document.Settings.PeptideSettings.BackgroundProteome.Name));
+            _useFasta.IsCheckedChanged += (_, _) =>
+            {
+                _fastaFile.IsEnabled = _browse.IsEnabled = _useFasta.IsChecked == true;
+                _backgroundProteome.IsEnabled = _useBackgroundProteome.IsChecked == true;
+                UpdateResults();
+            };
+            _fastaFile.TextChanged += (_, _) => UpdateResults();
+            _backgroundProteome.SelectionChanged += (_, _) => UpdateResults();
+            _browse.Click += (_, _) => BrowseFasta();
+        }
 
-        _ok.Click += (_, _) => Close(_documentFinal);
+        _ok.Click += (_, _) =>
+        {
+            if (_fastaPath == null && _useFasta.IsChecked == true)
+                Settings.Default.LastProteinAssociationFastaFilepath = _fastaFile.Text;
+            Close(_documentFinal);
+        };
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
         cancel.Click += (_, _) => Close(null);
 
         var panel = new StackPanel { Margin = new Thickness(12), Spacing = 6 };
         panel.Children.Add(new TextBlock
         {
-            Text = "Organize all document peptides into associated proteins or protein groups.",
+            Text = fastaPath != null
+                ? "Organize all document peptides into associated proteins or protein groups."
+                : "Use either a FASTA file or a background proteome to reorganize all document peptides into associated proteins or protein groups. Existing protein associations will be discarded.",
             TextWrapping = TextWrapping.Wrap,
         });
+        if (fastaPath == null)
+        {
+            var source = new StackPanel { Spacing = 4 };
+            source.Children.Add(_useFasta);
+            var fastaRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(20, 0, 0, 0) };
+            fastaRow.Children.Add(_fastaFile);
+            fastaRow.Children.Add(_browse);
+            source.Children.Add(fastaRow);
+            source.Children.Add(_useBackgroundProteome);
+            _backgroundProteome.Margin = new Thickness(20, 0, 0, 0);
+            source.Children.Add(_backgroundProteome);
+            panel.Children.Add(source);
+        }
         var options = new StackPanel { Spacing = 4 };
         options.Children.Add(new TextBlock { Text = "Protein parsimony options", FontWeight = FontWeight.SemiBold });
         options.Children.Add(_groupProteins);
@@ -99,7 +153,9 @@ internal sealed class AssociateProteinsDlg : Window
         options.Children.Add(_minimalProteinList);
         options.Children.Add(_removeSubsetProteins);
         options.Children.Add(Labeled("Shared peptides are:", _sharedPeptides));
-        options.Children.Add(Labeled("Min peptides per protein:", _minPeptides));
+        // As AssociateProteinsDlg.OnShown: the minimum peptides per protein only for the wizard
+        if (fastaPath != null)
+            options.Children.Add(Labeled("Min peptides per protein:", _minPeptides));
         panel.Children.Add(options);
         panel.Children.Add(new TextBlock { Text = "Protein association results:", Margin = new Thickness(0, 6, 0, 0) });
         panel.Children.Add(_results);
@@ -122,7 +178,29 @@ internal sealed class AssociateProteinsDlg : Window
         return row;
     }
 
-    // As AssociateProteinsDlg.GetParameters with the wizard's FASTA file
+    /// <summary>What the audit log records of the association, as AssociateProteinsDlg.FormSettings.</summary>
+    public AssociateProteinsSettings FormSettings => new(_proteinAssociation,
+        _fastaPath == null ? _parameters?.FastaFilePath : null, _parameters?.BackgroundProteome?.DatabasePath);
+
+    public FileDialogs FileDialogs { get; set; } = new();
+
+    // As AssociateProteinsDlg.ImportFasta
+    private void BrowseFasta()
+    {
+        FileDialogs.ShowOpenFileDialog(this, new FileDialogOptions
+        {
+            Title = "Import FASTA",
+            Filter = TextUtil.FileDialogFiltersAll(TextUtil.FileDialogFilter("FASTA files", DataSourceUtil.EXT_FASTA)),
+        }).ContinueWith(task =>
+        {
+            if (task.Result is not { } fileName)
+                return;
+            Settings.Default.FastaDirectory = Path.GetDirectoryName(fileName);
+            _fastaFile.Text = fileName;
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    // As AssociateProteinsDlg.GetParameters: null when no FASTA file or background proteome is chosen
     private AssociateProteinsResults.Parameters? GetParameters()
     {
         if (!int.TryParse(_minPeptides.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out int minPeptides) || minPeptides < 1)
@@ -134,10 +212,21 @@ internal sealed class AssociateProteinsDlg : Window
         var parsimonySettings = new ProteinAssociation.ParsimonySettings(_groupProteins.IsChecked == true,
             _geneLevel.IsChecked == true, _minimalProteinList.IsChecked == true, _removeSubsetProteins.IsChecked == true,
             sharedPeptides, minPeptides);
-        return new AssociateProteinsResults.Parameters(_document)
-            .ChangeFastaFilePath(_fastaPath)
+        var parameters = new AssociateProteinsResults.Parameters(_document)
             .ChangeSharedPeptides(sharedPeptides)
             .ChangeParsimonySettings(parsimonySettings);
+        if (_fastaPath != null)
+            return parameters.ChangeFastaFilePath(_fastaPath);
+        if (_useFasta.IsChecked == true)
+        {
+            var fastaFile = _fastaFile.Text?.Trim();
+            return string.IsNullOrEmpty(fastaFile) ? null : parameters.ChangeFastaFilePath(fastaFile);
+        }
+        var spec = Settings.Default.BackgroundProteomeList.FirstOrDefault(item => Equals(item.Name, _backgroundProteome.SelectedItem as string));
+        if (spec == null)
+            return null;
+        var backgroundProteome = new BackgroundProteome(spec);
+        return backgroundProteome.Equals(BackgroundProteome.NONE) ? null : parameters.ChangeBackgroundProteome(backgroundProteome);
     }
 
     /// <summary>
@@ -146,14 +235,17 @@ internal sealed class AssociateProteinsDlg : Window
     /// </summary>
     private void UpdateResults()
     {
-        var parameters = GetParameters();
-        if (parameters == null)
-            return;
         _cancellation?.Cancel();
-        var cancellation = _cancellation = new CancellationTokenSource();
         _ok.IsEnabled = false;
         _documentFinal = null;
+        _proteinAssociation = null;
         _statusBarResult.Text = string.Empty;
+        _results.Children.Clear();
+        _results.RowDefinitions.Clear();
+        var parameters = _parameters = GetParameters();
+        if (parameters == null)
+            return;
+        var cancellation = _cancellation = new CancellationTokenSource();
         Task.Run(() => AssociateProteinsResults.Produce(parameters, cancellation.Token, null), cancellation.Token)
             .ContinueWith(task =>
             {
@@ -177,6 +269,7 @@ internal sealed class AssociateProteinsDlg : Window
             return;
         }
         _documentFinal = results.DocumentFinal;
+        _proteinAssociation = results.ProteinAssociation;
         var finalResults = results.ProteinAssociation?.FinalResults;
         _results.Children.Clear();
         _results.RowDefinitions.Clear();

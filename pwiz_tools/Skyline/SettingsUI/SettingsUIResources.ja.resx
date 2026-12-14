@@ -1107,15 +1107,6 @@
   <data name="ViewLibraryDlg_ViewLibraryDlg_Activated_There_are_no_libraries_in_the_current_settings" xml:space="preserve">
     <value>現在の設定にはライブラリがありません。</value>
   </data>
-  <data name="ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Molecules" xml:space="preserve">
-    <value>ライブラリ分子</value>
-  </data>
-  <data name="ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Peptides" xml:space="preserve">
-    <value>ライブラリペプチド</value>
-  </data>
-  <data name="ViewLibraryPepMatching_AddProteomePeptides_Skipping__0__already_present" xml:space="preserve">
-    <value>既に存在する{0}個をスキップ中</value>
-  </data>
   <data name="ViewLibSpectrumGraphItem_Title__0__1_" xml:space="preserve">
     <value>{0}{1} m/z</value>
   </data>

@@ -46,6 +46,7 @@ using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Find;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Lists;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
@@ -81,12 +82,15 @@ internal sealed class MainWindow : Window
     private const string FIND_RESULTS_ID = "FindResultsForm:FindResults";
 
     private readonly TargetTree _tree = new();
+    private readonly Menus.TargetsClipboard _targetsClipboard;
 
     /// <summary>The right-click menu of the Targets tree.</summary>
     internal TargetsContextMenu TargetsMenu { get; }
     private readonly StackPanel _summary = new() { Margin = new Thickness(12), Spacing = 4 };
     private readonly Grid _properties = new() { Margin = new Thickness(8), ColumnDefinitions = new ColumnDefinitions("Auto,*") };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 2) };
+    private readonly DockPanel _toolbar = new() { Margin = new Thickness(6, 3), LastChildFill = false };
+    private readonly DockPanel _statusBar = new() { Background = new SolidColorBrush(Color.FromRgb(240, 240, 240)) };
     private readonly TextBlock _counts = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 2) };
     private readonly ComboBox _replicates = new() { MinWidth = 180, IsEnabled = false };
     // The interfaces Skyline's mode button offers, in its order
@@ -111,6 +115,7 @@ internal sealed class MainWindow : Window
     private const string CHROMATOGRAM_GRAPH = "GraphChromatogram";
     // As SkylineWindow._listGraphChrom: the open chromatogram graphs, one to a replicate, the most recently shown last
     private readonly List<Document> _chromatogramGraphs = new();
+    private readonly Menus.IntegrationMenu _integrationMenu;
     private readonly MenuItem _chromatogramItem = new() { Header = "C_hromatogram", IsEnabled = false };
     private readonly MenuItem _chromatogramsMenu = new() { Header = "Chr_omatograms", IsEnabled = false };
     private bool _arrangingGraphs;
@@ -140,6 +145,8 @@ internal sealed class MainWindow : Window
 
     public MainWindow(string? startupPath)
     {
+        _integrationMenu = new Menus.IntegrationMenu(this);
+        _targetsClipboard = new Menus.TargetsClipboard(this, _tree);
         Title = AppName;
         Width = 1400;
         Height = 900;
@@ -152,9 +159,20 @@ internal sealed class MainWindow : Window
                 DeleteSelectedTargets();
                 e.Handled = true;
             }
+            else if (e.KeyModifiers == COMMAND_KEY && e.Key is Key.X or Key.C or Key.V)
+            {
+                if (e.Key == Key.X)
+                    _targetsClipboard.Cut();
+                else if (e.Key == Key.C)
+                    _targetsClipboard.Copy();
+                else
+                    _targetsClipboard.Paste();
+                e.Handled = true;
+            }
         };
         TargetsMenu = new TargetsContextMenu(this, _tree);
         TargetsMenu.Attach(_tree);
+        ApplyTextZoom();
         _tree.SelectionChanged += (_, _) =>
         {
             ShowProperties(_tree.SelectedNode);
@@ -252,7 +270,7 @@ internal sealed class MainWindow : Window
             if (!_settingModeUI && _modeChooser.SelectedIndex >= 0)
                 SetModeUI(UI_MODES[_modeChooser.SelectedIndex].Mode);
         };
-        var toolbar = new DockPanel { Margin = new Thickness(6, 3), LastChildFill = false };
+        var toolbar = _toolbar;
         DockPanel.SetDock(_modeChooser, PanelDock.Right);
         toolbar.Children.Add(_modeChooser);
         // The Undo and Redo buttons of Skyline's main toolbar, each with the list of changes it steps through,
@@ -269,7 +287,7 @@ internal sealed class MainWindow : Window
         toolbar.Children.Add(undoRedo);
         toolbar.Children.Add(replicate);
 
-        var statusBar = new DockPanel { Background = new SolidColorBrush(Color.FromRgb(240, 240, 240)) };
+        var statusBar = _statusBar;
         DockPanel.SetDock(_counts, PanelDock.Right);
         statusBar.Children.Add(_counts);
         statusBar.Children.Add(_status);
@@ -459,6 +477,16 @@ internal sealed class MainWindow : Window
         var file = new MenuItem { Header = "_File" };
         file.Items.Add(newDocument);
         file.Items.Add(open);
+        // As SkylineWindow.openContainingFolderMenuItem_Click: Explorer opens the saved document's folder with it selected
+        var openContainingFolder = new MenuItem { Header = "Open _containing folder" };
+        openContainingFolder.Click += (_, _) =>
+        {
+            if (DocumentFilePath is { } documentPath)
+                System.Diagnostics.Process.Start(@"explorer.exe", string.Format(@"/select, ""{0}""", documentPath));
+        };
+        file.SubmenuOpened += (_, _) => openContainingFolder.IsEnabled = DocumentFilePath != null && OperatingSystem.IsWindows();
+        file.Items.Add(openContainingFolder);
+        file.Items.Add(new Separator());
         file.Items.Add(save);
         file.Items.Add(saveAs);
         file.Items.Add(new Separator());
@@ -482,6 +510,9 @@ internal sealed class MainWindow : Window
         var exportTransitionList = new MenuItem { Header = "_Transition List..." };
         exportTransitionList.Click += (_, _) => ShowExportTransitionListDlg();
         export.Items.Add(exportTransitionList);
+        var exportIsolationList = new MenuItem { Header = "_Isolation List..." };
+        exportIsolationList.Click += (_, _) => ShowExportIsolationListDlg();
+        export.Items.Add(exportIsolationList);
         export.Items.Add(exportReport);
         var exportMProphetFeatures = new MenuItem { Header = "m_Prophet Features..." };
         exportMProphetFeatures.Click += (_, _) => ShowMProphetFeaturesDialog();
@@ -500,13 +531,31 @@ internal sealed class MainWindow : Window
         edit.Items.Add(_undoItem);
         edit.Items.Add(_redoItem);
         edit.Items.Add(new Separator());
-        // As Skyline's: the Delete key deletes in the Targets tree only, where it does not take a key from a text box
+        // As Skyline's: these keys cut, copy, paste and delete in the Targets tree only, where they do not take a
+        // key from a text box
+        var cut = new MenuItem { Header = "Cu_t", InputGesture = new KeyGesture(Key.X, COMMAND_KEY) };
+        cut.Click += (_, _) => _targetsClipboard.Cut();
+        edit.Items.Add(cut);
+        var copy = new MenuItem { Header = "_Copy", InputGesture = new KeyGesture(Key.C, COMMAND_KEY) };
+        copy.Click += (_, _) => _targetsClipboard.Copy();
+        edit.Items.Add(copy);
+        var paste = new MenuItem { Header = "_Paste", InputGesture = new KeyGesture(Key.V, COMMAND_KEY) };
+        paste.Click += (_, _) => _targetsClipboard.Paste();
+        edit.Items.Add(paste);
         var delete = new MenuItem { Header = "_Delete", InputGesture = new KeyGesture(Key.Delete) };
         delete.Click += (_, _) => DeleteSelectedTargets();
         edit.Items.Add(delete);
         edit.Items.Add(new Separator());
+        // As EditMenu's setStandardTypeMenuItem, filled for the selection when it opens
+        var setStandardType = new MenuItem { Header = "Set Standard T_ype" };
+        setStandardType.Items.Add(new MenuItem { Header = "None" });
+        setStandardType.SubmenuOpened += (_, _) => TargetsMenu.FillStandardTypeMenu(setStandardType);
+        edit.Items.Add(setStandardType);
         edit.Items.Add(CommandItem("_Modify Peptide...", null, ModifyPeptide));
+        edit.Items.Add(CommandItem("Uni_que Peptides...", null, ShowUniquePeptidesDlg));
+        edit.Items.Add(CommandItem("Edit Spectrum Fi_lter...", null, () => EditUI.EditSpectrumFilterDlg.EditSpectrumFilter(this)));
         edit.Items.Add(new Separator());
+        edit.Items.Add(_integrationMenu.CreateMenu());
         var insert = new MenuItem { Header = "_Insert" };
         var insertProteins = new MenuItem { Header = "Pr_oteins..." };
         insertProteins.Click += (_, _) => ShowPasteDlg(EditUI.PasteDlg.TABS.ProteinList);
@@ -525,7 +574,11 @@ internal sealed class MainWindow : Window
         edit.Items.Add(CommandItem("_Find...", new KeyGesture(Key.F, COMMAND_KEY), ShowFindNodeDlg));
         edit.Items.Add(CommandItem("Find _Next", new KeyGesture(Key.F3), () => FindNext(false)));
         edit.Items.Add(new Separator());
+        edit.Items.Add(CommandItem("_Edit Note", null, EditNote));
+        edit.Items.Add(new Separator());
         edit.Items.Add(CommandItem("Manage Re_sults...", new KeyGesture(Key.R, COMMAND_KEY), ShowManageResultsDlg));
+        edit.Items.Add(new Separator());
+        edit.Items.Add(CreateExpandSelectionMenu());
         UpdateUndoRedoItems();
 
         var expandAll = new MenuItem { Header = "_Expand All" };
@@ -535,6 +588,8 @@ internal sealed class MainWindow : Window
         var view = new MenuItem { Header = "_View" };
         view.Items.Add(expandAll);
         view.Items.Add(collapseAll);
+        view.Items.Add(CreateProteinsDisplayMenu());
+        view.Items.Add(CreateTextZoomMenu());
         view.Items.Add(new Separator());
         view.Items.Add(CreateLiveReportsMenu());
         view.Items.Add(CreateRetentionTimesMenu());
@@ -559,6 +614,12 @@ internal sealed class MainWindow : Window
         // Titled with its peptide, which makes its form id Skyline's: CalibrationForm:Calibration Curve: <peptide>
         view.Items.Add(LiveReportItem("Calibration Curve", "CalibrationForm:CalibrationCurve", "Calibration Curve",
                                       () => new CalibrationCurveView()));
+        // As Skyline's View > Libraries > Library Explorer
+        var libraries = new MenuItem { Header = "_Libraries" };
+        var libraryExplorer = new MenuItem { Header = "Library _Explorer" };
+        libraryExplorer.Click += (_, _) => SettingsUI.ViewLibraryDlg.ShowFor(this);
+        libraries.Items.Add(libraryExplorer);
+        view.Items.Add(libraries);
         view.Items.Add(LiveReportItem("_Library Match", "GraphSpectrum:LibraryMatch", "Library Match",
                                       () => new LibraryMatchView()));
         // The chromatogram graph of the replicate chosen in the toolbar, which WinForms Skyline shows for every
@@ -571,9 +632,23 @@ internal sealed class MainWindow : Window
         view.Items.Add(_chromatogramItem);
         view.Items.Add(CreateChromatogramsMenu());
         view.Items.Add(CreateTransitionsMenu());
+        view.Items.Add(CreateTransformMenu());
         view.Items.Add(CreateAutoZoomMenu());
         view.Items.Add(new Separator());
         view.Items.Add(CreateArrangeGraphsMenu());
+        // As ViewMenu's toolBarToolStripMenuItem and statusToolStripMenuItem, which save Skyline's own settings
+        view.Items.Add(new Separator());
+        var showToolBar = new MenuItem { Header = "Tool _Bar", ToggleType = MenuItemToggleType.CheckBox };
+        showToolBar.Click += (_, _) => ShowToolBar(!_toolbar.IsVisible);
+        var showStatusBar = new MenuItem { Header = "Stat_us Bar", ToggleType = MenuItemToggleType.CheckBox };
+        showStatusBar.Click += (_, _) => ShowStatusBar(!_statusBar.IsVisible);
+        view.SubmenuOpened += (_, _) =>
+        {
+            showToolBar.IsChecked = _toolbar.IsVisible;
+            showStatusBar.IsChecked = _statusBar.IsVisible;
+        };
+        view.Items.Add(showToolBar);
+        view.Items.Add(showStatusBar);
 
         var menu = new Menu();
         menu.Items.Add(file);
@@ -596,8 +671,7 @@ internal sealed class MainWindow : Window
         settings.Items.Add(integrateAll);
         menu.Items.Add(settings);
         menu.Items.Add(CreateToolsMenu());
-        // Skyline's Help menu, for the look of it
-        menu.Items.Add(new MenuItem { Header = "_Help", IsEnabled = false });
+        menu.Items.Add(new Menus.HelpMenu(this).CreateMenu());
         return menu;
     }
 
@@ -740,6 +814,23 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>
+    /// File > Export > Isolation List, as SkylineWindow.exportIsolationListMenuItem_Click: there must be targets or
+    /// an isolation scheme of prespecified windows.
+    /// </summary>
+    private void ShowExportIsolationListDlg()
+    {
+        if (Document is not { } document)
+            return;
+        var isolationScheme = document.Settings.TransitionSettings.FullScan.IsolationScheme;
+        if (document.MoleculeCount == 0 && (isolationScheme == null || isolationScheme.FromResults))
+        {
+            _ = MessageDialog.ShowAsync(this, "There is no isolation list data to export.", AppName);
+            return;
+        }
+        _ = new FileUI.ExportMethodDlg(this, document, ExportFileType.IsolationList).ShowDialog<bool>(this);
+    }
+
+    /// <summary>
     /// Settings > Peptide Settings, as SkylineWindow.ShowPeptideSettingsUI: on OK the document takes the
     /// settings chosen, logged as Skyline logs a change of its settings.
     /// </summary>
@@ -811,9 +902,20 @@ internal sealed class MainWindow : Window
     private void ShowFoldChangeBarGraph(GroupComparisonView grid)
     {
         string name = grid.GroupComparisonName;
-        string id = "FoldChangeBarGraph:" + name;
+        ShowFoldChangeGraph(grid, "FoldChangeBarGraph:" + name, name + ":Bar Graph", () => new FoldChangeBarGraph(grid));
+    }
+
+    /// <summary>As FoldChangeGrid.ShowVolcanoPlot: the group comparison's volcano plot, beside its grid.</summary>
+    private void ShowFoldChangeVolcanoPlot(GroupComparisonView grid)
+    {
+        string name = grid.GroupComparisonName;
+        ShowFoldChangeGraph(grid, "FoldChangeVolcanoPlot:" + name, name + ":Volcano Plot", () => new FoldChangeVolcanoPlot(grid));
+    }
+
+    private void ShowFoldChangeGraph(GroupComparisonView grid, string id, string title, Func<ILiveReport> createView)
+    {
         bool isNew = !_liveReports.ContainsKey(id);
-        ShowLiveReport(id, name + ":Bar Graph", () => new FoldChangeBarGraph(grid));
+        ShowLiveReport(id, title, createView);
         // A new graph goes in a pane of its own to the right of the grid's, so both show
         var gridDockable = _liveReports.Values.FirstOrDefault(entry => ReferenceEquals(entry.View, grid)).Dockable;
         var graphDockable = _liveReports[id].Dockable;
@@ -1058,7 +1160,7 @@ internal sealed class MainWindow : Window
     /// that, as SkylineWindow.HandleSmallMoleculeAutomanage does. Skyline's offers to make an iRT calculator or
     /// a spectral library of the list's values are not here yet.
     /// </summary>
-    private void ImportMassList(MassListInputs inputs, string description)
+    internal void ImportMassList(MassListInputs inputs, string description)
     {
         if (Document is not { } docCurrent)
             return;
@@ -1382,7 +1484,8 @@ internal sealed class MainWindow : Window
         if (_importWindow == null || _documentContainer?.Document.IsLoaded == false)
             return;
         _importWindow.Finish();
-        if (Settings.Default.ImportResultsAutoCloseWindow && !_importWindow.IsFrozen)
+        // As Skyline, a window that shows an error stays open
+        if (Settings.Default.ImportResultsAutoCloseWindow && !_importWindow.IsFrozen && !_importWindow.HasErrors)
             _importWindow.Close();
     }
 
@@ -1425,6 +1528,32 @@ internal sealed class MainWindow : Window
         if (filtered != null && ArrayUtil.ReferencesEqual(filtered.Chromatograms, results.Chromatograms))
             return;
         ModifyDocument("Cancel import", Document.ChangeMeasuredResults(filtered));
+    }
+
+    /// <summary>As SkylineWindow.ShowToolBar: shows or hides the toolbar, saving the choice where Skyline does.</summary>
+    public void ShowToolBar(bool show)
+    {
+        Settings.Default.RTPredictorVisible = show;
+        _toolbar.IsVisible = show;
+    }
+
+    /// <summary>As SkylineWindow.ShowStatusBar: shows or hides the status bar, saving the choice.</summary>
+    public void ShowStatusBar(bool show)
+    {
+        Settings.Default.ShowStatusBar = show;
+        _statusBar.IsVisible = show;
+    }
+
+    /// <summary>
+    /// As AllChromatogramsGraph.Retry: adds <paramref name="filePath"/> back into each of its replicates, so the
+    /// results loader imports it again. No step of Edit > Undo.
+    /// </summary>
+    public void RetryImport(MsDataFileUri filePath, IEnumerable<string> replicateNames)
+    {
+        if (Document is not { } document)
+            return;
+        var oldResults = document.Settings.MeasuredResults ?? new MeasuredResults(Array.Empty<ChromatogramSet>());
+        ModifyDocumentNoUndo(document.ChangeMeasuredResults(oldResults.AddDataFile(filePath, replicateNames)));
     }
 
     /// <summary>
@@ -1496,6 +1625,196 @@ internal sealed class MainWindow : Window
             var listHeavyMods = Settings.Default.HeavyModList.ToArray();
             ModifyDocument(string.Format(CultureInfo.CurrentCulture, "Modify {0}", nodePep.ModifiedSequenceDisplay),
                 docCurrent.ChangePeptideMods(path, explicitMods, false, listStaticMods, listHeavyMods));
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Edit > Unique Peptides, as EditMenu.ShowUniquePeptidesDlg: the peptides of the selected proteins checked
+    /// against the background proteome, those the user excludes removed from the document. A proteome in the older
+    /// format, which cannot find peptide sequences quickly, is not upgraded here.
+    /// </summary>
+    /// <summary>
+    /// View > Proteins, as ViewMenu's: whether the Targets tree names proteins by name, accession, preferred name
+    /// or gene.
+    /// </summary>
+    // As SequenceTree.MAX_PEPTIDE_EXPANSION and MAX_TRANSITION_EXPANSTION: the most targets the tree expands
+    private const int MAX_PEPTIDE_EXPANSION = 2000;
+    private const int MAX_TRANSITION_EXPANSION = 10 * 1000;
+
+    /// <summary>
+    /// As Skyline's Edit > Expand Selection: expands the Targets tree to show the peptides, precursors or
+    /// transitions, unless the document has more than the tree expands, and remembers it in the settings.
+    /// </summary>
+    private MenuItem CreateExpandSelectionMenu()
+    {
+        var menu = new MenuItem { Header = "E_xpand Selection" };
+        menu.Items.Add(CommandItem("_Proteins", null, () => ExpandTargets(1)));
+        menu.Items.Add(CommandItem("P_eptides", null, () => ExpandTargets(2)));
+        menu.Items.Add(CommandItem("P_recursors", null, () => ExpandTargets(3)));
+        return menu;
+    }
+
+    private void ExpandTargets(int depth)
+    {
+        var document = _documentContainer?.Document;
+        if (document == null)
+            return;
+        if (depth < 3 ? document.MoleculeCount > MAX_PEPTIDE_EXPANSION : document.MoleculeTransitionCount > MAX_TRANSITION_EXPANSION)
+        {
+            _ = MessageDialog.ShowAsync(this, "The number of targets exceeds the limit for this operation.", AppName);
+            return;
+        }
+        _tree.ExpandToDepth(depth);
+        Settings.Default.SequenceTreeExpandProteins = true;
+        if (depth >= 2)
+            Settings.Default.SequenceTreeExpandPeptides = true;
+        if (depth >= 3)
+            Settings.Default.SequenceTreeExpandPrecursors = true;
+    }
+
+    // As TreeViewMS's text factors
+    private static readonly (string Header, double Factor)[] TEXT_ZOOMS = { ("_Default", 1), ("_Large", 1.25), ("E_xtra Large", 1.5) };
+    private double? _defaultTreeFontSize;
+
+    /// <summary>As Skyline's View > Text Zoom: the size of the Targets tree's text, kept in the settings.</summary>
+    private MenuItem CreateTextZoomMenu()
+    {
+        var menu = new MenuItem { Header = "Te_xt Zoom" };
+        foreach (var (header, factor) in TEXT_ZOOMS)
+        {
+            var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.Radio, GroupName = "TextZoom" };
+            item.Click += (_, _) =>
+            {
+                Settings.Default.TextZoom = factor;
+                ApplyTextZoom();
+            };
+            menu.Items.Add(item);
+        }
+        menu.SubmenuOpened += (_, _) =>
+        {
+            double zoom = Settings.Default.TextZoom;
+            for (int i = 0; i < TEXT_ZOOMS.Length; i++)
+                ((MenuItem)menu.Items[i]!).IsChecked = TEXT_ZOOMS[i].Factor == zoom || i == 0 && !TEXT_ZOOMS.Any(z => z.Factor == zoom);
+        };
+        return menu;
+    }
+
+    private void ApplyTextZoom()
+    {
+        _defaultTreeFontSize ??= _tree.FontSize;
+        double zoom = Settings.Default.TextZoom;
+        _tree.FontSize = _defaultTreeFontSize.Value * (zoom > 0 ? zoom : 1);
+    }
+
+    private MenuItem CreateProteinsDisplayMenu()
+    {
+        var proteins = new MenuItem { Header = "_Proteins" };
+        var modes = new[]
+        {
+            (ProteinMetadataManager.ProteinDisplayMode.ByName, "By _Name"),
+            (ProteinMetadataManager.ProteinDisplayMode.ByAccession, "By _Accession"),
+            (ProteinMetadataManager.ProteinDisplayMode.ByPreferredName, "By _Preferred Name"),
+            (ProteinMetadataManager.ProteinDisplayMode.ByGene, "By _Gene"),
+        };
+        foreach (var (mode, header) in modes)
+        {
+            var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.Radio };
+            item.Click += (_, _) => UpdateTargetsDisplayMode(mode);
+            proteins.Items.Add(item);
+        }
+        proteins.SubmenuOpened += (_, _) =>
+        {
+            var current = ProteinMetadataManager.ProteinsDisplayMode(Settings.Default.ShowPeptidesDisplayMode);
+            for (int i = 0; i < modes.Length; i++)
+                ((MenuItem)proteins.Items[i]!).IsChecked = modes[i].Item1 == current;
+        };
+        return proteins;
+    }
+
+    // As ViewMenu.UpdateTargetsDisplayMode: the tree shows the proteins named again
+    private void UpdateTargetsDisplayMode(ProteinMetadataManager.ProteinDisplayMode mode)
+    {
+        Settings.Default.ShowPeptidesDisplayMode = mode.ToString();
+        if (Document is { } document)
+            _tree.ReplaceRoots(TargetNode.ForDocument(document));
+    }
+
+    /// <summary>
+    /// Edit > Edit Note, as SkylineWindow.EditNote: the note, color and annotations an <see cref="EditNoteDlg"/>
+    /// gives the selected targets, as one change of the document.
+    /// </summary>
+    private void EditNote()
+    {
+        if (Document is not { } document || _tree.SelectedNode is not { } selectedNode)
+            return;
+        var selPaths = SelectedPaths.Where(path => path.Length > 0 && document.FindNode(path) != null).ToList();
+        if (selPaths.Count == 0)
+            return;
+        string title = selPaths.Count > 1 ? "Edit Note" : "Edit Note " + selectedNode.Text;
+        var dlg = new EditNoteDlg(document, selPaths, title);
+        dlg.ShowDialog<bool>(this).ContinueWith(task =>
+        {
+            if (!task.Result)
+                return;
+            if (dlg.ColorIndex != -1)
+                Settings.Default.AnnotationColor = dlg.ColorIndex;
+            string changedTargets = selPaths.Count == 1
+                ? selectedNode.Text
+                : string.Format(CultureInfo.CurrentCulture, AuditLogStrings.SkylineWindow_EditNote__0__targets, selPaths.Count);
+            _documentWindow.ModifyDocument("Edit Note", doc => dlg.ChangeAnnotations(doc, selPaths),
+                docPair => AuditLogEntry.DiffDocNodes(MessageType.edited_note, docPair, changedTargets));
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void ShowUniquePeptidesDlg()
+    {
+        if (Document is not { } document)
+            return;
+        var backgroundProteome = document.Settings.PeptideSettings.BackgroundProteome;
+        if (backgroundProteome.IsNone)
+        {
+            _ = Alerts.MessageDlg.Show(this, TextUtil.LineSeparate("Inspecting peptide uniqueness requires a background proteome.",
+                "Choose a background proteome in the Digestions tab of the Peptide Settings."));
+            return;
+        }
+        // The proteins of the selected nodes that have peptides, each once
+        var proteins = SelectedPaths.Where(path => path.Length > 0)
+            .Select(path => document.FindNode(path.GetIdentity(0)) as PeptideGroupDocNode)
+            .OfType<PeptideGroupDocNode>()
+            .Where(nodeGroup => nodeGroup.Molecules.Any())
+            .Distinct().ToList();
+        if (proteins.Count == 0)
+            return;
+        bool digested;
+        try
+        {
+            using var proteomeDb = backgroundProteome.OpenProteomeDb();
+            digested = proteomeDb.IsDigested();
+        }
+        catch (Exception x)
+        {
+            _ = Alerts.MessageDlg.Show(this, x.Message);
+            return;
+        }
+        if (!digested)
+        {
+            _ = Alerts.MessageDlg.Show(this, string.Format(CultureInfo.CurrentCulture,
+                "The background proteome '{0}' is in an older format, which cannot find peptide sequences efficiently. Upgrading it is not supported yet.",
+                backgroundProteome.Name));
+            return;
+        }
+        new EditUI.UniquePeptidesDlg(document, proteins).ShowDialog<IReadOnlyList<IdentityPath>?>(this).ContinueWith(task =>
+        {
+            var excluded = task.Result;
+            if (excluded == null || excluded.Count == 0 || _documentWindow == null)
+                return;
+            var labels = excluded.Select(path => document.FindNode(path)).OfType<PeptideDocNode>()
+                .Select(nodePep => nodePep.ModifiedSequenceDisplay).ToList();
+            _documentWindow.ModifyDocument("Exclude peptides",
+                doc => EditUI.UniquePeptidesDlg.ExcludePeptides(doc, excluded),
+                docPair => pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateCountChangeEntry(
+                    pwiz.Skyline.Model.AuditLog.MessageType.excluded_peptide,
+                    pwiz.Skyline.Model.AuditLog.MessageType.excluded_peptides, docPair.NewDocumentType, labels, labels.Count));
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
@@ -1737,12 +2056,21 @@ internal sealed class MainWindow : Window
         var autoZoom = new MenuItem { Header = "Auto-_Zoom" };
         var none = AutoZoomItem("_None", ChromatogramView.AUTO_ZOOM_NONE, new KeyGesture(Key.F11, KeyModifiers.Shift));
         var bestPeak = AutoZoomItem("_Best Peak", ChromatogramView.AUTO_ZOOM_PEAK, new KeyGesture(Key.F11));
+        // As ViewMenu's autoZoomRTWindowMenuItem and autoZoomBothMenuItem, which need a retention time predictor
+        var window = AutoZoomItem("_Retention Time Window", ChromatogramView.AUTO_ZOOM_WINDOW, new KeyGesture(Key.F11, KeyModifiers.Control));
+        var both = AutoZoomItem("B_oth", ChromatogramView.AUTO_ZOOM_BOTH, new KeyGesture(Key.F11, KeyModifiers.Control | KeyModifiers.Shift));
         autoZoom.Items.Add(none);
         autoZoom.Items.Add(bestPeak);
+        autoZoom.Items.Add(window);
+        autoZoom.Items.Add(both);
         autoZoom.SubmenuOpened += (_, _) =>
         {
+            bool hasRt = Document?.Settings.PeptideSettings.Prediction.RetentionTime != null;
+            window.IsEnabled = both.IsEnabled = hasRt;
             none.IsChecked = Settings.Default.AutoZoomChromatogram == ChromatogramView.AUTO_ZOOM_NONE;
             bestPeak.IsChecked = Settings.Default.AutoZoomChromatogram == ChromatogramView.AUTO_ZOOM_PEAK;
+            window.IsChecked = Settings.Default.AutoZoomChromatogram == ChromatogramView.AUTO_ZOOM_WINDOW;
+            both.IsChecked = Settings.Default.AutoZoomChromatogram == ChromatogramView.AUTO_ZOOM_BOTH;
         };
         return autoZoom;
     }
@@ -1764,13 +2092,79 @@ internal sealed class MainWindow : Window
         };
         foreach (var item in items)
             transitions.Items.Add(item.Item);
+        // As ViewMenu's basePeakMenuItem and ticMenuItem: the whole-file chromatograms, shown only when the
+        // results stored them
+        var allIonsSeparator = new Separator();
+        var allIons = new[]
+        {
+            AllIonsItem("_Base Peak", ChromatogramView.DISPLAY_BASE_PEAK),
+            AllIonsItem("T_IC", ChromatogramView.DISPLAY_TIC),
+        };
+        transitions.Items.Add(allIonsSeparator);
+        foreach (var item in allIons)
+            transitions.Items.Add(item.Item);
         transitions.SubmenuOpened += (_, _) =>
         {
             var current = TransitionDisplayExtensions.FromPersistedString(Settings.Default.ShowTransitionGraphs);
+            bool allIonsShown = allIons.Any(item => item.Display == Settings.Default.ShowTransitionGraphs);
             foreach (var item in items)
-                item.Item.IsChecked = item.Display == current;
+                item.Item.IsChecked = !allIonsShown && item.Display == current;
+            var settings = Document?.Settings;
+            bool showAllIons = settings is { HasResults: true } && settings.MeasuredResults.HasAllIonsChromatograms;
+            allIonsSeparator.IsVisible = showAllIons;
+            foreach (var item in allIons)
+            {
+                item.Item.IsVisible = showAllIons;
+                item.Item.IsChecked = item.Display == Settings.Default.ShowTransitionGraphs;
+            }
         };
         return transitions;
+    }
+
+    private (MenuItem Item, string Display) AllIonsItem(string header, string display)
+    {
+        var item = CommandItem(header, null, () =>
+        {
+            Settings.Default.ShowTransitionGraphs = display;
+            if (_state != null)
+                SetState(_state);
+        });
+        item.ToggleType = MenuItemToggleType.Radio;
+        return (item, display);
+    }
+
+    /// <summary>
+    /// View > Transform, as ViewMenu's transformChromMenuItem: how the chromatogram graphs show their points,
+    /// the same choice as the graphs' own Transform menu.
+    /// </summary>
+    private MenuItem CreateTransformMenu()
+    {
+        var transform = new MenuItem { Header = "Tra_nsform" };
+        var items = new[]
+        {
+            ("_None", TransformChrom.raw),
+            ("_Interpolated", TransformChrom.interpolated),
+            ("_Second Derivative", TransformChrom.craw2d),
+            ("Savitzky-_Golay Smoothing", TransformChrom.savitzky_golay),
+        }.Select(choice =>
+        {
+            var item = CommandItem(choice.Item1, null, () =>
+            {
+                Settings.Default.TransformTypeChromatogram = choice.Item2.ToString();
+                if (_state != null)
+                    SetState(_state);
+            });
+            item.ToggleType = MenuItemToggleType.Radio;
+            return (Item: item, Transform: choice.Item2);
+        }).ToList();
+        foreach (var item in items)
+            transform.Items.Add(item.Item);
+        transform.SubmenuOpened += (_, _) =>
+        {
+            foreach (var item in items)
+                item.Item.IsChecked = item.Transform == ChromatogramView.Transform;
+        };
+        return transform;
     }
 
     private (MenuItem Item, TransitionDisplay Display) TransitionsItem(string header, TransitionDisplay display)
@@ -1823,6 +2217,40 @@ internal sealed class MainWindow : Window
         _groupComparisonsMenu.Items.Add(addGroupComparison);
         FillSubmenu(_listsMenu, dataSettings?.Lists.Select(list => list.ListName), "(none)",
                     name => ShowLiveReport("ListGridForm:" + name, name, () => new ListGridView(name)));
+        // As ViewMenu's listsMenuItem: Define New List comes first, before the document's lists
+        var defineNewList = new MenuItem { Header = "_Define New List..." };
+        defineNewList.Click += (_, _) => AddListDefinition();
+        _listsMenu.Items.Insert(0, defineNewList);
+    }
+
+    /// <summary>
+    /// As SkylineWindow.AddListDefinition: a new list, designed in a <see cref="SettingsUI.ListDesigner"/>, joins the saved
+    /// lists and the document's.
+    /// </summary>
+    private void AddListDefinition()
+    {
+        if (Document == null)
+        {
+            _status.Text = "Open a Skyline document with File > Open.";
+            return;
+        }
+        new SettingsUI.ListDesigner(ListData.EMPTY, Settings.Default.ListDefList).ShowDialog<ListData?>(this).ContinueWith(task =>
+        {
+            var listData = task.Result;
+            if (listData == null || Document == null)
+                return;
+            try
+            {
+                Settings.Default.ListDefList = Settings.Default.ListDefList.ChangeAdd(listData);
+                _documentWindow.ModifyDocument("Add Fold Change",
+                    doc => doc.ChangeSettings(doc.Settings.ChangeDataSettings(doc.Settings.DataSettings.AddListDef(listData))),
+                    AuditLogEntry.SettingsLogFunction);
+            }
+            catch (Exception e)
+            {
+                _ = MessageDialog.ShowAsync(this, "Failed to add the list: " + e.Message, AppName);
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     private static void FillSubmenu(MenuItem menu, IEnumerable<string>? names, string empty, Action<string> show)
@@ -1861,13 +2289,18 @@ internal sealed class MainWindow : Window
             if (view is ChromatogramView chromatogram)
             {
                 chromatogram.PeakChangeRequested += ChangePeak;
+                chromatogram.ApplyPeakRequested += subsequent => _integrationMenu.ApplyPeak(subsequent);
                 _chromatogramGraphs.Add(dockable);
             }
             if (view is GroupComparisonView groupComparison)
+            {
                 groupComparison.ShowGraphRequested += ShowFoldChangeBarGraph;
+                groupComparison.ShowVolcanoPlotRequested += ShowFoldChangeVolcanoPlot;
+            }
             if (view is GraphView graph)
             {
                 graph.TitleChanged += newTitle => dockable.Title = newTitle;
+                graph.DialogOwner = this;
                 graph.ReplicateChosen += SelectReplicate;
                 graph.TargetChosen += path => Select(new[] { path });
                 graph.OptionsChanged += () =>
@@ -2003,16 +2436,54 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>
+    /// As SkylineWindow.GetSynchronizedPeakBoundChanges and ChangePeakBounds: when the replicate is one whose
+    /// integration is synchronized, the peak of the precursor in its file is given the same start and end, or
+    /// removed, in every other file of the synchronized replicates that has chromatograms for it. Times are not
+    /// aligned between files, as Skyline aligns them only while its chromatogram graphs are aligned.
+    /// </summary>
+    public static SrmDocument ChangeSynchronizedPeaks(SrmDocument document, IdentityPath groupPath, string replicateName,
+        MsDataFileUri filePath, double? startTime, double? endTime)
+    {
+        var syncTargets = document.GetSynchronizeIntegrationChromatogramSets().ToList();
+        var thisChromSet = syncTargets.FirstOrDefault(chromSet => Equals(chromSet.Name, replicateName));
+        if (thisChromSet == null || document.FindNode(groupPath) is not TransitionGroupDocNode nodeGroup)
+            return document;
+        var thisFile = thisChromSet.FindFile(filePath);
+        foreach (var chromSet in syncTargets)
+        {
+            foreach (var info in chromSet.MSDataFileInfos)
+            {
+                if (ReferenceEquals(chromSet, thisChromSet) && ReferenceEquals(thisFile, info.FileId) ||
+                    TransitionGroupDocNode.FindChromInfo(document, nodeGroup, chromSet.Name, info.FilePath) == null)
+                {
+                    continue;
+                }
+                document = document.ChangePeak(groupPath, chromSet.Name, info.FilePath, null, startTime, endTime,
+                    UserSet.TRUE, null, false);
+            }
+        }
+        return document;
+    }
+
+    /// <summary>The file whose chromatograms the replicate's chromatogram graph shows, or null without one.</summary>
+    public MsDataFileUri? ChromatogramFilePath(string replicateName) =>
+        _chromatogramGraphs.Select(graph => graph.Content).OfType<ChromatogramView>()
+            .FirstOrDefault(view => view.ReplicateName == replicateName)?.FilePath;
+
+    /// <summary>
     /// As SkylineWindow's change of a peak picked or removed in a chromatogram graph: the peak of each of the
     /// precursors is integrated between the new times in the replicate's file, or removed, as one change of the
     /// document.
     /// </summary>
+
     private void ChangePeak(ChromatogramView.PeakChange change)
     {
         bool remove = !change.StartTime.HasValue;
         _documentWindow.ModifyDocument(remove ? "Remove peak" : "Change peak",
-            doc => change.PrecursorPaths.Aggregate(doc, (current, path) => current.ChangePeak(path, change.ReplicateName,
-                change.FilePath, null, change.StartTime, change.EndTime, UserSet.TRUE, null, false)),
+            doc => change.PrecursorPaths.Aggregate(doc, (current, path) => ChangeSynchronizedPeaks(
+                current.ChangePeak(path, change.ReplicateName, change.FilePath, null, change.StartTime, change.EndTime,
+                    UserSet.TRUE, null, false),
+                path, change.ReplicateName, change.FilePath, change.StartTime, change.EndTime)),
             docPair => remove
                 ? pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSimpleEntry(pwiz.Skyline.Model.AuditLog.MessageType.removed_peak_from,
                     docPair.OldDocumentType,

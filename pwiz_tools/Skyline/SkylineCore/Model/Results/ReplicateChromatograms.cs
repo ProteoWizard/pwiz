@@ -20,6 +20,7 @@
 
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.Linq;
 using pwiz.Common.Collections;
 using pwiz.CommonMsData;
@@ -54,6 +55,12 @@ namespace pwiz.Skyline.Model.Results
 
         public SrmDocument Document { get; }
 
+        /// <summary>
+        /// How each transition's points are shown, as GraphChromatogram.Transform: raw, interpolated, smoothed or
+        /// as a derivative. Summed step totals are always interpolated.
+        /// </summary>
+        public TransformChrom Transform { get; set; } = TransformChrom.raw;
+
         public GraphStatus Status { get; private set; }
 
         /// <summary>The name of the replicate shown.</summary>
@@ -85,6 +92,13 @@ namespace pwiz.Skyline.Model.Results
 
         /// <summary>Which of a precursor's transitions show: all, the MS1 or product ones, or their sum.</summary>
         public TransitionDisplay Transitions { get; set; }
+
+        /// <summary>
+        /// The whole-file chromatogram shown in place of the selection's, as Skyline's TIC and Base Peak display
+        /// types: the total ion current or base peak chromatogram stored in the results cache. Null, or a document
+        /// whose results stored none, shows the selection's chromatograms.
+        /// </summary>
+        public ChromExtractor? AllIonsExtractor { get; set; }
 
         /// <summary>
         /// Fills in the curves for the selected node in the replicate. A transition shows the
@@ -171,6 +185,11 @@ namespace pwiz.Skyline.Model.Results
         /// </summary>
         public void Calculate(IList<IdentityPath> selection, int replicateIndex)
         {
+            if (AllIonsExtractor.HasValue && Document.Settings.HasResults && Document.Settings.MeasuredResults.HasAllIonsChromatograms)
+            {
+                CalculateAllIons(AllIonsExtractor.Value, selection.FirstOrDefault(), replicateIndex);
+                return;
+            }
             var peptidePaths = GetPeptidePaths(selection);
             if (peptidePaths == null)
                 Calculate(selection.FirstOrDefault(), replicateIndex);
@@ -250,7 +269,7 @@ namespace pwiz.Skyline.Model.Results
                     var fileId = chromatogramSet.FindFile(groupInfo);
                     foreach (var transition in group.Transitions)
                     {
-                        var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, TransformChrom.raw)?.TimeIntensities;
+                        var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, Transform)?.TimeIntensities;
                         if (timeIntensities == null)
                             continue;
                         sum = sum == null ? timeIntensities : sum.MergeTimesAndAddIntensities(timeIntensities);
@@ -295,6 +314,80 @@ namespace pwiz.Skyline.Model.Results
             Status = GraphStatus.Ok;
         }
 
+        /// <summary>
+        /// As GraphChromatogram's all ions summary: the replicate's first file's TIC or base peak chromatogram, one
+        /// curve named for the file, and the peak of the selected transition, or of the tallest transition of the
+        /// selected precursor, or of a peptide's only precursor.
+        /// </summary>
+        private void CalculateAllIons(ChromExtractor extractor, IdentityPath selectedPath, int replicateIndex)
+        {
+            ShowsPeptides = false;
+            Curves = ImmutableList<ChromatogramCurve>.EMPTY;
+            PrecursorPaths = ImmutableList<IdentityPath>.EMPTY;
+            PeakStartTime = PeakEndTime = PeakApexTime = null;
+            FilePath = null;
+            var measuredResults = Document.Settings.MeasuredResults;
+            if (measuredResults == null || replicateIndex < 0 || replicateIndex >= measuredResults.Chromatograms.Count)
+            {
+                Status = GraphStatus.NoResults;
+                return;
+            }
+            var chromatogramSet = measuredResults.Chromatograms[replicateIndex];
+            ReplicateName = chromatogramSet.Name;
+            var info = measuredResults.TryLoadAllIonsChromatogram(chromatogramSet, extractor, true, out var groupInfos)
+                ? groupInfos[0].GetTransitionInfo(null, 0, TransformChrom.raw)
+                : null;
+            if (info == null)
+            {
+                Status = GraphStatus.NotInCache;
+                return;
+            }
+            info.Transform(Transform);
+            var groupInfo = groupInfos[0];
+            FilePath = groupInfo.FilePath;
+            var fileId = chromatogramSet.FindFile(groupInfo);
+
+            var selection = selectedPath == null ? null : GraphSelection.Create(Document, selectedPath);
+            var group = selection?.Precursor;
+            if (group == null && selection?.Peptide.TransitionGroupCount == 1)
+                group = selection.Peptide.TransitionGroups.First();
+            if (group != null)
+            {
+                TransitionChromInfo peak = null;
+                foreach (var transition in group.Transitions)
+                {
+                    var chromInfo = transition.GetSafeChromInfo(replicateIndex)
+                        .FirstOrDefault(chrom => ReferenceEquals(chrom.FileId, fileId) && chrom.OptimizationStep == 0);
+                    if (chromInfo == null)
+                        continue;
+                    if (selection.SelectedTransition != null)
+                    {
+                        if (ReferenceEquals(transition, selection.SelectedTransition))
+                            peak = chromInfo;
+                    }
+                    else if (peak == null || chromInfo.Height > peak.Height)
+                    {
+                        peak = chromInfo;
+                    }
+                }
+                if (peak != null)
+                {
+                    PeakStartTime = peak.StartRetentionTime;
+                    PeakEndTime = peak.EndRetentionTime;
+                    PeakApexTime = peak.RetentionTime;
+                }
+            }
+
+            string fileName = FilePath.GetSampleOrFileName();
+            string label = extractor == ChromExtractor.base_peak
+                ? string.Format(CultureInfo.CurrentCulture, @"{0} - base peak", fileName)
+                : string.Format(CultureInfo.CurrentCulture, @"{0} - TIC", fileName);
+            var colors = ColorScheme.CurrentColorScheme.PrecursorColors;
+            Curves = ImmutableList.Singleton(new ChromatogramCurve(label, colors[(int)extractor % colors.Count],
+                selectedPath, true, info.TimeIntensities));
+            Status = GraphStatus.Ok;
+        }
+
         // As Skyline's: at most this many peptides are summed into one graph
         private const int MAX_PEPTIDES_DISPLAYED = 100;
 
@@ -329,7 +422,7 @@ namespace pwiz.Skyline.Model.Results
             public TransitionChromInfo BestPeak { get; }
         }
 
-        private static IEnumerable<ChromatogramCurve> GetTransitionCurves(IEnumerable<TransitionDocNode> transitions, IdentityPath groupPath,
+        private IEnumerable<ChromatogramCurve> GetTransitionCurves(IEnumerable<TransitionDocNode> transitions, IdentityPath groupPath,
             ChromatogramGroupInfo groupInfo, float tolerance, TransitionDocNode selectedTransition)
         {
             var colors = ColorScheme.CurrentColorScheme.TransitionColors;
@@ -337,7 +430,7 @@ namespace pwiz.Skyline.Model.Results
             foreach (var transition in transitions)
             {
                 var color = colors[iColor++ % colors.Count];
-                var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, TransformChrom.raw)?.TimeIntensities;
+                var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, Transform)?.TimeIntensities;
                 if (timeIntensities == null)
                     continue;
                 bool isSelected = ReferenceEquals(transition, selectedTransition);
@@ -351,19 +444,19 @@ namespace pwiz.Skyline.Model.Results
         /// The selected transition alone, as Skyline shows it for Transitions > Single: in a replicate that optimized
         /// a parameter, a curve for each step, the middle step picked out, else the transition's one curve.
         /// </summary>
-        private static IEnumerable<ChromatogramCurve> GetStepCurves(TransitionDocNode transition, IdentityPath groupPath,
+        private IEnumerable<ChromatogramCurve> GetStepCurves(TransitionDocNode transition, IdentityPath groupPath,
             ChromatogramGroupInfo groupInfo, float tolerance, OptimizableRegression regression)
         {
             var path = new IdentityPath(groupPath, transition.Id);
             string title = GraphNodeStyle.GetTitle(transition);
             if (regression == null)
             {
-                var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, TransformChrom.raw)?.TimeIntensities;
+                var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, Transform)?.TimeIntensities;
                 if (timeIntensities != null)
                     yield return new ChromatogramCurve(title, ColorScheme.ChromGraphItemSelected, path, true, timeIntensities);
                 yield break;
             }
-            var steps = groupInfo.GetAllTransitionInfo(transition, tolerance, regression, TransformChrom.raw);
+            var steps = groupInfo.GetAllTransitionInfo(transition, tolerance, regression, Transform);
             for (int step = -regression.StepCount; step <= regression.StepCount; step++)
                 yield return StepCurve(title, path, step, regression.StepCount, steps.GetChromatogramForStep(step)?.TimeIntensities);
         }
@@ -415,13 +508,13 @@ namespace pwiz.Skyline.Model.Results
                 path, isCenter, timeIntensities ?? TimeIntensities.EMPTY);
         }
 
-        private static ChromatogramCurve GetSummedCurve(TransitionGroupDocNode group, IEnumerable<TransitionDocNode> transitions, IdentityPath groupPath,
+        private ChromatogramCurve GetSummedCurve(TransitionGroupDocNode group, IEnumerable<TransitionDocNode> transitions, IdentityPath groupPath,
             ChromatogramGroupInfo groupInfo, float tolerance, Color color)
         {
             TimeIntensities sum = null;
             foreach (var transition in transitions)
             {
-                var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, TransformChrom.raw)?.TimeIntensities;
+                var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, Transform)?.TimeIntensities;
                 if (timeIntensities == null)
                     continue;
                 sum = sum == null ? timeIntensities : sum.MergeTimesAndAddIntensities(timeIntensities);

@@ -22,13 +22,16 @@ using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
 using pwiz.Skyline.Ui;
+using pwiz.Skyline.Util;
 using Pwiz.Graph;
 using ScottPlot;
 using Color = ScottPlot.Color;
@@ -61,6 +64,11 @@ internal sealed class AllChromatogramsGraph : Window
     private readonly ProgressBar _progressTotal = new() { Minimum = 0, Maximum = 100, Height = 20, Width = 420, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _cancel = new() { Content = "Cancel Import", MinWidth = 100 };
     private readonly Button _hide = new() { Content = "Hide", MinWidth = 90, IsCancel = true };
+    // As panelError: the error of a file that failed, in place of its graph
+    private readonly TextBox _errorText = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true };
+    private readonly CheckBox _moreInfo = new() { Content = "More info" };
+    private readonly DockPanel _errorPanel = new() { IsVisible = false, Margin = new Thickness(8) };
+    private Border _graphBorder = null!;
     private readonly List<FileRow> _rows = new();
     private readonly Dictionary<MsDataFileUri, FileGraph> _graphs = new();
     private readonly Stopwatch _stopwatch = new();
@@ -71,6 +79,13 @@ internal sealed class AllChromatogramsGraph : Window
     private ImportProgressFreeze? _freeze;
     private bool _frozen;
     private bool _drawnSinceFrozen;
+    private DispatcherTimer? _retryTimer;
+    private int _nextRetry;
+
+    // As AllChromatogramsGraph: seconds after a failed import before the automatic retry is offered, and the
+    // countdown that offer gives
+    private const int RETRY_INTERVAL = 10;
+    private const int RETRY_COUNTDOWN = 30;
 
     public AllChromatogramsGraph(ChromatogramManager chromatogramManager)
     {
@@ -105,18 +120,36 @@ internal sealed class AllChromatogramsGraph : Window
         DockPanel.SetDock(files, PanelDock.Left);
         panel.Children.Add(bottom);
         panel.Children.Add(files);
-        panel.Children.Add(new Border { Child = _graph, Margin = new Thickness(8) });
+        _graphBorder = new Border { Child = _graph, Margin = new Thickness(8) };
+        var copy = new Button { Content = "Copy Text", MinWidth = 90 };
+        copy.Click += (_, _) => Clipboard?.SetTextAsync(_errorText.Text ?? string.Empty);
+        _moreInfo.IsCheckedChanged += (_, _) => _graphChanged = true;
+        var errorButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 6, 0, 0) };
+        errorButtons.Children.Add(_moreInfo);
+        errorButtons.Children.Add(copy);
+        DockPanel.SetDock(errorButtons, PanelDock.Bottom);
+        _errorPanel.Children.Add(errorButtons);
+        _errorPanel.Children.Add(_errorText);
+        panel.Children.Add(_errorPanel);
+        panel.Children.Add(_graphBorder);
         Content = panel;
 
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(RENDER_INTERVAL_MILLIS), DispatcherPriority.Background, (_, _) => OnTimer());
         _timer.Start();
         _stopwatch.Start();
         ShowElapsed();
-        Closed += (_, _) => _timer.Stop();
+        Closed += (_, _) =>
+        {
+            _timer.Stop();
+            _retryTimer?.Stop();
+        };
     }
 
     /// <summary>True once the import has finished, with every file loaded, failed or cancelled.</summary>
     public bool Finished { get; private set; }
+
+    /// <summary>Whether a file failed to import, as AllChromatogramsGraph.HasErrors.</summary>
+    public bool HasErrors => _rows.Any(row => row.Error != null);
 
     /// <summary>
     /// Shows a new state of the import, unless the window is held still for a screenshot, when it shows only
@@ -132,8 +165,20 @@ internal sealed class AllChromatogramsGraph : Window
         foreach (var loadingStatus in status.ProgressList)
         {
             var row = Row(loadingStatus.FilePath);
+            row.Status = loadingStatus;
             row.Progress = loadingStatus.IsFinal ? 100 : Math.Max(0, loadingStatus.PercentComplete);
-            row.IsError = loadingStatus.IsError;
+            // As AllChromatogramsGraph.UpdateStatus: a file that fails is shown, with its error, unless the user
+            // has chosen one to show
+            if (loadingStatus.IsError && !row.IsError)
+            {
+                row.SetError(loadingStatus.ErrorException);
+                if (!_selectionIsSticky)
+                {
+                    _selectionIsSticky = true;
+                    _selected = _rows.IndexOf(row);
+                }
+            }
+            row.IsError = loadingStatus.IsError || row.IsError;
             Graph(loadingStatus).Read(loadingStatus);
             _graphChanged = true;
         }
@@ -167,6 +212,66 @@ internal sealed class AllChromatogramsGraph : Window
             _hide.Content = "Close";
             ShowRows();
         }
+        // As AllChromatogramsGraph.Finish: with automatic retry chosen, a failed file is offered again soon
+        if (Settings.Default.ImportResultsDoAutoRetry && HasErrors)
+        {
+            _retryTimer = new DispatcherTimer(TimeSpan.FromSeconds(RETRY_INTERVAL), DispatcherPriority.Normal, (_, _) =>
+            {
+                _retryTimer?.Stop();
+                _retryTimer = null;
+                OfferRetry();
+            });
+            _retryTimer.Start();
+        }
+    }
+
+    /// <summary>True while the automatic retry of a failed file waits to be offered.</summary>
+    public bool IsRetryPending => _retryTimer != null;
+
+    // As AllChromatogramsGraph.ElapsedTimer_Tick: a countdown, then a retry of the next failed file in turn
+    private void OfferRetry()
+    {
+        if (!IsVisible || !HasErrors)
+            return;
+        new ImportResultsRetryCountdownDlg(RETRY_COUNTDOWN).ShowDialog<bool>(this).ContinueWith(task =>
+        {
+            if (!task.Result)
+                return;
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                var row = _rows[_nextRetry];
+                _nextRetry = (_nextRetry + 1) % _rows.Count;
+                if (row.Error != null)
+                {
+                    Retry(row);
+                    break;
+                }
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// As AllChromatogramsGraph.Retry: imports a failed file again, into each of its replicates, and shows its
+    /// progress while it loads.
+    /// </summary>
+    public void RetryImport(int index) => Retry(_rows[index]);
+
+    private void Retry(FileRow row)
+    {
+        if (row.Status == null || Owner is not MainWindow mainWindow)
+            return;
+        _retryTimer?.Stop();
+        _retryTimer = null;
+        _chromatogramManager.RemoveFile(row.FilePath);
+        _graphs.Remove(row.FilePath);
+        row.Reset();
+        Finished = false;
+        _cancel.IsVisible = true;
+        _progressTotal.IsVisible = true;
+        _hide.Content = "Hide";
+        _stopwatch.Start();
+        Select(_rows.IndexOf(row), false);
+        mainWindow.RetryImport(row.FilePath, row.Status.ReplicateNames);
     }
 
     /// <summary>
@@ -214,6 +319,8 @@ internal sealed class AllChromatogramsGraph : Window
         row = new FileRow(filePath, _rows.Count + 1);
         int index = _rows.Count;
         row.Clicked += () => Select(index, true);
+        var retryRow = row;
+        row.RetryClicked += () => Retry(retryRow);
         _rows.Add(row);
         _fileList.Children.Add(row.Control);
         return row;
@@ -262,7 +369,15 @@ internal sealed class AllChromatogramsGraph : Window
         if (!_graphChanged || _selected < 0)
             return;
         _graphChanged = false;
-        DrawGraph(_graphs.GetValueOrDefault(_rows[_selected].FilePath));
+        var row = _rows[_selected];
+        _errorPanel.IsVisible = row.Error != null;
+        _graphBorder.IsVisible = row.Error == null;
+        if (row.Error != null)
+        {
+            _errorText.Text = row.GetErrorLog(_moreInfo.IsChecked == true);
+            return;
+        }
+        DrawGraph(_graphs.GetValueOrDefault(row.FilePath));
         if (_frozen)
             _drawnSinceFrozen = true;
     }
@@ -320,6 +435,7 @@ internal sealed class AllChromatogramsGraph : Window
         private readonly ProgressBar _progressBar = new() { Minimum = 0, Maximum = 100, Width = 60, Height = 14, MinWidth = 60 };
         private readonly TextBlock _percent = new() { FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
         private readonly StackPanel _progress = new() { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(18, 0, 0, 0) };
+        private readonly Button _retry = new() { Content = "Retry", IsVisible = false, FontSize = 11, Padding = new Thickness(6, 0), Margin = new Thickness(18, 0, 0, 0) };
 
         public FileRow(MsDataFileUri filePath, int number)
         {
@@ -329,6 +445,8 @@ internal sealed class AllChromatogramsGraph : Window
             var content = new StackPanel { Spacing = 2 };
             content.Children.Add(new TextBlock { Text = number.ToString(CultureInfo.CurrentCulture) + ". " + filePath.GetFileNameWithoutExtension() });
             content.Children.Add(_progress);
+            content.Children.Add(_retry);
+            _retry.Click += (_, _) => RetryClicked?.Invoke();
             _border = new Border
             {
                 Child = content, Padding = new Thickness(6, 4), MinHeight = 38,
@@ -339,6 +457,21 @@ internal sealed class AllChromatogramsGraph : Window
 
         public event Action? Clicked;
 
+        /// <summary>As FileProgressControl.Retry: the user asked to import the failed file again.</summary>
+        public event Action? RetryClicked;
+
+        /// <summary>The file's latest loading status, which names its replicates.</summary>
+        public ChromatogramLoadingStatus? Status { get; set; }
+
+        /// <summary>As FileProgressControl.Reset: the file starts loading again, with no error.</summary>
+        public void Reset()
+        {
+            Progress = 0;
+            IsError = false;
+            Error = null;
+            _exception = null;
+        }
+
         public MsDataFileUri FilePath { get; }
 
         public Control Control => _border;
@@ -346,6 +479,22 @@ internal sealed class AllChromatogramsGraph : Window
         public int Progress { get; set; }
 
         public bool IsError { get; set; }
+
+        /// <summary>As FileProgressControl.Error: when the file failed and why, or null.</summary>
+        public string? Error { get; private set; }
+
+        private Exception? _exception;
+
+        public void SetError(Exception? exception)
+        {
+            _exception = exception;
+            Error = string.Format(CultureInfo.CurrentCulture, "At {0}:", DateTime.Now.ToShortTimeString()) + Environment.NewLine +
+                    (exception != null ? ExceptionUtil.GetMessage(exception) : "The file failed to import.");
+        }
+
+        /// <summary>As FileProgressControl.GetErrorLog: the error, and with more info, its exception.</summary>
+        public string GetErrorLog(bool showExceptions) =>
+            Error + (showExceptions && _exception != null ? Environment.NewLine + _exception : string.Empty);
 
         /// <summary>Shows the file chosen or not, at its progress, or at <paramref name="frozenProgress"/> while held still.</summary>
         public void Show(bool selected, int? frozenProgress)
@@ -355,6 +504,7 @@ internal sealed class AllChromatogramsGraph : Window
             _progress.IsVisible = loading && (progress < 100 || frozenProgress.HasValue);
             _progressBar.Value = progress;
             _percent.Text = progress.ToString(CultureInfo.CurrentCulture) + "%";
+            _retry.IsVisible = Error != null;
             _border.Background = IsError ? Brushes.MistyRose : loading ? LOADING_BACKGROUND : Brushes.Transparent;
             _border.BorderBrush = selected ? SELECTED_BORDER : Brushes.Transparent;
         }

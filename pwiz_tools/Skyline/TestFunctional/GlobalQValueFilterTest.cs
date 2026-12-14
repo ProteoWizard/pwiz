@@ -520,7 +520,7 @@ namespace pwiz.SkylineTestFunctional
         /// </summary>
         private static bool IsUnmatchedList(PeptideGroupDocNode nodePepGroup)
         {
-            return nodePepGroup.Name == SettingsUIResources.ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Peptides;
+            return nodePepGroup.Name == LibResources.ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Peptides;
         }
 
         private static SqliteConnection OpenReadOnly(string path)

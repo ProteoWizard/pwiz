@@ -257,7 +257,17 @@ namespace pwiz.Skyline.Model.Lib
         public void GetPeptideInfo(LibKeyModificationMatcher matcher,
             out SrmSettings settings, out TransitionGroupDocNode transitionGroup, out ExplicitMods mods)
         {
-            settings = ProgramContext.UI.ActiveDocument.Settings;
+            GetPeptideInfo(ProgramContext.UI.ActiveDocument.Settings, matcher, out settings, out transitionGroup, out mods);
+        }
+
+        /// <summary>
+        /// The precursor and modifications of this entry, and the given document settings with the
+        /// modifications the matcher found for the library, if any.
+        /// </summary>
+        public void GetPeptideInfo(SrmSettings documentSettings, LibKeyModificationMatcher matcher,
+            out SrmSettings settings, out TransitionGroupDocNode transitionGroup, out ExplicitMods mods)
+        {
+            settings = documentSettings;
 
             if (matcher.HasMatches)
                 settings = settings.ChangePeptideModifications(modifications => matcher.MatcherPepMods);

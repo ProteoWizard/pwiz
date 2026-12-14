@@ -22,6 +22,7 @@ using Avalonia.Controls;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
+using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Reports;
 
 namespace pwiz.SkylineAvalonia.Graphs;
@@ -33,6 +34,15 @@ namespace pwiz.SkylineAvalonia.Graphs;
 internal sealed class MassErrorReplicateView : ReplicateBarView
 {
     private SrmDocument? _document;
+
+    // As MassErrorReplicateGraphPane: the axis limits and text size of Mass Error Graph Properties
+    protected override float FontSizeSetting => Settings.Default.AreaFontSize;
+
+    protected override double MinValueSetting => Settings.Default.MinMassError;
+
+    protected override double MaxValueSetting => Settings.Default.MaxMassError;
+
+    protected override Window CreatePropertiesDlg() => new MassErrorChartPropertyDlg();
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,

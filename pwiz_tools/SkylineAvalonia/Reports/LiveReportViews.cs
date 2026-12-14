@@ -426,14 +426,17 @@ internal sealed class GroupComparisonView : LiveReportView
     {
         _name = name;
         DataGridTitle = new DataGridId(DataGridType.GROUP_COMPARISON, name).ToString();
-        // FoldChangeGrid's tool strip buttons: Settings, which edits the group comparison, and Bar Graph, which
-        // shows the FoldChangeBarGraph
+        // FoldChangeGrid's tool strip buttons: Settings, which edits the group comparison, Bar Graph, which
+        // shows the FoldChangeBarGraph, and Volcano Plot, which shows the FoldChangeVolcanoPlot
         var changeSettings = new Button { Content = "Settings", Margin = new Avalonia.Thickness(0, 0, 8, 0) };
         changeSettings.Click += (_, _) => ShowChangeSettings();
         AddToolbarItem(changeSettings);
         var showGraph = new Button { Content = "Bar Graph", Margin = new Avalonia.Thickness(0, 0, 8, 0) };
         showGraph.Click += (_, _) => ShowGraph();
         AddToolbarItem(showGraph);
+        var showVolcanoPlot = new Button { Content = "Volcano Plot", Margin = new Avalonia.Thickness(0, 0, 8, 0) };
+        showVolcanoPlot.Click += (_, _) => ShowVolcanoPlot();
+        AddToolbarItem(showVolcanoPlot);
     }
 
     /// <summary>The name of the group comparison the grid shows.</summary>
@@ -474,6 +477,12 @@ internal sealed class GroupComparisonView : LiveReportView
 
     /// <summary>As FoldChangeGrid.ShowGraph: shows the bar graph of the fold changes the grid shows.</summary>
     public void ShowGraph() => ShowGraphRequested?.Invoke(this);
+
+    /// <summary>Raised when the user asks for the volcano plot of the fold changes the grid shows.</summary>
+    public event Action<GroupComparisonView>? ShowVolcanoPlotRequested;
+
+    /// <summary>As FoldChangeGrid.ShowVolcanoPlot: shows the volcano plot of the fold changes the grid shows.</summary>
+    public void ShowVolcanoPlot() => ShowVolcanoPlotRequested?.Invoke(this);
 
     /// <summary>The fold changes in the order the grid shows them, as FoldChangeForm.GetFoldChangeRows.</summary>
     public IReadOnlyList<FoldChangeRow> FoldChangeRows =>

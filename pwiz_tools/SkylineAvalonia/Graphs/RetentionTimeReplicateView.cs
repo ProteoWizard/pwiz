@@ -26,6 +26,7 @@ using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Ui;
+using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 using AvaloniaColors = Avalonia.Media.Colors;
@@ -52,6 +53,10 @@ internal sealed class RetentionTimeReplicateView : GraphView
     /// <summary>The Value choice: All the times of a peak, or its retention time, FWHM or full width alone.</summary>
     private static RTPeptideValue Value =>
         Enum.TryParse(Settings.Default.RTPeptideValue, out RTPeptideValue value) ? value : RTPeptideValue.All;
+
+    protected override float FontSizeSetting => Settings.Default.AreaFontSize;
+
+    protected override Window CreatePropertiesDlg() => new RTChartPropertyDlg();
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,

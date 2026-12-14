@@ -22,6 +22,8 @@ using Avalonia.Controls;
 using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Properties;
 
 namespace pwiz.SkylineAvalonia.Menus;
 
@@ -44,7 +46,10 @@ internal sealed class RefineMenu
         var refine = new MenuItem { Header = "_Refine" };
         refine.Items.Add(Item("Remove _Missing Results", RemoveMissingResults));
         refine.Items.Add(new Separator());
+        refine.Items.Add(Item("Accept _Proteins...", AcceptProteins));
         refine.Items.Add(Item("Remove _Empty Proteins", RemoveEmptyProteins));
+        refine.Items.Add(Item("Associa_te Proteins...", ShowAssociateProteinsDlg));
+        refine.Items.Add(Item("Re_name Proteins...", ShowRenameProteinsDlg));
         var sort = new MenuItem { Header = "_Sort Proteins" };
         sort.Items.Add(Item("By _Name", () => SortProteins("Sort proteins by name",
             PeptideGroupDocNode.CompareNames, MessageType.sort_protein_name)));
@@ -56,6 +61,7 @@ internal sealed class RefineMenu
             PeptideGroupDocNode.CompareGenes, MessageType.sort_protein_gene)));
         refine.Items.Add(sort);
         refine.Items.Add(new Separator());
+        refine.Items.Add(Item("A_ccept Peptides...", AcceptPeptides));
         refine.Items.Add(Item("Remo_ve Empty Peptides", () => RemoveNodes("Remove empty peptides",
             new RefinementSettings { MinPrecursorsPerPeptide = 1 },
             MessageType.removed_empty_peptide, MessageType.removed_empty_peptides)));
@@ -66,10 +72,12 @@ internal sealed class RefineMenu
             new RefinementSettings { RemoveRepeatedPeptides = true },
             MessageType.removed_repeated_peptide, MessageType.removed_repeated_peptides)));
         refine.Items.Add(new Separator());
+        refine.Items.Add(Item("Permute Isotope Modi_fications...", ShowPermuteIsotopeModificationsDlg));
         refine.Items.Add(Item("_Advanced...", ShowRefineDlg));
         refine.Items.Add(new Separator());
         refine.Items.Add(Item("_Reintegrate...", ShowReintegrateDialog));
         refine.Items.Add(Item("Add _Decoys...", AddDecoys));
+        refine.Items.Add(Item("C_ompare Peak Scoring...", ShowCompareModelsDlg));
         // Nothing to refine without a document
         refine.SubmenuOpened += (_, _) =>
         {
@@ -132,6 +140,158 @@ internal sealed class RefineMenu
         }, docPair => AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(type, docPair.NewDocumentType)));
     }
 
+    /// <summary>
+    /// Refine > Accept Proteins, as RefineMenu.AcceptProteins: keeps only the proteins an
+    /// <see cref="EditUI.RefineProteinListDlg"/> lists.
+    /// </summary>
+    public void AcceptProteins()
+    {
+        if (_mainWindow.Document is not { } document)
+            return;
+        var dlg = new EditUI.RefineProteinListDlg(document);
+        dlg.ShowDialog<RefinementSettings?>(_mainWindow).ContinueWith(task =>
+        {
+            if (task.Result is not { } refinementSettings)
+                return;
+            Modify("Accept proteins", refinementSettings.Refine, docPair =>
+                CreateAcceptEntry(docPair, MessageType.accepted_protein, MessageType.accepted_proteins, dlg.AcceptedProteins, dlg.ProteinsText));
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Refine > Accept Peptides, as RefineMenu.AcceptPeptides: keeps only the peptides an
+    /// <see cref="EditUI.RefineListDlg"/> lists, and removes the proteins left empty when it asks.
+    /// </summary>
+    public void AcceptPeptides()
+    {
+        if (_mainWindow.Document is not { } document)
+            return;
+        var dlg = new EditUI.RefineListDlg(document);
+        dlg.ShowDialog<RefinementSettings?>(_mainWindow).ContinueWith(task =>
+        {
+            if (task.Result is not { } refinementSettings)
+                return;
+            Modify("Accept peptides", refinementSettings.Refine, docPair =>
+                CreateAcceptEntry(docPair, MessageType.accepted_peptide, MessageType.accept_peptides, dlg.AcceptedPeptideTexts, dlg.PeptidesText));
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    // As RefineListDlg.RefineListSettings.CreateEntry: the count of items accepted, with the list as typed in
+    // the extra info
+    private static AuditLogEntry CreateAcceptEntry(SrmDocumentPair docPair, MessageType singular, MessageType plural,
+        IReadOnlyCollection<string> accepted, string text)
+    {
+        var entry = AuditLogEntry.CreateCountChangeEntry(singular, plural, docPair.NewDocumentType, accepted, accepted.Count)
+            .ClearAllInfo();
+        return entry.ChangeExtraInfo(entry.ExtraInfo + Environment.NewLine + Environment.NewLine + text);
+    }
+
+    /// <summary>
+    /// Refine > Associate Proteins, as RefineMenu.ShowAssociateProteinsDlg: the document the
+    /// <see cref="EditUI.AssociateProteinsDlg"/> computes becomes the open one, unless the document changed while
+    /// it was open.
+    /// </summary>
+    public void ShowAssociateProteinsDlg()
+    {
+        if (_mainWindow.Document is not { } documentOrig)
+            return;
+        var dlg = new EditUI.AssociateProteinsDlg(documentOrig);
+        dlg.ShowDialog<SrmDocument?>(_mainWindow).ContinueWith(task =>
+        {
+            if (task.Result is not { } associated)
+                return;
+            var formSettings = dlg.FormSettings;
+            Modify("Associated proteins", doc =>
+            {
+                if (!ReferenceEquals(documentOrig, doc))
+                    throw new InvalidDataException("Unexpected document change during operation.");
+                return associated;
+            }, formSettings.EntryCreator.Create);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Refine > Rename Proteins, as RefineMenu.ShowRenameProteinsDlg: each protein the
+    /// <see cref="EditUI.RenameProteinsDlg"/> names given its new name.
+    /// </summary>
+    public void ShowRenameProteinsDlg()
+    {
+        if (_mainWindow.Document is not { } document)
+            return;
+        new EditUI.RenameProteinsDlg(document).ShowDialog<IReadOnlyDictionary<string, string>?>(_mainWindow).ContinueWith(task =>
+        {
+            if (task.Result is not { } nameToNewName)
+                return;
+            var renamed = nameToNewName.Where(pair => !Equals(pair.Key, pair.Value)).ToList();
+            Modify("Rename proteins", doc => RenameProteins(doc, renamed),
+                docPair => AuditLogEntry.CreateCountChangeEntry(MessageType.renamed_single_protein,
+                    MessageType.renamed_proteins, docPair.NewDocumentType, renamed,
+                    pair => MessageArgs.Create(pair.Key, pair.Value), null));
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    // As RefineMenu.RenameProtein: the first protein with each name
+    private static SrmDocument RenameProteins(SrmDocument doc, IEnumerable<KeyValuePair<string, string>> renamed)
+    {
+        foreach (var pair in renamed)
+        {
+            var node = doc.MoleculeGroups.FirstOrDefault(nodePepGroup => Equals(pair.Key, nodePepGroup.Name));
+            if (node != null)
+                doc = (SrmDocument)doc.ReplaceChild(node.ChangeName(pair.Value));
+        }
+        return doc;
+    }
+
+    /// <summary>
+    /// Refine > Permute Isotope Modifications, as PermuteIsotopeModificationsDlg.OkDialog: the isotope modification
+    /// the <see cref="EditUI.PermuteIsotopeModificationsDlg"/> chooses permuted on another thread, its progress in
+    /// the status bar, and the document that results made the open one, unless the document changed meanwhile.
+    /// </summary>
+    public void ShowPermuteIsotopeModificationsDlg()
+    {
+        if (_mainWindow.Document == null)
+            return;
+        new EditUI.PermuteIsotopeModificationsDlg().ShowDialog<EditUI.PermuteIsotopeModificationsDlg.Choice?>(_mainWindow).ContinueWith(task =>
+        {
+            if (task.Result is not { } choice || _mainWindow.Document is not { } originalDocument)
+                return;
+            var globalStaticMods = Settings.Default.StaticModList.ToList();
+            var globalIsotopeMods = Settings.Default.HeavyModList.ToList();
+            var progressMonitor = new MainWindow.StatusBarProgressMonitor(_mainWindow);
+            var deferSettingsChangeDoc = originalDocument.BeginDeferSettingsChanges();
+            Task.Run(() =>
+            {
+                var permuter = new IsotopeModificationPermuter(choice.IsotopeModification, choice.SimplePermutation,
+                    IsotopeLabelType.heavy, globalStaticMods, globalIsotopeMods);
+                var newDocument = permuter.PermuteIsotopeModifications(progressMonitor, deferSettingsChangeDoc);
+                if (ReferenceEquals(newDocument, deferSettingsChangeDoc))
+                    return null;
+                return newDocument.EndDeferSettingsChanges(originalDocument,
+                    new SrmSettingsChangeMonitor(progressMonitor, "Updating settings"));
+            }).ContinueWith(permuteTask =>
+            {
+                _mainWindow.ShowStatus(string.Empty);
+                if (permuteTask.Exception != null)
+                {
+                    _ = MessageDialog.ShowAsync(_mainWindow, "Failed to permute isotope modifications: " +
+                        permuteTask.Exception.GetBaseException().Message, MainWindow.AppName);
+                    return;
+                }
+                if (permuteTask.Result is not { } newDocument)
+                    return;
+                Modify("Permute isotope modifications", doc =>
+                {
+                    if (!ReferenceEquals(doc, originalDocument))
+                        throw new InvalidDataException("Unexpected document change during operation.");
+                    return newDocument;
+                }, docPair => AuditLogEntry.CreateSimpleEntry(choice.SimplePermutation
+                        ? MessageType.permuted_isotope_label_simple
+                        : MessageType.permuted_isotope_label_complete,
+                    docPair.NewDocumentType, choice.IsotopeModification.Name));
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
     /// <summary>Refine > Advanced, as RefineMenu.ShowRefineDlg.</summary>
     public void ShowRefineDlg()
     {
@@ -180,6 +340,30 @@ internal sealed class RefineMenu
                 return reintegrated;
             }, formSettings.EntryCreator.Create);
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Refine > Compare Peak Scoring, as RefineMenu.ShowCompareModelsDlg: for a document whose results are loaded,
+    /// the peaks of peak scoring models and peak boundary files compared with its own in a
+    /// <see cref="EditUI.ComparePeakPickingDlg"/>.
+    /// </summary>
+    public void ShowCompareModelsDlg()
+    {
+        if (_mainWindow.Document is not { } document)
+            return;
+        string? error = null;
+        if (!document.Settings.HasResults)
+            error = "The document must have imported results.";
+        else if (document.MoleculeCount == 0)
+            error = "The document must have targets in order to compare model peak picking.";
+        else if (!document.IsLoaded)
+            error = "The document must be fully loaded in order to compare model peak picking.";
+        if (error != null)
+        {
+            _ = MessageDialog.ShowAsync(_mainWindow, error, MainWindow.AppName);
+            return;
+        }
+        new EditUI.ComparePeakPickingDlg(_mainWindow, document).Show(_mainWindow);
     }
 
     /// <summary>

@@ -1146,15 +1146,6 @@
   <data name="ViewLibraryDlg_ViewLibraryDlg_Activated_There_are_no_libraries_in_the_current_settings" xml:space="preserve">
     <value>There are no libraries in the current settings.</value>
   </data>
-  <data name="ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Molecules" xml:space="preserve">
-    <value>Library Molecules</value>
-  </data>
-  <data name="ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Peptides" xml:space="preserve">
-    <value>Library Peptides</value>
-  </data>
-  <data name="ViewLibraryPepMatching_AddProteomePeptides_Skipping__0__already_present" xml:space="preserve">
-    <value>Skipping {0} already present</value>
-  </data>
   <data name="ViewLibSpectrumGraphItem_Title__0__1_" xml:space="preserve">
     <value>{0}{1} m/z</value>
   </data>

@@ -21,6 +21,7 @@ using System.Globalization;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Proteome;
 
 namespace pwiz.SkylineAvalonia;
 
@@ -108,6 +109,16 @@ internal sealed class TargetNode : INotifyPropertyChanged
             child.SetExpandedAll(expanded);
     }
 
+    /// <summary>Expands this node and those under it down to a depth, leaving deeper nodes as they are.</summary>
+    public void ExpandToDepth(int depth)
+    {
+        if (!HasChildren || Depth >= depth)
+            return;
+        IsExpanded = true;
+        foreach (var child in Children)
+            child.ExpandToDepth(depth);
+    }
+
     public static IReadOnlyList<TargetNode> ForDocument(SrmDocument document)
     {
         return document.MoleculeGroups.Select(group => ForGroup(IdentityPath.ROOT, group)).ToList();
@@ -119,7 +130,8 @@ internal sealed class TargetNode : INotifyPropertyChanged
             : !group.IsProteomic ? "MoleculeList"
             : group.IsPeptideList ? "PeptideList"
             : "Protein";
-        return new TargetNode(parent, group, group.Name, NodeIcons.Get(icon));
+        // As PeptideGroupTreeNode: named by name, accession, preferred name or gene, as View > Proteins chooses
+        return new TargetNode(parent, group, ProteinMetadataManager.ProteinModalDisplayText(group), NodeIcons.Get(icon));
     }
 
     private static TargetNode ForMolecule(IdentityPath parent, PeptideDocNode molecule)

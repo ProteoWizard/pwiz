@@ -90,6 +90,9 @@ internal sealed class TargetTree : UserControl
         Select(selectedPaths.Select(Reveal).OfType<TargetNode>().ToList());
     }
 
+    /// <summary>The nodes that show, top to bottom.</summary>
+    public IReadOnlyList<TargetNode> Rows => _rows;
+
     /// <summary>The node the properties show: the one selected first.</summary>
     public TargetNode? SelectedNode => _list.SelectedItem as TargetNode;
 
@@ -162,6 +165,26 @@ internal sealed class TargetTree : UserControl
         var selected = SelectedNodes;
         foreach (var root in _roots)
             root.SetExpandedAll(expanded);
+        ShowExpandedRows();
+        // Collapsing hides selected nodes under the top level; select what still shows
+        Select(selected.Where(node => expanded || node.Depth == 0).ToList());
+    }
+
+    /// <summary>
+    /// Expands every node above a depth, so 1 shows the peptides, 2 the precursors and 3 the transitions,
+    /// keeping the selection.
+    /// </summary>
+    public void ExpandToDepth(int depth)
+    {
+        var selected = SelectedNodes;
+        foreach (var root in _roots)
+            root.ExpandToDepth(depth);
+        ShowExpandedRows();
+        Select(selected);
+    }
+
+    private void ShowExpandedRows()
+    {
         var rows = new List<TargetNode>();
         foreach (var root in _roots)
         {
@@ -170,8 +193,6 @@ internal sealed class TargetTree : UserControl
         }
         _rows.Clear();
         _rows.AddRange(rows);
-        // Collapsing hides selected nodes under the top level; select what still shows
-        Select(selected.Where(node => expanded || node.Depth == 0).ToList());
     }
 
     private static List<TargetNode> VisibleDescendants(TargetNode node)

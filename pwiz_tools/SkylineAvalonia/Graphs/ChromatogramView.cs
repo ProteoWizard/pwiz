@@ -26,6 +26,8 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Ui;
+using pwiz.Skyline.Util;
+using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 using AvaloniaColor = Avalonia.Media.Color;
@@ -40,17 +42,70 @@ namespace pwiz.SkylineAvalonia.Graphs;
 /// </summary>
 internal sealed class ChromatogramView : GraphView
 {
-    private const float LINE_WIDTH = 1;
-    private const float SELECTED_LINE_WIDTH = 2;
     private const double APEX_LABEL_FONT_SIZE = 11;
     // As GraphChromatogram.DEFAULT_PEAK_RELATIVE_WINDOW: Best Peak shows this many widths of the peak
     private const double DEFAULT_PEAK_RELATIVE_WINDOW = 3.4;
     // The persisted names of the WinForms AutoZoomChrom values that zoom to the best peak
     public const string AUTO_ZOOM_NONE = "none";
     public const string AUTO_ZOOM_PEAK = "peak";
-    private const string AUTO_ZOOM_BOTH = "both";
+    public const string AUTO_ZOOM_WINDOW = "window";
+    public const string AUTO_ZOOM_BOTH = "both";
+
+    // As GraphChromatogram's line width, at which the selected curve is drawn, and the rest a pixel narrower
+    private static float SelectedLineWidth => Math.Max(1, Settings.Default.ChromatogramLineWidth);
+    private static float UnselectedLineWidth => Math.Max(1, SelectedLineWidth - 1);
 
     private ReplicateChromatograms? _chromatograms;
+
+    protected override float FontSizeSetting => Settings.Default.ChromatogramFontSize;
+
+    protected override object? SettingsKey => (FontSizeSetting, Settings.Default.ChromatogramLineWidth,
+        Settings.Default.ChromatogramMinIntensity, Settings.Default.ChromatogramMaxIntensity,
+        Settings.Default.ChromatogramDisplayRTDigits, Settings.Default.ChromatogramTimeRange,
+        Settings.Default.ChromatogramTimeRangeRelative, Settings.Default.TransformTypeChromatogram,
+        Settings.Default.AllowMultiplePeptideSelection,
+        Settings.Default.ShowTransitionGraphs);
+
+    /// <summary>
+    /// As GraphChromatogram.Transform: how the points are shown, from the user's setting, where "none" means
+    /// interpolated.
+    /// </summary>
+    public static TransformChrom Transform
+    {
+        get
+        {
+            var transformType = Settings.Default.TransformTypeChromatogram;
+            if (transformType == @"none")
+                return TransformChrom.interpolated;
+            return Helpers.ParseEnum(transformType, TransformChrom.interpolated);
+        }
+    }
+
+    // The persisted names of the WinForms DisplayTypeChrom values that show a whole-file chromatogram
+    public const string DISPLAY_BASE_PEAK = "base_peak";
+    public const string DISPLAY_TIC = "tic";
+
+    /// <summary>
+    /// As GraphChromatogram.DisplayType's TIC and Base Peak: the whole-file chromatogram chosen in place of the
+    /// selection's, or null for the selection's.
+    /// </summary>
+    public static ChromExtractor? AllIonsExtractor
+    {
+        get
+        {
+            switch (Settings.Default.ShowTransitionGraphs)
+            {
+                case DISPLAY_TIC:
+                    return ChromExtractor.summed;
+                case DISPLAY_BASE_PEAK:
+                    return ChromExtractor.base_peak;
+                default:
+                    return null;
+            }
+        }
+    }
+
+    protected override Window CreatePropertiesDlg() => new ChromChartPropertyDlg();
     // The selection last shown: a zoom is kept for another replicate, but not for other targets
     private string? _shownSelection;
 
@@ -74,6 +129,12 @@ internal sealed class ChromatogramView : GraphView
     /// <summary>Raised when the user changes or removes the integrated peak of the precursors shown.</summary>
     public event Action<PeakChange>? PeakChangeRequested;
 
+    /// <summary>Raised to apply the peak shown to the other replicates, all of them or, when true, those after it.</summary>
+    public event Action<bool>? ApplyPeakRequested;
+
+    /// <summary>The file whose chromatograms the graph shows, or null when it shows none.</summary>
+    public MsDataFileUri? FilePath => _chromatograms?.Status == ReplicateChromatograms.GraphStatus.Ok ? _chromatograms.FilePath : null;
+
     private void RequestPeakChange(double? startTime, double? endTime)
     {
         if (_chromatograms is { Status: ReplicateChromatograms.GraphStatus.Ok, PrecursorPaths.Count: > 0 } chromatograms)
@@ -93,7 +154,12 @@ internal sealed class ChromatogramView : GraphView
         if (_shownSelection != null && selection != _shownSelection)
             ForgetZoom();
         _shownSelection = selection;
-        _chromatograms = new ReplicateChromatograms(state.Document) { Transitions = CurrentTransitionDisplay };
+        _chromatograms = new ReplicateChromatograms(state.Document)
+        {
+            Transitions = CurrentTransitionDisplay,
+            Transform = Transform,
+            AllIonsExtractor = AllIonsExtractor
+        };
         int replicateIndex = state.Document.Settings.MeasuredResults?.Chromatograms.ToList()
             .FindIndex(chromatograms => chromatograms.Name == ReplicateName) ?? -1;
         _chromatograms.Calculate(state.Selection.ToList(), replicateIndex);
@@ -104,6 +170,13 @@ internal sealed class ChromatogramView : GraphView
                 return;
             case ReplicateChromatograms.GraphStatus.NoSelection:
                 ShowMessage("Select a peptide in the Targets tree to see its chromatograms.");
+                return;
+            case ReplicateChromatograms.GraphStatus.NotInCache when _chromatograms.AllIonsExtractor.HasValue &&
+                                                                     state.Document.Settings.MeasuredResults?.HasAllIonsChromatograms == true:
+                // As GraphChromatogram, when the results stored other whole-file chromatograms but not this one
+                ShowMessage(_chromatograms.AllIonsExtractor == ChromExtractor.base_peak
+                    ? "No base peak chromatogram found"
+                    : "No TIC chromatogram found");
                 return;
             case ReplicateChromatograms.GraphStatus.NotInCache:
                 ShowMessage("No chromatograms of the selection were extracted in " + _chromatograms.ReplicateName + ".");
@@ -133,7 +206,7 @@ internal sealed class ChromatogramView : GraphView
             plot.Add.Plottable(new CurvePlot(points)
             {
                 Color = ToAvalonia(curve.Color),
-                LineWidth = curve.IsSelected ? SELECTED_LINE_WIDTH : LINE_WIDTH,
+                LineWidth = curve.IsSelected ? SelectedLineWidth : UnselectedLineWidth,
             });
         }
         // Summed peptides are labeled at their peaks, with no legend, as in Skyline
@@ -143,7 +216,7 @@ internal sealed class ChromatogramView : GraphView
             {
                 LabelText = curve.Label,
                 LineColor = Color.FromColor(curve.Color),
-                LineWidth = curve.IsSelected ? SELECTED_LINE_WIDTH : LINE_WIDTH,
+                LineWidth = curve.IsSelected ? SelectedLineWidth : UnselectedLineWidth,
             });
         }
 
@@ -159,7 +232,9 @@ internal sealed class ChromatogramView : GraphView
         if (!chromatograms.ShowsPeptides && chromatograms.PeakApexTime is { } apex)
         {
             double apexHeight = chromatograms.Curves.Select(curve => IntensityAt(curve, apex)).DefaultIfEmpty(0).Max();
-            annotations.Add(new GraphText(apex.ToString("F1", CultureInfo.CurrentCulture), apex, apexHeight,
+            // As ChromGraphItem, with the digits of Chromatogram Graph Properties
+            string apexFormat = "F" + Math.Max(0, Settings.Default.ChromatogramDisplayRTDigits);
+            annotations.Add(new GraphText(apex.ToString(apexFormat, CultureInfo.CurrentCulture), apex, apexHeight,
                                           CoordinateFrame.Data, AvaloniaColors.Black, APEX_LABEL_FONT_SIZE)
                                           { ClipToPlot = false });
         }
@@ -171,9 +246,58 @@ internal sealed class ChromatogramView : GraphView
         plot.XLabel("Retention Time");
         plot.YLabel("Intensity");
         plot.Axes.Margins(bottom: 0);
-        var bestPeakRange = BestPeakRange(chromatograms);
+        var bestPeakRange = AutoZoomRange(chromatograms);
         FullXRangeProvider = bestPeakRange.HasValue ? () => bestPeakRange.Value : null;
+        // As GraphChromatogram: the intensity limits of Chromatogram Graph Properties
+        YAxisMin = Settings.Default.ChromatogramMinIntensity != 0 ? Settings.Default.ChromatogramMinIntensity : null;
+        YAxisMax = Settings.Default.ChromatogramMaxIntensity != 0 ? Settings.Default.ChromatogramMaxIntensity : null;
         ShowPlot();
+    }
+
+    /// <summary>
+    /// As GraphHelper.AutoZoomChromatograms: the range Auto-Zoom shows. Retention Time Window shows two thirds of
+    /// the predictor's time window on each side of the predicted time; Both widens the best peak to include that
+    /// window. Without a predicted time, Retention Time Window shows everything and Both zooms as Best Peak.
+    /// </summary>
+    private static (double Min, double Max)? AutoZoomRange(ReplicateChromatograms chromatograms)
+    {
+        string autoZoom = Settings.Default.AutoZoomChromatogram;
+        if (autoZoom != AUTO_ZOOM_WINDOW && autoZoom != AUTO_ZOOM_BOTH)
+            return BestPeakRange(chromatograms);
+        var predicted = PredictedRetentionTime(chromatograms);
+        if (predicted == null)
+            return autoZoom == AUTO_ZOOM_BOTH ? BestPeakRange(chromatograms) : null;
+        var (predictedTime, window) = predicted.Value;
+        double windowHalf = window * 2 / 3;
+        if (autoZoom == AUTO_ZOOM_WINDOW || chromatograms.PeakStartTime is not { } start || chromatograms.PeakEndTime is not { } end)
+            return (predictedTime - windowHalf, predictedTime + windowHalf);
+        // Room for the peak, which may be much narrower than the window
+        start -= windowHalf / 8;
+        end += windowHalf / 8;
+        return (Math.Min(start, predictedTime - windowHalf), Math.Max(end, predictedTime + windowHalf));
+    }
+
+    // As GraphChromatogram.SetRetentionTimePredictedIndicator: the predicted time of the first precursor's peptide
+    // in the file shown, and the predictor's time window, when retention time predictions are shown
+    private static (double Time, double Window)? PredictedRetentionTime(ReplicateChromatograms chromatograms)
+    {
+        var settings = chromatograms.Document.Settings;
+        var regression = settings.PeptideSettings.Prediction.RetentionTime;
+        if (regression == null || !Settings.Default.ShowRetentionTimePred || chromatograms.PrecursorPaths.Count == 0 ||
+            !settings.HasResults || chromatograms.FilePath == null)
+        {
+            return null;
+        }
+        if (chromatograms.Document.FindNode(chromatograms.PrecursorPaths[0].Parent) is not PeptideDocNode peptide)
+            return null;
+        if (!settings.MeasuredResults.TryGetChromatogramSet(chromatograms.ReplicateName, out var chromatogramSet, out _))
+            return null;
+        var modifiedSequence = settings.GetModifiedSequence(peptide.SourceUnmodifiedTarget, IsotopeLabelType.light, peptide.ExplicitMods);
+        var fileId = chromatogramSet.FindFile(chromatograms.FilePath);
+        var predictedTime = regression.GetRetentionTime(modifiedSequence, fileId);
+        if (predictedTime == null || regression.TimeWindow <= 0)
+            return null;
+        return (predictedTime.Value, regression.TimeWindow);
     }
 
     /// <summary>
@@ -223,12 +347,56 @@ internal sealed class ChromatogramView : GraphView
             return;
         if (_chromatograms is { Status: ReplicateChromatograms.GraphStatus.Ok, PrecursorPaths.Count: > 0, PeakStartTime: not null })
         {
-            // As the Remove Peak of GraphChromatogram's context menu
+            // As the Apply Peak and Remove Peak items of GraphChromatogram's context menu
+            var applyAll = new MenuItem { Header = "Apply Peak to All" };
+            applyAll.Click += (_, _) => ApplyPeakRequested?.Invoke(false);
+            options.Add(applyAll);
+            var applySubsequent = new MenuItem { Header = "Apply Peak to Subsequent" };
+            applySubsequent.Click += (_, _) => ApplyPeakRequested?.Invoke(true);
+            options.Add(applySubsequent);
             var removePeak = new MenuItem { Header = "Remove Peak" };
             removePeak.Click += (_, _) => RequestPeakChange(null, null);
             options.Add(removePeak);
         }
-        options.Add(TransitionsMenu(_chromatograms.Document));
+        options.Add(ChromatogramTransitionsMenu(_chromatograms.Document));
+        // As ChromatogramContextMenu's transformChromContextMenuItem
+        var transform = new MenuItem { Header = "Transform" };
+        foreach (var (header, choice) in new[]
+                 {
+                     ("None", TransformChrom.raw),
+                     ("Interpolated", TransformChrom.interpolated),
+                     ("Second Derivative", TransformChrom.craw2d),
+                     ("Savitzky-Golay Smoothing", TransformChrom.savitzky_golay),
+                 })
+        {
+            transform.Items.Add(ChoiceItem(header, Transform == choice,
+                () => Settings.Default.TransformTypeChromatogram = choice.ToString()));
+        }
+        options.Add(transform);
+    }
+
+    /// <summary>
+    /// As ChromatogramContextMenu's Transitions: the shared choices and, where the results stored whole-file
+    /// chromatograms, Base Peak and TIC, which show the replicate's base peak or total ion current chromatogram.
+    /// </summary>
+    private MenuItem ChromatogramTransitionsMenu(SrmDocument document)
+    {
+        var transitions = TransitionsMenu(document);
+        if (!document.Settings.HasResults || !document.Settings.MeasuredResults.HasAllIonsChromatograms)
+            return transitions;
+        var extractor = AllIonsExtractor;
+        if (extractor.HasValue)
+        {
+            // A whole-file chromatogram is shown, so none of the transition choices is
+            foreach (var item in transitions.Items.OfType<MenuItem>())
+                item.IsChecked = false;
+        }
+        transitions.Items.Add(new Separator());
+        transitions.Items.Add(ChoiceItem("Base Peak", extractor == ChromExtractor.base_peak,
+            () => Settings.Default.ShowTransitionGraphs = DISPLAY_BASE_PEAK));
+        transitions.Items.Add(ChoiceItem("TIC", extractor == ChromExtractor.summed,
+            () => Settings.Default.ShowTransitionGraphs = DISPLAY_TIC));
+        return transitions;
     }
 
     // The legend is made by hand, so the curves are named from what it names, in its order

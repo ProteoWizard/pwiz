@@ -21,6 +21,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.LogicalTree;
 using Dock.Avalonia.Controls;
 using Dock.Model.Avalonia.Controls;
 using Dock.Model.Controls;
@@ -68,12 +69,18 @@ internal sealed class OpenForms
                                 .ToArray();
     }
 
-    /// <summary>The graph whose form has this id, or null when no open graph has it.</summary>
+    /// <summary>
+    /// The graph whose form has this id, or null when no open graph has it: a graph panel, or the graph in a
+    /// window.
+    /// </summary>
     public GraphView? FindGraph(string formId)
     {
         var dockable = Dockables().Select(entry => entry.Dockable)
                                   .FirstOrDefault(d => DescribeDockable(d, DOCKED).Id == formId);
-        return dockable == null ? null : GetGraph(dockable);
+        if (dockable != null)
+            return GetGraph(dockable);
+        var window = TopLevelWindows().FirstOrDefault(w => DescribeWindow(w).Id == formId);
+        return window?.GetLogicalDescendants().OfType<GraphView>().FirstOrDefault();
     }
 
     /// <summary>
