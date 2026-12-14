@@ -994,10 +994,11 @@ survives is one whose producer was legitimately skipped as already done.
 **`<stem>.calibration.json` is read by the join before the rescore, not just the rescore.**
 Besides RT calibration for Stage 6, it carries the isolation-scheme windows that give the
 gap-fill m/z filter its per-run coverage, and `FirstPassFDR` plans the cross-run consensus
-from its RT calibration. It is read behind a `File.Exists`, so an orchestrator that leaves it
-behind does not get an error: the consensus silently changes. That is the P13-shaped hazard
-this document warns about, in the contract itself. `SecondPassFDR` needs none: gap-fill is
-planned in the rescore, and mode 3 of `regression.ps1` withholds the file from that node.
+from its RT calibration. When loading staged scores, `FirstPassFDR` and `PerFileRescoring`
+stop if a run's file is missing or unreadable. The file must record the calibration
+outcome. An unsuccessful fit is valid. A successful fit requires the RT model.
+`SecondPassFDR` consumes the completed plan without needing the file. Mode 3 of
+`regression.ps1` withholds the file from that node.
 
 **A per-run plan is a per-run product, and nothing cross-run rides in it.** Each run's
 `<stem>.reconciliation.json` holds that run's actions, gap-fill targets and refined
@@ -1274,10 +1275,16 @@ function of all runs:
   calibration matches it is binned from
 - the library, and `-i` naming the runs whose parquets it reads
 
-`.calibration.json` must travel, which is easy to get wrong because the join reads
-parquets rather than spectra. It supplies the RT calibration the cross-run consensus is
-planned from, and it is read on this leg as well as the rescore. It is read behind a
-`File.Exists`: leaving it out produces no error, just a different consensus.
+Stage each `.calibration.json` alongside the scores even when the node has no spectra.
+Omitting a run's RT calibration can change the cross-run consensus. The join names the
+file and exits with a nonzero status if it cannot load it.
+
+When scoring is part of the requested pipeline, a missing calibration makes that run's
+scoring outputs incomplete, so scoring can regenerate them. Both full and partial
+resume load the calibration for each reused run from the same path the writer used
+(`run.1.calibration.json` for `run.1.mzML`). When `FirstPassFDR` or `PerFileRescoring`
+needs the run, an unreadable calibration stops the load even if its stamp is current.
+A task skipped because its outputs are current does not recheck its inputs.
 
 `<stem>.spectra.bin` does not need to travel - the join reads parquets, not spectra. Leave
 any caches on the scoring nodes unless the raw data was deleted after staging, in which
@@ -1293,7 +1300,7 @@ Per run, for each run in the node's batch:
   moved rows are scored with
 - `<stem>.features.parquet`, with feature writing on (`--keep-scores-parquet`, or
   `--training-export`) only - read for the unmoved rows of `<stem>.features-reconciled.parquet`
-- `<stem>.calibration.json`
+- `<stem>.calibration.json` - required before planning, even if no peaks move
 - `<stem>.spectra.bin`, with no data file beside it, or the run's data file where no cache
   was written (the default, `--spectra-cache off`) - read by planning as well as the
   rescore: the CWT peak candidates a run's plan re-picks from are not stored in the scores

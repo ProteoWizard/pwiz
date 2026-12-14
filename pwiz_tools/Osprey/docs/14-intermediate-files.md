@@ -145,10 +145,10 @@ The path is `<stem>.calibration.json` in `ArtifactPaths.ResolveOutputDir(inputFi
 The schema mirrors Rust's `CalibrationMetadata` / `MzCalibration` / `RTCalibrationParams`
 (`CalibrationParams.cs` model classes carry the same `metadata` / `ms1_calibration` /
 `ms2_calibration` / `rt_calibration` / `second_pass_rt` JSON keys). The metadata block written
-by `ResolveCalibration` (`PerFileScoringTask.cs:1702`) populates
+by `PerFileScoringTask.ResolveCalibration` populates
 `calibration_successful`, `num_confident_peptides`, `num_sampled_precursors`, `timestamp`, and
-the DIA `isolation_scheme` (so an HPC SecondPassFDR node with no mzML can rehydrate the gap-fill m/z
-filter, `PerFileScoringTask.cs:1758`).
+the DIA `isolation_scheme` when available. `PerFileRescoring` uses those windows for the
+gap-fill m/z filter. `SecondPassFDR` receives the resulting plan.
 
 `ms2_calibration` may carry an `offset_curve` (C#-only): `mz` and `offset` arrays, the 21 knots
 of the MS2 m/z offset curve, in the calibration's unit. `mean`, `sd` and `adjusted_tolerance`
