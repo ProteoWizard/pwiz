@@ -159,7 +159,7 @@ namespace pwiz.Osprey.Tasks
         // Defaults are non-null empty collections so callers querying
         // outputs from a not-yet-run task never NPE on the accessor.
         private List<LibraryEntry> _fullLibrary = new List<LibraryEntry>();
-        private Dictionary<uint, LibraryEntry> _libraryById = new Dictionary<uint, LibraryEntry>();
+        private IReadOnlyDictionary<uint, LibraryEntry> _libraryById = new Dictionary<uint, LibraryEntry>();
 
         // The validity stamp every per-file output of this run embeds (the parquet in its footer,
         // the calibration JSON as its first property). Set once in Run, before any file is scored.
@@ -1254,9 +1254,7 @@ namespace pwiz.Osprey.Tasks
             }
 
             // Build library lookup by ID for fast access
-            var libraryById = new Dictionary<uint, LibraryEntry>(fullLibrary.Count);
-            foreach (var entry in fullLibrary)
-                libraryById[entry.Id] = entry;
+            var libraryById = LibraryIndex.Create(fullLibrary);
 
             _fullLibrary = fullLibrary;
             _libraryById = libraryById;
