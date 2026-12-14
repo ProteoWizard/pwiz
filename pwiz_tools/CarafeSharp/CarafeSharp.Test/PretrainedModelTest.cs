@@ -2,6 +2,7 @@
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Copyright 2026 University of Washington - Seattle, WA
  *
@@ -23,6 +24,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CarafeSharp.Core;
 using pwiz.CarafeSharp.Models;
@@ -63,6 +65,56 @@ namespace pwiz.CarafeSharp.Test
         private const double INVERSE_K0_TOLERANCE = 6e-6;
 
         public TestContext TestContext { get; set; }
+
+        [TestMethod]
+        public void TestMs2NormalizationDuringCollection()
+        {
+            // The apex spans both positions of a precursor. Keep the exact cutoff, drop values
+            // below it, and handle both zero and negative maxima without dividing by them.
+            using var scope = NewDisposeScope();
+            const float CUTOFF = PeptdeepConstants.MIN_INTENSITY;
+            var raw = tensor(new[]
+            {
+                1f, -1, CUTOFF, 2 * CUTOFF, 2, 0, 0, 0,
+                0, -1, 0, 0, 0, 0, 0, 0,
+                -2, -1, -1, -1, -1, -1, -1, -1
+            }).reshape(3, 2, 4);
+            var expected = tensor(new[]
+            {
+                0.5f, 0, 0, CUTOFF, 1, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0
+            }).reshape(3, 2, 4);
+
+            // Give the finalizer a chance to run while libtorch reads the mask's scalar.
+            // The race is timing dependent, but the result must always be exact.
+            const int REPEATS = 131072; // 12 MiB per tensor, long enough to overlap a collection.
+            var batch = raw.repeat(REPEATS, 1, 1);
+            var reference = expected.repeat(REPEATS, 1, 1);
+            using var done = new ManualResetEventSlim();
+            var collector = new Thread(() =>
+            {
+                while (!done.Wait(1))
+                {
+                    GC.Collect(0, GCCollectionMode.Forced, true);
+                    GC.WaitForPendingFinalizers();
+                }
+            });
+            collector.Start();
+            try
+            {
+                for (int i = 0; i < 16; i++)
+                {
+                    using var iteration = NewDisposeScope();
+                    Assert.IsTrue(reference.Equals(Ms2Model.NormalizeIntensities(batch)));
+                }
+            }
+            finally
+            {
+                done.Set();
+                collector.Join();
+            }
+        }
 
         [TestMethod]
         public void TestModelCheckpoints()

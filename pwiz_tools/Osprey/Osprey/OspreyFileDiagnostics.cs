@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Copyright 2026 University of Washington - Seattle, WA
  *
@@ -31,6 +32,7 @@ using pwiz.Osprey.Core;
 using pwiz.Osprey.FDR;
 using pwiz.Osprey.FDR.Reconciliation;
 using pwiz.Osprey.Scoring;
+using pwiz.Osprey.Tasks;
 
 // Developer-only dump files (OSPREY_DIAGNOSTICS / OSPREY_DUMP_*): TSV headers and rows for comparison tools,
 // never user text. The whole file, because nearly every literal is tab-separated file content.
@@ -1719,6 +1721,7 @@ namespace pwiz.Osprey
         // at its final path, not through SimpleFileSaver: this is a log, and seeing however
         // far the rescore loop got before a throw is more useful than an
         // all-or-nothing file.
+        private const string STAGE6_CALIBRATION_FILE = @"cs_stage6_calibration.tsv";
         private StreamWriter _stage6CalibrationWriter;
         private readonly object _stage6CalibrationLock = new object();
 
@@ -1731,12 +1734,30 @@ namespace pwiz.Osprey
         public void WriteStage6CalibrationDump(
             string fileName, double[] libraryRts, double[] fittedValues)
         {
+            try
+            {
+                AppendStage6CalibrationDump(fileName, libraryRts, fittedValues);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                WarnCalibrationDumpFailed(ex);
+            }
+        }
+
+        private static void WarnCalibrationDumpFailed(Exception ex)
+        {
+            Program.LogWarning(string.Format(OspreyTasksResources.FirstPassFdrTask_WriteExperimentSidecar_Failed_to_write__0____1_,
+                STAGE6_CALIBRATION_FILE, ex.Message));
+        }
+
+        private void AppendStage6CalibrationDump(string fileName, double[] libraryRts, double[] fittedValues)
+        {
             int n = Math.Min(libraryRts.Length, fittedValues.Length);
             lock (_stage6CalibrationLock)
             {
                 if (_stage6CalibrationWriter == null)
                 {
-                    _stage6CalibrationWriter = new StreamWriter(@"cs_stage6_calibration.tsv");
+                    _stage6CalibrationWriter = new StreamWriter(STAGE6_CALIBRATION_FILE);
                     _stage6CalibrationWriter.NewLine = TextUtil.LF;
                     _stage6CalibrationWriter.WriteLine(new[] { @"file_name", @"idx", @"library_rt", @"fitted_value" }.ToDsvLine(TextUtil.SEPARATOR_TSV));
                 }
@@ -1765,9 +1786,18 @@ namespace pwiz.Osprey
             {
                 if (_stage6CalibrationWriter == null)
                     return;
-                _stage6CalibrationWriter.Flush();
-                _stage6CalibrationWriter.Dispose();
-                _stage6CalibrationWriter = null;
+                try
+                {
+                    _stage6CalibrationWriter.Dispose();
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    WarnCalibrationDumpFailed(ex);
+                }
+                finally
+                {
+                    _stage6CalibrationWriter = null;
+                }
             }
         }
 

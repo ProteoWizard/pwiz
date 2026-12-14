@@ -10,8 +10,7 @@
 
 namespace pwiz.Skyline.FileUI.PeptideSearch {
     using System;
-    
-    
+
     /// <summary>
     ///   A strongly-typed resource class, for looking up localized strings, etc.
     /// </summary>
@@ -360,6 +359,25 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0} searches DDA spectra, so DIA-Umpire converts the DIA spectra into pseudo-DDA spectra for it..
+        /// </summary>
+        public static string ConverterSettingsControl_UpdateEngineControls__0__searches_DDA_spectra__so_DIA_Umpire_converts_the_DIA_spectra_into_pseudo_DDA_spectra_for_it_ {
+            get {
+                return ResourceManager.GetString("ConverterSettingsControl_UpdateEngineControls__0__searches_DDA_spectra__so_DIA_Umpire_converts_the_DIA_spectra_into_pseudo_DDA_spectra_for_it_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to MSFragger searches the DIA spectra directly, or the pseudo-DDA spectra DIA-Umpire converts them into..
+        /// </summary>
+        public static string ConverterSettingsControl_UpdateEngineControls_MSFragger_searches_the_DIA_spectra_directly__or_the_pseudo_DDA_spectra_DIA_Umpire_converts_them_into_ {
+            get {
+                return ResourceManager.GetString("ConverterSettingsControl_UpdateEngineControls_MSFragger_searches_the_DIA_spectra_directly__or_the_pseudo_DDA_spectra_DIA_Umpire_converts_them_into_", resourceCulture);
+            }
+        }
+        
+        
+        /// <summary>
         ///   Looks up a localized string similar to Fragment ions must be selected.
         /// </summary>
         public static string DdaSearch_SearchSettingsControl_Fragment_ions_must_be_selected {
@@ -430,33 +448,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
                 return ResourceManager.GetString("DDASearchControl_SearchProgress_Starting_search", resourceCulture);
             }
         }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to DIA-NN search did not produce a spectral library output..
-        /// </summary>
-        public static string DiannSearchControl_Search_DIA_NN_search_did_not_produce_a_spectral_library_output_ {
-            get {
-                return ResourceManager.GetString("DiannSearchControl_Search_DIA_NN_search_did_not_produce_a_spectral_library_output_", resourceCulture);
-            }
-        }
 
-        /// <summary>
-        ///   Looks up a localized string similar to A FASTA file is required for a DIA-NN search..
-        /// </summary>
-        public static string DiannSearchDlg_NextPage_A_FASTA_file_is_required_for_a_DIA_NN_search_ {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_NextPage_A_FASTA_file_is_required_for_a_DIA_NN_search_", resourceCulture);
-            }
-        }
 
-        /// <summary>
-        ///   Looks up a localized string similar to Preset "{0}" specifies non-ppm mass tolerances. DIA-NN only accepts ppm tolerances; the preset was not applied..
-        /// </summary>
-        public static string DiannSearchDlg_ApplyPreset_DiaNN_requires_ppm_tolerances_ {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_ApplyPreset_DiaNN_requires_ppm_tolerances_", resourceCulture);
-            }
-        }
 
         /// <summary>
         ///   Looks up a localized string similar to &amp;Append.
@@ -467,45 +460,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
             }
         }
 
-        /// <summary>
-        ///   Looks up a localized string similar to DIA-NN output spectral library not found..
-        /// </summary>
-        public static string DiannSearchDlg_ImportDiannLibrary_DIA_NN_output_spectral_library_not_found_ {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_ImportDiannLibrary_DIA_NN_output_spectral_library_not_found_", resourceCulture);
-            }
-        }
 
-        /// <summary>
-        ///   Looks up a localized string similar to DIA-NN found no precursors at q-value {0}...
-        /// </summary>
-        public static string DiannSearchDlg_ImportDiannLibrary_DiaNN_zero_precursors_ {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_ImportDiannLibrary_DiaNN_zero_precursors_", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to The DIA-NN spectral library file could not be read:...
-        /// </summary>
-        public static string DiannSearchDlg_ImportDiannLibrary_DiaNN_lib_unreadable_ {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_ImportDiannLibrary_DiaNN_lib_unreadable_", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to A spectral library already exists at:
-        ///
-        ///{0}
-        ///
-        ///Overwrite it, or append the new DIA-NN results to it?.
-        /// </summary>
-        public static string DiannSearchDlg_ImportDiannLibrary_Existing_blib_prompt__0_ {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_ImportDiannLibrary_Existing_blib_prompt__0_", resourceCulture);
-            }
-        }
 
         /// <summary>
         ///   Looks up a localized string similar to &amp;Overwrite.
@@ -525,23 +480,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
             }
         }
 
-        /// <summary>
-        ///   Looks up a localized string similar to Settings preset:.
-        /// </summary>
-        public static string DiannSearchDlg_SettingsPreset_Label {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_SettingsPreset_Label", resourceCulture);
-            }
-        }
 
-        /// <summary>
-        ///   Looks up a localized string similar to Save....
-        /// </summary>
-        public static string DiannSearchDlg_SettingsPreset_Save {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_SettingsPreset_Save", resourceCulture);
-            }
-        }
 
         /// <summary>
         ///   Looks up a localized string similar to Reusing Koina predictions from: {0}.
@@ -1146,7 +1085,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
             }
         }
 
-        
         /// <summary>
         ///   Looks up a localized string similar to The additional settings last used, {0}, are set on the pages of the wizard or are not valid for the installed Osprey, and were ignored..
         /// </summary>
@@ -1155,6 +1093,51 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
                 return ResourceManager.GetString("OspreySearchSettingsControl_AdditionalSettings_The_additional_settings__0__are_set_on_the_pages_of_the_wizard_and_were_ignored_", resourceCulture);
             }
         }
+        /// <summary>
+        ///   Looks up a localized string similar to &amp;Overwrite.
+        /// </summary>
+        public static string RunPeptideSearchDlg_AskSearchFastaPath_Overwrite {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AskSearchFastaPath_Overwrite", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &amp;Rename....
+        /// </summary>
+        public static string RunPeptideSearchDlg_AskSearchFastaPath_Rename {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AskSearchFastaPath_Rename", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The FASTA to search cannot replace {0}, which it is made from..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AskSearchFastaPath_The_FASTA_to_search_cannot_replace__0___which_it_is_made_from_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AskSearchFastaPath_The_FASTA_to_search_cannot_replace__0___which_it_is_made_from_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The file {0} already exists, and Skyline did not write it. Skyline writes the FASTA it searches there: your FASTA, with the peptides of the iRT standard that it lacks. Overwrite the file, or save the FASTA to search under another name?.
+        /// </summary>
+        public static string RunPeptideSearchDlg_AskSearchFastaPath_The_file__0__already_exists__and_Skyline_did_not_write_it_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AskSearchFastaPath_The_file__0__already_exists__and_Skyline_did_not_write_it_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Preparing the FASTA to search.
+        /// </summary>
+        public static string RunPeptideSearchDlg_PerformSearchFastaWork_Preparing_the_FASTA_to_search {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_PerformSearchFastaWork_Preparing_the_FASTA_to_search", resourceCulture);
+            }
+        }
+        
         /// <summary>
         ///   Looks up a localized string similar to Cannot close wizard while the search is running. Do you want to cancel the search?.
         /// </summary>
@@ -1219,11 +1202,29 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Extracting chromatograms from {0} files. Click Finish to close this wizard..
+        ///   Looks up a localized string similar to Click Finish to close this wizard..
         /// </summary>
-        public static string RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from__0__files__Click_Finish_to_close_this_wizard_ {
+        public static string RunPeptideSearchDlg_AddSummary_Click_Finish_to_close_this_wizard_ {
             get {
-                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from__0__files__Click_Finish_to_close_this_wizard_", resourceCulture);
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Click_Finish_to_close_this_wizard_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Extracting chromatograms from {0} files..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from__0__files_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from__0__files_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Extracting chromatograms from 1 file..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from_1_file_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from_1_file_", resourceCulture);
             }
         }
         
@@ -1264,6 +1265,64 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The preset &quot;{0}&quot; is for a different workflow. Go back to the first page to apply it..
+        /// </summary>
+        public static string RunPeptideSearchDlg_ApplyPreset_The_preset__0__is_for_a_different_workflow__Go_back_to_the_first_page_to_apply_it_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_ApplyPreset_The_preset__0__is_for_a_different_workflow__Go_back_to_the_first_page_to_apply_it_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Select FASTA to Search.
+        /// </summary>
+        public static string RunPeptideSearchDlg_FastaPageTitle_Select_FASTA_to_Search {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_FastaPageTitle_Select_FASTA_to_Search", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to DDA Search.
+        /// </summary>
+        public static string RunPeptideSearchDlg_LeaveSpectraPage_DDA_Search {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_LeaveSpectraPage_DDA_Search", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to DIA Search.
+        /// </summary>
+        public static string RunPeptideSearchDlg_LeaveSpectraPage_DIA_Search {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_LeaveSpectraPage_DIA_Search", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A spectral library already exists at:
+        ///
+        ///{0}
+        ///
+        ///Overwrite it, or append the new search results to it?.
+        /// </summary>
+        public static string RunPeptideSearchDlg_PrepareRun_A_spectral_library_already_exists_at___0___Overwrite_it__or_append_the_new_results_to_it_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_PrepareRun_A_spectral_library_already_exists_at___0___Overwrite_it__or_append_the_new_results_to_it_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Configure Protein Import Settings.
+        /// </summary>
+        public static string RunPeptideSearchDlg_RunPeptideSearchDlg_Configure_Protein_Import_Settings {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_RunPeptideSearchDlg_Configure_Protein_Import_Settings", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The search settings and files have not changed since the last search; using its results..
         /// </summary>
         public static string RunPeptideSearchDlg_StartRun_The_search_settings_and_files_have_not_changed_since_the_last_search__using_its_results_ {
@@ -1278,6 +1337,15 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
         public static string RunPeptideSearchDlg_UpdateButtons_Run {
             get {
                 return ResourceManager.GetString("RunPeptideSearchDlg_UpdateButtons_Run", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Preset "{0}" specifies non-ppm mass tolerances. DIA-NN only accepts ppm tolerances; the preset was not applied..
+        /// </summary>
+        public static string SearchSettingsControl_ApplySearchSettingsPreset_DiaNN_requires_ppm_tolerances_ {
+            get {
+                return ResourceManager.GetString("SearchSettingsControl_ApplySearchSettingsPreset_DiaNN_requires_ppm_tolerances_", resourceCulture);
             }
         }
         

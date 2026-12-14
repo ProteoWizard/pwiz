@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4.8) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -350,16 +351,13 @@ namespace pwiz.Osprey.Tasks
             string path, FdrScoresSidecar.Pass pass)
         {
             string key = null;
-            if (!string.IsNullOrEmpty(path))
+            var info = PathEx.GetTargetFileInfo(path);
+            // A missing file gets no cache entry: LoadExperimentRecordsFrom owns that
+            // degrade, and caching "absent" would outlive the write that fixes it.
+            if (info != null)
             {
-                var info = new FileInfo(path);
-                // A missing file gets no cache entry: LoadExperimentRecordsFrom owns that
-                // degrade, and caching "absent" would outlive the write that fixes it.
-                if (info.Exists)
-                {
-                    key = string.Format(@"{0}|{1}|{2}|{3}", path, info.Length,
-                        info.LastWriteTimeUtc.Ticks, (int)pass);
-                }
+                key = string.Format(@"{0}|{1}|{2}|{3}", path, info.Length,
+                    info.LastWriteTimeUtc.Ticks, (int)pass);
             }
             if (key == null)
                 return LoadExperimentRecordsFrom(path, pass);

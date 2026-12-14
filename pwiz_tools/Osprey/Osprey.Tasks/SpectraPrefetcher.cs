@@ -35,22 +35,31 @@ namespace pwiz.Osprey.Tasks
     /// Reads a per-file stage's input files that have no spectra cache in full, in input order,
     /// ahead of the lanes that score them, so a file's read overlaps the scoring of the files before
     /// it. A forward read completes no isolation window until it reaches the end of the file, so the
-    /// overlap is across files, never within one. Used with <c>--spectra-cache off</c>, where no
-    /// cache is written and the second-pass re-score reads each file again.
+    /// overlap is across files, never within one. Used unless the run writes spectra caches
+    /// (<c>--spectra-cache off</c>, the default), where the second-pass re-score reads each file
+    /// again.
     ///
-    /// <para>Files are read by <see cref="OspreyEnvironment.ReadThreads"/> threads at
+    /// <para>Files are read by <see cref="OspreyEnvironment.ReadThreadsInEffect"/> threads at
     /// above-normal priority: one decode thread competing with every scoring thread fell behind
-    /// four scoring lanes (77-120 s per 6 GB Astral file, against 37-41 s on an idle machine).</para>
+    /// four scoring lanes (77-120 s per 6 GB Astral file, against 37-41 s on an idle machine).
+    /// The default is nonetheless one file at a time, for every format: two Thermo files read at
+    /// once from one spinning disk each took about 90 s against about 27 s for one, which cost
+    /// more than the second thread gained, and an mzML read parses ahead on threads of its own
+    /// (<see cref="OspreyEnvironment.MzmlDecodeThreads"/>).</para>
     ///
     /// <para>Memory is bounded by a byte budget over every file's resident peaks: (lanes +
     /// <see cref="OspreyEnvironment.ReadAhead"/>) times the first file's, which is unknown
     /// until that file is read, so the first files read unbudgeted. A read holds back, spectrum by
-    /// spectrum, while the next spectrum would exceed the budget and memory is held that will come
-    /// back without it: by files a lane has taken, which scoring frees, or, for any file but the
-    /// oldest still being read, by any other file. The oldest read therefore never waits on a read
-    /// behind it, and no read ever waits on itself. Memory comes back as scoring takes each window for the last time
-    /// (<see cref="SpectraWindowIndex.ReleaseWindowsAsLoaded"/>) and, for whatever remains, when
-    /// the lane finishes the file (<see cref="Release"/>).</para>
+    /// spectrum, while the next spectrum would exceed the budget and something will wake it without
+    /// that spectrum: a lane still working on a file it took, which ends with <see cref="Release"/>,
+    /// or, for any file but the oldest still being read, memory held by any other file. The oldest
+    /// read therefore never waits on a read behind it, and no read ever waits on itself. The wait
+    /// is on the lane and not on the bytes it holds, because a lane goes on working on a file after
+    /// it has given all its spectra back (the run's model trains then), and a reader with no lane
+    /// to wait for would read every remaining file into memory. Memory comes back as scoring takes
+    /// each window for the last time (<see cref="SpectraWindowIndex.ReleaseWindowsAsLoaded"/>), when
+    /// the lane has no more use for the spectra (<see cref="ReleaseSpectra"/>) and, for whatever
+    /// remains, when the lane finishes the file (<see cref="Release"/>).</para>
     ///
     /// <para>The lanes hand out files in input order (<see cref="OrderedFileLanes"/>), the order
     /// this reads them in, so a lane never waits on a file the reader is not yet heading for. A
@@ -63,6 +72,7 @@ namespace pwiz.Osprey.Tasks
     internal sealed class SpectraPrefetcher : IDisposable
     {
         private readonly List<string> _inputs;
+        private readonly int _readThreads;
         private readonly double _budgetFiles;
         private readonly PipelineContext _ctx;
         private readonly SpectrumListDemux.Params _demultiplex;
@@ -72,7 +82,8 @@ namespace pwiz.Osprey.Tasks
         private QueueWorker<PrefetchedFile> _worker;
         private int _next;
         private readonly SortedSet<int> _reading = new SortedSet<int>();
-        private long _takenBytes;
+        // Files a lane has taken and not yet finished (see Release).
+        private int _laneFiles;
         private bool _readerDone;
         private bool _disposed;
         private long _residentBytes;
@@ -84,16 +95,30 @@ namespace pwiz.Osprey.Tasks
         /// <param name="demultiplex">The demultiplexing settings the stage's own read would use, so
         /// a run is read here exactly as it would be there.</param>
         /// <param name="ctx">For the read-ahead log lines.</param>
+        /// <param name="readAhead">How many files' spectra beyond one per lane may be resident.</param>
         public SpectraPrefetcher(IEnumerable<string> inputs, int lanes, SpectrumListDemux.Params demultiplex,
-            PipelineContext ctx)
+            PipelineContext ctx, double readAhead)
         {
             _inputs = new List<string>(inputs);
+            _readThreads = OspreyEnvironment.ReadThreadsInEffect;
             _demultiplex = demultiplex;
-            _budgetFiles = Math.Max(1, lanes) + Math.Max(0, OspreyEnvironment.ReadAhead);
+            _budgetFiles = Math.Max(1, lanes) + Math.Max(0, readAhead);
             _ctx = ctx;
         }
 
         /// <summary>The most peak memory every file held at once, in bytes.</summary>
+        /// <summary>The bytes of spectra peaks the reader holds now, for every file not yet released.</summary>
+        public long ResidentBytes
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _residentBytes;
+                }
+            }
+        }
+
         public long PeakResidentBytes
         {
             get { lock (_lock) { return _peakResidentBytes; } }
@@ -117,7 +142,7 @@ namespace pwiz.Osprey.Tasks
                 if (_worker == null && !_disposed)
                 {
                     _worker = new QueueWorker<PrefetchedFile>(ReadNext, Publish);
-                    _worker.RunAsync(1, @"Spectra handoff", Math.Max(1, OspreyEnvironment.ReadThreads), @"Spectra read");
+                    _worker.RunAsync(1, @"Spectra handoff", _readThreads, @"Spectra read");
                 }
                 while (true)
                 {
@@ -131,7 +156,7 @@ namespace pwiz.Osprey.Tasks
                 if (file.Taken || file.Abandoned)
                     return null;
                 file.Taken = true;
-                _takenBytes += file.Bytes - file.ReleasedBytes;
+                _laneFiles++;
             }
             swWait.Stop();
             if (file.Error != null)
@@ -171,6 +196,24 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
+        /// Gives back the bytes of <paramref name="inputFile"/>'s spectra that its lane still holds,
+        /// while the lane goes on working on the file. The reader stays within its budget until
+        /// <see cref="Release"/>.
+        /// </summary>
+        public void ReleaseSpectra(string inputFile)
+        {
+            lock (_lock)
+            {
+                if (_files.TryGetValue(inputFile, out var file) && file.Taken)
+                {
+                    _residentBytes -= file.Bytes - file.ReleasedBytes;
+                    file.ReleasedBytes = file.Bytes;
+                    Monitor.PulseAll(_lock);
+                }
+            }
+        }
+
+        /// <summary>
         /// Ends this stage's hold on <paramref name="inputFile"/>'s spectra, whether or not it took
         /// them: their remaining bytes go back to the budget, and a file not yet read is skipped.
         /// </summary>
@@ -182,8 +225,11 @@ namespace pwiz.Osprey.Tasks
                 {
                     // A file still being read stops at its next spectrum (see Reserve).
                     file.Abandoned = true;
-                    if (file.Taken)
-                        _takenBytes -= file.Bytes - file.ReleasedBytes;
+                    if (file.Taken && !file.Finished)
+                    {
+                        file.Finished = true;
+                        _laneFiles--;
+                    }
                     _residentBytes -= file.Bytes - file.ReleasedBytes;
                     file.ReleasedBytes = file.Bytes;
                     file.Result = null;
@@ -278,13 +324,15 @@ namespace pwiz.Osprey.Tasks
         }
 
         // Called by the reader before it reads the next spectrum: hold back while that would
-        // exceed the budget and another file still holds memory.
+        // exceed the budget and a lane is still working on a file, or another file still holds
+        // memory.
         private void Reserve(PrefetchedFile file, long bytes)
         {
             lock (_lock)
             {
-                while (!_disposed && !file.Abandoned && _budgetBytes > 0 && _residentBytes + bytes > _budgetBytes &&
-                       (_takenBytes > 0 || (_reading.Min != file.Order && _residentBytes - (file.Bytes - file.ReleasedBytes) > 0)))
+                while (!_disposed && !file.Abandoned && _budgetBytes > 0 &&
+                       (_residentBytes + bytes > _budgetBytes || IsStartDeferred(file)) &&
+                       (_laneFiles > 0 || (_reading.Min != file.Order && _residentBytes - (file.Bytes - file.ReleasedBytes) > 0)))
                 {
                     Monitor.Wait(_lock);
                 }
@@ -298,14 +346,30 @@ namespace pwiz.Osprey.Tasks
             }
         }
 
+        // With OSPREY_READ_DEFER, whether a file not yet started must wait: at 1 while as many other
+        // files hold spectra as the budget counts, at 2 for as long as the caller waits on a lane.
+        // Called with the lock held.
+        private bool IsStartDeferred(PrefetchedFile file)
+        {
+            if (OspreyEnvironment.ReadDeferMode <= 0 || file.Bytes > 0)
+                return false;
+            if (OspreyEnvironment.ReadDeferMode >= 2)
+                return true;
+            int holding = 0;
+            foreach (var other in _files.Values)
+            {
+                if (!ReferenceEquals(other, file) && other.Bytes > other.ReleasedBytes)
+                    holding++;
+            }
+            return holding + 1 > _budgetFiles;
+        }
+
         private void ReleaseBytes(PrefetchedFile file, long bytes)
         {
             lock (_lock)
             {
                 bytes = Math.Max(0, Math.Min(bytes, file.Bytes - file.ReleasedBytes));
                 file.ReleasedBytes += bytes;
-                if (file.Taken)
-                    _takenBytes -= bytes;
                 _residentBytes -= bytes;
                 Monitor.PulseAll(_lock);
             }
@@ -334,6 +398,7 @@ namespace pwiz.Osprey.Tasks
             public long ReleasedBytes { get; set; }
             public bool Read { get; set; }
             public bool Taken { get; set; }
+            public bool Finished { get; set; }
             public bool Abandoned { get; set; }
         }
 

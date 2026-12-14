@@ -73,6 +73,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         protected List<ProgressEntry> _progressTextItems = new List<ProgressEntry>();
 
         private readonly int _timestampsToLogGap;
+        private IProgressStatus _lastProgressSent; // Set by the threads reporting progress; a race only sends a status twice
 
         public SearchControl()
         {
@@ -245,6 +246,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
             var cancelToken = _cancelToken = new CancellationTokenSource();
             _errorShown = false;
+            _lastProgressSent = null;
             btnCancel.Enabled = progressBar.Visible = true;
             ActionUtil.RunAsync(() =>
             {
@@ -278,6 +280,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     UpdateTaskbarProgress(TaskbarProgress.TaskbarStates.NoProgress, 0);
                     btnCancel.Enabled = false;
                     progressBar.Visible = success;
+                    if (success)
+                    {
+                        progressBar.Style = ProgressBarStyle.Continuous;
+                        progressBar.Value = 100;
+                    }
                     finished(success);
                     OnSearchFinished(success);
                 }));
@@ -289,7 +296,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// </summary>
         public void AddLogLine(string message)
         {
-            UpdateSearchEngineProgress(new ProgressStatus(message));
+            // A log line alone leaves the progress bar as it is
+            int percent = progressBar.Style == ProgressBarStyle.Marquee ? -1 : progressBar.Value;
+            UpdateSearchEngineProgress(new ProgressStatus(message).ChangePercentComplete(percent));
         }
 
         protected IProgressStatus UpdateSearchEngineProgressMilestone(IProgressStatus status,
@@ -427,44 +436,59 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// progress updates from AbstractDdaConverter (should be prefixed by the file currently being processed)
         public virtual UpdateProgressResponse UpdateProgress(IProgressStatus status)
         {
-            return UpdateProgressLog(status);
+            return ShowProgress(status);
         }
 
-        private UpdateProgressResponse UpdateProgressLog(IProgressStatus status)
+        private UpdateProgressResponse ShowProgress(IProgressStatus status)
         {
             if (IsCanceled)
                 return UpdateProgressResponse.cancel;
 
             if (InvokeRequired)
-                Invoke(new MethodInvoker(() => UpdateProgressLog(status)));
+            {
+                // A step that reports once per item (e.g. per library entry or protein) would otherwise
+                // wait on the UI thread for every item, though what it shows changes once per percent
+                if (IsUnchangedProgress(_lastProgressSent, status))
+                    return UpdateProgressResponse.normal;
+                _lastProgressSent = status;
+                Invoke(new MethodInvoker(() => ShowProgress(status)));
+            }
             else
+            {
                 UpdateSearchEngineProgress(status);
+            }
 
             return UpdateProgressResponse.normal;
         }
 
         /// <summary>
-        /// Reports the steps after the search into the log and progress bar directly, since a search
-        /// control may override <see cref="UpdateProgress"/> to count its own search steps, which
-        /// would drop an error from a later step.
+        /// Shows the progress of the steps after the search as they report it, not through an engine's
+        /// <see cref="UpdateProgress"/> (e.g. Hardklor's, which counts the steps of its own search).
         /// </summary>
         private class AfterSearchProgressMonitor : IProgressMonitor
         {
-            private readonly SearchControl _searchControl;
+            private readonly SearchControl _control;
 
-            public AfterSearchProgressMonitor(SearchControl searchControl)
+            public AfterSearchProgressMonitor(SearchControl control)
             {
-                _searchControl = searchControl;
+                _control = control;
             }
 
-            public bool IsCanceled => _searchControl.IsCanceled;
+            public bool IsCanceled => _control.IsCanceled;
+            public bool HasUI => true;
 
             public UpdateProgressResponse UpdateProgress(IProgressStatus status)
             {
-                return _searchControl.UpdateProgressLog(status);
+                return _control.ShowProgress(status);
             }
+        }
 
-            public bool HasUI => true;
+        private static bool IsUnchangedProgress(IProgressStatus last, IProgressStatus status)
+        {
+            return last != null && last.State == status.State && last.ProgressEqual(status) &&
+                   last.ZoomedPercentComplete == status.ZoomedPercentComplete && last.Segment == status.Segment &&
+                   Equals(last.SegmentName, status.SegmentName) && Equals(last.Message, status.Message) &&
+                   Equals(last.WarningMessage, status.WarningMessage) && ReferenceEquals(last.ErrorException, status.ErrorException);
         }
 
         public class ParallelRunnerProgressControl : MultiProgressControl, IProgressMonitor
