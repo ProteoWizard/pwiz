@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Runtime.Versioning;
 
-// Compiled only when $(NativeVendorsAvailable) is true (Windows + vendor licenses) - see
+// Compiled only when $(BrukerNativeSdkAvailable) is true (Windows + vendor licenses) - see
 // Bruker.csproj. The [SupportedOSPlatform] annotations stay for documentation.
 #pragma warning disable CA1416
 

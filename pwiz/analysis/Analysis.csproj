@@ -23,19 +23,19 @@
        pwiz/data/vendor_readers/Waters/SpectrumList_Waters.hpp). The dependency on the
        Waters SDK is opt-in: vendor builds pull in Waters; no-vendor builds drop the file
        and the corresponding factory dispatch entry via NO_VENDOR_SUPPORT. -->
-  <!-- Gated on $(VendorSdksAvailable), matching Waters.csproj, NOT on
-       $(NativeVendorsAvailable). The lockmass refiners need the Waters SDK, which used to be
-       a Windows-only native DLL; MassLynx 5.0.0 ships libMassLynxRaw.so alongside it, so
-       Waters is one of the vendors that does build off-Windows and these refiners go with it.
-       ProteowizardWrapper.csproj repeats this condition, since it consumes the refiners. -->
-  <ItemGroup Condition="'$(VendorSdksAvailable)' == 'true'">
+  <!-- Gated on $(WatersSdkAvailable), matching Waters.csproj. The lockmass refiners need the
+       Waters SDK, which used to be a Windows-only native DLL; MassLynx 5.0.0 ships
+       libMassLynxRaw.so alongside it, so Waters is one of the vendors that does build
+       off-Windows and these refiners go with it. ProteowizardWrapper.csproj repeats this
+       condition, since it consumes the refiners. -->
+  <ItemGroup Condition="'$(WatersSdkAvailable)' == 'true'">
     <ProjectReference Include="..\data\vendor_readers\Waters\Waters.csproj" />
   </ItemGroup>
-  <ItemGroup Condition="'$(VendorSdksAvailable)' != 'true'">
+  <ItemGroup Condition="'$(WatersSdkAvailable)' != 'true'">
     <Compile Remove="SpectrumList_LockmassRefiner.cs" />
     <Compile Remove="ChromatogramListLockmassRefiner.cs" />
   </ItemGroup>
-  <PropertyGroup Condition="'$(VendorSdksAvailable)' != 'true'">
+  <PropertyGroup Condition="'$(WatersSdkAvailable)' != 'true'">
     <DefineConstants>$(DefineConstants);NO_VENDOR_SUPPORT</DefineConstants>
   </PropertyGroup>
 

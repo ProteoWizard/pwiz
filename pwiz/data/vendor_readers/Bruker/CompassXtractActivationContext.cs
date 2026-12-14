@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Pwiz.Vendor.Common;
 
-// Compiled only when $(NativeVendorsAvailable) is true (Windows + vendor licenses) - see
+// Compiled only when $(BrukerNativeSdkAvailable) is true (Windows + vendor licenses) - see
 // Bruker.csproj. The [SupportedOSPlatform] annotation stays for documentation.
 #pragma warning disable CA1416
 

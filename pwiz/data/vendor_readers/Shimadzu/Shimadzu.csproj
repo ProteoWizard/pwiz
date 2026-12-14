@@ -35,23 +35,23 @@
     <PackageReference Include="System.Runtime.Serialization.Formatters" Version="9.0.0" />
   </ItemGroup>
 
-  <!-- Without $(NativeVendorsAvailable) (-p:IAgreeToVendorLicenses=true AND Windows; this SDK
+  <!-- Without $(ShimadzuSdkAvailable) (-p:IAgreeToVendorLicenses=true AND Windows; this SDK
        is Windows-only), the encrypted vendor archive is not extracted
        and the SDK <Reference> entries below are dropped. NO_VENDOR_SUPPORT lets Reader_Shimadzu
        compile without the SDK and throw from Read() while keeping Identify() working. The
        SDK-only files reference Shimadzu.LabSolutions.IO.* directly, so they must be excluded
        from compilation in that mode. -->
-  <PropertyGroup Condition="'$(NativeVendorsAvailable)' != 'true'">
+  <PropertyGroup Condition="'$(ShimadzuSdkAvailable)' != 'true'">
     <DefineConstants>$(DefineConstants);NO_VENDOR_SUPPORT</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition="'$(NativeVendorsAvailable)' != 'true'">
+  <ItemGroup Condition="'$(ShimadzuSdkAvailable)' != 'true'">
     <Compile Remove="ShimadzuRawData.cs" />
     <Compile Remove="SpectrumList_Shimadzu.cs" />
     <Compile Remove="ChromatogramList_Shimadzu.cs" />
   </ItemGroup>
 
   <Target Name="ExtractShimadzuAssemblies"
-          Condition="'$(NativeVendorsAvailable)' == 'true'"
+          Condition="'$(ShimadzuSdkAvailable)' == 'true'"
           BeforeTargets="ResolveAssemblyReferences;ResolveReferences;AssignTargetPaths"
           Inputs="$(ShimadzuArchive);$(ShimadzuAssembliesDir)/Shimadzu.LabSolutions.IO.IoModule.dll"
           Outputs="$(ShimadzuAssembliesDir)/.ExtractShimadzuAssemblies.stamp">
@@ -77,7 +77,7 @@
        transitive dependencies (Shimadzu.GMNT.*, Shimadzu.SQCL.*, GCMSProtoCS, QTFLProtoCS,
        Google.Protobuf, etc.) get copied as Content below so they're next to the managed
        output for runtime resolution. -->
-  <ItemGroup Condition="'$(NativeVendorsAvailable)' == 'true'">
+  <ItemGroup Condition="'$(ShimadzuSdkAvailable)' == 'true'">
     <Reference Include="Shimadzu.LabSolutions.IO.IoModule">
       <HintPath>$(ShimadzuAssembliesDir)/Shimadzu.LabSolutions.IO.IoModule.dll</HintPath>
       <Private>true</Private>
@@ -108,7 +108,7 @@
        and the items are added before MSBuild assembles the @(ContentWithTargetPath) collection
        that feeds CopyFilesToOutputDirectory + cross-project Content propagation. -->
   <Target Name="CollectShimadzuRuntime"
-          Condition="'$(NativeVendorsAvailable)' == 'true'"
+          Condition="'$(ShimadzuSdkAvailable)' == 'true'"
           DependsOnTargets="ExtractShimadzuAssemblies"
           BeforeTargets="AssignTargetPaths">
     <ItemGroup>
@@ -136,11 +136,11 @@
        that happens to have the redistributable installed hides the dependency; a Wine container
        has no such install. Ship the copies pwiz already vendors, the same app-local treatment
        Agilent.csproj gives VC120 and Bruker.csproj gives VC90. -->
-  <PropertyGroup Condition="'$(NativeVendorsAvailable)' == 'true'">
+  <PropertyGroup Condition="'$(ShimadzuSdkAvailable)' == 'true'">
     <Vc140CrtDir>$(PwizToolsRoot)\Shared\Lib\Microsoft.VC140.CRT\x64</Vc140CrtDir>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(NativeVendorsAvailable)' == 'true'">
+  <ItemGroup Condition="'$(ShimadzuSdkAvailable)' == 'true'">
     <Content Include="$(Vc140CrtDir)\vcruntime140.dll;$(Vc140CrtDir)\vcruntime140_1.dll;$(Vc140CrtDir)\msvcp140.dll;$(Vc140CrtDir)\concrt140.dll;$(Vc140CrtDir)\mfc140.dll">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Link>%(Filename)%(Extension)</Link>

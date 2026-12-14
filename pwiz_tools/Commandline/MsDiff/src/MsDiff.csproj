@@ -43,7 +43,7 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </ProjectReference>
     <ProjectReference Include="$(PwizRepoRoot)pwiz\data\vendor_readers\Sciex\OfxLoggingStub\OfxLoggingStub.csproj"
-                      Condition="'$(NativeVendorsAvailable)' == 'true'">
+                      Condition="'$(SciexSdkAvailable)' == 'true'">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <OutputItemType>Content</OutputItemType>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

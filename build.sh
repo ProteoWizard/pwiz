@@ -22,7 +22,7 @@
 #
 # WHAT IS AND ISN'T BUILT ON LINUX
 #   Vendor support is not one switch once Linux is in scope (see
-#   $(NativeVendorsAvailable) in Directory.Build.props). Thermo's SDK is
+#   pwiz_tools/Shared/Lib/PwizVendorSupport.props). Thermo's SDK is
 #   managed ThermoFisher.CommonCore and works cross-platform; Waters, Agilent,
 #   Bruker, Sciex, Shimadzu, Mobilion and UNIFI wrap native Windows DLLs (or
 #   Windows-only tooling) and cannot load here at all, so their projects and

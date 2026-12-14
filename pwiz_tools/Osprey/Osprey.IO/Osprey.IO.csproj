@@ -41,8 +41,8 @@
        is a file Osprey can open, by construction rather than by matching lists.
 
        The vendor projects still carry no SDK unless the build opts in to the licenses
-       (pwiz-sharp's IAgreeToVendorLicenses, plus NativeVendorsAvailable for the
-       Windows-only native SDKs); without it they compile in NO_VENDOR_SUPPORT mode where
+       (pwiz-sharp's IAgreeToVendorLicenses, plus the per-vendor switches in
+       PwizVendorSupport.props); without it they compile in NO_VENDOR_SUPPORT mode where
        Identify() works and Read() throws. So this reference costs a default developer
        clone nothing. -->
   <ItemGroup>

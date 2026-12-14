@@ -47,7 +47,7 @@
   <PropertyGroup Condition="'$(MascotSupport)' == 'true'">
     <DefineConstants>$(DefineConstants);MASCOT_SUPPORT</DefineConstants>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(NativeVendorsAvailable)' != 'true'">
+  <PropertyGroup Condition="'$(SciexSdkAvailable)' != 'true'">
     <DefineConstants>$(DefineConstants);NO_VENDOR_SUPPORT</DefineConstants>
   </PropertyGroup>
 

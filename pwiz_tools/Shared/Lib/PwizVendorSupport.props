@@ -1,0 +1,56 @@
+<Project>
+
+  <!-- Which vendor SDKs a build links, one switch per vendor. Imported by the repo root's
+       Directory.Build.props and by the pwiz_tools projects that need a switch, since projects
+       under pwiz_tools do not import the root props.
+
+       A vendor is in a build when all of these hold:
+         - the build agrees to the vendor licences (-p:IAgreeToVendorLicenses=true)
+         - the target processor, $(PwizTargetProcessor), is in the vendor's list below
+         - for a vendor that wraps native Windows libraries, the target is Windows
+
+       To turn a vendor on or off for a processor, edit its list here, or override it for one
+       build: -p:PwizWatersProcessors=x64 (separate several with %3B on the command line).
+
+       Thermo's assemblies are managed code. Thermo ships two of them marked x64 only;
+       ThermoAnyCpu.targets marks the extracted copies AnyCPU, which is what lets Thermo run on
+       ARM64. The other vendors ship native x64 libraries, so they stay x64 only.
+
+       Waters and Bruker TDF/TSF/BAF also have Linux libraries, so they do not require Windows.
+       UNIFI is not listed: it is a web API client with no vendor binary and gates on the licences
+       alone. -->
+
+  <Import Project="$(MSBuildThisFileDirectory)PwizTargetPlatform.props" Condition="'$(PwizTargetPlatformPropsImported)' != 'true'" />
+
+  <PropertyGroup>
+    <PwizVendorSupportPropsImported>true</PwizVendorSupportPropsImported>
+
+    <PwizThermoProcessors Condition="'$(PwizThermoProcessors)' == ''">x64;arm64</PwizThermoProcessors>
+    <PwizWatersProcessors Condition="'$(PwizWatersProcessors)' == ''">x64</PwizWatersProcessors>
+    <PwizBrukerProcessors Condition="'$(PwizBrukerProcessors)' == ''">x64</PwizBrukerProcessors>
+    <PwizAgilentProcessors Condition="'$(PwizAgilentProcessors)' == ''">x64</PwizAgilentProcessors>
+    <PwizSciexProcessors Condition="'$(PwizSciexProcessors)' == ''">x64</PwizSciexProcessors>
+    <PwizShimadzuProcessors Condition="'$(PwizShimadzuProcessors)' == ''">x64</PwizShimadzuProcessors>
+    <PwizMobilionProcessors Condition="'$(PwizMobilionProcessors)' == ''">x64</PwizMobilionProcessors>
+
+    <_PwizVendorTarget>;$(PwizTargetProcessor);</_PwizVendorTarget>
+    <_PwizThermoList>;$(PwizThermoProcessors);</_PwizThermoList>
+    <_PwizWatersList>;$(PwizWatersProcessors);</_PwizWatersList>
+    <_PwizBrukerList>;$(PwizBrukerProcessors);</_PwizBrukerList>
+    <_PwizAgilentList>;$(PwizAgilentProcessors);</_PwizAgilentList>
+    <_PwizSciexList>;$(PwizSciexProcessors);</_PwizSciexList>
+    <_PwizShimadzuList>;$(PwizShimadzuProcessors);</_PwizShimadzuList>
+    <_PwizMobilionList>;$(PwizMobilionProcessors);</_PwizMobilionList>
+
+    <ThermoSdkAvailable Condition="'$(IAgreeToVendorLicenses)' == 'true' AND $(_PwizThermoList.Contains('$(_PwizVendorTarget)'))">true</ThermoSdkAvailable>
+    <WatersSdkAvailable Condition="'$(IAgreeToVendorLicenses)' == 'true' AND $(_PwizWatersList.Contains('$(_PwizVendorTarget)'))">true</WatersSdkAvailable>
+    <BrukerSdkAvailable Condition="'$(IAgreeToVendorLicenses)' == 'true' AND $(_PwizBrukerList.Contains('$(_PwizVendorTarget)'))">true</BrukerSdkAvailable>
+    <!-- CompassXtract, Bruker's in-process COM server for older data, is Windows only. -->
+    <BrukerNativeSdkAvailable Condition="'$(BrukerSdkAvailable)' == 'true' AND '$(PwizTargetIsWindows)' == 'true'">true</BrukerNativeSdkAvailable>
+    <AgilentSdkAvailable Condition="'$(IAgreeToVendorLicenses)' == 'true' AND '$(PwizTargetIsWindows)' == 'true' AND $(_PwizAgilentList.Contains('$(_PwizVendorTarget)'))">true</AgilentSdkAvailable>
+    <SciexSdkAvailable Condition="'$(IAgreeToVendorLicenses)' == 'true' AND '$(PwizTargetIsWindows)' == 'true' AND $(_PwizSciexList.Contains('$(_PwizVendorTarget)'))">true</SciexSdkAvailable>
+    <ShimadzuSdkAvailable Condition="'$(IAgreeToVendorLicenses)' == 'true' AND '$(PwizTargetIsWindows)' == 'true' AND $(_PwizShimadzuList.Contains('$(_PwizVendorTarget)'))">true</ShimadzuSdkAvailable>
+    <MobilionSdkAvailable Condition="'$(IAgreeToVendorLicenses)' == 'true' AND '$(PwizTargetIsWindows)' == 'true' AND $(_PwizMobilionList.Contains('$(_PwizVendorTarget)'))">true</MobilionSdkAvailable>
+  </PropertyGroup>
+
+</Project>

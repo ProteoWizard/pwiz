@@ -230,8 +230,8 @@ function New-OspreyStage {
     # receive it still succeeds, with every reader in its no-vendor-support mode. The Thermo
     # SDK is managed and cross-platform, so its absence from either RID means the vendor
     # readers were not built in.
-    # The native SDKs follow a second property (NativeVendorsAvailable, agreement AND a Windows
-    # target), so a Windows package is also checked for one of them: Bruker's timsdata.dll.
+    # The native SDKs also need a Windows target (PwizVendorSupport.props), so a Windows package
+    # is also checked for one of them: Bruker's timsdata.dll.
     if ($IAgreeToVendorLicenses) {
         $vendorSdks = @('ThermoFisher.CommonCore.RawFileReader.dll')
         if ($Rid -like 'win-*') {

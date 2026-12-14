@@ -21,7 +21,7 @@
        (the SDK's DeviceType enum is unavailable), so the table tests cannot build there.
        AgilentInstrumentMetadataTests is in the same position: its mapping table is keyed on
        DeviceType, and its fixture half needs a reader the SDK-less build cannot construct. -->
-  <ItemGroup Condition="'$(NativeVendorsAvailable)' != 'true'">
+  <ItemGroup Condition="'$(AgilentSdkAvailable)' != 'true'">
     <Compile Remove="AgilentChromatogramTypeTests.cs" />
     <Compile Remove="AgilentInstrumentMetadataTests.cs" />
     <!-- AgilentPeakFilterTests takes DeviceType and calls AgilentRawData, which Agilent.csproj
@@ -34,7 +34,7 @@
        <Private>true</Private> to match Agilent.csproj: declaring the reference here overrides
        how the DLL reaches this project's output, and Private=false drops it, which breaks every
        fixture test with "Could not load file or assembly 'BaseCommon'". -->
-  <ItemGroup Condition="'$(NativeVendorsAvailable)' == 'true'">
+  <ItemGroup Condition="'$(AgilentSdkAvailable)' == 'true'">
     <Reference Include="BaseCommon">
       <HintPath>$(PwizVendorAssembliesPath)/Agilent/BaseCommon.dll</HintPath>
       <Private>true</Private>

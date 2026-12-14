@@ -25,9 +25,11 @@
     Every build agrees to the vendor SDK licences (-p:IAgreeToVendorLicenses=true), and each
     target gets the vendor readers that exist for it: all of them on win-x64; Thermo, Waters and
     Bruker TDF/TSF/BAF on linux-x64; Thermo on osx-x64 (Waters and Bruker are staged there too,
-    but as their Linux libraries, which macOS cannot load); none yet on ARM64, because no vendor
-    has given us an ARM64 library ($(VendorSdksAvailable) in the repo root's Directory.Build.props).
-    The vendor files may not be redistributed publicly, so neither may these builds.
+    but as their Linux libraries, which macOS cannot load); Thermo on every ARM64 target, from
+    the AnyCPU copies of its assemblies that the build makes (ThermoAnyCpu.targets). Which
+    processors each vendor is built for is set per vendor in
+    pwiz_tools/Shared/Lib/PwizVendorSupport.props. The vendor files may not be redistributed
+    publicly, so neither may these builds.
 
     The target machine needs:
       Linux   A desktop with X11, or Wayland with Xwayland, plus fontconfig and a font: on Debian,

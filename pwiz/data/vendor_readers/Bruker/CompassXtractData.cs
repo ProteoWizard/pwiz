@@ -5,7 +5,7 @@ using Pwiz.Data.Common.Cv;
 using Pwiz.Data.MsData.Spectra;
 using Pwiz.Util.Misc;
 
-// This file is only compiled when $(NativeVendorsAvailable) is true, i.e. on Windows with the
+// This file is only compiled when $(BrukerNativeSdkAvailable) is true, i.e. on Windows with the
 // vendor licenses accepted (see Bruker.csproj). CA1416 has nothing to warn about here and its
 // interface/implementation checks would only fight the [SupportedOSPlatform] annotations, which
 // are kept because they document the constraint for anyone reading the code.

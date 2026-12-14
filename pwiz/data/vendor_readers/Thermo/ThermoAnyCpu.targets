@@ -1,0 +1,136 @@
+<Project>
+
+  <!-- Marks Thermo's x64-only assemblies AnyCPU, so the Thermo reader runs on ARM64 as well.
+
+       ThermoFisher.CommonCore.RawFileReader and .MassPrecisionEstimator are IL only, with no
+       P/Invoke, but Thermo built them with PlatformTarget x64: their PE header is PE32+ with
+       machine AMD64. .NET will not load such an assembly into an ARM64 process (the binder
+       reports it as "could not load file or assembly"), and the compiler warns CS8012 when an
+       ARM64 build references it. The task below rewrites the header as a compiler writes one
+       for AnyCPU: the 32-bit (PE32) optional header, machine I386, and the CLI flags without
+       32BITREQUIRED or 32BITPREFERRED. The code and metadata are not touched.
+
+       Only the copies the build extracts into vendor-assemblies/Thermo are changed, never the
+       vendor archive, so the modified files never enter git. Measured on 2026-12-14 with nine
+       test .raw files (every scan's peaks, centroids, filters and trailer values): identical
+       output from the original assemblies on Windows x64, the converted ones on Windows x64,
+       and the converted ones on macOS ARM64. -->
+
+  <UsingTask TaskName="ConvertToAnyCpu" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Class" Language="cs"><![CDATA[
+using System;
+using System.IO;
+
+public class ConvertToAnyCpu : Microsoft.Build.Utilities.Task
+{
+    private const ushort PE32_PLUS_MAGIC = 0x20b;
+    private const ushort PE32_MAGIC = 0x10b;
+    private const ushort MACHINE_I386 = 0x14c;
+    private const ushort FILE_32BIT_MACHINE = 0x100;
+    private const uint COMIMAGE_FLAGS_ILONLY = 0x1;
+    private const uint COMIMAGE_FLAGS_32BIT = 0x20002;
+    private const uint DLL_IMAGE_BASE = 0x10000000;
+
+    [Microsoft.Build.Framework.Required]
+    public Microsoft.Build.Framework.ITaskItem[] Files { get; set; }
+
+    public override bool Execute()
+    {
+        foreach (var item in Files)
+        {
+            var path = item.GetMetadata("FullPath");
+            try
+            {
+                var bytes = File.ReadAllBytes(path);
+                if (Convert(bytes))
+                {
+                    File.WriteAllBytes(path, bytes);
+                    Log.LogMessage(Microsoft.Build.Framework.MessageImportance.Normal, "Marked AnyCPU: " + path);
+                }
+            }
+            catch (InvalidDataException e)
+            {
+                Log.LogError("Cannot mark " + path + " AnyCPU: " + e.Message);
+            }
+        }
+        return !Log.HasLoggedErrors;
+    }
+
+    // Returns false when the image is already PE32, which makes the task safe to run again.
+    private static bool Convert(byte[] b)
+    {
+        int coff = BitConverter.ToInt32(b, 0x3c) + 4;
+        int opt = coff + 20;
+        if (U16(b, opt) != PE32_PLUS_MAGIC)
+            return false;
+
+        int sectionCount = U16(b, coff + 2);
+        int oldOptSize = U16(b, coff + 16);
+        int dirCount = (int)U32(b, opt + 108);
+        if (oldOptSize != 112 + 8 * dirCount)
+            throw new InvalidDataException("unexpected optional header size " + oldOptSize);
+
+        // PE32 differs from PE32+ in BaseOfData (added), ImageBase and the four stack and heap
+        // sizes (4 bytes instead of 8), so it is 16 bytes shorter.
+        var pe32 = new MemoryStream();
+        var w = new BinaryWriter(pe32);
+        w.Write(PE32_MAGIC);
+        w.Write(b, opt + 2, 22);            // linker version through BaseOfCode
+        w.Write(0u);                        // BaseOfData
+        w.Write(DLL_IMAGE_BASE);            // the x64 default, 0x180000000, does not fit
+        w.Write(b, opt + 32, 40);           // alignments through DllCharacteristics
+        foreach (int offset in new[] { 72, 80, 88, 96 })
+        {
+            ulong size = BitConverter.ToUInt64(b, opt + offset);
+            if (size > uint.MaxValue)
+                throw new InvalidDataException("stack or heap size does not fit in PE32");
+            w.Write((uint)size);
+        }
+        w.Write(b, opt + 104, 8 + 8 * dirCount);   // LoaderFlags, NumberOfRvaAndSizes, directories
+        byte[] newOpt = pe32.ToArray();
+
+        var sections = new byte[40 * sectionCount];
+        Array.Copy(b, opt + oldOptSize, sections, 0, sections.Length);
+        Array.Copy(newOpt, 0, b, opt, newOpt.Length);
+        Array.Copy(sections, 0, b, opt + newOpt.Length, sections.Length);
+        Array.Clear(b, opt + newOpt.Length + sections.Length, oldOptSize - newOpt.Length);
+
+        Put16(b, coff, MACHINE_I386);
+        Put16(b, coff + 16, (ushort)newOpt.Length);
+        Put16(b, coff + 18, (ushort)(U16(b, coff + 18) | FILE_32BIT_MACHINE));
+        Put32(b, opt + 64, 0);              // CheckSum, no longer valid
+
+        int cliHeader = RvaToOffset(b, U32(b, opt + 96 + 14 * 8), opt + newOpt.Length, sectionCount);
+        uint flags = U32(b, cliHeader + 16);
+        if ((flags & COMIMAGE_FLAGS_ILONLY) == 0)
+            throw new InvalidDataException("not an IL-only assembly");
+        Put32(b, cliHeader + 16, flags & ~COMIMAGE_FLAGS_32BIT);
+        return true;
+    }
+
+    private static int RvaToOffset(byte[] b, uint rva, int sectionTable, int sectionCount)
+    {
+        for (int i = 0; i < sectionCount; i++)
+        {
+            int s = sectionTable + 40 * i;
+            uint virtualSize = U32(b, s + 8), virtualAddress = U32(b, s + 12);
+            if (rva >= virtualAddress && rva < virtualAddress + virtualSize)
+                return (int)(rva - virtualAddress + U32(b, s + 20));
+        }
+        throw new InvalidDataException("CLI header not in any section");
+    }
+
+    private static ushort U16(byte[] b, int offset) { return BitConverter.ToUInt16(b, offset); }
+    private static uint U32(byte[] b, int offset) { return BitConverter.ToUInt32(b, offset); }
+    private static void Put16(byte[] b, int offset, ushort value) { BitConverter.GetBytes(value).CopyTo(b, offset); }
+    private static void Put32(byte[] b, int offset, uint value) { BitConverter.GetBytes(value).CopyTo(b, offset); }
+}
+]]></Code>
+    </Task>
+  </UsingTask>
+
+</Project>

@@ -10,7 +10,7 @@
 
     <!-- Vendor archive -> $(MobilionAssembliesDir) flow follows the Bruker / Sciex
          pattern: extract on every build (idempotent), gated behind
-         $(NativeVendorsAvailable) (IAgreeToVendorLicenses AND Windows; the shim is a
+         $(MobilionSdkAvailable) (IAgreeToVendorLicenses AND Windows; the shim is a
          Windows .vcxproj built by VS MSBuild). The shim and Reader_Mobilion compile without the
          SDK, but Read() throws VendorSupportNotEnabledException in NO_VENDOR mode. -->
     <MobilionArchive>$(PwizVendorArchivesPath)\vendor_api_Mobilion.7z</MobilionArchive>
@@ -26,7 +26,7 @@
          so the shim has to be built by an MSVC-ABI compiler; a prebuilt is the only way a
          non-Windows host can put it in a Windows payload. Windows-targeted builds only.
          -->
-    <_MobilionShimPrebuilt Condition="'$(NativeVendorsAvailable)' == 'true' AND '$(PwizPrebuiltNativeShimDir)' != '' AND '$(PwizTargetIsWindows)' == 'true'">true</_MobilionShimPrebuilt>
+    <_MobilionShimPrebuilt Condition="'$(MobilionSdkAvailable)' == 'true' AND '$(PwizPrebuiltNativeShimDir)' != '' AND '$(PwizTargetIsWindows)' == 'true'">true</_MobilionShimPrebuilt>
     <!-- $(SevenZaExe) is deliberately NOT set here: Directory.Build.props picks 7za.exe or
          7zz per OS, and hardcoding the Windows PE breaks any non-Windows build. -->
   </PropertyGroup>
@@ -43,10 +43,10 @@
     <ProjectReference Include="..\Common\Vendor.Common.csproj" />
   </ItemGroup>
 
-  <PropertyGroup Condition="'$(NativeVendorsAvailable)' != 'true'">
+  <PropertyGroup Condition="'$(MobilionSdkAvailable)' != 'true'">
     <DefineConstants>$(DefineConstants);NO_VENDOR_SUPPORT</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition="'$(NativeVendorsAvailable)' != 'true'">
+  <ItemGroup Condition="'$(MobilionSdkAvailable)' != 'true'">
     <!-- Without the SDK we can't link the shim, so the data + reader paths
          compile out and only Identify() works. -->
     <Compile Remove="MobilionData.cs" />
@@ -58,7 +58,7 @@
 
   <!-- 1. Extract MBI_SDK.dll + headers + import library out of the encrypted 7z. -->
   <Target Name="ExtractMobilionAssemblies"
-          Condition="'$(NativeVendorsAvailable)' == 'true' AND '$(_MobilionShimPrebuilt)' != 'true'"
+          Condition="'$(MobilionSdkAvailable)' == 'true' AND '$(_MobilionShimPrebuilt)' != 'true'"
           BeforeTargets="BuildMobilionShim;ResolveAssemblyReferences;ResolveReferences;AssignTargetPaths"
           Inputs="$(MobilionArchive);$(MobilionAssembliesDir)\MBI_SDK.dll;$(MobilionAssembliesDir)\MBIFile.h"
           Outputs="$(MobilionAssembliesDir)/.ExtractMobilionAssemblies.stamp">
@@ -89,16 +89,16 @@
        Windows vswhere.exe path and off-Windows the Exec fails with a bare "exited
        with code 127" - which reads as a broken install rather than as "this cannot be built
        here". Only one direction needs checking: a Linux-targeted build leaves
-       $(NativeVendorsAvailable) false and skips this whole path. -->
+       $(MobilionSdkAvailable) false and skips this whole path. -->
   <Target Name="VerifyMobilionShimPlatform"
-          Condition="'$(NativeVendorsAvailable)' == 'true' AND '$(OS)' != 'Windows_NT' AND '$(_MobilionShimPrebuilt)' != 'true'"
+          Condition="'$(MobilionSdkAvailable)' == 'true' AND '$(OS)' != 'Windows_NT' AND '$(_MobilionShimPrebuilt)' != 'true'"
           BeforeTargets="LocateVisualStudioMSBuild;BuildMobilionShim">
     <Error Code="PWIZ0005"
            Text="Mobilion support targets Windows but this build is running on $(OS). MobilionShim.vcxproj is native C++ built by Visual Studio MSBuild, which cannot cross-compile here. Build it on Windows, or drop -p:IAgreeToVendorLicenses=true to compile every native vendor reader out (Identify() keeps working; Read() throws)." />
   </Target>
 
   <Target Name="LocateVisualStudioMSBuild"
-          Condition="'$(NativeVendorsAvailable)' == 'true' and '$(VsMSBuildExe)' == '' AND '$(_MobilionShimPrebuilt)' != 'true'">
+          Condition="'$(MobilionSdkAvailable)' == 'true' and '$(VsMSBuildExe)' == '' AND '$(_MobilionShimPrebuilt)' != 'true'">
     <!-- vswhere.exe lives in the (x86) Program Files even on x64 machines (Installer is a
          shared 32-bit component). $(ProgramFiles) on Win32 dotnet inherits the bitness of
          the parent process, so we hardcode the path to keep things deterministic. -->
@@ -111,7 +111,7 @@
   </Target>
 
   <Target Name="BuildMobilionShim"
-          Condition="'$(NativeVendorsAvailable)' == 'true' AND '$(_MobilionShimPrebuilt)' != 'true'"
+          Condition="'$(MobilionSdkAvailable)' == 'true' AND '$(_MobilionShimPrebuilt)' != 'true'"
           DependsOnTargets="ExtractMobilionAssemblies;LocateVisualStudioMSBuild"
           BeforeTargets="ResolveAssemblyReferences;ResolveReferences;AssignTargetPaths"
           Inputs="$(MobilionShimDir)\MobilionShim.cpp;$(MobilionShimDir)\MobilionShim.h;$(MobilionAssembliesDir)\MBI_SDK.lib"
@@ -119,7 +119,7 @@
     <Exec Command="&quot;$(VsMSBuildExe)&quot; &quot;$(MobilionShimDir)\MobilionShim.vcxproj&quot; /p:Configuration=$(Configuration) /p:Platform=x64 /nologo /verbosity:minimal" />
   </Target>
 
-  <ItemGroup Condition="'$(NativeVendorsAvailable)' == 'true' AND '$(_MobilionShimPrebuilt)' != 'true'">
+  <ItemGroup Condition="'$(MobilionSdkAvailable)' == 'true' AND '$(_MobilionShimPrebuilt)' != 'true'">
     <Content Include="$(MobilionAssembliesDir)\MBI_SDK.dll">
       <Link>MBI_SDK.dll</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

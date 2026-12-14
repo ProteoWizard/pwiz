@@ -42,26 +42,28 @@
     <InternalsVisibleTo Include="Thermo.Tests" />
   </ItemGroup>
 
-  <!-- Without $(VendorSdksAvailable) (-p:IAgreeToVendorLicenses=true AND an x64 target; the
-       ThermoFisher assemblies are built for AMD64), the encrypted vendor archive is not extracted
+  <!-- Without $(ThermoSdkAvailable) (-p:IAgreeToVendorLicenses=true AND a processor in
+       $(PwizThermoProcessors)), the encrypted vendor archive is not extracted
        and the SDK <Reference> entries below are dropped. NO_VENDOR_SUPPORT lets Reader_Thermo
        compile without the SDK and throw from Read() while keeping Identify() working. The
        SDK-only files (ThermoRawFile / SpectrumList_Thermo / ChromatogramList_Thermo) reference
        ThermoFisher.* types directly, so they must be excluded from compilation in that mode. -->
-  <PropertyGroup Condition="'$(VendorSdksAvailable)' != 'true'">
+  <PropertyGroup Condition="'$(ThermoSdkAvailable)' != 'true'">
     <DefineConstants>$(DefineConstants);NO_VENDOR_SUPPORT</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition="'$(VendorSdksAvailable)' != 'true'">
+  <ItemGroup Condition="'$(ThermoSdkAvailable)' != 'true'">
     <Compile Remove="ThermoRawFile.cs" />
     <Compile Remove="SpectrumList_Thermo.cs" />
     <Compile Remove="ChromatogramList_Thermo.cs" />
   </ItemGroup>
 
+  <Import Project="ThermoAnyCpu.targets" />
+
   <Target Name="ExtractThermoAssemblies"
-          Condition="'$(VendorSdksAvailable)' == 'true'"
+          Condition="'$(ThermoSdkAvailable)' == 'true'"
           BeforeTargets="ResolveAssemblyReferences;ResolveReferences"
-          Inputs="$(ThermoArchive);$(ThermoAssembliesDir)/ThermoFisher.CommonCore.RawFileReader.dll"
-          Outputs="$(ThermoAssembliesDir)/.ExtractThermoAssemblies.stamp">
+          Inputs="$(ThermoArchive);$(ThermoAssembliesDir)/ThermoFisher.CommonCore.RawFileReader.dll;ThermoAnyCpu.targets"
+          Outputs="$(ThermoAssembliesDir)/.ExtractThermoAssemblies.anycpu.stamp">
     <!--
       Extract vendor_api/Thermo/*.dll from the encrypted 7z on build. The
       -pi-agree-to-the-vendor-licenses password gates the archive (see make_Thermo_7z.bat).
@@ -77,11 +79,13 @@
     <Copy SourceFiles="@(_ThermoDll)"
           DestinationFolder="$(ThermoAssembliesDir)"
           SkipUnchangedFiles="true" />
+    <!-- The flattened copies are the ones referenced, so they are the ones marked AnyCPU. -->
+    <ConvertToAnyCpu Files="$(ThermoAssembliesDir)/ThermoFisher.CommonCore.RawFileReader.dll;$(ThermoAssembliesDir)/ThermoFisher.CommonCore.MassPrecisionEstimator.dll" />
     <!-- Outputs is this stamp, not the extracted files: see $(SevenZaExe) in Directory.Build.props. -->
-    <Touch Files="$(ThermoAssembliesDir)/.ExtractThermoAssemblies.stamp" AlwaysCreate="true" />
+    <Touch Files="$(ThermoAssembliesDir)/.ExtractThermoAssemblies.anycpu.stamp" AlwaysCreate="true" />
   </Target>
 
-  <ItemGroup Condition="'$(VendorSdksAvailable)' == 'true'">
+  <ItemGroup Condition="'$(ThermoSdkAvailable)' == 'true'">
     <Reference Include="ThermoFisher.CommonCore.Data">
       <HintPath>$(ThermoAssembliesDir)/ThermoFisher.CommonCore.Data.dll</HintPath>
       <Private>true</Private>

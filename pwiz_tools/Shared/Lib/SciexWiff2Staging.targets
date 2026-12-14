@@ -21,7 +21,7 @@
        Wiff2LoadContext falls back to the default-ALC System.Data.SQLite (1.0.119), whose native
        SQLite.Interop.dll has no sqlite3_config entry point, and the SDK fails on the first read.
 
-       Gated on $(NativeVendorsAvailable), not $(IAgreeToVendorLicenses): the files staged below
+       Gated on $(SciexSdkAvailable), not $(IAgreeToVendorLicenses): the files staged below
        come from Sciex.csproj's extraction, which only runs on Windows. The Linux CI passes
        IAgreeToVendorLicenses=true, so the weaker gate would run this target there and fail the
        build on the missing SQLite.Interop.dll.
@@ -29,7 +29,7 @@
        Needs VendorNativeCrt.targets imported too (every importer already imports it for its own
        output root), which supplies @(VendorNativeCrtFile). Importing it here as well would be a
        duplicate import, so the target fails instead if the items are missing. -->
-  <Target Name="StageWiff2NativeAssemblies" AfterTargets="Build" Condition="'$(NativeVendorsAvailable)' == 'true'">
+  <Target Name="StageWiff2NativeAssemblies" AfterTargets="Build" Condition="'$(SciexSdkAvailable)' == 'true'">
     <Error Condition="'@(VendorNativeCrtFile)' == ''"
            Text="SciexWiff2Staging.targets needs VendorNativeCrt.targets imported as well; without it the wiff2\ folder gets no VC++ runtime and SQLite.Interop.dll cannot load." />
     <PropertyGroup>

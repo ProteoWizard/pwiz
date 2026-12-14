@@ -24,7 +24,7 @@
 
   <!-- Same symbol Analysis.Tests defines, so the vendor-format cases can gate on it: without
        vendor support the Sciex reader cannot open a .wiff. -->
-  <PropertyGroup Condition="'$(NativeVendorsAvailable)' != 'true'">
+  <PropertyGroup Condition="'$(SciexSdkAvailable)' != 'true'">
     <DefineConstants>$(DefineConstants);NO_VENDOR_SUPPORT</DefineConstants>
   </PropertyGroup>
 
