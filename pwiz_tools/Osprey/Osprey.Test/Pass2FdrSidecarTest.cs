@@ -250,7 +250,7 @@ namespace pwiz.Osprey.Test
                 FdrScoresSidecar.Write(pass1Path, records, FdrScoresSidecar.Pass.FirstPass, TestStamps.Any);
 
                 var tally = new Pass2FdrSidecar.TransferTally();
-                Pass2FdrSidecar.TransferOneFileByScore(@"run1", pass1Path, survivors, e => scorer.Score(e.Features),
+                Pass2FdrSidecar.TransferOneFileByScore(@"run1", pass1Path, survivors, e => scorer.Score(e.Features.AsArray()),
                     new Dictionary<uint, FdrExperimentRecord>(), message => Assert.Fail(message), ref tally);
 
                 Assert.AreEqual(1, tally.FilesDone);
@@ -347,13 +347,13 @@ namespace pwiz.Osprey.Test
 
                 // The column of a moved row is the persisted value; of a row with none, the floor.
                 var moved = survivors.Single(e => e.EntryId == movedId);
-                Assert.AreEqual(scorer.Score(moved.Features, 0.1 * movedId), scorer.Score(moved.Features, movedId, column));
+                Assert.AreEqual(scorer.Score(moved.Features.AsArray(), 0.1 * movedId), scorer.Score(moved.Features.AsArray(), movedId, column));
                 var gapFill = survivors.Single(e => e.EntryId == gapFillId);
-                Assert.AreEqual(scorer.Score(gapFill.Features, floor), scorer.Score(gapFill.Features, gapFillId, column));
+                Assert.AreEqual(scorer.Score(gapFill.Features.AsArray(), floor), scorer.Score(gapFill.Features.AsArray(), gapFillId, column));
 
                 var tally = new Pass2FdrSidecar.TransferTally();
                 Pass2FdrSidecar.TransferOneFileByScore(@"run1", pass1Path, survivors,
-                    e => scorer.Score(e.Features, e.EntryId, column),
+                    e => scorer.Score(e.Features.AsArray(), e.EntryId, column),
                     new Dictionary<uint, FdrExperimentRecord>(), message => Assert.Fail(message), ref tally);
                 Assert.AreEqual(1, tally.FilesDone);
                 Assert.AreEqual(0, tally.Skipped);
@@ -362,7 +362,7 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(survivors.Count - 2, tally.Unchanged);
 
                 // A model with the column never scores a vector without it.
-                Assert.ThrowsException<ArgumentNullException>(() => scorer.Score(moved.Features, movedId, null));
+                Assert.ThrowsException<ArgumentNullException>(() => scorer.Score(moved.Features.AsArray(), movedId, null));
 
                 // One value per entry_id: rows of one entry that disagree are a defect.
                 Assert.ThrowsException<InvalidOperationException>(() =>

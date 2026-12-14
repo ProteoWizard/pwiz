@@ -22,6 +22,7 @@
  */
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Osprey.Core;
 using pwiz.Osprey.FDR;
 using pwiz.Osprey.Tasks;
 
@@ -50,12 +51,12 @@ namespace pwiz.Osprey.Test
             var rows = new[] { new double[nFeat], liveRow };
 
             // Resolvable: the live row, not a copy.
-            Assert.AreSame(liveRow, PercolatorScorer.ResolveFeatureRow(rows, 1, 7.0, nFeat));
+            Assert.AreSame(liveRow, PercolatorScorer.ResolveFeatureRow(FeatureRow.RowsOf(rows), 1, 7.0, nFeat).AsArray());
 
             // Out of range, appended (uint.MaxValue) and no rows at all: basic fallback.
-            AssertBasicFallback(PercolatorScorer.ResolveFeatureRow(rows, 2, 4.0, nFeat), 4.0, nFeat);
-            AssertBasicFallback(PercolatorScorer.ResolveFeatureRow(rows, uint.MaxValue, 2.0, nFeat), 2.0, nFeat);
-            AssertBasicFallback(PercolatorScorer.ResolveFeatureRow(null, 0, 6.0, nFeat), 6.0, nFeat);
+            AssertBasicFallback(PercolatorScorer.ResolveFeatureRow(FeatureRow.RowsOf(rows), 2, 4.0, nFeat).AsArray(), 4.0, nFeat);
+            AssertBasicFallback(PercolatorScorer.ResolveFeatureRow(FeatureRow.RowsOf(rows), uint.MaxValue, 2.0, nFeat).AsArray(), 2.0, nFeat);
+            AssertBasicFallback(PercolatorScorer.ResolveFeatureRow(null, 0, 6.0, nFeat).AsArray(), 6.0, nFeat);
         }
 
         private static void AssertBasicFallback(double[] features, double coelutionSum, int nFeat)
