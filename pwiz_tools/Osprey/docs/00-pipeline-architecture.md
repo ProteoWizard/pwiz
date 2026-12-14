@@ -994,9 +994,10 @@ survives is one whose producer was legitimately skipped as already done.
 **`<stem>.calibration.json` is read by the join before the rescore, not just the rescore.**
 Besides RT calibration for Stage 6, it carries the isolation-scheme windows that give the
 gap-fill m/z filter its per-run coverage, and `FirstPassFDR` plans the cross-run consensus
-from its RT calibration. When loading staged scores, `FirstPassFDR` stops if a run's file is
-missing or unreadable. A file recording an unsuccessful RT fit is valid. `SecondPassFDR`
-does not need the file because the rescore has already planned gap-fill. Mode 3 of
+from its RT calibration. When loading staged scores, `FirstPassFDR` and `PerFileRescoring`
+stop if a run's file is missing or unreadable. The file must record the calibration
+outcome. An unsuccessful fit is valid. A successful fit requires the RT model.
+`SecondPassFDR` consumes the completed plan without needing the file. Mode 3 of
 `regression.ps1` withholds the file from that node.
 
 **A per-run plan is a per-run product, and nothing cross-run rides in it.** Each run's
@@ -1278,6 +1279,13 @@ Stage each `.calibration.json` alongside the scores even when the node has no sp
 Omitting a run's RT calibration can change the cross-run consensus. The join names the
 file and exits with a nonzero status if it cannot load it.
 
+When scoring is part of the requested pipeline, a missing calibration makes that run's
+scoring outputs incomplete, so scoring can regenerate them. Both full and partial
+resume load the calibration for each reused run from the same path the writer used
+(`run.1.calibration.json` for `run.1.mzML`). When `FirstPassFDR` or `PerFileRescoring`
+needs the run, an unreadable calibration stops the load even if its stamp is current.
+A task skipped because its outputs are current does not recheck its inputs.
+
 `<stem>.spectra.bin` does not need to travel - the join reads parquets, not spectra. Leave
 any caches on the scoring nodes unless the raw data was deleted after staging, in which
 case they are the data and must be preserved.
@@ -1292,7 +1300,7 @@ Per run, for each run in the node's batch:
   moved rows are scored with
 - `<stem>.features.parquet`, with feature writing on (`--keep-scores-parquet`, or
   `--training-export`) only - read for the unmoved rows of `<stem>.features-reconciled.parquet`
-- `<stem>.calibration.json`
+- `<stem>.calibration.json` - required before planning, even if no peaks move
 - `<stem>.spectra.bin`, with no data file beside it, or the run's data file where no cache
   was written (the default, `--spectra-cache off`) - read by planning as well as the
   rescore: the CWT peak candidates a run's plan re-picks from are not stored in the scores

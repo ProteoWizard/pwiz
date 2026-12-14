@@ -293,30 +293,143 @@ namespace pwiz.Osprey.Test
             var stamp = ArtifactStamp.TryReadJsonHead(path);
             Assert.IsNotNull(stamp, path);
             File.Delete(path);
-            AssertRejected();
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
             File.WriteAllText(path, string.Empty);
-            AssertRejected();
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
             File.WriteAllText(path, @"{");
-            AssertRejected();
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
             File.WriteAllText(path, @"{}");
-            AssertRejected();
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
+            File.WriteAllText(path, @"{""metadata"":{}}");
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
 
             var calibration = CalibrationParams.Uncalibrated();
             calibration.Metadata.CalibrationSuccessful = true;
             CalibrationIO.SaveCalibration(calibration, path, stamp);
-            AssertRejected();
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
 
             CalibrationIO.SaveCalibration(CalibrationParams.Uncalibrated(), path, stamp);
             RunAnalysis(workDir, inputs, Verifier(false), args);
             Assert.IsTrue(File.Exists(consensus), consensus);
+        }
 
-            void AssertRejected()
+        /// <summary>
+        /// An already scored run supplies the same calibration on full and partial resume.
+        /// All three stems would collapse to "run" if the extension were stripped twice.
+        /// </summary>
+        [TestMethod, DoNotParallelize]
+        public void TestFirstPassResumeWithDottedNames()
+        {
+            string workDir = CreateDir(@"dotted-names");
+            var inputs = RUN_NAMES.Select((run, i) =>
             {
-                string log = RunAnalysisExpecting(workDir, inputs, LIBRARY_FILE, Verifier(false),
-                    Program.EXIT_CODE_FAILURE_TO_START, args);
-                StringAssert.Contains(SplitLines(log).Single(CommandStatusWriter.IsErrorLine), Path.GetFileName(path));
-                Assert.IsFalse(File.Exists(consensus), consensus);
+                string input = Path.Combine(workDir, @"run." + i + MZML_EXTENSION);
+                File.Copy(Path.Combine(_dataDir, run + MZML_EXTENSION), input);
+                return input;
+            }).ToArray();
+            var args = new[] { OspreyCommandArgs.ARG_TASK.ArgumentText, FirstPassTask.TASK_NAME };
+            RunAnalysis(workDir, inputs, Verifier(false), args);
+            string consensus = Path.Combine(workDir, OutputArtifact(Stage6ConsensusFile.EXT));
+            byte[] expected = HashFile(consensus);
+
+            // Rebuild the consensus from the three cached runs.
+            File.Delete(consensus);
+            string log = RunAnalysis(workDir, inputs, Verifier(false), args);
+            AssertTasks(log, new[] { PerFileScoringTask.TASK_NAME }, new[] { FirstPassFdrTask.TASK_NAME });
+            CollectionAssert.AreEqual(expected, HashFile(consensus), log);
+
+            // One missing calibration makes scoring recompute that run and reuse the others.
+            File.Delete(consensus);
+            File.Delete(CalibrationIO.CalibrationPathForInput(inputs[0], workDir));
+            log = RunAnalysis(workDir, inputs, Verifier(false), args);
+            AssertTasks(log, Array.Empty<string>(), new[] { PerFileScoringTask.TASK_NAME, FirstPassFdrTask.TASK_NAME });
+            Assert.AreEqual(1, SplitLines(log).Count(line => line.Contains(PathLine(LogKey.ROUTE_SCORE_FILE, string.Empty))), log);
+            CollectionAssert.AreEqual(expected, HashFile(consensus), log);
+
+            // A current stamp can survive damage to the model. Neither resume path
+            // should silently drop this run's calibration or treat it as a bad parquet.
+            File.Delete(consensus);
+            string path = CalibrationIO.CalibrationPathForInput(inputs[0], workDir);
+            var stamp = ArtifactStamp.TryReadJsonHead(path);
+            Assert.IsNotNull(stamp, path);
+            var calibration = CalibrationParams.Uncalibrated();
+            calibration.Metadata.CalibrationSuccessful = true;
+            CalibrationIO.SaveCalibration(calibration, path, stamp);
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
+            File.Delete(CalibrationIO.CalibrationPathForInput(inputs[1], workDir));
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
+        }
+
+        /// <summary>
+        /// A single run has no cross-run moves. Require its calibration before planning,
+        /// even when the worker will never reload the mass calibration to move a peak.
+        /// </summary>
+        [TestMethod, DoNotParallelize]
+        public void TestPerFileRescoringRequiresCalibration()
+        {
+            string workDir = CreateDir(@"rescore-calibration");
+            string run = RUN_NAMES[1];
+            var inputs = RunNames(_dataDir, MZML_EXTENSION, run).ToArray();
+            RunAnalysis(workDir, inputs, Verifier(false),
+                OspreyCommandArgs.ARG_TASK.ArgumentText, FirstPassTask.TASK_NAME);
+            string path = Path.Combine(workDir, run + CalibrationIO.EXT);
+            string plan = Path.Combine(workDir, run + ReconciliationFile.EXT);
+            string scores = Path.Combine(workDir, run + ParquetScoreCache.EXT_SCORES_RECONCILED);
+            var args = new[] { OspreyCommandArgs.ARG_TASK.ArgumentText, PerFileRescoreTask.TASK_NAME };
+            byte[] original = File.ReadAllBytes(path);
+            File.Delete(path);
+            AssertCalibrationRejected(workDir, inputs, args, path, plan, scores);
+            File.WriteAllText(path, @"{");
+            AssertCalibrationRejected(workDir, inputs, args, path, plan, scores);
+            File.WriteAllText(path, @"{""metadata"":{}}");
+            AssertCalibrationRejected(workDir, inputs, args, path, plan, scores);
+            File.WriteAllBytes(path, original);
+            RunAnalysis(workDir, inputs, Verifier(false), args);
+            Assert.IsTrue(File.Exists(plan), plan);
+            Assert.IsTrue(File.Exists(scores), scores);
+        }
+
+        /// <summary>
+        /// A failure to write a diagnostic dump must leave the calibration available to
+        /// the join. A directory at the dump path blocks the write on every platform.
+        /// </summary>
+        [TestMethod, DoNotParallelize]
+        public void TestCalibrationDumpFailure()
+        {
+            string workDir = CreateDir(@"calibration-dump");
+            var inputs = RunNames(_dataDir, MZML_EXTENSION, RUN_NAMES).ToArray();
+            RunAnalysis(workDir, inputs, Verifier(false),
+                OspreyCommandArgs.ARG_TASK.ArgumentText, FirstPassTask.TASK_NAME);
+            string consensus = Path.Combine(workDir, OutputArtifact(Stage6ConsensusFile.EXT));
+            byte[] expected = HashFile(consensus);
+            File.Delete(consensus);
+
+            const string dump = @"cs_stage6_calibration.tsv";
+            Directory.CreateDirectory(Path.Combine(workDir, dump));
+            var variables = new Dictionary<string, string>(Verifier(false)) { [@"OSPREY_DUMP_CALIBRATION"] = @"1" };
+            string savedDirectory = Directory.GetCurrentDirectory();
+            try
+            {
+                Directory.SetCurrentDirectory(workDir);
+                string log = RunAnalysis(workDir, inputs, variables,
+                    OspreyCommandArgs.ARG_TASK.ArgumentText, FirstPassFdrTask.TASK_NAME);
+                StringAssert.Contains(log, dump);
+                CollectionAssert.AreEqual(expected, HashFile(consensus), log);
             }
+            finally
+            {
+                Directory.SetCurrentDirectory(savedDirectory);
+            }
+        }
+
+        private void AssertCalibrationRejected(string workDir, IEnumerable<string> inputs, string[] args,
+            string path, params string[] outputs)
+        {
+            string log = RunAnalysisExpecting(workDir, inputs, LIBRARY_FILE, Verifier(false),
+                Program.EXIT_CODE_FAILURE_TO_START, args);
+            StringAssert.Contains(SplitLines(log).Single(CommandStatusWriter.IsErrorLine), Path.GetFileName(path));
+            foreach (string output in outputs)
+                Assert.IsFalse(File.Exists(output), output);
         }
 
         /// <summary>
@@ -1842,8 +1955,8 @@ namespace pwiz.Osprey.Test
             foreach (string run in data.Runs)
             {
                 string phase3 = dirPrefix + @"phase3_" + run;
-                ShipFiles(phase3, phase4Dir, run + ParquetScoreCache.EXT_SCORES_RECONCILED, run + CalibrationIO.EXT,
-                    run + ReconciliationFile.EXT);
+                // The worker has already used the calibration to plan gap-fill.
+                ShipFiles(phase3, phase4Dir, run + ParquetScoreCache.EXT_SCORES_RECONCILED, run + ReconciliationFile.EXT);
                 // Every run's second-pass answer is its reconciled stub, shipped above, and nothing
                 // from its first pass: a SecondPassFDR node needs no per-run 1st-pass file.
             }
