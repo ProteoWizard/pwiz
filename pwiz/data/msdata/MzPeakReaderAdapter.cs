@@ -99,7 +99,8 @@ public sealed class MzPeakReaderAdapter : IReader
             // Ownership: spectrum list owns the reader, chromatogram list rides
             // along. If there's no chromatogram list (count == 0) we still
             // install one because callers iterate Run.ChromatogramList.Count.
-            result.Run.SpectrumList = new SpectrumList_MzPeak(reader, dp, ownsReader: true, result.ParamGroups);
+            result.Run.SpectrumList = new SpectrumList_MzPeak(reader, dp, ownsReader: true, result.ParamGroups,
+                result.FileDescription.SourceFiles);
             result.Run.ChromatogramList = new ChromatogramList_MzPeak(reader, dp, ownsReader: false);
             reader = null!;  // ownership transferred
         }
@@ -125,6 +126,14 @@ public sealed class MzPeakReaderAdapter : IReader
             ApplyCvParams(pwizSf, sf.Parameters);
             result.FileDescription.SourceFiles.Add(pwizSf);
         }
+
+        if (fm.FileDescription.Contacts is not null)
+            foreach (var contactParams in fm.FileDescription.Contacts)
+            {
+                var contact = new Sources.Contact();
+                ApplyCvParams(contact, contactParams);
+                result.FileDescription.Contacts.Add(contact);
+            }
     }
 
     private static void TranslateParamGroups(MzPeakFileMetadata fm, MSData result)

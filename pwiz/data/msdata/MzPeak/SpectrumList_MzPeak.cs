@@ -26,14 +26,20 @@ internal sealed class SpectrumList_MzPeak : SpectrumListBase
     // provides (so params a referenced group already carries aren't also inlined as direct params).
     private readonly Dictionary<string, ParamGroup> _paramGroupsById = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HashSet<CVID>> _paramGroupCvids = new(StringComparer.Ordinal);
+    // The document's source files by id, so a spectrum's sourceFileRef resolves to the shared object.
+    private readonly Dictionary<string, Pwiz.Data.MsData.Sources.SourceFile> _sourceFilesById = new(StringComparer.Ordinal);
 
     public SpectrumList_MzPeak(MzPeakReader reader, DataProcessing? dp, bool ownsReader,
-        IReadOnlyList<ParamGroup>? paramGroups = null)
+        IReadOnlyList<ParamGroup>? paramGroups = null,
+        IReadOnlyList<Pwiz.Data.MsData.Sources.SourceFile>? sourceFiles = null)
     {
         ArgumentNullException.ThrowIfNull(reader);
         _reader = reader;
         _ownsReader = ownsReader;
         _dp = dp;
+        if (sourceFiles is not null)
+            foreach (var sf in sourceFiles)
+                _sourceFilesById[sf.Id] = sf;
         if (paramGroups is not null)
             foreach (var pg in paramGroups)
             {
@@ -72,6 +78,8 @@ internal sealed class SpectrumList_MzPeak : SpectrumListBase
         TranslatePrecursors(desc, spectrum);
         ApplyScanCombination(desc, spectrum);
         ApplyParamGroupRefs(desc, spectrum);
+        if (desc.SourceFileRef is not null && _sourceFilesById.TryGetValue(desc.SourceFileRef, out var sourceFile))
+            spectrum.SourceFile = sourceFile;
 
         if (getBinaryData)
         {

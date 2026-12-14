@@ -96,7 +96,9 @@ public sealed class MzPeakWriter
         // JSON of auxiliary (non-m/z, non-intensity) binary/integer arrays on this spectrum.
         string? AuxiliaryArraysJson = null,
         // Zero or more precursors; writer fans these into separate rows.
-        IReadOnlyList<PrecursorToWrite>? Precursors = null);
+        IReadOnlyList<PrecursorToWrite>? Precursors = null,
+        // Id of the source file this spectrum came from, when it differs from the run's default.
+        string? SourceFileRef = null);
 
     /// <summary>
     /// Internal fan-out row: one row per (spectrum, precursor). Spectrum-level
@@ -121,7 +123,9 @@ public sealed class MzPeakWriter
         // Free-form chromatogram-level CV/user params not represented by a typed column (polarity, …).
         IReadOnlyList<MzPeakReader.CvParam>? Parameters = null,
         // JSON of auxiliary (non-time, non-intensity) binary/integer arrays (e.g. the "ms level" int array).
-        string? AuxiliaryArraysJson = null);
+        string? AuxiliaryArraysJson = null,
+        // JSON of the chromatogram's precursor and product (SRM / SIM chromatograms).
+        string? PrecursorProductJson = null);
 
     private const string CurieProfileSpectrum = "MS:1000128";
     private const string CurieCentroidSpectrum = "MS:1000127";
@@ -253,7 +257,8 @@ public sealed class MzPeakWriter
                 ListOfLeaf("param_group_refs", StringLeaf("element")),
                 StringLeaf("auxiliary_arrays"),
                 StringLeaf("value_array_type"),
-                StringLeaf("value_array_unit")),
+                StringLeaf("value_array_unit"),
+                StringLeaf("source_file_ref")),
             Struct("scan",
                 UInt64Leaf("source_index"),
                 UInt32Leaf("instrument_configuration_ref"),
@@ -385,6 +390,7 @@ public sealed class MzPeakWriter
         WriteScalar(rg, rows, Primary, r => r.Spectrum.AuxiliaryArraysJson);
         WriteScalar(rg, rows, Primary, r => r.Spectrum.ValueArrayCurie);
         WriteScalar(rg, rows, Primary, r => r.Spectrum.ValueArrayUnitCurie);
+        WriteScalar(rg, rows, Primary, r => r.Spectrum.SourceFileRef);
 
         // -------- scan group (primary rows only) --------
         WriteScalar(rg, rows, Primary, r => (ulong?)(r.Spectrum.ScanSourceIndex ?? r.Spectrum.Index));
@@ -564,7 +570,8 @@ public sealed class MzPeakWriter
                 StringLeaf("MS_1000595_time_array_unit"),
                 StringLeaf("MS_1000515_intensity_array_unit"),
                 CvParamList(),
-                StringLeaf("auxiliary_arrays")),
+                StringLeaf("auxiliary_arrays"),
+                StringLeaf("precursor_product")),
             // mzPeak.NET's ChromatogramMetadataReader unconditionally calls
             // batch.Column("precursor") / batch.Column("selected_ion") on the
             // chromatograms_metadata file. The demo populates both for SIM-style
@@ -590,7 +597,8 @@ public sealed class MzPeakWriter
         WriteChromString(rg, chromatograms, c => c.IntensityUnitCurie);
         WriteChromCvParamLeaves(rg, chromatograms, c => c.Parameters);
         WriteChromString(rg, chromatograms, c => c.AuxiliaryArraysJson);
-        // precursor.source_index — emit nulls (we don't track per-chromatogram precursors yet)
+        WriteChromString(rg, chromatograms, c => c.PrecursorProductJson);
+        // precursor.source_index — emit nulls; the precursor travels in chromatogram.precursor_product
         WriteNestedScalar1<ulong>(rg, new ulong?[chromatograms.Count]);
         // selected_ion.source_index — same
         WriteNestedScalar1<ulong>(rg, new ulong?[chromatograms.Count]);

@@ -25,12 +25,14 @@ public sealed record FileMetadata(
     IReadOnlyList<ParamGroupInfo>? ParamGroups = null);
 
 /// <summary>
-/// The mzML fileDescription: file-content CV params (e.g. MS1 / MSn spectrum) and the source
-/// files the data was converted from.
+/// The mzML fileDescription: file-content CV params (e.g. MS1 / MSn spectrum), the source
+/// files the data was converted from, and the contacts responsible for it.
 /// </summary>
 public sealed record FileDescription(
     IReadOnlyList<MzPeakCvParam> Contents,
-    IReadOnlyList<SourceFile> SourceFiles);
+    IReadOnlyList<SourceFile> SourceFiles,
+    // One param list per contact (name, organization, address, email, ...). Null when there are none.
+    IReadOnlyList<IReadOnlyList<MzPeakCvParam>>? Contacts = null);
 
 /// <summary>
 /// One mzML sourceFile: its id (what spectra and the run reference), file name, location URI,
@@ -149,6 +151,38 @@ public static class ExtraScans
         string.IsNullOrEmpty(json)
             ? System.Array.Empty<ExtraScanData>()
             : JsonSerializer.Deserialize<List<ExtraScanData>>(json, Opts) ?? new List<ExtraScanData>();
+}
+
+/// <summary>
+/// The precursor and product of a chromatogram, as an SRM or SIM chromatogram carries them:
+/// the precursor's own params, isolation window, activation and selected ions, the spectrum it
+/// refers to, and the product's isolation window. A null or empty list means the part is empty.
+/// </summary>
+public sealed record ChromatogramPrecursorProduct(
+    string? PrecursorSpectrumId = null,
+    IReadOnlyList<MzPeakCvParam>? PrecursorParams = null,
+    IReadOnlyList<MzPeakCvParam>? IsolationWindow = null,
+    IReadOnlyList<MzPeakCvParam>? Activation = null,
+    IReadOnlyList<IReadOnlyList<MzPeakCvParam>>? SelectedIons = null,
+    IReadOnlyList<MzPeakCvParam>? ProductIsolationWindow = null);
+
+/// <summary>JSON (de)serialization for the per-chromatogram precursor_product column.</summary>
+public static class ChromatogramPrecursorProducts
+{
+    private static readonly JsonSerializerOptions Opts = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        PropertyNameCaseInsensitive = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    /// <summary>Serialize a chromatogram's precursor and product, or null when there are none.</summary>
+    public static string? Serialize(ChromatogramPrecursorProduct? value) =>
+        value is null ? null : JsonSerializer.Serialize(value, Opts);
+
+    /// <summary>Parse the column back; null/empty → null.</summary>
+    public static ChromatogramPrecursorProduct? Parse(string? json) =>
+        string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<ChromatogramPrecursorProduct>(json, Opts);
 }
 
 /// <summary>

@@ -60,6 +60,9 @@ internal sealed class ChromatogramList_MzPeak : ChromatogramListBase
         if (desc.Parameters is not null)
             ApplyParams(chrom.Params, desc.Parameters);
 
+        if (desc.PrecursorProduct is { } pp)
+            ApplyPrecursorProduct(chrom, pp);
+
         if (getBinaryData)
         {
             // pwiz/mzML chromatograms always carry a time + intensity array pair, even when empty;
@@ -104,6 +107,25 @@ internal sealed class ChromatogramList_MzPeak : ChromatogramListBase
         chrom.BinaryDataArrays.Add(intArr);
 
         chrom.DefaultArrayLength = time.Length;
+    }
+
+    /// <summary>Rebuild the chromatogram's precursor (SRM / SIM) and product from their stored params.</summary>
+    private static void ApplyPrecursorProduct(Chromatogram chrom, ChromatogramPrecursorProduct pp)
+    {
+        var precursor = chrom.Precursor;
+        if (pp.PrecursorSpectrumId is not null) precursor.SpectrumId = pp.PrecursorSpectrumId;
+        if (pp.PrecursorParams is not null) MzPeakAuxArrays.ApplyMzPeakParams(precursor, pp.PrecursorParams);
+        if (pp.IsolationWindow is not null) MzPeakAuxArrays.ApplyMzPeakParams(precursor.IsolationWindow, pp.IsolationWindow);
+        if (pp.Activation is not null) MzPeakAuxArrays.ApplyMzPeakParams(precursor.Activation, pp.Activation);
+        if (pp.SelectedIons is not null)
+            foreach (var ionParams in pp.SelectedIons)
+            {
+                var ion = new SelectedIon();
+                MzPeakAuxArrays.ApplyMzPeakParams(ion, ionParams);
+                precursor.SelectedIons.Add(ion);
+            }
+        if (pp.ProductIsolationWindow is not null)
+            MzPeakAuxArrays.ApplyMzPeakParams(chrom.Product.IsolationWindow, pp.ProductIsolationWindow);
     }
 
     private static CVID CvidFromCurie(string? curie)

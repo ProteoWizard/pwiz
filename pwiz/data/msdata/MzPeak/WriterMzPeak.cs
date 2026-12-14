@@ -190,7 +190,8 @@ public sealed class WriterMzPeak
             ValueArrayUnitCurie: valueArrayUnitCurie,
             AuxiliaryArraysJson: auxJson,
             ExtraScansJson: extraScansJson,
-            Precursors: precursors);
+            Precursors: precursors,
+            SourceFileRef: string.IsNullOrEmpty(s.SourceFile?.Id) ? null : s.SourceFile!.Id);
     }
 
     private static List<MzPeakWriter.PrecursorToWrite>? TranslatePrecursors(Spectrum s)
@@ -287,10 +288,31 @@ public sealed class WriterMzPeak
                 IntensityUnitCurie: intensityUnitCurie,
                 Parameters: ExtractChromatogramParams(c.Params),
                 AuxiliaryArraysJson: AuxiliaryArrays.Serialize(
-                    ExtractAuxiliaryArrays(c.BinaryDataArrays, c.IntegerDataArrays, timeArr))));
+                    ExtractAuxiliaryArrays(c.BinaryDataArrays, c.IntegerDataArrays, timeArr)),
+                PrecursorProductJson: ChromatogramPrecursorProducts.Serialize(TranslatePrecursorProduct(c))));
         }
         return result;
     }
+
+    /// <summary>
+    /// The chromatogram's precursor and product as one record, or null when both are empty
+    /// (TIC / BPC chromatograms). Every param is kept, since a chromatogram has no typed
+    /// precursor columns to hold any of them.
+    /// </summary>
+    private static ChromatogramPrecursorProduct? TranslatePrecursorProduct(Chromatogram c)
+    {
+        var p = c.Precursor;
+        if (p.IsEmpty && c.Product.IsEmpty) return null;
+        return new ChromatogramPrecursorProduct(
+            PrecursorSpectrumId: string.IsNullOrEmpty(p.SpectrumId) ? null : p.SpectrumId,
+            PrecursorParams: NullIfEmpty(ToMzPeakCvParams(p)),
+            IsolationWindow: NullIfEmpty(ToMzPeakCvParams(p.IsolationWindow)),
+            Activation: NullIfEmpty(ToMzPeakCvParams(p.Activation)),
+            SelectedIons: p.SelectedIons.Count == 0 ? null : p.SelectedIons.Select(ToMzPeakCvParams).ToList(),
+            ProductIsolationWindow: NullIfEmpty(ToMzPeakCvParams(c.Product.IsolationWindow)));
+    }
+
+    private static List<MzPeakCvParam>? NullIfEmpty(List<MzPeakCvParam> list) => list.Count == 0 ? null : list;
 
     // ===== File-level metadata =====
 
@@ -376,7 +398,10 @@ public sealed class WriterMzPeak
         foreach (var s in spectra) spectrumDataPointCount += s.Mz.Length;
 
         return new MzPeakFileMetadata(
-            FileDescription: new MzPeakFileDescription(Contents: contents, SourceFiles: sourceFiles),
+            FileDescription: new MzPeakFileDescription(Contents: contents, SourceFiles: sourceFiles,
+                Contacts: msd.FileDescription.Contacts.Count == 0
+                    ? null
+                    : msd.FileDescription.Contacts.Select(ToMzPeakCvParams).ToList()),
             InstrumentConfigurations: instrumentConfigs,
             DataProcessingMethods: dpMethods,
             Software: software,

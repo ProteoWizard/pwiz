@@ -59,7 +59,9 @@ public sealed class MzPeakReader : IDisposable
         IReadOnlyList<AuxiliaryArrayData>? AuxArrays = null,
         // Value-array type/unit CURIEs when the value array isn't m/z (UV/DAD wavelength, …).
         string? ValueArrayCurie = null,
-        string? ValueArrayUnitCurie = null);
+        string? ValueArrayUnitCurie = null,
+        // Id of the spectrum's own source file (mzML spectrum/@sourceFileRef), if any.
+        string? SourceFileRef = null);
 
     /// <summary>
     /// The first scan (scan[0]) of a spectrum's scanList, from the scan group columns. Any further
@@ -305,6 +307,7 @@ public sealed class MzPeakReader : IDisposable
     private readonly string?[] _spectrumAuxArraysJson;
     private readonly string?[] _valueArrayType;   // non-null when the value array isn't m/z (UV wavelength, …)
     private readonly string?[] _valueArrayUnit;
+    private readonly string?[] _spectrumSourceFileRef;
 
     private readonly ulong?[] _scanSourceIndex;
     private readonly double?[] _scanIonMobilityValue;
@@ -349,6 +352,7 @@ public sealed class MzPeakReader : IDisposable
     private readonly string?[]?[] _chromParamsUnit;
     private readonly string?[]?[] _chromParamsType;
     private readonly string?[] _chromAuxArraysJson;
+    private readonly string?[] _chromPrecursorProductJson;
     private readonly IPointLayout _chromData;
 
     /// <summary>A per-parent binary point layer (spectra/chromatogram data or peaks). Two on-disk
@@ -370,7 +374,8 @@ public sealed class MzPeakReader : IDisposable
         string? TimeUnitCurie = null,
         string? IntensityUnitCurie = null,
         IReadOnlyList<CvParam>? Parameters = null,
-        IReadOnlyList<AuxiliaryArrayData>? AuxArrays = null);
+        IReadOnlyList<AuxiliaryArrayData>? AuxArrays = null,
+        ChromatogramPrecursorProduct? PrecursorProduct = null);
 
     /// <summary>Time + intensity arrays for one chromatogram.</summary>
     public sealed record ChromatogramArrays(double[] Time, float[] Intensity);
@@ -504,6 +509,7 @@ public sealed class MzPeakReader : IDisposable
         _spectrumAuxArraysJson = new string?[totalRows];
         _valueArrayType = new string?[totalRows];
         _valueArrayUnit = new string?[totalRows];
+        _spectrumSourceFileRef = new string?[totalRows];
         _scanSourceIndex = new ulong?[totalRows];
         _scanIonMobilityValue = new double?[totalRows];
         _scanIonMobilityType = new string?[totalRows];
@@ -582,6 +588,7 @@ public sealed class MzPeakReader : IDisposable
             _chromParamsUnit = ReadNullableStringList(chromRg, chromCols, "chromatogram.parameters.list.element.unit", ChromatogramCount);
             _chromParamsType = ReadNullableStringList(chromRg, chromCols, "chromatogram.parameters.list.element.type", ChromatogramCount);
             _chromAuxArraysJson = ReadNullableString(chromRg, chromCols, "chromatogram.auxiliary_arrays", ChromatogramCount);
+            _chromPrecursorProductJson = ReadNullableString(chromRg, chromCols, "chromatogram.precursor_product", ChromatogramCount);
         }
         else
         {
@@ -601,6 +608,7 @@ public sealed class MzPeakReader : IDisposable
             _chromParamsUnit = Array.Empty<string?[]?>();
             _chromParamsType = Array.Empty<string?[]?>();
             _chromAuxArraysJson = Array.Empty<string?>();
+            _chromPrecursorProductJson = Array.Empty<string?>();
         }
         _chromData = OpenPointLayout("chromatograms_data.parquet");
 
@@ -703,7 +711,8 @@ public sealed class MzPeakReader : IDisposable
                 _chromParamsValueString[rowIndex], _chromParamsValueInteger[rowIndex],
                 _chromParamsValueFloat[rowIndex], _chromParamsValueBoolean[rowIndex],
                 _chromParamsUnit[rowIndex], _chromParamsType[rowIndex]),
-            AuxArrays: AuxiliaryArrays.Parse(_chromAuxArraysJson[rowIndex]));
+            AuxArrays: AuxiliaryArrays.Parse(_chromAuxArraysJson[rowIndex]),
+            PrecursorProduct: ChromatogramPrecursorProducts.Parse(_chromPrecursorProductJson[rowIndex]));
     }
 
     /// <summary>Get a chromatogram's (time, intensity) arrays. Returns null when
@@ -847,6 +856,7 @@ public sealed class MzPeakReader : IDisposable
         CopyInto(_spectrumAuxArraysJson, ReadNullableString(rg, _metaCols, "spectrum.auxiliary_arrays", n), off);
         CopyInto(_valueArrayType, ReadNullableString(rg, _metaCols, "spectrum.value_array_type", n), off);
         CopyInto(_valueArrayUnit, ReadNullableString(rg, _metaCols, "spectrum.value_array_unit", n), off);
+        CopyInto(_spectrumSourceFileRef, ReadNullableString(rg, _metaCols, "spectrum.source_file_ref", n), off);
 
         CopyInto(_scanSourceIndex, ReadNullableValue<ulong>(rg, _metaCols, "scan.source_index", n), off);
         CopyInto(_scanIonMobilityValue, ReadNullableValue<double>(rg, _metaCols, "scan.ion_mobility_value", n), off);
@@ -1019,7 +1029,8 @@ public sealed class MzPeakReader : IDisposable
             ParamGroupRefs: paramGroupRefs,
             AuxArrays: AuxiliaryArrays.Parse(_spectrumAuxArraysJson[row]),
             ValueArrayCurie: _valueArrayType[row],
-            ValueArrayUnitCurie: _valueArrayUnit[row]);
+            ValueArrayUnitCurie: _valueArrayUnit[row],
+            SourceFileRef: _spectrumSourceFileRef[row]);
     }
 
     /// <summary>
