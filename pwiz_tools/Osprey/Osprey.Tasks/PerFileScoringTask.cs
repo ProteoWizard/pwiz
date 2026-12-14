@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -28,6 +29,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using Newtonsoft.Json;
 using pwiz.Common.Pipeline;
 using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Chromatography;
@@ -631,8 +633,7 @@ namespace pwiz.Osprey.Tasks
 
             var perFileEntries = new List<KeyValuePair<string, List<FdrEntry>>>();
             var perFileCalibrations = new ConcurrentDictionary<string, RTCalibration>();
-            // Rehydrated from calibration.json's isolation_scheme by
-            // LoadJoinOnlyScores (SecondPassFDR has no mzML to extract from).
+            // PerFileRescoring uses the isolation_scheme from calibration.json for gap-fill.
             var perFileIsolationMz = new ConcurrentDictionary<string, IReadOnlyList<(double Lo, double Hi)>>();
             // fileName -> .scores.parquet path; LoadJoinOnlyScores already
             // knows each input parquet path and fills this in.
@@ -787,7 +788,7 @@ namespace pwiz.Osprey.Tasks
                             ctx.ExitCode = 1;
                             return false;
                         }
-                        LoadCalibrationAndIsolation(scoresPath, fileName, perFileCalibrations, perFileIsolationMz, ctx);
+                        LoadCalibrationAndIsolation(inputFile, fileName, perFileCalibrations, perFileIsolationMz, ctx);
                         // The SCAN does not happen here any more. It used to stream every row
                         // of every parquet into the projection builder, and on the path that
                         // reaches this code - a resume - the only consumer of that projection
@@ -1343,8 +1344,8 @@ namespace pwiz.Osprey.Tasks
         /// <summary>
         /// The disk load for a task that starts after Stage 4: each run's
         /// <c>.scores.parquet</c>, derived from its input stem, read as footer row counts
-        /// (or, on the per-run arms, not read at all until its run comes up), plus a
-        /// best-effort calibration-JSON load per file for Stage 6 reconciliation.
+        /// (or, on the per-run arms, not read at all until its run comes up), plus
+        /// the calibration required by FirstPassFDR and PerFileRescoring.
         /// Validates the parquet group's
         /// hashes against the current library/search params first (throws
         /// <see cref="InvalidDataException"/> on mismatch). Populates
@@ -1374,9 +1375,8 @@ namespace pwiz.Osprey.Tasks
             // --task FirstPassFDR: load per-file FdrEntry stubs directly from
             // each run's .scores.parquet, derived from its input stem. Skips the
             // per-file Stage 2-4 scoring (Stage 1 library load already ran
-            // in Run). Also loads a best-effort calibration JSON sibling
-            // per file (the loop below) for Stage 6 reconciliation, like
-            // the Rust impl.
+            // in Run). The cross-run consensus needs the calibration
+            // written alongside each run's scores.
             // Guard: hash check against current --library and search params.
             // Aborts with a clear, file-named error if the operator points
             // SecondPassFDR at parquets from a different scoring run.
@@ -1485,7 +1485,7 @@ namespace pwiz.Osprey.Tasks
                     joinLeanCounts.Add(RowCountAsInt(probe.RowCount, parquetPath));
                     perFileEntries.Add(new KeyValuePair<string, List<FdrEntry>>(fileName, new List<FdrEntry>()));
                     perFileParquetPaths[fileName] = parquetPath;
-                    LoadJoinOnlyCalibration(fileName, parquetPath, perFileCalibrations,
+                    LoadCalibrationAndIsolation(config.InputFiles[fileIdx], fileName, perFileCalibrations,
                         perFileIsolationMz, ctx);
                     loadProgress.Report(fileIdx + 1);
                 }
@@ -1498,7 +1498,7 @@ namespace pwiz.Osprey.Tasks
         /// <summary>
         /// Publish the run-count-independent state the per-run rescore loop indexes by: one
         /// EMPTY entry list per run (keyed by stem, in input order), each run's parquet path,
-        /// and its best-effort calibration sibling. No parquet rows are read.
+        /// and its calibration for rescoring. No parquet rows are read.
         ///
         /// <para>The empty lists are the shared backing store the loop refills and drains one
         /// run at a time - the same list OBJECTS the <c>ScoredEntries</c> / <c>CompactedEntries</c>
@@ -1539,68 +1539,69 @@ namespace pwiz.Osprey.Tasks
                     config.InputFiles[i]) ?? string.Empty;
                 perFileEntries.Add(new KeyValuePair<string, List<FdrEntry>>(fileName, new List<FdrEntry>()));
                 perFileParquetPaths[fileName] = parquetPath;
-                LoadJoinOnlyCalibration(fileName, parquetPath, perFileCalibrations,
+                LoadCalibrationAndIsolation(config.InputFiles[i], fileName, perFileCalibrations,
                     perFileIsolationMz, ctx);
             }
         }
 
         /// <summary>
-        /// Best-effort per-file calibration JSON load for Stage 6 reconciliation: the refined
-        /// RT calibration plus the isolation-window coverage the gap-fill m/z filter needs.
-        /// Mirrors osprey/src/pipeline.rs:2573-2588. A read failure is logged and swallowed -
-        /// a SecondPassFDR node with no calibration sibling still runs, with the filter disabled for
-        /// that file.
+        /// Load the same RT calibration and isolation windows for a staged task, a full
+        /// resume and a run reused during partial scoring. FirstPassFDR needs them for the
+        /// consensus and PerFileRescoring for its plan, even if the plan moves no peaks.
+        /// SecondPassFDR consumes that plan and does not require the calibration file.
         /// </summary>
-        private static void LoadJoinOnlyCalibration(
+        private static void LoadCalibrationAndIsolation(
+            string inputFile,
             string fileName,
-            string parquetPath,
             ConcurrentDictionary<string, RTCalibration> perFileCalibrations,
             ConcurrentDictionary<string, IReadOnlyList<(double Lo, double Hi)>> perFileIsolationMz,
             PipelineContext ctx)
         {
+            // Use the original input path, as the writer does. Stripping the extension
+            // from an already bare stem would lose the last part of a name like run.1.
+            string calPath = CalibrationIO.CalibrationPathForInput(inputFile, ArtifactPaths.ResolveOutputDir(inputFile));
+            bool required = ScoringTaskShared.Includes<FirstPassFdrTask>(ctx.Config) ||
+                            ScoringTaskShared.Includes<PerFileRescoreTask>(ctx.Config);
+            if (!required && !File.Exists(calPath))
+                return;
+            RTModelParamsJson mp;
             try
             {
-                string parquetDir = Path.GetDirectoryName(Path.GetFullPath(parquetPath));
-                if (parquetDir != null)
+                var calParams = CalibrationIO.LoadCalibration(calPath);
+                // An explicit failed fit is valid. An absent outcome is not a failed fit.
+                mp = calParams?.RtCalibration?.ModelParams;
+                if (calParams == null || (required && (calParams.Metadata?.HasCalibrationOutcome != true ||
+                                                      (calParams.IsCalibrated && mp == null))))
                 {
-                    // fileName is the bare input stem (the scores / reconciled-scores suffix
-                    // was stripped by SyntheticInputFromParquet), so combining it with
-                    // parquetDir yields the same input-stem path ProcessFile passes to
-                    // CalibrationPathForInput.
-                    string calStemPath = Path.Combine(parquetDir, fileName);
-                    string calPath = CalibrationIO.CalibrationPathForInput(calStemPath, parquetDir);
-                    if (File.Exists(calPath))
-                    {
-                        var calParams = CalibrationIO.LoadCalibration(calPath);
-                        if (calParams.RtCalibration != null && calParams.RtCalibration.ModelParams != null)
-                        {
-                            var mp = calParams.RtCalibration.ModelParams;
-                            if (ctx.Diagnostics?.DumpCalibration ?? false)
-                            {
-                                ctx.Diagnostics?.WriteStage6CalibrationDump(
-                                    fileName, mp.LibraryRts, mp.FittedRts);
-                            }
-                            var rtCal = RTCalibration.FromModelParams(
-                                mp.LibraryRts, mp.FittedRts, mp.AbsResiduals,
-                                calParams.RtCalibration.ResidualSD);
-                            perFileCalibrations[fileName] = rtCal;
-                        }
-
-                        // Isolation-window coverage for the gap-fill m/z filter -- read
-                        // independent of RT calibration from the isolation_scheme block, so
-                        // a SecondPassFDR node with no mzML still gets per-file coverage. Mirrors
-                        // Rust's isolation_intervals_from_cal (pipeline.rs).
-                        var isoIntervals = IsolationIntervalsFromWindows(
-                            calParams.Metadata?.IsolationScheme?.Windows);
-                        if (isoIntervals != null)
-                            perFileIsolationMz[fileName] = isoIntervals;
-                    }
+                    throw new InvalidDataException(
+                        OspreyTasksResources.Stage6ConsensusFile_Load_the_file_is_incomplete_or_from_another_build);
                 }
+                if (mp != null)
+                {
+                    perFileCalibrations[fileName] = RTCalibration.FromModelParams(
+                        mp.LibraryRts, mp.FittedRts, mp.AbsResiduals, calParams.RtCalibration.ResidualSD);
+                }
+
+                // Isolation-window coverage for the gap-fill m/z filter is independent of the RT fit.
+                var isoIntervals = IsolationIntervalsFromWindows(calParams.Metadata?.IsolationScheme?.Windows);
+                if (isoIntervals != null)
+                    perFileIsolationMz[fileName] = isoIntervals;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+                                       ex is JsonException || ex is InvalidDataException || ex is ArgumentException)
             {
-                ctx.LogWarning(TextUtil.GetIndentation(1) + string.Format(OspreyTasksResources.PerFileScoringTask_LoadJoinOnlyCalibration___Failed_to_load_calibration_for__0____1_, fileName, ex.Message));
+                string message = string.Format(
+                    OspreyTasksResources.PerFileScoringTask_LoadCalibrationAndIsolation___Failed_to_load_calibration_for__0____1_,
+                    required ? calPath : fileName, ex.Message);
+                if (required)
+                    throw new InvalidDataException(message, ex);
+                ctx.LogWarning(TextUtil.GetIndentation(1) + message);
+                return;
             }
+
+            if (mp != null && (ctx.Diagnostics?.DumpCalibration ?? false) &&
+                ScoringTaskShared.StartsAfterPerFileScoring(ctx.Config))
+                ctx.Diagnostics.WriteStage6CalibrationDump(fileName, mp.LibraryRts, mp.FittedRts);
         }
 
         /// <summary>
@@ -1629,7 +1630,7 @@ namespace pwiz.Osprey.Tasks
         /// <summary>
         /// Phase B per-file resume: if every output this task writes for the file - the
         /// <c>.scores.parquet</c> and the <c>.calibration.json</c> - carries a current validity
-        /// stamp (<see cref="IsFileCurrent"/>), load the stubs + PIN features + best-effort
+        /// stamp (<see cref="IsFileCurrent"/>), load the stubs, PIN features and
         /// calibration from disk and skip <see cref="ProcessFile"/>. Otherwise run
         /// <see cref="ProcessFile"/>, whose writes embed this run's stamp. Nothing is cleared
         /// first: each output commits atomically with its own stamp, so a crash between the two
@@ -1655,9 +1656,10 @@ namespace pwiz.Osprey.Tasks
             string scoresPath = ParquetScoreCache.GetScoresPath(inputFile);
             if (IsFileCurrent(inputFile, validityKey, ctx) && StubServesThisRun(scoresPath, ctx))
             {
-                var loaded = TryLoadStubsAndCalibration(scoresPath, fileName, perFileCalibrations, perFileIsolationMz, ctx);
+                var loaded = TryLoadStubs(scoresPath, ctx);
                 if (loaded != null)
                 {
+                    LoadCalibrationAndIsolation(inputFile, fileName, perFileCalibrations, perFileIsolationMz, ctx);
                     ctx.LogInfo(string.Format(
                         OspreyTasksResources.PerFileScoringTask_ScoreOrLoadForFile_File__0___1____2__was_already_scored__keeping_it_,
                         fileIdx + 1, totalFiles, fileName));
@@ -1773,7 +1775,7 @@ namespace pwiz.Osprey.Tasks
             MultiProgressReporter.Current?.BeginSegment(SEGMENT_WRITE);
             WriteStubScores(entries, inputFile, fileName, parquetFooterMetadata, featureMask,
                 ProteinBestRunValues.FromRows(ids, runModel.ProteinBonusColumn, 0), ctx);
-            LoadCalibrationAndIsolation(scoresPath, fileName, perFileCalibrations, perFileIsolationMz, ctx);
+            LoadCalibrationAndIsolation(inputFile, fileName, perFileCalibrations, perFileIsolationMz, ctx);
             // The lean path keeps no rows; the caller needs only a scored file.
             return new List<FdrEntry>();
         }
@@ -1817,8 +1819,7 @@ namespace pwiz.Osprey.Tasks
             var proteinBest = TrainOwnModelFromEntries(entries, inputFile, fileName, featureMask, ctx);
             MultiProgressReporter.Current?.BeginSegment(SEGMENT_WRITE);
             WriteStubScores(entries, inputFile, fileName, parquetFooterMetadata, featureMask, proteinBest, ctx);
-            string scoresPath = ParquetScoreCache.GetScoresPath(inputFile);
-            LoadCalibrationAndIsolation(scoresPath, fileName, perFileCalibrations, perFileIsolationMz, ctx);
+            LoadCalibrationAndIsolation(inputFile, fileName, perFileCalibrations, perFileIsolationMz, ctx);
             // The lean path keeps no rows; the caller needs only a scored file.
             return new List<FdrEntry>();
         }
@@ -2117,84 +2118,24 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
-        /// Load a resumed file's RT calibration + gap-fill isolation m/z coverage from its
-        /// sibling <c>calibration.json</c> into the shared maps, so a cached-calibration
-        /// file gets the same filter input a fresh ProcessFile computes (mirrors Rust's
-        /// isolation_intervals_from_cal). Independent of the stub/projection load, so both
-        /// <see cref="TryLoadStubsAndCalibration"/> and the lean resume path reuse it.
-        /// A failure is logged and swallowed -- calibration is an enrichment, not a gate.
-        /// </summary>
-        private static void LoadCalibrationAndIsolation(
-            string scoresPath,
-            string fileName,
-            ConcurrentDictionary<string, RTCalibration> perFileCalibrations,
-            ConcurrentDictionary<string, IReadOnlyList<(double Lo, double Hi)>> perFileIsolationMz,
-            PipelineContext ctx)
-        {
-            try
-            {
-                string parquetDir = Path.GetDirectoryName(Path.GetFullPath(scoresPath));
-                if (parquetDir != null)
-                {
-                    string calStemPath = Path.Combine(parquetDir, fileName);
-                    string calPath = CalibrationIO.CalibrationPathForInput(calStemPath, parquetDir);
-                    if (File.Exists(calPath))
-                    {
-                        var calParams = CalibrationIO.LoadCalibration(calPath);
-                        if (calParams.RtCalibration != null && calParams.RtCalibration.ModelParams != null)
-                        {
-                            var mp = calParams.RtCalibration.ModelParams;
-                            var rtCal = RTCalibration.FromModelParams(
-                                mp.LibraryRts, mp.FittedRts, mp.AbsResiduals,
-                                calParams.RtCalibration.ResidualSD);
-                            perFileCalibrations[fileName] = rtCal;
-                        }
-
-                        // Rehydrate the gap-fill m/z coverage from the isolation_scheme
-                        // block too (independent of RT cal), so a resumed / cached-
-                        // calibration file gets the same filter input a fresh ProcessFile
-                        // computes. Mirrors Rust's isolation_intervals_from_cal (pipeline.rs).
-                        var isoIntervals = IsolationIntervalsFromWindows(
-                            calParams.Metadata?.IsolationScheme?.Windows);
-                        if (isoIntervals != null)
-                            perFileIsolationMz[fileName] = isoIntervals;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                ctx.LogWarning(TextUtil.GetIndentation(1) + string.Format(OspreyTasksResources.PerFileScoringTask_LoadCalibrationAndIsolation___Failed_to_load_calibration_for__0____1_, fileName, ex.Message));
-            }
-        }
-
-        /// <summary>
         /// Best-effort load of one file's stubs + PIN features from a
-        /// <c>.scores.parquet</c> plus the calibration sibling. Returns
+        /// <c>.scores.parquet</c>. Returns
         /// the stub list on success or <c>null</c> on a stub/feature read
         /// failure, which the caller (<see cref="ScoreOrLoadForFile"/>) answers by
         /// rescoring the file, so a failure logs a "will rescore" warning. No sequence
         /// pool: the result is one file's own scoring output on its way to that file's
         /// parquet, so pooling it would canonicalize strings nothing holds afterwards.
         /// </summary>
-        private static List<FdrEntry> TryLoadStubsAndCalibration(
-            string scoresPath,
-            string fileName,
-            ConcurrentDictionary<string, RTCalibration> perFileCalibrations,
-            ConcurrentDictionary<string, IReadOnlyList<(double Lo, double Hi)>> perFileIsolationMz,
-            PipelineContext ctx)
+        private static List<FdrEntry> TryLoadStubs(string scoresPath, PipelineContext ctx)
         {
-            List<FdrEntry> stubs;
             try
             {
                 // A stub carries no feature vectors to check, and the caller has already found it
                 // serves this run. Its rows are not loaded: the lean path keeps none of them, and a
                 // stub's peptides come only from the library.
                 if (ParquetScoreCache.IsStubScoresParquet(scoresPath))
-                {
-                    LoadCalibrationAndIsolation(scoresPath, fileName, perFileCalibrations, perFileIsolationMz, ctx);
                     return new List<FdrEntry>();
-                }
-                stubs = ParquetScoreCache.LoadFdrStubsFromParquet(scoresPath, null, null);
+                var stubs = ParquetScoreCache.LoadFdrStubsFromParquet(scoresPath, null, null);
                 var features = ParquetScoreCache.LoadPinFeaturesFromParquet(scoresPath, PinFeatureMask.For(ctx.Config));
                 if (features.Count != stubs.Count)
                 {
@@ -2205,6 +2146,7 @@ namespace pwiz.Osprey.Tasks
                 }
                 for (int j = 0; j < stubs.Count; j++)
                     stubs[j].Features = features[j];
+                return stubs;
             }
             catch (Exception ex)
             {
@@ -2213,9 +2155,6 @@ namespace pwiz.Osprey.Tasks
                     scoresPath, ex.Message));
                 return null;
             }
-
-            LoadCalibrationAndIsolation(scoresPath, fileName, perFileCalibrations, perFileIsolationMz, ctx);
-            return stubs;
         }
 
         /// <summary>
@@ -2379,16 +2318,7 @@ namespace pwiz.Osprey.Tasks
                 inputFile, ctx.RunPlan.ScoringFileParallelism > 1, out int unsortedCount, ctx);
             swParse.Stop();
 
-            long inputBytes = 0;
-            try
-            {
-                if (File.Exists(inputFile))
-                    inputBytes = new FileInfo(inputFile).Length;
-            }
-            catch
-            {
-                inputBytes = 0;
-            }
+            long inputBytes = PathEx.GetTargetFileLength(inputFile);
 
             double parseSeconds = swParse.Elapsed.TotalSeconds;
             if (inputBytes > 0 && parseSeconds > 0.001)
@@ -2690,9 +2620,8 @@ namespace pwiz.Osprey.Tasks
                             : 0,
                         NumSampledPrecursors = numSampledPrecursorsForMetadata,
                         Timestamp = DateTime.UtcNow.ToString(@"o"),
-                        // DIA isolation scheme (from the first MS2 cycle) so an HPC
-                        // SecondPassFDR node with no mzML can rehydrate the gap-fill m/z
-                        // filter's per-file coverage. Mirrors Rust's
+                        // PerFileRescoring uses the first MS2 cycle's isolation scheme
+                        // for the gap-fill m/z filter's per-file coverage. Mirrors Rust's
                         // CalibrationMetadata.isolation_scheme (pipeline.rs).
                         IsolationScheme = BuildIsolationScheme(isolationWindows)
                     },
@@ -2728,9 +2657,8 @@ namespace pwiz.Osprey.Tasks
 
         /// <summary>
         /// Build the DIA <see cref="IsolationSchemeJson"/> block persisted in
-        /// calibration.json from a file's isolation windows, so an HPC
-        /// SecondPassFDR node (which has no mzML) can rehydrate the gap-fill m/z filter's
-        /// coverage. Windows are stored as <c>[center, width]</c> pairs; the scalar
+        /// calibration.json from a file's isolation windows, so PerFileRescoring can
+        /// restore the gap-fill m/z filter's coverage. Windows are stored as <c>[center, width]</c> pairs; the scalar
         /// summary fields (num_windows / mz_min / mz_max / typical_width /
         /// uniform_width) mirror Rust's IsolationScheme (osprey/src/pipeline.rs
         /// extract_isolation_scheme). Returns <c>null</c> for an empty window list

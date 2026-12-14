@@ -27,6 +27,7 @@ using System.IO;
 using System.Linq;
 using pwiz.CarafeSharp.Contracts;
 using pwiz.CarafeSharp.Core;
+using pwiz.Common.SystemUtil;
 
 namespace pwiz.CarafeSharp.Proteome
 {
@@ -113,7 +114,7 @@ namespace pwiz.CarafeSharp.Proteome
         {
             var rows = new List<ManifestEntry>();
             // Carafe reads an empty file as a manifest with no rows; the shared reader refuses one.
-            if (new FileInfo(path).Length == 0)
+            if (PathEx.GetTargetFileInfo(path)?.Length == 0)
                 return rows;
             foreach (var row in PairingManifest.Read(path, true, out _))
                 rows.Add(new ManifestEntry(JavaText.Trim(row.Sequence), row.IsDecoy, JavaText.Trim(row.KindText), row.PairIndex, row.EntrapmentMethod));

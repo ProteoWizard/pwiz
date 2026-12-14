@@ -630,7 +630,8 @@ namespace pwiz.Osprey.IO
         /// because a zero size is the "no fingerprint" signal and would make a stale
         /// cache un-invalidatable forever. A source that simply is not present still
         /// returns true with (0, 0): there is nothing to compare, which is the
-        /// documented resume case.
+        /// documented resume case. A staged link whose target is gone or cannot be reached
+        /// counts as not present: there is no source to compare with or to parse again.
         /// </summary>
         private static bool TryComputeSourceFingerprint(string sourcePath, out long size, out long mtimeMs)
         {
@@ -640,8 +641,8 @@ namespace pwiz.Osprey.IO
                 return true;
             try
             {
-                var fi = SearchIdentity.TargetFileInfo(sourcePath);
-                if (fi.Exists)
+                var fi = PathEx.GetTargetFileInfo(sourcePath);
+                if (fi != null)
                 {
                     size = fi.Length;
                     mtimeMs = new DateTimeOffset(fi.LastWriteTimeUtc).ToUnixTimeMilliseconds();

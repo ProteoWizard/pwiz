@@ -32,6 +32,7 @@ using System.Security.Cryptography;
 using System.Text;
 using pwiz.BiblioSpec.IO;
 using pwiz.CarafeSharp.Contracts;
+using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Core;
 
 namespace pwiz.Osprey.IO
@@ -966,8 +967,8 @@ namespace pwiz.Osprey.IO
                 return;
             }
             sb.AppendFormat("{0}_name:{1}\n", label, Path.GetFileName(filePath));
-            var info = SearchIdentity.TargetFileInfo(filePath);
-            if (!info.Exists)
+            var info = PathEx.GetTargetFileInfo(filePath);
+            if (info == null)
                 return;
             sb.AppendFormat(CultureInfo.InvariantCulture, "{0}_size:{1}\n", label, info.Length);
             long mtimeSecs = (long)(info.LastWriteTimeUtc
