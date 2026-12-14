@@ -29,7 +29,6 @@ using pwiz.CommonMsData;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
-using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.Model.DdaSearch
 {

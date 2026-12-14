@@ -999,7 +999,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             foreach (var preset in savedDiannPresets)
             {
                 // A preset of another engine may have the same name
-                var name = Helpers.GetUniqueName(preset.Name, n => !presets.Any(p => p.Name == n));
+                var presetsSoFar = presets;
+                var name = Helpers.GetUniqueName(preset.Name, n => !presetsSoFar.Any(p => p.Name == n));
                 presets = presets.ChangeAdd(name == preset.Name ? preset : (SearchSettingsPreset) preset.ChangeName(name));
                 diannPresets = diannPresets.ChangeRemove(preset);
             }
