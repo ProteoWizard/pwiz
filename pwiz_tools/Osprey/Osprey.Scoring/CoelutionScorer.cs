@@ -296,6 +296,8 @@ namespace pwiz.Osprey.Scoring
 
                         if (fdrEntry != null)
                             entries.Add(fdrEntry);
+                        ReleaseXics(precomputedXics);
+                        ReleaseXics(precomputedCorrXics);
                     }
                 }
 
@@ -304,7 +306,22 @@ namespace pwiz.Osprey.Scoring
             finally
             {
                 context.Resolution.ReleaseWindowCache(preprocessedXcorr, context.XcorrScratchPool);
+                XicArrayPool.Clear();
             }
+        }
+
+        /// <summary>
+        /// Gives a scored candidate's XIC arrays back for the window's next candidates
+        /// (<see cref="XicArrayPool"/>). The row scored from them holds copies of what it keeps.
+        /// Not with a diagnostics sink, which may keep what it was shown.
+        /// </summary>
+        private void ReleaseXics(List<XicData> xics)
+        {
+            if (xics == null || xics.Count == 0 || _diagnostics != null)
+                return;
+            XicArrayPool.Return(xics[0].RetentionTimes);
+            foreach (var xic in xics)
+                XicArrayPool.Return(xic.Intensities);
         }
 
         /// <summary>
