@@ -709,6 +709,34 @@ namespace pwiz.Skyline.Model
             return settings;
         }
 
+        /// <summary>
+        /// The transition filter a search imports with: transitions always picked automatically, and for DDA the
+        /// precursor ions too, or only they when there is no MS/MS filtering, with <paramref name="libraries"/> then
+        /// asking for no minimum count of product ions.
+        /// </summary>
+        public static TransitionFilter GetSearchFilter(TransitionFilter filter, bool isDda,
+            FullScanAcquisitionMethod acquisitionMethod, ref TransitionLibraries libraries)
+        {
+            if (isDda)
+            {
+                if (acquisitionMethod == FullScanAcquisitionMethod.None)
+                {
+                    filter = filter.ChangePeptideIonTypes(new[] { IonType.precursor });
+                    if (libraries.MinIonCount > 0)
+                        libraries = libraries.ChangeMinIonCount(0); // Avoid filtering due to lack of product ions
+                }
+                else if (!filter.PeptideIonTypes.Contains(IonType.precursor))
+                {
+                    var listIonTypes = filter.PeptideIonTypes.ToList();
+                    listIonTypes.Add(IonType.precursor);
+                    filter = filter.ChangePeptideIonTypes(listIonTypes);
+                }
+            }
+            if (!filter.AutoSelect)
+                filter = filter.ChangeAutoSelect(true);
+            return filter;
+        }
+
         public static SrmDocument PrepareImportFasta(SrmDocument document)
         {
             // First preserve the state of existing document nodes in the tree

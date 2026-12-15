@@ -1211,23 +1211,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
 
             TransitionLibraries libraries = TransitionSettings.Libraries;
-            if (IsDdaWorkflow)
-            {
-                if (FullScanSettingsControl.AcquisitionMethod == FullScanAcquisitionMethod.None)
-                {
-                    filter = filter.ChangePeptideIonTypes(new[] { IonType.precursor });
-                    if (libraries.MinIonCount > 0)
-                        libraries = libraries.ChangeMinIonCount(0); // Avoid filtering due to lack of product ions
-                }
-                else if (!filter.PeptideIonTypes.Contains(IonType.precursor))
-                {
-                    var listIonTypes = filter.PeptideIonTypes.ToList();
-                    listIonTypes.Add(IonType.precursor);
-                    filter = filter.ChangePeptideIonTypes(listIonTypes);
-                }
-            }
-            if (!filter.AutoSelect)
-                filter = filter.ChangeAutoSelect(true);
+            filter = ImportPeptideSearch.GetSearchFilter(filter, IsDdaWorkflow, FullScanSettingsControl.AcquisitionMethod,
+                ref libraries);
             Helpers.AssignIfEquals(ref filter, TransitionSettings.Filter);
 
             if (FullScanSettingsControl.IsDIA() && filter.ExclusionUseDIAWindow && FullScanSettingsControl.IsolationScheme != null)
