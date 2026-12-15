@@ -259,6 +259,31 @@ namespace pwiz.Skyline.Model
         }
 
         /// <summary>
+        /// The lines of a peptide list to import: its header, its other "&gt;&gt;" lines, and each peptide with its
+        /// N-terminal modification normalized.
+        /// <paramref name="sequences"/> are the peptides without charge indicators, for matching their modifications.
+        /// </summary>
+        public static List<string> ReadPeptideList(TextReader reader, out List<string> sequences)
+        {
+            sequences = new List<string>();
+            var lines = new List<string> { reader.ReadLine() }; // The header
+            string line;
+            while ((line = reader.ReadLine()) != null)
+            {
+                if (line.StartsWith(PeptideGroupBuilder.PEPTIDE_LIST_PREFIX))
+                {
+                    lines.Add(line);
+                    continue;
+                }
+                string sequence = FastaSequence.NormalizeNTerminalMod(line.Trim());
+                lines.Add(sequence);
+                sequences.Add(Transition.StripChargeIndicators(sequence, TransitionGroup.MIN_PRECURSOR_CHARGE,
+                    TransitionGroup.MAX_PRECURSOR_CHARGE, true));
+            }
+            return lines;
+        }
+
+        /// <summary>
         /// The sequence without white space outside modification brackets, and without the flanking residues of the
         /// form K.PEPTIDER.C.
         /// </summary>
