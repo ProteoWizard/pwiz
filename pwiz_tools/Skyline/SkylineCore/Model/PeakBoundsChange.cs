@@ -120,6 +120,62 @@ namespace pwiz.Skyline.Model
         }
 
         /// <summary>
+        /// The document with the peak of a precursor, or of one of its transitions when <paramref name="nodeTran"/> is
+        /// given, removed in a file of a replicate, and in every other file of the replicates whose integration is
+        /// synchronized with it, when it is.
+        /// </summary>
+        public static SrmDocument RemovePeak(SrmDocument document, int resultsIndex, ChromFileInfoId chromFileInfoId,
+            IdentityPath groupPath, TransitionGroupDocNode nodeGroup, TransitionDocNode nodeTran)
+        {
+            return RemovePeak(document, resultsIndex, chromFileInfoId, groupPath, nodeGroup, nodeTran, true);
+        }
+
+        private static SrmDocument RemovePeak(SrmDocument document, int resultsIndex, ChromFileInfoId chromFileInfoId,
+            IdentityPath groupPath, TransitionGroupDocNode nodeGroup, TransitionDocNode nodeTran, bool syncRecurse)
+        {
+            ChromInfo chromInfo;
+            Transition transition;
+
+            if (nodeTran == null)
+            {
+                chromInfo = nodeGroup.GetChromInfo(resultsIndex, chromFileInfoId);
+                transition = null;
+            }
+            else
+            {
+                chromInfo = nodeTran.GetChromInfo(resultsIndex, chromFileInfoId);
+                transition = nodeTran.Transition;
+            }
+            if (chromInfo == null)
+                return document;
+
+            var chromatograms = document.Settings.MeasuredResults?.Chromatograms;
+            if (chromatograms != null && resultsIndex >= 0 && resultsIndex < chromatograms.Count)
+            {
+                var chromatogramSet = chromatograms[resultsIndex];
+                var filePath = chromatogramSet.GetFileInfo(chromInfo.FileId)?.FilePath;
+                document = document.ChangePeak(groupPath, chromatogramSet.Name, filePath, transition, 0, 0, UserSet.TRUE,
+                    PeakIdentification.FALSE, false);
+            }
+
+            if (syncRecurse)
+            {
+                var syncTargets = document.GetSynchronizeIntegrationChromatogramSets().ToHashSet();
+                for (var i = 0; i < document.MeasuredResults.Chromatograms.Count; i++)
+                {
+                    var chromSet = document.MeasuredResults.Chromatograms[i];
+                    if (syncTargets.Contains(chromSet))
+                    {
+                        foreach (var info in chromSet.MSDataFileInfos.Where(info => !(resultsIndex == i && Equals(chromInfo.FileId, info.FileId))))
+                            document = RemovePeak(document, i, info.FileId, groupPath, nodeGroup, nodeTran, false);
+                    }
+                }
+            }
+
+            return document;
+        }
+
+        /// <summary>
         /// The same change in every other file of the replicates whose integration is synchronized with the
         /// replicate of <paramref name="change"/>, for the files with chromatograms of its precursor; none when that
         /// replicate is not synchronized. <paramref name="getAlignment"/>, when given, maps each file's times to
