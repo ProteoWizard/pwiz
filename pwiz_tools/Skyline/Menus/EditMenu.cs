@@ -353,188 +353,53 @@ namespace pwiz.Skyline.Menus
         }
         public void Paste(string text)
         {
-            bool peptideList = false;
-            Type[] columnTypes;
-            IFormatProvider formatProvider;
-            char separator;
-
-            // Check for a FASTA header
-            if (text.StartsWith(PeptideGroupBuilder.PEPTIDE_LIST_PREFIX))
+            var pasted = PastedText.Read(text, Document.Settings, ProgramContext.ModeUI);
+            switch (pasted.Type)
             {
-                // This is multi-peptide-list text. Let the text be what it is and
-                // let the importer try to import it.
-                peptideList = true;
+                case PastedTextType.transition_list:
+                    SkylineWindow.ImportMassList(pasted.MassListInputs,
+                        MenusResources.SkylineWindow_Paste_Paste_transition_list, false, pasted.InputType);
+                    return;
+                case PastedTextType.protein_columns:
+                    SkylineWindow.ImportFasta(new StringReader(pasted.Text), Helpers.CountLinesInString(pasted.Text),
+                        false, MenusResources.SkylineWindow_Paste_Paste_proteins,
+                        new SkylineWindow.ImportFastaInfo(false, pasted.Text));
+                    return;
             }
-            else if (text.StartsWith(PeptideGroupBuilder.PROTEIN_SPEC_PREFIX))
+
+            bool peptideList = pasted.Type == PastedTextType.peptide_list_fasta;
+            if (pasted.Type == PastedTextType.sequences)
             {
-                // Make sure there is sequence information
-                string[] lines = text.Split('\n');
-                int aa = 0;
-                for (int i = 0; i < lines.Length; i++)
+                if (pasted.ErrorMessage != null)
                 {
-                    string line = lines[i];
-                    if (line.StartsWith(PeptideGroupBuilder.PROTEIN_SPEC_PREFIX))
-                    {
-                        if (i > 0 && aa == 0)
-                        {
-                            throw new InvalidDataException(
-                                string.Format(MenusResources.SkylineWindow_Paste_Empty_sequence_found_at_line__0__, i + 1));
-                        }
-                        aa = 0;
-                        continue;
-                    }
-
-                    foreach (char c in line)
-                    {
-                        if (AminoAcid.IsExAA(c))
-                            aa++;
-                        else if (!char.IsWhiteSpace(c) && c != '*')
-                        {
-                            throw new InvalidDataException(
-                                string.Format(MenusResources.SkylineWindow_Unexpected_character__0__found_on_line__1__, c,
-                                    i + 1));
-                        }
-                    }
-                }
-            }
-            else
-            {
-                var inputType =
-                    SmallMoleculeTransitionListCSVReader.IsPlausibleSmallMoleculeTransitionList(text, Document.Settings, ProgramContext.ModeUI )
-                        ? SrmDocument.DOCUMENT_TYPE.small_molecules : SrmDocument.DOCUMENT_TYPE.proteomic;
-                
-                // Perhaps it's a small molecule list with headers
-                if (inputType == SrmDocument.DOCUMENT_TYPE.small_molecules && 
-                    MassListImporter.IsColumnar(text, out formatProvider, out separator, out columnTypes))
-                {
-                    SkylineWindow.ImportMassList(new MassListInputs(text, formatProvider, separator),
-                        MenusResources.SkylineWindow_Paste_Paste_transition_list, false, inputType);
-                }
-                // If the text contains numbers, see if it can be imported as a mass list.
-                // It is definitely not a sequence, if it has numbers.  Whereas, sequences do
-                // allow internal white space including tabs.
-                else if (MassListImporter.IsColumnar(
-                    Transition.StripChargeIndicators(text, TransitionGroup.MIN_PRECURSOR_CHARGE,
-                        TransitionGroup.MAX_PRECURSOR_CHARGE),
-                    out formatProvider, out separator, out columnTypes))
-                {
-                    // If no numeric type is found, try the second line.  The first may be
-                    // a header row.
-                    if (!MassListImporter.HasNumericColumn(columnTypes))
-                    {
-                        int endLine = text.IndexOf('\n');
-                        if (endLine != -1)
-                        {
-                            MassListImporter.IsColumnar(text.Substring(endLine + 1),
-                                out formatProvider, out separator, out columnTypes);
-                        }
-                    }
-
-                    if (MassListImporter.HasNumericColumn(columnTypes))
-                    {
-                        SkylineWindow.ImportMassList(new MassListInputs(text, formatProvider, separator),
-                            MenusResources.SkylineWindow_Paste_Paste_transition_list, false, inputType);
-                    }
-                    // Handle unusual corner case where data is found to be columnar and contains numbers, 
-                    // but first line is missing
-                    else if (columnTypes.Length == 0)
-                    {
-                        throw new InvalidDataException(Resources
-                            .CopyPasteTest_DoTest_Could_not_read_the_pasted_transition_list___Transition_list_must_be_in_separated_columns_and_cannot_contain_blank_lines_);
-                    }
-                    else if (columnTypes.Length <= 3 && columnTypes[columnTypes.Length - 1] != typeof(FastaSequence)
-                    ) // Name, Description, Sequence
-                    {
-                        var message = TextUtil.LineSeparate(MenusResources.SkylineWindow_Paste_Protein_sequence_not_found,
-                            MenusResources.SkylineWindow_Paste_The_protein_sequence_must_be_the_last_value_in_each_line);
-                        throw new InvalidDataException(message);
-                    }
-                    else
-                    {
-                        string textFasta;
-                        try
-                        {
-                            textFasta = FastaImporter.ToFasta(text, separator);
-                        }
-                        catch (LineColNumberedIoException x)
-                        {
-                            throw new InvalidDataException(x.Message, x);
-                        }
-
-                        SkylineWindow.ImportFasta(new StringReader(textFasta), Helpers.CountLinesInString(textFasta),
-                            false, MenusResources.SkylineWindow_Paste_Paste_proteins,
-                            new SkylineWindow.ImportFastaInfo(false, textFasta));
-                    }
-
+                    MessageDlg.Show(SkylineWindow, pasted.ErrorMessage);
                     return;
                 }
-                // Otherwise, look for a list of peptides, or a bare sequence
+                if (pasted.IsPeptideList.HasValue)
+                {
+                    peptideList = pasted.IsPeptideList.Value;
+                }
                 else
                 {
-                    // First make sure it looks like a sequence.
-                    List<double> lineLengths = new List<double>();
-                    int lineLen = 0;
-                    var textNoMods = FastaSequence.StripModifications(Transition.StripChargeIndicators(text, TransitionGroup.MIN_PRECURSOR_CHARGE, TransitionGroup.MAX_PRECURSOR_CHARGE, true));
-                    foreach (char c in textNoMods)
+                    using (PasteTypeDlg dlg = new PasteTypeDlg())
                     {
-                        if (!AminoAcid.IsExAA(c) && !char.IsWhiteSpace(c) && c != '*' && c != '.')
-                        {
-                            MessageDlg.Show(SkylineWindow, string.Format(MenusResources.SkylineWindow_Unexpected_character__0__found_on_line__1__, c, lineLengths.Count + 1));
+                        if (dlg.ShowDialog(SkylineWindow) == DialogResult.Cancel)
                             return;
-                        }
-                        if (c == '\n')
-                        {
-                            lineLengths.Add(lineLen);
-                            lineLen = 0;
-                        }
-                        else if (!char.IsWhiteSpace(c))
-                        {
-                            lineLen++;
-                        }
+                        peptideList = dlg.PeptideList;
                     }
-                    lineLengths.Add(lineLen);
+                }
 
-                    // Check to see if the pasted text looks like a peptide list.
-                    PeptideFilter filter = DocumentUI.Settings.PeptideSettings.Filter;
-                    if (lineLengths.Count == 1 && lineLen < filter.MaxPeptideLength)
-                        peptideList = true;
-                    else
-                    {
-                        Statistics stats = new Statistics(lineLengths);
-                        // All lines smaller than the peptide filter
-                        if (stats.Max() <= filter.MaxPeptideLength ||
-                            // 3 out of 4 are peptide length
-                            (lineLengths.Count > 3 && stats.Percentile(0.75) <= filter.MaxPeptideLength))
-                            peptideList = true;
-                        // Probably a FASTA sequence, but ask if average line length is less than 40
-                        else if (stats.Mean() < 40)
-                        {
-                            using (PasteTypeDlg dlg = new PasteTypeDlg())
-                            {
-                                if (dlg.ShowDialog(SkylineWindow) == DialogResult.Cancel)
-                                    return;
-                                peptideList = dlg.PeptideList;
-                            }
-                        }
-                    }
-
-                    if (peptideList)
-                    {
-                        text = FilterPeptideList(text);
-                        if (text == null)
-                            return; // Canceled
-                    }
-                    else if (text.Contains(@"."))
-                    {
-                        MessageDlg.Show(SkylineWindow, MenusResources.SkylineWindow_Paste_Unexpected_character_period_found);
-                        return;
-                    }
-
-                    // Choose an unused ID
-                    string seqId = Document.GetPeptideGroupId(peptideList);
-
-                    // Construct valid FASTA format (with >> to indicate custom name)
-                    text = PeptideGroupBuilder.PEPTIDE_LIST_PREFIX + TextUtil.LineSeparate(seqId, text);
+                if (peptideList)
+                {
+                    text = FilterPeptideList(text);
+                    if (text == null)
+                        return; // Canceled
+                }
+                text = PastedText.SequencesToFasta(Document, text, peptideList, out var errorMessage);
+                if (text == null)
+                {
+                    MessageDlg.Show(SkylineWindow, errorMessage);
+                    return;
                 }
             }
 
@@ -542,96 +407,36 @@ namespace pwiz.Skyline.Menus
             SkylineWindow.ImportFasta(new StringReader(text), Helpers.CountLinesInString(text),
                 peptideList, description, new SkylineWindow.ImportFastaInfo(false, text));
         }
+
         private string FilterPeptideList(string text)
         {
-            SrmSettings settings = DocumentUI.Settings;
-            //            Enzyme enzyme = settings.PeptideSettings.Enzyme;
-
-            // Check to see if any of the peptides would be filtered
-            // by the current settings.
-            string[] pepSequences = text.Split('\n');
-            // ReSharper disable once CollectionNeverQueried.Local
-            var setAdded = new HashSet<string>();
-            var listAllPeptides = new List<string>();
-            var listAcceptPeptides = new List<string>();
-            var listFilterPeptides = new List<string>();
-            for (int i = 0; i < pepSequences.Length; i++)
+            var peptides = PastedText.FilterPeptideList(text, DocumentUI.Settings, out var errorMessage);
+            if (peptides == null)
             {
-                var charge = Transition.GetChargeFromIndicator(pepSequences[i].Trim(), TransitionGroup.MIN_PRECURSOR_CHARGE, TransitionGroup.MAX_PRECURSOR_CHARGE);
-                string pepSeqMod = CleanPeptideSequence(Transition.StripChargeIndicators(pepSequences[i], TransitionGroup.MIN_PRECURSOR_CHARGE, TransitionGroup.MAX_PRECURSOR_CHARGE, true));
-                string pepSeqClean = FastaSequence.StripModifications(pepSeqMod);
-                if (!charge.IsEmpty)
-                    pepSeqMod += Transition.GetChargeIndicator(charge);
-                if (string.IsNullOrEmpty(pepSeqMod))
-                    continue;
-                if (pepSeqClean.Contains(@"."))
-                {
-                    MessageDlg.Show(SkylineWindow, string.Format(MenusResources.SkylineWindow_Unexpected_character__0__found_on_line__1__, @".", i + 1));
-                    return null;
-                }
-
-                // Make sure no duplicates are added during a paste
-                // With explicit modifications, there is now reason to add duplicates,
-                // when multiple modified forms are desired.
-                // if (setAdded.Contains(pepSeqClean))
-                //    continue;
-                setAdded.Add(pepSeqMod);
-                listAllPeptides.Add(pepSeqMod);
-
-                if (settings.Accept(pepSeqClean))
-                    listAcceptPeptides.Add(pepSeqMod);
-                else
-                    listFilterPeptides.Add(pepSeqMod);
+                MessageDlg.Show(SkylineWindow, errorMessage);
+                return null;
             }
 
             // If filtered peptides, ask the user whether to filter or keep.
-            if (listFilterPeptides.Count > 0)
+            if (peptides.Filtered.Count > 0)
             {
                 using (var dlg = new PasteFilteredPeptidesDlg())
                 {
-                    dlg.Peptides = listFilterPeptides;
+                    dlg.Peptides = peptides.Filtered;
                     switch (dlg.ShowDialog(SkylineWindow))
                     {
                         case DialogResult.Cancel:
                             return null;
                         case DialogResult.Yes:
-                            if (listAcceptPeptides.Count == 0)
+                            if (peptides.Accepted.Count == 0)
                                 return null;
-                            return TextUtil.LineSeparate(listAcceptPeptides);
+                            return TextUtil.LineSeparate(peptides.Accepted);
                     }
                 }
             }
-            return TextUtil.LineSeparate(listAllPeptides);
+            return TextUtil.LineSeparate(peptides.All);
         }
 
-        // CONSIDER: Probably should go someplace else
-        private static string CleanPeptideSequence(string s)
-        {
-            s = s.Trim();
-            if (s.IndexOfAny(new[] { '\n', '\r', '\t', ' ', '.' }) == -1)
-                return s;
-            // Internal whitespace
-            var sb = new StringBuilder();
-            bool inParen = false;
-            foreach (char c in s)
-            {
-                if (c == '[' || c == '{')
-                    inParen = true;
-                if (c == ']' || c == '}')
-                    inParen = false;
-                // Preserve spaces inside brackets - modification names can have spaces.
-                if (inParen || !char.IsWhiteSpace(c))
-                    sb.Append(c);
-            }
-            // If the peptide is in the format K.PEPTIDER.C, then remove the periods
-            // and the preceding and trailing amino acids.
-            if (sb.Length > 4 && sb[1] == '.' && sb[sb.Length - 2] == '.')
-            {
-                sb.Remove(0, 2);
-                sb.Remove(sb.Length - 2, 2);
-            }
-            return sb.ToString();
-        }
         private void selectAllMenuItem_Click(object sender, EventArgs e) { SelectAll(); }
         public void SelectAll()
         {
@@ -1074,45 +879,11 @@ namespace pwiz.Skyline.Menus
         }
 
         private SrmDocument RemovePeakInternal(SrmDocument document, int resultsIndex, ChromFileInfoId chromFileInfoId, IdentityPath groupPath,
-            TransitionGroupDocNode nodeGroup, TransitionDocNode nodeTran, bool syncRecurse = true)
+            TransitionGroupDocNode nodeGroup, TransitionDocNode nodeTran)
         {
-            ChromInfo chromInfo;
-            Transition transition;
-
-            if (nodeTran == null)
-            {
-                chromInfo = nodeGroup.GetChromInfo(resultsIndex, chromFileInfoId);
-                transition = null;
-            }
-            else
-            {
-                chromInfo = nodeTran.GetChromInfo(resultsIndex, chromFileInfoId);
-                transition = nodeTran.Transition;
-            }
-            if (chromInfo == null)
-                return document;
-
-            string name = SkylineWindow.GetGraphChromStrings(resultsIndex, chromInfo.FileId, out var filePath);
-            document = name == null
-                ? document
-                : document.ChangePeak(groupPath, name, filePath, transition, 0, 0, UserSet.TRUE, PeakIdentification.FALSE, false);
-
-            if (syncRecurse)
-            {
-                var syncTargets = document.GetSynchronizeIntegrationChromatogramSets().ToHashSet();
-                for (var i = 0; i < document.MeasuredResults.Chromatograms.Count; i++)
-                {
-                    var chromSet = document.MeasuredResults.Chromatograms[i];
-                    if (syncTargets.Contains(chromSet))
-                    {
-                        foreach (var info in chromSet.MSDataFileInfos.Where(info => !(resultsIndex == i && Equals(chromInfo.FileId, info.FileId))))
-                            document = RemovePeakInternal(document, i, info.FileId, groupPath, nodeGroup, nodeTran, false);
-                    }
-                }
-            }
-
-            return document;
+            return PeakBoundsChange.RemovePeak(document, resultsIndex, chromFileInfoId, groupPath, nodeGroup, nodeTran);
         }
+
         public void CanApplyOrRemovePeak(ToolStripItemCollection removePeakItems, IsotopeLabelType labelType, out bool canApply, out bool canRemove)
         {
             canApply = canRemove = false;

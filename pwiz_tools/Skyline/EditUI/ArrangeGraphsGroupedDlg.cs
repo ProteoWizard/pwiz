@@ -128,11 +128,7 @@ namespace pwiz.Skyline.EditUI
         }
     }
 
-    public enum GroupGraphsType { separated, distributed }
-    public enum DisplayGraphsType { Tiled, Row, Column}
     // ReSharper disable InconsistentNaming
-    public enum GroupGraphsOrder { Position, Document, Acquired_Time }
-
     public static class GroupGraphsOrderExtension
     {
         private static string[] LOCALIZED_VALUES

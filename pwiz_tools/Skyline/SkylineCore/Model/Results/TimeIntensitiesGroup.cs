@@ -336,8 +336,8 @@ namespace pwiz.Skyline.Model.Results
         {
             // Chromatograms that share a time list or scan id list share one array; wrap each array once,
             // because TimeIntensities copies an array it is given
-            var sharedTimes = new Dictionary<float[], ArrayImmutableList<float>>();
-            var sharedScanIds = new Dictionary<int[], ImmutableList<int>>();
+            var sharedTimes = new Dictionary<float[], ArrayImmutableList<float>>(ReferenceEqualityComparer.Instance);
+            var sharedScanIds = new Dictionary<int[], ImmutableList<int>>(ReferenceEqualityComparer.Instance);
             var timeIntensitiesList = new List<TimeIntensities>();
             foreach (var chromatogram in chromatograms.Chromatograms)
             {
