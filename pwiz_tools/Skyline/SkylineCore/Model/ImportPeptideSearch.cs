@@ -22,6 +22,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using pwiz.BiblioSpec;
+using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
@@ -650,6 +651,62 @@ namespace pwiz.Skyline.Model
             // Enforce uniqueness in names (might be constructed from list of files a.raw, a.mzML)
             return Helpers.EnsureUniqueNames(files.Select(f => f.Name).ToList()).Zip(files.Select(f => f.Path),
                 (name, path) => new FoundResultsFile(name, path));
+        }
+
+        /// <summary>
+        /// The transition settings a PRM or DIA search starts with: settings left at the defaults replaced by ones
+        /// that suit those workflows, and library ions always filtered. The same object when nothing changes.
+        /// </summary>
+        public static TransitionSettings GetWorkflowTransitionSettings(TransitionSettings settingsCurrent, bool isDia)
+        {
+            var settings = settingsCurrent;
+            var defSettings = SrmSettingsList.GetDefault().TransitionSettings;
+            var defFilter = defSettings.Filter;
+            if (Equals(settings.Filter, defFilter) ||
+                // The wizard itself can add precursor ions, so avoid detecting that as an important difference
+                Equals(settings.Filter, defFilter
+                    .ChangePeptideIonTypes(defFilter.PeptideIonTypes.Union(new [] { IonType.precursor}).ToArray())
+                    .ChangeSmallMoleculeIonTypes(defFilter.SmallMoleculeIonTypes.Union(new [] { IonType.precursor}).ToArray())
+                    .ChangeExclusionUseDIAWindow(defFilter.ExclusionUseDIAWindow || isDia)))
+            {
+                settings = settings.ChangeFilter(settings.Filter
+                    .ChangePeptidePrecursorCharges(new[] { Adduct.DOUBLY_PROTONATED, Adduct.TRIPLY_PROTONATED })
+                    .ChangePeptideProductCharges(new[] { Adduct.SINGLY_PROTONATED, Adduct.DOUBLY_PROTONATED })
+                    .ChangePeptideIonTypes(new[] { IonType.y, IonType.b, IonType.precursor })
+                    .ChangeFragmentRangeFirstName(TransitionFilter.StartFragmentFinder.ION_3.GetKey())
+                    .ChangeFragmentRangeLastName(TransitionFilter.EndFragmentFinder.LAST_ION.GetKey())
+                    .ChangeMeasuredIons(Array.Empty<MeasuredIon>()));
+            }
+            else if (settings.Libraries.Pick == TransitionLibraryPick.all)
+            {
+                // Adjust filters to match "all" picking, since they are ignored in the current settings
+                settings = settings.ChangeFilter(settings.Filter
+                    .ChangeFragmentRangeFirstName(TransitionFilter.StartFragmentFinder.ION_1.GetKey())
+                    .ChangeFragmentRangeLastName(TransitionFilter.EndFragmentFinder.LAST_ION.GetKey())
+                    .ChangeMeasuredIons(Array.Empty<MeasuredIon>())
+                    .ChangeExclusionUseDIAWindow(false));
+            }
+
+            var libraries = settings.Libraries.ChangePick(TransitionLibraryPick.filter);    // Always apply the filter for a search
+            var defLibraries = defSettings.Libraries;
+            if (Equals(libraries.IonMatchMzTolerance, defLibraries.IonMatchMzTolerance))
+                libraries = libraries.ChangeIonMatchMzTolerance(new MzTolerance(0.05));
+            if (libraries.IonCount == defLibraries.IonCount)
+                libraries = libraries.ChangeIonCount(6);
+            if (libraries.MinIonCount == defLibraries.MinIonCount)
+                libraries = libraries.ChangeMinIonCount(Math.Min(6, libraries.IonCount));
+            if (!Equals(libraries, settings.Libraries))
+                settings = settings.ChangeLibraries(libraries);
+
+            var instrument = settings.Instrument;
+            var defInstrument = defSettings.Instrument;
+            if (instrument.MinMz == defInstrument.MinMz)
+                instrument = instrument.ChangeMinMz(50);
+            if (instrument.MaxMz == defInstrument.MaxMz)
+                instrument = instrument.ChangeMaxMz(2000);
+            if (!Equals(instrument, settings.Instrument))
+                settings = settings.ChangeInstrument(instrument);
+            return settings;
         }
 
         public static SrmDocument PrepareImportFasta(SrmDocument document)
