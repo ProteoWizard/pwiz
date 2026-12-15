@@ -1,7 +1,6 @@
 /*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
- * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2026 University of Washington - Seattle, WA
  *
@@ -17,16 +16,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+// ReSharper disable CheckNamespace
 #if !NET5_0_OR_GREATER
 namespace System.Runtime.Versioning
 {
     /// <summary>
-    /// .NET Framework (the AI Connector's build of SkylineTool) and .NET Standard 2.0 (the
-    /// ProteoWizard.Skyline.JsonToolClient package) have no SupportedOSPlatformAttribute. The .NET
-    /// build marks the named pipe classes Windows-only with it, and these builds compile the same
-    /// sources, so they get this stand-in that nothing reads.
+    /// .NET Framework (the AI Connector's build of this assembly) and .NET Standard 2.0 (the
+    /// ProteoWizard.Skyline.JsonToolClient package) have no SupportedOSPlatformAttribute; this
+    /// stands in so the Windows-only classes keep marking themselves for the .NET build, where
+    /// the platform analyzer reads it.
     /// </summary>
-    [AttributeUsage(AttributeTargets.All, AllowMultiple = true, Inherited = false)]
+    [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Constructor |
+                    AttributeTargets.Enum | AttributeTargets.Event | AttributeTargets.Field |
+                    AttributeTargets.Interface | AttributeTargets.Method | AttributeTargets.Module |
+                    AttributeTargets.Property | AttributeTargets.Struct,
+        AllowMultiple = true, Inherited = false)]
     internal sealed class SupportedOSPlatformAttribute : Attribute
     {
         public SupportedOSPlatformAttribute(string platformName)

@@ -35,9 +35,9 @@
   <ItemGroup>
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
-    <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
 
+  <!-- Also brings in System.Text.Json, whose version is pinned once, in SkylineTool.csproj. -->
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\SkylineTool\SkylineTool.csproj" />
   </ItemGroup>
@@ -107,7 +107,7 @@
 
     <!-- The .NET Framework connector (exe + all dependencies) at the root, where
          SkylineAiConnector.properties points. *.config is the exe's binding redirects for the
-         System.Text.Json package's dependencies. -->
+         dependencies of System.Text.Json (from SkylineTool). -->
     <ItemGroup>
       <NetFrameworkConnectorFiles Include="$(_NetFrameworkBinDir)*.exe;$(_NetFrameworkBinDir)*.dll;$(_NetFrameworkBinDir)*.config" />
     </ItemGroup>

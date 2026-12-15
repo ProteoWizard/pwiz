@@ -28,8 +28,8 @@ using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.Startup;
 using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Menus;
-using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.FileUI;
 using pwiz.Skyline.FileUI.PeptideSearch;
 using pwiz.Skyline.Properties;
@@ -130,7 +130,7 @@ namespace TestPerf
 
         /// <summary>The wizard's Next button caption, localized and normalized so it matches in any language
         /// (on the last page the wizard relabels this same button to "Finish" -- see <see cref="WizardFinishButton"/>).</summary>
-        private string WizardNextButton => GetLocalizedText<ImportPeptideSearchDlg>("btnNext");
+        private string WizardNextButton => GetLocalizedText<PeptideSearchWizardDlg>("btnNext");
 
         /// <summary>The caption the wizard puts on its Next button on the last (Import FASTA) page. It is set in
         /// code from a resource string (not the designer), so it is read from that string and normalized the
@@ -189,7 +189,7 @@ namespace TestPerf
             AssertComplete(McpConnector.SetFormValue(wizard, GetLocalizedText<BuildPeptideSearchLibraryControl>("lblLibraryPath"),
                 GetTestPath("CSF_GPFLib_QRcombined.elib")));
             PauseForMcpScreenShot(wizard, "Build Spectral Library -- use existing library"); // s-02
-            AssertComplete(McpConnector.ClickFormButton(wizard, GetLocalizedText<ImportPeptideSearchDlg>("btnNext")));
+            AssertComplete(McpConnector.ClickFormButton(wizard, GetLocalizedText<PeptideSearchWizardDlg>("btnNext")));
 
             // Extract Chromatograms page: nothing to add here (results are imported later), so just capture it.
             PauseForMcpScreenShot(wizard, "Extract Chromatograms"); // s-03
@@ -269,35 +269,20 @@ namespace TestPerf
             // Finish the wizard. Building peptides from the FASTA brings up the Associate Proteins dialog.
             McpConnector.ClickFormButton(wizard, WizardFinishButton);
 
-            // 1.7 Associate Proteins: create protein groups first (which relabels the shared-peptides options to
-            // their grouped form), then drop shared (non-unique) peptides. The combo item text comes straight
-            // from the localized EnumNames resource, so it matches exactly in any language. Min peptides per
-            // protein stays at its default of 1 (the connector does not yet address the NumericUpDown holding it).
+            // 1.7 Associate Proteins: create protein groups, then drop shared (non-unique) peptides. Min peptides
+            // per protein stays at its default of 1.
             // Gap: clicking Finish completes the gesture, but the FASTA digestion that raises Associate Proteins
             // runs asynchronously afterward, so the dialog is not open on return -- wait for it (not GetOpenFormId).
             var associate = WaitForMcpConnectorForm<AssociateProteinsDlg>();
-            // The checkbox and the shared-peptides combo have no caption the connector can match (each option's
-            // label is a plain Label shadowed by a "?" help link, and the checkbox's caption is a separate
-            // sibling). So identify them the way a connector client reading the tutorial would -- by their type
-            // and position rather than any internal control name -- and act on them through their structured
-            // Path: "Create protein groups" is the dialog's first checkbox, and there is only one combo box.
-            // Create protein groups first: this is the dialog's first checkbox. Checking it relabels the
-            // shared-peptides options to their grouped form and re-lays-out the dialog, so the combo's Path is
-            // looked up only afterward (a Path captured before would embed a now-stale label). Min peptides per
-            // protein stays at its default of 1.
-            // These two options are addressed by structured Path (the controls have no caption), so they go through
-            // the PerformAction escape hatch, which stays fire-and-forget (no ActionResult to AssertComplete). It
-            // has no completion signal, so each is wrapped in WaitForAction to wait the posted gesture out -- without
-            // it, the next poll races an in-flight gesture (GetControls returns null mid-gesture).
-            var groupProteinsCheckBox = McpConnector.GetControls(associate).First(control => Equals(control.Path.Type, @"CheckBox")).Path;
-            WaitForAction(() => McpConnector.PerformAction(groupProteinsCheckBox, @"set_value", "true"));
-            // Drop shared (non-unique) peptides via the dialog's only combo box; the value is the localized
-            // EnumNames resource, so it matches in any language. Address it by type and position only (clearing
-            // the path's Text) -- the way a client would target "the only combo box" -- because enabling
-            // grouping re-lays-out the dialog and changes the label the combo would otherwise be matched by.
-            var sharedPeptidesCombo = McpConnector.GetControls(associate)
-                .Single(control => Equals(control.Path.Type, @"ComboBox")).Path.ChangeText(null);
-            WaitForAction(() => McpConnector.PerformAction(sharedPeptidesCombo, @"set_value", EnumNames.SharedPeptidesGroup_Removed));
+            // Gap: these two options have no caption the connector can match (each option's label is a plain Label
+            // shadowed by a "?" help link, and the checkbox's caption is a separate sibling), so they are set
+            // through the dialog's public properties, which do not depend on where the controls are.
+            var associateDlg = FindOpenForm<AssociateProteinsDlg>();
+            RunUI(() =>
+            {
+                associateDlg.GroupProteins = true;
+                associateDlg.SelectedSharedPeptides = ProteinAssociation.SharedPeptides.Removed;
+            });
             // Each option change recomputes the parsimony on a background thread and DISABLES the OK button while it
             // works; Accept would otherwise click a still-disabled OK (a no-op that leaves the dialog open yet
             // reports complete), so wait for the OK button to re-enable first.

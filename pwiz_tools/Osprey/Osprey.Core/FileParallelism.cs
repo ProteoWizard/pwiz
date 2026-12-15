@@ -24,6 +24,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using pwiz.Common.SystemUtil;
 
 namespace pwiz.Osprey.Core
 {
@@ -281,8 +282,10 @@ namespace pwiz.Osprey.Core
             {
                 if (string.IsNullOrEmpty(path))
                     return 0;
-                if (File.Exists(path))
-                    return TargetLength(path);
+                // The file behind a staged link, not the link (PathEx.GetTargetFileInfo).
+                var info = PathEx.GetTargetFileInfo(path);
+                if (info != null)
+                    return info.Length;
                 // A vendor bundle is a DIRECTORY (Agilent .d, Bruker .d, Waters .raw).
                 // Sizing it at 0 does not merely lose precision: EstimatePerFileBytes
                 // returns 0 for the whole set, ResolveAuto takes its no-signal branch
@@ -301,24 +304,6 @@ namespace pwiz.Osprey.Core
                 // Unreadable path - treat as unknown size (0), never throw from a
                 // sizing hint.
                 return 0;
-            }
-        }
-
-        // The length the file's metadata reports, unless the path is a reparse point such as a
-        // symbolic link: FileInfo.Length measures a link itself (0 on Windows, the length of
-        // the stored target path on Unix), so only a reparse point is opened, to measure what
-        // it points at. A dangling link throws, which reads as 0. Regular files are never
-        // opened: a read-access open of a multi-GB input can cost far more than its stat, and
-        // this runs on every input before auto mode logs its decision.
-        private static long TargetLength(string path)
-        {
-            var info = new FileInfo(path);
-            if ((info.Attributes & FileAttributes.ReparsePoint) == 0)
-                return info.Length;
-            using (var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read,
-                       FileShare.ReadWrite | FileShare.Delete))
-            {
-                return RandomAccess.GetLength(handle);
             }
         }
 

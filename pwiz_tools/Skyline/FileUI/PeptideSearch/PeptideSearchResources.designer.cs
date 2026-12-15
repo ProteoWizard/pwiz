@@ -10,8 +10,7 @@
 
 namespace pwiz.Skyline.FileUI.PeptideSearch {
     using System;
-    
-    
+
     /// <summary>
     ///   A strongly-typed resource class, for looking up localized strings, etc.
     /// </summary>
@@ -220,6 +219,42 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to When the library contains enough CiRT peptides, this many of them become the iRT standard..
+        /// </summary>
+        public static string BuildPeptideSearchLibraryControl_AddIrtRunOptions_CiRT_peptides_tooltip {
+            get {
+                return ResourceManager.GetString("BuildPeptideSearchLibraryControl_AddIrtRunOptions_CiRT_peptides_tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to CiRT standard peptides:.
+        /// </summary>
+        public static string BuildPeptideSearchLibraryControl_AddIrtRunOptions_CiRT_standard_peptides_ {
+            get {
+                return ResourceManager.GetString("BuildPeptideSearchLibraryControl_AddIrtRunOptions_CiRT_standard_peptides_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Recalibrate iRT standard values.
+        /// </summary>
+        public static string BuildPeptideSearchLibraryControl_AddIrtRunOptions_Recalibrate_iRT_standard_values {
+            get {
+                return ResourceManager.GetString("BuildPeptideSearchLibraryControl_AddIrtRunOptions_Recalibrate_iRT_standard_values", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Recalibrate the iRT standard values relative to the library peptides, when the library has enough of them. This can improve retention time alignment under stable chromatographic conditions..
+        /// </summary>
+        public static string BuildPeptideSearchLibraryControl_AddIrtRunOptions_Recalibrate_tooltip {
+            get {
+                return ResourceManager.GetString("BuildPeptideSearchLibraryControl_AddIrtRunOptions_Recalibrate_tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Select Files to Search.
         /// </summary>
         public static string BuildPeptideSearchLibraryControl_btnAddFile_Click_Select_Files_to_Search {
@@ -278,16 +313,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Failed to build the library {0}..
-        /// </summary>
-        public static string BuildPeptideSearchLibraryControl_BuildPeptideSearchLibrary_Failed_to_build_the_library__0__ {
-            get {
-                return ResourceManager.GetString("BuildPeptideSearchLibraryControl_BuildPeptideSearchLibrary_Failed_to_build_the_li" +
-                        "brary__0__", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to &amp;Files to search:.
         /// </summary>
         public static string BuildPeptideSearchLibraryControl_Files_to_search_ {
@@ -323,6 +348,34 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
                 return ResourceManager.GetString("BuildPeptideSearchLibraryControl_Result_files_", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &amp;Gas phase fractionation.
+        /// </summary>
+        public static string ConverterSettingsControl_ConverterSettingsControl_Gas_phase_fractionation {
+            get {
+                return ResourceManager.GetString("ConverterSettingsControl_ConverterSettingsControl_Gas_phase_fractionation", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} searches DDA spectra, so DIA-Umpire converts the DIA spectra into pseudo-DDA spectra for it..
+        /// </summary>
+        public static string ConverterSettingsControl_UpdateEngineControls__0__searches_DDA_spectra__so_DIA_Umpire_converts_the_DIA_spectra_into_pseudo_DDA_spectra_for_it_ {
+            get {
+                return ResourceManager.GetString("ConverterSettingsControl_UpdateEngineControls__0__searches_DDA_spectra__so_DIA_Umpire_converts_the_DIA_spectra_into_pseudo_DDA_spectra_for_it_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to MSFragger searches the DIA spectra directly, or the pseudo-DDA spectra DIA-Umpire converts them into..
+        /// </summary>
+        public static string ConverterSettingsControl_UpdateEngineControls_MSFragger_searches_the_DIA_spectra_directly__or_the_pseudo_DDA_spectra_DIA_Umpire_converts_them_into_ {
+            get {
+                return ResourceManager.GetString("ConverterSettingsControl_UpdateEngineControls_MSFragger_searches_the_DIA_spectra_directly__or_the_pseudo_DDA_spectra_DIA_Umpire_converts_them_into_", resourceCulture);
+            }
+        }
+        
         
         /// <summary>
         ///   Looks up a localized string similar to Fragment ions must be selected.
@@ -395,33 +448,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
                 return ResourceManager.GetString("DDASearchControl_SearchProgress_Starting_search", resourceCulture);
             }
         }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to DIA-NN search did not produce a spectral library output..
-        /// </summary>
-        public static string DiannSearchControl_Search_DIA_NN_search_did_not_produce_a_spectral_library_output_ {
-            get {
-                return ResourceManager.GetString("DiannSearchControl_Search_DIA_NN_search_did_not_produce_a_spectral_library_output_", resourceCulture);
-            }
-        }
 
-        /// <summary>
-        ///   Looks up a localized string similar to A FASTA file is required for a DIA-NN search..
-        /// </summary>
-        public static string DiannSearchDlg_NextPage_A_FASTA_file_is_required_for_a_DIA_NN_search_ {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_NextPage_A_FASTA_file_is_required_for_a_DIA_NN_search_", resourceCulture);
-            }
-        }
 
-        /// <summary>
-        ///   Looks up a localized string similar to Preset "{0}" specifies non-ppm mass tolerances. DIA-NN only accepts ppm tolerances; the preset was not applied..
-        /// </summary>
-        public static string DiannSearchDlg_ApplyPreset_DiaNN_requires_ppm_tolerances_ {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_ApplyPreset_DiaNN_requires_ppm_tolerances_", resourceCulture);
-            }
-        }
 
         /// <summary>
         ///   Looks up a localized string similar to &amp;Append.
@@ -432,45 +460,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
             }
         }
 
-        /// <summary>
-        ///   Looks up a localized string similar to DIA-NN output spectral library not found..
-        /// </summary>
-        public static string DiannSearchDlg_ImportDiannLibrary_DIA_NN_output_spectral_library_not_found_ {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_ImportDiannLibrary_DIA_NN_output_spectral_library_not_found_", resourceCulture);
-            }
-        }
 
-        /// <summary>
-        ///   Looks up a localized string similar to DIA-NN found no precursors at q-value {0}...
-        /// </summary>
-        public static string DiannSearchDlg_ImportDiannLibrary_DiaNN_zero_precursors_ {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_ImportDiannLibrary_DiaNN_zero_precursors_", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to The DIA-NN spectral library file could not be read:...
-        /// </summary>
-        public static string DiannSearchDlg_ImportDiannLibrary_DiaNN_lib_unreadable_ {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_ImportDiannLibrary_DiaNN_lib_unreadable_", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to A spectral library already exists at:
-        ///
-        ///{0}
-        ///
-        ///Overwrite it, or append the new DIA-NN results to it?.
-        /// </summary>
-        public static string DiannSearchDlg_ImportDiannLibrary_Existing_blib_prompt__0_ {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_ImportDiannLibrary_Existing_blib_prompt__0_", resourceCulture);
-            }
-        }
 
         /// <summary>
         ///   Looks up a localized string similar to &amp;Overwrite.
@@ -490,23 +480,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
             }
         }
 
-        /// <summary>
-        ///   Looks up a localized string similar to Settings preset:.
-        /// </summary>
-        public static string DiannSearchDlg_SettingsPreset_Label {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_SettingsPreset_Label", resourceCulture);
-            }
-        }
 
-        /// <summary>
-        ///   Looks up a localized string similar to Save....
-        /// </summary>
-        public static string DiannSearchDlg_SettingsPreset_Save {
-            get {
-                return ResourceManager.GetString("DiannSearchDlg_SettingsPreset_Save", resourceCulture);
-            }
-        }
 
         /// <summary>
         ///   Looks up a localized string similar to Reusing Koina predictions from: {0}.
@@ -575,17 +549,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Cannot automatically train mProphet model without decoys, but decoy options resulted in no decoys being generated. Please increase number of decoys per target, or disable automatic training of mProphet model..
-        /// </summary>
-        public static string ImportFastaControl_ImportFasta_Cannot_automatically_train_mProphet_model_without_decoys__but_decoy_options_resulted_in_no_decoys_being_generated__Please_increase_number_of_decoys_per_target__or_disable_automatic_training_of_mProphet_model_ {
-            get {
-                return ResourceManager.GetString("ImportFastaControl_ImportFasta_Cannot_automatically_train_mProphet_model_without_" +
-                        "decoys__but_decoy_options_resulted_in_no_decoys_being_generated__Please_increase" +
-                        "_number_of_decoys_per_target__or_disable_automatic_training_of_mProphet_model_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Insert FASTA.
         /// </summary>
         public static string ImportFastaControl_ImportFasta_Insert_FASTA {
@@ -631,16 +594,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
         public static string ImportFastaControl_SetFastaContent_Error_adding_FASTA_file__0__ {
             get {
                 return ResourceManager.GetString("ImportFastaControl_SetFastaContent_Error_adding_FASTA_file__0__", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The document must contain at least one precursor transition in order to proceed..
-        /// </summary>
-        public static string ImportFastaControl_VerifyAtLeastOnePrecursorTransition_The_document_must_contain_at_least_one_precursor_transition_in_order_to_proceed_ {
-            get {
-                return ResourceManager.GetString("ImportFastaControl_VerifyAtLeastOnePrecursorTransition_The_document_must_contain_" +
-                        "at_least_one_precursor_transition_in_order_to_proceed_", resourceCulture);
             }
         }
         
@@ -705,15 +658,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
         public static string ImportPeptideSearchDlg_ImportPeptideSearchDlg_Next {
             get {
                 return ResourceManager.GetString("ImportPeptideSearchDlg_ImportPeptideSearchDlg_Next", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Adding detected features to document.
-        /// </summary>
-        public static string ImportPeptideSearchDlg_NextPage_Adding_detected_features_to_document {
-            get {
-                return ResourceManager.GetString("ImportPeptideSearchDlg_NextPage_Adding_detected_features_to_document", resourceCulture);
             }
         }
         
@@ -1141,7 +1085,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
             }
         }
 
-        
         /// <summary>
         ///   Looks up a localized string similar to The additional settings last used, {0}, are set on the pages of the wizard or are not valid for the installed Osprey, and were ignored..
         /// </summary>
@@ -1150,6 +1093,51 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
                 return ResourceManager.GetString("OspreySearchSettingsControl_AdditionalSettings_The_additional_settings__0__are_set_on_the_pages_of_the_wizard_and_were_ignored_", resourceCulture);
             }
         }
+        /// <summary>
+        ///   Looks up a localized string similar to &amp;Overwrite.
+        /// </summary>
+        public static string RunPeptideSearchDlg_AskSearchFastaPath_Overwrite {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AskSearchFastaPath_Overwrite", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &amp;Rename....
+        /// </summary>
+        public static string RunPeptideSearchDlg_AskSearchFastaPath_Rename {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AskSearchFastaPath_Rename", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The FASTA to search cannot replace {0}, which it is made from..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AskSearchFastaPath_The_FASTA_to_search_cannot_replace__0___which_it_is_made_from_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AskSearchFastaPath_The_FASTA_to_search_cannot_replace__0___which_it_is_made_from_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The file {0} already exists, and Skyline did not write it. Skyline writes the FASTA it searches there: your FASTA, with the peptides of the iRT standard that it lacks. Overwrite the file, or save the FASTA to search under another name?.
+        /// </summary>
+        public static string RunPeptideSearchDlg_AskSearchFastaPath_The_file__0__already_exists__and_Skyline_did_not_write_it_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AskSearchFastaPath_The_file__0__already_exists__and_Skyline_did_not_write_it_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Preparing the FASTA to search.
+        /// </summary>
+        public static string RunPeptideSearchDlg_PerformSearchFastaWork_Preparing_the_FASTA_to_search {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_PerformSearchFastaWork_Preparing_the_FASTA_to_search", resourceCulture);
+            }
+        }
+        
         /// <summary>
         ///   Looks up a localized string similar to Cannot close wizard while the search is running. Do you want to cancel the search?.
         /// </summary>
@@ -1174,6 +1162,190 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
         public static string SearchSettingsControl_Additional_Settings {
             get {
                 return ResourceManager.GetString("SearchSettingsControl_Additional_Settings", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to After dropping proteins in the iRT standard, the document has {0} proteins, {1} peptides, {2} precursors and {3} transitions..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AddSummary_After_dropping_proteins_in_the_iRT_standard__the_document_has__0__proteins___1__peptides___2__precursors_and__3__transitions_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_After_dropping_proteins_in_the_iRT_standard__the_document_has__0__proteins___1__peptides___2__precursors_and__3__transitions_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Built the spectral library {0}..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AddSummary_Built_the_spectral_library__0__ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Built_the_spectral_library__0__", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Calibrated {0} library peptides to {1} standard peptides chosen from the library..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AddSummary_Calibrated__0__library_peptides_to__1__standard_peptides_chosen_from_the_library_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Calibrated__0__library_peptides_to__1__standard_peptides_chosen_from_the_library_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Calibrated {0} library peptides to the iRT standard {1}..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AddSummary_Calibrated__0__library_peptides_to_the_iRT_standard__1__ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Calibrated__0__library_peptides_to_the_iRT_standard__1__", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Click Finish to close this wizard..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AddSummary_Click_Finish_to_close_this_wizard_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Click_Finish_to_close_this_wizard_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Extracting chromatograms from {0} files..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from__0__files_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from__0__files_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Extracting chromatograms from 1 file..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from_1_file_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from_1_file_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Peptides: {0} mapped, {1} unmapped, {2} in the document..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AddSummary_Peptides___0__mapped___1__unmapped___2__in_the_document_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Peptides___0__mapped___1__unmapped___2__in_the_document_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Proteins: {0} mapped, {1} unmapped, {2} in the document..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AddSummary_Proteins___0__mapped___1__unmapped___2__in_the_document_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Proteins___0__mapped___1__unmapped___2__in_the_document_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Several known iRT standards matched the library; used {0}, which has the most peptides..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AddSummary_Several_known_iRT_standards_matched_the_library__used__0___which_has_the_most_peptides_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Several_known_iRT_standards_matched_the_library__used__0___which_has_the_most_peptides_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The document has {0} proteins, {1} peptides, {2} precursors and {3} transitions..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AddSummary_The_document_has__0__proteins___1__peptides___2__precursors_and__3__transitions_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_The_document_has__0__proteins___1__peptides___2__precursors_and__3__transitions_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The preset &quot;{0}&quot; is for a different workflow. Go back to the first page to apply it..
+        /// </summary>
+        public static string RunPeptideSearchDlg_ApplyPreset_The_preset__0__is_for_a_different_workflow__Go_back_to_the_first_page_to_apply_it_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_ApplyPreset_The_preset__0__is_for_a_different_workflow__Go_back_to_the_first_page_to_apply_it_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Select FASTA to Search.
+        /// </summary>
+        public static string RunPeptideSearchDlg_FastaPageTitle_Select_FASTA_to_Search {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_FastaPageTitle_Select_FASTA_to_Search", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to DDA Search.
+        /// </summary>
+        public static string RunPeptideSearchDlg_LeaveSpectraPage_DDA_Search {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_LeaveSpectraPage_DDA_Search", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to DIA Search.
+        /// </summary>
+        public static string RunPeptideSearchDlg_LeaveSpectraPage_DIA_Search {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_LeaveSpectraPage_DIA_Search", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A spectral library already exists at:
+        ///
+        ///{0}
+        ///
+        ///Overwrite it, or append the new search results to it?.
+        /// </summary>
+        public static string RunPeptideSearchDlg_PrepareRun_A_spectral_library_already_exists_at___0___Overwrite_it__or_append_the_new_results_to_it_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_PrepareRun_A_spectral_library_already_exists_at___0___Overwrite_it__or_append_the_new_results_to_it_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Configure Protein Import Settings.
+        /// </summary>
+        public static string RunPeptideSearchDlg_RunPeptideSearchDlg_Configure_Protein_Import_Settings {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_RunPeptideSearchDlg_Configure_Protein_Import_Settings", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The search settings and files have not changed since the last search; using its results..
+        /// </summary>
+        public static string RunPeptideSearchDlg_StartRun_The_search_settings_and_files_have_not_changed_since_the_last_search__using_its_results_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_StartRun_The_search_settings_and_files_have_not_changed_since_the_last_search__using_its_results_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &amp;Run.
+        /// </summary>
+        public static string RunPeptideSearchDlg_UpdateButtons_Run {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_UpdateButtons_Run", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Preset "{0}" specifies non-ppm mass tolerances. DIA-NN only accepts ppm tolerances; the preset was not applied..
+        /// </summary>
+        public static string SearchSettingsControl_ApplySearchSettingsPreset_DiaNN_requires_ppm_tolerances_ {
+            get {
+                return ResourceManager.GetString("SearchSettingsControl_ApplySearchSettingsPreset_DiaNN_requires_ppm_tolerances_", resourceCulture);
             }
         }
         

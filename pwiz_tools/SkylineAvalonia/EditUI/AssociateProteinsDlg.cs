@@ -246,7 +246,7 @@ internal sealed class AssociateProteinsDlg : Window
         if (parameters == null)
             return;
         var cancellation = _cancellation = new CancellationTokenSource();
-        Task.Run(() => AssociateProteinsResults.Produce(parameters, cancellation.Token, null), cancellation.Token)
+        Task.Run(() => AssociateProteinsResults.Calculate(parameters, cancellation.Token, _ => { }), cancellation.Token)
             .ContinueWith(task =>
             {
                 if (cancellation.IsCancellationRequested)
