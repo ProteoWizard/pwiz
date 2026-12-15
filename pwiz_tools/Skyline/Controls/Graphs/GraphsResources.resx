@@ -247,6 +247,9 @@
   <data name="AreaReplicateGraphPane_Tooltip_Total" xml:space="preserve">
     <value>Total:</value>
   </data>
+  <data name="AreaReplicateGraphPane_Tooltip_Note" xml:space="preserve">
+    <value>Note</value>
+  </data>
   <data name="AsyncChromatogramsGraph_AsyncChromatogramsGraph_Intensity" xml:space="preserve">
     <value>Intensity</value>
   </data>

@@ -45,11 +45,18 @@ namespace pwiz.Skyline.EditUI
         {
             AnnotationDef.AnnotationTargetSet annotationTarget;
             var annotations = MergeAnnotations(document, selPaths, out annotationTarget);
+            Init(document.Settings.DataSettings, annotations, annotationTarget);
+        }
 
+        /// <summary>
+        /// Shows the note, color and the annotations that apply to every one of <paramref name="annotationTarget"/>.
+        /// </summary>
+        public void Init(DataSettings dataSettings, Annotations annotations, AnnotationDef.AnnotationTargetSet annotationTarget)
+        {
             textNote.Text = _originalText = annotations.Note ?? string.Empty;
             _originalAnnotations = annotations;
 
-            foreach (var annotationDef in document.Settings.DataSettings.AnnotationDefs)
+            foreach (var annotationDef in dataSettings.AnnotationDefs)
             {
                 // Definition must apply to all targets.
                 if (!annotationTarget.Intersect(annotationDef.AnnotationTargets).Equals(annotationTarget))

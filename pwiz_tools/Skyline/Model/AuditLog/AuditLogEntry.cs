@@ -1167,6 +1167,26 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         /// <summary>
+        /// Creates an entry for a change to annotations that <see cref="DiffDocNodes(MessageType, SrmDocumentPair, object[])"/>
+        /// cannot see, such as those of a precursor or transition result. Returns null if they did not change.
+        /// </summary>
+        public static AuditLogEntry DiffAnnotations(MessageType action, SrmDocumentPair documentPair,
+            Annotations oldAnnotations, Annotations newAnnotations, params object[] actionParameters)
+        {
+            var property = RootProperty.Create(typeof(Annotations));
+            var objInfo = new ObjectInfo<object>(oldAnnotations, newAnnotations,
+                documentPair.OldDoc, documentPair.NewDoc, documentPair.OldDoc, documentPair.NewDoc);
+            var docType = documentPair.NewDocumentType;
+            var diffTree = DiffTree.FromEnumerator(
+                Reflector<Annotations>.EnumerateDiffNodes(objInfo, property, docType, false, null));
+            if (diffTree.Root == null)
+                return null;
+
+            return CreateSettingsChangeEntry(diffTree, docType)
+                .ChangeUndoRedo(new MessageInfo(action, docType, actionParameters));
+        }
+
+        /// <summary>
         /// Creates a log entry indicating that logging was enabled or disabled
         /// </summary>
         public static AuditLogEntry CreateLogEnabledDisabledEntry(SrmDocument document)

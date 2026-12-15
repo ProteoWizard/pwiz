@@ -129,6 +129,14 @@ namespace pwiz.Skyline.Menus
                         showDotProductToolStripMenuItem.DropDownItems.AddRange(optionsList.Select(MakeShowDotpMenuItem).ToArray());
                         menuStrip.Items.Insert(iInsert++, showDotProductToolStripMenuItem);
                     }
+
+                    var resultLocation = areaReplicateGraphPane.FindResultLocation(mousePt);
+                    if (resultLocation != null)
+                    {
+                        menuStrip.Items.Insert(iInsert++, new ToolStripMenuItem(
+                            MenusResources.PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Note, null,
+                            (sender, args) => SkylineWindow.EditMenu.EditResultNote(resultLocation)));
+                    }
                 }
             }
             else if (graphType == GraphTypeSummary.peptide)

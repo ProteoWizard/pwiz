@@ -701,12 +701,7 @@ namespace pwiz.Skyline.Menus
                 dlg.Init(selectedSrmTreeNode.Document, selPaths);
                 if (dlg.ShowDialog(SkylineWindow) == DialogResult.OK)
                 {
-                    bool clearAll = dlg.ClearAll;
-                    var resultAnnotations = dlg.GetChangedAnnotations();
-                    var resultColorIndex = dlg.ColorIndex;
-                    string resultText = dlg.GetText();
-                    if (resultColorIndex != -1)
-                        Settings.Default.AnnotationColor = dlg.ColorIndex;
+                    var changeAnnotations = AcceptAnnotationChanges(dlg);
 
                     var count = selPaths.Count;
                     var changedTargets = count == 1
@@ -720,12 +715,7 @@ namespace pwiz.Skyline.Menus
                             if (Equals(nodePath.Child, SequenceTree.NODE_INSERT_ID))
                                 continue;
                             var nodeInDoc = doc.FindNode(nodePath);
-                            var newAnnotations = clearAll
-                                ? Annotations.EMPTY
-                                : nodeInDoc.Annotations.MergeNewAnnotations(
-                                    resultText,
-                                    resultColorIndex,
-                                    resultAnnotations);
+                            var newAnnotations = changeAnnotations(nodeInDoc.Annotations);
                             if (Equals(newAnnotations, nodeInDoc.Annotations))
                                 continue;
 
@@ -738,6 +728,56 @@ namespace pwiz.Skyline.Menus
                     }, docPair => AuditLogEntry.DiffDocNodes(MessageType.edited_note, docPair, changedTargets));
                 }
             }
+        }
+
+        /// <summary>
+        /// Edits the note and annotations of one precursor or transition result, such as
+        /// a replicate in the Peak Areas - Replicate Comparison graph.
+        /// </summary>
+        public void EditResultNote(NodeResultLocation location)
+        {
+            var document = DocumentUI;
+            var annotations = location.GetAnnotations(document);
+            if (annotations == null)
+                return;
+            if (annotations.IsEmpty)
+                annotations = new Annotations(null, null, Settings.Default.AnnotationColor);
+            var targetName = TextUtil.SpaceSeparate(document.FindNode(location.NodePath).AuditLogText,
+                document.MeasuredResults.Chromatograms[location.ReplicateIndex].Name);
+
+            using var dlg = new EditNoteDlg();
+            dlg.Text = TextUtil.SpaceSeparate(MenusResources.SkylineWindow_EditNote_Edit_Note, targetName);
+            dlg.Init(document.Settings.DataSettings, annotations,
+                AnnotationDef.AnnotationTargetSet.Singleton(location.GetAnnotationTarget(document)));
+            if (dlg.ShowDialog(SkylineWindow) != DialogResult.OK)
+                return;
+
+            var changeAnnotations = AcceptAnnotationChanges(dlg);
+            ModifyDocument(MenusResources.SkylineWindow_EditNote_Edit_Note, doc =>
+            {
+                var oldAnnotations = location.GetAnnotations(doc);
+                if (oldAnnotations == null)
+                    return doc;
+                var newAnnotations = changeAnnotations(oldAnnotations);
+                return Equals(newAnnotations, oldAnnotations) ? doc : location.ChangeAnnotations(doc, newAnnotations);
+            }, docPair => AuditLogEntry.DiffAnnotations(MessageType.edited_note, docPair,
+                location.GetAnnotations(docPair.OldDoc), location.GetAnnotations(docPair.NewDoc), targetName));
+        }
+
+        /// <summary>
+        /// Remembers the color chosen in the dialog and returns the change it makes to existing annotations.
+        /// </summary>
+        private static Func<Annotations, Annotations> AcceptAnnotationChanges(EditNoteDlg dlg)
+        {
+            bool clearAll = dlg.ClearAll;
+            var resultAnnotations = dlg.GetChangedAnnotations();
+            var resultColorIndex = dlg.ColorIndex;
+            string resultText = dlg.GetText();
+            if (resultColorIndex != -1)
+                Settings.Default.AnnotationColor = resultColorIndex;
+            return annotations => clearAll
+                ? Annotations.EMPTY
+                : annotations.MergeNewAnnotations(resultText, resultColorIndex, resultAnnotations);
         }
 
         public void EditToolStripMenuItemDropDownOpening()

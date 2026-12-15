@@ -188,7 +188,16 @@ namespace pwiz.Skyline.Menus {
                 return ResourceManager.GetString("EditMenu_SetSynchronizedIntegration_Change_synchronized_integration_to__0_", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Edit Note....
+        /// </summary>
+        public static string PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Note {
+            get {
+                return ResourceManager.GetString("PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Note", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Menu.
         /// </summary>

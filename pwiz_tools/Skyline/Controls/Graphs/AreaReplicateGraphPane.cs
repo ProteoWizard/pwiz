@@ -152,9 +152,18 @@ namespace pwiz.Skyline.Controls.Graphs
     /// </summary>
     public class AreaReplicateGraphPane : SummaryReplicateGraphPane
     {
+        private const double RESULT_MARKER_HALF_WIDTH = 0.2;  // Fraction of a replicate column
+        private const double RESULT_MARKER_HEIGHT = 0.04;     // Fraction of the chart height
+
         private int _labelHeight;
         private ImmutableList<float> _dotpData;
         private readonly Receiver<NormalizedValueCalculator.Params, NormalizedValueCalculator> _calcListener;
+        // The precursor whose result a whole replicate column stands for, or null when the bars are
+        // not all of one precursor
+        private IdentityPath _columnResultPath;
+        // The precursor or transition whose results each curve shows
+        private readonly Dictionary<CurveItem, IdentityPath> _curveResultPaths = new Dictionary<CurveItem, IdentityPath>();
+        private ImmutableList<IdentityPath> _resultNodePaths = ImmutableList<IdentityPath>.EMPTY;
         public AreaReplicateGraphPane(GraphSummary graphSummary, PaneKey paneKey)
             : base(graphSummary)
         {
@@ -275,6 +284,9 @@ namespace pwiz.Skyline.Controls.Graphs
             var results = document.Settings.MeasuredResults;
             bool resultsAvailable = results != null;
             Clear();
+            _columnResultPath = null;
+            _curveResultPaths.Clear();
+            _resultNodePaths = ImmutableList<IdentityPath>.EMPTY;
 
             if (!resultsAvailable)
             {
@@ -544,6 +556,8 @@ namespace pwiz.Skyline.Controls.Graphs
             int iColor = 0;
             int countLabelTypes = document.Settings.PeptideSettings.Modifications.CountLabelTypes;
             ToolTip.TargetCurves.Clear();
+            if (parentGroupNode != null && !IsMultiSelect)
+                _columnResultPath = identityPath;
             for (int i = 0; i < countNodes; i++)
             {
                 var docNode = graphData.DocNodes[i];
@@ -641,6 +655,10 @@ namespace pwiz.Skyline.Controls.Graphs
                         aggregateFunc = Math.Max;   
                     AddAreasToSums(pointPairList, sumAreas, aggregateFunc);
 
+                    var resultPath = GetResultNodePath(docNode, identityPath);
+                    if (step == 0 && resultPath != null && !IsMultiSelect)
+                        _curveResultPaths[curveItem] = resultPath;
+
                     var lineItem = curveItem as LineItem;
                     if (lineItem != null)
                     {
@@ -660,6 +678,10 @@ namespace pwiz.Skyline.Controls.Graphs
 
             ParentGroupNode = parentGroupNode;
             SumAreas = sumAreas;
+
+            _resultNodePaths = ImmutableList.ValueOf(new[] { _columnResultPath }
+                .Concat(_curveResultPaths.Values).Where(path => path != null).Distinct());
+            AddResultAnnotationMarkers(document);
 
             // Reset the scale when the parent node changes
             bool resetAxes = (_parentNode == null || !ReferenceEquals(_parentNode.Id, parentNode.Id));
@@ -803,12 +825,142 @@ namespace pwiz.Skyline.Controls.Graphs
                 }
                 if (!(normalizeOption.NormalizationMethod is NormalizationMethod.RatioToLabel) && !NormalizeOption.TOTAL.Equals(normalizeOption))
                     ToolTip.AddLine(GraphsResources.AreaReplicateGraphPane_Tooltip_Total, total.ToString(dataFormat, CultureInfo.CurrentCulture));
-                
+                AddResultAnnotationsToTooltip(index - FirstDataIndex);
+
                 if (BarSettings.Type == BarType.Stack || BarSettings.Type == BarType.PercentStack)
                     ToolTip.YPosition = total;
                 else
                     ToolTip.YPosition = CurveList.OfType<BarItem>().Max(curve => curve.Points[index].Y);
             }
+        }
+
+        /// <summary>
+        /// Lists the precursor and transition results with a note or annotations in a replicate column.
+        /// </summary>
+        public IList<KeyValuePair<NodeResultLocation, Annotations>> GetResultAnnotations(int replicateGroupIndex)
+        {
+            var list = new List<KeyValuePair<NodeResultLocation, Annotations>>();
+            if (_replicateGroups == null || replicateGroupIndex < 0 || replicateGroupIndex >= _replicateGroups.Count)
+                return list;
+            var document = GraphSummary.DocumentUIContainer.DocumentUI;
+            var replicateGroup = _replicateGroups[replicateGroupIndex];
+            foreach (var nodePath in _resultNodePaths)
+            {
+                foreach (var replicateIndex in replicateGroup.ReplicateIndexes)
+                {
+                    foreach (var location in NodeResultLocation.List(document, nodePath, replicateIndex, replicateGroup.FileInfo))
+                    {
+                        var annotations = location.GetAnnotations(document);
+                        if (annotations != null && !annotations.IsEmpty)
+                            list.Add(new KeyValuePair<NodeResultLocation, Annotations>(location, annotations));
+                    }
+                }
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// Returns the single result whose note the user can edit at a point in the graph: the transition or
+        /// precursor of a bar under the point, or else the precursor of the replicate column. Returns null when
+        /// the column holds more than one replicate or file, or no one precursor stands for the column.
+        /// </summary>
+        public NodeResultLocation FindResultLocation(PointF pt)
+        {
+            if (_replicateGroups == null || !Chart.Rect.Contains(pt))
+                return null;
+            var nodePath = _columnResultPath;
+            int xIndex;
+            if (FindNearestPoint(pt, out var nearestCurve, out var iNearest) &&
+                _curveResultPaths.TryGetValue(nearestCurve, out var curveResultPath))
+            {
+                nodePath = curveResultPath;
+                xIndex = iNearest;
+            }
+            else
+            {
+                // X-axis text labels are at 1, 2, 3, ...
+                ReverseTransform(pt, out double x, out _);
+                xIndex = (int) Math.Round(x) - 1;
+            }
+            int replicateGroupIndex = xIndex - FirstDataIndex;
+            if (nodePath == null || replicateGroupIndex < 0 || replicateGroupIndex >= _replicateGroups.Count)
+                return null;
+            var replicateGroup = _replicateGroups[replicateGroupIndex];
+            if (replicateGroup.ReplicateIndexes.Count() != 1)
+                return null;
+            return NodeResultLocation.Find(GraphSummary.DocumentUIContainer.DocumentUI, nodePath,
+                replicateGroup.ReplicateIndexes.First(), replicateGroup.FileInfo);
+        }
+
+        private static IdentityPath GetResultNodePath(DocNode docNode, IdentityPath docNodePath)
+        {
+            if (!(docNode is TransitionGroupDocNode || docNode is TransitionDocNode))
+                return null;
+            // Precursors drawn for a selected peptide carry the path of the peptide
+            return Equals(docNodePath.Child, docNode.Id) ? docNodePath : new IdentityPath(docNodePath, docNode.Id);
+        }
+
+        /// <summary>
+        /// Marks the top of each replicate column that has a result with a note or annotations,
+        /// in the color chosen for the first of them.
+        /// </summary>
+        private void AddResultAnnotationMarkers(SrmDocument document)
+        {
+            if (_replicateGroups == null || !document.Settings.HasResults)
+                return;
+            for (int i = 0; i < _replicateGroups.Count; i++)
+            {
+                var resultAnnotations = GetResultAnnotations(i);
+                if (resultAnnotations.Count == 0)
+                    continue;
+                var color = ((SolidBrush) resultAnnotations[0].Value.ColorBrush).Color;
+                double x = i + FirstDataIndex + 1;
+                var marker = new PolyObj(new[]
+                {
+                    new PointD(x - RESULT_MARKER_HALF_WIDTH, 0),
+                    new PointD(x + RESULT_MARKER_HALF_WIDTH, 0),
+                    new PointD(x, RESULT_MARKER_HEIGHT)
+                }, Color.Black, color)
+                {
+                    IsClippedToChartRect = true,
+                    ZOrder = ZOrder.A_InFront
+                };
+                marker.Location.CoordinateFrame = CoordType.XScaleYChartFraction;
+                GraphObjList.Add(marker);
+            }
+        }
+
+        private void AddResultAnnotationsToTooltip(int replicateGroupIndex)
+        {
+            var document = GraphSummary.DocumentUIContainer.DocumentUI;
+            foreach (var resultAnnotations in GetResultAnnotations(replicateGroupIndex))
+            {
+                // Name the precursor or transition only when the annotations are not those of the whole column
+                var location = resultAnnotations.Key;
+                string nodeTitle = null;
+                if (!Equals(location.NodePath, _columnResultPath) && _resultNodePaths.Count > 1)
+                {
+                    switch (document.FindNode(location.NodePath))
+                    {
+                        case TransitionDocNode transitionDocNode:
+                            nodeTitle = ChromGraphItem.GetTitle(transitionDocNode);
+                            break;
+                        case TransitionGroupDocNode transitionGroupDocNode:
+                            nodeTitle = ChromGraphItem.GetTitle(transitionGroupDocNode);
+                            break;
+                    }
+                }
+                var annotations = resultAnnotations.Value;
+                if (annotations.Note != null)
+                    AddTooltipLine(nodeTitle, GraphsResources.AreaReplicateGraphPane_Tooltip_Note, annotations.Note);
+                foreach (var annotation in annotations.ListAnnotations())
+                    AddTooltipLine(nodeTitle, annotation.Key, annotation.Value);
+            }
+        }
+
+        private void AddTooltipLine(string nodeTitle, string name, string value)
+        {
+            ToolTip.AddLine(TextUtil.AppendColon(TextUtil.TextSeparate(@" ", nodeTitle, name)), value);
         }
 
         private void AddSelection(NormalizeOption areaView, int selectedReplicateIndex, double sumArea, double maxArea)

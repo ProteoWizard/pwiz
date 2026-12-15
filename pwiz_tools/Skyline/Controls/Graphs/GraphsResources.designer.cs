@@ -411,7 +411,16 @@ namespace pwiz.Skyline.Controls.Graphs {
                 return ResourceManager.GetString("AreaReplicateGraphPane_Tooltip_Dotp", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Note.
+        /// </summary>
+        public static string AreaReplicateGraphPane_Tooltip_Note {
+            get {
+                return ResourceManager.GetString("AreaReplicateGraphPane_Tooltip_Note", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Replicate:.
         /// </summary>
