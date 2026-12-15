@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using System.Globalization;
 using System.Text;
 using System.Xml;
 using System.Xml.Serialization;
@@ -28,6 +29,8 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Util;
+using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineAvalonia.Alerts;
 
 namespace pwiz.SkylineAvalonia.Menus;
 
@@ -116,7 +119,7 @@ internal sealed class TargetsClipboard
     /// As Skyline's Edit > Paste: document XML copied from Skyline is added after the selected target, as
     /// peptides into a peptide list when only peptides were copied and the selection is in one, else as
     /// proteins, and the first added is selected; else text is taken for a transition list when it has columns
-    /// with numbers. Pasted FASTA and peptide text are not handled yet.
+    /// with numbers, and other text as FASTA, proteins or peptides.
     /// </summary>
     public void Paste()
     {
@@ -193,11 +196,27 @@ internal sealed class TargetsClipboard
             _mainWindow.DocumentWindow.SelectedPath = selectPath;
     }
 
-    /// <summary>As SkylineWindow.Paste(string) for a transition list: text with columns, one of them numbers.</summary>
+    /// <summary>
+    /// As SkylineWindow.Paste(string) for text: FASTA, a "&gt;&gt;" peptide list, a transition list (text with
+    /// columns, one of them numbers), proteins as columns ending in their sequence, or amino acid sequences.
+    /// Sequences are a peptide list when their lines are no longer than the peptide filter allows, a protein when
+    /// their lines are long, and otherwise a <see cref="PasteTypeDlg"/> asks which.
+    /// </summary>
     private void PasteText(string text)
     {
         if (_mainWindow.Document is not { } document)
             return;
+        if (text.StartsWith(PeptideGroupBuilder.PEPTIDE_LIST_PREFIX))
+        {
+            ImportFasta(text, true);
+            return;
+        }
+        if (text.StartsWith(PeptideGroupBuilder.PROTEIN_SPEC_PREFIX))
+        {
+            CheckFastaSequences(text);
+            ImportFasta(text, false);
+            return;
+        }
         var inputType = SmallMoleculeTransitionListCSVReader.IsPlausibleSmallMoleculeTransitionList(text, document.Settings, _mainWindow.ModeUI)
             ? SrmDocument.DOCUMENT_TYPE.small_molecules : SrmDocument.DOCUMENT_TYPE.proteomic;
         if (inputType == SrmDocument.DOCUMENT_TYPE.small_molecules &&
@@ -206,6 +225,7 @@ internal sealed class TargetsClipboard
             _mainWindow.ImportMassList(new MassListInputs(text, formatProvider, separator), @"Paste transition list");
             return;
         }
+        // Text with numbers is not a sequence, while sequences may have tabs inside them
         if (MassListImporter.IsColumnar(Transition.StripChargeIndicators(text, TransitionGroup.MIN_PRECURSOR_CHARGE,
                 TransitionGroup.MAX_PRECURSOR_CHARGE), out formatProvider, out separator, out var columnTypes))
         {
@@ -219,10 +239,238 @@ internal sealed class TargetsClipboard
             if (MassListImporter.HasNumericColumn(columnTypes))
             {
                 _mainWindow.ImportMassList(new MassListInputs(text, formatProvider, separator), @"Paste transition list");
-                return;
+            }
+            // Columns with numbers, but the first line missing
+            else if (columnTypes.Length == 0)
+            {
+                throw new InvalidDataException(@"Could not read the pasted transition list.  Transition list must be in separated columns and cannot contain blank lines.");
+            }
+            // Name, Description, Sequence
+            else if (columnTypes.Length <= 3 && columnTypes[columnTypes.Length - 1] != typeof(FastaSequence))
+            {
+                throw new InvalidDataException(TextUtil.LineSeparate(@"Protein sequence not found.",
+                    @"The protein sequence must be the last value in each line."));
+            }
+            else
+            {
+                string textFasta;
+                try
+                {
+                    textFasta = FastaImporter.ToFasta(text, separator);
+                }
+                catch (LineColNumberedIoException x)
+                {
+                    throw new InvalidDataException(x.Message, x);
+                }
+                _ = _mainWindow.ImportFastaTextAsync(textFasta, false, @"Paste proteins");
+            }
+            return;
+        }
+        PasteSequences(document, text);
+    }
+
+    /// <summary>
+    /// As SkylineWindow.Paste(string) for FASTA: every protein must have amino acids, and nothing else but white
+    /// space and '*', or an <see cref="InvalidDataException"/> says where.
+    /// </summary>
+    private static void CheckFastaSequences(string text)
+    {
+        string[] lines = text.Split('\n');
+        int aa = 0;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i];
+            if (line.StartsWith(PeptideGroupBuilder.PROTEIN_SPEC_PREFIX))
+            {
+                if (i > 0 && aa == 0)
+                    throw new InvalidDataException(string.Format(CultureInfo.CurrentCulture, @"Empty sequence found at line {0}.", i + 1));
+                aa = 0;
+                continue;
+            }
+            foreach (char c in line)
+            {
+                if (AminoAcid.IsExAA(c))
+                    aa++;
+                else if (!char.IsWhiteSpace(c) && c != '*')
+                    throw new InvalidDataException(UnexpectedCharacterMessage(c, i + 1));
             }
         }
-        ShowMessage(@"Pasting FASTA or peptide text is not supported yet. Use Edit > Insert.");
+    }
+
+    // As SkylineWindow.Paste(string) for text with no header or columns: amino acid sequences
+    private void PasteSequences(SrmDocument document, string text)
+    {
+        var lineLengths = new List<double>();
+        int lineLen = 0;
+        var textNoMods = FastaSequence.StripModifications(Transition.StripChargeIndicators(text,
+            TransitionGroup.MIN_PRECURSOR_CHARGE, TransitionGroup.MAX_PRECURSOR_CHARGE, true));
+        foreach (char c in textNoMods)
+        {
+            if (!AminoAcid.IsExAA(c) && !char.IsWhiteSpace(c) && c != '*' && c != '.')
+            {
+                ShowMessage(UnexpectedCharacterMessage(c, lineLengths.Count + 1));
+                return;
+            }
+            if (c == '\n')
+            {
+                lineLengths.Add(lineLen);
+                lineLen = 0;
+            }
+            else if (!char.IsWhiteSpace(c))
+            {
+                lineLen++;
+            }
+        }
+        lineLengths.Add(lineLen);
+
+        var filter = document.Settings.PeptideSettings.Filter;
+        bool? peptideList = null;
+        if (lineLengths.Count == 1 && lineLen < filter.MaxPeptideLength)
+        {
+            peptideList = true;
+        }
+        else
+        {
+            var stats = new Statistics(lineLengths);
+            // All lines peptide length, or 3 out of 4
+            if (stats.Max() <= filter.MaxPeptideLength ||
+                (lineLengths.Count > 3 && stats.Percentile(0.75) <= filter.MaxPeptideLength))
+            {
+                peptideList = true;
+            }
+            // Probably a protein sequence, but asked about when the lines are short
+            else if (stats.Mean() >= 40)
+            {
+                peptideList = false;
+            }
+        }
+        if (peptideList.HasValue)
+        {
+            PasteSequences(text, peptideList.Value);
+            return;
+        }
+        new PasteTypeDlg().ShowDialog<bool?>(_mainWindow).ContinueWith(task =>
+        {
+            if (task.Result is { } isPeptideList)
+                PasteSequences(text, isPeptideList);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void PasteSequences(string text, bool peptideList)
+    {
+        if (peptideList)
+        {
+            FilterPeptideList(text, filtered => ImportSequences(filtered, true));
+            return;
+        }
+        if (text.Contains(@"."))
+        {
+            ShowMessage(@"Unexpected character '.' found.");
+            return;
+        }
+        ImportSequences(text, false);
+    }
+
+    // As SkylineWindow.Paste(string): the sequences under an unused name, as FASTA with ">>" for a custom name
+    private void ImportSequences(string text, bool peptideList)
+    {
+        if (_mainWindow.Document is not { } document)
+            return;
+        string seqId = document.GetPeptideGroupId(peptideList);
+        ImportFasta(PeptideGroupBuilder.PEPTIDE_LIST_PREFIX + TextUtil.LineSeparate(seqId, text), peptideList);
+    }
+
+    private void ImportFasta(string text, bool peptideList)
+    {
+        _ = _mainWindow.ImportFastaTextAsync(text, peptideList, peptideList ? @"Paste peptide list" : @"Paste FASTA");
+    }
+
+    /// <summary>
+    /// As EditMenu.FilterPeptideList: the pasted peptides, cleaned of white space and flanking residues, go to
+    /// <paramref name="paste"/>; when the peptide filter would not accept some, a
+    /// <see cref="PasteFilteredPeptidesDlg"/> asks whether to leave them out, and Cancel pastes nothing.
+    /// </summary>
+    private void FilterPeptideList(string text, Action<string> paste)
+    {
+        if (_mainWindow.Document is not { } document)
+            return;
+        var settings = document.Settings;
+        string[] pepSequences = text.Split('\n');
+        var listAllPeptides = new List<string>();
+        var listAcceptPeptides = new List<string>();
+        var listFilterPeptides = new List<string>();
+        for (int i = 0; i < pepSequences.Length; i++)
+        {
+            var charge = Transition.GetChargeFromIndicator(pepSequences[i].Trim(), TransitionGroup.MIN_PRECURSOR_CHARGE, TransitionGroup.MAX_PRECURSOR_CHARGE);
+            string pepSeqMod = CleanPeptideSequence(Transition.StripChargeIndicators(pepSequences[i], TransitionGroup.MIN_PRECURSOR_CHARGE, TransitionGroup.MAX_PRECURSOR_CHARGE, true));
+            string pepSeqClean = FastaSequence.StripModifications(pepSeqMod);
+            if (!charge.IsEmpty)
+                pepSeqMod += Transition.GetChargeIndicator(charge);
+            if (string.IsNullOrEmpty(pepSeqMod))
+                continue;
+            if (pepSeqClean.Contains(@"."))
+            {
+                ShowMessage(UnexpectedCharacterMessage('.', i + 1));
+                return;
+            }
+            listAllPeptides.Add(pepSeqMod);
+            if (settings.Accept(pepSeqClean))
+                listAcceptPeptides.Add(pepSeqMod);
+            else
+                listFilterPeptides.Add(pepSeqMod);
+        }
+        if (listFilterPeptides.Count == 0)
+        {
+            paste(TextUtil.LineSeparate(listAllPeptides));
+            return;
+        }
+        new PasteFilteredPeptidesDlg(listFilterPeptides).ShowDialog<bool?>(_mainWindow).ContinueWith(task =>
+        {
+            switch (task.Result)
+            {
+                case true:
+                    if (listAcceptPeptides.Count > 0)
+                        paste(TextUtil.LineSeparate(listAcceptPeptides));
+                    break;
+                case false:
+                    paste(TextUtil.LineSeparate(listAllPeptides));
+                    break;
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// As EditMenu.CleanPeptideSequence: the sequence without white space outside modification brackets, and
+    /// without the flanking residues of the form K.PEPTIDER.C.
+    /// </summary>
+    private static string CleanPeptideSequence(string s)
+    {
+        s = s.Trim();
+        if (s.IndexOfAny(new[] { '\n', '\r', '\t', ' ', '.' }) == -1)
+            return s;
+        var sb = new StringBuilder();
+        bool inParen = false;
+        foreach (char c in s)
+        {
+            if (c == '[' || c == '{')
+                inParen = true;
+            if (c == ']' || c == '}')
+                inParen = false;
+            // Modification names can have spaces
+            if (inParen || !char.IsWhiteSpace(c))
+                sb.Append(c);
+        }
+        if (sb.Length > 4 && sb[1] == '.' && sb[sb.Length - 2] == '.')
+        {
+            sb.Remove(0, 2);
+            sb.Remove(sb.Length - 2, 2);
+        }
+        return sb.ToString();
+    }
+
+    private static string UnexpectedCharacterMessage(char c, int line)
+    {
+        return string.Format(CultureInfo.CurrentCulture, @"Unexpected character '{0}' found on line {1}.", c, line);
     }
 
     /// <summary>

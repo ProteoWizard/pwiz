@@ -1317,23 +1317,62 @@ internal sealed class MainWindow : Window
     /// </summary>
     public async Task ImportFastaFileAsync(string path)
     {
+        if (Document == null)
+            return;
+        bool peptideList;
+        try
+        {
+            using var reader = new StreamReader(path);
+            peptideList = (reader.ReadLine() ?? string.Empty).StartsWith(PeptideGroupBuilder.PEPTIDE_LIST_PREFIX);
+        }
+        catch (Exception e)
+        {
+            _ = MessageDialog.ShowAsync(this, string.Format(CultureInfo.CurrentCulture, "Failed reading the file {0}. {1}",
+                path, e.Message), AppName);
+            return;
+        }
+        await ImportFastaAsync(() => new StreamReader(path), () => Helpers.CountLinesInFile(path), peptideList,
+            "Import FASTA", docPair => pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSingleMessageEntry(
+                new pwiz.Skyline.Model.AuditLog.MessageInfo(pwiz.Skyline.Model.AuditLog.MessageType.imported_fasta,
+                    docPair.NewDocumentType, pwiz.Skyline.Model.AuditLog.AuditLogPath.Create(path))),
+            e => string.Format(CultureInfo.CurrentCulture, "Failed reading the file {0}. {1}", path, e.Message));
+    }
+
+    /// <summary>
+    /// As SkylineWindow.ImportFasta for pasted text: imports <paramref name="text"/>, FASTA or, when
+    /// <paramref name="peptideList"/>, a "&gt;&gt;" peptide list, as <see cref="ImportFastaFileAsync"/> imports a
+    /// file, recording the text in the audit log.
+    /// </summary>
+    public Task ImportFastaTextAsync(string text, bool peptideList, string description)
+    {
+        return ImportFastaAsync(() => new StringReader(text), () => Helpers.CountLinesInString(text), peptideList,
+            description, docPair => pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSingleMessageEntry(
+                new pwiz.Skyline.Model.AuditLog.MessageInfo(peptideList
+                        ? pwiz.Skyline.Model.AuditLog.MessageType.imported_peptide_list
+                        : pwiz.Skyline.Model.AuditLog.MessageType.imported_fasta_paste,
+                    docPair.NewDocumentType), text),
+            e => e.Message);
+    }
+
+    private async Task ImportFastaAsync(Func<TextReader> openReader, Func<long> countLines, bool peptideList,
+        string description, Func<SrmDocumentPair, pwiz.Skyline.Model.AuditLog.AuditLogEntry> createAuditEntry,
+        Func<Exception, string> errorMessage)
+    {
         if (Document is not { } docCurrent)
             return;
         var insertPath = _tree.SelectedNode?.Path;
-        const string description = "Import FASTA";
         ModificationMatcher? matcher = null;
         SrmDocument docNew;
         int emptyProteins;
         try
         {
-            string firstLine;
-            using (var reader = new StreamReader(path))
-                firstLine = reader.ReadLine() ?? string.Empty;
             List<string>? peptideListLines = null;
-            if (firstLine.StartsWith(PeptideGroupBuilder.PEPTIDE_LIST_PREFIX))
+            if (peptideList)
             {
                 matcher = new ModificationMatcher();
-                peptideListLines = ReadPeptideList(path, out var sequences);
+                List<string> sequences;
+                using (var reader = openReader())
+                    peptideListLines = ReadPeptideList(reader, out sequences);
                 matcher.CreateMatches(docCurrent.Settings, sequences, Settings.Default.StaticModList, Settings.Default.HeavyModList);
                 if (!string.IsNullOrEmpty(matcher.FoundMatches) && !await MultiButtonMsgDlg.ShowOkCancel(this,
                         TextUtil.LineSeparate("Would you like to use the Unimod definitions for the following modifications?",
@@ -1346,8 +1385,8 @@ internal sealed class MainWindow : Window
             var finalMatcher = matcher;
             (docNew, emptyProteins) = await Task.Run(() =>
             {
-                long lineCount = Helpers.CountLinesInFile(path);
-                using TextReader reader = peptideListLines != null ? new StringListReader(peptideListLines) : new StreamReader(path);
+                long lineCount = countLines();
+                using TextReader reader = peptideListLines != null ? new StringListReader(peptideListLines) : openReader();
                 var imported = docCurrent.ImportFasta(reader, progressMonitor, lineCount, finalMatcher, insertPath,
                     out _, out _, out int empty);
                 return (imported, empty);
@@ -1355,8 +1394,7 @@ internal sealed class MainWindow : Window
         }
         catch (Exception e)
         {
-            _ = MessageDialog.ShowAsync(this, string.Format(CultureInfo.CurrentCulture, "Failed reading the file {0}. {1}",
-                path, e.Message), AppName);
+            _ = MessageDialog.ShowAsync(this, errorMessage(e), AppName);
             return;
         }
         if (!ReferenceEquals(Document, docCurrent))
@@ -1399,10 +1437,7 @@ internal sealed class MainWindow : Window
             docNew.Settings.UpdateDefaultModifications(false);
         }
 
-        _documentWindow.ModifyDocument(description, _ => docNew, docPair =>
-            pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSingleMessageEntry(
-                new pwiz.Skyline.Model.AuditLog.MessageInfo(pwiz.Skyline.Model.AuditLog.MessageType.imported_fasta,
-                    docPair.NewDocumentType, pwiz.Skyline.Model.AuditLog.AuditLogPath.Create(path))));
+        _documentWindow.ModifyDocument(description, _ => docNew, createAuditEntry);
         _status.Text = "Ready";
         // The first protein added is selected
         var added = docNew.MoleculeGroups.FirstOrDefault(group => docCurrent.FindNodeIndex(group.Id) < 0);
@@ -1411,15 +1446,14 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>
-    /// The lines of a peptide list file, as SkylineWindow.ImportFasta reads one: its "&gt;&gt;" lines, and each
+    /// The lines of a peptide list, as SkylineWindow.ImportFasta reads one: its "&gt;&gt;" lines, and each
     /// peptide with its N-terminal modification normalized; <paramref name="sequences"/> are the peptides
     /// without charge indicators, for matching their modifications.
     /// </summary>
-    private static List<string> ReadPeptideList(string path, out List<string> sequences)
+    private static List<string> ReadPeptideList(TextReader reader, out List<string> sequences)
     {
         sequences = new List<string>();
         var lines = new List<string>();
-        using var reader = new StreamReader(path);
         lines.Add(reader.ReadLine() ?? string.Empty);
         string? line;
         while ((line = reader.ReadLine()) != null)
@@ -2103,6 +2137,16 @@ internal sealed class MainWindow : Window
         transitions.Items.Add(allIonsSeparator);
         foreach (var item in allIons)
             transitions.Items.Add(item.Item);
+        // As ViewMenu's splitGraphMenuItem: precursor and product ions in separate panes
+        var splitGraph = CommandItem("Split _Graph", null, () =>
+        {
+            ChromatogramView.SplitGraph = !ChromatogramView.SplitGraph;
+            if (_state != null)
+                SetState(_state);
+        });
+        splitGraph.ToggleType = MenuItemToggleType.CheckBox;
+        transitions.Items.Add(new Separator());
+        transitions.Items.Add(splitGraph);
         transitions.SubmenuOpened += (_, _) =>
         {
             var current = TransitionDisplayExtensions.FromPersistedString(Settings.Default.ShowTransitionGraphs);
@@ -2117,6 +2161,7 @@ internal sealed class MainWindow : Window
                 item.Item.IsVisible = showAllIons;
                 item.Item.IsChecked = item.Display == Settings.Default.ShowTransitionGraphs;
             }
+            splitGraph.IsChecked = ChromatogramView.SplitGraph;
         };
         return transitions;
     }
