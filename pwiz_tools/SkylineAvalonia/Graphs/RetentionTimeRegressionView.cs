@@ -421,7 +421,7 @@ internal sealed class RetentionTimeRegressionView : GraphView
     /// </summary>
     private void EditCalculator(RCalcIrt? calcOld)
     {
-        if (_state is not { } state || TopLevel.GetTopLevel(this) is not Window owner)
+        if (_state is not { } state || OwnerWindow is not { } owner)
             return;
         var list = Settings.Default.RTScoreCalculatorList;
         var existing = list.Where(calc => !Equals(calc.Name, calcOld?.Name)).ToList();
@@ -448,7 +448,7 @@ internal sealed class RetentionTimeRegressionView : GraphView
     /// <summary>Set Threshold, as SkylineWindow.ShowRegressionRTThresholdDlg: the least r of the refined regression.</summary>
     private void ShowRegressionRTThresholdDlg()
     {
-        if (TopLevel.GetTopLevel(this) is not Window owner)
+        if (OwnerWindow is not { } owner)
             return;
         new EditUI.RegressionRTThresholdDlg(Settings.Default.RTResidualRThreshold).ShowDialog<double?>(owner).ContinueWith(task =>
         {
@@ -465,7 +465,7 @@ internal sealed class RetentionTimeRegressionView : GraphView
     /// </summary>
     private void CreateRegression()
     {
-        if (_snapshot == null || _state is not { } state || TopLevel.GetTopLevel(this) is not Window owner)
+        if (_snapshot == null || _state is not { } state || OwnerWindow is not { } owner)
             return;
         var regression = (_settings?.Refine == true ? _snapshot.RegressionRefined : null) ?? _snapshot.RegressionAll;
         if (regression == null)

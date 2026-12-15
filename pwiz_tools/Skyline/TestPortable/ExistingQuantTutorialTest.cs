@@ -488,14 +488,13 @@ namespace pwiz.SkylineTestPortable
             App.SelectedPath = groupPath;
             if (UiName != UI_WINFORMS)
             {
-                // WinForms Skyline shows a graph for each replicate once the document has results; Avalonia's
-                // View > Chromatogram shows the graph of the replicate chosen, where the peak is dragged out
+                // View > Chromatogram brings forward the graph of the replicate chosen, where the peak is dragged out
                 Completed(App.ClickMainMenuItem("View > Chromatogram"));
                 string chromatogramFormId = CHROMATOGRAM_GRAPH + ":" + MRMER_REPLICATE;
                 WaitForCondition(() => App.OpenWindows.Any(window => window.FormId == chromatogramFormId),
                     message: @"Expecting " + chromatogramFormId);
                 Completed(App.ClickMainMenuItem("View > Auto-Zoom > Best Peak"));
-                Completed(FindWindow(CHROMATOGRAM_GRAPH).DragGraphXAxis(peakStart, peakEnd));
+                Completed(App.GetWindow(chromatogramFormId).DragGraphXAxis(peakStart, peakEnd));
             }
             else
             {

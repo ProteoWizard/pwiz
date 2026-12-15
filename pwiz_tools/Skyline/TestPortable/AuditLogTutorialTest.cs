@@ -359,16 +359,15 @@ namespace pwiz.SkylineTestPortable
             App.SelectedPath = groupPath;
             if (UiName != UI_WINFORMS)
             {
-                // WinForms Skyline shows a graph for each replicate once the document has results; Avalonia's
-                // View > Chromatogram shows the graph of the replicate chosen, where the peak is dragged out as
-                // the tutorial has the reader do it
+                // View > Chromatogram brings forward the graph of the replicate chosen, where the peak is dragged
+                // out as the tutorial has the reader do it
                 Completed(App.ClickMainMenuItem("View > Chromatogram"));
                 string chromatogramFormId = CHROMATOGRAM_GRAPH + ":" + SAMPLE_REPLICATE;
                 WaitForCondition(() => App.OpenWindows.Any(window => window.FormId == chromatogramFormId),
                     message: @"Expecting " + chromatogramFormId);
                 Completed(App.ClickMainMenuItem("View > Auto-Zoom > Best Peak"));
                 TakeScreenshot(MainWindow, 15, 936, 527);
-                Completed(FindWindow(CHROMATOGRAM_GRAPH).DragGraphXAxis(PEAK_START, PEAK_END));
+                Completed(App.GetWindow(chromatogramFormId).DragGraphXAxis(PEAK_START, PEAK_END));
             }
             else
             {
@@ -503,7 +502,7 @@ namespace pwiz.SkylineTestPortable
             Completed(App.ClickMainMenuItem("View > Calibration Curve"));
             WaitForCondition(() => App.OpenWindows.Any(window => window.FormId.StartsWith(CALIBRATION_FORM)),
                 message: @"Expecting " + CALIBRATION_FORM);
-            string chromatogramFormId = FindWindow(CHROMATOGRAM_GRAPH).FormId;
+            string chromatogramFormId = CHROMATOGRAM_GRAPH + ":" + App.Document.Settings.MeasuredResults.Chromatograms[0].Name;
             Completed(CalibrationForm.DockBeside(chromatogramFormId, "Right"));
             Completed(FindWindow(AUDIT_LOG_FORM).DockBeside(chromatogramFormId, "Bottom"));
             TakeCoverScreenshot();

@@ -529,7 +529,7 @@ namespace pwiz.SkylineTestPortable
                 int shownReplicate = App.SelectedResultsIndex;
                 ActivateReplicate(replicate);
                 Completed(App.ClickMainMenuItem("View > Chromatogram"));
-                var chromatogramGraph = FindWindow("GraphChromatogram");
+                var chromatogramGraph = App.GetWindow(CHROMATOGRAM_GRAPH + ":" + replicate);
                 Completed(remove
                     ? chromatogramGraph.ClickMenuItem(null, "Remove Peak")
                     : chromatogramGraph.DragGraphXAxis(startTime.Value, endTime.Value));
@@ -566,8 +566,8 @@ namespace pwiz.SkylineTestPortable
         {
             if (!ActivateReplicate(replicate))
                 return null;
-            // WinForms Skyline shows a graph for each replicate once the document has results, Avalonia one that
-            // follows the replicate chosen, which its View menu shows or brings forward
+            // Skyline shows a graph for each replicate once the document has results; Avalonia's View menu also
+            // brings forward the graph of the replicate chosen
             if (UiName != UI_WINFORMS)
                 Completed(App.ClickMainMenuItem("View > Chromatogram"));
             string formId = CHROMATOGRAM_GRAPH + ":" + replicate;

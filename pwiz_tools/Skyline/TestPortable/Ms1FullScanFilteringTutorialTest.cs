@@ -160,7 +160,10 @@ namespace pwiz.SkylineTestPortable
             // The original's NewTargetsFinal counts, as the dialog's status line gives them
             var texts = associateProteins.GetTexts();
             Assert.IsTrue(texts.Contains(@"11 proteins, 50 peptides, 51 precursors, 153 transitions"), string.Join(@" | ", texts));
-            Completed(associateProteins.DismissWithAcceptButton());
+            // OK starts the import, whose progress window may already show
+            var finished = associateProteins.DismissWithAcceptButton();
+            Assert.IsTrue(finished.Completed || finished.FormId.StartsWith(@"AllChromatogramsGraph:"),
+                @"{0} is in the way: {1}", finished.FormId, finished.Message);
             WaitForCondition(() => !ReferenceEquals(document, App.Document) && App.Document.Settings.HasResults,
                 message: @"Expecting the import to start");
             WaitForCondition(() => App.OpenWindows.All(window => !window.FormId.StartsWith(WIZARD + ":")),
@@ -239,7 +242,7 @@ namespace pwiz.SkylineTestPortable
             {
                 App.SelectedResultsIndex = chromIndex;
                 Completed(App.ClickMainMenuItem("View > Chromatogram"));
-                Completed(FindWindow("GraphChromatogram").DragGraphXAxis(startTime, endTime));
+                Completed(App.GetWindow(@"GraphChromatogram:" + chromatograms.Name).DragGraphXAxis(startTime, endTime));
             }
             else
             {

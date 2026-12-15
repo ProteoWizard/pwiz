@@ -249,7 +249,7 @@ namespace pwiz.SkylineTestPortable
             {
                 App.SelectedResultsIndex = chromIndex;
                 Completed(App.ClickMainMenuItem("View > Chromatogram"));
-                Completed(FindWindow("GraphChromatogram").DragGraphXAxis(startTime, endTime));
+                Completed(App.GetWindow(@"GraphChromatogram:" + chromatogramSet.Name).DragGraphXAxis(startTime, endTime));
             }
             else
             {

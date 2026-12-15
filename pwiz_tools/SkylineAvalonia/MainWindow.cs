@@ -2415,8 +2415,9 @@ internal sealed class MainWindow : Window
 
     /// <summary>
     /// As SkylineWindow.comboResults_SelectedIndexChanged: the chromatogram graph of the replicate chosen comes
-    /// forward. With none of its own, the least recently shown graph changes to show it, as Skyline's does once
-    /// it has as many graphs as it allows, without taking its pane from the window the user works in.
+    /// forward, opening when no chromatogram graph is open. With none of its own, the least recently shown graph
+    /// changes to show it, as Skyline's does once it has as many graphs as it allows, without taking its pane
+    /// from the window the user works in.
     /// </summary>
     private void ShowChromatogramGraphOf(string replicate)
     {
@@ -2428,16 +2429,88 @@ internal sealed class MainWindow : Window
         else if (_chromatogramGraphs.Count > 0)
         {
             var graph = _chromatogramGraphs[0];
-            var view = (ChromatogramView)_liveReports[graph.Id!].View;
-            _liveReports.Remove(graph.Id!);
-            graph.Id = ChromatogramGraphId(replicate);
-            graph.Title = replicate;
-            _liveReports.Add(graph.Id, (graph, view));
-            view.ReplicateName = replicate;
-            if (_state != null)
-                view.Update(_state);
+            RetitleChromatogramGraph(graph, replicate);
             MoveToMostRecent(graph);
         }
+        else
+        {
+            var focused = FocusManager?.GetFocusedElement();
+            ShowChromatogramGraph(replicate);
+            // The replicate list keeps the focus, as Skyline's does
+            focused?.Focus();
+        }
+    }
+
+    /// <summary>Changes a chromatogram graph to show <paramref name="replicate"/>, titled with its name.</summary>
+    private void RetitleChromatogramGraph(Document graph, string replicate)
+    {
+        var view = (ChromatogramView)_liveReports[graph.Id!].View;
+        _liveReports.Remove(graph.Id!);
+        graph.Id = ChromatogramGraphId(replicate);
+        graph.Title = replicate;
+        _liveReports.Add(graph.Id, (graph, view));
+        view.ReplicateName = replicate;
+        if (_state != null)
+            view.Update(_state);
+    }
+
+    /// <summary>
+    /// As SkylineWindow.OnDocumentUIChanged when the results change: a replicate renamed keeps its chromatogram
+    /// graph, titled with its new name.
+    /// </summary>
+    private void RenameChromatogramGraphs(SrmDocument? before, SrmDocument document)
+    {
+        var resultsBefore = before?.Settings.MeasuredResults;
+        var results = document.Settings.MeasuredResults;
+        if (resultsBefore == null || results == null || ReferenceEquals(resultsBefore, results))
+            return;
+        foreach (var graph in _chromatogramGraphs.ToList())
+        {
+            string name = ((ChromatogramView)_liveReports[graph.Id!].View).ReplicateName;
+            if (resultsBefore.TryGetChromatogramSet(name, out var setBefore, out _) &&
+                results.TryGetChromatogramSet(setBefore.Id.GlobalIndex, out var set, out _) &&
+                !Equals(set.Name, name) && !_liveReports.ContainsKey(ChromatogramGraphId(set.Name)))
+            {
+                RetitleChromatogramGraph(graph, set.Name);
+            }
+        }
+    }
+
+    /// <summary>
+    /// As SkylineWindow.OnDocumentUIChanged when a change adds replicates: a chromatogram graph for each new
+    /// replicate, while fewer than Skyline's most chromatogram graphs are open, with the first of them on top.
+    /// The focus stays where it was.
+    /// </summary>
+    private void ShowNewChromatogramGraphs(SrmDocument? before, SrmDocument document)
+    {
+        var results = document.Settings.MeasuredResults;
+        var resultsBefore = before?.Settings.MeasuredResults;
+        if (results == null || ReferenceEquals(results, resultsBefore))
+            return;
+        var replicatesBefore = resultsBefore?.Chromatograms.Select(set => set.Id.GlobalIndex).ToHashSet() ?? new HashSet<int>();
+        var added = results.Chromatograms.Where(set => !replicatesBefore.Contains(set.Id.GlobalIndex))
+            .Select(set => set.Id.GlobalIndex).ToList();
+        if (added.Count == 0)
+            return;
+        var focused = FocusManager?.GetFocusedElement();
+        string? first = null;
+        foreach (int globalIndex in added)
+        {
+            if (!results.TryGetChromatogramSet(globalIndex, out var set, out _) ||
+                _liveReports.ContainsKey(ChromatogramGraphId(set.Name)))
+            {
+                continue;
+            }
+            if (_chromatogramGraphs.Count >= Settings.Default.MaxChromatogramGraphs)
+                break;
+            ShowChromatogramGraph(set.Name);
+            first ??= set.Name;
+        }
+        if (first == null)
+            return;
+        // The first is on top, since it gets its chromatograms first
+        ShowChromatogramGraph(first);
+        focused?.Focus();
     }
 
     /// <summary>View > Chromatograms > Previous or Next Replicate: the replicate before or after the one chosen.</summary>
@@ -2927,7 +3000,9 @@ internal sealed class MainWindow : Window
         UpdateModeUI(document, false);
         _tree.ReplaceRoots(TargetNode.ForDocument(document));
         ShowProperties(_tree.SelectedNode);
+        var before = _state?.Document;
         SetReplicates(document, _replicates.SelectedItem as string);
+        RenameChromatogramGraphs(before, document);
         CloseRemovedChromatogramGraphs(document);
         var state = LiveReportState.Create(document, path, _documentWindow);
         SetState(state with
@@ -2935,6 +3010,7 @@ internal sealed class MainWindow : Window
             Selection = _tree.SelectedNodes.Select(node => node.Path).ToList(),
             ReplicateIndex = Math.Max(0, _replicates.SelectedIndex),
         });
+        ShowNewChromatogramGraphs(before, document);
         ShowDocumentDetails(document, path);
     }
 

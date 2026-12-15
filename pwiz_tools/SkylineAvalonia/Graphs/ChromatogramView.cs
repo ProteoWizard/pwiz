@@ -211,7 +211,20 @@ internal sealed class ChromatogramView : GraphView
         };
         int replicateIndex = state.Document.Settings.MeasuredResults?.Chromatograms.ToList()
             .FindIndex(chromatograms => chromatograms.Name == ReplicateName) ?? -1;
-        _chromatograms.Calculate(state.Selection.ToList(), replicateIndex);
+        try
+        {
+            _chromatograms.Calculate(state.Selection.ToList(), replicateIndex);
+        }
+        // As GraphChromatogram.UpdateGraph: chromatograms that cannot be read, as from a cache an import is
+        // still writing, say so in place of the graph until the next change draws it again
+        catch (Exception x) when (x is InvalidDataException or IOException or NotSupportedException or
+                                      UnauthorizedAccessException or ObjectDisposedException)
+        {
+            _chromatograms = null;
+            SetLowerPaneCount(0);
+            ShowMessage(string.Format(CultureInfo.CurrentCulture, "Chromatograms (load failed: {0})", x.Message));
+            return;
+        }
         if (_chromatograms.Status != ReplicateChromatograms.GraphStatus.Ok)
             SetLowerPaneCount(0);
         switch (_chromatograms.Status)

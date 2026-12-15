@@ -236,12 +236,14 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// <summary>The window that owns the graph's dialogs when the graph is in none, as behind another tab.</summary>
     public Window? DialogOwner { get; set; }
 
+    /// <summary>The window the graph's dialogs belong to: the one it is in, or, behind another tab, <see cref="DialogOwner"/>.</summary>
+    protected Window? OwnerWindow => TopLevel.GetTopLevel(this) as Window ?? DialogOwner;
+
     /// <summary>Shows the graph's properties, drawing the graphs again when they change.</summary>
     public void ShowProperties()
     {
         var dlg = CreatePropertiesDlg();
-        // A graph in a tab not shown is in no window
-        var owner = TopLevel.GetTopLevel(this) as Window ?? DialogOwner;
+        var owner = OwnerWindow;
         if (dlg == null || owner == null)
             return;
         dlg.ShowDialog<bool>(owner).ContinueWith(task =>
