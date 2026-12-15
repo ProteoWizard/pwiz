@@ -956,21 +956,7 @@ internal sealed class ImportPeptideSearchDlg : Window
         if (precursorCharges != null)
             filter = filter.ChangePeptidePrecursorCharges(precursorCharges);
         var libraries = transitionSettings.Libraries;
-        if (IsDdaWorkflow)
-        {
-            if (acquisitionMethod == FullScanAcquisitionMethod.None)
-            {
-                filter = filter.ChangePeptideIonTypes(new[] { IonType.precursor });
-                if (libraries.MinIonCount > 0)
-                    libraries = libraries.ChangeMinIonCount(0);
-            }
-            else if (!filter.PeptideIonTypes.Contains(IonType.precursor))
-            {
-                filter = filter.ChangePeptideIonTypes(filter.PeptideIonTypes.Append(IonType.precursor).ToList());
-            }
-        }
-        if (!filter.AutoSelect)
-            filter = filter.ChangeAutoSelect(true);
+        filter = ImportPeptideSearch.GetSearchFilter(filter, IsDdaWorkflow, acquisitionMethod, ref libraries);
         Helpers.AssignIfEquals(ref filter, transitionSettings.Filter);
         Helpers.AssignIfEquals(ref fullScan, fullScanOld);
         var prediction = transitionSettings.Prediction.ChangePrecursorMassType(precursorMassType);
