@@ -631,55 +631,14 @@ internal sealed class ImportPeptideSearchDlg : Window
     #region Transition settings page
 
     /// <summary>
-    /// As TransitionSettingsControl.Initialize for the PRM and DIA workflows: document defaults replaced by ones
-    /// that suit them, and library picking always filtered.
+    /// As TransitionSettingsControl.Initialize for the PRM and DIA workflows: the settings
+    /// <see cref="ImportPeptideSearch.GetWorkflowTransitionSettings"/> gives them.
     /// </summary>
     private void InitializeTransitionSettings()
     {
         var settings = _document.Settings.TransitionSettings;
         if (WorkflowType != Workflow.dda)
-        {
-            var defSettings = SrmSettingsList.GetDefault().TransitionSettings;
-            var defFilter = defSettings.Filter;
-            if (Equals(settings.Filter, defFilter) ||
-                Equals(settings.Filter, defFilter
-                    .ChangePeptideIonTypes(defFilter.PeptideIonTypes.Union(new[] { IonType.precursor }).ToArray())
-                    .ChangeSmallMoleculeIonTypes(defFilter.SmallMoleculeIonTypes.Union(new[] { IonType.precursor }).ToArray())
-                    .ChangeExclusionUseDIAWindow(defFilter.ExclusionUseDIAWindow || WorkflowType == Workflow.dia)))
-            {
-                settings = settings.ChangeFilter(settings.Filter
-                    .ChangePeptidePrecursorCharges(new[] { Adduct.DOUBLY_PROTONATED, Adduct.TRIPLY_PROTONATED })
-                    .ChangePeptideProductCharges(new[] { Adduct.SINGLY_PROTONATED, Adduct.DOUBLY_PROTONATED })
-                    .ChangePeptideIonTypes(new[] { IonType.y, IonType.b, IonType.precursor })
-                    .ChangeFragmentRangeFirstName(TransitionFilter.StartFragmentFinder.ION_3.GetKey())
-                    .ChangeFragmentRangeLastName(TransitionFilter.EndFragmentFinder.LAST_ION.GetKey())
-                    .ChangeMeasuredIons(Array.Empty<MeasuredIon>()));
-            }
-            else if (settings.Libraries.Pick == TransitionLibraryPick.all)
-            {
-                settings = settings.ChangeFilter(settings.Filter
-                    .ChangeFragmentRangeFirstName(TransitionFilter.StartFragmentFinder.ION_1.GetKey())
-                    .ChangeFragmentRangeLastName(TransitionFilter.EndFragmentFinder.LAST_ION.GetKey())
-                    .ChangeMeasuredIons(Array.Empty<MeasuredIon>())
-                    .ChangeExclusionUseDIAWindow(false));
-            }
-            var libraries = settings.Libraries.ChangePick(TransitionLibraryPick.filter);
-            var defLibraries = defSettings.Libraries;
-            if (Equals(libraries.IonMatchMzTolerance, defLibraries.IonMatchMzTolerance))
-                libraries = libraries.ChangeIonMatchMzTolerance(new MzTolerance(0.05));
-            if (libraries.IonCount == defLibraries.IonCount)
-                libraries = libraries.ChangeIonCount(6);
-            if (libraries.MinIonCount == defLibraries.MinIonCount)
-                libraries = libraries.ChangeMinIonCount(Math.Min(6, libraries.IonCount));
-            settings = settings.ChangeLibraries(libraries);
-            var instrument = settings.Instrument;
-            var defInstrument = defSettings.Instrument;
-            if (instrument.MinMz == defInstrument.MinMz)
-                instrument = instrument.ChangeMinMz(50);
-            if (instrument.MaxMz == defInstrument.MaxMz)
-                instrument = instrument.ChangeMaxMz(2000);
-            settings = settings.ChangeInstrument(instrument);
-        }
+            settings = ImportPeptideSearch.GetWorkflowTransitionSettings(settings, WorkflowType == Workflow.dia);
         SetTransitionFields(settings);
     }
 
