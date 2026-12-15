@@ -22,19 +22,11 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Properties;
 using Pwiz.Gui.Dialogs;
 
 namespace pwiz.SkylineAvalonia.EditUI;
-
-/// <summary>How graphs are dealt into groups: each group filled in turn, or one graph to each group in turn.</summary>
-internal enum GroupGraphsType { separated, distributed }
-
-/// <summary>How the groups are laid out: in rows and columns close to square, in one row, or in one column.</summary>
-internal enum DisplayGraphsType { Tiled, Row, Column }
-
-/// <summary>The order the graphs are dealt in: as they are placed, or as Skyline lists them, or by run time.</summary>
-internal enum GroupGraphsOrder { Position, Document, Acquired_Time }
 
 /// <summary>What <see cref="ArrangeGraphsGroupedDlg"/> chose, for the main window to arrange its graphs by.</summary>
 internal sealed record GroupedArrangement(int Groups, GroupGraphsType GroupType, DisplayGraphsType DisplayType,

@@ -38,6 +38,8 @@ using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.ProteomeDatabase.Fasta;
 using pwiz.Skyline;
+using pwiz.Skyline.Controls.Layout;
+using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
@@ -72,7 +74,7 @@ namespace pwiz.SkylineAvalonia;
 /// View > Live Reports opens Skyline's grids as documents beside the summary, kept up to date with
 /// the selection in the tree and the replicate chosen in the toolbar.
 /// </summary>
-internal sealed class MainWindow : Window
+internal sealed partial class MainWindow : Window
 {
     public const string AppName = "Skyline";
 
@@ -190,8 +192,8 @@ internal sealed class MainWindow : Window
         };
 
         var factory = _factory;
-        var targets = new Tool { Id = "SequenceTreeForm", Title = "Targets", Content = _tree, CanClose = false };
-        var properties = new Tool { Id = "Properties", Title = "Properties", Content = new ScrollViewer { Content = _properties }, CanClose = false };
+        var targets = _targetsTool = new Tool { Id = "SequenceTreeForm", Title = "Targets", Content = _tree, CanClose = false };
+        var properties = _propertiesTool = new Tool { Id = "Properties", Title = "Properties", Content = new ScrollViewer { Content = _properties }, CanClose = false };
         _summaryDocument = new Document { Id = "Summary", Title = "Document", Content = new ScrollViewer { Content = _summary }, CanClose = false };
         _documents = new DocumentDock
         {
@@ -2238,6 +2240,7 @@ internal sealed class MainWindow : Window
 
     private MenuItem LiveReportItem(string header, string id, string title, Func<ILiveReport> create)
     {
+        _reportFactories[id] = (title, create);
         var item = new MenuItem { Header = header };
         item.Click += (_, _) => ShowLiveReport(id, title, create);
         return item;
@@ -2644,8 +2647,6 @@ internal sealed class MainWindow : Window
         };
     }
 
-    private const double MAX_TILED_ASPECT_RATIO = 2;
-
     /// <summary>View > Arrange Graphs, as Skyline's: the open graphs and grids laid out in panes.</summary>
     private MenuItem CreateArrangeGraphsMenu()
     {
@@ -2713,8 +2714,11 @@ internal sealed class MainWindow : Window
         _factory.SetFocusedDockable(pane, dockable);
     }
 
-    /// <summary>The part of the layout between the Targets and Properties panes, where the graphs and grids open.</summary>
-    private IDockable GraphArea => _layout.VisibleDockables!.First(dockable => dockable is not IToolDock && dockable is not IProportionalDockSplitter);
+    /// <summary>
+    /// The part of the layout between the left and right panes, where the graphs and grids open: the middle of the
+    /// five parts of the main row, which are the left panes, a splitter, this, a splitter and the right panes.
+    /// </summary>
+    private IDockable GraphArea => _layout.VisibleDockables![2];
 
     /// <summary>
     /// The graphs and grids open in the graph area, as SkylineWindow.GetArrangeableGraphs: in the order they are
@@ -2784,58 +2788,13 @@ internal sealed class MainWindow : Window
         // focuses it when it lays out the panes, after this returns
         _arrangingGraphs = true;
         Dispatcher.UIThread.Post(() => _arrangingGraphs = false, DispatcherPriority.Background);
-        groups = Math.Max(1, Math.Min(groups, graphs.Count));
         var graphArea = GraphArea;
         // The graph area's size, from the window's and the share the side panes take of its width
-        double sideShare = _layout.VisibleDockables!.OfType<IToolDock>().Sum(side => double.IsNaN(side.Proportion) ? 0 : side.Proportion);
+        double sideShare = _layout.VisibleDockables!.Where(side => !ReferenceEquals(side, graphArea) && side is not IProportionalDockSplitter)
+            .Sum(side => double.IsNaN(side.Proportion) ? 0 : side.Proportion);
         double width = Math.Max(1, _dockControl.Bounds.Width * (1 - sideShare));
         double height = Math.Max(1, _dockControl.Bounds.Height);
-        int rows;
-        if (displayType == DisplayGraphsType.Row)
-            rows = 1;
-        else if (displayType == DisplayGraphsType.Column)
-            rows = groups;
-        else
-        {
-            rows = 1;
-            while (rows < groups && height / rows / (width / (groups / rows + (groups % rows > 0 ? 1 : 0))) > MAX_TILED_ASPECT_RATIO)
-                rows++;
-        }
-        int longRows = groups % rows;
-        int columnsShort = groups / rows;
-
-        // The graphs of each pane, row by row
-        var tiles = new List<List<List<IDockable>>>();
-        for (int iRow = 0; iRow < rows; iRow++)
-        {
-            int columns = columnsShort + (iRow < longRows ? 1 : 0);
-            tiles.Add(Enumerable.Range(0, columns).Select(_ => new List<IDockable>()).ToList());
-        }
-        if (groupType == GroupGraphsType.distributed)
-        {
-            // As if dealing a deck of cards over the groups
-            for (int iGraph = 0; iGraph < graphs.Count;)
-            {
-                foreach (var pane in tiles.SelectMany(rowTiles => rowTiles))
-                {
-                    if (iGraph < graphs.Count)
-                        pane.Add(graphs[iGraph++]);
-                }
-            }
-        }
-        else
-        {
-            // Filling each group before going on to the next
-            int longGroups = graphs.Count % groups;
-            int tabsShort = graphs.Count / groups;
-            int iGroup = 0, iGraph = 0;
-            foreach (var pane in tiles.SelectMany(rowTiles => rowTiles))
-            {
-                int tabs = tabsShort + (iGroup++ < longGroups ? 1 : 0);
-                for (int iTab = 0; iTab < tabs; iTab++)
-                    pane.Add(graphs[iGraph++]);
-            }
-        }
+        var tiles = GraphArrangement.Arrange(graphs, groups, groupType, displayType, width, height);
 
         // The panes that held the graphs let them go, so that each graph is in just one
         if (graphArea is IDock oldArea)
@@ -2989,6 +2948,8 @@ internal sealed class MainWindow : Window
         CloseRemovedChromatogramGraphs(document);
         SetState(LiveReportState.Create(document, path, _documentWindow));
         ShowDocumentDetails(document, path);
+        if (path != null)
+            ShowOpenedDocumentLayout(document, path);
     }
 
     /// <summary>
@@ -3324,6 +3285,7 @@ internal sealed class MainWindow : Window
             if (_state != null)
                 SetState(_state with { DocumentPath = path });
             ShowDocumentDetails(_documentContainer?.Document ?? document, path);
+            SaveWindowLayout(path);
         });
     }
 
