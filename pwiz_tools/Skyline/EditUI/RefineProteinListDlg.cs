@@ -111,81 +111,27 @@ namespace pwiz.Skyline.EditUI
    
         public void OkDialog()
         {
-            var reader = new StringReader(ProteinsText);
-            var notFoundLines = new List<string>();
-            var acceptedProteins = new HashSet<string>();
-            var setProteinNames = GetProteinNames();
-
-            string line;
-            while ((line = reader.ReadLine()) != null)
+            ProteinSpecType = proteinNames.Checked ? RefinementSettings.ProteinSpecType.name
+                : proteinAccessions.Checked ? RefinementSettings.ProteinSpecType.accession
+                : RefinementSettings.ProteinSpecType.preferred;
+            var list = AcceptedProteinList.Read(_document, ProteinsText, ProteinSpecType);
+            var errorMessage = list.GetErrorMessage();
+            if (errorMessage != null)
             {
-                line = line.Trim();
-                if (string.IsNullOrEmpty(line))
-                    continue;
-              
-                if (!setProteinNames.Contains(line))
-                    notFoundLines.Add(line);
-                else
-                    acceptedProteins.Add(line);
-            }
-
-            if (acceptedProteins.Count == 0)
-            {
-                MessageDlg.Show(this, Resources.RefineListDlgProtein_OkDialog_None_of_the_specified_proteins_are_in_the_document_);
+                MessageDlg.Show(this, errorMessage);
                 return;
             }
-            if (notFoundLines.Count > 0)
-            {
-                string message;
-                if (notFoundLines.Count == 1)
-                {
-                    message = string.Format(Resources.RefineListDlgProtein_OkDialog_The_protein___0___is_not_in_the_document__Do_you_want_to_continue_, notFoundLines[0]);
-                }
-                else if (notFoundLines.Count < 15)
-                {
-                    message = TextUtil.LineSeparate(Resources.RefineListDlgProtein_OkDialog_The_following_proteins_are_not_in_the_document_, string.Empty,
-                                                    TextUtil.LineSeparate(notFoundLines),string.Empty,
-                                                    Resources.RefineListDlgProtein_OkDialog_Do_you_want_to_continue);
-                }
-                else
-                {
-                    message = string.Format(Resources.RefineListDlgProtein_OkDialog_Of_the_specified__0__proteins__1__are_not_in_the_document__Do_you_want_to_continue_,
-                                            notFoundLines.Count + acceptedProteins.Count, notFoundLines.Count);
-                }
-                if (MultiButtonMsgDlg.Show(this, message, MultiButtonMsgDlg.BUTTON_OK) != DialogResult.OK)
-                    return;
-            }
-            AcceptedProteins = acceptedProteins;
+            var question = list.GetNotFoundQuestion();
+            if (question != null && MultiButtonMsgDlg.Show(this, question, MultiButtonMsgDlg.BUTTON_OK) != DialogResult.OK)
+                return;
+
+            AcceptedProteins = list.Accepted;
             DialogResult = DialogResult.OK;
         }
 
         private void btnOk_Click(object sender, EventArgs e)
         {
             OkDialog();
-        }
-
-        private HashSet<string> GetProteinNames()
-        {
-            var setProteinNames = new HashSet<string>();
-            foreach (var nodePep in _document.PeptideGroups)
-            {
-                if (proteinNames.Checked)
-                {
-                    setProteinNames.Add(nodePep.Name);
-                    ProteinSpecType = RefinementSettings.ProteinSpecType.name;
-                }
-                else if (proteinAccessions.Checked)
-                {
-                    setProteinNames.Add(nodePep.ProteinMetadata.Accession);
-                    ProteinSpecType = RefinementSettings.ProteinSpecType.accession;
-                }
-                else
-                {
-                    setProteinNames.Add(nodePep.ProteinMetadata.PreferredName);
-                    ProteinSpecType = RefinementSettings.ProteinSpecType.preferred;
-                }
-            }
-            return setProteinNames;
         }
 
         private void textProteins_Enter(object sender, EventArgs e)
