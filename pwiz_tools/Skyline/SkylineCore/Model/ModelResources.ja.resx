@@ -541,6 +541,21 @@
   <data name="PasteDlg_UpdateMoleculeType_Product_m_z" xml:space="preserve">
     <value>プロダクトm/z</value>
   </data>
+  <data name="PastedText_CheckFastaSequences_Empty_sequence_found_at_line__0__" xml:space="preserve">
+    <value>{0}行目に空のシークエンスが見つかりました。</value>
+  </data>
+  <data name="PastedText_Read_Protein_sequence_not_found" xml:space="preserve">
+    <value>タンパク質シークエンスが見つかりません。</value>
+  </data>
+  <data name="PastedText_Read_The_protein_sequence_must_be_the_last_value_in_each_line" xml:space="preserve">
+    <value>タンパク質シークエンスは各行の最後の値でなければなりません。</value>
+  </data>
+  <data name="PastedText_SequencesToFasta_Unexpected_character_period_found" xml:space="preserve">
+    <value>予期しない文字「.」が見つかりました。</value>
+  </data>
+  <data name="PastedText_Unexpected_character__0__found_on_line__1__" xml:space="preserve">
+    <value>予期しない文字「{0}」が{1}行目で見つかりました。</value>
+  </data>
   <data name="PeakBoundaryImporter_Import_Importing_Peak_Boundaries" xml:space="preserve">
     <value>ピーク境界のインポート中</value>
   </data>
