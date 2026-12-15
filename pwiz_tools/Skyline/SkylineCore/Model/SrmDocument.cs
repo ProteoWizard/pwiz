@@ -740,6 +740,23 @@ namespace pwiz.Skyline.Model
         }
 
         /// <summary>
+        /// The document without the peptides at <paramref name="peptidePaths"/>. A group that loses peptides stops
+        /// managing its children automatically, so that they do not come back.
+        /// </summary>
+        public SrmDocument ExcludePeptides(ICollection<IdentityPath> peptidePaths)
+        {
+            var children = MoleculeGroups.Select(nodeGroup =>
+            {
+                var nodeGroupNew = nodeGroup.ChangeChildrenChecked(nodeGroup.Molecules.Where(nodePep =>
+                    !peptidePaths.Contains(new IdentityPath(nodeGroup.PeptideGroup, nodePep.Id))).ToArray());
+                if (!ReferenceEquals(nodeGroupNew, nodeGroup))
+                    nodeGroupNew = ((PeptideGroupDocNode) nodeGroupNew).ChangeAutoManageChildren(false);
+                return nodeGroupNew;
+            }).ToArray();
+            return (SrmDocument) ChangeChildrenChecked(children);
+        }
+
+        /// <summary>
         /// The document with its molecule groups sorted: the groups of iRT standards only first, the decoys last, and
         /// each part sorted on its own.
         /// </summary>
