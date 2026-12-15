@@ -85,6 +85,12 @@ internal sealed partial class MainWindow
     private readonly Dictionary<string, (string Title, Func<ILiveReport> Create)> _reportFactories = new();
 
     /// <summary>
+    /// The windows of the layout loaded that Avalonia does not show, as the Files tree, by a panel that shared their
+    /// pane: saving puts them back in that panel's pane, so that Skyline shows them again.
+    /// </summary>
+    private readonly Dictionary<IDockable, List<string>> _layoutPassengers = new();
+
+    /// <summary>
     /// The window a ".sky.view" names for an open panel, or null for one only Avalonia has, as the document summary
     /// and the Properties pane.
     /// </summary>
@@ -207,6 +213,20 @@ internal sealed partial class MainWindow
         {
             if (layout.GetShowingPane(i) >= 0)
                 dockables[i] = OpenLayoutWindow(DockLayoutWindow.Parse(layout.Contents[i].PersistString), document);
+        }
+        _layoutPassengers.Clear();
+        for (int pane = 0; pane < layout.Panes.Count; pane++)
+        {
+            var showing = layout.GetShowingContents(pane).ToList();
+            var anchor = showing.Select(content => dockables[content]).FirstOrDefault(dockable => dockable != null);
+            if (anchor == null)
+                continue;
+            foreach (int content in showing.Where(content => dockables[content] == null))
+            {
+                if (!_layoutPassengers.TryGetValue(anchor, out var passengers))
+                    _layoutPassengers.Add(anchor, passengers = new List<string>());
+                passengers.Add(layout.Contents[content].PersistString);
+            }
         }
         var placed = new HashSet<IDockable>();
         List<IDockable> PaneWindows(int pane, Func<IDockable, bool> accept)
@@ -439,6 +459,20 @@ internal sealed partial class MainWindow
                 }
                 pane.Contents.Add(content);
             }
+            foreach (var (child, _) in windows)
+            {
+                if (!_layoutPassengers.TryGetValue(child, out var passengers))
+                    continue;
+                foreach (string persistString in passengers)
+                {
+                    pane.Contents.Add(layout.Contents.Count);
+                    layout.Contents.Add(new DockLayoutContent
+                    {
+                        PersistString = persistString,
+                        IsFloating = dockState == DockLayoutState.Floating,
+                    });
+                }
+            }
             pane.ActiveContent = dock.ActiveDockable != null && contents.TryGetValue(dock.ActiveDockable, out int active) ? active : pane.Contents[0];
             layout.Panes.Add(pane);
             return DockLayoutNode.Leaf(layout.Panes.Count - 1);
@@ -465,11 +499,18 @@ internal sealed partial class MainWindow
         }
 
         // The zones of the main window: the parts of the panel row before and after the graph area, and above and below it
+        // The document zone is the parts of the row from the first that holds graphs or grids to the last, which
+        // takes in a pane a drag docked beside the graph area; the panes either side are the left and right zones
         var row = _layout.VisibleDockables ?? new List<IDockable>();
-        var graphArea = GraphArea;
-        int graphIndex = row.IndexOf(graphArea);
-        var leftParts = row.Take(graphIndex).ToList();
-        var rightParts = row.Skip(graphIndex + 1).ToList();
+        // A Tool is an IDocument as well, so tools and their docks are ruled out first
+        static bool HoldsDocuments(IDockable part) => part is not ITool and not IToolDock && part is IDocument or IDocumentDock ||
+                                                      part is IDock { VisibleDockables: { } children } && children.Any(HoldsDocuments);
+        int graphIndex = row.IndexOf(GraphArea);
+        int firstDocuments = Math.Min(graphIndex, row.ToList().FindIndex(HoldsDocuments) is var first and >= 0 ? first : graphIndex);
+        int lastDocuments = Math.Max(graphIndex, row.ToList().FindLastIndex(HoldsDocuments));
+        var documentParts = row.Skip(firstDocuments).Take(lastDocuments - firstDocuments + 1).ToList();
+        var leftParts = row.Take(firstDocuments).ToList();
+        var rightParts = row.Skip(lastDocuments + 1).ToList();
         var topParts = new List<IDockable>();
         var bottomParts = new List<IDockable>();
         // Panes docked at an edge of the main window split a dock around the row, which an outer one splits again
@@ -482,7 +523,7 @@ internal sealed partial class MainWindow
             (isSideBySide ? rightParts : bottomParts).AddRange(parts.Skip(index + 1));
         }
 
-        AddZone(DockLayoutState.Document, 1, ToNode(graphArea, DockLayoutState.Document));
+        AddZone(DockLayoutState.Document, 1, Region(documentParts, DockLayoutState.Document, true));
         AddZone(DockLayoutState.DockLeft, 3, Region(leftParts, DockLayoutState.DockLeft, true));
         AddZone(DockLayoutState.DockRight, 2, Region(rightParts, DockLayoutState.DockRight, true));
         AddZone(DockLayoutState.DockTop, 5, Region(topParts, DockLayoutState.DockTop, false));
@@ -550,6 +591,7 @@ internal sealed partial class MainWindow
                     "Rename or delete this file to restore the default layout.", x.Message), AppName);
             }
         }
+        _layoutPassengers.Clear();
         ShowNewChromatogramGraphs(null, document);
     }
 

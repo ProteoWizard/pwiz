@@ -241,6 +241,8 @@ internal sealed partial class MainWindow : Window
             }
             if (e.Dockable is Document document)
                 _chromatogramGraphs.Remove(document);
+            if (e.Dockable != null)
+                _layoutPassengers.Remove(e.Dockable);
         };
         // As SkylineWindow.ActiveDocumentChanged: a chromatogram graph brought forward chooses its replicate
         factory.FocusedDockableChanged += (_, e) =>
@@ -2720,6 +2722,19 @@ internal sealed partial class MainWindow : Window
             ActiveDockable = dockable,
         };
         double share = double.IsNaN(beside.Proportion) ? 1 : beside.Proportion;
+        if (ReferenceEquals(beside, GraphArea))
+        {
+            // A pane beside the whole graph area stays in it, as Skyline keeps it in the document zone, rather
+            // than joining the row of side panes
+            var area = new ProportionalDock
+            {
+                Orientation = side is DockOperation.Top or DockOperation.Bottom ? DockOrientation.Vertical : DockOrientation.Horizontal,
+                Proportion = beside.Proportion,
+                VisibleDockables = _factory.CreateList<IDockable>(beside),
+            };
+            _layout.VisibleDockables![_layout.VisibleDockables.IndexOf(beside)] = area;
+            _factory.InitDockable(area, _layout);
+        }
         _factory.SplitToDock(beside, pane, side);
         // The two together take the place of the one, whose share of its own surroundings the split has
         if (beside.Owner is IDock split)
