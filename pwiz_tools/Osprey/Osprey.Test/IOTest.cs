@@ -2976,8 +2976,8 @@ namespace pwiz.Osprey.Test
                 ParquetScoreCache.WriteScoresParquet(saver.SafeName, entries, null, null, "f.mzML", false, selection);
 
                 var expectedColumns = new List<string>();
-                double[] stored = selection.AllFeatures(ParquetScoreCache.LoadFullFdrEntries(saver.SafeName, selection).Single().Features);
-                double[] loaded = ParquetScoreCache.LoadPinFeaturesFromParquet(saver.SafeName, selection).Single();
+                double[] stored = selection.AllFeatures(ParquetScoreCache.LoadFullFdrEntries(saver.SafeName, selection).Single().Features.AsArray());
+                double[] loaded = ParquetScoreCache.LoadPinFeaturesFromParquet(saver.SafeName, selection).Single().AsArray();
                 var loadedByName = selection.FdrFeatureNames.Zip(loaded, (name, v) => (name, v))
                     .ToDictionary(p => p.name, p => p.v);
                 Assert.AreEqual(loaded.Length, loadedByName.Count, arm);
@@ -3207,7 +3207,7 @@ namespace pwiz.Osprey.Test
                     Assert.AreEqual(single[i].StartRt, multi[i].StartRt);
                     Assert.AreEqual(single[i].EndRt, multi[i].EndRt);
                     Assert.AreEqual(single[i].ModifiedSequence, multi[i].ModifiedSequence);
-                    CollectionAssert.AreEqual(single[i].Features, multi[i].Features);
+                    CollectionAssert.AreEqual(single[i].Features.AsArray(), multi[i].Features.AsArray());
                     CollectionAssert.AreEqual(single[i].ReferenceXicRts, multi[i].ReferenceXicRts);
                     CollectionAssert.AreEqual(single[i].ReferenceXicIntensities, multi[i].ReferenceXicIntensities);
                 }
@@ -3405,7 +3405,7 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(e.StartRt, a.StartRt);
                 Assert.AreEqual(e.EndRt, a.EndRt);
                 Assert.AreEqual(e.BoundsArea, a.BoundsArea);
-                CollectionAssert.AreEqual(e.Features, a.Features);
+                CollectionAssert.AreEqual(e.Features.AsArray(), a.Features.AsArray());
                 CollectionAssert.AreEqual(e.ReferenceXicRts, a.ReferenceXicRts);
                 CollectionAssert.AreEqual(e.ReferenceXicIntensities, a.ReferenceXicIntensities);
             }
@@ -3931,7 +3931,7 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(e.BoundsArea, a.BoundsArea);
                 Assert.AreEqual(e.BoundsSnr, a.BoundsSnr);
                 Assert.AreEqual(e.ModifiedSequence, a.ModifiedSequence);
-                CollectionAssert.AreEqual(e.Features, a.Features);
+                CollectionAssert.AreEqual(e.Features.AsArray(), a.Features.AsArray());
                 CollectionAssert.AreEqual(e.ReferenceXicRts, a.ReferenceXicRts);
                 CollectionAssert.AreEqual(e.ReferenceXicIntensities, a.ReferenceXicIntensities);
             }

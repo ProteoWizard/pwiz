@@ -175,7 +175,7 @@ namespace pwiz.Osprey.IO
         /// as zeros, and a row holding every feature belongs to a search that records every
         /// feature. The array is shared: read it, do not write to it.
         /// </summary>
-        public int[] SlotsOf(double[] vector)
+        public int[] SlotsOf(FeatureRow vector)
         {
             if (vector == null)
                 return null;

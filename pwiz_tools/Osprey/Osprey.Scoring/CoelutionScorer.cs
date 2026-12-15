@@ -104,6 +104,17 @@ namespace pwiz.Osprey.Scoring
         private readonly int _vectorLength;          // The length of a row's feature vector
         private readonly bool _correlationPolish;    // A computed feature reads the wider-XIC median polish
         private readonly bool _keepReferenceXic;     // The rows carry the winning peak's reference XIC
+        private FeatureRowStore _featureRows;        // Holds the rows' feature vectors in blocks; null gives each row its own array
+
+        /// <summary>
+        /// Has the rows scored from here on take their feature vectors from blocks of rows
+        /// (<see cref="FeatureRowStore"/>) rather than an array each: for the scoring of a whole
+        /// run, whose rows are released together. A block stays until the last row in it goes.
+        /// </summary>
+        public void HoldFeatureRowsInBlocks()
+        {
+            _featureRows = new FeatureRowStore(_vectorLength);
+        }
 
         /// <summary>
         /// A scorer that computes every PIN feature, or, when <paramref name="computedFeatures"/> is
@@ -285,6 +296,8 @@ namespace pwiz.Osprey.Scoring
 
                         if (fdrEntry != null)
                             entries.Add(fdrEntry);
+                        ReleaseXics(precomputedXics);
+                        ReleaseXics(precomputedCorrXics);
                     }
                 }
 
@@ -293,7 +306,22 @@ namespace pwiz.Osprey.Scoring
             finally
             {
                 context.Resolution.ReleaseWindowCache(preprocessedXcorr, context.XcorrScratchPool);
+                XicArrayPool.Clear();
             }
+        }
+
+        /// <summary>
+        /// Gives a scored candidate's XIC arrays back for the window's next candidates
+        /// (<see cref="XicArrayPool"/>). The row scored from them holds copies of what it keeps.
+        /// Not with a diagnostics sink, which may keep what it was shown.
+        /// </summary>
+        private void ReleaseXics(List<XicData> xics)
+        {
+            if (xics == null || xics.Count == 0 || _diagnostics != null)
+                return;
+            XicArrayPool.Return(xics[0].RetentionTimes);
+            foreach (var xic in xics)
+                XicArrayPool.Return(xic.Intensities);
         }
 
         /// <summary>
@@ -480,7 +508,7 @@ namespace pwiz.Osprey.Scoring
                 corrScoring.Set(ospreyPeakData, ext, peakLen);
 
             // Build the row's feature vector: a slot for each feature it holds
-            double[] features = new double[_vectorLength];
+            FeatureRow features = _featureRows != null ? _featureRows.NewRow() : new double[_vectorLength];
             // The core features, and of the feature families only those that are recorded. Each
             // computes its own byproduct on first use, so skipping one changes no other feature's value.
             for (int f = 0; f < OspreyFeatureCalculators.FeatureCount; f++)
@@ -700,7 +728,7 @@ namespace pwiz.Osprey.Scoring
         private static FdrEntry BuildFdrEntry(
             LibraryEntry candidate,
             XICPeakBounds bestPeak,
-            double[] features,
+            FeatureRow features,
             List<XicData> xics,
             int refXicIdx,
             double[] refXicIntensities,

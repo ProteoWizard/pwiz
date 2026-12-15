@@ -182,7 +182,7 @@ namespace pwiz.Osprey.Core
         /// <c>PinFeatureSelection.SlotsOf</c>. Null if features have not been computed yet
         /// (e.g., for stubs loaded from a Parquet cache without features).
         /// </summary>
-        public double[] Features { get; set; }
+        public FeatureRow Features { get; set; }
 
         /// <summary>
         /// Reference XIC retention times across the WINNING peak's
