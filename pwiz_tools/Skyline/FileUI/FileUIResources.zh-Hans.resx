@@ -355,12 +355,6 @@
   <data name="ExportMethodDlg_UpdateThermoSureQuantControls_Percentage_of_peak_max_height_to_use_as_intensity_threshold_" xml:space="preserve">
     <value>用作强度阈值的峰值最大高度的百分比。</value>
   </data>
-  <data name="ExportMethodDlg_ValidatePrecursorFit_The_precursor__0__for__1__has__2__transitions__which_exceeds_the_current_maximum__3__" xml:space="preserve">
-    <value>针对{1}的母离子{0}拥有 {2} 个离子对，这超过了当前最大数值{3}。</value>
-  </data>
-  <data name="ExportMethodDlg_ValidatePrecursorFit_The_precursor__0__for__1__requires__2__transitions_to_optimize__which_exceeds_the_current_maximum__3__" xml:space="preserve">
-    <value>针对{1}的母离子{0}需要优化 {2} 个离子对，这超过了当前最大数值{3}。</value>
-  </data>
   <data name="ExportMethodDlg_ValidateSettings__0__must_contain_a_value" xml:space="preserve">
     <value>{0}必须包含一个值。</value>
   </data>
