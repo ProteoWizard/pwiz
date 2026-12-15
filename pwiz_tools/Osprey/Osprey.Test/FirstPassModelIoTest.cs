@@ -623,7 +623,7 @@ namespace pwiz.Osprey.Test
                 {
                     Assert.AreEqual(fdrIndices.Length, vectors[row].Length, @"FDR vector width, row " + row);
                     for (int i = 0; i < fdrIndices.Length; i++)
-                        Assert.AreEqual(PinFeatureMask.Hram.AllFeatures(entries[row].Features)[fdrIndices[i]], vectors[row][i], fdrNames[i] + @", row " + row);
+                        Assert.AreEqual(PinFeatureMask.Hram.AllFeatures(entries[row].Features.AsArray())[fdrIndices[i]], vectors[row][i], fdrNames[i] + @", row " + row);
                 }
 
                 var percEntries = new List<PercolatorEntry>();
