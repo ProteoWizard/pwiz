@@ -277,6 +277,8 @@ internal static class ArgParser
         Arg("mzMLbCompressionLevel", "mzMLb GZIP compression level (0-9)",
             (c, v) => c.WriteConfig.MzMLbCompressionLevel = ParseInt(v, "--mzMLbCompressionLevel"),
             defaultValue: Invariant(s_defaults.WriteConfig.MzMLbCompressionLevel)),
+        Flag("mzPeak", "write mzPeak format",
+            c => c.WriteConfig.Format = WriteFormat.MzPeak) with { Aliases = new[] { "--mzpeak" } },
         Flag("mgf", "write Mascot generic format",
             c => c.WriteConfig.Format = WriteFormat.Mgf) with { Aliases = new[] { "--MGF" } },
         Unsupported("text"),

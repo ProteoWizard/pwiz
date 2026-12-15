@@ -29,6 +29,10 @@
     <!-- Managed Zstandard for the mzML zstd compressions (MS:1003780-1003785). The same
          version Parquet.Net 6.1.0 depends on, so builds that pull in both resolve one copy. -->
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
+    <!-- ParquetSharp wraps Apache Arrow's parquet-cpp with bundled native
+         binaries for win-x64 / linux-x64. Used by Reader_MzPeak / WriterMzPeak
+         for the nested-struct GroupNode schema mzPeak emits. -->
+    <PackageReference Include="ParquetSharp" Version="23.0.0.2" />
   </ItemGroup>
 
 </Project>

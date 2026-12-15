@@ -457,6 +457,7 @@ public sealed class Converter
         WriteFormat.Mzml => ".mzML",
         WriteFormat.MzXml => ".mzXML",
         WriteFormat.MzMLb => ".mzMLb",
+        WriteFormat.MzPeak => ".mzpeak",
         WriteFormat.Mgf => ".mgf",
         WriteFormat.Ms1 => ".ms1",
         WriteFormat.Bms1 => ".bms1",

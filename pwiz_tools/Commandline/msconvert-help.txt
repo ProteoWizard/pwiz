@@ -14,6 +14,7 @@ Options:
   --mzMLb                            : write mzMLb format
   --mzMLbChunkSize arg (=1048576)    : mzMLb dataset chunk size in bytes
   --mzMLbCompressionLevel arg (=4)   : mzMLb GZIP compression level (0-9)
+  --mzPeak                           : write mzPeak format
   --mgf                              : write Mascot generic format
   --ms1                              : write MS1 format
   --bms1                             : write BMS1 format
