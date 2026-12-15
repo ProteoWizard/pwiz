@@ -145,6 +145,26 @@ namespace pwiz.Osprey.FDR {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Computing the protein-best column from 1 file.
+        /// </summary>
+        public static string PercolatorEngine_AppendProteinBestToRows_Computing_the_protein_best_column_from_1_file {
+            get {
+                return ResourceManager.GetString("PercolatorEngine_AppendProteinBestToRows_Computing_the_protein_best_column_from_1" +
+                        "_file", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Computing the protein-best column from {0:N0} files.
+        /// </summary>
+        public static string PercolatorEngine_AppendProteinBestToRows_Computing_the_protein_best_column_from__0__files {
+            get {
+                return ResourceManager.GetString("PercolatorEngine_AppendProteinBestToRows_Computing_the_protein_best_column_from__" +
+                        "0__files", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to First-pass.
         /// </summary>
         public static string PercolatorEngine_PassDisplayName_First_pass {
@@ -411,7 +431,17 @@ namespace pwiz.Osprey.FDR {
                         "of__1____2____of_training_targets_at__3__FDR_", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Training the run&apos;s first-pass model on {0:N0} precursor candidate peaks.
+        /// </summary>
+        public static string PerFileFirstPassModel_TrainAndScore_Training_the_run_s_first_pass_model_on__0__precursor_candidate_peaks {
+            get {
+                return ResourceManager.GetString("PerFileFirstPassModel_TrainAndScore_Training_the_run_s_first_pass_model_on__0__pr" +
+                        "ecursor_candidate_peaks", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to First-pass protein FDR: {0:N0} target groups at {1:P1} FDR.
         /// </summary>

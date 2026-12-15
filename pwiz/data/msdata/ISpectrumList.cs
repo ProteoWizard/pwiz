@@ -305,7 +305,7 @@ public abstract class SpectrumListBase : ISpectrumList
         if (mzs.Count != intensityArray.Data.Count) // Sanity check, flagged elsewhere if wrong
             return;
 
-        if (IsAscending(mzs))
+        if (IsAscending(mzs.AsSpan()))
         {
             // Seems fine - but a short list can be in order by chance, so it does not settle
             // anything.
@@ -324,16 +324,16 @@ public abstract class SpectrumListBase : ISpectrumList
         // array alongside m/z and intensity, and every one of them has to be permuted the same
         // way. Stable, so peaks sharing an m/z keep the order the writer gave them.
         var order = StableSortOrder(mzs);
-        ApplyPermutation(mzs, order);
+        ApplyPermutation(mzs.AsSpan(), order);
         foreach (var array in spectrum.BinaryDataArrays)
         {
             if (!ReferenceEquals(array, mzArray) && array.Data.Count == order.Length)
-                ApplyPermutation(array.Data, order);
+                ApplyPermutation(array.Data.AsSpan(), order);
         }
         foreach (var array in spectrum.IntegerDataArrays)
         {
             if (array.Data.Count == order.Length)
-                ApplyPermutation(array.Data, order);
+                ApplyPermutation(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(array.Data), order);
         }
 
         if (isFirstFoundSpectrumOutOfOrder)
@@ -352,7 +352,7 @@ public abstract class SpectrumListBase : ISpectrumList
     /// port instead falls back to parsing the whole file into a <see cref="SpectrumListSimple"/>,
     /// which never reaches that call - and a file with no index is exactly the kind a third-party
     /// writer emits, so leaving the fallback out would miss the writers this repair exists for.
-    /// Reading each spectrum here is free: they are already in memory.
+    /// The repair goes to the stored spectra, not through GetSpectrum, which hands out copies.
     /// </remarks>
     internal static void EnsureMzAscendingThroughout(ISpectrumList? list)
     {
@@ -361,14 +361,14 @@ public abstract class SpectrumListBase : ISpectrumList
         // way out of GetSpectrum instead, and none of them reaches here.
         if (list is not SpectrumListSimple spectra)
             return;
-        for (int i = 0; i < spectra.Count; i++)
-            spectra.EnsureMzAscending(spectra.GetSpectrum(i, true));
+        foreach (var spectrum in spectra.Spectra)
+            spectra.EnsureMzAscending(spectrum);
     }
 
     /// <summary>True iff <paramref name="values"/> never descends.</summary>
-    private static bool IsAscending(List<double> values)
+    private static bool IsAscending(ReadOnlySpan<double> values)
     {
-        for (int i = 1; i < values.Count; i++)
+        for (int i = 1; i < values.Length; i++)
         {
             if (values[i] < values[i - 1])
                 return false;
@@ -380,7 +380,7 @@ public abstract class SpectrumListBase : ISpectrumList
     /// The permutation that sorting <paramref name="keys"/> would apply, without applying it.
     /// Ties break on the original index, which is what makes the sort stable.
     /// </summary>
-    private static int[] StableSortOrder(List<double> keys)
+    private static int[] StableSortOrder(DetachableList<double> keys)
     {
         var order = new int[keys.Count];
         for (int i = 0; i < order.Length; i++)
@@ -398,7 +398,7 @@ public abstract class SpectrumListBase : ISpectrumList
     /// at <paramref name="order"/>[i]. Gathers into a temporary before writing any of it back,
     /// since a permutation applied in place would overwrite entries it still has to read.
     /// </summary>
-    private static void ApplyPermutation<T>(List<T> data, int[] order)
+    private static void ApplyPermutation<T>(Span<T> data, int[] order)
     {
         var reordered = new T[order.Length];
         for (int i = 0; i < order.Length; i++)
@@ -454,7 +454,15 @@ public sealed class SpectrumListSimple : SpectrumListBase
     public override SpectrumIdentity SpectrumIdentity(int index) => Spectra[index];
 
     /// <inheritdoc/>
-    public override Spectrum GetSpectrum(int index, bool getBinaryData = false) => Spectra[index];
+    /// <remarks>
+    /// Returns a copy, not the stored instance: the analysis wrappers modify the spectrum they
+    /// read in place, so handing out <see cref="Spectra"/>' own objects would apply a wrapper's
+    /// change again on every later read - which a writer's count-repair rewrite does. The copy
+    /// belongs to the caller, so it is not marked <see cref="Spectrum.RetainedByList"/> and its
+    /// arrays may be detached. Code that means to change the stored spectra goes through
+    /// <see cref="Spectra"/>.
+    /// </remarks>
+    public override Spectrum GetSpectrum(int index, bool getBinaryData = false) => Spectra[index].DeepCopy();
 
     /// <inheritdoc/>
     public override DataProcessing? DataProcessing => Dp;

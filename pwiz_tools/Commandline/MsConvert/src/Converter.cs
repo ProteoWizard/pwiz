@@ -1,5 +1,6 @@
 using System.Globalization;
 using Pwiz.Analysis;
+using Pwiz.Data.Common.Cv;
 using Pwiz.Data.Common.Params;
 using Pwiz.Data.MsData;
 using Pwiz.Data.MsData.Readers;
@@ -54,6 +55,25 @@ public sealed class Converter
     /// <summary>Processes every configured input file. Returns the count that succeeded.</summary>
     public int Run()
     {
+        // A file written against a newer CV can make the readers download that CV version;
+        // say so on the log, since it is network traffic the user did not ask for directly.
+        var previousMode = CvLookup.OnlineUpdate;
+        if (_config.NoCvUpdate)
+            CvLookup.OnlineUpdate = CvOnlineUpdateMode.Disabled;
+        CvLookup.OnlineUpdateMessage += _log.WriteLine;
+        try
+        {
+            return RunInputs();
+        }
+        finally
+        {
+            CvLookup.OnlineUpdateMessage -= _log.WriteLine;
+            CvLookup.OnlineUpdate = previousMode;
+        }
+    }
+
+    private int RunInputs()
+    {
         Directory.CreateDirectory(_config.OutputPath);
         WarnAboutUnimplementedOptions();
 
@@ -82,6 +102,8 @@ public sealed class Converter
             }
         }
 
+        // A file that fails never stops the files after it (cpp msconvert.cpp go()); the exit
+        // code reports that one failed.
         int successCount = 0;
         foreach (var input in _config.InputFiles)
         {
@@ -99,13 +121,11 @@ public sealed class Converter
                 _log.WriteLine($"error converting {input} (aborting conversion of this file): {ex.Message}");
                 _log.WriteLine("  To skip problematic spectra and write the remaining data, re-run with --continueOnError.");
                 if (_config.Verbose) _log.WriteLine(ex.ToString());
-                if (!_config.ContinueOnError) break;
             }
             catch (Exception ex)
             {
                 _log.WriteLine($"error converting {input} (aborting conversion of this file): {ex.Message}");
                 if (_config.Verbose) _log.WriteLine(ex.ToString());
-                if (!_config.ContinueOnError) break;
             }
         }
         return successCount;
@@ -307,6 +327,7 @@ public sealed class Converter
         catch
         {
             // Best-effort cleanup; preserve original exception.
+            // ReSharper disable once EmptyGeneralCatchClause
             try { if (File.Exists(partial)) File.Delete(partial); } catch { }
             throw;
         }

@@ -17,8 +17,11 @@
  * limitations under the License.
  */
 using System;
+using System.Collections.Generic;
+using System.Drawing;
 using System.Windows.Forms;
 using pwiz.Common.SystemUtil.PInvoke;
+using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Controls
 {
@@ -27,6 +30,38 @@ namespace pwiz.Skyline.Controls
         public WizardPages()
         {
             TabStop = false;    // Make sure the TabControl is not a tab stop
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            // The hidden tabs need no names, which would only make them want more room than there is and
+            // show the tab strip's scroll arrows
+            if (!DesignMode)
+            {
+                foreach (TabPage tabPage in TabPages)
+                {
+                    if (!string.IsNullOrEmpty(tabPage.Text))
+                        _pageTitles[tabPage] = tabPage.Text;
+                    tabPage.Text = string.Empty;
+                }
+            }
+        }
+
+        private readonly Dictionary<TabPage, string> _pageTitles = new Dictionary<TabPage, string>();
+
+        /// <summary>
+        /// The name the selected page was given in the designer, for a wizard that shows it as a title.
+        /// </summary>
+        public string SelectedPageTitle
+        {
+            get
+            {
+                var tabPage = SelectedTab;
+                if (tabPage == null)
+                    return null;
+                return _pageTitles.TryGetValue(tabPage, out var title) ? title : tabPage.Text;
+            }
         }
 
         /// <summary>
@@ -62,10 +97,23 @@ namespace pwiz.Skyline.Controls
         /// Places a page's control below its header text, filling the page to its borders and
         /// stretching with it: the way a wizard page hosts the control that is its content.
         /// </summary>
-        public static void AddPageControl(UserControl pageControl, TabPage tabPage, int border, int header, int footer)
+        /// <param name="pageControl">The page body</param>
+        /// <param name="tabPage">The wizard page to add it to</param>
+        /// <param name="border">Left, right and bottom inset, in 96-DPI pixels</param>
+        /// <param name="header">Height reserved above the body for the page title, in 96-DPI pixels</param>
+        /// <param name="footer">Height left free below the body, in 96-DPI pixels</param>
+        /// <remarks>
+        /// The page bodies are added after InitializeComponent, when the form has already
+        /// auto-scaled, so these offsets must be scaled here or the body rides up under the
+        /// title header on a high-DPI display.
+        /// </remarks>
+        public static void AddPageControl(UserControl pageControl, TabPage tabPage, int border, int header, int footer = 0)
         {
+            border = DpiUtil.Scale(tabPage, border);
+            header = DpiUtil.Scale(tabPage, header);
+            footer = DpiUtil.Scale(tabPage, footer);
             pageControl.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            pageControl.Location = new System.Drawing.Point(border, header);
+            pageControl.Location = new Point(border, header);
             pageControl.Width = tabPage.Width - border * 2;
             pageControl.Height = tabPage.Height - header - border - footer;
             tabPage.Controls.Add(pageControl);

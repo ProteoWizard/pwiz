@@ -33,6 +33,7 @@ using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineTestUtil;
@@ -117,12 +118,12 @@ namespace pwiz.SkylineTestFunctional
             string docBlibPath = BiblioSpecLiteSpec.GetLibraryFileName(SkylineWindow.DocumentFilePath);
             string workDir = OspreyHelpers.GetWorkDirectory(SkylineWindow.DocumentFilePath);
 
-            // The install gate: with Osprey registered at a path that does not exist, leaving the DIA
-            // search method page offers the download, and canceling it stays on the page. A developer
+            // The install gate: with Osprey registered at a path that does not exist, leaving the search
+            // settings page, which chose Osprey, offers the download, and canceling it stays on the page. A developer
             // build, as the tests run, offers the latest successful master build; a release the pinned
             // one. On TeamCity that package is the one EnsureOsprey just installed in the Tools folder,
             // which the gate would register again instead of offering, so it is moved aside for the check.
-            var dlg = OpenWizardOnDiaMethodPage(diaFilePaths, fastaFilepath);
+            var dlg = OpenWizardOnSearchSettingsPage(diaFilePaths, fastaFilepath);
             const string bogusPath = @"C:\__osprey_not_installed__\Osprey.exe";
             OspreyTestUtil.RegisterOsprey(bogusPath);
             AssertEx.IsFalse(OspreyHelpers.UsesPinnedPackage);
@@ -137,7 +138,7 @@ namespace pwiz.SkylineTestFunctional
                 var downloadPrompt = ShowDialog<MultiButtonMsgDlg>(() => dlg.ClickNextButton());
                 AssertEx.Contains(downloadPrompt.Message, OspreyHelpers.GetPackageVersion(package));
                 OkDialog(downloadPrompt, downloadPrompt.BtnCancelClick);
-                RunUI(() => AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.converter_settings_page, dlg.CurrentPage));
+                RunUI(() => AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.dda_search_settings_page, dlg.CurrentPage));
             }
             finally
             {
@@ -146,11 +147,12 @@ namespace pwiz.SkylineTestFunctional
             }
             OspreyTestUtil.RegisterOsprey(ospreyExe);
 
-            // The first run: the library is predicted from the FASTA
-            RunUI(() => AssertEx.IsTrue(dlg.ConverterSettingsControl.PredictLibrary));
-            AdvanceToSearchSettings(dlg);
+            // The first run: the library is predicted from the FASTA, with entrapment peptides
             SetAdditionalSettings(dlg, true);
             SaveAndReapplyPreset(dlg);
+            AdvanceToDiaWorkflowPage(dlg);
+            RunUI(() => AssertEx.IsTrue(dlg.ConverterSettingsControl.PredictLibrary));
+            VerifyEntrapmentChoice(dlg);
             var engine = RunSearch(dlg, docBlibPath, workDir, TestFilesDir.GetTestPath(WIZARD_LOG_FIRST_RUN));
             VerifyCommandLine(engine.RunConfig, fastaFilepath, diaFilePaths, null);
             var additionalSettings = dlg.SearchSettingsControl.OspreySettingsControl.AdditionalSettings;
@@ -164,7 +166,9 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.FileExists(predictedLibraryPath, @"the first run did not leave its predicted library in the working folder");
             var libraryBefore = GetDocumentLibrary();
 
-            var rerunDlg = OpenWizardOnDiaMethodPage(diaFilePaths, fastaFilepath);
+            var rerunDlg = OpenWizardOnSearchSettingsPage(diaFilePaths, fastaFilepath);
+            VerifyPresetPersisted(rerunDlg);
+            AdvanceToDiaWorkflowPage(rerunDlg);
             RunUI(() =>
             {
                 rerunDlg.ConverterSettingsControl.PredictLibrary = false;
@@ -187,9 +191,11 @@ namespace pwiz.SkylineTestFunctional
             {
                 AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.converter_settings_page, rerunDlg.CurrentPage);
                 rerunDlg.ConverterSettingsControl.ExistingLibraryPath = predictedLibraryPath;
+                // Back on the search settings page, the Additional Settings grid shows the settings of a
+                // search of an existing library
+                AssertEx.IsTrue(rerunDlg.ClickBackButton());
+                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.dda_search_settings_page, rerunDlg.CurrentPage);
             });
-            AdvanceToSearchSettings(rerunDlg);
-            VerifyPresetPersisted(rerunDlg);
             SetAdditionalSettings(rerunDlg, false);
             engine = RunSearch(rerunDlg, docBlibPath, workDir, TestFilesDir.GetTestPath(WIZARD_LOG_SECOND_RUN));
             VerifyCommandLine(engine.RunConfig, fastaFilepath, diaFilePaths, predictedLibraryPath);
@@ -202,27 +208,29 @@ namespace pwiz.SkylineTestFunctional
                 @"the document still holds the library object loaded before the overwrite");
 
             // A preset for another engine chosen on the Library Model page leaves it nothing to ask, and
-            // Next goes on to the search settings page for that engine
-            var presetDlg = OpenWizardOnDiaMethodPage(diaFilePaths, fastaFilepath);
+            // Next goes on to the pages after it for that engine
+            var presetDlg = OpenWizardOnSearchSettingsPage(diaFilePaths, fastaFilepath);
+            AdvanceToDiaWorkflowPage(presetDlg);
             RunUI(() =>
             {
                 AssertEx.IsTrue(presetDlg.ClickNextButton());
                 AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.library_model_page, presetDlg.CurrentPage);
                 presetDlg.SelectedPresetName = DiannHelpers.PRESET_ORBITRAP;
-                AssertEx.AreEqual(SearchEngine.DIANN, presetDlg.ConverterSettingsControl.DirectDiaSearchEngine);
-                AssertEx.IsTrue(presetDlg.ClickNextButton());
-                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.dda_search_settings_page, presetDlg.CurrentPage);
                 AssertEx.AreEqual(SearchEngine.DIANN, presetDlg.SearchSettingsControl.SelectedSearchEngine);
+                AssertEx.IsTrue(presetDlg.ClickNextButton());
+                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.protein_import_page, presetDlg.CurrentPage);
             });
             OkDialog(presetDlg, presetDlg.ClickCancelButton);
         }
 
         /// <summary>
         /// Opens Run Peptide Search from the Osprey Search menu item, set up to search DIA spectra with
-        /// Osprey, adds <paramref name="diaFilePaths"/>, accepts the shortened replicate names, keeps the
-        /// document's modifications (Carbamidomethyl C), sets the FASTA and moves to the DIA search method page.
+        /// Osprey, adds <paramref name="diaFilePaths"/>, accepts the shortened replicate names, sets the
+        /// FASTA, keeps the document's modifications (Carbamidomethyl C) and moves to the search settings
+        /// page, which shows Osprey's settings, set for the Stellar subset's unit resolution and, when
+        /// <paramref name="fdr"/> is given, with every FDR at it.
         /// </summary>
-        public static RunPeptideSearchDlg OpenWizardOnDiaMethodPage(string[] diaFilePaths, string fastaFilepath)
+        public static RunPeptideSearchDlg OpenWizardOnSearchSettingsPage(string[] diaFilePaths, string fastaFilepath, double? fdr = null)
         {
             var dlg = ShowDialog<RunPeptideSearchDlg>(SkylineWindow.ShowOspreySearchDlg);
             RunUI(() =>
@@ -233,58 +241,112 @@ namespace pwiz.SkylineTestFunctional
                 dlg.BuildPepSearchLibControl.DdaSearchDataSources = diaFilePaths
                     .Select(p => (MsDataFileUri) new MsDataFilePath(p)).ToArray();
             });
-            // Three files share a common prefix and suffix, so the wizard offers to shorten the names
-            var removePrefix = ShowDialog<ImportResultsNameDlg>(() => dlg.ClickNextButton());
-            OkDialog(removePrefix, removePrefix.YesDialog);
+            // Files that share a common prefix and suffix get the offer to shorten the names
+            if (diaFilePaths.Length > 1)
+            {
+                var removePrefix = ShowDialog<ImportResultsNameDlg>(() => dlg.ClickNextButton());
+                OkDialog(removePrefix, removePrefix.YesDialog);
+            }
+            else
+            {
+                RunUI(() => AssertEx.IsTrue(dlg.ClickNextButton()));
+            }
             RunUI(() =>
             {
+                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.import_fasta_page, dlg.CurrentPage);
+                dlg.ImportFastaControl.SetFastaContent(fastaFilepath);
+                AssertEx.IsTrue(dlg.ClickNextButton());
                 AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.match_modifications_page, dlg.CurrentPage);
                 AssertEx.AreEqualDeep(new[] { @"Carbamidomethyl (C)" },
                     dlg.MatchModificationsControl.CheckedModificationNames.ToArray());
                 AssertEx.IsTrue(dlg.ClickNextButton());
-                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.import_fasta_page, dlg.CurrentPage);
-                // Osprey supplies the peak boundaries and q-values, so no decoys and no mProphet model
-                AssertEx.IsTrue(string.IsNullOrEmpty(dlg.ImportFastaControl.DecoyGenerationMethod));
-                AssertEx.IsFalse(dlg.ImportFastaControl.AutoTrain);
-                dlg.ImportFastaControl.SetFastaContent(fastaFilepath);
-                AssertEx.IsTrue(dlg.ClickNextButton());
-                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.converter_settings_page, dlg.CurrentPage);
-                AssertEx.IsFalse(dlg.ConverterSettingsControl.UseDiaUmpire);
-                AssertEx.AreEqual(SearchEngine.Osprey, dlg.ConverterSettingsControl.DirectDiaSearchEngine);
-            });
-            return dlg;
-        }
-
-        /// <summary>
-        /// From the DIA search method page (or the Library Model page, which a predicted library gets
-        /// after it and whose defaults predict with the pretrained models) to the search settings page,
-        /// which shows Osprey's settings, set for the Stellar subset's unit resolution.
-        /// </summary>
-        public static void AdvanceToSearchSettings(RunPeptideSearchDlg dlg)
-        {
-            RunUI(() =>
-            {
-                if (dlg.CurrentPage == PeptideSearchWizardDlg.Pages.converter_settings_page)
-                {
-                    AssertEx.IsTrue(dlg.ClickNextButton());
-                    if (dlg.ConverterSettingsControl.PredictLibrary)
-                    {
-                        AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.library_model_page, dlg.CurrentPage);
-                        AssertEx.IsTrue(dlg.LibraryModelControl.UseExistingModel);
-                        AssertEx.IsTrue(dlg.LibraryModelControl.Model.IsDefault);
-                    }
-                }
-                if (dlg.CurrentPage == PeptideSearchWizardDlg.Pages.library_model_page)
-                    AssertEx.IsTrue(dlg.ClickNextButton());
+                // The Osprey Search menu item chose Osprey among every engine for DIA spectra
                 AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.dda_search_settings_page, dlg.CurrentPage);
                 AssertEx.AreEqual(SearchEngine.Osprey, dlg.SearchSettingsControl.SelectedSearchEngine);
-                AssertEx.AreEqualDeep(new[] { SearchEngine.Osprey }, dlg.SearchSettingsControl.SearchEngineChoices.ToArray());
+                AssertEx.IsTrue(dlg.SearchSettingsControl.SearchEngineChoices.Contains(SearchEngine.MSFragger) &&
+                                dlg.SearchSettingsControl.SearchEngineChoices.Contains(SearchEngine.DIANN));
                 var ospreySettings = dlg.SearchSettingsControl.OspreySettingsControl;
                 AssertEx.IsTrue(ospreySettings.Visible);
                 ospreySettings.IsHighResolution = false;
                 AssertEx.IsFalse(ospreySettings.IsFragmentTolerancePpm);
                 ospreySettings.Threads = Environment.ProcessorCount;
+                if (fdr.HasValue)
+                    ospreySettings.RunFdr = ospreySettings.ExperimentFdr = ospreySettings.ProteinFdr = fdr.Value;
             });
+            return dlg;
+        }
+
+        /// <summary>
+        /// The DIA Workflow page's entrapment choice for a predicted library: off to begin with, and the
+        /// percentages it reveals at the user's last values, 10% and 10% to begin with. A percentage out
+        /// of range, or a total below what CarafeSharp builds, is refused and keeps the page; the search
+        /// goes on with the starting values, which <see cref="VerifyCommandLine"/> finds on the command line.
+        /// </summary>
+        private static void VerifyEntrapmentChoice(RunPeptideSearchDlg dlg)
+        {
+            var workflowPage = dlg.ConverterSettingsControl;
+            RunUI(() =>
+            {
+                AssertEx.IsFalse(workflowPage.AddEntrapment);
+                AssertEx.IsFalse(workflowPage.PredictsEntrapment);
+                workflowPage.AddEntrapment = true;
+                AssertEx.AreEqual(ENTRAPMENT_PERCENT, workflowPage.EntrapmentPercent);
+                AssertEx.AreEqual(ENTRAPMENT_PERCENT, workflowPage.EntrapmentInTargetsPercent);
+                // An existing library gets no entrapment, whatever the box says
+                workflowPage.PredictLibrary = false;
+                AssertEx.IsFalse(workflowPage.PredictsEntrapment);
+                workflowPage.PredictLibrary = true;
+                AssertEx.IsTrue(workflowPage.PredictsEntrapment);
+                workflowPage.EntrapmentPercent = EntrapmentPercentControls.MAX_PERCENT + 50;
+            });
+            // Out of range: the box refuses it, and the page stays
+            var refusal = ShowDialog<MessageDlg>(() => dlg.ClickNextButton());
+            OkDialog(refusal, refusal.OkDialog);
+            RunUI(() =>
+            {
+                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.converter_settings_page, dlg.CurrentPage);
+                workflowPage.EntrapmentPercent = EntrapmentPercentControls.MIN_TOTAL_PERCENT / 2;
+                workflowPage.EntrapmentInTargetsPercent = 0;
+            });
+            // Together below the floor: refused as a pair
+            refusal = ShowDialog<MessageDlg>(() => dlg.ClickNextButton());
+            AssertEx.AreEqual(string.Format(SettingsUIResources.EntrapmentPercentControls_Validate_The_entrapment_percentages_together_must_be_at_least__0___and_at_most__1___,
+                EntrapmentPercentControls.MIN_TOTAL_PERCENT, EntrapmentPercentControls.MAX_PERCENT), refusal.Message);
+            OkDialog(refusal, refusal.OkDialog);
+            RunUI(() =>
+            {
+                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.converter_settings_page, dlg.CurrentPage);
+                workflowPage.EntrapmentPercent = workflowPage.EntrapmentInTargetsPercent = ENTRAPMENT_PERCENT;
+            });
+        }
+
+        /// <summary>The percentage of the targets each kind of entrapment is added for: the starting value of both boxes.</summary>
+        private const double ENTRAPMENT_PERCENT = 10;
+
+        /// <summary>
+        /// From the search settings page to the DIA Workflow page, which for Osprey asks for the library
+        /// it searches: one it predicts from the FASTA, to begin with.
+        /// </summary>
+        public static void AdvanceToDiaWorkflowPage(RunPeptideSearchDlg dlg)
+        {
+            RunUI(() =>
+            {
+                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.dda_search_settings_page, dlg.CurrentPage);
+                AssertEx.IsTrue(dlg.ClickNextButton());
+                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.converter_settings_page, dlg.CurrentPage);
+                AssertEx.AreEqual(SearchEngine.Osprey, dlg.ConverterSettingsControl.Engine);
+                AssertEx.IsFalse(dlg.ConverterSettingsControl.UseDiaUmpire);
+                // Osprey supplies the peak boundaries and q-values, so no decoys and no mProphet model
+                AssertEx.IsTrue(string.IsNullOrEmpty(dlg.ImportFastaControl.DecoyGenerationMethod));
+                AssertEx.IsFalse(dlg.ImportFastaControl.AutoTrain);
+            });
+        }
+
+        /// <summary>Clicks Next until <paramref name="page"/> shows; every page on the way must let it.</summary>
+        public static void NextToPage(RunPeptideSearchDlg dlg, PeptideSearchWizardDlg.Pages page)
+        {
+            while (dlg.CurrentPage != page)
+                AssertEx.IsTrue(dlg.ClickNextButton(), dlg.CurrentPage.ToString());
         }
 
         /// <summary>
@@ -418,7 +480,8 @@ namespace pwiz.SkylineTestFunctional
         /// The command line the run used: the one command from the FASTA with the document's digest
         /// settings, or from <paramref name="existingLibraryPath"/> with no library-build options at all,
         /// and Osprey's library in its working folder as the output either way; the additional settings
-        /// after the page's, the prediction's only with a predicted library.
+        /// after the page's, the prediction's only with a predicted library, and the entrapment ratios
+        /// (<see cref="VerifyEntrapmentChoice"/>) only with a predicted library too.
         /// </summary>
         private void VerifyCommandLine(OspreyConfig config, string fastaFilepath, string[] diaFilePaths, string existingLibraryPath)
         {
@@ -426,8 +489,13 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.Contains(commandLine, OspreyHelpers.ARG_PREFIX + ADDITIONAL_FLAG + @" ");
             AssertEx.AreEqual(existingLibraryPath == null,
                 commandLine.Contains(OspreyHelpers.ARG_PREFIX + ADDITIONAL_NCE + @" " + ADDITIONAL_NCE_VALUE + @" "));
+            string entrapmentRatio = (ENTRAPMENT_PERCENT / 100).ToString(CultureInfo.InvariantCulture);
+            AssertEx.AreEqual(existingLibraryPath == null, commandLine.Contains(OspreyHelpers.ARG_ENTRAPMENT + @" " + entrapmentRatio + @" "));
+            AssertEx.AreEqual(existingLibraryPath == null, commandLine.Contains(OspreyHelpers.ARG_ENTRAPMENT_IN_TARGETS + @" " + entrapmentRatio + @" "));
             if (existingLibraryPath == null)
             {
+                AssertEx.AreEqual(ENTRAPMENT_PERCENT / 100, config.EntrapmentRatio);
+                AssertEx.AreEqual(ENTRAPMENT_PERCENT / 100, config.EntrapmentInTargetsRatio);
                 AssertEx.Contains(commandLine, OspreyHelpers.ARG_FASTA + @" " + fastaFilepath.Quote());
                 // A test's Tools folder has no CUDA runtime, so Use GPU starts unchecked
                 AssertEx.Contains(commandLine, OspreyHelpers.ARG_DEVICE + @" " + OspreyHelpers.DEVICE_CPU);
@@ -459,8 +527,8 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// From the search settings page through the transition and full-scan settings pages to Run, and
-        /// waits for the run. When the document library exists already (a re-run), Run asks before
+        /// From any page before it through the pages that remain (the Library Model page at its choices,
+        /// protein import, transition and full-scan settings) to Run, and waits for the run. When the document library exists already (a re-run), Run asks before
         /// replacing it, with no choice to add to it. The progress bar must have moved, which is the "NN%"
         /// lines of Osprey's progress reporter parsing through ProcessRunner. The run page's log is saved to
         /// <paramref name="logPath"/> whether the run succeeds or not. Returns the engine that searched.
@@ -474,11 +542,8 @@ namespace pwiz.SkylineTestFunctional
             OspreySearchEngine engine = null;
             RunUI(() =>
             {
-                AssertEx.IsTrue(dlg.ClickNextButton());
-                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.transition_settings_page, dlg.CurrentPage);
+                NextToPage(dlg, PeptideSearchWizardDlg.Pages.full_scan_settings_page);
                 engine = (OspreySearchEngine) dlg.BuildPepSearchLibControl.ImportPeptideSearch.SearchEngine;
-                AssertEx.IsTrue(dlg.ClickNextButton());
-                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.full_scan_settings_page, dlg.CurrentPage);
                 dlg.FullScanSettingsControl.IsolationSchemeName = PropertiesResources.IsolationSchemeList_GetDefaults_Results_only;
             });
             if (File.Exists(docBlibPath) && SkylineWindow.Document.Settings.HasDocumentLibrary)

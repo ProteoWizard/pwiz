@@ -107,6 +107,13 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         private void TbxFasta_Resize(object sender, EventArgs e)
         {
+            // Run Peptide Search shows the separate FASTA of targets on a page of its own, and the iRT
+            // standard below the FASTA, which pasted FASTA text makes taller
+            if (_proteinImportHost != null)
+            {
+                PlaceRunOptions();
+                return;
+            }
             targetFastaPanel.Location = new System.Drawing.Point(targetFastaPanel.Location.X, tbxFasta.Bounds.Bottom + 8);
             targetFastaPanel.Width = browseFastaBtn.Right + (targetFastaPanel.Width - browseFastaTargetsBtn.Right); // Make sure browse buttons align
         }
@@ -166,18 +173,91 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     Name = @"proteinAssociationOptions",
                     ParsimonySettings = DocumentContainer.Document.Settings.PeptideSettings.ProteinAssociationSettings
                 };
-                Controls.Add(ProteinAssociationOptions);
-                targetFastaPanel.LocationChanged += (sender, args) => PlaceProteinAssociationOptions();
-                targetFastaPanel.VisibleChanged += (sender, args) => PlaceProteinAssociationOptions();
+                (_proteinImportHost ?? this).Controls.Add(ProteinAssociationOptions);
+                ProteinAssociationOptions.SizeChanged += (sender, args) => PlaceRunOptions();
             }
-            PlaceProteinAssociationOptions();
+            PlaceRunOptions();
         }
 
-        private void PlaceProteinAssociationOptions()
+        private Control _irtStandardOptions;
+        private Control _proteinImportHost;
+        private Control _includeAmbiguousMatches;
+        private Func<bool> _showsIncludeAmbiguousMatches;
+
+        /// <summary>
+        /// Run Peptide Search: shows whether the library keeps ambiguous matches on the protein import page,
+        /// below the protein association options, while <paramref name="isShown"/> (DDA spectra).
+        /// </summary>
+        public void ShowIncludeAmbiguousMatches(Control includeAmbiguousMatches, Func<bool> isShown)
+        {
+            _includeAmbiguousMatches = includeAmbiguousMatches;
+            _showsIncludeAmbiguousMatches = isShown;
+            _includeAmbiguousMatches.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            (_proteinImportHost ?? this).Controls.Add(_includeAmbiguousMatches);
+            PlaceRunOptions();
+        }
+
+        /// <summary>
+        /// Run Peptide Search: shows the iRT standard, whose peptides are added to the FASTA searched,
+        /// below the FASTA.
+        /// </summary>
+        public void ShowIrtStandardOptions(Control irtStandardOptions)
+        {
+            if (_irtStandardOptions == null)
+            {
+                _irtStandardOptions = irtStandardOptions;
+                Controls.Add(_irtStandardOptions);
+            }
+            PlaceRunOptions();
+        }
+
+        /// <summary>
+        /// Run Peptide Search: moves the options of how the proteins are imported after the search (a
+        /// separate FASTA of targets, protein association and the q-value filter) to a page of their
+        /// own, <paramref name="host"/>, leaving this page what the search needs. Run Peptide Search
+        /// offers no decoys, so they stay here, hidden.
+        /// </summary>
+        public void MoveProteinImportOptionsTo(Control host)
+        {
+            _proteinImportHost = host;
+            foreach (var control in new Control[] { targetFastaPanel, groupBoxQValueFilter })
+            {
+                Controls.Remove(control);
+                control.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+                host.Controls.Add(control);
+            }
+            targetFastaPanel.Anchor |= AnchorStyles.Right;
+            targetFastaPanel.Width = host.Width - (Width - targetFastaPanel.Width);
+            PlaceRunOptions();
+        }
+
+        /// <summary>
+        /// Run Peptide Search: the iRT standard below the FASTA on this page; on the protein import page,
+        /// the separate FASTA of targets, the protein association options, whether the library keeps
+        /// ambiguous matches, then the q-value filter.
+        /// </summary>
+        private void PlaceRunOptions()
         {
             const int spacing = 6;
-            var above = targetFastaPanel.Visible ? targetFastaPanel.Bottom : tbxFasta.Bottom;
-            ProteinAssociationOptions.Location = new System.Drawing.Point(tbxFasta.Left, above + spacing);
+            if (_irtStandardOptions != null)
+                _irtStandardOptions.Location = new System.Drawing.Point(tbxFasta.Left, tbxFasta.Bottom + spacing * 3);
+            if (_proteinImportHost == null)
+                return;
+
+            targetFastaPanel.Location = new System.Drawing.Point(0, 0);
+            int top = targetFastaPanel.Bottom + spacing;
+            if (ProteinAssociationOptions != null)
+            {
+                ProteinAssociationOptions.Location = new System.Drawing.Point(tbxFasta.Left, top);
+                top = ProteinAssociationOptions.Bottom + spacing;
+            }
+            // Not Visible, which is false while the page is not on screen
+            if (_includeAmbiguousMatches != null && _showsIncludeAmbiguousMatches())
+            {
+                _includeAmbiguousMatches.Location = new System.Drawing.Point(tbxFasta.Left, top);
+                top = _includeAmbiguousMatches.Bottom + spacing * 2;
+            }
+            groupBoxQValueFilter.Location = new System.Drawing.Point(tbxFasta.Left, top);
         }
 
         public ImportFastaSettings ImportSettings

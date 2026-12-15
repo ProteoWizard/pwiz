@@ -28,12 +28,22 @@ public sealed class MgfSerializer
     /// the MS1s that are skipped on output (so progress reflects work-done over the full input).</summary>
     public IterationListenerRegistry? IterationListenerRegistry { get; set; }
 
+    /// <summary>When true, a spectrum that fails to load is logged to <see cref="SkipLog"/> and
+    /// skipped; when false, the failure stops the write as an
+    /// <see cref="EnumerationException"/>. See <see cref="Mzml.MzmlWriter.ContinueOnError"/>.</summary>
+    public bool ContinueOnError { get; set; }
+
+    /// <summary>Sink for skipped-spectrum diagnostics under <see cref="ContinueOnError"/>.
+    /// Defaults to <see cref="Console.Error"/>.</summary>
+    public TextWriter SkipLog { get; set; } = Console.Error;
+
     // ---------- Write ----------
 
     /// <summary>Writes <paramref name="msd"/> as MGF text.</summary>
     public string Write(MSData msd)
     {
         var sb = new StringBuilder();
+        // ReSharper disable once UsingStatementResourceInitialization
         using var w = new StringWriter(sb) { NewLine = "\n" };
         Write(msd, w);
         return sb.ToString();
@@ -51,9 +61,10 @@ public sealed class MgfSerializer
         int scansWritten = 0;
         for (int i = 0; i < count; i++)
         {
-            var spec = msd.Run.SpectrumList.GetSpectrum(i, getBinaryData: true);
-            if (WriteSpectrum(w, spec)) scansWritten++;
-            registry?.Broadcast(new IterationUpdate(i, count, "writing spectra"));
+            // Before the fetch, as the other writers do, so a spectrum that fails still reports.
+            registry?.BroadcastOrCancel(new IterationUpdate(i, count, "writing spectra"));
+            var spec = ContinueOnErrorPolicy.GetSpectrumOrSkip(msd.Run.SpectrumList, i, ContinueOnError, SkipLog);
+            if (spec is not null && WriteSpectrum(w, spec)) scansWritten++;
         }
     }
 
@@ -392,6 +403,9 @@ public sealed class MgfSpectrumList : SpectrumListBase
         ArgumentNullException.ThrowIfNull(spec);
         EnsureMzAscending(spec);
         int index = _spectra.Count;
+        // Every GetSpectrum call returns this same instance, so a reader must copy its arrays
+        // rather than take them, or the next read would find them empty
+        spec.RetainedByList = true;
         _spectra.Add(spec);
 
         var title = spec.CvParam(CVID.MS_spectrum_title).Value;
@@ -417,11 +431,12 @@ public sealed class MgfSpectrumList : SpectrumListBase
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Hands back the cached instance as-is. The peak-order repair happens once, as the list is
-    /// built - doing it here instead would mutate an object earlier callers still hold, and two
-    /// threads could interleave their permutations of the same arrays.
+    /// Returns a copy of the cached spectrum, because the analysis wrappers modify the spectrum
+    /// they read in place and would otherwise apply their change again on every later read, as a
+    /// writer's count-repair rewrite does. The peak-order repair happens once, as the list is
+    /// built - doing it here instead would repeat it on every read.
     /// </remarks>
-    public override Spectrum GetSpectrum(int index, bool getBinaryData = false) => _spectra[index];
+    public override Spectrum GetSpectrum(int index, bool getBinaryData = false) => _spectra[index].DeepCopy();
 
     /// <inheritdoc/>
     public override IReadOnlyList<int> FindSpotId(string spotId)

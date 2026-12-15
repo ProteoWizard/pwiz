@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -57,25 +58,29 @@ namespace pwiz.Osprey.IO
     /// is named after one of the input files - which is a real configuration, and a guard that
     /// cannot fire is better than one that has to be checked.</para>
     ///
-    /// Format (32-byte header + N x 44-byte records + the validity stamp, all little-endian;
+    /// Format (32-byte header + N x 52-byte records + the validity stamp, all little-endian;
     /// see <see cref="BinarySidecarStamp"/>):
     /// <code>
     ///   magic         [0..8]   = b"OSPRYEXP"
-    ///   version       [8]      = u8 (= 3)
+    ///   version       [8]      = u8 (= 4)
     ///   pass          [9]      = u8 (1 = first-pass, 2 = second-pass)
     ///   reserved      [10..16] = 6 bytes (zero)
     ///   entry_count   [16..24] = u64
     ///   stamp_length  [24..28] = u32
     ///   reserved      [28..32] = 4 bytes (zero)
-    ///   body          [32..]   = entry_count * 44 bytes:
+    ///   body          [32..]   = entry_count * 52 bytes:
     ///                            [0..4]   u32 entry_id
     ///                            [4..12]  f64 experiment_precursor_qvalue
     ///                            [12..20] f64 experiment_peptide_qvalue
     ///                            [20..28] f64 experiment_protein_qvalue
     ///                            [28..36] f64 experiment_aggregate_score
     ///                            [36..44] f64 pep
+    ///                            [44..52] f64 peptide_pep
     ///   stamp         [..end]  = stamp_length bytes, the writing task's <see cref="ArtifactStamp"/>
     /// </code>
+    ///
+    /// <para>v4 added <c>peptide_pep</c>, the posterior error probability of the experiment-wide
+    /// peptide-level competition.</para>
     ///
     /// <para>The magic differs from the per-file sidecar's <c>OSPRYFDR</c> deliberately: the two
     /// files share a header shape and a pass byte, so identical magic would let one be read as
@@ -95,9 +100,9 @@ namespace pwiz.Osprey.IO
         private static readonly byte[] Magic =
             { (byte)'O', (byte)'S', (byte)'P', (byte)'R', (byte)'Y', (byte)'E', (byte)'X', (byte)'P' };
 
-        public const byte FormatVersion = 3;
+        public const byte FormatVersion = 4;
         public const int HeaderLength = BinarySidecarStamp.HEADER_LENGTH;
-        public const int RecordLength = 44;
+        public const int RecordLength = 52;
 
         /// <summary>
         /// Path for the experiment-wide sidecar of one pass: named after the output blib's stem,
@@ -148,40 +153,8 @@ namespace pwiz.Osprey.IO
         /// </summary>
         public static bool IsCurrentFormat(string path, FdrScoresSidecar.Pass expectedPass)
         {
-            try
-            {
-                if (string.IsNullOrEmpty(path))
-                    return false;
-                var info = new FileInfo(path);
-                if (!info.Exists || info.Length < HeaderLength)
-                    return false;
-                var header = new byte[HeaderLength];
-                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-                {
-                    if (!ReadFully(fs, header, HeaderLength))
-                        return false;
-                }
-                if (!HeaderOk(header, expectedPass))
-                    return false;
-                return BinarySidecarStamp.TryComputeExpectedLength(header, RecordLength, out _, out long expectedLen) &&
-                       info.Length == expectedLen;
-            }
-            catch (IOException)
-            {
-                return false;
-            }
-            catch (UnauthorizedAccessException)
-            {
-                return false;
-            }
-            catch (ArgumentException)
-            {
-                return false;
-            }
-            catch (NotSupportedException)
-            {
-                return false;
-            }
+            var header = BinarySidecarStamp.TryReadHeader(path, RecordLength);
+            return header != null && HeaderOk(header, expectedPass);
         }
 
         /// <summary>
@@ -232,6 +205,7 @@ namespace pwiz.Osprey.IO
                         bw.Write(r.ExperimentProteinQvalue);        // [20..28]
                         bw.Write(r.ExperimentAggregateScore);       // [28..36]
                         bw.Write(r.Pep);                            // [36..44]
+                        bw.Write(r.PeptidePep);                     // [44..52]
                     }
                     bw.Write(stampBytes);
                 }
@@ -279,7 +253,8 @@ namespace pwiz.Osprey.IO
                             BitConverter.ToDouble(record, 12),
                             BitConverter.ToDouble(record, 20),
                             BitConverter.ToDouble(record, 28),
-                            BitConverter.ToDouble(record, 36)));
+                            BitConverter.ToDouble(record, 36),
+                            BitConverter.ToDouble(record, 44)));
                     }
                 }
             }

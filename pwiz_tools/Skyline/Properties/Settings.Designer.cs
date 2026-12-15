@@ -1713,6 +1713,30 @@ namespace pwiz.Skyline.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("10")]
+        public double LibraryEntrapmentPercent {
+            get {
+                return ((double)(this["LibraryEntrapmentPercent"]));
+            }
+            set {
+                this["LibraryEntrapmentPercent"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("10")]
+        public double LibraryEntrapmentInTargetsPercent {
+            get {
+                return ((double)(this["LibraryEntrapmentInTargetsPercent"]));
+            }
+            set {
+                this["LibraryEntrapmentInTargetsPercent"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("True")]
         public bool AlphaPeptDeepUseGpu {
             get {
@@ -3701,7 +3725,7 @@ namespace pwiz.Skyline.Properties {
 
         [global::System.Configuration.ApplicationScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("https://skyline.ms/_webdav/home/software/Skyline/daily/@files/")]
+        [global::System.Configuration.DefaultSettingValueAttribute("https://skyline.ms/software/Skyline-daily-net10/")]
         public string InstallUrl {
             get {
                 return ((string)(this["InstallUrl"]));

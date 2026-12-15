@@ -313,11 +313,22 @@ namespace pwiz.SkylineTestFunctional
                 importPeptideSearchDlg.BuildPepSearchLibControl.DdaSearchDataSources = testDetails.SearchFiles
                     .Select(o => (MsDataFileUri) new MsDataFilePath(GetTestPath(o))).Take(1).ToArray();
                 importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = PeptideSearchWizardDlg.Workflow.dia;
+                // Only DDA spectra are asked whether the library keeps ambiguous matches
                 importPeptideSearchDlg.BuildPepSearchLibControl.IncludeAmbiguousMatches = true;
+                Assert.IsFalse(importPeptideSearchDlg.BuildPepSearchLibControl.IncludeAmbiguousMatches);
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
             });
 
             // With only 1 source, no add/remove prefix/suffix dialog
+
+            // We're on the "Select FASTA" page.
+            RunUI(() =>
+            {
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
+                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(GetTestPath(testDetails.FastaPath));
+                importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages = 0;
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
+            });
 
             // We're on the "Match Modifications" page. Add M+16 mod.
             RunUI(() =>
@@ -357,39 +368,6 @@ namespace pwiz.SkylineTestFunctional
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
             });
 
-            // We're on the "Import FASTA" page.
-            RunUI(() =>
-            {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
-                importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled = false;
-                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(GetTestPath(testDetails.FastaPath));
-                importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages = 0;
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
-            });
-
-            // We're on the Converter settings page.
-            TryWaitForOpenForm(typeof(PeptideSearchWizardDlg.ConverterSettingsPage));   // Stop to show this form during form testing
-            RunUI(() =>
-            {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.converter_settings_page);
-                importPeptideSearchDlg.ConverterSettingsControl.UseDiaUmpire = true;
-                importPeptideSearchDlg.ConverterSettingsControl.InstrumentPreset = DiaUmpire.Config.InstrumentPreset.TripleTOF;
-                importPeptideSearchDlg.ConverterSettingsControl.EstimateBackground = false;
-                importPeptideSearchDlg.ConverterSettingsControl.UseMzMlSpillFile = true; // mz5 spill file leaks
-                importPeptideSearchDlg.ConverterSettingsControl.AdditionalSettings =
-                    new Dictionary<string, AbstractDdaSearchEngine.Setting>
-                    {
-                        {"MS1PPM", new AbstractDdaSearchEngine.Setting("MS1PPM", 50, 0, 1000)},
-                        {"MS2PPM", new AbstractDdaSearchEngine.Setting("MS2PPM", 50, 0, 1000)},
-                        //{"NoMissedScan", new AbstractDdaSearchEngine.Setting("NoMissedScan", 2, 0, 10)},
-                        {"MaxCurveRTRange", new AbstractDdaSearchEngine.Setting("MaxCurveRTRange", 4, 0, 10)},
-                        {"RTOverlap", new AbstractDdaSearchEngine.Setting("RTOverlap", 0.05, 0, 10)},
-                        {"CorrThreshold", new AbstractDdaSearchEngine.Setting("CorrThreshold", 0.1, 0, 10)},
-                        {"DeltaApex", new AbstractDdaSearchEngine.Setting("DeltaApex", 0.6, 0, 10)},
-                    };
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
-            });
-
             // We're on the Adjust search settings page
             RunUI(() =>
             {
@@ -413,6 +391,40 @@ namespace pwiz.SkylineTestFunctional
             SkylineWindow.BeginInvoke(() => importPeptideSearchDlg.ClickNextButton());
             if (HasMissingDependencies())
                 AcceptSearchToolDownloads(testDetails.SearchEngine);
+
+            // We're on the DIA Workflow page: DIA-Umpire makes pseudo-DDA spectra for the engine
+            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.converter_settings_page);
+            TryWaitForOpenForm(typeof(PeptideSearchWizardDlg.ConverterSettingsPage));   // Stop to show this form during form testing
+            RunUI(() =>
+            {
+                // An engine of DDA spectra alone always goes through DIA-Umpire; MSFragger is given the choice
+                if (testDetails.SearchEngine == SearchEngine.MSFragger)
+                    importPeptideSearchDlg.ConverterSettingsControl.UseDiaUmpire = true;
+                Assert.IsTrue(importPeptideSearchDlg.ConverterSettingsControl.UseDiaUmpire);
+                importPeptideSearchDlg.ConverterSettingsControl.InstrumentPreset = DiaUmpire.Config.InstrumentPreset.TripleTOF;
+                importPeptideSearchDlg.ConverterSettingsControl.EstimateBackground = false;
+                importPeptideSearchDlg.ConverterSettingsControl.UseMzMlSpillFile = true; // mz5 spill file leaks
+                importPeptideSearchDlg.ConverterSettingsControl.AdditionalSettings =
+                    new Dictionary<string, AbstractDdaSearchEngine.Setting>
+                    {
+                        {"MS1PPM", new AbstractDdaSearchEngine.Setting("MS1PPM", 50, 0, 1000)},
+                        {"MS2PPM", new AbstractDdaSearchEngine.Setting("MS2PPM", 50, 0, 1000)},
+                        //{"NoMissedScan", new AbstractDdaSearchEngine.Setting("NoMissedScan", 2, 0, 10)},
+                        {"MaxCurveRTRange", new AbstractDdaSearchEngine.Setting("MaxCurveRTRange", 4, 0, 10)},
+                        {"RTOverlap", new AbstractDdaSearchEngine.Setting("RTOverlap", 0.05, 0, 10)},
+                        {"CorrThreshold", new AbstractDdaSearchEngine.Setting("CorrThreshold", 0.1, 0, 10)},
+                        {"DeltaApex", new AbstractDdaSearchEngine.Setting("DeltaApex", 0.6, 0, 10)},
+                    };
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
+            });
+
+            // We're on the protein import settings page, which offers no decoys in Run Peptide Search
+            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.protein_import_page);
+            RunUI(() =>
+            {
+                Assert.IsFalse(importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled);
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
+            });
 
             // We're on the transition settings page.
             WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.transition_settings_page);
@@ -468,10 +480,11 @@ namespace pwiz.SkylineTestFunctional
             {
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on full scan settings
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on transition settings
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on protein import settings
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on DIA Workflow
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on search settings
-                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on converter settings
-                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on import FASTA
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on modifications
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on Select FASTA
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on input files
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.spectra_page);
 
@@ -482,7 +495,7 @@ namespace pwiz.SkylineTestFunctional
             if (testDetails.SearchFiles.Count() > 1)
             {
                 var removeSuffix = ShowDialog<ImportResultsNameDlg>(() => importPeptideSearchDlg.ClickNextButton()); // now on remove prefix/suffix dialog
-                OkDialog(removeSuffix, () => removeSuffix.YesDialog()); // now on modifications
+                OkDialog(removeSuffix, () => removeSuffix.YesDialog()); // now on Select FASTA
                 WaitForDocumentLoaded();
             }
             else
@@ -490,18 +503,18 @@ namespace pwiz.SkylineTestFunctional
 
             RunUI(() =>
             {
-                // We're on the "Match Modifications" page again.
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage ==
-                              PeptideSearchWizardDlg.Pages.match_modifications_page);
+                // We're on the "Select FASTA" page again.
+                Assert.AreEqual(PeptideSearchWizardDlg.Pages.import_fasta_page, importPeptideSearchDlg.CurrentPage);
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on modifications
                 importPeptideSearchDlg.MatchModificationsControl.ChangeItem(0, true); // uncheck C+57
                 importPeptideSearchDlg.MatchModificationsControl.ChangeItem(1, true); // check M+16
                 importPeptideSearchDlg.MatchModificationsControl.ChangeItem(2, true); // check U+C3P0
 
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on import FASTA
-                importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled = false;
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on converter settings
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on search settings
                 importPeptideSearchDlg.SearchSettingsControl.CutoffScore = 0.05;    // default q value is 0.01
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on DIA Workflow
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on protein import settings
+                Assert.IsFalse(importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled);
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on transition settings
                 importPeptideSearchDlg.TransitionSettingsControl.IonRangeFrom = TransitionFilter.StartFragmentFinder.ION_1.Label;
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on full scan settings
@@ -580,11 +593,19 @@ namespace pwiz.SkylineTestFunctional
                 importPeptideSearchDlg.BuildPepSearchLibControl.DdaSearchDataSources = testDetails.SearchFiles
                     .Select(o => (MsDataFileUri)new MsDataFilePath(GetTestPath(o))).Take(1).ToArray();
                 importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = PeptideSearchWizardDlg.Workflow.dia;
-                importPeptideSearchDlg.BuildPepSearchLibControl.IncludeAmbiguousMatches = true;
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
             });
 
             // With only 1 source, no add/remove prefix/suffix dialog
+
+            // We're on the "Select FASTA" page.
+            RunUI(() =>
+            {
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
+                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(GetTestPath(testDetails.FastaPath));
+                importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages = 0;
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
+            });
 
             // We're on the "Match Modifications" page. Add M+16 mod.
             RunUI(() =>
@@ -624,33 +645,17 @@ namespace pwiz.SkylineTestFunctional
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
             });
 
-            // We're on the "Import FASTA" page.
-            RunUI(() =>
-            {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
-                importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled = false;
-                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(GetTestPath(testDetails.FastaPath));
-                importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages = 0;
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
-            });
-
-            // We're on the DIA-Umpire settings page
-            RunUI(() =>
-            {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.converter_settings_page);
-                Assert.IsFalse(importPeptideSearchDlg.ConverterSettingsControl.UseDiaUmpire);
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
-            });
-
-            // We're on the Adjust search settings page
+            // We're on the Adjust search settings page, which offers every engine for DIA spectra
             RunUI(() =>
             {
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.dda_search_settings_page);
-
-                // The DIA search method page chose MSFragger, the default engine for searching DIA spectra directly,
-                // so it is the only engine offered
-                Assert.AreEqual(SearchEngine.MSFragger, importPeptideSearchDlg.SearchSettingsControl.SelectedSearchEngine);
-                AssertEx.AreEqualDeep(new[] { SearchEngine.MSFragger }, importPeptideSearchDlg.SearchSettingsControl.SearchEngineChoices.ToArray());
+                AssertEx.AreEqualDeep(new[]
+                    {
+                        SearchEngine.MSAmanda, SearchEngine.MSGFPlus, SearchEngine.MSFragger, SearchEngine.Comet,
+                        SearchEngine.Tide, SearchEngine.DIANN
+                    },
+                    importPeptideSearchDlg.SearchSettingsControl.SearchEngineChoices.ToArray());
+                importPeptideSearchDlg.SearchSettingsControl.SelectedSearchEngine = SearchEngine.MSFragger;
             });
 
             RunUI(() =>
@@ -670,6 +675,22 @@ namespace pwiz.SkylineTestFunctional
             SkylineWindow.BeginInvoke(() => importPeptideSearchDlg.ClickNextButton());
             if (HasMissingDependencies())
                 AcceptSearchToolDownloads(testDetails.SearchEngine);
+
+            // We're on the DIA Workflow page: MSFragger searches the DIA spectra directly unless DIA-Umpire is chosen
+            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.converter_settings_page);
+            RunUI(() =>
+            {
+                Assert.IsFalse(importPeptideSearchDlg.ConverterSettingsControl.UseDiaUmpire);
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
+            });
+
+            // We're on the protein import settings page, which offers no decoys in Run Peptide Search
+            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.protein_import_page);
+            RunUI(() =>
+            {
+                Assert.IsFalse(importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled);
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
+            });
 
             // We're on the transition settings page.
             WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.transition_settings_page);
@@ -726,10 +747,11 @@ namespace pwiz.SkylineTestFunctional
             {
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on full scan settings
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on transition settings
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on protein import settings
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on DIA Workflow
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on search settings
-                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on converter settings
-                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on import FASTA
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on modifications
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on Select FASTA
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on input files
                 Assert.AreEqual(PeptideSearchWizardDlg.Pages.spectra_page, importPeptideSearchDlg.CurrentPage);
 
@@ -740,28 +762,28 @@ namespace pwiz.SkylineTestFunctional
             if (testDetails.SearchFiles.Count() > 1)
             {
                 var removeSuffix = ShowDialog<ImportResultsNameDlg>(() => importPeptideSearchDlg.ClickNextButton()); // now on remove prefix/suffix dialog
-                OkDialog(removeSuffix, () => removeSuffix.YesDialog()); // now on modifications
+                OkDialog(removeSuffix, () => removeSuffix.YesDialog()); // now on Select FASTA
                 WaitForDocumentLoaded();
             }
             else
                 RunUI(() => importPeptideSearchDlg.ClickNextButton());
 
+            string noTargetsFastaPath = GetTestPath("no-targets.fasta");
+            File.WriteAllText(noTargetsFastaPath, string.Empty);
             RunUI(() =>
             {
-                // We're on the "Match Modifications" page again.
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage ==
-                              PeptideSearchWizardDlg.Pages.match_modifications_page);
+                // We're on the "Select FASTA" page again.
+                Assert.AreEqual(PeptideSearchWizardDlg.Pages.import_fasta_page, importPeptideSearchDlg.CurrentPage);
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on modifications
                 importPeptideSearchDlg.MatchModificationsControl.ChangeItem(0, true); // uncheck C+57
                 importPeptideSearchDlg.MatchModificationsControl.ChangeItem(1, true); // check M+16
                 importPeptideSearchDlg.MatchModificationsControl.ChangeItem(2, true); // check U+C3P0
 
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on import FASTA
-                // Auto-train without a decoy method fails after the search, to test running again
-                importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled = true;
-                importPeptideSearchDlg.ImportFastaControl.DecoyGenerationMethod = string.Empty;
-                importPeptideSearchDlg.ImportFastaControl.AutoTrain = true;
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on converter settings
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on search settings
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on DIA Workflow
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on protein import settings
+                // Targets from a FASTA with no proteins fail after the search, to test running again
+                importPeptideSearchDlg.ImportFastaControl.FastaImportTargetsFile = noTargetsFastaPath;
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on transition settings
                 importPeptideSearchDlg.TransitionSettingsControl.IonRangeFrom = TransitionFilter.StartFragmentFinder.ION_1.Label;
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on full scan settings
@@ -774,24 +796,20 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => importPeptideSearchDlg.AcceptSearchResults = null);
             SkylineWindow.BeginInvoke(() => importPeptideSearchDlg.ClickNextButton());
             var errorDlg = WaitForOpenForm<MessageDlg>(120000);
-            RunUI(() => Assert.AreEqual(ModelResources.ImportPeptideSearch_Cannot_automatically_train_mProphet_model_without_decoys__but_decoy_options_resulted_in_no_decoys_being_generated__Please_increase_number_of_decoys_per_target__or_disable_automatic_training_of_mProphet_model_,
-                errorDlg.Message));
+            RunUI(() => AssertEx.Contains(errorDlg.Message,
+                Resources.ImportFastaControl_ImportFasta_Importing_the_FASTA_did_not_create_any_target_proteins_));
             OkDialog(errorDlg, errorDlg.OkDialog);
             WaitForConditionUI(() => importPeptideSearchDlg.RunSucceeded.HasValue);
             RunUI(() => Assert.IsFalse(importPeptideSearchDlg.RunSucceeded.Value));
 
-            // Go back to fix the decoy options, which leaves the search inputs as they were
+            // Go back to import the targets from the searched FASTA, which leaves the search inputs as they were
             RunUI(() =>
             {
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on full scan settings
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on transition settings
-                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on search settings
-                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on converter settings
-                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on import FASTA
-                Assert.AreEqual(PeptideSearchWizardDlg.Pages.import_fasta_page, importPeptideSearchDlg.CurrentPage);
-                importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled = false;
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on converter settings
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on search settings
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // now on protein import settings
+                Assert.AreEqual(PeptideSearchWizardDlg.Pages.protein_import_page, importPeptideSearchDlg.CurrentPage);
+                importPeptideSearchDlg.ImportFastaControl.FastaImportTargetsFile = null;
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on transition settings
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // now on full scan settings
                 importPeptideSearchDlg.FullScanSettingsControl.IsolationSchemeName = isolationSchemeName;

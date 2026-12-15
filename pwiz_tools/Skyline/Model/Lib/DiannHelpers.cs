@@ -366,14 +366,25 @@ namespace pwiz.Skyline.Model.Lib
         };
 
         /// <summary>
-        /// Convert a Skyline enzyme to a DIA-NN --cut argument value.
-        /// Returns null if the enzyme has no known mapping (use no --cut arg = non-specific).
+        /// Convert a Skyline enzyme to a DIA-NN --cut argument value: the pattern for a name DIA-NN
+        /// users know, otherwise one made from the enzyme's cleavage residues, since Skyline's own
+        /// enzyme names (LysC, ArgC, GluC) and any enzyme a user defines are not in the map.
+        /// Returns null if the enzyme is null (use no --cut arg).
         /// </summary>
         public static string GetDiannCutPattern(Enzyme enzyme)
         {
             if (enzyme == null)
                 return null;
-            return ENZYME_MAP.TryGetValue(enzyme.Name, out var pattern) ? pattern : null;
+            if (ENZYME_MAP.TryGetValue(enzyme.Name, out var pattern))
+                return pattern;
+
+            // K* cuts after K, *K cuts before K, !*P never cuts before P. A restriction on
+            // N-terminal cleavage has no pattern here and is left out.
+            var cuts = new List<string>();
+            cuts.AddRange((enzyme.CleavageC ?? string.Empty).Select(aa => aa + @"*"));
+            cuts.AddRange((enzyme.CleavageN ?? string.Empty).Select(aa => @"*" + aa));
+            cuts.AddRange((enzyme.RestrictC ?? string.Empty).Select(aa => @"!*" + aa));
+            return cuts.Count > 0 ? string.Join(@",", cuts) : null;
         }
 
         /// <summary>
@@ -387,13 +398,16 @@ namespace pwiz.Skyline.Model.Lib
             double mass = mod.MonoisotopicMass ?? 0;
             string massStr = mass.ToString(@"F6", CultureInfo.InvariantCulture);
 
+            // Skyline lists several residues as "S, T"; DIA-NN takes them run together, and a space
+            // would end the argument on the command line
+            string residues = string.Concat(mod.AminoAcids);
             string aminoAcids;
             if (mod.Terminus == ModTerminus.N)
-                aminoAcids = string.IsNullOrEmpty(mod.AAs) ? @"n" : mod.AAs.ToLowerInvariant();
+                aminoAcids = residues.Length == 0 ? @"n" : residues.ToLowerInvariant();
             else if (mod.Terminus == ModTerminus.C)
-                aminoAcids = string.IsNullOrEmpty(mod.AAs) ? @"c" : mod.AAs;
+                aminoAcids = residues.Length == 0 ? @"c" : residues;
             else
-                aminoAcids = mod.AAs ?? string.Empty;
+                aminoAcids = residues;
 
             if (unimodId.HasValue)
                 return string.Format(@"UniMod:{0},{1},{2}", unimodId.Value, massStr, aminoAcids);

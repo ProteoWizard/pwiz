@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -213,8 +214,7 @@ namespace pwiz.Osprey.IO
                     // showed up only as an unexplained gap between the reader's "100%" and the
                     // "Loaded N MS1 and M MS/MS spectra" line - long enough that a run looked
                     // hung, with nothing in the log naming the file being written.
-                    using (var progress = new ProgressReporter(OspreyIOResources.SpectraCache_SaveSpectraCache_Writing_spectra_cache, nMs2,
-                        string.Empty, ProgressReporter.IO_INTERVAL_SECONDS))
+                    ProgressReporter.Run(OspreyIOResources.SpectraCache_SaveSpectraCache_Writing_spectra_cache, nMs2, progress =>
                     {
                         long nWritten = 0;
                         foreach (int key in windowKeyOrder)
@@ -226,8 +226,7 @@ namespace pwiz.Osprey.IO
                                 WriteMs2Record(w, ms2Spectra[i]);
                             }
                         }
-                        progress.Complete();
-                    }
+                    }, string.Empty, ProgressReporter.IO_INTERVAL_SECONDS);
 
                     // MS1 records (acquisition order; every consumer reads them in full)
                     long ms1SectionOffset = fs.Position;
@@ -631,7 +630,8 @@ namespace pwiz.Osprey.IO
         /// because a zero size is the "no fingerprint" signal and would make a stale
         /// cache un-invalidatable forever. A source that simply is not present still
         /// returns true with (0, 0): there is nothing to compare, which is the
-        /// documented resume case.
+        /// documented resume case. A staged link whose target is gone or cannot be reached
+        /// counts as not present: there is no source to compare with or to parse again.
         /// </summary>
         private static bool TryComputeSourceFingerprint(string sourcePath, out long size, out long mtimeMs)
         {
@@ -641,8 +641,8 @@ namespace pwiz.Osprey.IO
                 return true;
             try
             {
-                var fi = new FileInfo(sourcePath);
-                if (fi.Exists)
+                var fi = PathEx.GetTargetFileInfo(sourcePath);
+                if (fi != null)
                 {
                     size = fi.Length;
                     mtimeMs = new DateTimeOffset(fi.LastWriteTimeUtc).ToUnixTimeMilliseconds();

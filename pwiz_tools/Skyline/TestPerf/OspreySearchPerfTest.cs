@@ -121,15 +121,15 @@ namespace TestPerf
         }
 
         /// <summary>
-        /// Page by page: the three runs, the FASTA, Osprey predicting the library on the DIA search
-        /// method page, and on the Library Model page "Choose from the searched files" listing the runs
+        /// Page by page: the three runs, the FASTA, Osprey predicting the library on the DIA
+        /// Workflow page, and on the Library Model page "Choose from the searched files" listing the runs
         /// unchecked, then the middle run checked as the one tuning run; the search saves the
         /// fine-tuned model.
         /// </summary>
         private void TuneOnSearchedRun(string[] diaFilePaths, string tuningRun, string fastaFilepath)
         {
             string docPath = SkylineWindow.DocumentFilePath;
-            var searchDlg = OspreySearchTuningTest.OpenWizardOnLibraryModelPage(diaFilePaths, fastaFilepath);
+            var searchDlg = OspreySearchTuningTest.OpenWizardOnLibraryModelPage(diaFilePaths, fastaFilepath, null);
             RunUI(() =>
             {
                 var libraryModel = searchDlg.LibraryModelControl;
@@ -143,7 +143,6 @@ namespace TestPerf
                 AssertEx.AreEqualDeep(new[] { tuningRun }, libraryModel.TuningFiles);
             });
             ChooseDevice(searchDlg);
-            OspreySearchTest.AdvanceToSearchSettings(searchDlg);
             string modelPath = OspreySearchTuningTest.RunTuningSearch(searchDlg,
                 TestFilesDir.GetTestPath("OspreySearchControlLog-searched.txt"), out var engine, SEARCH_TIMEOUT_MILLIS);
             OspreySearchTuningTest.VerifyCommandLine(engine.RunConfig, diaFilePaths, new[] { tuningRun }, null);

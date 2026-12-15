@@ -44,7 +44,9 @@ namespace pwiz.SkylineTest
             var document =
                 (SrmDocument)new XmlSerializer(typeof(SrmDocument)).Deserialize(
                     new StringReader(STATIC_AND_HEAVY_MODIFICATIONS_DOCUMENT));
-            var modFontHolder = new ModFontHolder(new Control());
+            // Constructing a Control would install a WindowsFormsSynchronizationContext, which
+            // creates a hidden window, and under Wine that intermittently fails.
+            var modFontHolder = new ModFontHolder(Control.DefaultFont);
             var oxidizedPeptide = document.Molecules.First();
             VerifyTextSequences(PeptideTreeNode.CreateTextSequences(oxidizedPeptide, document.Settings, "MPEPTIDE", null, modFontHolder),
                 Tuple.Create("M", FontStyle.Bold | FontStyle.Underline, Color.Blue),
@@ -66,7 +68,7 @@ namespace pwiz.SkylineTest
                 (SrmDocument)new XmlSerializer(typeof(SrmDocument)).Deserialize(
                     new StringReader(NEUTRAL_LOSS_DOCUMENT));
             var peptideDocNode = document.Molecules.First();
-            var modFontHolder = new ModFontHolder(new Control());
+            var modFontHolder = new ModFontHolder(Control.DefaultFont);
             var textSequences = PeptideTreeNode.CreateTextSequences(peptideDocNode, document.Settings, "MGFGGTLEIK", null, modFontHolder);
             VerifyTextSequences(textSequences,
                 Tuple.Create("M", FontStyle.Bold | FontStyle.Underline, Color.Black),
@@ -77,7 +79,7 @@ namespace pwiz.SkylineTest
         private void VerifyTextSequences(IList<TextSequence> textSequences,
             params Tuple<string, FontStyle, Color>[] expected)
         {
-            Assert.AreEqual(textSequences.Count, expected.Length);
+            Assert.AreEqual(expected.Length, textSequences.Count);
             for (int i = 0; i < textSequences.Count; i++)
             {
                 string message = "Mismatch at position " + i;

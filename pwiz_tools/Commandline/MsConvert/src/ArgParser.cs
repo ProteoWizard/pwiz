@@ -435,6 +435,8 @@ internal static class ArgParser
             c => c.IgnoreMissingZeroSamples = true),
         Flag("ignoreUnknownInstrumentError", "if true, if an instrument cannot be determined from a vendor file, it will not be an error",
             c => c.IgnoreUnknownInstrumentError = true),
+        Flag("noCvUpdate", "do not download a newer controlled vocabulary when an input file uses a term the built-in one does not define (the term is then unknown)",
+            c => c.NoCvUpdate = true),
         Flag("stripLocationFromSourceFiles", "if true, sourceFile elements will be stripped of location information, so the same file converted from different locations will produce the same mzML",
             c => c.StripLocationFromSourceFiles = true),
         Flag("stripVersionFromSoftware", "if true, software elements will be stripped of version information, so the same file converted with different versions will produce the same mzML",
@@ -443,7 +445,7 @@ internal static class ArgParser
         OptionalNumber("singleThreaded", "1", "if true, reading and writing spectra will be done on a single thread",
             (c, v) => c.SingleThreaded = v is null ? 1 : (int)ParseDouble(v, "--singleThreaded")),
         Flag("continueOnError", "if true, if an error is seen when enumerating a spectrum or chromatogram, it is skipped and enumeration will attempt to continue (but keep in mind a crash may follow, or the remaining data might be obviously or subtly incorrect)",
-            c => c.ContinueOnError = true),
+            c => c.WriteConfig.ContinueOnError = true),
 
         // -------- help / docs --------
         HelpOption("help", HelpFlag.Help, "show this message, with extra detail on filter options") with { Aliases = new[] { "-h" } },
@@ -644,6 +646,7 @@ internal static class ArgParser
     {
         internal bool Detailed { get; private set; }
         internal bool Doc { get; private set; }
+        // ReSharper disable once MemberHidesStaticFromOuterClass
         internal bool Examples { get; private set; }
         internal string? FilterName { get; private set; }
 

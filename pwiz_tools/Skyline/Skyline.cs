@@ -142,12 +142,24 @@ namespace pwiz.Skyline
         /// </summary>
         public SkylineWindow(string[] args = null)
         {
+            // Get placement values before changing anything. At high DPI the form auto-scales
+            // in InitializeComponent, and the Resize handler it has already wired would overwrite
+            // the saved size and maximized state. The persisted size is in 96-DPI logical units
+            // (see DpiUtil); the location is physical screen coordinates, clamped by
+            // ForceOnScreen below.
+            bool maximize = Settings.Default.MainWindowMaximized || Program.DemoMode;
+            Size size = Settings.Default.MainWindowSize;
+            Point location = Settings.Default.MainWindowLocation;
+
             InitializeComponent();
             statusStrip.Renderer = new ClassicSizingGripRenderer();
             InitializeMenus();
-            // Osprey is unreleased: the wizard and its test are complete, but the menu item shows only
-            // in a developer build until Osprey's release is decided.
-            ospreySearchMenuItem.Visible = Install.IsDeveloperInstall;
+            // Osprey is unreleased: the wizard and its tests are complete, but the menu item is only
+            // there in a developer build until Osprey's release is decided. Removed, not hidden:
+            // the UI mode handler shows and hides the proteomic items it knows, this one among
+            // them, and made a hidden item visible again.
+            if (!Install.ShowUnreleasedFeatures)
+                (ospreySearchMenuItem.OwnerItem as ToolStripMenuItem)?.DropDownItems.Remove(ospreySearchMenuItem);
             _undoManager = new UndoManager(this);
             _undoRedoButtons = new UndoRedoButtons(_undoManager,
                 EditMenu.UndoMenuItem, undoToolBarButton,
@@ -224,14 +236,9 @@ namespace pwiz.Skyline
                 }, @"Check for tool updates");
             }
 
-            // Get placement values before changing anything.
-            bool maximize = Settings.Default.MainWindowMaximized || Program.DemoMode;
-            Size size = Settings.Default.MainWindowSize;
-            if (!size.IsEmpty)
-                Size = size;
-
             // Restore window placement.
-            Point location = Settings.Default.MainWindowLocation;
+            if (!size.IsEmpty)
+                Size = DpiUtil.ScaleSize(this, size);
             if (!location.IsEmpty)
             {
                 StartPosition = FormStartPosition.Manual;
@@ -309,16 +316,7 @@ namespace pwiz.Skyline
             base.OnShown(e);
 
             if (HasFileToOpen())
-            {
-                try
-                {
-                    LoadFile(_fileToOpen);
-                }
-                catch (UriFormatException)
-                {
-                    MessageDlg.Show(this, SkylineResources.SkylineWindow_SkylineWindow_Invalid_file_specified);
-                }
-            }
+                OpenDocumentFilePath(_fileToOpen);
             _fileToOpen = null;
 
             EnsureUIModeSet();
@@ -334,22 +332,23 @@ namespace pwiz.Skyline
 
         private bool HasFileToOpen()
         {
-            if (_fileToOpen == null)
+            if (string.IsNullOrEmpty(_fileToOpen))
                 return false;
 
             string parentDir;
             try
             {
+                _fileToOpen = Path.GetFullPath(_fileToOpen);
                 parentDir = Path.GetDirectoryName(_fileToOpen);
             }
-            catch (PathTooLongException e)
+            catch (Exception e)
             {
-                MessageDlg.ShowWithException(this, TextUtil.LineSeparate(SkylineResources.SkylineWindow_HasFileToOpen_The_path_to_the_file_to_open_is_too_long_, _fileToOpen), e);
+                MessageDlg.ShowWithException(this, string.Format(SkylineResources.SkylineWindow_OpenFile_Failure_opening__0__, _fileToOpen), e);
                 return false;
             }
             // If the parent directory ends with .zip and lives in AppData\Local\Temp
             // then the user has double-clicked a file in Windows Explorer inside a ZIP file
-            if (DirectoryEx.IsTempZipFolder(parentDir, out string zipFileName))
+            if (parentDir != null && DirectoryEx.IsTempZipFolder(parentDir, out string zipFileName))
             {
                 MessageDlg.Show(this, TextUtil.LineSeparate(SkylineResources.SkylineWindow_HasFileToOpen_Opening_a_document_inside_a_ZIP_file_is_not_supported_,
                     string.Format(SkylineResources.SkylineWindow_HasFileToOpen_Unzip_the_file__0__first_and_then_open_the_extracted_file__1__, zipFileName, Path.GetFileName(_fileToOpen))));
@@ -366,37 +365,6 @@ namespace pwiz.Skyline
                 pasteDlg.PasteFormat = pf;
                 if (pasteDlg.ShowDialog(this) == DialogResult.OK)
                     SelectedPath = pasteDlg.SelectedPath;
-            }
-        }
-
-        public bool LoadFile(string file, FormEx parentWindow = null)
-        {
-            Uri uri = new Uri(file);
-            if (!uri.IsFile)
-                throw new UriFormatException(String.Format(SkylineResources.SkylineWindow_SkylineWindow_The_URI__0__is_not_a_file, uri));
-
-            // ReSharper disable LocalizableElement
-            string pathOpen = Uri.UnescapeDataString(uri.AbsolutePath).Replace("/", @"\");
-            // ReSharper restore LocalizableElement
-            
-            // If the file chosen was the cache file, open its associated document.)
-            if (Equals(Path.GetExtension(pathOpen), ChromatogramCache.EXT))
-                pathOpen = Path.ChangeExtension(pathOpen, SrmDocument.EXT);
-            // Handle direct open from UNC path names
-            if (!string.IsNullOrEmpty(uri.Host))
-                pathOpen = @"//" + uri.Host + pathOpen;
-
-            if (pathOpen.EndsWith(SrmDocumentSharing.EXT))
-            {
-                return OpenSharedFile(pathOpen, parentWindow);
-            }
-            else if (pathOpen.EndsWith(SkypFile.EXT))
-            {
-                return OpenSkypFile(pathOpen, parentWindow);
-            }
-            else
-            {
-                return OpenFile(pathOpen, parentWindow);
             }
         }
 
@@ -4174,6 +4142,8 @@ namespace pwiz.Skyline
             }
         }
 
+        public Rectangle StatusPeptidesScreenBounds => statusStrip.RectangleToScreen(statusPeptides.Bounds);
+
         #endregion
 
         private void SkylineWindow_Move(object sender, EventArgs e)
@@ -4187,7 +4157,7 @@ namespace pwiz.Skyline
         private void SkylineWindow_Resize(object sender, EventArgs e)
         {
             if (WindowState == FormWindowState.Normal)
-                Settings.Default.MainWindowSize = Size;
+                Settings.Default.MainWindowSize = DpiUtil.ScaleToLogical(this, Size);
             Settings.Default.MainWindowMaximized =
                 (WindowState == FormWindowState.Maximized);
         }

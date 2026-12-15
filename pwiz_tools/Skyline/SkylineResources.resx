@@ -791,9 +791,6 @@ Try uninstalling and reinstalling Skyline, or contact your IT department if the 
   <data name="SkylineWindow_HasFileToOpen_Opening_a_document_inside_a_ZIP_file_is_not_supported_" xml:space="preserve">
     <value>Opening a document inside a ZIP file is not supported.</value>
   </data>
-  <data name="SkylineWindow_HasFileToOpen_The_path_to_the_file_to_open_is_too_long_" xml:space="preserve">
-    <value>The path to the file to open is too long.</value>
-  </data>
   <data name="SkylineWindow_HasFileToOpen_Unzip_the_file__0__first_and_then_open_the_extracted_file__1__" xml:space="preserve">
     <value>Unzip the file {0} first and then open the extracted file {1}.</value>
   </data>
@@ -1157,14 +1154,8 @@ Try uninstalling and reinstalling Skyline, or contact your IT department if the 
   <data name="SkylineWindow_ShowPublishDlg_There_are_no_Panorama_servers_to_upload_to" xml:space="preserve">
     <value>There are no Panorama servers to upload to</value>
   </data>
-  <data name="SkylineWindow_SkylineWindow_Invalid_file_specified" xml:space="preserve">
-    <value>Invalid file specified.</value>
-  </data>
   <data name="SkylineWindow_SkylineWindow_Must_have_a_window_handle_to_begin_processing" xml:space="preserve">
     <value>Must have a window handle to begin processing.</value>
-  </data>
-  <data name="SkylineWindow_SkylineWindow_The_URI__0__is_not_a_file" xml:space="preserve">
-    <value>The URI {0} is not a file.</value>
   </data>
   <data name="SkylineWindow_submitErrorReportMenuItem_Click_Submitting_an_unhandled_error_report" xml:space="preserve">
     <value>Submitting an unhandled error report</value>
@@ -1195,6 +1186,18 @@ Try uninstalling and reinstalling Skyline, or contact your IT department if the 
   </data>
   <data name="UpdateChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_" xml:space="preserve">
     <value>The update information at {0} could not be read.</value>
+  </data>
+  <data name="UpgradeManager_Install_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_" xml:space="preserve">
+    <value>The downloaded installer {0} is not signed by the publisher of {1} and was not run.</value>
+  </data>
+  <data name="UpgradeManager_Install_Upgrading__0_" xml:space="preserve">
+    <value>Upgrading {0}</value>
+  </data>
+  <data name="UpgradeManager_Install_Downloading_the__0__installer" xml:space="preserve">
+    <value>Downloading the {0} installer</value>
+  </data>
+  <data name="UpgradeManager_Install_Failed_attempting_to_upgrade_" xml:space="preserve">
+    <value>Failed attempting to upgrade.</value>
   </data>
   <data name="ValueInvalidAnnotationTargetListException_ValueInvalidAnnotationTargetListException_The_value__0___is_not_valid_for_the_argument___1___which_requires_a_comma_separated_list_of_annotation_targets___2___" xml:space="preserve">
     <value>The value '{0}' is not valid for the argument {1} which requires a comma-separated list of annotation targets {2}.</value>

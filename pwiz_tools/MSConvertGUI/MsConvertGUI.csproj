@@ -3,7 +3,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <RootNamespace>MSConvertGUI</RootNamespace>
-    <AssemblyName>MSConvertGUI-sharp</AssemblyName>
+    <AssemblyName>MSConvertGUI</AssemblyName>
     <Description>WinForms front-end on top of the msconvert pipeline.</Description>
 
     <TargetFramework>net10.0-windows</TargetFramework>

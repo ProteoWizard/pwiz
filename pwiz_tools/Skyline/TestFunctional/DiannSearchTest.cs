@@ -117,6 +117,7 @@ namespace pwiz.SkylineTestFunctional
         protected override void DoTest()
         {
             VerifyDiannCfgParser();
+            VerifyDiannArguments();
 
             // Skyline command-line is version-agnostic — same wizard flow drives either
             // 2.5.0 (academic) or 1.9.1 (open license), selected by the TestMethod entry.
@@ -155,6 +156,7 @@ namespace pwiz.SkylineTestFunctional
             // regardless of what's actually present in the default Tools directory.
             const string bogusPath = @"C:\__diann_not_installed__\diann.exe";
             var customPreset = MakeCustomPreset();
+            var rejectedPresets = MakeRejectedPresets();
             bool savedWarnOnPresetChange = Settings.Default.WarnOnPresetChange;
             RunUI(() =>
             {
@@ -164,10 +166,15 @@ namespace pwiz.SkylineTestFunctional
                 Settings.Default.SearchToolList.Add(new SearchTool(SearchToolType.DIANN,
                     bogusPath, string.Empty, Path.GetDirectoryName(bogusPath), false));
                 Settings.Default.SearchSettingsPresets.Add(customPreset);
+                foreach (var preset in rejectedPresets)
+                    Settings.Default.SearchSettingsPresets.Add(preset);
                 Settings.Default.WarnOnPresetChange = false; // Presets change on later pages here
             });
             try
             {
+                // Once is enough: the wizard flow does not depend on the DIA-NN version or the file format
+                if (version == DiannHelpers.DIANN_VERSION && !_searchFileName.EndsWith(@".mzXML"))
+                    VerifySearchSettingsFollowTheSpectraSearched(rejectedPresets);
                 RunSearch(version, realDiannPath, customPreset);
             }
             finally
@@ -176,7 +183,8 @@ namespace pwiz.SkylineTestFunctional
                 RunUI(() =>
                 {
                     Settings.Default.WarnOnPresetChange = savedWarnOnPresetChange;
-                    foreach (var name in new[] { customPreset.Name, SNAPSHOT_PRESET_NAME })
+                    var names = new[] { customPreset.Name, SNAPSHOT_PRESET_NAME }.Concat(rejectedPresets.Select(p => p.Name));
+                    foreach (var name in names)
                     {
                         var preset = Settings.Default.SearchSettingsPresets.FirstOrDefault(p => p.Name == name);
                         if (preset != null)
@@ -217,6 +225,15 @@ namespace pwiz.SkylineTestFunctional
 
             RunUI(() =>
             {
+                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.import_fasta_page, dlg.CurrentPage);
+                AssertEx.AreEqual(@"Trypsin/P", dlg.ImportFastaControl.Enzyme?.Name);
+                AssertEx.AreEqual(2, dlg.ImportFastaControl.MaxMissedCleavages);
+                dlg.ImportFastaControl.SetFastaContent(fastaFilepath);
+                AssertEx.IsTrue(dlg.ClickNextButton());
+            });
+
+            RunUI(() =>
+            {
                 AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.match_modifications_page, dlg.CurrentPage);
                 var checkedMods = dlg.MatchModificationsControl.CheckedModificationNames.ToList();
                 AssertEx.IsTrue(checkedMods.Contains(@"Carbamidomethyl (C)"), string.Join(@", ", checkedMods));
@@ -226,30 +243,12 @@ namespace pwiz.SkylineTestFunctional
 
             RunUI(() =>
             {
-                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.import_fasta_page, dlg.CurrentPage);
-                AssertEx.AreEqual(@"Trypsin/P", dlg.ImportFastaControl.Enzyme?.Name);
-                AssertEx.AreEqual(2, dlg.ImportFastaControl.MaxMissedCleavages);
-                // DIA-NN supplies peak boundaries, so no decoys and no mProphet model unless the user asks
-                AssertEx.IsTrue(string.IsNullOrEmpty(dlg.ImportFastaControl.DecoyGenerationMethod));
-                AssertEx.IsFalse(dlg.ImportFastaControl.AutoTrain);
-                dlg.ImportFastaControl.SetFastaContent(fastaFilepath);
-                AssertEx.IsTrue(dlg.ClickNextButton());
-            });
-
-            RunUI(() =>
-            {
-                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.converter_settings_page, dlg.CurrentPage);
-                AssertEx.IsFalse(dlg.ConverterSettingsControl.UseDiaUmpire);
-                AssertEx.AreEqual(SearchEngine.DIANN, dlg.ConverterSettingsControl.DirectDiaSearchEngine);
-                AssertEx.IsTrue(dlg.ClickNextButton());
-            });
-
-            RunUI(() =>
-            {
+                // The DIA-NN Search menu item chose DIA-NN among every engine for DIA spectra
                 AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.dda_search_settings_page, dlg.CurrentPage);
                 var settings = dlg.SearchSettingsControl;
                 AssertEx.AreEqual(SearchEngine.DIANN, settings.SelectedSearchEngine);
-                AssertEx.AreEqualDeep(new[] { SearchEngine.DIANN }, settings.SearchEngineChoices.ToArray());
+                AssertEx.IsTrue(settings.SearchEngineChoices.Contains(SearchEngine.MSFragger) &&
+                                settings.SearchEngineChoices.Contains(SearchEngine.MSAmanda));
                 VerifyPresetApplied(dlg, 15, 25, 0.05, 6, 40, 2, 5);
 
                 // Round trip through a saved preset
@@ -296,7 +295,17 @@ namespace pwiz.SkylineTestFunctional
             DiannHelpers.RegisteredDiannPathOverride = () => realDiannPath;
             var useExisting = ShowDialog<MultiButtonMsgDlg>(() => dlg.ClickNextButton());
             OkDialog(useExisting, () => useExisting.DialogResult = DialogResult.Yes);
-            WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.transition_settings_page);
+            // DIA-NN has nothing to set up on the DIA Workflow page, which is passed over
+            WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.protein_import_page);
+            RunUI(() =>
+            {
+                AssertEx.IsFalse(dlg.ConverterSettingsControl.UseDiaUmpire);
+                // DIA-NN supplies peak boundaries, so no decoys and no mProphet model unless the user asks
+                AssertEx.IsTrue(string.IsNullOrEmpty(dlg.ImportFastaControl.DecoyGenerationMethod));
+                AssertEx.IsFalse(dlg.ImportFastaControl.AutoTrain);
+                AssertEx.IsTrue(dlg.ClickNextButton());
+                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.transition_settings_page, dlg.CurrentPage);
+            });
             RunUI(() =>
             {
                 AssertEx.AreEqual(realDiannPath, DiannHelpers.DiannBinary);
@@ -365,6 +374,106 @@ namespace pwiz.SkylineTestFunctional
                 SkylineWindow.SaveDocument();
             });
             VerifyPeakBoundsFromLibrary(searchFilePath);
+        }
+
+        /// <summary>
+        /// The search settings page offers the engines of the workflow chosen on the first page, also when
+        /// the user goes back and changes it, and keeps the values the user entered as the engine changes.
+        /// A preset the page cannot take leaves everything as it was.
+        /// </summary>
+        private void VerifySearchSettingsFollowTheSpectraSearched(SearchSettingsPreset[] rejectedPresets)
+        {
+            var dataSources = new MsDataFileUri[] { new MsDataFilePath(TestFilesDir.GetTestPath(_searchFileName)) };
+            var dlg = ShowDialog<RunPeptideSearchDlg>(SkylineWindow.ShowDiannSearchDlg);
+            RunUI(() =>
+            {
+                dlg.BuildPepSearchLibControl.InputFileType = PeptideSearchWizardDlg.InputFile.dia_raw;
+                dlg.BuildPepSearchLibControl.DdaSearchDataSources = dataSources;
+                dlg.ImportFastaControl.SetFastaContent(TestFilesDir.GetTestPath(@"pan_human_library.fasta"));
+                NextToPage(dlg, PeptideSearchWizardDlg.Pages.dda_search_settings_page);
+                AssertEx.AreEqual(SearchEngine.DIANN, dlg.SearchSettingsControl.SelectedSearchEngine);
+
+                dlg.SelectedPresetName = DiannHelpers.PRESET_ORBITRAP;
+                dlg.SearchSettingsControl.PrecursorTolerance = new MzTolerance(12, MzTolerance.Units.ppm);
+            });
+
+            // A DIA-NN preset with a tolerance in Da, then a preset for another workflow: each is refused,
+            // and the page keeps the preset it had and the tolerance the user changed after it
+            var expectedMessages = new[]
+            {
+                PeptideSearchResources.SearchSettingsControl_ApplySearchSettingsPreset_DiaNN_requires_ppm_tolerances_,
+                PeptideSearchResources.RunPeptideSearchDlg_ApplyPreset_The_preset__0__is_for_a_different_workflow__Go_back_to_the_first_page_to_apply_it_
+            };
+            for (int i = 0; i < rejectedPresets.Length; i++)
+            {
+                var preset = rejectedPresets[i];
+                var expectedMessage = string.Format(expectedMessages[i], preset.Name);
+                var refusal = ShowDialog<MessageDlg>(() => dlg.SelectedPresetName = preset.Name);
+                RunUI(() => AssertEx.AreEqual(expectedMessage, refusal.Message));
+                OkDialog(refusal, refusal.OkDialog);
+                RunUI(() =>
+                {
+                    AssertEx.AreEqual(DiannHelpers.PRESET_ORBITRAP, dlg.SelectedPresetName);
+                    AssertEx.AreEqual(PeptideSearchWizardDlg.Workflow.dia, dlg.WorkflowType);
+                    AssertEx.AreEqual(12.0, dlg.SearchSettingsControl.PrecursorTolerance.Value);
+                });
+            }
+
+            RunUI(() =>
+            {
+                // A fragment tolerance in Da for an engine of DDA spectra means nothing to DIA-NN, which
+                // takes ppm only: it chooses its own instead, and the tolerance entered in ppm stays
+                var settings = dlg.SearchSettingsControl;
+                settings.SelectedSearchEngine = SearchEngine.MSAmanda;
+                settings.FragmentTolerance = new MzTolerance(0.02);
+                settings.SelectedSearchEngine = SearchEngine.DIANN;
+                AssertEx.AreEqual(0.0, settings.FragmentTolerance.Value);
+                AssertEx.AreEqual(MzTolerance.Units.ppm, settings.FragmentTolerance.Unit);
+                AssertEx.AreEqual(12.0, settings.PrecursorTolerance.Value);
+
+                // Back to the first page for DDA: the DDA engines, without DIA-NN, which the DIA run chose
+                while (dlg.CurrentPage != PeptideSearchWizardDlg.Pages.spectra_page)
+                    AssertEx.IsTrue(dlg.ClickBackButton());
+                dlg.BuildPepSearchLibControl.WorkflowType = PeptideSearchWizardDlg.Workflow.dda;
+                dlg.BuildPepSearchLibControl.InputFileType = PeptideSearchWizardDlg.InputFile.dda_raw;
+                dlg.BuildPepSearchLibControl.DdaSearchDataSources = dataSources;
+                NextToPage(dlg, PeptideSearchWizardDlg.Pages.dda_search_settings_page);
+                VerifyDdaEnginesOffered(dlg);
+            });
+            OkDialog(dlg, dlg.ClickCancelButton);
+        }
+
+        private static void NextToPage(RunPeptideSearchDlg dlg, PeptideSearchWizardDlg.Pages page)
+        {
+            while (dlg.CurrentPage != page)
+                AssertEx.IsTrue(dlg.ClickNextButton(), dlg.CurrentPage.ToString());
+        }
+
+        private static void VerifyDdaEnginesOffered(RunPeptideSearchDlg dlg)
+        {
+            var settings = dlg.SearchSettingsControl;
+            AssertEx.IsFalse(settings.SearchEngineChoices.Contains(SearchEngine.DIANN));
+            AssertEx.IsTrue(settings.SearchEngineChoices.Count > 1);
+            AssertEx.AreNotEqual(SearchEngine.DIANN, settings.SelectedSearchEngine, @"DIA-NN left selected for DDA spectra");
+        }
+
+        /// <summary>
+        /// Presets the search settings page refuses: a DIA-NN preset with a tolerance in Da, and, past the
+        /// first page, a preset for another workflow than the one chosen there.
+        /// </summary>
+        private static SearchSettingsPreset[] MakeRejectedPresets()
+        {
+            return new[]
+            {
+                new SearchSettingsPreset(@"DIA-NN unit-test Da preset", SearchEngine.DIANN,
+                    new MzTolerance(0.5), new MzTolerance(20, MzTolerance.Units.ppm),
+                    maxVariableMods: 2, fragmentIons: null, ms2Analyzer: null, cutoffScore: 0.01,
+                    additionalSettings: new Dictionary<string, string>(), workflowType: SearchWorkflowType.dia),
+                new SearchSettingsPreset(@"DDA unit-test preset", SearchEngine.Comet,
+                    new MzTolerance(20, MzTolerance.Units.ppm), new MzTolerance(),
+                    maxVariableMods: 2, fragmentIons: null, ms2Analyzer: null, cutoffScore: 0.01,
+                    additionalSettings: new Dictionary<string, string>(), workflowType: SearchWorkflowType.dda)
+            };
         }
 
         /// <summary>
@@ -491,6 +600,30 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.AreEqual(maxPepLen, additional[@"MaxPepLen"].Value);
             AssertEx.AreEqual(minCharge, additional[@"MinPrecursorCharge"].Value);
             AssertEx.AreEqual(maxCharge, additional[@"MaxPrecursorCharge"].Value);
+        }
+
+        /// <summary>
+        /// The enzyme and modification arguments for Skyline settings that are not DIA-NN's own
+        /// spellings: Skyline's enzyme names, and modifications on several residues.
+        /// </summary>
+        private static void VerifyDiannArguments()
+        {
+            // Skyline's own enzymes, whatever the settings of the machine hold
+            var enzymes = new EnzymeList().GetDefaults(0).ToDictionary(e => e.Name);
+            AssertEx.AreEqual(@"K*,R*,!*P", DiannHelpers.GetDiannCutPattern(enzymes[@"Trypsin"]));
+            AssertEx.AreEqual(@"K*,R*", DiannHelpers.GetDiannCutPattern(enzymes[@"Trypsin/P"]));
+            AssertEx.AreEqual(@"K*,!*P", DiannHelpers.GetDiannCutPattern(enzymes[@"LysC"]));
+            AssertEx.AreEqual(@"K*", DiannHelpers.GetDiannCutPattern(enzymes[@"LysC/P"]));
+            AssertEx.AreEqual(@"*K", DiannHelpers.GetDiannCutPattern(enzymes[@"LysN"]));
+            AssertEx.AreEqual(@"*D", DiannHelpers.GetDiannCutPattern(enzymes[@"AspN"]));
+            AssertEx.AreEqual(@"D*,E*,!*P", DiannHelpers.GetDiannCutPattern(enzymes[@"GluC"]));
+            AssertEx.IsNull(DiannHelpers.GetDiannCutPattern(null));
+
+            // "S, T" in Skyline: no comma or space may reach the residues DIA-NN reads
+            var phospho = UniMod.GetModification(@"Phospho (ST)", true);
+            AssertEx.AreEqual(@"UniMod:21,79.966331,ST", DiannHelpers.FormatModification(phospho));
+            AssertEx.AreEqual(@"UniMod:4,57.021464,C",
+                DiannHelpers.FormatModification(UniMod.GetModification(@"Carbamidomethyl (C)", true)));
         }
 
         /// <summary>

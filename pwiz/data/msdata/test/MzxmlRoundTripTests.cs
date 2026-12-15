@@ -110,8 +110,8 @@ public class MzxmlRoundTripTests
 
         var spec = reparsedZlib.Run.SpectrumList.GetSpectrum(0, getBinaryData: true);
         Assert.AreEqual(4, spec.DefaultArrayLength);
-        CollectionAssert.AreEqual(new[] { 100.0, 200.0, 300.0, 400.0 }, spec.GetMZArray()!.Data);
-        CollectionAssert.AreEqual(new[] { 50.0, 100.0, 150.0, 200.0 }, spec.GetIntensityArray()!.Data);
+        CollectionAssert.AreEqual(new[] { 100.0, 200.0, 300.0, 400.0 }, spec.GetMZArray()!.Data.ToArray());
+        CollectionAssert.AreEqual(new[] { 50.0, 100.0, 150.0, 200.0 }, spec.GetIntensityArray()!.Data.ToArray());
 
         Assert.AreEqual(1, spec.Params.CvParam(CVID.MS_ms_level).ValueAs<int>());
         Assert.IsTrue(spec.Params.HasCVParam(CVID.MS_centroid_spectrum));
@@ -153,8 +153,8 @@ public class MzxmlRoundTripTests
             Assert.IsFalse(xml.Contains("zstd", StringComparison.OrdinalIgnoreCase), compression.ToString());
 
             var spec = ReparseMzxml(xml).Run.SpectrumList!.GetSpectrum(0, getBinaryData: true);
-            CollectionAssert.AreEqual(new[] { 100.0, 200.0, 300.0, 400.0 }, spec.GetMZArray()!.Data, compression.ToString());
-            CollectionAssert.AreEqual(new[] { 50.0, 100.0, 150.0, 200.0 }, spec.GetIntensityArray()!.Data, compression.ToString());
+            CollectionAssert.AreEqual(new[] { 100.0, 200.0, 300.0, 400.0 }, spec.GetMZArray()!.Data.ToArray(), compression.ToString());
+            CollectionAssert.AreEqual(new[] { 50.0, 100.0, 150.0, 200.0 }, spec.GetIntensityArray()!.Data.ToArray(), compression.ToString());
         }
     }
 
@@ -190,12 +190,22 @@ public class MzxmlRoundTripTests
             CVID.MS_number_of_detector_counts);
         sl.Spectra.Add(spec2);
 
+        string mzxml = new MzxmlWriter().Write(msd);
+
+        // The eager path must number spectra by position, as the lazy path does.
+        var eager = ReparseMzxml(mzxml).Run.SpectrumList!;
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.AreEqual(i, eager.GetSpectrum(i, getBinaryData: false).Index, $"eager spectrum {i}");
+            Assert.AreEqual(i, eager.SpectrumIdentity(i).Index, $"eager identity {i}");
+        }
+
         string path = Path.Combine(Path.GetTempPath(), $"lazy-mzxml-{System.Guid.NewGuid():N}.mzXML");
         try
         {
             using (var fs = File.Create(path))
             {
-                byte[] xml = System.Text.Encoding.UTF8.GetBytes(new MzxmlWriter().Write(msd));
+                byte[] xml = System.Text.Encoding.UTF8.GetBytes(mzxml);
                 fs.Write(xml, 0, xml.Length);
             }
 
@@ -215,19 +225,21 @@ public class MzxmlRoundTripTests
             // Out-of-order access exercises the seek path properly.
             var s1 = rt.Run.SpectrumList.GetSpectrum(1, getBinaryData: true);
             Assert.AreEqual("scan=2", s1.Id);
+            Assert.AreEqual(1, s1.Index);
             Assert.AreEqual(2, s1.Params.CvParam(CVID.MS_ms_level).ValueAs<int>());
-            CollectionAssert.AreEqual(new[] { 250.0, 350.0 }, s1.GetMZArray()!.Data);
+            CollectionAssert.AreEqual(new[] { 250.0, 350.0 }, s1.GetMZArray()!.Data.ToArray());
 
             var s0 = rt.Run.SpectrumList.GetSpectrum(0, getBinaryData: true);
             Assert.AreEqual("scan=1", s0.Id);
             Assert.AreEqual(4, s0.DefaultArrayLength);
-            CollectionAssert.AreEqual(new[] { 100.0, 200.0, 300.0, 400.0 }, s0.GetMZArray()!.Data);
+            CollectionAssert.AreEqual(new[] { 100.0, 200.0, 300.0, 400.0 }, s0.GetMZArray()!.Data.ToArray());
 
             // Metadata-only (getBinaryData=false) returns the spectrum but skips peak decoding.
             var s0meta = rt.Run.SpectrumList.GetSpectrum(0, getBinaryData: false);
             Assert.AreEqual("scan=1", s0meta.Id);
             Assert.AreEqual(0, s0meta.GetMZArray()!.Data.Count);
         }
+        // ReSharper disable once EmptyGeneralCatchClause
         finally { try { File.Delete(path); } catch { } }
     }
 
@@ -288,6 +300,7 @@ public class MzxmlRoundTripTests
             Assert.IsTrue(swWalk.ElapsedMilliseconds < 10_000,
                 $"Full walk of {n} scans took {swWalk.ElapsedMilliseconds} ms — expected O(N), suspect the per-scan read is over-reading to EOF again.");
         }
+        // ReSharper disable once EmptyGeneralCatchClause
         finally { try { File.Delete(path); } catch { } }
     }
 

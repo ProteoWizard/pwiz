@@ -145,9 +145,21 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
         }
 
+        /// <summary>
+        /// For a host that shows the page before it knows Osprey is installed (Run Peptide Search, where
+        /// this page chooses the engine): installs Osprey if needed, false when it is still not there.
+        /// Null for a host that installed it before showing the page.
+        /// </summary>
+        public Func<bool> EnsureInstalled { get; set; }
+
         /// <summary>Loads <see cref="AdditionalSettings"/>, reporting an Osprey that cannot be asked for them.</summary>
         public bool TryGetAdditionalSettings(out OspreyAdditionalSettings additionalSettings)
         {
+            if (_additionalSettings == null && EnsureInstalled != null && !EnsureInstalled())
+            {
+                additionalSettings = null;
+                return false;
+            }
             // Asked once: each Next or preset would otherwise run Osprey again and report again
             if (_additionalSettingsError != null)
             {

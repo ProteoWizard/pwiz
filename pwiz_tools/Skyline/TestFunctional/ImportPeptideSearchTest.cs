@@ -670,7 +670,7 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() =>
             {
                 doc = SkylineWindow.DocumentUI;
-                Assert.IsTrue(SkylineWindow.LoadFile(GetTestPath("MinIonCount.sky")));
+                Assert.IsTrue(SkylineWindow.OpenDocumentFilePath(GetTestPath("MinIonCount.sky")));
                 doc = WaitForDocumentChangeLoaded(doc);
                 SkylineWindow.Paste(protein);
             });

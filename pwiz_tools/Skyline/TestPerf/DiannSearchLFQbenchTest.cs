@@ -148,6 +148,19 @@ namespace TestPerf
             var removeSuffix = ShowDialog<ImportResultsNameDlg>(() => dlg.ClickNextButton());
             OkDialog(removeSuffix, () => removeSuffix.YesDialog());
 
+            // FASTA: Navarro paper recipe, Trypsin/P with 1 missed cleavage. The FASTA has decoys
+            // already, so let DIA-NN's predictor + library use them.
+            WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
+            RunUI(() =>
+            {
+                dlg.ImportFastaControl.SetFastaContent(fasta);
+                dlg.ImportFastaControl.Enzyme =
+                    Settings.Default.EnzymeList.FirstOrDefault(e => e.Name == @"Trypsin/P")
+                    ?? Settings.Default.EnzymeList.First();
+                dlg.ImportFastaControl.MaxMissedCleavages = 1;
+                AssertEx.IsTrue(dlg.ClickNextButton());
+            });
+
             // Modifications: DIA-NN's usual Carbamidomethyl (C) fixed and Oxidation (M) variable
             WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.match_modifications_page);
             if (!GetUIValue(() => dlg.MatchModificationsControl.MatchedModifications.Contains(OXIDATION_M)))
@@ -167,26 +180,12 @@ namespace TestPerf
                 AssertEx.IsTrue(dlg.ClickNextButton());
             });
 
-            // FASTA: Navarro paper recipe, Trypsin/P with 1 missed cleavage. The FASTA has decoys
-            // already, so let DIA-NN's predictor + library use them.
-            WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
-            RunUI(() =>
-            {
-                dlg.ImportFastaControl.SetFastaContent(fasta);
-                dlg.ImportFastaControl.Enzyme =
-                    Settings.Default.EnzymeList.FirstOrDefault(e => e.Name == @"Trypsin/P")
-                    ?? Settings.Default.EnzymeList.First();
-                dlg.ImportFastaControl.MaxMissedCleavages = 1;
-                AssertEx.IsTrue(dlg.ClickNextButton());
-                AssertEx.AreEqual(SearchEngine.DIANN, dlg.ConverterSettingsControl.DirectDiaSearchEngine);
-                AssertEx.IsTrue(dlg.ClickNextButton());
-            });
-
             WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.dda_search_settings_page);
             RunUI(() =>
             {
                 // Navarro paper recipe: FDR 0.01, charges 1-4
                 var settings = dlg.SearchSettingsControl;
+                AssertEx.AreEqual(SearchEngine.DIANN, settings.SelectedSearchEngine);
                 settings.PrecursorTolerance = new MzTolerance(0, MzTolerance.Units.ppm);
                 settings.FragmentTolerance = new MzTolerance(0, MzTolerance.Units.ppm);
                 settings.MaxVariableMods = 2;
@@ -209,6 +208,9 @@ namespace TestPerf
                 var useExisting = TryWaitForOpenForm<MultiButtonMsgDlg>(5000);
                 if (useExisting != null)
                     OkDialog(useExisting, () => useExisting.DialogResult = DialogResult.Yes);
+                // The protein import settings page, then the transition settings
+                WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.protein_import_page);
+                RunUI(() => AssertEx.IsTrue(dlg.ClickNextButton()));
                 WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.transition_settings_page);
             }
             finally

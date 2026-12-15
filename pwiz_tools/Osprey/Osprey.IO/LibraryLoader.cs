@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4.8) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -31,6 +32,7 @@ using System.Security.Cryptography;
 using System.Text;
 using pwiz.BiblioSpec.IO;
 using pwiz.CarafeSharp.Contracts;
+using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Core;
 
 namespace pwiz.Osprey.IO
@@ -242,7 +244,10 @@ namespace pwiz.Osprey.IO
                     // it is read whenever the library has one, whichever way the decoys come.
                     var decoyPairs = BlibDecoyPairs.Read(path);
                     if (decoyPairs != null)
+                    {
                         blibPairs = BlibDecoyPairs.ByEntry(entries, blibLoader.RefSpectraIds, decoyPairs);
+                        BlibDecoyPairs.MarkEntrapment(blibPairs);
+                    }
                     // A blib searched with its own decoys must say which they are and which
                     // target each was made from: the table CarafeSharp writes. Without it the
                     // search uses generated decoys or nothing.
@@ -347,7 +352,7 @@ namespace pwiz.Osprey.IO
             // bring its pairing (the table or the manifest), or the paired FDP and the FDRBench
             // output it was built for would be wrong with nothing in the run to show for it.
             if (manifest == null && blibPairs == null &&
-                entries.Exists(e => EntrapmentLibraryClassifier.IsEntrapment(e.ProteinIds)))
+                entries.Exists(EntrapmentLibraryClassifier.IsEntrapment))
             {
                 error = string.Format(
                     OspreyIOResources.LibraryLoader_Load_The_library__0__has_entrapment_peptides_but_nothing_pairs_them_with_their_targets__Give_the_pairing_manifest_with__1__or_search_a__blib_that_carries_a_DecoyPairs_table_,
@@ -962,9 +967,9 @@ namespace pwiz.Osprey.IO
                 return;
             }
             sb.AppendFormat("{0}_name:{1}\n", label, Path.GetFileName(filePath));
-            if (!File.Exists(filePath))
+            var info = PathEx.GetTargetFileInfo(filePath);
+            if (info == null)
                 return;
-            var info = new FileInfo(filePath);
             sb.AppendFormat(CultureInfo.InvariantCulture, "{0}_size:{1}\n", label, info.Length);
             long mtimeSecs = (long)(info.LastWriteTimeUtc
                 - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;

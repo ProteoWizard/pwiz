@@ -79,7 +79,7 @@ namespace pwiz.Skyline.Controls.Startup
             if (importPeptideSearchType.HasValue)
             {
                 if (FilePath != null)
-                    skylineWindow.LoadFile(FilePath);
+                    skylineWindow.OpenFile(FilePath);
                 skylineWindow.ResetDefaultSettings();
                 skylineWindow.ShowImportPeptideSearchDlg(importPeptideSearchType.Value);
                 return;

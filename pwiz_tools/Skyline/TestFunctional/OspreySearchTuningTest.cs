@@ -56,6 +56,14 @@ namespace pwiz.SkylineTestFunctional
         /// <summary>The name a test gives the document's fine-tuned model when it adds it to the model list.</summary>
         private const string SAVED_MODEL_NAME = @"Stellar subset, tuned";
 
+        /// <summary>
+        /// The run, experiment and protein FDR of every search here. Each subset run is one isolation
+        /// window of under 300 target precursors, and Osprey's q-value, (decoys + 1) / targets, cannot
+        /// reach 1% until 100 targets outscore a run's best decoy, which the untuned first pass
+        /// reaches by a few precursors at best. At 5% it takes 20, and every run keeps over a hundred.
+        /// </summary>
+        private const double SEARCH_FDR = 0.05;
+
         [TestMethod,
          NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)]
         public void TestOspreySearchTuning()
@@ -160,7 +168,6 @@ namespace pwiz.SkylineTestFunctional
                 AssertEx.AreEqualDeep(diaFilePaths, searchDlg.LibraryModelControl.TuningFiles);
             });
 
-            OspreySearchTest.AdvanceToSearchSettings(searchDlg);
             string modelPath = RunTuningSearch(searchDlg, TestFilesDir.GetTestPath("OspreySearchControlLog-searched.txt"), out var engine);
             VerifyCommandLine(engine.RunConfig, diaFilePaths, diaFilePaths, null);
             // The model is the document's, like its library: nothing joins the model list
@@ -225,9 +232,8 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.library_model_page, searchDlg.CurrentPage));
             overwritePrompt = ShowDialog<MultiButtonMsgDlg>(() => searchDlg.ClickNextButton());
             OkDialog(overwritePrompt, overwritePrompt.ClickOk);
-            RunUI(() => AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.dda_search_settings_page, searchDlg.CurrentPage));
+            RunUI(() => AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.protein_import_page, searchDlg.CurrentPage));
 
-            OspreySearchTest.AdvanceToSearchSettings(searchDlg);
             string modelPath = RunTuningSearch(searchDlg, TestFilesDir.GetTestPath("OspreySearchControlLog-heldout.txt"), out var engine);
             VerifyCommandLine(engine.RunConfig, searchedRuns, tuningRuns, null);
             // Overwritten: the new training's manifest carries its own save time
@@ -255,7 +261,6 @@ namespace pwiz.SkylineTestFunctional
                 AssertEx.AreEqual(savedModelPath, searchDlg.LibraryModelControl.Model.FilePath);
                 AssertEx.IsTrue(searchDlg.LibraryModelControl.UseExistingModel);
             });
-            OspreySearchTest.AdvanceToSearchSettings(searchDlg);
             string docBlibPath = BiblioSpecLiteSpec.GetLibraryFileName(docPath);
             string workDir = OspreyHelpers.GetWorkDirectory(docPath);
             var engine = OspreySearchTest.RunSearch(searchDlg, docBlibPath, workDir, TestFilesDir.GetTestPath("OspreySearchControlLog-saved.txt"));
@@ -277,12 +282,15 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// Opens Run Peptide Search for Osprey on the runs and the FASTA, and moves from the DIA search
-        /// method page, which predicts the library, to the Library Model page.
+        /// Opens Run Peptide Search for Osprey on the runs and the FASTA, with every FDR on the search
+        /// settings page at <paramref name="fdr"/> (<see cref="SEARCH_FDR"/> for the subset; null keeps
+        /// Osprey's), and moves through the DIA Workflow page, which predicts the library, to the
+        /// Library Model page.
         /// </summary>
-        public static RunPeptideSearchDlg OpenWizardOnLibraryModelPage(string[] diaFilePaths, string fastaFilepath)
+        public static RunPeptideSearchDlg OpenWizardOnLibraryModelPage(string[] diaFilePaths, string fastaFilepath, double? fdr = SEARCH_FDR)
         {
-            var searchDlg = OspreySearchTest.OpenWizardOnDiaMethodPage(diaFilePaths, fastaFilepath);
+            var searchDlg = OspreySearchTest.OpenWizardOnSearchSettingsPage(diaFilePaths, fastaFilepath, fdr);
+            OspreySearchTest.AdvanceToDiaWorkflowPage(searchDlg);
             RunUI(() =>
             {
                 AssertEx.IsTrue(searchDlg.ConverterSettingsControl.PredictLibrary);
@@ -358,7 +366,7 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// Runs a tuning search from the search settings page: Osprey writes the model in the
+        /// Runs a tuning search from the Library Model page: Osprey writes the model in the
         /// working folder and the run copies it beside the document as the document's fine-tuned
         /// model, which records the runs it was tuned on. The run page's log is saved to
         /// <paramref name="logPath"/>. Returns the document's model, and the engine that searched.

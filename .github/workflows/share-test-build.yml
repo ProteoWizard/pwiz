@@ -1,0 +1,359 @@
+# Pins the latest TeamCity build for a PR so its artifacts survive TeamCity's cleanup,
+# which is what makes them shareable with someone outside the project (a vendor, a user
+# reproducing a bug). TeamCity deletes artifacts of unpinned builds after a few weeks;
+# a pinned build keeps them indefinitely, and the artifact URLs below are public.
+#
+# Add the "share latest test build" label to a PR and this pins the newest finished build
+# that still has artifacts, in each config under BUILD_TYPE_IDS, after unpinning whatever
+# was pinned for that PR before. Removing the label unpins them again.
+#
+# To re-share after new commits land, remove the label and add it back - the label event
+# fires once, so it has no way to notice later builds on its own.
+#
+# Needs a TEAMCITY_TOKEN repository secret: a TeamCity access token belonging to a user
+# with the "Pin build" permission on the ProteoWizard project.
+#
+# Trigger is pull_request, not pull_request_target, so this runs the PR's own copy of the
+# workflow and can be tested before it is merged. The cost is that GitHub withholds secrets
+# from fork-triggered runs, so the label does nothing on a PR from a fork (about 7 of the
+# last 1000 here). Share one of those with Run workflow below instead, which runs in this
+# repository's context and does have the secrets.
+name: Share latest test build
+
+on:
+  pull_request:
+    types: [labeled, unlabeled]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'PR number'
+        required: true
+        type: number
+      mode:
+        description: 'share = pin the latest build; unshare = unpin every build for the PR'
+        required: true
+        default: share
+        type: choice
+        options: [share, unshare]
+
+# Toggling the label quickly would otherwise let two runs pin and unpin over each other.
+concurrency:
+  group: share-test-build-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  share:
+    # A job-level `if` cannot see the job's own `env`, so the label name is spelled out
+    # here as well as in LABEL_NAME below. Keep the two in sync.
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      github.event.label.name == 'share latest test build'
+    runs-on: ubuntu-latest
+    env:
+      LABEL_NAME: share latest test build
+      TEAMCITY_URL: https://teamcity.labkey.org
+      # TeamCity's external artifact storage. Public, and the key is
+      # <project id>/<build type id>/<build id>/<artifact>.
+      ARTIFACT_BASE_URL: https://mc-tca-01.s3.us-west-2.amazonaws.com
+      # bt209 "Skyline master and PRs" publishes SkylineTester.zip, SkylineNightly.zip and
+      # BiblioSpec.zip; bt83 "Core Windows x86_64" publishes the ProteoWizard installers.
+      BUILD_TYPE_IDS: bt209 bt83
+
+    steps:
+      # No checkout needed: this only calls the TeamCity and GitHub REST APIs. Keep it that
+      # way - nothing here should ever execute code from the PR branch.
+      - name: Pin or unpin the PR's builds and update the PR comment
+        uses: actions/github-script@v7
+        env:
+          TEAMCITY_TOKEN: ${{ secrets.TEAMCITY_TOKEN }}
+        with:
+          script: |
+            const MARKER = '<!-- share-latest-test-build -->';
+            const TC_URL = (process.env.TEAMCITY_URL || '').replace(/\/+$/, '');
+            const TC_TOKEN = process.env.TEAMCITY_TOKEN || '';
+            const ARTIFACT_BASE = (process.env.ARTIFACT_BASE_URL || '').replace(/\/+$/, '');
+            const BUILD_TYPE_IDS = (process.env.BUILD_TYPE_IDS || '').split(/[\s,]+/).filter(Boolean);
+            const LABEL_NAME = process.env.LABEL_NAME || '';
+
+            const prNumber = Number(context.payload.pull_request?.number ?? context.payload.inputs?.pr_number);
+            if (!Number.isInteger(prNumber) || prNumber <= 0) {
+              core.setFailed(`Could not work out which PR to act on (event ${context.eventName}).`);
+              return;
+            }
+
+            if (!TC_TOKEN) {
+              // A fork-triggered run gets no secrets and a read-only GITHUB_TOKEN, so it can
+              // neither pin nor comment. That is a documented limitation rather than a broken
+              // build, so warn and stop green - failing here would put a red X on a contributor's
+              // PR for something a maintainer did, with the explanation buried in the run log.
+              if (context.payload.pull_request?.head?.repo?.fork === true) {
+                core.warning(`PR #${prNumber} comes from a fork, and GitHub withholds repository ` +
+                             'secrets from fork-triggered runs, so the label cannot pin anything. ' +
+                             'Share it from Actions > Share latest test build > Run workflow, with ' +
+                             `pr_number ${prNumber}.`);
+                return;
+              }
+              core.setFailed('The TEAMCITY_TOKEN secret is not set. Create a TeamCity access token ' +
+                             'for a user with the "Pin build" permission on the ProteoWizard project ' +
+                             'and add it as a repository secret named TEAMCITY_TOKEN.');
+              return;
+            }
+            const mode = context.eventName === 'workflow_dispatch'
+              ? (context.payload.inputs?.mode || 'share')
+              : (context.payload.action === 'labeled' ? 'share' : 'unshare');
+
+            // TeamCity names a pull request branch after its number, for same-repo and fork PRs alike.
+            const branch = `pull/${prNumber}`;
+            core.info(`${mode} ${branch} across ${BUILD_TYPE_IDS.join(', ')}`);
+
+            // ---- TeamCity REST ----------------------------------------------------------
+
+            async function tc(path, init = {}) {
+              const res = await fetch(`${TC_URL}${path}`, {
+                ...init,
+                headers: { Authorization: `Bearer ${TC_TOKEN}`, Accept: 'application/json', ...(init.headers || {}) },
+              });
+              if (!res.ok) {
+                const body = (await res.text().catch(() => '')).slice(0, 500);
+                throw new Error(`TeamCity ${init.method || 'GET'} ${path} -> ${res.status} ${res.statusText}. ${body}`);
+              }
+              return res;
+            }
+
+            // defaultFilter:false so cancelled and failed builds are included - a build whose tests
+            // failed still publishes the artifacts, and a build pinned earlier must be found again
+            // whatever its status.
+            async function builds(locator, fields) {
+              const res = await tc(`/app/rest/builds?locator=${locator},defaultFilter:false&fields=${fields}`);
+              return (await res.json()).build || [];
+            }
+
+            const BUILD_FIELDS = 'count,build(id,number,status,state,webUrl,finishOnAgentDate,' +
+                                 'revisions(revision(version)),artifacts(count,file(name,fullName,size)))';
+
+            // ---- helpers ----------------------------------------------------------------
+
+            // The storage key keeps the artifact's path within the build, so an artifact rule
+            // that publishes into a subdirectory needs fullName rather than the leaf name.
+            function artifactUrl(cfg, buildId, file) {
+              const path = (file.fullName || file.name).split('/').map(encodeURIComponent).join('/');
+              return `${ARTIFACT_BASE}/${cfg.projectId}/${cfg.id}/${buildId}/${path}`;
+            }
+
+            function humanSize(bytes) {
+              if (!Number.isFinite(bytes)) return '';
+              const units = ['B', 'KB', 'MB', 'GB'];
+              let n = bytes, u = 0;
+              while (n >= 1024 && u < units.length - 1) { n /= 1024; u++; }
+              return `${n < 10 && u > 0 ? n.toFixed(1) : Math.round(n)} ${units[u]}`;
+            }
+
+            // TeamCity timestamps look like 20261128T104405-0800.
+            function tcDate(s) {
+              const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})([+-]\d{2})(\d{2})$/.exec(s || '');
+              if (!m) return null;
+              const d = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${m[7]}:${m[8]}`);
+              return Number.isNaN(d.getTime()) ? null : d;
+            }
+
+            function utc(s) {
+              const d = tcDate(s);
+              return d ? `${d.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'unknown time';
+            }
+
+            const STATUS_ICON = { SUCCESS: ':white_check_mark:', FAILURE: ':x:', ERROR: ':x:', UNKNOWN: ':grey_question:' };
+
+            // Build numbers here carry the commit as "22890 (1adff243...)"; the commit is reported
+            // separately, so keep just the number.
+            function buildLabel(b) {
+              return String(b.number || b.id).replace(/\s*\([0-9a-f]{7,40}\)\s*$/i, '');
+            }
+
+            // ---- do the work ------------------------------------------------------------
+
+            // Tagged so un-sharing can tell this workflow's pins from a developer's own pin on
+            // the same PR, which is theirs to remove.
+            const PIN_TAG = '[share-latest-test-build]';
+            const pinComment = `${PIN_TAG} Shared from GitHub PR #${prNumber} ("${LABEL_NAME}" label), ` +
+                               `requested by ${context.actor}`;
+            const PINNED_FIELDS = 'count,build(id,number,webUrl,pinInfo(text))';
+            const results = [];
+            const errors = [];
+
+            for (const buildTypeId of BUILD_TYPE_IDS) {
+              const entry = { id: buildTypeId, name: buildTypeId, unpinned: [], kept: [],
+                              pinned: null, inFlight: null, note: null };
+              results.push(entry);
+              try {
+                const cfg = await (await tc(`/app/rest/buildTypes/id:${buildTypeId}?fields=id,name,projectId`)).json();
+                entry.name = cfg.name;
+                entry.cfg = cfg;
+
+                let candidate = null;
+                if (mode === 'share') {
+                  const finished = await builds(`buildType:${buildTypeId},branch:(name:${branch}),state:finished,count:25`,
+                                                BUILD_FIELDS);
+                  // Skip builds that died before publishing anything, and builds old enough that
+                  // TeamCity has already cleaned their artifacts - neither is shareable.
+                  candidate = finished.find(b => (b.artifacts?.count || 0) > 0) || null;
+                  if (!candidate) {
+                    // Leave whatever is pinned alone. A link already handed out going on working
+                    // beats unpinning it with nothing to put in its place.
+                    entry.kept = await builds(`buildType:${buildTypeId},branch:(name:${branch}),pinned:true,count:100`,
+                                              PINNED_FIELDS);
+                    entry.note = finished.length
+                      ? `${finished.length} finished build(s) for \`${branch}\`, but none of them still has ` +
+                        'artifacts. Re-run the build, then re-apply the label.'
+                      : `No finished build for \`${branch}\` yet.`;
+                    core.warning(`${buildTypeId}: ${entry.note}`);
+                    continue;
+                  }
+
+                  // Pin before unpinning anything. The other order leaves the PR with nothing
+                  // pinned whenever this fails, killing a link that may already be in someone's
+                  // inbox.
+                  await tc(`/app/rest/builds/id:${candidate.id}/pin`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'text/plain' },
+                    body: pinComment,
+                  });
+                  entry.pinned = candidate;
+                  core.info(`Pinned ${buildTypeId} build ${buildLabel(candidate)} (id ${candidate.id})`);
+                }
+
+                for (const b of await builds(`buildType:${buildTypeId},branch:(name:${branch}),pinned:true,count:100`,
+                                             PINNED_FIELDS)) {
+                  if (candidate && b.id === candidate.id) continue;
+                  // Sharing moves the share to the newest build, so it supersedes any earlier pin.
+                  // Un-sharing only takes back what this workflow pinned.
+                  if (mode !== 'share' && !(b.pinInfo?.text || '').includes(PIN_TAG)) {
+                    entry.kept.push(b);
+                    core.info(`Left ${buildTypeId} build ${buildLabel(b)} pinned - not pinned by this workflow`);
+                    continue;
+                  }
+                  await tc(`/app/rest/builds/id:${b.id}/pin`, { method: 'DELETE' });
+                  entry.unpinned.push(b);
+                  core.info(`Unpinned ${buildTypeId} build ${buildLabel(b)} (id ${b.id})`);
+                }
+
+                if (candidate) {
+                  // Decorative, so it must never mask a pin that already succeeded.
+                  try {
+                    const inFlight = await builds(
+                      `buildType:${buildTypeId},branch:(name:${branch}),state:(queued:true,running:true),count:1`,
+                      'count,build(id,number,state,webUrl)');
+                    entry.inFlight = inFlight[0] || null;
+                  } catch (err) {
+                    core.warning(`${buildTypeId}: could not check for newer builds: ${err.message}`);
+                  }
+                }
+              } catch (err) {
+                entry.error = err.message;
+                errors.push(`${buildTypeId}: ${err.message}`);
+                core.error(`${buildTypeId}: ${err.message}`);
+              }
+            }
+
+            // ---- report -----------------------------------------------------------------
+
+            const lines = [MARKER, ''];
+            if (mode === 'share' && results.some(r => r.pinned)) {
+              lines.push('### :package: Shared test build', '');
+              lines.push(`Pinned in TeamCity so the artifacts survive cleanup. Anyone can download them - ` +
+                         `no TeamCity account needed. Remove the **${LABEL_NAME}** label to un-share; ` +
+                         `remove and re-add it to move the share to a newer build.`, '');
+            } else if (mode === 'share') {
+              lines.push('### :package: Shared test build - nothing to share', '');
+              lines.push(`Nothing was pinned for this PR. Remove and re-add the **${LABEL_NAME}** label ` +
+                         `once a build with artifacts has finished.`, '');
+            } else if (results.some(r => r.unpinned.length)) {
+              lines.push('### :package: Shared test build - un-shared', '');
+              lines.push(`The **${LABEL_NAME}** label was removed, so these builds are no longer pinned. ` +
+                         `Their download links keep working until TeamCity's next cleanup.`, '');
+            } else {
+              lines.push('### :package: Shared test build - nothing to un-share', '');
+              lines.push(`The **${LABEL_NAME}** label was removed, but this workflow had nothing pinned ` +
+                         `for this PR.`, '');
+            }
+
+            for (const entry of results) {
+              lines.push(`#### ${entry.name}`);
+              // Report a pinned build even if something after it failed - the links do work.
+              if (entry.error && !entry.pinned) {
+                lines.push('', `:x: Failed: ${entry.error}`, '');
+                continue;
+              }
+              if (mode === 'share' && entry.pinned) {
+                const b = entry.pinned;
+                const sha = b.revisions?.revision?.[0]?.version;
+                const icon = STATUS_ICON[b.status] || '';
+                lines.push('', `Build [${buildLabel(b)}](${b.webUrl}) ${icon} ${b.status}` +
+                              (sha ? ` - commit \`${sha.slice(0, 8)}\`` : '') +
+                              ` - finished ${utc(b.finishOnAgentDate)}`, '');
+                // Directory entries come back without a size; only files are downloadable.
+                for (const f of (b.artifacts?.file || []).filter(a => Number.isFinite(a.size))) {
+                  lines.push(`- [${f.fullName || f.name}](${artifactUrl(entry.cfg, b.id, f)}) (${humanSize(f.size)})`);
+                }
+                if (b.status !== 'SUCCESS') {
+                  lines.push('', `> :warning: This build is **${b.status}**. It is the newest one with ` +
+                                 `artifacts, so the binaries are current, but check [the build](${b.webUrl}) ` +
+                                 `before handing them out.`);
+                }
+                if (entry.inFlight) {
+                  lines.push('', `> :hourglass: Build [${buildLabel(entry.inFlight)}]` +
+                                 `(${entry.inFlight.webUrl}) is still ${entry.inFlight.state}. Re-apply the ` +
+                                 `label once it finishes to share that one instead.`);
+                }
+                if (entry.unpinned.length) {
+                  lines.push('', 'Unpinned, so these stop being downloadable once TeamCity cleans up: ' +
+                                 entry.unpinned.map(b => `[${buildLabel(b)}](${b.webUrl})`).join(', ') + '.');
+                }
+                if (entry.error) {
+                  lines.push('', `> :warning: The build is pinned, but something after that failed: ${entry.error}`);
+                }
+              } else if (mode === 'share') {
+                lines.push('', `:warning: Nothing shared. ${entry.note || 'No build found.'}`);
+                if (entry.kept.length) {
+                  lines.push('', 'Still pinned from before, and left that way: ' +
+                                 entry.kept.map(b => `[${buildLabel(b)}](${b.webUrl})`).join(', ') + '.');
+                }
+              } else if (entry.unpinned.length || entry.kept.length) {
+                if (entry.unpinned.length) {
+                  lines.push('', ...entry.unpinned.map(b => `- Unpinned build [${buildLabel(b)}](${b.webUrl})`));
+                }
+                if (entry.kept.length) {
+                  lines.push('', 'Left pinned, because this workflow did not pin them: ' +
+                                 entry.kept.map(b => `[${buildLabel(b)}](${b.webUrl})`).join(', ') + '.');
+                }
+              } else {
+                lines.push('', 'Nothing was pinned.');
+              }
+              lines.push('');
+            }
+
+            lines.push('', `<sub>Updated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC ` +
+                           `by the [Share latest test build](${context.serverUrl}/${context.repo.owner}/` +
+                           `${context.repo.repo}/actions/runs/${context.runId}) workflow.</sub>`);
+            const body = lines.join('\n');
+
+            // One comment per PR, rewritten in place, so repeated sharing does not pile up.
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner, repo: context.repo.repo, issue_number: prNumber, per_page: 100,
+            });
+            const existing = comments.find(c => c.user?.type === 'Bot' && c.body?.includes(MARKER));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner, repo: context.repo.repo, comment_id: existing.id, body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner, repo: context.repo.repo, issue_number: prNumber, body,
+              });
+            }
+
+            await core.summary.addRaw(body.replace(MARKER, '')).write();
+            if (errors.length) core.setFailed(errors.join('; '));
