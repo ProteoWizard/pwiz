@@ -18,7 +18,6 @@
  * limitations under the License.
  */
 
-using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -89,83 +88,24 @@ internal sealed class RefineListDlg : Window
     /// </summary>
     public void OkDialog()
     {
-        var invalidLines = new List<string>();
-        var notFoundLines = new List<string>();
-        var acceptedPeptides = new List<LibraryKey>();
-        bool matchModified = _matchModified.IsChecked == true;
-        var peptideSequences = new TargetMap<PeptideDocNode>(_document.Peptides.Select(nodePep =>
-            new KeyValuePair<Target, PeptideDocNode>(matchModified ? nodePep.ModifiedTarget : nodePep.Target, nodePep)));
-
-        foreach (var lineText in PeptidesText.Split('\n'))
+        var list = AcceptedPeptideList.Read(_document, PeptidesText, _matchModified.IsChecked == true);
+        var errorMessage = list.GetErrorMessage();
+        if (errorMessage != null)
         {
-            var line = lineText.Trim();
-            if (string.IsNullOrEmpty(line))
-                continue;
-            var charge = Transition.GetChargeFromIndicator(line,
-                TransitionGroup.MIN_PRECURSOR_CHARGE, TransitionGroup.MAX_PRECURSOR_CHARGE, out int foundAt);
-            if (!charge.IsEmpty)
-                line = line.Substring(0, foundAt);
-            Target target;
-            try
-            {
-                if (!FastaSequence.IsExSequence(line))
-                {
-                    invalidLines.Add(line);
-                    continue;
-                }
-                line = SequenceMassCalc.NormalizeModifiedSequence(line);
-                target = new Target(line);
-            }
-            catch (Exception)
-            {
-                invalidLines.Add(line);
-                continue;
-            }
-
-            if (!peptideSequences.ContainsKey(target))
-                notFoundLines.Add(line);
-            else
-                acceptedPeptides.Add(new LibKey(target, charge).LibraryKey);
-        }
-
-        if (invalidLines.Count > 0)
-        {
-            if (invalidLines.Count == 1)
-                ShowError(string.Format(CultureInfo.CurrentCulture, SkylineResources.RefineListDlg_OkDialog_The_sequence__0__is_not_a_valid_peptide, invalidLines[0]));
-            else
-                ShowError(TextUtil.LineSeparate(SkylineResources.RefineListDlg_OkDialog_The_following_sequences_are_not_valid_peptides, string.Empty, TextUtil.LineSeparate(invalidLines)));
+            ShowError(errorMessage);
             return;
         }
-        if (acceptedPeptides.Count == 0)
+        var accepted = list.Accepted.ToList();
+        var question = list.GetNotFoundQuestion();
+        if (question == null)
         {
-            ShowError(SkylineResources.RefineListDlg_OkDialog_None_of_the_specified_peptides_are_in_the_document);
+            Accept(accepted);
             return;
         }
-        if (notFoundLines.Count == 0)
-        {
-            Accept(acceptedPeptides);
-            return;
-        }
-        string message;
-        if (notFoundLines.Count == 1)
-        {
-            message = string.Format(CultureInfo.CurrentCulture, SkylineResources.RefineListDlg_OkDialog_The_peptide__0__is_not_in_the_document_Do_you_want_to_continue, notFoundLines[0]);
-        }
-        else if (notFoundLines.Count < 15)
-        {
-            message = TextUtil.LineSeparate(SkylineResources.RefineListDlg_OkDialog_The_following_peptides_are_not_in_the_document, string.Empty,
-                TextUtil.LineSeparate(notFoundLines), string.Empty,
-                SkylineResources.RefineListDlg_OkDialog_Do_you_want_to_continue);
-        }
-        else
-        {
-            message = string.Format(CultureInfo.CurrentCulture, SkylineResources.RefineListDlg_OkDialog_Of_the_specified__0__peptides__1__are_not_in_the_document_Do_you_want_to_continue,
-                notFoundLines.Count + acceptedPeptides.Count, notFoundLines.Count);
-        }
-        MessageDialog.ShowAsync(this, message, MainWindow.AppName, MessageButtons.OkCancel).ContinueWith(task =>
+        MessageDialog.ShowAsync(this, question, MainWindow.AppName, MessageButtons.OkCancel).ContinueWith(task =>
         {
             if (task.Result == MessageResult.Ok)
-                Accept(acceptedPeptides);
+                Accept(accepted);
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 

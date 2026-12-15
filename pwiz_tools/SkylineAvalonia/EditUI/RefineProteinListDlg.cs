@@ -18,7 +18,6 @@
  * limitations under the License.
  */
 
-using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -98,54 +97,24 @@ internal sealed class RefineProteinListDlg : Window
     public void OkDialog()
     {
         var specType = ProteinSpecType;
-        var proteinNames = new HashSet<string>(_document.PeptideGroups.Select(nodePepGroup =>
-            specType == RefinementSettings.ProteinSpecType.accession ? nodePepGroup.ProteinMetadata.Accession
-            : specType == RefinementSettings.ProteinSpecType.preferred ? nodePepGroup.ProteinMetadata.PreferredName
-            : nodePepGroup.Name));
-        var notFoundLines = new List<string>();
-        var acceptedProteins = new HashSet<string>();
-        foreach (var lineText in ProteinsText.Split('\n'))
-        {
-            var line = lineText.Trim();
-            if (string.IsNullOrEmpty(line))
-                continue;
-            if (!proteinNames.Contains(line))
-                notFoundLines.Add(line);
-            else
-                acceptedProteins.Add(line);
-        }
-
-        if (acceptedProteins.Count == 0)
+        var list = AcceptedProteinList.Read(_document, ProteinsText, specType);
+        var errorMessage = list.GetErrorMessage();
+        if (errorMessage != null)
         {
             _proteins.Focus();
-            _ = MessageDialog.ShowAsync(this, SkylineResources.RefineListDlgProtein_OkDialog_None_of_the_specified_proteins_are_in_the_document_, MainWindow.AppName);
+            _ = MessageDialog.ShowAsync(this, errorMessage, MainWindow.AppName);
             return;
         }
-        if (notFoundLines.Count == 0)
+        var question = list.GetNotFoundQuestion();
+        if (question == null)
         {
-            Accept(acceptedProteins, specType);
+            Accept(list.Accepted, specType);
             return;
         }
-        string message;
-        if (notFoundLines.Count == 1)
-        {
-            message = string.Format(CultureInfo.CurrentCulture, SkylineResources.RefineListDlgProtein_OkDialog_The_protein___0___is_not_in_the_document__Do_you_want_to_continue_, notFoundLines[0]);
-        }
-        else if (notFoundLines.Count < 15)
-        {
-            message = TextUtil.LineSeparate(SkylineResources.RefineListDlgProtein_OkDialog_The_following_proteins_are_not_in_the_document_, string.Empty,
-                TextUtil.LineSeparate(notFoundLines), string.Empty,
-                SkylineResources.RefineListDlgProtein_OkDialog_Do_you_want_to_continue);
-        }
-        else
-        {
-            message = string.Format(CultureInfo.CurrentCulture, SkylineResources.RefineListDlgProtein_OkDialog_Of_the_specified__0__proteins__1__are_not_in_the_document__Do_you_want_to_continue_,
-                notFoundLines.Count + acceptedProteins.Count, notFoundLines.Count);
-        }
-        MessageDialog.ShowAsync(this, message, MainWindow.AppName, MessageButtons.OkCancel).ContinueWith(task =>
+        MessageDialog.ShowAsync(this, question, MainWindow.AppName, MessageButtons.OkCancel).ContinueWith(task =>
         {
             if (task.Result == MessageResult.Ok)
-                Accept(acceptedProteins, specType);
+                Accept(list.Accepted, specType);
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
