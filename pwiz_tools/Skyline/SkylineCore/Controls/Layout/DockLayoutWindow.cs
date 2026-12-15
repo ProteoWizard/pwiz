@@ -19,6 +19,7 @@
  */
 using System;
 using System.Linq;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
@@ -140,7 +141,36 @@ namespace pwiz.Skyline.Controls.Layout
         /// </summary>
         public static DockLayoutWindow Targets()
         {
-            return new DockLayoutWindow(DockLayoutWindowType.Targets, SEQUENCE_TREE_FORM + PersistentString.SEPARATOR + FILES_TREE_SHOWN_ONCE_TOKEN, null, null);
+            return Targets(null);
+        }
+
+        /// <summary>
+        /// The targets tree with the expansion, selection and top node of <paramref name="treeState"/>, in the text
+        /// <see cref="TreeStateFormat"/> describes, or none when it is null.
+        /// </summary>
+        public static DockLayoutWindow Targets(string treeState)
+        {
+            string persistString = SEQUENCE_TREE_FORM + PersistentString.SEPARATOR;
+            if (treeState != null)
+                persistString += treeState + PersistentString.SEPARATOR;
+            return new DockLayoutWindow(DockLayoutWindowType.Targets, persistString + FILES_TREE_SHOWN_ONCE_TOKEN, null, null);
+        }
+
+        /// <summary>
+        /// For the targets tree, the expansion, selection and top node of its nodes, in the text
+        /// <see cref="TreeStateFormat"/> describes; otherwise, or when the persist string has none, null.
+        /// </summary>
+        public string TreeState
+        {
+            get
+            {
+                if (Type != DockLayoutWindowType.Targets)
+                    return null;
+                var parts = PersistString.Split(PersistentString.SEPARATOR);
+                if (parts.Length < 4)
+                    return null;
+                return string.Join(PersistentString.SEPARATOR.ToString(), parts.Skip(1).Take(3));
+            }
         }
 
         public static DockLayoutWindow Chromatogram(string replicateName)
