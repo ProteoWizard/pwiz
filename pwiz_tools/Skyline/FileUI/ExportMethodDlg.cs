@@ -436,78 +436,12 @@ namespace pwiz.Skyline.FileUI
 
         public bool IsSingleDwellInstrument
         {
-            get { return IsSingleDwellInstrumentType(InstrumentType); }
-        }
-
-        private static bool IsSingleDwellInstrumentType(string type)
-        {
-            return Equals(type, ExportInstrumentType.AGILENT_TOF) ||
-                   Equals(type, ExportInstrumentType.BRUKER_TOF) ||
-                   Equals(type, ExportInstrumentType.BRUKER_TIMSTOF) ||
-                   Equals(type, ExportInstrumentType.SHIMADZU) ||
-                   Equals(type, ExportInstrumentType.THERMO) ||
-                   Equals(type, ExportInstrumentType.THERMO_QUANTIVA) ||
-                   Equals(type, ExportInstrumentType.THERMO_ALTIS) ||
-                   Equals(type, ExportInstrumentType.THERMO_ENDURA) ||
-                   Equals(type, ExportInstrumentType.THERMO_FUSION) ||
-                   Equals(type, ExportInstrumentType.THERMO_TSQ) ||
-                   Equals(type, ExportInstrumentType.THERMO_LTQ) ||
-                   Equals(type, ExportInstrumentType.THERMO_Q_EXACTIVE) ||
-                   Equals(type, ExportInstrumentType.THERMO_EXPLORIS) ||
-                   Equals(type, ExportInstrumentType.THERMO_FUSION_LUMOS) ||
-                   Equals(type, ExportInstrumentType.THERMO_ECLIPSE) ||
-                   Equals(type, ExportInstrumentType.THERMO_STELLAR) ||
-                   Equals(type, ExportInstrumentType.THERMO_ASTRAL) ||
-                   Equals(type, ExportInstrumentType.THERMO_ASTRAL_ZOOM) ||
-                   Equals(type, ExportInstrumentType.THERMO_ASCEND) ||
-                   Equals(type, ExportInstrumentType.WATERS) ||
-                   Equals(type, ExportInstrumentType.WATERS_SYNAPT_TRAP) ||
-                   Equals(type, ExportInstrumentType.WATERS_SYNAPT_TRANSFER) ||
-                   Equals(type, ExportInstrumentType.WATERS_XEVO_TQ_MASS_LYNX) ||
-                   Equals(type, ExportInstrumentType.WATERS_XEVO_QTOF) ||
-                   Equals(type, ExportInstrumentType.WATERS_QUATTRO_PREMIER) ||
-                   Equals(type, ExportInstrumentType.WATERS_XEVO_TQ_WATERS_CONNECT) ||
-                   // For AbSciex's TOF 5600 and QSTAR instruments, the dwell (accumulation) time
-                   // given in the template method is used. So we will not display the 
-                   // "Dwell Time" text box.
-                   Equals(type, ExportInstrumentType.ABI_TOF);
+            get { return ExportInstrumentType.IsSingleDwellInstrumentType(InstrumentType); }
         }
 
         private bool IsAlwaysScheduledInstrument
         {
-            get
-            {
-                if (!CanScheduleInstrumentType)
-                    return false;
-
-                var type = InstrumentType;
-                return Equals(type, ExportInstrumentType.SHIMADZU) ||
-                       Equals(type, ExportInstrumentType.THERMO_TSQ) ||
-                       Equals(type, ExportInstrumentType.THERMO_QUANTIVA) ||
-                       Equals(type, ExportInstrumentType.THERMO_ALTIS) ||
-                       Equals(type, ExportInstrumentType.THERMO_STELLAR) ||
-                       Equals(type, ExportInstrumentType.THERMO_ENDURA) ||
-                       Equals(type, ExportInstrumentType.THERMO_EXPLORIS) ||
-                       Equals(type, ExportInstrumentType.THERMO_FUSION_LUMOS) ||
-                       Equals(type, ExportInstrumentType.THERMO_ECLIPSE) ||
-                       Equals(type, ExportInstrumentType.THERMO_ASTRAL) ||
-                       Equals(type, ExportInstrumentType.THERMO_ASCEND) ||
-                       Equals(type, ExportInstrumentType.WATERS) ||
-                       Equals(type, ExportInstrumentType.WATERS_SYNAPT_TRAP) ||
-                       Equals(type, ExportInstrumentType.WATERS_SYNAPT_TRANSFER) ||
-                       Equals(type, ExportInstrumentType.WATERS_XEVO_TQ_MASS_LYNX) ||
-                       Equals(type, ExportInstrumentType.WATERS_XEVO_QTOF) ||
-                       Equals(type, ExportInstrumentType.WATERS_QUATTRO_PREMIER) ||
-                       Equals(type, ExportInstrumentType.BRUKER_TOF) ||
-                       Equals(type, ExportInstrumentType.BRUKER_TIMSTOF) ||
-                       // LTQ can only schedule for inclusion lists, but then it always
-                       // requires start and stop times.
-                       Equals(type, ExportInstrumentType.THERMO_LTQ);
-                       // This will only happen for ABI TOF with inclusion lists, since
-                       // MRM-HR cannot yet be scheduled, and ABI TOF can either be scheduled
-                       // or unscheduled when exporting inclusion lists.
-//                       Equals(type, ExportInstrumentType.ABI_TOF); 
-            }
+            get { return ExportInstrumentType.IsAlwaysScheduledInstrumentType(InstrumentType, _document); }
         }
 
         private bool CanScheduleInstrumentType
@@ -1683,7 +1617,7 @@ namespace pwiz.Skyline.FileUI
 
             // If export method type is scheduled, and allows multiple scheduling options
             // ask the user which to use.
-            if (_exportProperties.MethodType != ExportMethodType.Standard && HasMultipleSchedulingOptions(_document))
+            if (_exportProperties.MethodType != ExportMethodType.Standard && ExportProperties.HasMultipleSchedulingOptions(_document))
             {
                 if (!helper.ShowMessages)
                 {
@@ -1735,55 +1669,14 @@ namespace pwiz.Skyline.FileUI
             return true;
         }
 
-        private static bool HasMultipleSchedulingOptions(SrmDocument document)
-        {
-            // No scheduling from data, if no data is present
-            if (!document.Settings.HasResults || !document.Settings.PeptideSettings.Prediction.UseMeasuredRTs)
-                return false;
-
-            // If multipe non-optimization data sets are present, allow user to choose.
-            var chromatagrams = document.Settings.MeasuredResults.Chromatograms;
-            int sched = chromatagrams.Count(chromatogramSet => chromatogramSet.OptimizationFunction == null);
-
-            if (sched > 1)
-                return true;
-            // Otherwise, if no non-optimization data is present, but multiple optimization
-            // sets are available, allow user to choose from them.
-            return (sched == 0 && chromatagrams.Count > 1);
-        }
-
         private bool ValidatePrecursorFit(SrmDocument document, int maxTransitions, bool showMessages)
         {
-            foreach (var nodeGroup in document.MoleculeTransitionGroups)
-            {
-                int tranRequired = nodeGroup.Children.Count;
-
-                if ((Equals(OptimizeType, ExportOptimize.COV) || ExportOptimize.CompensationVoltageTuneTypes.Contains(OptimizeType)) && PrimaryCount > 0)
-                {
-                    tranRequired = PrimaryCount;
-                }
-
-                if (OptimizeType != null)
-                    tranRequired *= OptimizeStepCount * 2 + 1;
-                if (tranRequired > maxTransitions)
-                {
-                    if (showMessages)
-                    {
-                        string messageFormat = (OptimizeType == null ?
-                            FileUIResources.ExportMethodDlg_ValidatePrecursorFit_The_precursor__0__for__1__has__2__transitions__which_exceeds_the_current_maximum__3__ :
-                            FileUIResources.ExportMethodDlg_ValidatePrecursorFit_The_precursor__0__for__1__requires__2__transitions_to_optimize__which_exceeds_the_current_maximum__3__);
-                        string targetName = nodeGroup.TransitionGroup.Peptide.TextId;
-
-                        MessageDlg.Show(this, string.Format(messageFormat,
-                            SequenceMassCalc.PersistentMZ(nodeGroup.PrecursorMz) + Transition.GetChargeIndicator(nodeGroup.TransitionGroup.PrecursorAdduct),
-                            targetName,
-                            tranRequired,
-                            maxTransitions));
-                    }
-                    return false;
-                }
-            }
-            return true;
+            string message = ExportProperties.ValidatePrecursorFit(document, maxTransitions, OptimizeType, OptimizeStepCount, PrimaryCount);
+            if (message == null)
+                return true;
+            if (showMessages)
+                MessageDlg.Show(this, message);
+            return false;
         }
 
         /// <summary>
