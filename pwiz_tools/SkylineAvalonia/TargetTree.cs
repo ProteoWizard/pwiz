@@ -27,6 +27,8 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 
@@ -108,7 +110,8 @@ internal sealed class TargetTree : UserControl
 
     /// <summary>
     /// Expands and selects the nodes <paramref name="treeState"/> names, in the text <see cref="TreeStateFormat"/>
-    /// describes, scrolling to the node selected; nothing for text not in that form.
+    /// describes, and scrolls the row it names to the top, or else to the node selected; nothing for text not in
+    /// that form.
     /// </summary>
     public void RestoreTreeState(string treeState)
     {
@@ -125,15 +128,31 @@ internal sealed class TargetTree : UserControl
                 });
             ShowExpandedRows();
             int selectedIndex = TreeStateFormat.ParseMultipleSelectionString(parts[1], _rows.Count, out var selectionIndices);
-            if (selectedIndex < 0)
-                return;
-            var selected = new List<TargetNode> { _rows[selectedIndex] };
-            selected.AddRange(selectionIndices.Where(i => i != selectedIndex).Select(i => _rows[i]));
-            Select(selected);
+            if (selectedIndex >= 0)
+            {
+                var selected = new List<TargetNode> { _rows[selectedIndex] };
+                selected.AddRange(selectionIndices.Where(i => i != selectedIndex).Select(i => _rows[i]));
+                Select(selected);
+            }
+            if (int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int topIndex) &&
+                topIndex >= 0 && topIndex < _rows.Count)
+                Dispatcher.UIThread.Post(() => ScrollToTop(topIndex), DispatcherPriority.Loaded);
         }
         catch (FormatException)
         {
         }
+    }
+
+    /// <summary>Scrolls the row at this index to the top of the list, or as near it as the list scrolls.</summary>
+    private void ScrollToTop(int rowIndex)
+    {
+        if (rowIndex >= _rows.Count || _list.FindDescendantOfType<ScrollViewer>() is not { } scrollViewer)
+            return;
+        _list.ScrollIntoView(rowIndex);
+        _list.UpdateLayout();
+        var position = _list.ContainerFromIndex(rowIndex)?.TranslatePoint(default, scrollViewer);
+        if (position.HasValue)
+            scrollViewer.Offset = new Vector(scrollViewer.Offset.X, Math.Max(0, scrollViewer.Offset.Y + position.Value.Y));
     }
 
     /// <summary>The index of the first row in view, or 0 when the list shows none.</summary>
