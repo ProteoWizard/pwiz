@@ -1823,7 +1823,7 @@ internal sealed partial class MainWindow : Window
             var labels = excluded.Select(path => document.FindNode(path)).OfType<PeptideDocNode>()
                 .Select(nodePep => nodePep.ModifiedSequenceDisplay).ToList();
             _documentWindow.ModifyDocument("Exclude peptides",
-                doc => EditUI.UniquePeptidesDlg.ExcludePeptides(doc, excluded),
+                doc => doc.ExcludePeptides(excluded.ToHashSet()),
                 docPair => pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateCountChangeEntry(
                     pwiz.Skyline.Model.AuditLog.MessageType.excluded_peptide,
                     pwiz.Skyline.Model.AuditLog.MessageType.excluded_peptides, docPair.NewDocumentType, labels, labels.Count));

@@ -362,22 +362,4 @@ internal sealed class UniquePeptidesDlg : Window
         return Enumerable.Range(0, _grid?.RowCount ?? 0).Where(row => !IsIncluded(row))
             .Select(row => _peptides[row].Path).ToList();
     }
-
-    /// <summary>
-    /// As UniquePeptidesDlg.ExcludePeptidesFromDocument: the excluded peptides removed from their proteins, which
-    /// stop managing their peptides automatically.
-    /// </summary>
-    public static SrmDocument ExcludePeptides(SrmDocument document, IReadOnlyCollection<IdentityPath> excluded)
-    {
-        var excludedSet = excluded.ToHashSet();
-        var children = document.MoleculeGroups.Select(nodeGroup =>
-        {
-            var nodeGroupNew = nodeGroup.ChangeChildrenChecked(nodeGroup.Molecules.Where(nodePep =>
-                !excludedSet.Contains(new IdentityPath(nodeGroup.PeptideGroup, nodePep.Id))).ToArray());
-            if (!ReferenceEquals(nodeGroupNew, nodeGroup))
-                nodeGroupNew = ((PeptideGroupDocNode)nodeGroupNew).ChangeAutoManageChildren(false);
-            return (DocNode)nodeGroupNew;
-        }).ToList();
-        return (SrmDocument)document.ChangeChildrenChecked(children);
-    }
 }
