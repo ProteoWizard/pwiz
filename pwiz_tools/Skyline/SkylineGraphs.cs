@@ -2047,71 +2047,9 @@ namespace pwiz.Skyline
         /// </summary>
         public SrmDocument ChangePeakBounds(SrmDocument document, IEnumerable<ChangedPeakBoundsEventArgs> changes)
         {
-            SrmDocument beforeDefer = null;
-            var changesArr = changes.ToArray();
-            if (changesArr.Length > 1 && !document.DeferSettingsChanges)
-            {
-                beforeDefer = document;
-                document = document.BeginDeferSettingsChanges();
-            }
-
-            var changedGroupIds = new HashSet<Tuple<IdentityPath, MsDataFileUri>>();
-            var peptideChanges = new Dictionary<IdentityPath, Dictionary<MsDataFileUri, ChangedPeakBoundsEventArgs>>();
-            foreach (var change in changesArr)
-            {
-                var find = new SrmDocument.FindChromInfos(document, change.GroupPath, change.NameSet, change.FilePath);
-                if (find.IndexInfo == -1)
-                    continue;
-
-                document = document.ChangePeak(change.GroupPath, change.NameSet, change.FilePath, change.Transition,
-                    change.StartTime.MeasuredTime, change.EndTime.MeasuredTime, UserSet.TRUE, change.Identified, false);
-
-                changedGroupIds.Add(Tuple.Create(change.GroupPath, change.FilePath));
-
-                var peptidePath = change.GroupPath.Parent;
-                if (!peptideChanges.TryGetValue(peptidePath, out var changesByFile))
-                {
-                    changesByFile = new Dictionary<MsDataFileUri, ChangedPeakBoundsEventArgs>();
-                    peptideChanges[peptidePath] = changesByFile;
-                }
-                if (!changesByFile.ContainsKey(change.FilePath))
-                {
-                    var transitionGroup = (TransitionGroupDocNode) document.FindNode(change.GroupPath);
-                    if (transitionGroup.RelativeRT == RelativeRT.Matching)
-                    {
-                        changesByFile.Add(change.FilePath, change);
-                    }
-                }
-            }
-
-            // See if there are any other TransitionGroups that also have RelativeRT matching,
-            // and set their peak boundaries to the same.
-            foreach (var entry in peptideChanges)
-            {
-                var peptide = (PeptideDocNode)document.FindNode(entry.Key);
-                foreach (var change in entry.Value.Select(v => v.Value))
-                {
-                    foreach (var transitionGroup in peptide.TransitionGroups)
-                    {
-                        if (transitionGroup.RelativeRT != RelativeRT.Matching)
-                        {
-                            continue;
-                        }
-                        var groupId = new IdentityPath(entry.Key, transitionGroup.TransitionGroup);
-                        if (changedGroupIds.Contains(Tuple.Create(groupId, change.FilePath)))
-                        {
-                            continue;
-                        }
-                        if (null == TransitionGroupDocNode.FindChromInfo(document, transitionGroup, change.NameSet, change.FilePath))
-                        {
-                            continue;
-                        }
-                        document = document.ChangePeak(groupId, change.NameSet, change.FilePath, null,
-                            change.StartTime.MeasuredTime, change.EndTime.MeasuredTime, UserSet.TRUE, change.Identified, true);
-                    }
-                }
-            }
-            return beforeDefer == null ? document : document.EndDeferSettingsChanges(beforeDefer, null);
+            return PeakBoundsChange.ChangePeakBounds(document, changes.Select(change => new PeakBoundsChange(
+                change.GroupPath, change.Transition, change.NameSet, change.FilePath,
+                change.StartTime.MeasuredTime, change.EndTime.MeasuredTime, change.Identified)));
         }
 
         public IEnumerable<ChangedPeakBoundsEventArgs> GetSynchronizedPeakBoundChanges(SrmDocument document, ChangedPeakBoundsEventArgs change, bool includeSelf)
@@ -2119,69 +2057,25 @@ namespace pwiz.Skyline
             if (includeSelf)
                 yield return change;
 
-            ChromatogramSet thisChromSet = null;
-            var syncTargets = new List<ChromatogramSet>();
-            foreach (var syncTarget in document.GetSynchronizeIntegrationChromatogramSets())
-            {
-                syncTargets.Add(syncTarget);
-                if (thisChromSet == null && Equals(change.NameSet, syncTarget.Name))
-                    thisChromSet = syncTarget;
-            }
-
-            if (thisChromSet == null)
-                yield break; // This chromatogram is not selected for synchronized integration
-
-            var thisFile = thisChromSet.FindFile(change.FilePath);
-
             var transformOp = GetRetentionTimeTransformOperation();
-            var thisStart = change.StartTime.MeasuredTime;
-            var thisEnd = change.EndTime.MeasuredTime;
+            Func<MsDataFileUri, AlignmentFunction> getAlignment = null;
             if (transformOp != null)
             {
-                transformOp.TryGetRegressionFunction(change.FilePath, out var regressionThis);
-                if (regressionThis != null)
+                getAlignment = filePath =>
                 {
-                    thisStart = regressionThis.GetY(thisStart);
-                    thisEnd = regressionThis.GetY(thisEnd);
-                }
+                    transformOp.TryGetRegressionFunction(filePath, out var regression);
+                    return regression;
+                };
             }
-
-            var groupId = change.GroupPath.Child;
-            var nodePep = (PeptideDocNode)document.FindNode(change.GroupPath.Parent);
-            if (nodePep == null)
-                throw new IdentityNotFoundException(groupId);
-            var nodeGroup = (TransitionGroupDocNode)nodePep.FindNode(groupId);
-            if (nodeGroup == null)
-                throw new IdentityNotFoundException(groupId);
-
-            foreach (var chromSet in syncTargets)
+            var peakBoundsChange = new PeakBoundsChange(change.GroupPath, change.Transition, change.NameSet,
+                change.FilePath, change.StartTime.MeasuredTime, change.EndTime.MeasuredTime, change.Identified);
+            foreach (var synchronized in PeakBoundsChange.GetSynchronizedChanges(document, peakBoundsChange, getAlignment))
             {
-                if (!document.Settings.MeasuredResults.TryLoadChromatogram(chromSet, nodePep, nodeGroup,
-                    (float)document.Settings.TransitionSettings.Instrument.MzMatchTolerance, out var chromInfos))
-                    continue;
-
-                foreach (var info in chromSet.MSDataFileInfos)
-                {
-                    if (ReferenceEquals(thisChromSet, chromSet) && ReferenceEquals(thisFile, info.FileId) ||
-                        chromInfos.IndexOf(info2 => Equals(info.FilePath, info2.FilePath)) == -1)
-                        continue;
-
-                    var start = thisStart;
-                    var end = thisEnd;
-
-                    if (transformOp != null)
-                    {
-                        transformOp.TryGetRegressionFunction(info.FilePath, out var regression);
-                        if (regression != null)
-                        {
-                            start = regression.GetX(thisStart);
-                            end = regression.GetX(thisEnd);
-                        }
-                    }
-
-                    yield return new ChangedPeakBoundsEventArgs(change.GroupPath, null, chromSet.Name, info.FilePath,
-                        new ScaledRetentionTime(start), new ScaledRetentionTime(end), null, change.ChangeType);
-                }
+                // ReSharper disable PossibleInvalidOperationException
+                yield return new ChangedPeakBoundsEventArgs(synchronized.GroupPath, null, synchronized.NameSet,
+                    synchronized.FilePath, new ScaledRetentionTime(synchronized.StartTime.Value),
+                    new ScaledRetentionTime(synchronized.EndTime.Value), null, change.ChangeType);
+                // ReSharper restore PossibleInvalidOperationException
             }
         }
 
