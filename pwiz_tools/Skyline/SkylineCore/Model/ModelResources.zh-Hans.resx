@@ -526,6 +526,21 @@
   <data name="PasteDlg_UpdateMoleculeType_Product_m_z" xml:space="preserve">
     <value>子离子质荷比</value>
   </data>
+  <data name="PastedText_CheckFastaSequences_Empty_sequence_found_at_line__0__" xml:space="preserve">
+    <value>第 {0} 行发现空序列。</value>
+  </data>
+  <data name="PastedText_Read_Protein_sequence_not_found" xml:space="preserve">
+    <value>未发现蛋白质序列。</value>
+  </data>
+  <data name="PastedText_Read_The_protein_sequence_must_be_the_last_value_in_each_line" xml:space="preserve">
+    <value>蛋白质序列必须是每行的最后一个值。</value>
+  </data>
+  <data name="PastedText_SequencesToFasta_Unexpected_character_period_found" xml:space="preserve">
+    <value>发现意外字符“.”。</value>
+  </data>
+  <data name="PastedText_Unexpected_character__0__found_on_line__1__" xml:space="preserve">
+    <value>第 {1} 行发现意外字符“{0}”。</value>
+  </data>
   <data name="PeakBoundaryImporter_Import_Importing_Peak_Boundaries" xml:space="preserve">
     <value>导入峰值边界</value>
   </data>
