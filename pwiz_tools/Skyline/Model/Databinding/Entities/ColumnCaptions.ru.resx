@@ -1,0 +1,2132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AbsFoldChange">
+    <value>Абсолютная кратность изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbsLog2FoldChange">
+    <value>Абсолютный log2 кратности изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Abundance">
+    <value>Содержание</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Accuracy">
+    <value>Точность</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AcquiredTime">
+    <value>Время сбора данных</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AdjustedPValue">
+    <value>Скорректированное p-значение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AllInfoMessage">
+    <value>Полное информационное сообщение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalyteConcentration">
+    <value>Концентрация аналита</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Analyzer">
+    <value>Анализатор</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexAnalyteIonCount">
+    <value>Число ионов аналита в вершине пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexAnalyteIonCountFragment">
+    <value>Число ионов аналита в вершине пика (фрагменты)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexAnalyteIonCountMS1">
+    <value>Число ионов аналита в вершине пика (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexSpectrumId">
+    <value>ID спектра в вершине пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexSpectrumIdFragment">
+    <value>ID спектра в вершине пика (фрагменты)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexSpectrumIdMS1">
+    <value>ID спектра в вершине пика (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTotalIonCount">
+    <value>Общее число ионов в вершине пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTotalIonCountFragment">
+    <value>Общее число ионов в вершине пика (фрагменты)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTotalIonCountMS1">
+    <value>Общее число ионов в вершине пика (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTransitionIonCount">
+    <value>Число ионов перехода в вершине пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Area">
+    <value>Площадь</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaNormalized">
+    <value>Нормализованная площадь</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaRatio">
+    <value>Отношение площадей</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AttributeAreaProportion">
+    <value>Доля площади атрибута</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AttributeGroupId">
+    <value>ID группы атрибутов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogDetailRowId">
+    <value>ID детали</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogRow">
+    <value>Строка журнала аудита</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogRowId">
+    <value>ID записи</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectMolecules">
+    <value>Автовыбор молекул</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectPeptides">
+    <value>Автовыбор пептидов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectPrecursors">
+    <value>Автовыбор прекурсоров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectTransitions">
+    <value>Автовыбор переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AverageMassErrorPPM">
+    <value>Средняя ошибка массы, ppm</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AverageMasses">
+    <value>Средние массы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AverageMeasuredRetentionTime">
+    <value>Среднее измеренное время удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Background">
+    <value>Фон</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchFiguresOfMerit">
+    <value>Аналитические характеристики серии</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchLimitOfDetection">
+    <value>Предел обнаружения серии</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchLimitOfQuantification">
+    <value>Предел количественного определения серии</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchName">
+    <value>Имя серии</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchTargetQualitativeIonRatio">
+    <value>Целевое отношение качественных ионов серии</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BeginPos">
+    <value>Начальная позиция</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BestReplicate">
+    <value>Лучший повтор</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BestRetentionTime">
+    <value>Лучшее время удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentration">
+    <value>Рассчитанная концентрация</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentrationMessage">
+    <value>Рассчитанная концентрация (сообщение)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentrationRaw">
+    <value>Рассчитанная концентрация (необработанная)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentrationStrict">
+    <value>Рассчитанная концентрация (строгая)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurve">
+    <value>Калибровочная кривая</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CandidatePeakGroup">
+    <value>Группа пиков-кандидатов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Chosen">
+    <value>Выбран</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Chromatogram">
+    <value>Хроматограмма</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramEndTime">
+    <value>Время окончания хроматограммы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramExtractionWidth">
+    <value>Ширина извлечения хроматограммы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramIonMobility">
+    <value>Ионная подвижность хроматограммы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramIonMobilityExtractionWidth">
+    <value>Ширина извлечения ионной подвижности хроматограммы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramIonMobilityUnits">
+    <value>Единицы ионной подвижности хроматограммы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramPrecursorMz">
+    <value>m/z прекурсора хроматограммы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramProductMz">
+    <value>m/z продукта хроматограммы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramSource">
+    <value>Источник хроматограммы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramStartTime">
+    <value>Время начала хроматограммы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CleavageAa">
+    <value>Аминокислота расщепления</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Coeluting">
+    <value>Коэлюирующий</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionalCrossSection">
+    <value>Сечение столкновений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionCrossSection">
+    <value>Сечение столкновений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionEnergy">
+    <value>Энергия соударений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CompensationVoltage">
+    <value>Компенсационное напряжение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConcentrationMultiplier">
+    <value>Множитель концентрации</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfidenceLevel">
+    <value>Уровень доверия</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConstantNeutralLoss">
+    <value>Постоянная нейтральная потеря</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CountTruncated">
+    <value>Число усеченных</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvArea">
+    <value>Площадь Cv</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvAreaNormalized">
+    <value>CV нормализованной площади</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvAreaRatio">
+    <value>CV отношения площадей</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvBestRetentionTime">
+    <value>CV лучшего времени удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvFwhm">
+    <value>CV FWHM</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvMaxFwhm">
+    <value>CV макс. FWHM</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvMaxHeight">
+    <value>CV макс. высоты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvRetentionTime">
+    <value>CV времени удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvTotalArea">
+    <value>CV общей площади</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvTotalAreaNormalized">
+    <value>CV нормализованной общей площади</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvTotalAreaRatio">
+    <value>CV отношения общих площадей</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CycleTimeAcrossPeak">
+    <value>Время цикла в пределах пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DeclusteringPotential">
+    <value>Потенциал декластеризации</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DecoyMzShift">
+    <value>Сдвиг m/z ложной последовательности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DegreesOfFreedom">
+    <value>Степени свободы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetailReason">
+    <value>Подробная причина</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Details">
+    <value>Подробности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionQValue">
+    <value>q-значение обнаружения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionZScore">
+    <value>Z-оценка обнаружения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DissociationMethod">
+    <value>Метод диссоциации</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DriftTimeFragment">
+    <value>Время дрейфа (фрагменты)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DriftTimeMS1">
+    <value>Время дрейфа (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DriftTimeWindow">
+    <value>Окно времени дрейфа</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EndPos">
+    <value>Конечная позиция</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EndTime">
+    <value>Время окончания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ErrorMessage">
+    <value>Сообщение об ошибке</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EstimatedValue">
+    <value>Оценочное значение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExcludeFromCalibration">
+    <value>Исключить из калибровки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryEndTime">
+    <value>Эталонное время окончания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryFilePath">
+    <value>Эталонный путь к файлу</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryLibraryName">
+    <value>Эталонное имя библиотеки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryPeak">
+    <value>Образцовый пик</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryReplicateName">
+    <value>Эталонное имя повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryRetentionTime">
+    <value>Эталонное время удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryScore">
+    <value>Эталонная оценка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryStartTime">
+    <value>Эталонное время начала</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitAnalyteConcentration">
+    <value>Явная концентрация аналита</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitCollisionalCrossSection">
+    <value>Явное сечение столкновений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitCollisionEnergy">
+    <value>Явная энергия соударений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitCompensationVoltage">
+    <value>Явное компенсационное напряжение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitConeVoltage">
+    <value>Явное напряжение на конусе</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitDeclusteringPotential">
+    <value>Явный потенциал декластеризации</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitDriftTimeHighEnergyOffsetMsec">
+    <value>Явное смещение времени дрейфа при высокой энергии, мс</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitDriftTimeMsec">
+    <value>Явное время дрейфа, мс</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitGlobalStandardArea">
+    <value>Явная площадь глобального стандарта</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitIonMobility">
+    <value>Явная ионная подвижность</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitIonMobilityHighEnergyOffset">
+    <value>Явное смещение ионной подвижности при высокой энергии</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitIonMobilityUnits">
+    <value>Явные единицы ионной подвижности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitRetentionTime">
+    <value>Явное время удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitRetentionTimeWindow">
+    <value>Явное окно времени удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitSLens">
+    <value>Явное значение S-Lens</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Features">
+    <value>Признаки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FiguresOfMerit">
+    <value>Аналитические характеристики</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileIndex">
+    <value>Индекс файла</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileName">
+    <value>Имя файла</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilePath">
+    <value>Путь к файлу</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Files">
+    <value>Файлы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPosition">
+    <value>Первая позиция</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChange">
+    <value>Кратность изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeResult">
+    <value>Результат кратности изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentIon">
+    <value>Фрагментный ион</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentIonOrdinal">
+    <value>Порядковый номер фрагментного иона</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentIonType">
+    <value>Тип фрагментного иона</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullNames">
+    <value>Полные имена</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanFilterWidth">
+    <value>Ширина фильтра полного сканирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Fwhm">
+    <value>FWHM</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FwhmDegenerate">
+    <value>FWHM вырожденная</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Group">
+    <value>Группа</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparison">
+    <value>Сравнение групп</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Height">
+    <value>Высота</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Identified">
+    <value>Идентифицирован</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputedEndTime">
+    <value>Импутированное время окончания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputedPeak">
+    <value>Импутированный пик</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputedStartTime">
+    <value>Импутированное время начала</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InstrumentSerialNumber">
+    <value>Серийный номер прибора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Intensities">
+    <value>Интенсивности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Intercept">
+    <value>Свободный член</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InternalStandardConcentration">
+    <value>Концентрация внутреннего стандарта</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedData">
+    <value>Интерполированные данные</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedIntensities">
+    <value>Интерполированные интенсивности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedMassErrors">
+    <value>Интерполированные ошибки массы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedNumberOfPoints">
+    <value>Интерполированное число точек</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedSpectrumIds">
+    <value>Интерполированные ID спектров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedTimes">
+    <value>Интерполированные времена</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonFormula">
+    <value>Формула иона</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityFragment">
+    <value>Ионная подвижность (фрагменты)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityHighEnergyOffset">
+    <value>Смещение ионной подвижности при высокой энергии</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityMS1">
+    <value>Ионная подвижность (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityUnits">
+    <value>Единицы ионной подвижности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityValue">
+    <value>Значение ионной подвижности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityWindow">
+    <value>Окно ионной подвижности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonName">
+    <value>Имя иона</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsDecoy">
+    <value>Ложный</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWindowWidth">
+    <value>Ширина окна изоляции</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDistIndex">
+    <value>Индекс изотопного распределения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDistProportion">
+    <value>Доля в изотопном распределении</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDistRank">
+    <value>Ранг в изотопном распределении</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDotProduct">
+    <value>Изотопное скалярное произведение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeLabelType">
+    <value>Тип изотопной метки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Key">
+    <value>Ключ</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Kurtosis">
+    <value>Эксцесс</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LastPosition">
+    <value>Последняя позиция</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakAnalyteIonCount">
+    <value>Число ионов аналита в пике LC</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakAnalyteIonCountFragment">
+    <value>Число ионов аналита в пике LC (фрагменты)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakAnalyteIonCountMS1">
+    <value>Число ионов аналита в пике LC (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakIonMetricsFragment">
+    <value>Ионные метрики пика LC (фрагменты)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakIonMetricsMS1">
+    <value>Ионные метрики пика LC (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCount">
+    <value>Общее число ионов в пике LC</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCountFragment">
+    <value>Общее число ионов в пике LC (фрагменты)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCountMS1">
+    <value>Общее число ионов в пике LC (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCurrentArea">
+    <value>Площадь полного ионного тока пика LC</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCurrentAreaFragment">
+    <value>Площадь полного ионного тока пика LC (фрагменты)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCurrentAreaMS1">
+    <value>Площадь полного ионного тока пика LC (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTransitionIonCount">
+    <value>Число ионов перехода в пике LC</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryCollisionCrossSection">
+    <value>Библиотечное сечение столкновений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryDotProduct">
+    <value>Библиотечное скалярное произведение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIntensity">
+    <value>Интенсивность в библиотеке</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobility">
+    <value>Библиотечная ионная подвижность</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobilityHighEnergyOffset">
+    <value>Библиотечное смещение ионной подвижности при высокой энергии</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobilityUnits">
+    <value>Библиотечные единицы ионной подвижности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobilityValue">
+    <value>Библиотечное значение ионной подвижности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryName">
+    <value>Имя библиотеки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryProbabilityScore">
+    <value>Библиотечная оценка вероятности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryRank">
+    <value>Ранг в библиотеке</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryScore1">
+    <value>Библиотечная оценка 1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryScore2">
+    <value>Библиотечная оценка 2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryScore3">
+    <value>Библиотечная оценка 3</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryType">
+    <value>Тип библиотеки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LimitOfDetection">
+    <value>Предел обнаружения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LimitOfQuantification">
+    <value>Предел количественного определения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LinearFit">
+    <value>Линейная аппроксимация</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Log2FoldChange">
+    <value>Log2 кратности изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Losses">
+    <value>Потери</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossFormulas">
+    <value>Формулы потерь</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossNeutralMass">
+    <value>Нейтральная масса потери</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorPPM">
+    <value>Ошибка массы, ppm</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrors">
+    <value>Ошибки массы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MatchingPrecursors">
+    <value>Совпадающие прекурсоры</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Max">
+    <value>Максимум</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxBestRetentionTime">
+    <value>Макс. лучшее время удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxDetectionQValue" xml:space="preserve">
+    <value>Макс. q-значение обнаружения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxEndTime">
+    <value>Макс. время окончания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxFoldChange">
+    <value>Макс. кратность изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxFwhm">
+    <value>Макс. FWHM</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxHeight">
+    <value>Макс. высота</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxRetentionTime">
+    <value>Макс. время удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Mean">
+    <value>Среднее</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanArea">
+    <value>Средняя площадь</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanAreaNormalized">
+    <value>Средняя нормализованная площадь</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanAreaRatio">
+    <value>Среднее отношение площадей</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanBestRetentionTime">
+    <value>Среднее лучшее время удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanFwhm">
+    <value>Средняя FWHM</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanMaxFwhm">
+    <value>Средняя макс. FWHM</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanMaxHeight">
+    <value>Средняя макс. высота</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanRetentionTime">
+    <value>Среднее время удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanTotalArea">
+    <value>Средняя общая площадь</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanTotalAreaNormalized">
+    <value>Средняя нормализованная общая площадь</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanTotalAreaRatio">
+    <value>Среднее отношение общих площадей</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Median">
+    <value>Медиана</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MedianDetectionQValue" xml:space="preserve">
+    <value>Медиана q-значения обнаружения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MedianPeakArea">
+    <value>Медиана площади пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Message">
+    <value>Сообщение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Min">
+    <value>Минимум</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinBestRetentionTime">
+    <value>Мин. лучшее время удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinDetectionQValue" xml:space="preserve">
+    <value>Мин. q-значение обнаружения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinFoldChange">
+    <value>Мин. кратность изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinRetentionTime">
+    <value>Мин. время удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinStartTime">
+    <value>Мин. время начала</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MissedCleavages">
+    <value>Пропущенные расщепления</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelScore">
+    <value>Оценка модели</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedAreaProportion">
+    <value>Доля модифицированной площади</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequence">
+    <value>Модифицированная последовательность</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceAverageMasses">
+    <value>Средние массы модифицированной последовательности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceFullNames">
+    <value>Полные имена модифицированной последовательности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceMonoisotopicMasses">
+    <value>Моноизотопные массы модифицированной последовательности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceThreeLetterCodes">
+    <value>Трехбуквенные коды модифицированной последовательности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceUnimodIds">
+    <value>ID Unimod модифицированной последовательности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedTime">
+    <value>Время изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Molecule">
+    <value>Молекула</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeFormula">
+    <value>Формула молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeList">
+    <value>Список молекул</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundance">
+    <value>Содержание списка молекул</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceMessage">
+    <value>Содержание списка молекул (сообщение)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceRaw">
+    <value>Содержание списка молекул (необработанное)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceStrict">
+    <value>Содержание списка молекул (строгое)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceTransitionAveraged">
+    <value>Содержание списка молекул (среднее по переходам)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceTransitionSummed">
+    <value>Содержание списка молекул (сумма по переходам)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListLocator">
+    <value>Локатор списка молекул</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListName">
+    <value>Имя списка молекул</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListNote">
+    <value>Примечание к списку молекул</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListResult">
+    <value>Результат списка молекул</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListResults">
+    <value>Результаты списка молекул</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeLists">
+    <value>Списки молекул</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeLocator">
+    <value>Локатор молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeName">
+    <value>Имя молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeNote">
+    <value>Примечание к молекуле</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculePeakFoundRatio">
+    <value>Доля найденных пиков молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeResult">
+    <value>Результат молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeResultLocator">
+    <value>Локатор результата молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeResults">
+    <value>Результаты молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeRetentionTime">
+    <value>Время удерживания молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Molecules">
+    <value>Молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MonoisotopicMasses">
+    <value>Моноизотопные массы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Ms1Precursors">
+    <value>Прекурсоры MS1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Ms2Precursors">
+    <value>Прекурсоры MS2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MsLevel">
+    <value>Уровень MS</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NextAa">
+    <value>Следующая аминокислота</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationDivisor">
+    <value>Делитель нормализации</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationMethod">
+    <value>Метод нормализации</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedArea">
+    <value>Нормализованная площадь</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedAreaMessage">
+    <value>Нормализованная площадь (сообщение)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedAreaRaw">
+    <value>Нормализованная площадь (необработанная)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedAreaStrict">
+    <value>Нормализованная площадь (строгая)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NumberOfPoints">
+    <value>Число точек</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptCollisionEnergy">
+    <value>Опт. энергия соударений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptCompensationVoltage">
+    <value>Опт. компенсационное напряжение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptDeclusteringPotential">
+    <value>Опт. потенциал декластеризации</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptStep">
+    <value>Шаг оптимизации</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalEndTime">
+    <value>Исходное время окончания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalPeak">
+    <value>Исходный пик</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalRetentionTime">
+    <value>Исходное время удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalScore">
+    <value>Исходная оценка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalStartTime">
+    <value>Исходное время начала</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakGroupEndTime">
+    <value>Время окончания группы пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakGroupRetentionTime" xml:space="preserve">
+    <value>Время удерживания группы пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakGroupStartTime">
+    <value>Время начала группы пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakQValue">
+    <value>q-значение пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakRank">
+    <value>Ранг пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakRankByLevel">
+    <value>Ранг пика по уровню</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakScores">
+    <value>Оценки пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakStandardDeviation">
+    <value>Станд. откл. пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Peptide">
+    <value>Пептид</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideDocumentLocation">
+    <value>Расположение пептида в документе</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLocator">
+    <value>Локатор пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequence">
+    <value>Модифицированная последовательность пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceAverageMasses">
+    <value>Средние массы модифицированной последовательности пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceFullNames">
+    <value>Полные имена модифицированной последовательности пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceMonoisotopicMasses">
+    <value>Моноизотопные массы модифицированной последовательности пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceThreeLetterCodes">
+    <value>Трехбуквенные коды модифицированной последовательности пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceUnimodIds">
+    <value>ID Unimod модифицированной последовательности пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideNote">
+    <value>Примечание к пептиду</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePeakFoundRatio">
+    <value>Доля найденных пиков пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResult">
+    <value>Результат пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResultDocumentLocation">
+    <value>Расположение результата пептида в документе</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResultLocator">
+    <value>Локатор результата пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResults">
+    <value>Результаты пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideRetentionTime">
+    <value>Время удерживания пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Peptides">
+    <value>Пептиды</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSequence">
+    <value>Последовательность пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSequenceLength">
+    <value>Длина последовательности пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSpectrumMatchCount">
+    <value>Число совпадений пептид-спектр</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointCount">
+    <value>Число точек</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointsAcrossPeak">
+    <value>Точек на пик</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Precursor">
+    <value>Прекурсор</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorAccuracy">
+    <value>Точность прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorAdduct">
+    <value>Аддукт прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentration">
+    <value>Рассчитанная концентрация прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentrationMessage">
+    <value>Рассчитанная концентрация прекурсора (сообщение)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentrationRaw">
+    <value>Рассчитанная концентрация прекурсора (необработанная)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentrationStrict">
+    <value>Рассчитанная концентрация прекурсора (строгая)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCharge">
+    <value>Заряд прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorConcentration">
+    <value>Концентрация прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorExplicitCollisionEnergy">
+    <value>Явная энергия соударений прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorIonFormula">
+    <value>Формула иона-прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorIonName">
+    <value>Имя иона-прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorLocator">
+    <value>Локатор прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorMz">
+    <value>m/z прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNeutralFormula">
+    <value>Нейтральная формула прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNeutralMass">
+    <value>Нейтральная масса прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedArea">
+    <value>Нормализованная площадь прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedAreaMessage">
+    <value>Нормализованная площадь прекурсора (сообщение)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedAreaRaw">
+    <value>Нормализованная площадь прекурсора (необработанная)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedAreaStrict">
+    <value>Нормализованная площадь прекурсора (строгая)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNote">
+    <value>Примечание к прекурсору</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorPeakFoundRatio">
+    <value>Доля найденных пиков прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorQuantification">
+    <value>Количественное определение прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorReplicateNote">
+    <value>Примечание к повтору прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResult">
+    <value>Результат прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResultLocator">
+    <value>Локатор результата прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResults">
+    <value>Результаты прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResultsSummary">
+    <value>Сводка результатов прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Precursors">
+    <value>Прекурсоры</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PredictedResultRetentionTime">
+    <value>Прогнозируемое время удерживания для результата</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PredictedRetentionTime">
+    <value>Прогнозируемое время удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PresetScanConfiguration">
+    <value>Набор настроек сканирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PreviousAa">
+    <value>Предыдущая аминокислота</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductAdduct">
+    <value>Аддукт продукта</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductCharge">
+    <value>Заряд продукта</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductDecoyMzShift">
+    <value>Сдвиг m/z ложной последовательности продукта</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductIonFormula">
+    <value>Формула иона-продукта</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductMz">
+    <value>m/z продукта</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductNeutralFormula">
+    <value>Нейтральная формула продукта</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductNeutralMass">
+    <value>Нейтральная масса продукта</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProportionTruncated">
+    <value>Доля усеченных</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Protein">
+    <value>Белок</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundance">
+    <value>Содержание белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceMessage">
+    <value>Содержание белка (сообщение)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceRaw">
+    <value>Содержание белка (необработанное)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceStrict">
+    <value>Содержание белка (строгое)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceTransitionAveraged">
+    <value>Содержание белка (среднее по переходам)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceTransitionSummed">
+    <value>Содержание белка (сумма по переходам)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAccession">
+    <value>Идентификатор белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinDescription">
+    <value>Описание белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinGene">
+    <value>Ген белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinLocator">
+    <value>Локатор белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinName">
+    <value>Имя белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinNote">
+    <value>Примечание к белку</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinPreferredName">
+    <value>Предпочтительное имя белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinResult">
+    <value>Результат белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinResults">
+    <value>Результаты белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Proteins">
+    <value>Белки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinSequence">
+    <value>Последовательность белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinSequenceCoverage">
+    <value>Покрытие последовательности белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinSpecies">
+    <value>Вид белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PValue">
+    <value>p-значение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuadraticCoefficient">
+    <value>Квадратичный коэффициент</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QualitativeIonRatio">
+    <value>Отношение качественных ионов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QualitativeIonRatioStatus">
+    <value>Статус отношения качественных ионов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Quantification">
+    <value>Количественное определение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Quantitative">
+    <value>Количественный</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Range">
+    <value>Диапазон</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RangeBestRetentionTime">
+    <value>Диапазон лучшего времени удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RangeRetentionTime">
+    <value>Диапазон времени удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RatioDotProduct">
+    <value>Скалярное произведение отношений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RatioToStandard">
+    <value>Отношение к стандарту</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Raw">
+    <value>Необработанные</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawData">
+    <value>Необработанные данные</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawIntensities">
+    <value>Необработанные интенсивности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawMassErrors">
+    <value>Необработанные ошибки массы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawNumberOfPoints">
+    <value>Необработанное число точек</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawSpectrumIds">
+    <value>Необработанные ID спектров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawTimes">
+    <value>Необработанные времена</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Reason">
+    <value>Причина</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedEndTime">
+    <value>Время окончания после переинтегрирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedPeak">
+    <value>Пик после переинтегрирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedRetentionTime">
+    <value>Время удерживания после переинтегрирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedScore">
+    <value>Оценка после переинтегрирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedStartTime">
+    <value>Время начала после переинтегрирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Replicate">
+    <value>Повтор</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateAbundance">
+    <value>Содержание в повторе</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateAbundances">
+    <value>Содержание в повторах</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateCalibrationCurve">
+    <value>Калибровочная кривая повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateCount">
+    <value>Число повторов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateErrorMessage">
+    <value>Сообщение об ошибке повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateGroup">
+    <value>Группа повторов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateIndex">
+    <value>Индекс повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateIntercept">
+    <value>Свободный член повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateLocator">
+    <value>Локатор повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateName">
+    <value>Имя повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicatePath">
+    <value>Путь повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicatePointCount">
+    <value>Число точек повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateQuadraticCoefficient">
+    <value>Квадратичный коэффициент повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateRSquared">
+    <value>R-квадрат повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Replicates">
+    <value>Повторы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateSampleIdentity">
+    <value>Идентификатор образца повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateSlope">
+    <value>Наклон повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateTurningPoint">
+    <value>Точка излома повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ResultFile">
+    <value>Файл результатов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ResultFileLocator">
+    <value>Локатор файла результатов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTime">
+    <value>Время удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeCalculatorScore">
+    <value>Оценка калькулятора времени удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RSquared">
+    <value>R-квадрат</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleDilutionFactor">
+    <value>Коэффициент разбавления образца</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleId">
+    <value>Идентификатор образца</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleName">
+    <value>Имя образца</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleType">
+    <value>Тип образца</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScanDescription">
+    <value>Описание скана</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScanWindowWidth">
+    <value>Ширина окна сканирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Score">
+    <value>Оценка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShapeCorrelation">
+    <value>Корреляция формы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Skewness">
+    <value>Асимметрия</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineVersion">
+    <value>Версия Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Slope">
+    <value>Наклон</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SourceOffsetVoltage">
+    <value>Напряжение смещения источника</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumFilter">
+    <value>Фильтр спектров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumIds">
+    <value>Идентификаторы спектров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StandardError">
+    <value>Стандартная ошибка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StandardType">
+    <value>Тип стандарта</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StartTime">
+    <value>Время начала</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevArea">
+    <value>Stdev площади</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevAreaNormalized">
+    <value>Stdev нормализованной площади</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevAreaRatio">
+    <value>Stdev отношения площадей</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevBestRetentionTime">
+    <value>Stdev лучшего времени удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevMaxFwhm">
+    <value>Stdev максимальной Fwhm</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevMaxHeight">
+    <value>Stdev максимальной высоты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevRetentionTime">
+    <value>Stdev времени удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevTotalArea">
+    <value>Stdev общей площади</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevTotalAreaNormalized">
+    <value>Stdev нормализованной общей площади</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevTotalAreaRatio">
+    <value>Stdev отношения общих площадей</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Strict">
+    <value>Строгий</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SummaryMessage">
+    <value>Сводное сообщение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SurrogateExternalStandard">
+    <value>Суррогатный внешний стандарт</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TargetQualitativeIonRatio">
+    <value>Целевое отношение качественных ионов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ThreeLetterCodes">
+    <value>Трехбуквенные коды</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TicArea">
+    <value>Площадь полного ионного тока</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Time">
+    <value>Время</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Times">
+    <value>Времена</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TimeStamp">
+    <value>Метка времени</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalArea">
+    <value>Общая площадь</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaFragment">
+    <value>Общая площадь фрагментов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaMs1">
+    <value>Общая площадь MS1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaNormalized">
+    <value>Нормализованная общая площадь</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaRatio">
+    <value>Отношение общих площадей</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalBackground">
+    <value>Общий фон</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalBackgroundFragment">
+    <value>Общий фон фрагментов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalBackgroundMs1">
+    <value>Общий фон MS1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transition">
+    <value>Переход</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionCount">
+    <value>Число переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionIonMetrics">
+    <value>Метрики ионов перехода</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionIsDecoy">
+    <value>Переход ложный</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLocator">
+    <value>Локатор перехода</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionNote">
+    <value>Примечание к переходу</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionReplicateNote">
+    <value>Примечание к переходу в повторе</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResult">
+    <value>Результат перехода</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultIsMs1">
+    <value>Результат перехода в MS1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultIsQuantitative">
+    <value>Результат перехода количественный</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultLocator">
+    <value>Локатор результата перехода</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResults">
+    <value>Результаты переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultsSummary">
+    <value>Сводка результатов переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transitions">
+    <value>Переходы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Truncated">
+    <value>Усечен</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TurningPoint">
+    <value>Точка излома</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TValue">
+    <value>t-значение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UndoRedoMessage">
+    <value>Сообщение отмены/повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UnimodIds">
+    <value>Идентификаторы Unimod</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="User">
+    <value>Пользователь</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UserSetPeak">
+    <value>Пик задан пользователем</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UserSetTotal">
+    <value>Сумма, заданная пользователем</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UTCTime">
+    <value>Время UTC</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Weight">
+    <value>Вес</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WeightedFeature">
+    <value>Взвешенный признак</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WeightedFeatures">
+    <value>Взвешенные признаки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WeightedScore">
+    <value>Взвешенная оценка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

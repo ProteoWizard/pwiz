@@ -97,6 +97,8 @@ namespace SkylineTester
                 cultures.Add(new CultureInfo("fr-FR"));
             if (MainWindow.TestsJapanese.Checked)
                 cultures.Add(new CultureInfo("ja"));
+            if (MainWindow.TestsRussian.Checked)
+                cultures.Add(new CultureInfo("ru"));
             if (MainWindow.TestsTurkish.Checked)
                 cultures.Add(new CultureInfo("tr-TR"));
             if (MainWindow.TestsEnglish.Checked || cultures.Count == 0)

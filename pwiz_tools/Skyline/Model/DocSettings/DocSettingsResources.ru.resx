@@ -1,0 +1,869 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="AnnotationDef_AnnotationTarget_PrecursorResults" xml:space="preserve">
+    <value>Результаты прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnnotationDef_AnnotationTarget_Replicates" xml:space="preserve">
+    <value>Повторы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnnotationDef_AnnotationTarget_TransitionResults" xml:space="preserve">
+    <value>Результаты переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnnotationDef_ValidationErrorMessage_Invalid_value" xml:space="preserve">
+    <value>Недопустимое значение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnnotationDef_ValidationErrorMessage_Value_must_be_a_number" xml:space="preserve">
+    <value>Значение должно быть числом</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionEnergyRegression_Validate_Collision_energy_regression_contains_multiple_coefficients_for_charge__0__" xml:space="preserve">
+    <value>Регрессия энергии соударений содержит несколько коэффициентов для заряда {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionEnergyRegression_Validate_Collision_energy_regressions_require_at_least_one_regression_function" xml:space="preserve">
+    <value>Для регрессий энергии соударений требуется хотя бы одна функция регрессии.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataSettings_ChangePanoramaPublishUri_The_URI__0__is_not_well_formed_" xml:space="preserve">
+    <value>URI {0} имеет неправильный формат.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentAnnotationUpdater_UpdateAnnotations_Updating_calculated_annotations" xml:space="preserve">
+    <value>Обновление вычисляемых аннотаций</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DriftTimeWindowWidthCalculator_Validate_Fixed window_width_must_be_non_negative_" xml:space="preserve">
+    <value>Фиксированная ширина окна должна быть неотрицательной.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Enzyme_Validate_Enzyme_must_have_C_terminal_cleavage_to_have_C_terminal_restrictions_" xml:space="preserve">
+    <value>Для ограничений на C-конце фермент должен расщеплять по C-концу.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Enzyme_Validate_Enzyme_must_have_N_terminal_cleavage_to_have_N_terminal_restrictions_" xml:space="preserve">
+    <value>Для ограничений на N-конце фермент должен расщеплять по N-концу.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Enzyme_Validate_Enzymes_must_have_at_least_one_cleavage_point" xml:space="preserve">
+    <value>У фермента должен быть хотя бы один сайт расщепления.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitMods_ChangeModifications_Modification_type__0__not_found" xml:space="preserve">
+    <value>Тип модификации {0} не найден.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentLoss_ItemDescription_Include_by_default" xml:space="preserve">
+    <value>Включать по умолчанию</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentLoss_Validate_Neutral_losses_must_be_greater_than_or_equal_to__0__" xml:space="preserve">
+    <value>Нейтральные потери должны быть не меньше {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentLoss_Validate_Neutral_losses_must_be_less_than_or_equal_to__0__" xml:space="preserve">
+    <value>Нейтральные потери должны быть не больше {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentLoss_Validate_Neutral_losses_must_specify_a_formula_or_valid_monoisotopic_and_average_masses" xml:space="preserve">
+    <value>Для нейтральных потерь должна быть указана формула или допустимые моноизотопная и средняя массы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionExtension_LOCALIZED_VALUES_None" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_DDA_TOOLTIP" xml:space="preserve">
+    <value>Сбор данных, зависимый от данных: хроматограммы MS2 извлекаются, но не используются для количественного определения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_EI_TOOLTIP" xml:space="preserve">
+    <value>Ионизация электронами: предполагается, что данные MS1 фрагментированы EI, и они обрабатываются как MS2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_DIA_TOOLTIP" xml:space="preserve">
+    <value>Сбор данных, независимый от данных: спектры MS2 вносят вклад в хроматограммы всех прекурсоров, значения m/z которых попадают в окно изоляции</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_FromName__0__is_not_a_valid_Full_Scan_Acquisition_Method" xml:space="preserve">
+    <value>{0} не является допустимым методом сбора данных полного сканирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_PRM_TOOLTIP" xml:space="preserve">
+    <value>Мониторинг параллельных реакций: спектры MS2 вносят вклад в те прекурсоры, m/z которых находится в пределах значения "допуска сопоставления с методом" для выбранного иона</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_SureQuant_TOOLTIP" xml:space="preserve">
+    <value>Аналогично "PRM", но с настройками "сбора данных по триггеру" и "допуска сопоставления с методом", подходящими для методов Thermo SureQuant</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_Targeted_TOOLTIP" xml:space="preserve">
+    <value>Спектры MS2 вносят вклад в хроматограмму одного прекурсора, m/z которого ближе всего к выбранному иону</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanPrecursorIsotopesExtension_LOCALIZED_VALUES_Count" xml:space="preserve">
+    <value>Количество</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanPrecursorIsotopesExtension_LOCALIZED_VALUES_None" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanPrecursorIsotopesExtension_LOCALIZED_VALUES_Percent" xml:space="preserve">
+    <value>Процент</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityFilter_IonMobilityUnitsL10NString_None" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityFilter_IonMobilityUnitsString_Compensation_Voltage__V_" xml:space="preserve">
+    <value>Компенсационное напряжение (V)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_Isolation_scheme_can_specify_multiplexed_windows_only_for_prespecified_isolation_windows" xml:space="preserve">
+    <value>Схема изоляции может задавать мультиплексные окна только для заранее заданных окон изоляции</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_Isolation_scheme_cannot_have_a_filter_and_a_prespecifed_isolation_window" xml:space="preserve">
+    <value>Схема изоляции не может одновременно иметь фильтр и заранее заданное окно изоляции</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_Isolation_scheme_cannot_have_a_right_filter_without_a_left_filter" xml:space="preserve">
+    <value>Схема изоляции не может иметь правый фильтр без левого фильтра</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_Isolation_scheme_for_all_ions_cannot_contain_isolation_windows" xml:space="preserve">
+    <value>Схема изоляции для всех ионов не может содержать окна изоляции</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_Multiplexed_windows_require_at_least_one_window_per_scan" xml:space="preserve">
+    <value>Для мультиплексных окон требуется хотя бы одно окно на скан</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_The_number_of_prespecified_isolation_windows_must_be_a_multiple_of_the_windows_per_scan_in_multiplexed_sampling" xml:space="preserve">
+    <value>Число заранее заданных окон изоляции должно быть кратно числу окон на скан при мультиплексной выборке.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_The_precursor_m_z_filter_must_be_between__0__and__1_" xml:space="preserve">
+    <value>Фильтр m/z прекурсора должен находиться в диапазоне от {0} до {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_Windows_per_scan_requires_multiplexed_isolation_windows" xml:space="preserve">
+    <value>Для параметра "Окон на скан" требуются мультиплексные окна изоляции</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWindow_DoValidate_Isolation_window_Start_value_is_greater_than_the_End_value" xml:space="preserve">
+    <value>Начальное значение окна изоляции больше конечного.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWindow_DoValidate_Target_value_is_not_within_the_range_of_the_isolation_window" xml:space="preserve">
+    <value>Целевое значение не попадает в диапазон окна изоляции.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWindow_TargetMatches_Isolation_window_requires_a_Target_value" xml:space="preserve">
+    <value>Для окна изоляции требуется целевое значение.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeEnrichmentItem_DoValidate_Atom_percent_enrichment__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Атомное процентное обогащение {0} должно находиться в диапазоне от {1} до {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeEnrichmentItem_DoValidate_Isotope_enrichment_is_not_supported_for_the_symbol__0__" xml:space="preserve">
+    <value>Изотопное обогащение не поддерживается для символа {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListPropertyType_GetAnnotationTypeName_Number" xml:space="preserve">
+    <value>Число</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListPropertyType_GetAnnotationTypeName_Text" xml:space="preserve">
+    <value>Текст</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListPropertyType_GetAnnotationTypeName_Value_List" xml:space="preserve">
+    <value>Список значений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListPropertyType_Label_Lookup__" xml:space="preserve">
+    <value>Справочник: </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Loss_FormulaUnknown" xml:space="preserve">
+    <value>(Неизвестно)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossInclusionExtension_LOCALIZED_VALUES_Always" xml:space="preserve">
+    <value>Всегда</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossInclusionExtension_LOCALIZED_VALUES_Matching_Library" xml:space="preserve">
+    <value>Соответствие библиотеке</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossInclusionExtension_LOCALIZED_VALUES_Never" xml:space="preserve">
+    <value>Никогда</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_ReadXml_Multiple_charge_states_for_custom_ions_are_no_longer_supported_" xml:space="preserve">
+    <value>Несколько зарядовых состояний для пользовательских ионов больше не поддерживаются.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_Validate_Reporter_ion_masses_must_be_greater_than_or_equal_to__0__" xml:space="preserve">
+    <value>Массы репортерных ионов должны быть не меньше {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_Validate_Reporter_ion_masses_must_be_less_than_or_equal_to__0__" xml:space="preserve">
+    <value>Массы репортерных ионов должны быть не больше {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_Validate_Reporter_ions_must_specify_a_formula_or_valid_monoisotopic_and_average_masses" xml:space="preserve">
+    <value>Для репортерных ионов должна быть указана формула или допустимые моноизотопная и средняя массы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_Validate_Special_fragment_ions_must_have_at_least_one_fragmentation_residue" xml:space="preserve">
+    <value>Специальные фрагментные ионы должны иметь хотя бы один остаток фрагментации.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_Validate_Special_fragment_ions_must_specify_the_terminal_side_of_the_amino_acid_residue_on_which_fragmentation_occurs" xml:space="preserve">
+    <value>Для специальных фрагментных ионов должна быть указана концевая сторона аминокислотного остатка, по которому происходит фрагментация.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_Validate_The_minimum_length__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Минимальная длина {0} должна находиться в диапазоне от {1} до {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredRetentionTime_Validate_Measured_retention_times_must_be_positive_values" xml:space="preserve">
+    <value>Измеренные времена удерживания должны быть положительными.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredRetentionTime_Validate_The_sequence__0__is_not_a_valid_peptide" xml:space="preserve">
+    <value>Последовательность {0} не является допустимым пептидом.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModMassLookup_Add_Invalid_attempt_to_add_data_to_completed_MassLookup" xml:space="preserve">
+    <value>Недопустимая попытка добавить данные в завершенный MassLookup.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModMassLookup_MatchModificationMass_Invalid_attempt_to_access_incomplete_MassLookup" xml:space="preserve">
+    <value>Недопустимая попытка обращения к незавершенному MassLookup.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizableRegression_Validate_The_number_of_optimization_steps__0__is_not_between__1__and__2__" xml:space="preserve">
+    <value>Число шагов оптимизации {0} не находится в диапазоне от {1} до {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizableRegression_Validate_The_optimization_step_size__0__is_not_greater_than_zero" xml:space="preserve">
+    <value>Размер шага оптимизации {0} не больше нуля.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizedMethodTypeExtension_LOCALIZED_VALUES_None" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizedMethodTypeExtension_LOCALIZED_VALUES_Precursor" xml:space="preserve">
+    <value>Прекурсор</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizedMethodTypeExtension_LOCALIZED_VALUES_Transition" xml:space="preserve">
+    <value>Переход</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideExcludeRegex_Validate_Peptide_exclusion_must_have_a_regular_expression" xml:space="preserve">
+    <value>Для исключения пептидов должно быть задано регулярное выражение.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_DoValidate_excluded_n_terminal_amino_acids" xml:space="preserve">
+    <value>исключенные N-концевые аминокислоты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_DoValidate_maximum_peptide_length" xml:space="preserve">
+    <value>максимальная длина пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_DoValidate_minimum_peptide_length" xml:space="preserve">
+    <value>минимальная длина пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_DoValidate_The_peptide_exclusion__0__has_an_invalid_regular_expression__1__" xml:space="preserve">
+    <value>Исключение пептидов {0} содержит недопустимое регулярное выражение '{1}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_ExcludeExprToRegEx_Invalid_exclusion_list" xml:space="preserve">
+    <value>Недопустимый список исключений.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_ValidateIntRange_The_value__1__for__0__must_be_between__2__and__3__" xml:space="preserve">
+    <value>Значение {1} для {0} должно находиться в диапазоне от {2} до {3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_DoValidate_Libraries_and_library_specifications_do_not_match_" xml:space="preserve">
+    <value>Библиотеки и спецификации библиотек не совпадают.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_DoValidate_Library_picked_peptide_count__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Число пептидов, выбираемых по библиотеке ({0}), должно находиться в диапазоне от {1} до {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_DoValidate_Limiting_peptides_per_protein_requires_a_ranking_method_to_be_specified" xml:space="preserve">
+    <value>Для ограничения числа пептидов на белок необходимо указать метод ранжирования.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_DoValidate_The_specified_method_of_matching_library_spectra_does_not_support_peptide_ranking" xml:space="preserve">
+    <value>Указанный метод сопоставления библиотечных спектров не поддерживает ранжирование пептидов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_EnsureRankId_Specified_libraries_do_not_support_the___0___peptide_ranking" xml:space="preserve">
+    <value>Указанные библиотеки не поддерживают ранжирование пептидов '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_WriteXml_Attempt_to_serialize_list_containing_invalid_type" xml:space="preserve">
+    <value>Попытка сериализовать список, содержащий недопустимый тип.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifications_ChangeModifications_Modification_type__0__not_found" xml:space="preserve">
+    <value>Тип модификации {0} не найден.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifications_DoValidate_Maximum_neutral_losses__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Максимальное число нейтральных потерь {0} должно находиться в диапазоне от {1} до {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifications_DoValidate_Maximum_variable_modifications__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Максимальное число вариабельных модификаций {0} должно находиться в диапазоне от {1} до {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifications_ReadXml_Heavy_modifications_found_without__0__attribute" xml:space="preserve">
+    <value>Обнаружены тяжелые модификации без атрибута '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifications_ReadXml_Internal_standard_type__0__not_found" xml:space="preserve">
+    <value>Тип внутреннего стандарта {0} не найден.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePrediction_CalcMaxTrendReplicates_Calculating_scheduling_from_trends_requires_a_retention_time_window_for_measured_data" xml:space="preserve">
+    <value>Для расчета расписания по трендам требуется окно времени удерживания для измеренных данных.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePrediction_DoValidate_The_retention_time_window__0__for_a_scheduled_method_based_on_measured_results_must_be_between__1__and__2__" xml:space="preserve">
+    <value>Окно времени удерживания {0} для метода с расписанием на основе измеренных результатов должно находиться в диапазоне от {1} до {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PiecewiseLinearRegressionFunction_GetRegressionDescription_piecwise_linear_functions" xml:space="preserve">
+    <value>кусочно-линейные функции</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeRTExtension_LOCALIZED_VALUES_Matching" xml:space="preserve">
+    <value>Совпадающие</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeRTExtension_LOCALIZED_VALUES_Overlapping" xml:space="preserve">
+    <value>Перекрывающиеся</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeRTExtension_LOCALIZED_VALUES_Preceding" xml:space="preserve">
+    <value>Предшествующие</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeRTExtension_LOCALIZED_VALUES_Unknown" xml:space="preserve">
+    <value>Неизвестно</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReportSpec_GetTable_The_name__0__is_not_a_valid_table_name" xml:space="preserve">
+    <value>Имя '{0}' не является допустимым именем таблицы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReportSpec_ReadColumns_Failed_to_find_the_table_for_the_column__0__" xml:space="preserve">
+    <value>Не удалось найти таблицу для столбца {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReportSpec_ReadXml_Missing_table_name" xml:space="preserve">
+    <value>Отсутствует имя таблицы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReportSpec_ReadXml_The_name__0__is_not_a_valid_table_name" xml:space="preserve">
+    <value>Имя '{0}' не является допустимым именем таблицы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionScoreCalculator_Validate_The_retention_time_calculator__0__is_not_valid" xml:space="preserve">
+    <value>Калькулятор времени удерживания {0} недопустим.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeRegression_FindThreshold_Finding_threshold" xml:space="preserve">
+    <value>Поиск порога</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeRegression_RetentionTimeRegression_Slope_and_intercept_must_both_have_values_or_both_not_have_values" xml:space="preserve">
+    <value>Наклон и свободный член должны либо оба иметь значения, либо оба не иметь значений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeRegression_Validate_Invalid_negative_retention_time_window__0__" xml:space="preserve">
+    <value>Недопустимое отрицательное окно времени удерживания {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeRegression_Validate_Retention_time_regression_must_specify_a_sequence_to_score_calculator" xml:space="preserve">
+    <value>Для регрессии времени удерживания необходимо указать калькулятор оценки последовательности.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportResults_A_regression_for_declustering_potention_must_be_selected_in_the_Prediction_tab_of_the_Transition_Settings_in_order_to_import_optimization_data_for_decluserting_potential" xml:space="preserve">
+    <value>Чтобы импортировать данные оптимизации потенциала декластеризации, на вкладке "Прогнозирование" в настройках переходов необходимо выбрать регрессию для потенциала декластеризации.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpecialHandlingType_Validate___0___is_not_a_valid_setting_for_full_scan_special_handling" xml:space="preserve">
+    <value>"{0}" не является допустимым параметром специальной обработки полного сканирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmSettings_ConnectLibrarySpecs_Settings_missing_library_spec" xml:space="preserve">
+    <value>В настройках отсутствует спецификация библиотеки.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmSettings_GetIonMobilityFilter_Peptide___0___has_an_explicit_ion_mobility_value_but_document_contains_multiple_ion_mobility_units___1____Set_the_Explicit_Ion_Mobility_Units_column_in_the_Document_Grid_" xml:space="preserve">
+    <value>Для "{0}" задано явное значение ионной подвижности, но в документе используется несколько единиц ионной подвижности ({1}). Задайте столбец "Explicit Ion Mobility Units" в таблице документа.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmSettings_GetIonMobilityFilter_Peptide___0___has_an_explicit_ion_mobility_value_but_no_ion_mobility_units__Set_the_Explicit_Ion_Mobility_Units_column_in_the_Document_Grid_" xml:space="preserve">
+    <value>Для "{0}" задано явное значение ионной подвижности, но не заданы единицы ионной подвижности. Задайте столбец "Explicit Ion Mobility Units" в таблице документа.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmSettings_UpdateDefaultModifications_The_modification__0__already_exists_with_a_different_definition" xml:space="preserve">
+    <value>Модификация '{0}' уже существует с другим определением.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_FormatMass_Mass" xml:space="preserve">
+    <value>Масса</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_FormatMass_Unknown_mass" xml:space="preserve">
+    <value>Неизвестная масса</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ItemDescription__0__losses" xml:space="preserve">
+    <value>Потерь: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ItemDescription__0__neutral_losses" xml:space="preserve">
+    <value>Нейтральных потерь: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ItemDescription_Empty" xml:space="preserve">
+    <value>Пусто</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ItemDescription_Loss" xml:space="preserve">
+    <value>Потеря</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ItemDescription_Losses" xml:space="preserve">
+    <value>Потери</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ItemDescription_Neutral_loss" xml:space="preserve">
+    <value>Нейтральная потеря</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ItemDescription_Neutral_losses" xml:space="preserve">
+    <value>Нейтральные потери</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ToModTerminus_Invalid_terminus__0__" xml:space="preserve">
+    <value>Недопустимый конец '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Formula_not_allowed_with_labeled_atoms" xml:space="preserve">
+    <value>Формула не допускается вместе с мечеными атомами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Invalid_amino_acid___0___" xml:space="preserve">
+    <value>Недопустимая аминокислота '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Loss_only_modifications_may_not_be_variable" xml:space="preserve">
+    <value>Модификации, состоящие только из потерь, не могут быть вариабельными.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Modification_formula_may_not_be_empty" xml:space="preserve">
+    <value>Формула модификации не может быть пустой.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Modification_must_specify_a_formula_labeled_atoms_or_valid_monoisotopic_and_average_masses" xml:space="preserve">
+    <value>Для модификации должна быть указана формула, меченые атомы или допустимые моноизотопная и средняя массы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Modification_with_a_formula_may_not_specify_modification_masses" xml:space="preserve">
+    <value>Для модификации с формулой нельзя указывать массы модификации.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Terminal_modification_with_labeled_atoms_not_allowed" xml:space="preserve">
+    <value>Концевая модификация с мечеными атомами не допускается.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Variable_modifications_must_specify_amino_acid_or_terminus" xml:space="preserve">
+    <value>Для вариабельных модификаций должна быть указана аминокислота или конец.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentEndFinders_1_ion" xml:space="preserve">
+    <value>1 ион</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentEndFinders_2_ions" xml:space="preserve">
+    <value>2 иона</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentEndFinders_5_ions" xml:space="preserve">
+    <value>5 ионов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentEndFinders_6_ions" xml:space="preserve">
+    <value>6 ионов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentEndFinders_last_ion_minus_2" xml:space="preserve">
+    <value>последний ион - 2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentEndFinders_last_ion_minus_3" xml:space="preserve">
+    <value>последний ион - 3</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentRangeFirstName_Unsupported_first_fragment_name__0__" xml:space="preserve">
+    <value>Неподдерживаемое имя первого фрагмента {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentRangeLastName_Unsupported_last_fragment_name__0__" xml:space="preserve">
+    <value>Неподдерживаемое имя последнего фрагмента {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentStartFinders_ion_2" xml:space="preserve">
+    <value>ион 2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentStartFinders_ion_4" xml:space="preserve">
+    <value>ион 4</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentStartFinders_m_z_precursor" xml:space="preserve">
+    <value>m/z &gt; прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentStartFinders_m_z_precursor_minus_1" xml:space="preserve">
+    <value>(m/z &gt; прекурсора) - 1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentStartFinders_m_z_precursor_minus_2" xml:space="preserve">
+    <value>(m/z &gt; прекурсора) - 2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentStartFinders_m_z_precursor_plus_1" xml:space="preserve">
+    <value>(m/z &gt; прекурсора) + 1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentStartFinders_m_z_precursor_plus_2" xml:space="preserve">
+    <value>(m/z &gt; прекурсора) + 2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_GetEndFragmentFinder_Unknown_fragment_name_in_Transition_Settings__0__" xml:space="preserve">
+    <value>Неизвестное имя фрагмента в настройках переходов '{0}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_GetEndFragmentNameFromLabel_The_label__0__is_not_a_valid_end_fragment_filter_" xml:space="preserve">
+    <value>Метка {0} не является допустимым фильтром конечного фрагмента.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_GetStartFragmentNameFromLabel_The_label__0__is_not_a_valid_start_fragment_filter_" xml:space="preserve">
+    <value>Метка {0} не является допустимым фильтром начального фрагмента.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_IonTypes_At_least_one_ion_type_is_required" xml:space="preserve">
+    <value>Требуется хотя бы один тип иона.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_PrecursorCharges_Precursor_charges" xml:space="preserve">
+    <value>Заряды прекурсоров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_ProductCharges_Product_ion_charges" xml:space="preserve">
+    <value>Заряды ионов-продуктов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_SmallMoleculePrecursorAdducts_Small_molecule_precursor_adducts" xml:space="preserve">
+    <value>Аддукты прекурсоров молекул</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_Validate_A_precursor_exclusion_window_must_be_between__0__and__1__" xml:space="preserve">
+    <value>Окно исключения прекурсора должно находиться в диапазоне от {0} до {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_ValidateCharges__0__cannot_be_empty" xml:space="preserve">
+    <value>{0} не может быть пустым.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_ValidateCharges_Invalid_charge__1__found__0__must_be_between__2__and__3__" xml:space="preserve">
+    <value>Обнаружен недопустимый заряд {1}. {0}: значение должно находиться в диапазоне от {2} до {3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_ValidateCharges_Precursor_charges_specified_charge__0__more_than_once" xml:space="preserve">
+    <value>В зарядах прекурсоров заряд {0} указан более одного раза.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_CreateIsolationSchemeForFilter_Tried_to_create_an_isolation_scheme_for_non_DIA_mode" xml:space="preserve">
+    <value>Попытка создать схему изоляции для режима, отличного от DIA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_CreateIsolationSchemeForFilter_Tried_to_create_an_isolation_scheme_without_precursor_filter" xml:space="preserve">
+    <value>Попытка создать схему изоляции без фильтра прекурсоров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_DoValidate_For_MS1_filtering_with_a_QIT_mass_analyzer_only_1_isotope_peak_is_supported" xml:space="preserve">
+    <value>Для фильтрации MS1 с масс-анализатором QIT поддерживается только 1 изотопный пик.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_DoValidate_No_other_full_scan_MS1_filter_settings_are_allowed_when_no_precursor_isotopes_are_included" xml:space="preserve">
+    <value>Если изотопы прекурсора не включены, другие параметры фильтрации MS1 полного сканирования не допускаются.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_DoValidate_The_precursor_isotope_count_for_MS1_filtering_must_be_between__0__and__1__peaks" xml:space="preserve">
+    <value>Число изотопных пиков прекурсора для фильтрации MS1 должно находиться в диапазоне от {0} до {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_DoValidate_The_precursor_isotope_percent_for_MS1_filtering_must_be_between__0___and__1___of_the_base_peak" xml:space="preserve">
+    <value>Процент изотопов прекурсора для фильтрации MS1 должен находиться в диапазоне от {0}% до {1}% от базового пика.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_ValidateRes_Resolution_must_be_between__0__and__1__for_QIT_" xml:space="preserve">
+    <value>Разрешение для QIT должно находиться в диапазоне от {0} до {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_ValidateRes_Resolving_power_must_be_between__0__and__1__for__2__" xml:space="preserve">
+    <value>Разрешающая способность для {2} должна находиться в диапазоне от {0} до {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_ValidateRes_The_mz_value_at_which_the_resolving_power_is_calibrated_is_required_for__0__" xml:space="preserve">
+    <value>Для {0} требуется значение m/z, при котором калибруется разрешающая способность.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_ValidateRes_Unexpected_resolving_power_mz_value_for__0__" xml:space="preserve">
+    <value>Непредвиденное значение m/z разрешающей способности для {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScanCreateIsolationSchemeForFilterResults__0__0__1_0__Th" xml:space="preserve">
+    <value>Результаты {0:0.##},{1:0.##} m/z</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScanCreateIsolationSchemeForFilterResults__0__0__Th" xml:space="preserve">
+    <value>Результаты {0:0.##} m/z</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_Instrument_maximum_m_z_value__0__is_less_than__1__from_minimum__2__" xml:space="preserve">
+    <value>Максимальное значение m/z прибора {0} отличается от минимального {2} менее чем на {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_Instrument_maximum_mz_exceeds_allowable_maximum__0__" xml:space="preserve">
+    <value>Максимальное значение m/z прибора превышает допустимый максимум {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_Instrument_minimum_mz_value__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Минимальное значение m/z прибора {0} должно находиться в диапазоне от {1} до {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_No_other_full_scan_MS_MS_filter_settings_are_allowed_when_precursor_filter_is_none" xml:space="preserve">
+    <value>Если фильтр прекурсоров не задан, другие параметры фильтрации MS/MS полного сканирования не допускаются.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_The_allowable_retention_time_range__0__to__1__must_be_at_least__2__minutes_apart_" xml:space="preserve">
+    <value>Допустимый диапазон времени удерживания от {0} до {1} должен составлять не менее {2} мин.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_The_maximum_number_of_inclusions__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Максимальное число включений {0} должно находиться в диапазоне от {1} до {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_The_maximum_number_of_transitions__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Максимальное число переходов {0} должно находиться в диапазоне от {1} до {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_The_maximum_retention_time__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Максимальное время удерживания {0} должно находиться в диапазоне от {1} до {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_The_minimum_retention_time__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Минимальное время удерживания {0} должно находиться в диапазоне от {1} до {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_The_mz_match_tolerance__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Допуск сопоставления m/z {0} должен находиться в диапазоне от {1} до {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_The_precursor_mz_filter_must_be_between__0__and__1__" xml:space="preserve">
+    <value>Фильтр m/z прекурсора должен находиться в диапазоне от {0} до {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLibraries_DoValidate_Library_ion_count_value__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Число ионов библиотеки {0} должно находиться в диапазоне от {1} до {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLibraries_DoValidate_Library_ion_match_tolerance_value__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Допуск сопоставления ионов библиотеки {0} должен находиться в диапазоне от {1} до {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLibraries_DoValidate_Library_min_ion_count_value__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Минимальное число ионов библиотеки {0} должно находиться в диапазоне от {1} до {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLoss_LossIndex_Expected_loss__0__not_found_in_the_modification__1_" xml:space="preserve">
+    <value>Ожидаемая потеря {0} не найдена в модификации {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionPrediction_DoValidate_Transition_prediction_requires_a_collision_energy_regression_function" xml:space="preserve">
+    <value>Для прогнозирования переходов требуется функция регрессии энергии соударений.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionPrediction_GetOptimizeFunction_Compensation_voltage_parameters_must_be_selected_in_the_Prediction_tab_of_the_Transition_Settings_in_order_to_import_optimization_data_for_compensation_voltage" xml:space="preserve">
+    <value>Чтобы импортировать данные оптимизации компенсационного напряжения, на вкладке "Прогнозирование" в настройках переходов необходимо выбрать параметры компенсационного напряжения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettings_DoValidate_High_resolution_MS1_filtering_requires_use_of_monoisotopic_precursor_masses" xml:space="preserve">
+    <value>Для фильтрации MS1 с высоким разрешением требуется использовать моноизотопные массы прекурсоров.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettings_DoValidate_The_instrument_s_firmware_inclusion_limit_must_be_specified_before_doing_a_multiplexed_DIA_scan" xml:space="preserve">
+    <value>Перед выполнением мультиплексного DIA-скана необходимо указать ограничение включений встроенного ПО прибора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TypedExplicitModifications_AddModMasses_Static_mod_masses_have_already_been_added_for_this_heavy_type" xml:space="preserve">
+    <value>Массы статических модификаций для этого тяжелого типа уже добавлены.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TypedExplicitModifications_AddModMasses_Static_mod_masses_may_not_be_added_to_light_type" xml:space="preserve">
+    <value>Массы статических модификаций нельзя добавлять к легкому типу.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="XmlNamedElement_Validate_Name_property_may_not_be_missing_or_empty" xml:space="preserve">
+    <value>Свойство Name не может отсутствовать или быть пустым.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_DoValidate_Isotope_modifications_may_not_be_variable_" xml:space="preserve">
+    <value>Изотопные модификации не могут быть вариабельными.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

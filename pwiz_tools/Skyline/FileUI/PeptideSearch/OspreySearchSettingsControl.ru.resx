@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
+  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="lblSettingsPreset.Text" xml:space="preserve">
+    <value>&amp;Набор настроек:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnSavePreset.Text" xml:space="preserve">
+    <value>&amp;Сохранить...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblResolution.Text" xml:space="preserve">
+    <value>&amp;Разрешение MS/MS:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblFragmentTolerance.Text" xml:space="preserve">
+    <value>&amp;Допуск для фрагментов:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblRunFdr.Text" xml:space="preserve">
+    <value>&amp;FDR прогона:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblExperimentFdr.Text" xml:space="preserve">
+    <value>FDR &amp;эксперимента:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblProteinFdr.Text" xml:space="preserve">
+    <value>FDR &amp;белков:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblThreads.Text" xml:space="preserve">
+    <value>&amp;Потоки:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnAdditionalSettings.Text" xml:space="preserve">
+    <value>&amp;Дополнительные параметры...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+</root>

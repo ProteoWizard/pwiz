@@ -1,0 +1,903 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AuditLogForm_AuditLogForm_Undo_Redo" xml:space="preserve">
+    <value>Отмена/повтор</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Summary" xml:space="preserve">
+    <value>Сводка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_All_Info" xml:space="preserve">
+    <value>Все сведения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Clear_log" xml:space="preserve">
+    <value>Очистить журнал</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm__clearLogButton_Click_Clear_audit_log" xml:space="preserve">
+    <value>Очистить журнал аудита</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>Отсутствует</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed" xml:space="preserve">
+    <value>Изменено: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_to" xml:space="preserve">
+    <value>{0} : добавлено {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_from" xml:space="preserve">
+    <value>{0} : удалено {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_to" xml:space="preserve">
+    <value>{0}: изменено на {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Enable_audit_logging" xml:space="preserve">
+    <value>Включить журнал аудита</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogRow_Reason_Changed_audit_log_reason" xml:space="preserve">
+    <value>Изменена причина в журнале аудита</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_unlogged_changes" xml:space="preserve">
+    <value>Изменений, не записанных в журнал: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_cleared" xml:space="preserve">
+    <value>Очищено изменений: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_enabled" xml:space="preserve">
+    <value>Журнал аудита включен</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_disabled" xml:space="preserve">
+    <value>Журнал аудита отключен</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="contains" xml:space="preserve">
+    <value>{0} : содержит {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_from_to" xml:space="preserve">
+    <value>{0}: изменено с {1} на {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="is_" xml:space="preserve">
+    <value>{0}: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_MakeAuditLogForm_Undo_Redo" xml:space="preserve">
+    <value>Отмена/повтор</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_MakeAuditLogForm_Summary" xml:space="preserve">
+    <value>Сводка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_MakeAuditLogForm_All_Info" xml:space="preserve">
+    <value>Все сведения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_protein" xml:space="preserve">
+    <value>Удален белок {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_peptide_from_protein" xml:space="preserve">
+    <value>Удален пептид {0} из белка {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_empty_peptides" xml:space="preserve">
+    <value>Удалено пустых пептидов: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_duplicate_peptides" xml:space="preserve">
+    <value>Удалено дублирующихся пептидов: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_repeated_peptides" xml:space="preserve">
+    <value>Удалено повторяющихся пептидов: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_transition_from_transition_group_from_peptide_from_protein" xml:space="preserve">
+    <value>Удален переход {0} из группы переходов {1} пептида {2} белка {3}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_transition_group_from_peptide_from_protein" xml:space="preserve">
+    <value>Удалена группа переходов {0} из пептида {1} белка {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="deleted_targets" xml:space="preserve">
+    <value>Удалено мишеней: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="picked_children" xml:space="preserve">
+    <value>Для {1} выбрано дочерних элементов: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_data" xml:space="preserve">
+    <value>Вставлены пептиды/белки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="edited_note" xml:space="preserve">
+    <value>Изменено примечание для {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="set_standard_type" xml:space="preserve">
+    <value>Задан тип стандарта для {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_SetStandardType__0__peptides" xml:space="preserve">
+    <value>пептиды {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_EditNote__0__targets" xml:space="preserve">
+    <value>Мишени ({0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="modified" xml:space="preserve">
+    <value>Модифицирован {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitMod_AuditLogText__0__at_index__1_" xml:space="preserve">
+    <value>{0} в позиции {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pasted_targets" xml:space="preserve">
+    <value>Вставлены мишени</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="set_to_in_document_grid" xml:space="preserve">
+    <value>Для {1} в столбце {0} задано значение {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pasted_document_grid" xml:space="preserve">
+    <value>Вставлено значений в таблицу документа: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="renamed_proteins" xml:space="preserve">
+    <value>Переименовано белков: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_peptides" xml:space="preserve">
+    <value>Вставлено пептидов: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_proteins" xml:space="preserve">
+    <value>Вставлено белков: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_transitions" xml:space="preserve">
+    <value>Вставлено переходов: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="accepted_proteins" xml:space="preserve">
+    <value>Принято белков: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="accept_peptides" xml:space="preserve">
+    <value>Принято пептидов: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="sort_protein_accession" xml:space="preserve">
+    <value>Сортировка по идентификатору белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="sort_protein_gene" xml:space="preserve">
+    <value>Сортировка по гену белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="sort_protein_name" xml:space="preserve">
+    <value>Сортировка по имени белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="sort_protein_preferred_name" xml:space="preserve">
+    <value>Сортировка по предпочтительному имени белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_peptide_decoys" xml:space="preserve">
+    <value>Добавлено ложных пептидов: {0} (метод: {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ran_command_line" xml:space="preserve">
+    <value>Выполнена команда: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="refined_targets" xml:space="preserve">
+    <value>Мишени уточнены</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_missing_results" xml:space="preserve">
+    <value>Удалены отсутствующие результаты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="renamed_single_protein" xml:space="preserve">
+    <value>Белок {0} переименован в {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="set_standard_type_peptides" xml:space="preserve">
+    <value>Задан тип стандарта для пептидов ({0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_results" xml:space="preserve">
+    <value>Импортированы результаты из файлов ({0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_peak_boundaries" xml:space="preserve">
+    <value>Импортированы границы пиков из "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_unrecognized_charge_state" xml:space="preserve">
+    <value>Удалено нераспознанное зарядовое состояние {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_unrecognized_file" xml:space="preserve">
+    <value>Удален нераспознанный файл {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_unrecognized_peptide" xml:space="preserve">
+    <value>Удален нераспознанный пептид {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UnrecognizedChargeStates" xml:space="preserve">
+    <value>Нераспознанные зарядовые состояния</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UnrecognizedFiles" xml:space="preserve">
+    <value>Нераспознанные файлы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UnrecognizedPeptides" xml:space="preserve">
+    <value>Нераспознанные пептиды</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_fasta" xml:space="preserve">
+    <value>Импортирован FASTA из "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="kept_empty_proteins" xml:space="preserve">
+    <value>Сохранено пустых белков: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_empty_proteins" xml:space="preserve">
+    <value>Удалено пустых белков: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_assay_library_from_file" xml:space="preserve">
+    <value>Импортирована библиотека методик из "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_transition_list_from_file" xml:space="preserve">
+    <value>Импортирован список переходов из "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_spectral_library_intensities" xml:space="preserve">
+    <value>Импортированы интенсивности спектральной библиотеки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_doc" xml:space="preserve">
+    <value>Импортирован документ "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_annotations" xml:space="preserve">
+    <value>Импортированы аннотации из "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="set_excluded_standard" xml:space="preserve">
+    <value>Исключение пептида {0} в повторе {1} из калибровочной кривой</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="set_included_standard" xml:space="preserve">
+    <value>Включение пептида {0} в повторе {1} в калибровочную кривую</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="canceled_import" xml:space="preserve">
+    <value>Импорт отменен</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_below_cutoffs" xml:space="preserve">
+    <value>Удалено узлов ниже пороговых значений в сравнении групп {1}: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="excluded_peptides" xml:space="preserve">
+    <value>Исключено пептидов: {0} (Уникальные пептиды...)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_spectral_library" xml:space="preserve">
+    <value>Добавлена спектральная библиотека "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Пусто</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_small_molecule_precursor" xml:space="preserve">
+    <value>Добавлен прекурсор молекулы {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_small_molecule" xml:space="preserve">
+    <value>Добавлена молекула {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_small_molecule_transition" xml:space="preserve">
+    <value>Добавлен переход молекулы {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_irt_standard_peptides" xml:space="preserve">
+    <value>Добавлены стандартные пептиды iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="renamed_node" xml:space="preserve">
+    <value>Узел {0} переименован в {1} в окне "Мишени"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_empty_peptide_group" xml:space="preserve">
+    <value>Добавлена пустая группа пептидов {0} в окне "Мишени"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_new_peptide_group" xml:space="preserve">
+    <value>Добавлена группа пептидов {0} в окне "Мишени"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_peptides_to_peptide_group" xml:space="preserve">
+    <value>Добавлены пептиды в группу пептидов {0} в окне "Мишени"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="drag_and_dropped_nodes" xml:space="preserve">
+    <value>Перетащено узлов в {1}: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pasted_small_molecule_transition_list" xml:space="preserve">
+    <value>Вставлено переходов молекул: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="applied_peak_all" xml:space="preserve">
+    <value>Пик {0} применен ко всем</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="applied_peak_subsequent" xml:space="preserve">
+    <value>Пик {0} применен к последующим</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_peak_from" xml:space="preserve">
+    <value>Удален пик из {0} в повторе "{1}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_peaks" xml:space="preserve">
+    <value>Удалено пиков: {0} (узлов: {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_all_peaks_from" xml:space="preserve">
+    <value>Удалены все пики из {0} в повторе "{1}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="picked_peak" xml:space="preserve">
+    <value>Выбран пик {0} в "{1}" на {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_peak_end" xml:space="preserve">
+    <value>Время окончания пика {0} в "{1}" изменено с {2} на {3}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_peak_end_all" xml:space="preserve">
+    <value>Время окончания всех пиков {0} в "{1}" изменено с {2} на {3}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_peak_start" xml:space="preserve">
+    <value>Время начала пика {0} в "{1}" изменено с {2} на {3}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_peak_start_all" xml:space="preserve">
+    <value>Время начала всех пиков {0} в "{1}" изменено с {2} на {3}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_peak_bounds" xml:space="preserve">
+    <value>Изменены границы пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_peptides_above_cutoff" xml:space="preserve">
+    <value>Удалено пептидов выше порога CV площади пика {1}%: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_rt_outliers" xml:space="preserve">
+    <value>Удалено выбросов RT: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_all_peptides_from_library" xml:space="preserve">
+    <value>Добавлены все пептиды ({0}) из библиотеки "{1}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_peptide_from_library" xml:space="preserve">
+    <value>Добавлен пептид {0} из библиотеки "{1}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="matched_modifications_of_library" xml:space="preserve">
+    <value>Сопоставлены модификации библиотеки "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="reintegrated_peaks" xml:space="preserve">
+    <value>Пики повторно интегрированы с помощью "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_peptide_search" xml:space="preserve">
+    <value>Импортирован поиск пептидов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="fill_down_document_grid" xml:space="preserve">
+    <value>Заполнено вниз значений в таблице документа: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cleared_document_grid" xml:space="preserve">
+    <value>Очищено ячеек в таблице документа: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cleared_cell_in_document_grid" xml:space="preserve">
+    <value>Очищено значение {0} для {1} в таблице документа</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="managed_results" xml:space="preserve">
+    <value>Изменено управление результатами</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="upgraded_background_proteome" xml:space="preserve">
+    <value>Обновлен фоновый протеом "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_new_peptide_group_from_background_proteome" xml:space="preserve">
+    <value>Добавлена группа пептидов {0} из фонового протеома в окне "Мишени"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_peptides_to_peptide_group_from_background_proteome" xml:space="preserve">
+    <value>Добавлены пептиды в группу пептидов {0} из фонового протеома в окне "Мишени"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_assay_library" xml:space="preserve">
+    <value>Импортирована библиотека методик из буфера обмена</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_transition_list" xml:space="preserve">
+    <value>Импортирован список переходов из буфера обмена</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_error" xml:space="preserve">
+    <value>Возникло исключение типа {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_error_old_msg" xml:space="preserve">
+    <value>Возникло исключение типа {0} при выполнении действия "{1}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="deleted_target" xml:space="preserve">
+    <value>Удалена мишень {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_docs" xml:space="preserve">
+    <value>Импортировано документов: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LogException_Message_An_error_occured_while_creating_a_log_entry__The_document_was_still_successfully_modified" xml:space="preserve">
+    <value>Ошибка при создании записи журнала. Документ все же был успешно изменен</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LogException_Message_An_error_occured_while_creating_a_log_entry__Action___0___was_still_successfull" xml:space="preserve">
+    <value>Ошибка при создании записи журнала. Действие "{0}" все же выполнено успешно</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_all" xml:space="preserve">
+    <value>{0}: удалено все</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_all_libraries" xml:space="preserve">
+    <value>Удалены все прогоны библиотек</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_all_replicates" xml:space="preserve">
+    <value>Удалены все повторы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_library_run" xml:space="preserve">
+    <value>Удален прогон библиотеки "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_replicate" xml:space="preserve">
+    <value>Удален повтор {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_library" xml:space="preserve">
+    <value>Удалена библиотека {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="accepted_peptide" xml:space="preserve">
+    <value>Принят пептид {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="accepted_protein" xml:space="preserve">
+    <value>Принят белок {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="associated_peptides_with_proteins" xml:space="preserve">
+    <value>Пептиды связаны с белками</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="associated_peptides_with_protein_groups" xml:space="preserve">
+    <value>Пептиды связаны с группами белков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="drag_and_dropped_node" xml:space="preserve">
+    <value>{0} перетащено в {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_result" xml:space="preserve">
+    <value>Импортированы результаты из "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_peptide" xml:space="preserve">
+    <value>Вставлен пептид {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_protein" xml:space="preserve">
+    <value>Вставлен белок {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_proteins_fasta" xml:space="preserve">
+    <value>Вставлено белков из FASTA: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_transition" xml:space="preserve">
+    <value>Вставлен переход в {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="kept_empty_protein" xml:space="preserve">
+    <value>Сохранено пустых белков: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_empty_protein" xml:space="preserve">
+    <value>Удалено пустых белков: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_cleared_single" xml:space="preserve">
+    <value>Очищено изменений: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_unlogged_change" xml:space="preserve">
+    <value>Изменений, не записанных в журнал: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cleared_document_grid_single" xml:space="preserve">
+    <value>Очищено значений в таблице документа: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pasted_document_grid_single" xml:space="preserve">
+    <value>Вставлено значений в таблицу документа: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="fill_down_document_grid_single" xml:space="preserve">
+    <value>Заполнено вниз значений в таблице документа: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_peptide_decoy" xml:space="preserve">
+    <value>Добавлено ложных пептидов: {0} (метод: {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="picked_child" xml:space="preserve">
+    <value>Выбран дочерний элемент {0} для {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_rt_outlier" xml:space="preserve">
+    <value>Удалено выбросов RT: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Audit_Log" xml:space="preserve">
+    <value>Журнал аудита</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_fasta_paste" xml:space="preserve">
+    <value>Импортирован FASTA из буфера обмена</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pasted_single_small_molecule_transition" xml:space="preserve">
+    <value>Вставлено переходов молекул: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_empty_peptide" xml:space="preserve">
+    <value>Удалено пустых пептидов: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_duplicate_peptide" xml:space="preserve">
+    <value>Удалено пептидов-дубликатов: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_repeated_peptide" xml:space="preserve">
+    <value>Удалено повторяющихся пептидов: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_single_below_cutoffs" xml:space="preserve">
+    <value>Удалено узлов ниже пороговых значений в сравнении групп {1}: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_peptide_above_cutoff" xml:space="preserve">
+    <value>Удалено пептидов выше порога CV площади пика {1}%: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LoggableExplicitMod_AuditLogText__0__residue__1__at_position__2_" xml:space="preserve">
+    <value>{0} остаток {1} в позиции {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_peptide_list" xml:space="preserve">
+    <value>Импортирован список пептидов из буфера обмена</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="excluded_peptide" xml:space="preserve">
+    <value>Исключено пептидов (Уникальные пептиды...): {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="renamed_replicate" xml:space="preserve">
+    <value>Повтор {0} переименован в {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_peak_bounds_of" xml:space="preserve">
+    <value>Изменены границы пика {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="undocumented_change" xml:space="preserve">
+    <value>Документ был изменен вне Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_AskForLogEntry_The_audit_log_does_not_match_the_current_document__Would_you_like_to_add_a_log_entry_describing_the_changes_made_to_the_document_" xml:space="preserve">
+    <value>Журнал аудита не соответствует текущему документу. Добавить запись журнала с описанием изменений, внесенных в документ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="modified_outside_of_skyline" xml:space="preserve">
+    <value>Документ был изменен вне Skyline: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogList_Validate_Audit_log_is_corrupted__Audit_log_entry_time_stamps_and_indices_should_be_decreasing" xml:space="preserve">
+    <value>Журнал аудита поврежден. Метки времени и индексы записей журнала аудита должны быть упорядочены. Запись номер {0} с меткой времени {1:G} предшествует записи номер {2} с меткой времени {3:G}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_EnableAuditLogging_This_will_clear_the_audit_log_and_delete_it_permanently_once_the_document_gets_saved__Do_you_want_to_proceed_" xml:space="preserve">
+    <value>Журнал аудита будет очищен и окончательно удален после сохранения документа. Продолжить?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="start_log_existing_doc" xml:space="preserve">
+    <value>Начало журнала аудита для существующего документа</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="edited_ion_mobility_library" xml:space="preserve">
+    <value>Изменена библиотека ионной подвижности {0} ({1})</value>
+    <comment>{0} is library name, {1} is library file location
+Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogList_ReadFromFile_The_following_audit_log_entries_were_modified" xml:space="preserve">
+    <value>Были изменены следующие записи журнала аудита:
+
+</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogList_ReadFromFile_An_exception_occured_while_reading_the_audit_log" xml:space="preserve">
+    <value>При чтении журнала аудита возникло исключение.
+
+Чтобы устранить эту ошибку, удалите, переименуйте или переместите файл журнала аудита. Вы также можете отправить журнал аудита команде Skyline, чтобы она попыталась исправить файл вручную.
+
+Журнал аудита находится здесь: "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogException_Error_when_loading_document_audit_log__0" xml:space="preserve">
+    <value>Ошибка при загрузке журнала аудита документа: {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_quantitative" xml:space="preserve">
+    <value>Изменен признак количественного перехода для {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ChangeQuantitative_0_transitions" xml:space="preserve">
+    <value>Переходы ({0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="permuted_isotope_label_simple" xml:space="preserve">
+    <value>Добавлены простые перестановки изотопной модификации '{0}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="permuted_isotope_label_complete" xml:space="preserve">
+    <value>Добавлены полные перестановки изотопной модификации '{0}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_spectrum_filter" xml:space="preserve">
+    <value>Добавлен фильтр спектров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imputed_boundaries" xml:space="preserve">
+    <value>Импутированы границы для '{0}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_node_renamed" xml:space="preserve">
+    <value>Узел {0} переименован в {1} в окне "Файлы"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_node_drag_and_drop" xml:space="preserve">
+    <value>Перетащено узлов в {1} в окне "Файлы": {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_nodes_drag_and_drop" xml:space="preserve">
+    <value>Перетащено узлов в {1} в окне "Файлы": {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_replicates_remove_one" xml:space="preserve">
+    <value>Удален повтор {0} в окне "Файлы"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_replicates_remove_several" xml:space="preserve">
+    <value>Удалено повторов в окне "Файлы": {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_replicates_remove_all" xml:space="preserve">
+    <value>Удалены все повторы в окне "Файлы"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_libraries_remove_one" xml:space="preserve">
+    <value>Удалена спектральная библиотека {0} в окне "Файлы"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_libraries_remove_several" xml:space="preserve">
+    <value>Удалено спектральных библиотек в окне "Файлы": {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_libraries_remove_all" xml:space="preserve">
+    <value>Удалены все спектральные библиотеки в окне "Файлы"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_background_proteome_update" xml:space="preserve">
+    <value>Изменен фоновый протеом {0} из окна "Файлы"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_rt_calculator_update" xml:space="preserve">
+    <value>Изменен калькулятор времени удерживания {0} из окна "Файлы"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_optimization_library_update" xml:space="preserve">
+    <value>Изменена библиотека оптимизации {0} из окна "Файлы"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_ion_mobility_library_update" xml:space="preserve">
+    <value>Изменена библиотека ионной подвижности {0} из окна "Файлы"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_spectral_library_update" xml:space="preserve">
+    <value>Изменена спектральная библиотека {0} из окна "Файлы"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="reordered_elements" xml:space="preserve">
+    <value>Изменен порядок элементов в документе</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

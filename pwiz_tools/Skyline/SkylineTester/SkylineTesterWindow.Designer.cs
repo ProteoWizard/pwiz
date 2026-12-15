@@ -126,6 +126,7 @@ namespace SkylineTester
             this.label17 = new System.Windows.Forms.Label();
             this.groupBox15 = new System.Windows.Forms.GroupBox();
             this.testsTurkish = new System.Windows.Forms.CheckBox();
+            this.testsRussian = new System.Windows.Forms.CheckBox();
             this.testsFrench = new System.Windows.Forms.CheckBox();
             this.testsJapanese = new System.Windows.Forms.CheckBox();
             this.testsChinese = new System.Windows.Forms.CheckBox();
@@ -1045,6 +1046,7 @@ namespace SkylineTester
             // 
             this.groupBox15.BackColor = System.Drawing.Color.Transparent;
             this.groupBox15.Controls.Add(this.testsTurkish);
+            this.groupBox15.Controls.Add(this.testsRussian);
             this.groupBox15.Controls.Add(this.testsFrench);
             this.groupBox15.Controls.Add(this.testsJapanese);
             this.groupBox15.Controls.Add(this.testsChinese);
@@ -1061,13 +1063,24 @@ namespace SkylineTester
             // testsTurkish
             // 
             this.testsTurkish.AutoSize = true;
-            this.testsTurkish.Location = new System.Drawing.Point(8, 135);
+            this.testsTurkish.Location = new System.Drawing.Point(140, 79);
             this.testsTurkish.Margin = new System.Windows.Forms.Padding(4);
             this.testsTurkish.Name = "testsTurkish";
             this.testsTurkish.Size = new System.Drawing.Size(61, 17);
-            this.testsTurkish.TabIndex = 4;
+            this.testsTurkish.TabIndex = 5;
             this.testsTurkish.Text = "Turkish";
             this.testsTurkish.UseVisualStyleBackColor = true;
+            //
+            // testsRussian
+            //
+            this.testsRussian.AutoSize = true;
+            this.testsRussian.Location = new System.Drawing.Point(140, 51);
+            this.testsRussian.Margin = new System.Windows.Forms.Padding(4);
+            this.testsRussian.Name = "testsRussian";
+            this.testsRussian.Size = new System.Drawing.Size(64, 17);
+            this.testsRussian.TabIndex = 4;
+            this.testsRussian.Text = "Russian";
+            this.testsRussian.UseVisualStyleBackColor = true;
             // 
             // testsFrench
             // 
@@ -1083,7 +1096,7 @@ namespace SkylineTester
             // testsJapanese
             // 
             this.testsJapanese.AutoSize = true;
-            this.testsJapanese.Location = new System.Drawing.Point(8, 107);
+            this.testsJapanese.Location = new System.Drawing.Point(140, 23);
             this.testsJapanese.Margin = new System.Windows.Forms.Padding(4);
             this.testsJapanese.Name = "testsJapanese";
             this.testsJapanese.Size = new System.Drawing.Size(72, 17);
@@ -3536,6 +3549,7 @@ namespace SkylineTester
         private GroupBox groupBox21;
         private CheckBox showFormNamesTutorial;
         private CheckBox testsTurkish;
+        private CheckBox testsRussian;
         private SafeDataGridView formsGrid;
         private ToolStrip toolStrip1;
         private ToolStripLabel labelSelectedFormsCount;

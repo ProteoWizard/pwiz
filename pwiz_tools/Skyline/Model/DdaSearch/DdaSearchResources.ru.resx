@@ -1,0 +1,285 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="DdaSearch_MSAmandaSearchWrapper_enzymes_file__0__not_found" xml:space="preserve">
+    <value>Файл ферментов {0} не найден</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearch_MSAmandaSearchWrapper_Instruments_file_not_found" xml:space="preserve">
+    <value>Файл приборов {0} не найден</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearch_MSAmandaSearchWrapper_Obo_files_not_found" xml:space="preserve">
+    <value>Файлы Obo (psi-ms.obo и unimod.obo) не найдены</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearch_MSAmandaSearchWrapper_unimod_file__0__not_found" xml:space="preserve">
+    <value>Файл Unimod {0} не найден</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearch_Search_failed__0" xml:space="preserve">
+    <value>Ошибка поиска: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearch_Search_is_canceled" xml:space="preserve">
+    <value>Поиск отменяется.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnsureFastaHasDecoys_Detecting_decoy_prefix_in__0__" xml:space="preserve">
+    <value>Определение префикса ложных последовательностей в {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnsureFastaHasDecoys_No_common_prefixes_were_found_" xml:space="preserve">
+    <value>Общие префиксы не найдены.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnsureFastaHasDecoys_No_common_suffixes_were_found_" xml:space="preserve">
+    <value>Общие суффиксы не найдены.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnsureFastaHasDecoys_No_decoy_prefix_detected__A_new_FASTA_will_be_generated_using_reverse_sequences_as_decoys__with_prefix___0____" xml:space="preserve">
+    <value>Префикс ложных последовательностей не обнаружен. Будет создан новый файл FASTA с обращенными последовательностями в качестве ложных (с префиксом '{0}').</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnsureFastaHasDecoys_No_decoy_prefix_detected__but_an_existing_decoy_database_seems_to_exist_at__0__" xml:space="preserve">
+    <value>Префикс ложных последовательностей не обнаружен, но, по-видимому, в {0} уже есть база данных ложных последовательностей. Повторное определение префикса ложных последовательностей по ней.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnsureFastaHasDecoys_No_prefixes_were_frequent_enough_to_be_a_decoy_prefix__present_in_at_least_40__of_entries__" xml:space="preserve">
+    <value>Ни один префикс не встречается достаточно часто, чтобы быть префиксом ложных последовательностей (присутствовать не менее чем в 40% записей).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnsureFastaHasDecoys_Some_common_prefixes_were_found_" xml:space="preserve">
+    <value>Найдено несколько общих префиксов:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnsureFastaHasDecoys_Some_common_suffixes_were_found_but_these_are_not_supported_" xml:space="preserve">
+    <value>Найдено несколько общих суффиксов, но они не поддерживаются:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnsureFastaHasDecoys_The_suffix__0__was_likely_intended_as_a_decoy_suffix__but_Skyline_s_DDA_search_tools_do_not_support_decoy_suffixes" xml:space="preserve">
+    <value>Суффикс {0}, вероятно, предназначался как суффикс ложных последовательностей, но инструменты поиска DDA в Skyline не поддерживают суффиксы ложных последовательностей. Рекомендуется повторить запуск с исходным файлом FASTA без ложных последовательностей.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnsureFastaHasDecoys_Using__0__as_the_most_likely_decoy_prefix_" xml:space="preserve">
+    <value>В качестве наиболее вероятного префикса ложных последовательностей используется {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnsureFastaHasDecoys_Using_decoy_database_at__0___1_" xml:space="preserve">
+    <value>Используется база данных ложных последовательностей в {0}.{1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MsconvertDdaConverter_Run_Starting_msconvert_conversion_" xml:space="preserve">
+    <value>Запуск преобразования msconvert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSearchEngine_PerformAllAlignments_Performing_retention_time_alignment__0__vs__1_" xml:space="preserve">
+    <value>Выравнивание RT: {0} и {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSearchEngine_FindSimilarFeatures_Looking_for_features_occurring_in_multiple_replicates" xml:space="preserve">
+    <value>Поиск признаков, встречающихся в нескольких повторах</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSearchEngine_Run_See_Hardklor_Bullseye_log_for_details" xml:space="preserve">
+    <value>Подробности см. в журнале Hardklor/Bullseye</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSearchEngine_PerformAllAlignments_Error_performing_alignment_between__0__and__1____2_" xml:space="preserve">
+    <value>Ошибка выравнивания между {0} и {1}: {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSearchEngine_PerformAllAlignments_Preparing_for_retention_time_alignment_on___0__" xml:space="preserve">
+    <value>Подготовка к выравниванию времени удерживания для "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSearchEngine_Run_Searching_for_peptide_like_features" xml:space="preserve">
+    <value>Поиск пептидоподобных признаков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSearchEngine_Run_Searching_for_persistent_features_in_Hardklor_results" xml:space="preserve">
+    <value>Поиск устойчивых признаков в результатах Hardklor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MSAmandaSearchWrapper_Percolator_could_not_run" xml:space="preserve">
+    <value>Не удалось запустить Percolator в {0}: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MSAmandaSearchWrapper_Percolator_not_found" xml:space="preserve">
+    <value>он не найден</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MSAmandaSearchWrapper_Percolator_ran_but_scored_nothing" xml:space="preserve">
+    <value>Percolator в {0} запускается, следовательно, поиск не дал совпадений, прошедших его оценку.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MSAmandaSearchWrapper_Run_No_Percolator_q_values" xml:space="preserve">
+    <value>MS Amanda не получил q-значений Percolator в {0}, поэтому по результатам этого поиска нельзя построить библиотеку. {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MsconvertDdaConverter_Run_Converting_file___0___to__1_" xml:space="preserve">
+    <value>Преобразование файла "{0}" в {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSearchEngine_CutoffScoreLabel_Min_isotope__dot_product_" xml:space="preserve">
+    <value>Мин. изотопное &amp;скалярное произведение:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSearchEngine_SearchEngineBlurb" xml:space="preserve">
+    <value>Hardklor ищет пептидоподобные признаки в сканах MS1 с помощью модели averagine. Найденные Hardklor признаки представляются в Skyline как малые молекулы с химической формулой, которую Hardklor использовал для построения изотопного распределения, сопоставленного с признаком, плюс поправка массы для совпадения с отношением массы к заряду пика высокого разрешения. Это не настоящая формула молекулы, дающей пики MS1 в масс-спектрометре, а лишь приближение с совпадающим изотопным распределением.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSearchEngine_Generate_Waiting_for_Hardklor_Bullseye_completion" xml:space="preserve">
+    <value>Ожидание завершения Hardklor/Bullseye</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSearchEngine_Generate_Preparing__0__for_RT_alignment" xml:space="preserve">
+    <value>Подготовка {0} к выравниванию RT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSearchEngine_Generate_Reading__0_" xml:space="preserve">
+    <value>Чтение {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSearchEngine_Generate_Align_replicates" xml:space="preserve">
+    <value>Выравнивание повторов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSearchEngine_Generate_Searching_for_common_features_across_replicates" xml:space="preserve">
+    <value>Поиск общих признаков в повторах</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSearchEngine_PerformAllAlignments_Waiting_for_next_file" xml:space="preserve">
+    <value>Ожидание следующего файла</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CometSearchEngine_Ms2Analyzer_High_resolution" xml:space="preserve">
+    <value>Высокое разрешение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CometSearchEngine_Ms2Analyzer_Low_resolution" xml:space="preserve">
+    <value>Низкое разрешение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchSettingsParamsFileParser_ImportFromFile_Unable_to_detect_search_engine_from_params_file__0_" xml:space="preserve">
+    <value>Не удалось определить поисковую программу по файлу параметров: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

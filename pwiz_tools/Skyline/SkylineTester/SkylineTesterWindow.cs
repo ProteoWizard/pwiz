@@ -92,6 +92,7 @@ namespace SkylineTester
             {"fr-FR", "French"},
             {"tr-TR", "Turkish"},
             {"ja", "Japanese"},
+            {"ru", "Russian"},
             {"zh-Hans", "Chinese"}   // Was zh-CHS before the branch-wide zh-CHS -> zh-Hans resx rename
         };
 
@@ -1702,6 +1703,7 @@ namespace SkylineTester
                 testsChinese,
                 testsFrench,
                 testsJapanese,
+                testsRussian,
                 testsTurkish,
                 // testsTree,  // Don't save testsTree to settings - prefer "SkylineTester test list.txt" file
                                 // to avoid confusion between two sources of truth for checked tests
@@ -2294,6 +2296,7 @@ namespace SkylineTester
         public CheckBox         TestsEnglish                { get { return testsEnglish; } }
         public CheckBox         TestsFrench                 { get { return testsFrench; } }
         public CheckBox         TestsJapanese               { get { return testsJapanese; } }
+        public CheckBox         TestsRussian                { get { return testsRussian; } }
         public CheckBox         TestsTurkish                { get { return testsTurkish; } }
         public RadioButton      TutorialsDemoMode           { get { return tutorialsDemoMode; } }
         public ComboBox         TutorialsLanguage           { get { return tutorialsLanguage; } }
@@ -2558,6 +2561,8 @@ namespace SkylineTester
                 return formName + ".zh-CHS.resx";
             if (Equals(languageName, "Japanese"))
                 return formName + ".ja.resx";
+            if (Equals(languageName, "Russian"))
+                return formName + ".ru.resx";
             return null;
         }
 
@@ -2577,7 +2582,7 @@ namespace SkylineTester
 
         private void PopulateFormsLanguageDiff(string language)
         {
-            var listLanguages = new List<string> { "English", "Chinese", "Japanese" };
+            var listLanguages = new List<string> { "English", "Chinese", "Japanese", "Russian" };
             listLanguages.Remove(language);
             if (Equals(language, "English"))
                 listLanguages.Insert(0, string.Empty);
@@ -2585,7 +2590,7 @@ namespace SkylineTester
                 formsLanguageDiff.Enabled = true;
             formsLanguageDiff.Items.Clear();
             formsLanguageDiff.Items.AddRange(listLanguages.ToArray());
-            if (Equals(language, "Chinese") || Equals(language, "Japanese"))
+            if (!Equals(language, "English"))
             {
                 formsLanguageDiff.SelectedItem = "English";
                 diffButton.Enabled = true;

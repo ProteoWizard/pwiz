@@ -1,0 +1,376 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="DIA_SWATH_Caption" xml:space="preserve">
+    <value>Анализ данных DIA/SWATH</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DIA_SWATH_Description" xml:space="preserve">
+    <value>Получите практический опыт работы с данными, полученными в режиме независимого от данных сбора (DIA) на приборе Q Exactive или TripleTOF, используя созданный для обучения набор данных смеси трех организмов, основанный на эталонной статье Navarro, Nature Biotech 2016. С помощью мастера импорта поиска пептидов для DIA постройте спектральную библиотеку по данным DDA с автоматической калибровкой iRT для калибровки времени удерживания и обученной моделью mProphet для обнаружения пиков пептидов. Оцените качество данных с помощью богатого набора сводных графиков Skyline, включая время удерживания, площади пиков, точность массы и CV. Наконец, выполните сравнение групп и оцените сами, насколько хорошо данные отражают ожидаемые соотношения для каждого организма.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DIA_PASEF_Caption" xml:space="preserve">
+    <value>Анализ данных diaPASEF</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DIA_PASEF_Description" xml:space="preserve">
+    <value>Получите практический опыт работы с данными, полученными в режиме независимого от данных сбора (DIA) с параллельным накоплением и последовательной фрагментацией (PASEF) на приборе Bruker timsTOF, используя созданный для обучения набор данных смеси трех организмов, основанный на эталонной статье Navarro, Nature Biotech 2016. С помощью мастера импорта поиска пептидов для DIA постройте спектральную библиотеку по данным ddaPASEF с автоматической калибровкой iRT для калибровки времени удерживания и обученной моделью mProphet для обнаружения пиков пептидов. Оцените качество данных с помощью богатого набора сводных графиков Skyline, включая время удерживания, площади пиков, точность массы и CV. Наконец, выполните сравнение групп и оцените сами, насколько хорошо данные отражают ожидаемые соотношения для каждого организма.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DIA_TTOF_Caption" xml:space="preserve">
+    <value>Анализ данных TripleTOF DIA/SWATH</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DIA_TTOF_Description" xml:space="preserve">
+    <value>Получите практический опыт использования Skyline для целевого анализа после сбора данных с целью обнаружения и количественного определения пептидов и выводимых белков на наборе данных SWATH-MS, полученном на приборе SCIEX TripleTOF 6600 со схемой изоляции прекурсоров из 64 окон переменной ширины. Импортируйте данные DIA в Skyline, обработайте их с помощью спектральной библиотеки, построенной по данным DDA, и оцените результаты с помощью сводных графиков Skyline и анализа площадей пиков.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IMSFiltering_Caption" xml:space="preserve">
+    <value>Фильтрация спектров по ионной подвижности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IMSFiltering_Description" xml:space="preserve">
+    <value>Получите практический опыт работы с данными IMS-TOF в Skyline. Обучите предиктор времени дрейфа для BSA, добавленного в дрожжевой лизат, и посмотрите, как разделение по ионной подвижности повышает селективность извлечения хроматограмм в сложных данных. Узнайте, как работать с данными ионной подвижности в Skyline, и изучите трехмерные спектры (m/z, IMS, интенсивность), получаемые на масс-спектрометрах с IMS.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLog_Caption" xml:space="preserve">
+    <value>Журнал аудита</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLog_Description" xml:space="preserve">
+    <value>Получите практический опыт работы с журналом аудита в Skyline. Узнайте, как создавать документы Skyline с полным журналом аудита, чтобы другие могли воспроизвести ваше исследование, а вы - вспомнить, что сделали, что облегчит написание раздела методов для публикации. Научитесь работать с представлением таблицы журнала аудита - расширением таблицы документа - для изучения зарегистрированных изменений и указания причин вносимых вами изменений. В этом примере на калибровочном эксперименте показано журналирование изменений настроек, импорта данных, корректировок интегрирования и исключения точек из калибровочной кривой. Наконец, вы отправите документ на Panorama и увидите, как журнал аудита сохраняется для просмотра через веб-интерфейс.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DIA_Description" xml:space="preserve">
+    <value>Получите практический опыт работы с данными, полученными в режиме независимого от данных сбора (DIA), с использованием рабочего процесса, в котором прогоны DIA и DDA последовательно получены на одном приборе. Задайте и экспортируйте схему изоляции DIA. Постройте спектральную библиотеку по данным DDA, полученным перед прогонами DIA эксперимента. Выберите пептиды и переходы для целевого набора белков на основе спектральной библиотеки. Импортируйте и проанализируйте соответствующие прогоны DIA в Skyline, чтобы освоить простой рабочий процесс для начала работы с DIA.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TargetedMSMS_Description" xml:space="preserve">
+    <value>Получите практический опыт работы с данными мониторинга параллельных реакций (PRM), полученными на низкоразрешающем приборе Thermo LTQ и высокоразрешающем Agilent 6520 Q-TOF. Лучше поймите различия в селективности и чувствительности при количественном определении пептидов по ионам-прекурсорам и фрагментным ионам, измеренным на приборах низкого и высокого разрешения. Откройте новые способы работы с собственными масс-спектрометрическими данными и их понимания, используя богатый набор функций Skyline для количественной протеомики на основе хроматографии.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TargetedMSMS_Caption" xml:space="preserve">
+    <value>Мониторинг параллельных реакций (PRM)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PRMOrbitrap_Description" xml:space="preserve">
+    <value>Получите практический опыт настройки метода сбора данных для количественного определения 31 пептида из 19 интересующих белков в мышиных фибробластах с помощью мониторинга параллельных реакций (PRM). Работайте с тремя биологическими повторами, измеренными в 9 прогонах на масс-спектрометре Thermo Fusion с масс-анализатором Orbitrap.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PRMOrbitrap_Caption" xml:space="preserve">
+    <value>PRM на масс-спектрометре Orbitrap</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DIA_Umpire_TTOF_Description" xml:space="preserve">
+    <value>Получите практический опыт выполнения поиска пептидов по спектрам непосредственно на наборе данных, полученном в режиме независимого от данных сбора (DIA) на приборе SCIEX TripleTOF, используя созданный для обучения набор данных смеси трех организмов, основанный на эталонной статье Navarro, Nature Biotech 2016.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DIA_Umpire_TTOF_Caption" xml:space="preserve">
+    <value>DIA/SWATH без библиотеки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="iRT_Caption" xml:space="preserve">
+    <value>Прогнозирование времени удерживания с iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CustomReports_Caption" xml:space="preserve">
+    <value>Пользовательские отчеты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LiveReports_Caption" xml:space="preserve">
+    <value>Динамические отчеты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="iRT_Description" xml:space="preserve">
+    <value>Получите практический опыт работы с iRT - методом хранения в библиотеке откалиброванных, эмпирически измеренных времен удерживания пептидов для последующего прогнозирования времени удерживания при сборе данных по расписанию и проверки идентичности пиков. В этом учебном пособии вы откалибруете собственный калькулятор iRT, а также узнаете больше о калибровке iRT-C18, предложенной компанией Biognosys для пептидных стандартов из набора iRT-Kit. Вы откалибруете новые значения iRT по данным SRM, спектральной библиотеке и пикам хроматограмм, отфильтрованным из сканов MS1 в поисковом эксперименте. Вы также узнаете, как перекалибровать эти значения iRT, чтобы составить расписание сбора данных SRM на новой колонке с новым градиентом. Вы увидите, как более точное прогнозирование времени удерживания на основе iRT повышает уверенность в проверке идентичности пиков хроматограмм.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MethodRefine_Caption" xml:space="preserve">
+    <value>Уточнение целевого метода</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakPicking_Description" xml:space="preserve">
+    <value>Узнайте больше о создании и тестировании расширенных моделей сопоставления целевых пептидов с пиками хроматограмм в Skyline. Начиная с версии 2.5 Skyline поддерживает создание линейных комбинаций отдельных оценок пиков с помощью алгоритма частично контролируемого обучения mProphet.  В этом учебном пособии вы научитесь генерировать ложные пептиды и переходы, создавать и оценивать модели оценки mProphet и применять их для выбора пиков хроматограмм в Skyline как для данных SRM, так и для данных DIA/SWATH.  Вы узнаете о q-значениях, присваиваемых mProphet (скорректированных p-значениях на основе FDR), и о том, как связать их с выбранными пиками и экспортировать в пользовательском отчете.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MS1Filtering_Caption" xml:space="preserve">
+    <value>Фильтрация MS1 при полном сканировании</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MS1Filtering_Description" xml:space="preserve">
+    <value>Получите практический опыт создания документа Skyline для измерения количественных различий в экспрессии пептидов по сканам MS1 из экспериментов с зависимым от данных сбором (DDA). В этом учебном пособии вы построите спектральную библиотеку по поисковому набору данных, настроите документ Skyline для фильтрации MS1, импортируете необработанные данные масс-спектрометра для извлечения хроматограмм ионов-прекурсоров из сканов MS1 с выбором пиков на основе идентификаций пептидов по MS/MS и выполните дальнейшую обработку полученных количественных данных в Skyline. Если вас интересует безметочный количественный анализ поисковых наборов данных, это учебное пособие даст вам новый набор инструментов для исследований.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DDASearch_Caption" xml:space="preserve">
+    <value>Поиск DDA для фильтрации MS1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DDASearch_Description" xml:space="preserve">
+    <value>Получите практический опыт работы, начиная с файлов масс-спектрометра DDA: выполнения поиска пептидов с помощью MS Amanda, построения спектральной библиотеки по результатам поиска и, наконец, извлечения хроматограмм из спектров MS1 в файлах DDA для количественного анализа. В этом учебном пособии вы с помощью мастера поиска пептидов Skyline выполните поиск по 3 файлам данных DDA, полученным из лизата целых клеток человека с добавлением стандартной смеси Sigma Aldrich UPS1 белков, меченных стабильными изотопами. Вы настроите Skyline для извлечения изотопных хроматограмм прекурсоров всех обнаруженных пептидов из спектров MS1 в файлах данных и начнете изучать результаты в Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakPicking_Caption" xml:space="preserve">
+    <value>Расширенные модели выбора пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CustomReports_Description" xml:space="preserve">
+    <value>Получите практический опыт использования возможностей пользовательских динамических отчетов Skyline для просмотра, редактирования и экспорта широкого спектра значений из документов Skyline. Эти отчеты идеально подходят для использования в Excel или с пользовательским кодом на R, Matlab, Java, C++ и других языках для углубленного статистического анализа после обработки выходных данных прибора в Skyline. Также научитесь использовать представление таблицы результатов Skyline для доступа к этим значениям и добавления пользовательских аннотаций при изучении данных в Skyline. Пройдите это учебное пособие, чтобы значительно расширить круг экспериментов, которые можно выполнить с помощью Skyline. </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LiveReports_Description" xml:space="preserve">
+    <value>Получите практический опыт работы с динамическими отчетами Skyline - настраиваемым набором табличных представлений для изучения количественных данных и составления отчетов. Эти представления обновляются в реальном времени по мере изменения документа Skyline, с которым вы работаете. Они также обеспечивают прямой доступ к важным значениям, которые может потребоваться изменить. Вы научитесь включать журнал аудита и журнал представлений, работать со встроенными и пользовательскими отчетами, создавать аннотации и списки, строить сводные таблицы и фильтровать данные, а также выполнять сравнение групп. Также показано, как создавать визуализации, например столбчатые диаграммы и тепловые карты, и как экспортировать пользовательские определения отчетов для совместного и повторного использования. </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MethodEdit_Caption" xml:space="preserve">
+    <value>Редактирование целевого метода</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryExplorer_Caption" xml:space="preserve">
+    <value>Обозреватель спектральных библиотек</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupedStudy_Description" xml:space="preserve">
+    <value>Узнайте, как эффективно обрабатывать данные исследований с множеством повторов в Skyline. Вы возьмете исходный набор мишеней, уже уточненный по признаку обнаруживаемости, и далее уточните его по признакам различия в содержании между здоровыми и больными субъектами в исследовании плазмы 14 крыс. В процессе вы научитесь использовать мощные интерактивные представления Skyline для быстрого исследования и понимания аномалий в данных. Вы также получите опыт работы со средствами сравнения групп Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MethodRefine_Description" xml:space="preserve">
+    <value>Получите практический опыт работы, начиная с широкого набора измерений SRM: импорта данных прибора и уточнения документа. Начните с неуточненного документа, требующего более 2000 переходов и 39 инъекций для измерения без расписания на Thermo TSQ. Узнайте, как импортировать все 39 инъекций в один повтор. Используйте регрессию времени удерживания по гидрофобности и корреляцию интенсивностей пиков со спектральной библиотекой MS/MS, чтобы повысить уверенность в измеренных пиках. С помощью диалогового окна уточнения Skyline удалите все переходы, кроме лучших, для пиков с наибольшей достоверностью. Пройдите процесс составления расписания, чтобы сократить документ до списка переходов, который можно измерить за одну инъекцию. Импортируйте и просмотрите несколько повторов метода с одной инъекцией.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizeCE_Caption" xml:space="preserve">
+    <value>Оптимизация энергии соударений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryExplorer_Description" xml:space="preserve">
+    <value>Получите практический опыт работы с обозревателем спектральных библиотек Skyline. Узнайте больше о работе с изотопными метками и нейтральными потерями ионов-продуктов, используя спектральные библиотеки MS/MS, содержащие пептиды, меченные 15N, и фосфорилированные пептиды. Используйте обозреватель библиотек, чтобы ускорить переход от поисковых экспериментов методом shotgun к целевым исследованиям.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExistingQuant_Caption" xml:space="preserve">
+    <value>Существующие и количественные эксперименты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MethodEdit_Description" xml:space="preserve">
+    <value>Получите практический опыт создания документа Skyline для эксперимента целевой протеомики. В этом учебном пособии вы создадите спектральную библиотеку MS/MS из файлов pepXML и mzXML и файл фонового протеома из файла в формате FASTA. Вы объедините их с общедоступной спектральной библиотекой MS/MS из Global Proteome Machine, чтобы создать новый документ Skyline, нацеленный на выбранные белки дрожжей, пептиды и ионы-продукты. Из этого документа вы экспортируете список переходов, готовый для запуска на AB 4000 Q Trap.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExistingQuant_Description" xml:space="preserve">
+    <value>Получите практический опыт работы с количественными экспериментами и изотопно-меченными референсными пептидами, начиная с экспериментов с опубликованными списками переходов и данными масс-спектрометра SRM. Изучите эффективные способы анализа данных в Skyline с помощью нескольких доступных сводных диаграмм площадей пиков и времени удерживания.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbsoluteQuant_Description" xml:space="preserve">
+    <value>Получите практический опыт использования калиброванного количественного определения Skyline для оценки абсолютных молекулярных количеств пептидов в ваших экспериментах.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizeCE_Description" xml:space="preserve">
+    <value>Получите практический опыт работы в Skyline с эмпирически измеренными оптимальными значениями энергии соударений (CE). В этом учебном пособии вы создадите списки переходов для оптимизации CE по расписанию для документа с 30 прекурсорами пептидов. Используя прилагаемые файлы RAW с прибора Thermo TSQ Vantage, вы пересчитаете линейное уравнение, используемое для расчета CE для этого прибора. Вы также экспортируете список переходов со значениями CE, оптимизированными отдельно для каждого перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbsoluteQuant_Caption" xml:space="preserve">
+    <value>Абсолютное количественное определение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMolecule_Description" xml:space="preserve">
+    <value>Узнайте, как выбирать в качестве мишеней непротеомные ионы в Skyline. Вы импортируете список переходов молекул, используемый в метаболомном эксперименте, и импортируете 14 прогонов с прибора Waters Xevo TQS. Начните осваивать применение возможностей интерфейса Skyline для непротеомных экспериментов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupedStudy_Caption" xml:space="preserve">
+    <value>Обработка данных групповых исследований</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMolecule_Caption" xml:space="preserve">
+    <value>Малые молекулы как мишени</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DIA_Caption" xml:space="preserve">
+    <value>Независимый от данных сбор (DIA)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Section_Introductory" xml:space="preserve">
+    <value>Вводные</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Section_Full_Scan_Acquisition_Data" xml:space="preserve">
+    <value>Данные полного сканирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Section_Small_Molecules" xml:space="preserve">
+    <value>Малые молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMoleculeMethodDevCEOpt_Caption" xml:space="preserve">
+    <value>Разработка метода для малых молекул и оптимизация CE</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMoleculeQuantification_Caption" xml:space="preserve">
+    <value>Количественное определение малых молекул</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HiResMetabolomics_Caption" xml:space="preserve">
+    <value>Метаболомика высокого разрешения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMolLibraries_Caption" xml:space="preserve">
+    <value>Библиотеки IMS для малых молекул</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Section_Advanced_Topics" xml:space="preserve">
+    <value>Дополнительные темы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Section_Intro_Full_Scan" xml:space="preserve">
+    <value>Введение в данные полного сканирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Section_Reports_Topics" xml:space="preserve">
+    <value>Отчеты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMoleculeMethodDevCEOpt_Description" xml:space="preserve">
+    <value>Узнайте, как создать документ Skyline, нацеленный на молекулы, меченные стабильными изотопами, по литературным данным, заданным только значениями m/z прекурсоров, m/z ионов-продуктов и энергии соударений. Составьте расписание по времени удерживания и выполните оптимизацию энергии соударений для молекул, импортировав набор данных с несколькими повторами с прибора Waters Xevo TQ-S с использованием начальных значений CE с тройного квадруполя Sciex. Узнайте, как многие существующие функции Skyline, изначально созданные для целевой протеомики, теперь можно применять к данным непротеомных молекул.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMoleculeQuantification_Description" xml:space="preserve">
+    <value>Узнайте, как создать документ Skyline, нацеленный на молекулы, заданные химическими формулами и аддуктами ионов-прекурсоров и значениями m/z ионов-продуктов. Импортируйте набор данных с несколькими повторами, полученный методом LC-MS/MS на тройном квадруполе, и посмотрите, как многие существующие функции Skyline, изначально созданные для целевой протеомики, теперь можно применять к данным непротеомных молекул.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HiResMetabolomics_Description" xml:space="preserve">
+    <value>Узнайте, как создать документ Skyline, нацеленный на молекулы, заданные химическими формулами и аддуктами ионов-прекурсоров. Импортируйте набор данных с несколькими повторами, полученный на масс-спектрометре Q Exactive Orbitrap для набора образцов плазмы, и посмотрите, как многие существующие функции Skyline, изначально созданные для целевой протеомики, можно применять к данным непротеомных молекул. </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMolLibraries_Description" xml:space="preserve">
+    <value>Узнайте, как использовать спектральные библиотеки и фильтрацию по ионной подвижности для анализа сложных данных спектрометрии ионной подвижности - масс-спектрометрии (IMS-MS) малых молекул. Изучите спектральную библиотеку, содержащую m/z, время удерживания, фрагментацию и ионную подвижность, и узнайте, как значения CCS каждой молекулы используются для повышения селективности хроматограмм выделенных ионов прекурсоров и фрагментов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AcquisitionComparison_Caption" xml:space="preserve">
+    <value>Сравнение PRM, DIA и DDA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AcquisitionComparison_Description" xml:space="preserve">
+    <value>Выполните целевой анализ в Skyline с данными измерений PRM, DIA и DDA. Используя четыре образца, полученные смешиванием белкового гидролизата HeLa с пептидным стандартом PROCAL в заданных концентрациях, сравните результаты трех режимов сбора данных, измеренных на масс-спектрометре квадруполь-Orbitrap-ионная ловушка (Tribrid). Узнайте, как Skyline обрабатывает данные экспериментов PRM, DIA и DDA с одними и теми же пептидными мишенями.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakBoundaryImputation_Caption" xml:space="preserve">
+    <value>Импутация границ пиков для DIA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakBoundaryImputation_Description" xml:space="preserve">
+    <value>Узнайте, как использовать функцию импутации границ пиков Skyline для экспериментов DIA. Поймите, как пропущенные значения влияют на сравнение групп в нецелевой протеомике и как Skyline решает эту проблему, перенося границы пиков из повторов, в которых пептид был уверенно идентифицирован, в повторы, где он идентифицирован не был. Поработайте с образцами плазмы, обогащенными внеклеточными везикулами, чтобы увидеть, как импутация повышает полноту данных для количественного анализа.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

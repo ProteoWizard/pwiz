@@ -1,0 +1,768 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+		Microsoft ResX Schema
+
+		Version 1.3
+
+		The primary goals of this format is to allow a simple XML format 
+		that is mostly human readable. The generation and parsing of the 
+		various data types are done through the TypeConverter classes 
+		associated with the data types.
+
+		Example:
+
+		... ado.net/XML headers & schema ...
+		<resheader name="resmimetype">text/microsoft-resx</resheader>
+		<resheader name="version">1.3</resheader>
+		<resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+		<resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+		<data name="Name1">this is my long string</data>
+		<data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+		<data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+			[base64 mime encoded serialized .NET Framework object]
+		</data>
+		<data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+			[base64 mime encoded string representing a byte array form of the .NET Framework object]
+		</data>
+
+		There are any number of "resheader" rows that contain simple 
+		name/value pairs.
+
+		Each data row contains a name, and value. The row also contains a 
+		type or mimetype. Type corresponds to a .NET class that support 
+		text/value conversion through the TypeConverter architecture. 
+		Classes that don't support this are serialized and stored with the 
+		mimetype set.
+
+		The mimetype is used for serialized objects, and tells the 
+		ResXResourceReader how to depersist the object. This is currently not 
+		extensible. For a given mimetype the value must be set accordingly:
+
+		Note - application/x-microsoft.net.object.binary.base64 is the format 
+		that the ResXResourceWriter will generate, however the reader can 
+		read any of the formats listed below.
+
+		mimetype: application/x-microsoft.net.object.binary.base64
+		value   : The object must be serialized with 
+			: System.Serialization.Formatters.Binary.BinaryFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.soap.base64
+		value   : The object must be serialized with 
+			: System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.bytearray.base64
+		value   : The object must be serialized into a byte array 
+			: using a System.ComponentModel.TypeConverter
+			: and then encoded with base64 encoding.
+	-->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AnalysisPipeline_FormatDuration__0__days" xml:space="preserve">
+    <value>{0} дн.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_FormatDuration__0__days__1__hours" xml:space="preserve">
+    <value>{0} дн. {1} ч</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_FormatDuration__0__hours" xml:space="preserve">
+    <value>{0} ч</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_FormatDuration__0__hours__1__minutes" xml:space="preserve">
+    <value>{0} ч {1} мин</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_FormatDuration__0__minutes" xml:space="preserve">
+    <value>{0} мин</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_FormatDuration__0__minutes__1__seconds" xml:space="preserve">
+    <value>{0} мин {1} с</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_FormatDuration__0__seconds" xml:space="preserve">
+    <value>{0:F3} с</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_Run_Analysis_complete_in__0_" xml:space="preserve">
+    <value>Анализ завершен за {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_Run_Pipeline_failed___0_" xml:space="preserve">
+    <value>Сбой конвейера: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_WarnOtherBuildOutputs__0____1__of_its__2__output_files_were_written_by_Osprey__3__" xml:space="preserve">
+    <value>{0}: {1} из {2} выходных файлов записаны Osprey {3}, а не этой сборкой ({4}), и будут вычислены заново. Чтобы использовать их повторно, выполните запуск с {5}={3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyArgUsageProvider_AppliesToHeader_Applies_To" xml:space="preserve">
+    <value>Применяется к</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyArgUsageProvider_ArgumentHeader_Argument" xml:space="preserve">
+    <value>Аргумент</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyArgUsageProvider_DescriptionHeader_Description" xml:space="preserve">
+    <value>Описание</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyArgUsageProvider_ValueInvalidMessage_Invalid_value___0___for__1__" xml:space="preserve">
+    <value>Недопустимое значение '{0}' для {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyArgUsageProvider_ValueInvalidMessage_Invalid_value___0___for__1___expected__2___" xml:space="preserve">
+    <value>Недопустимое значение '{0}' для {1} (ожидается {2}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyArgUsageProvider_ValueMissingMessage__0__requires_a_value_" xml:space="preserve">
+    <value>Для {0} требуется значение.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyArgUsageProvider_ValueOutOfRangeMessage_Value__0__for__1__out_of_range___2____3___" xml:space="preserve">
+    <value>Значение {0} для {1} вне диапазона [{2}, {3}].</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyArgUsageProvider_ValueUnexpectedMessage__0__does_not_take_a_value_" xml:space="preserve">
+    <value>{0} не принимает значение.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_Distributed_execution__HPC_" xml:space="preserve">
+    <value>Распределенное выполнение (HPC)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_EVERY_task_takes__0___naming_the_DATA_files" xml:space="preserve">
+    <value>КАЖДАЯ задача принимает {0} с именами файлов ДАННЫХ - теми же именами, что были переданы первому разделению. Задача объединения определяет файлы parquet и промежуточные файлы каждого прогона по основе имени входного файла, поэтому сам файл данных может уже не существовать: в рабочем каталоге обработчика (или в {1}) должны находиться артефакты этого прогона. Согласование {4} зависит от порядка, поэтому передавайте детерминированно отсортированный список - {2} принимает по одному пути на строку и необходим для когорты свыше нескольких сотен прогонов, так как {0} расходует командную строку пропорционально O(files). Поручите распределение (fan-out) планировщику (один файл на процесс разделения), а не {3}, который является режимом нескольких файлов на одном узле.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_Run_with_no__0__for_the_whole_pipeline_in_one_process" xml:space="preserve">
+    <value>Запустите без {0}, чтобы выполнить весь конвейер в одном процессе. Для распределенного выполнения (HPC / системы управления рабочими процессами) конвейер разделяется на границах объединения / распределения на четыре однозадачных обработчика - один узел = один {0}: {2} (разделение, по файлам) {6} {3} (объединение, все файлы) {6} {4} (разделение, по файлам) {6} {5} (объединение, все файлы). Передавайте одни и те же {1} и параметры поиска каждой задаче; проверка целостности parquet отклоняет входные данные, хэш поиска/библиотеки которых не совпадает.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_join_1___one_process_over_ALL_runs" xml:space="preserve">
+    <value>объединение 1 - один процесс по ВСЕМ прогонам (передайте отсортированный список, чтобы порядок был детерминированным)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_join_2___one_process_over_ALL_runs" xml:space="preserve">
+    <value>объединение 2 - один процесс по ВСЕМ прогонам, читающий их согласованные файлы parquet (записывает {0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_split_1___one_process_per_mzML" xml:space="preserve">
+    <value>разделение 1 - один процесс на mzML (записывает {0}, {1} рядом с каждым входным файлом)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_split_2___one_process_per_file" xml:space="preserve">
+    <value>разделение 2 - один процесс на файл (файл parquet оценок и его промежуточные файлы вместе)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_writes___0___and__1__with__2_" xml:space="preserve">
+    <value>записывает: {0}, а также {1} с {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_writes_beside_each_parquet___0____1_" xml:space="preserve">
+    <value>записывает рядом с каждым файлом parquet: {0}; и один раз для анализа: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlIntro_For_the_pipeline_overview__per_stage_detail__and_how_the_four_distributed_HPC_" xml:space="preserve">
+    <value>Обзор конвейера, подробности по этапам и описание того, как разделяются и объединяются четыре распределенные задачи HPC, см. на схеме рабочего процесса: {0}. Приведенные ниже таблицы аргументов создаются из объявлений командной строки, поэтому всегда соответствуют сборке; выполните {1}, чтобы получить ту же справку в текстовом виде.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlIntro_Osprey_is_a_peptide_centric_DIA_search_tool_from_the_MacCoss_lab" xml:space="preserve">
+    <value>Osprey - это программа пептидо-центричного поиска DIA, разработанная в лаборатории MacCoss. Она читает файлы масс-спектрометрических данных DIA (mzML или файлы производителей приборов, например Thermo .raw) и спектральную библиотеку и записывает библиотеку BiblioSpecLite ({0}) с результатами с контролем FDR, которая напрямую импортируется в Skyline. Она работает как автономный исполняемый файл в Windows и Linux.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_BuildUsage_No_help_section_matching___0___found__Use__1__to_list_available_sections_" xml:space="preserve">
+    <value>Раздел справки, соответствующий '{0}', не найден. Используйте {1}, чтобы вывести список доступных разделов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_FdrBenchMissingMessage__0__is_set_without__1___no_FDRBench_input_will_be_written__Pass__1___2__to_enable_FDRBench_output_" xml:space="preserve">
+    <value>{0} задан без {1}; входные данные FDRBench записываться не будут. Укажите {1} {2}, чтобы включить вывод FDRBench.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_GenerateUsageHtml_Command_line_usage_for_Osprey__the_peptide_centric_DIA_search_tool_from_the_MacCoss_lab" xml:space="preserve">
+    <value>Использование командной строки Osprey, программы пептидо-центричного поиска DIA из лаборатории MacCoss: аргументы поиска и FDR, вывод белков, задача подготовки {0}, задача {1} только для отчета и четыре распределенных обработчика HPC {2} ({3}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_GenerateUsageHtml_Osprey_command_line_usage" xml:space="preserve">
+    <value>Использование командной строки Osprey</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Training_Export" xml:space="preserve">
+    <value>Экспорт обучающих данных</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Decoys" xml:space="preserve">
+    <value>Ложные</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Diagnostics_Info" xml:space="preserve">
+    <value>Диагностика и сведения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Distributed_HPC" xml:space="preserve">
+    <value>Распределенное выполнение / HPC</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_FDR_Protein_Inference" xml:space="preserve">
+    <value>FDR и вывод белков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_General_IO" xml:space="preserve">
+    <value>Общий ввод-вывод</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Logging" xml:space="preserve">
+    <value>Ведение журнала</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Performance" xml:space="preserve">
+    <value>Производительность</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Scoring_Tolerance" xml:space="preserve">
+    <value>Оценка и допуски</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_ReadInputList_The__0__file_lists_no_input_files___1_" xml:space="preserve">
+    <value>В файле {0} не указаны входные файлы: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_ReadInputList__0__file_not_found___1_" xml:space="preserve">
+    <value>Файл {0} не найден: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_ToConfig__0__is_set_without__1___so_the_manifest_will_not_be_used" xml:space="preserve">
+    <value>{0} задан без {1}, поэтому файл сопоставления не будет использоваться. Он по-прежнему входит в параметры поиска, поэтому существующие файлы {2}, оцененные без него, не будут использованы повторно. Укажите {1}, чтобы использовать ложные последовательности из библиотеки.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_TokenizeAndDispatch_Unknown_argument___0_" xml:space="preserve">
+    <value>Неизвестный аргумент: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_TokenizeAndDispatch_Unknown_argument___0___Run_with__1__to_see_valid_options_" xml:space="preserve">
+    <value>Неизвестный аргумент: {0}. Выполните запуск с {1}, чтобы увидеть допустимые параметры.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Unknown_FDR_level___0____defaulting_to__1_" xml:space="preserve">
+    <value>Неизвестный уровень FDR '{0}', используется значение по умолчанию {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Unknown_fragment_unit___0____defaulting_to__1_" xml:space="preserve">
+    <value>Неизвестная единица для фрагментов '{0}', используется значение по умолчанию {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Unknown_shared_peptides_mode___0____defaulting_to__1_" xml:space="preserve">
+    <value>Неизвестный режим общих пептидов '{0}', используется значение по умолчанию {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_UsageBlocks_EXAMPLES_" xml:space="preserve">
+    <value>ПРИМЕРЫ:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_UsageBlocks_HPC_SPLIT__one_node___one__0____see__0__above_" xml:space="preserve">
+    <value>РАЗДЕЛЕНИЕ HPC (один узел = один {0}): см. {0} выше.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_UsageBlocks_OTHER_FORMS_ACCEPTED__a_value_may_also_be_joined_to_its_option___0___and_a_file_that_exists_may_be_given_without__1__" xml:space="preserve">
+    <value>ДОПУСТИМЫ И ДРУГИЕ ФОРМЫ: значение также можно присоединить к параметру ({0}), а существующий файл можно указать без {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_UsageBlocks_Osprey___Peptide_centric_DIA_analysis__NET_port_of_Osprey_" xml:space="preserve">
+    <value>Osprey - пептидо-центричный анализ DIA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_UsageBlocks_USAGE___0_" xml:space="preserve">
+    <value>ИСПОЛЬЗОВАНИЕ: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_DuplicateInputStemError_1_input_file_name_appears_more_than_once_" xml:space="preserve">
+    <value>1 имя входного файла встречается более одного раза.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_DuplicateInputStemError_Every_file_Osprey_writes_for_an_input_is_named_after_the_input_without_its_extension__so_" xml:space="preserve">
+    <value>Каждый файл, который Osprey записывает для входного файла, называется по имени входного файла без расширения, поэтому входные файлы с одинаковыми именами перезапишут промежуточные файлы друг друга. Переименуйте или разместите их так, чтобы у каждого входного файла было уникальное имя:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_DuplicateInputStemError__0__input_file_names_appear_more_than_once_" xml:space="preserve">
+    <value>Имен входных файлов, встречающихся более одного раза: {0:N0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogError_Error_" xml:space="preserve">
+    <value>Ошибка:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogResolution__0__measures_as__1____2__m_z___unlike__3___it_is_searched_at__4__with_the_other_inputs__Search_runs_of_different_resolution_separately_" xml:space="preserve">
+    <value>{0} определяется как {1} ({2:0.###} m/z), в отличие от {3}; поиск в нем выполняется при {4} вместе с остальными входными файлами. Выполняйте поиск для прогонов с разным разрешением отдельно.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogResolution_Measured_from_the_first__0__MS2_spectra_of__1____2__of_adjacent_peaks_are_within__3__m_z_of_each_other__closer_than_the__4__m_z_a_unit_resolution_analyzer_separates__Give__5__to_choose_it_yourself_" xml:space="preserve">
+    <value>Измерено по первым {0} спектрам MS2 из {1}: {2} соседних пиков находятся в пределах {3:0.###} m/z друг от друга, ближе, чем {4} m/z, разделяемых анализатором единичного разрешения. Укажите {5}, чтобы выбрать самостоятельно.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogResolution_Measured_from_the_first__0__MS2_spectra_of__1___the_closest__2__of_adjacent_peaks_are__3__m_z_apart__no_closer_than__4__m_z__as_at_unit_resolution__Give__5__to_choose_it_yourself_" xml:space="preserve">
+    <value>Измерено по первым {0} спектрам MS2 из {1}: ближайшие {2} соседних пиков находятся на расстоянии {3:0.###} m/z, не ближе {4} m/z, как при единичном разрешении. Укажите {5}, чтобы выбрать самостоятельно.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogResolution_No_spectra_or_scores_file_of_the_inputs_shows_the_resolution__searching_at__0___Give__1__to_choose_it_yourself_" xml:space="preserve">
+    <value>Ни один файл спектров или оценок входных файлов не показывает разрешение; поиск выполняется при {0}. Укажите {1}, чтобы выбрать самостоятельно.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogResolution_Read_from_the_search_settings_recorded_in__0___since_no_spectra_of_the_inputs_are_at_hand_to_measure__Give__1__to_choose_it_yourself_" xml:space="preserve">
+    <value>Прочитано из параметров поиска, записанных в {0}, так как нет спектров входных файлов для измерения. Укажите {1}, чтобы выбрать самостоятельно.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogResolution_The_MS2_spectra_of__0__hold_too_few_peaks_to_measure_the_resolution___1__adjacent_peaks_in__2__spectra___searching_at__3___Give__4__to_choose_it_yourself_" xml:space="preserve">
+    <value>Спектры MS2 из {0} содержат слишком мало пиков для измерения разрешения ({1} соседних пиков в {2} спектрах); поиск выполняется при {3}. Укажите {4}, чтобы выбрать самостоятельно.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogWarning_Warning_" xml:space="preserve">
+    <value>Предупреждение:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ReconcileExitCode_Failure_occurred__Exiting___" xml:space="preserve">
+    <value>Произошел сбой. Завершение работы...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ResolveTask__0___unknown_task___1____Valid_tasks___2__" xml:space="preserve">
+    <value>{0}: неизвестная задача '{1}'. Допустимые задачи: {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_RunExportLibrary_Saved_1_library_precursor_to__1_" xml:space="preserve">
+    <value>1 прекурсор библиотеки сохранен в {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_RunExportLibrary_Saved__0_N0__library_precursors_to__1_" xml:space="preserve">
+    <value>Сохранено прекурсоров библиотеки: {0:N0} в {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_RunModelDiagnosticsTask__0___building_the_report_from_the_completed_analysis__Nothing_is_re_run_and_no_other_" xml:space="preserve">
+    <value>{0}: построение отчета по завершенному анализу. Ничего не выполняется повторно, и другие результаты не изменяются.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_RunModelDiagnosticsTask__0___the_saved_model_diagnostics_data_for_this_analysis_could_not_be_read__so_the_report_" xml:space="preserve">
+    <value>{0}: не удалось прочитать сохраненные данные диагностики модели для этого анализа, поэтому отчет не построен.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_RunModelDiagnosticsTask__0___this_analysis_was_written_by_Osprey__1__and_this_build_is__2___so_building_the_missing_" xml:space="preserve">
+    <value>{0}: этот анализ записан Osprey {1}, а данная сборка - {2}, поэтому построение недостающей части отчета потребовало бы повторного выполнения анализа. Задайте {3}={1}, чтобы построить его по анализу в записанном виде.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_RunModelDiagnosticsTask__0___there_is_no_completed_first_pass_to_describe__no_first_pass_intermediate_file_for_" xml:space="preserve">
+    <value>{0}: нет завершенного первого прохода для описания (рядом с выходными данными нет промежуточного файла первого прохода для всего эксперимента). Сначала выполните анализ как минимум до этапа {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_1_of__1__input_files_is_not_present__using_the_intermediate_scores_file_written_for_it_" xml:space="preserve">
+    <value>1 из {1:N0} входных файлов отсутствует; используется записанный для него промежуточный файл оценок.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_1_of__1__input_files_is_not_present_but_has_a_spectra_cache__reading_it_from_the_cache_" xml:space="preserve">
+    <value>1 из {1:N0} входных файлов отсутствует, но для него есть кэш спектров; файл считывается из кэша.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Command___0_" xml:space="preserve">
+    <value>Команда: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Experiment_FDR___0_" xml:space="preserve">
+    <value>FDR эксперимента: {0:P1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Failed_to_open_log_file__0____1_" xml:space="preserve">
+    <value>Не удалось открыть файл журнала {0}: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Fatal_error___0_" xml:space="preserve">
+    <value>Критическая ошибка: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Fragment_tolerance___0___1_" xml:space="preserve">
+    <value>Допуск для фрагментов: {0} {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Input_file_not_found__and_no_spectra_cache_or_intermediate_file_exists_to_stand_in_for_it_" xml:space="preserve">
+    <value>Входной файл не найден, и нет кэша спектров или промежуточного файла, которые могли бы его заменить: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Input_files___0_" xml:space="preserve">
+    <value>Входные файлы: {0:N0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Library___0____1__" xml:space="preserve">
+    <value>Библиотека: {0} ({1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Library_file_not_found___0_" xml:space="preserve">
+    <value>Файл библиотеки не найден: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_No_arguments_were_given__see_the_usage_above_" xml:space="preserve">
+    <value>Аргументы не указаны; см. описание использования выше.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Output___0_" xml:space="preserve">
+    <value>Выходные данные: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Protein_FDR___0_" xml:space="preserve">
+    <value>FDR белков: {0:P1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Resolution___0_" xml:space="preserve">
+    <value>Разрешение: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Run_FDR___0_" xml:space="preserve">
+    <value>FDR прогона: {0:P1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Task___0___single_task_run_" xml:space="preserve">
+    <value>Задача: {0} (выполнение одной задачи)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_The_input_file_is_not_present__using_the_intermediate_scores_file_written_for_it_" xml:space="preserve">
+    <value>Входной файл отсутствует; используется записанный для него промежуточный файл оценок.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_The_input_file_is_not_present_but_has_a_spectra_cache__reading_it_from_the_cache_" xml:space="preserve">
+    <value>Входной файл отсутствует, но для него есть кэш спектров; файл считывается из кэша.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Threads___0_" xml:space="preserve">
+    <value>Потоки: {0:N0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run__0__of__1__input_files_are_not_present__using_the_intermediate_scores_file_written_for_" xml:space="preserve">
+    <value>Отсутствующих входных файлов: {0:N0} из {1:N0}; для каждого используется записанный для него промежуточный файл оценок.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run__0__of__1__input_files_are_not_present_but_have_a_spectra_cache__reading_those_from_the_" xml:space="preserve">
+    <value>Отсутствующих входных файлов: {0:N0} из {1:N0}, но для них есть кэш спектров; они считываются из кэша.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run__0__requires_a_task_name___1___" xml:space="preserve">
+    <value>Для {0} требуется имя задачи ({1}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run__none_" xml:space="preserve">
+    <value>(нет)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ValidateArgs_No_input_files_specified__Use__0_" xml:space="preserve">
+    <value>Входные файлы не указаны. Используйте {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ValidateArgs_No_output_path_specified__Use__0_" xml:space="preserve">
+    <value>Выходной путь не указан. Используйте {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ValidateArgs_No_spectral_library_specified__Use__0_" xml:space="preserve">
+    <value>Спектральная библиотека не указана. Используйте {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_DescribeTrainingExport_Training_export___0__per_run__run_q_____1___claimant_q_____2___XICs__3__" xml:space="preserve">
+    <value>Экспорт для обучения: {0} на прогон (q прогона &lt;= {1}, q претендента &lt;= {2}, XIC {3})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_DescribeTrainingExport_on" xml:space="preserve">
+    <value>вкл.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_DescribeTrainingExport_off" xml:space="preserve">
+    <value>выкл.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_DescribeTrainingExport_Training_export__not_written_by_this_run___0__writes_it_under__1___2___1___3__or_a_run_without__1__" xml:space="preserve">
+    <value>Экспорт для обучения: не записан этим прогоном; {0} записывает его при {1} {2}, {1} {3} или при прогоне без {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_TrainingExportError__0____1__and__2__apply_only_with__3__" xml:space="preserve">
+    <value>{0}, {1} и {2} применимы только вместе с {3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_TrainingExportError__0__must_be_in__0__1__" xml:space="preserve">
+    <value>{0} должно быть в диапазоне (0, 1].</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Task___0___runs_every_stage_the_analysis_still_needs_" xml:space="preserve">
+    <value>Задача: {0} (выполняет все этапы, которые еще нужны для анализа)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ValidateArgs_The__0__path_is_the_library_it_reads___1_" xml:space="preserve">
+    <value>Путь {0} указывает на библиотеку, которую он считывает: {1}. Выберите другой путь для экспортируемой библиотеки.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ValidateArgs_No_path_given_for__0__" xml:space="preserve">
+    <value>Не указан путь для {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ValidateArgs_The__0__path_is_the_library_the_search_reads___1_" xml:space="preserve">
+    <value>Путь {0} указывает на библиотеку, которую считывает поиск: {1}. Выберите другой путь для результатов поиска.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Input_file_not_found__and_its_demultiplexed_spectra_cache_cannot_stand_in_for_it___0____1____It_can_be_rebuilt_only_from_the_source_file__restore_it_" xml:space="preserve">
+    <value>Входной файл не найден, а его кэш демультиплексированных спектров не может его заменить: {0} ({1}). Кэш можно пересоздать только из исходного файла; восстановите исходный файл.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Library_Build" xml:space="preserve">
+    <value>Построение библиотеки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Library_Digest" xml:space="preserve">
+    <value>Расщепление для библиотеки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Library_Prediction" xml:space="preserve">
+    <value>Прогнозирование библиотеки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_GROUP_LIBRARY_DIGEST_With__0___what_the_library_holds" xml:space="preserve">
+    <value>С {0}: содержимое библиотеки. Это параметры CarafeSharp под их стандартными именами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_GROUP_LIBRARY_PREDICTION_With__0___how_the_library_is_predicted" xml:space="preserve">
+    <value>С {0}: способ прогнозирования библиотеки. Это параметры CarafeSharp под их стандартными именами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_UsageBlocks_The_library_build_options_are_listed_in_the_standard_form___0___and__for_compatibility_with_Java_Carafe_s_command_lines__also_accepted_with_its_underscores___1___" xml:space="preserve">
+    <value>Параметры построения библиотеки перечислены в стандартной форме ({0}), а для совместимости с командными строками Java Carafe также принимаются в написании Carafe, с подчеркиваниями или в camel case ({1}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Library__predicted_from__0__with__1_" xml:space="preserve">
+    <value>Библиотека: прогнозирована из {0} с помощью {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_the_pretrained_models" xml:space="preserve">
+    <value>предварительно обученные модели</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_the_saved_model__0_" xml:space="preserve">
+    <value>сохраненная модель {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Library_build___0___working_files_in__1_" xml:space="preserve">
+    <value>Построение библиотеки: {0} (рабочие файлы в {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ValidateArgs__0__or__1_" xml:space="preserve">
+    <value>{0} или {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__can_be_used_only_with__1__" xml:space="preserve">
+    <value>{0} можно использовать только вместе с {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__builds_the_library_and__1__names_one__give_one_or_the_other_" xml:space="preserve">
+    <value>{0} строит библиотеку, а {1} указывает существующую; укажите что-то одно.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__is_not_read_with__1___the_library_it_builds_carries_its_pairing_" xml:space="preserve">
+    <value>{0} не считывается вместе с {1}: строящаяся библиотека содержит собственное сопоставление.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError_FASTA_file_not_found___0_" xml:space="preserve">
+    <value>Файл FASTA не найден: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError_Precursor_table_not_found___0_" xml:space="preserve">
+    <value>Таблица прекурсоров не найдена: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__and__1__both_name_what_to_predict__give_one_or_the_other_" xml:space="preserve">
+    <value>{0} и {1} оба задают объект прогнозирования; укажите что-то одно.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__predicts_a_library_and_searches_nothing__so__1__cannot_be_given_with_it_" xml:space="preserve">
+    <value>{0} прогнозирует библиотеку и ничего не ищет, поэтому {1} нельзя указывать вместе с ним.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError_Model_file_not_found___0_" xml:space="preserve">
+    <value>Файл модели не найден: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__needs__1__" xml:space="preserve">
+    <value>Для {0} требуется {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__must_be_in___1____2__" xml:space="preserve">
+    <value>{0} должно быть в диапазоне [{1}, {2}].</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryBuildWorkflow_Run_Searching_the_predicted_library__0_" xml:space="preserve">
+    <value>Поиск по прогнозированной библиотеке {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryBuildWorkflow_Run_Wrote_the_pairing_manifest__0_" xml:space="preserve">
+    <value>Записан файл сопоставления {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Library_Tuning" xml:space="preserve">
+    <value>Настройка библиотеки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_GROUP_LIBRARY_TUNING_With__0___how_the_models_are_tuned_on_its_runs" xml:space="preserve">
+    <value>С {0}: способ настройки моделей на его прогонах. Это параметры CarafeSharp под их стандартными именами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Tuning__the_models_are_tuned_on__0__first__and_saved_as__1_" xml:space="preserve">
+    <value>Настройка: модели сначала настраиваются на {0} и сохраняются как {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError_Training_input_file_not_found___0_" xml:space="preserve">
+    <value>Входной файл для обучения не найден: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryBuildWorkflow_Run_Searching_the_tuning_runs_with__0_" xml:space="preserve">
+    <value>Поиск по прогонам для настройки с помощью {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__names_the_model_this_run_writes___1___Copy_it__or_choose_another__2__" xml:space="preserve">
+    <value>{0} указывает модель, которую записывает этот прогон: {1}. Скопируйте ее или выберите другой {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_INT_VALUE" xml:space="preserve">
+    <value>&lt;целое&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_NUM_VALUE" xml:space="preserve">
+    <value>&lt;число&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_THRESHOLD_VALUE" xml:space="preserve">
+    <value>&lt;порог&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_RATIO_VALUE" xml:space="preserve">
+    <value>&lt;отношение&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_GROUP_HPC__0__runs_as_one_process_or_task_by_task" xml:space="preserve">
+    <value>{0} выполняется как один процесс или по задачам: {1} {2}; четыре этапа поиска с {3}; {1} {4}; {1} {5}; затем четыре этапа поиска. Каждый узел получает одну и ту же командную строку и собственный {1}, и каждая задача считывает только то, что записали предыдущие задачи.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryBuildWorkflow_Run__0__predicts_the_library_with_the_tuned_model__1___which_is_not_there__Run__2__first_" xml:space="preserve">
+    <value>{0} прогнозирует библиотеку с помощью настроенной модели {1}, которая отсутствует. Сначала выполните {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__makes_a_stage_task_a_stage_of_the_tuning_runs__search__give_it_with__1__and_one_of__2__" xml:space="preserve">
+    <value>{0} делает задачу этапа этапом поиска по прогонам для настройки: укажите его вместе с {1} и одним из {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run__0__asks_for_the_GPU__but__1_" xml:space="preserve">
+    <value>{0} требует GPU, но {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_DescribeGpuUnavailable_no_NVIDIA_GPU_was_found__predicting_on_the_GPU_needs_an_NVIDIA_GPU_and_its_driver" xml:space="preserve">
+    <value>NVIDIA GPU не найден; для прогнозирования на GPU требуется NVIDIA GPU и его драйвер</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_DescribeGpuUnavailable_the_NVIDIA_CUDA_runtime_is_not_installed_in__0___run__1__to_download_it__about__2__GB_" xml:space="preserve">
+    <value>среда выполнения NVIDIA CUDA не установлена в {0}; выполните {1}, чтобы скачать ее (около {2} ГБ)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_DescribeGpuUnavailable_the_NVIDIA_driver_supports_CUDA__0___but_predicting_on_the_GPU_needs_a_driver_for_CUDA__1__or_later" xml:space="preserve">
+    <value>драйвер NVIDIA поддерживает CUDA {0}, но для прогнозирования на GPU требуется драйвер для CUDA {1} или новее</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_DescribeGpuUnavailable_the__0__has_compute_capability__1___but_predicting_on_the_GPU_needs__2__or_later" xml:space="preserve">
+    <value>{0} имеет вычислительную способность (compute capability) {1}, но для прогнозирования на GPU требуется {2} или выше</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_DescribeGpuUnavailable_this_build_of_Osprey_lists_no_NVIDIA_CUDA_runtime_packages" xml:space="preserve">
+    <value>в этой сборке Osprey не указаны пакеты среды выполнения NVIDIA CUDA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_GetDownloadingMessage_Downloading_the_NVIDIA_CUDA_runtime__package__0__of__1_" xml:space="preserve">
+    <value>Скачивание среды выполнения NVIDIA CUDA, пакет {0} из {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_GetInstallingMessage_Installing_the_NVIDIA_CUDA_runtime" xml:space="preserve">
+    <value>Установка среды выполнения NVIDIA CUDA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Install_Downloading_the_NVIDIA_CUDA_runtime__about__0__GB__into__1_" xml:space="preserve">
+    <value>Скачивание среды выполнения NVIDIA CUDA (около {0} ГБ) в {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Install_Failed_to_install_the_NVIDIA_CUDA_runtime___0_" xml:space="preserve">
+    <value>Не удалось установить среду выполнения NVIDIA CUDA: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Install_Installed_the_NVIDIA_CUDA_runtime_in__0_" xml:space="preserve">
+    <value>Среда выполнения NVIDIA CUDA установлена в {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Install_The_NVIDIA_CUDA_runtime_is_already_installed_in__0_" xml:space="preserve">
+    <value>Среда выполнения NVIDIA CUDA уже установлена в {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Install_This_build_of_Osprey_lists_no_NVIDIA_CUDA_runtime_packages_to_download_" xml:space="preserve">
+    <value>В этой сборке Osprey не указаны пакеты среды выполнения NVIDIA CUDA для скачивания.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Install_This_computer_cannot_predict_on_the_GPU___0___the_runtime_is_installed_all_the_same__for_a_computer_that_can_" xml:space="preserve">
+    <value>На этом компьютере невозможно прогнозирование на GPU ({0}); среда выполнения все равно устанавливается — для компьютера, на котором это возможно.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Load_Predicting_on_the_CPU" xml:space="preserve">
+    <value>Прогнозирование на CPU</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Load_Predicting_on_the_CPU___0_" xml:space="preserve">
+    <value>Прогнозирование на CPU: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Load_Predicting_on_the_GPU___0___with_the_NVIDIA_CUDA_runtime_in__1_" xml:space="preserve">
+    <value>Прогнозирование на GPU ({0}) со средой выполнения NVIDIA CUDA в {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run__0__names_an_unknown_feature___1____Use_PIN_feature_names_separated_by_commas__or___2___to_mask_nothing_" xml:space="preserve">
+    <value>{0} указывает неизвестный признак: '{1}'. Используйте имена признаков PIN через запятую или '{2}', чтобы ничего не маскировать.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_VerifyWorkerError__0__checks_the_second_pass_against_the_features_it_was_scored_from__which_are_saved_with__1___Add__1__or_unset__0__" xml:space="preserve">
+    <value>{0} проверяет второй проход по признакам, по которым он был оценен; они сохраняются при {1}. Добавьте {1} или отключите {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

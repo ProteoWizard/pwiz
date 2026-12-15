@@ -1,0 +1,476 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+		Microsoft ResX Schema
+
+		Version 1.3
+
+		The primary goals of this format is to allow a simple XML format 
+		that is mostly human readable. The generation and parsing of the 
+		various data types are done through the TypeConverter classes 
+		associated with the data types.
+
+		Example:
+
+		... ado.net/XML headers & schema ...
+		<resheader name="resmimetype">text/microsoft-resx</resheader>
+		<resheader name="version">1.3</resheader>
+		<resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+		<resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+		<data name="Name1">this is my long string</data>
+		<data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+		<data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+			[base64 mime encoded serialized .NET Framework object]
+		</data>
+		<data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+			[base64 mime encoded string representing a byte array form of the .NET Framework object]
+		</data>
+
+		There are any number of "resheader" rows that contain simple 
+		name/value pairs.
+
+		Each data row contains a name, and value. The row also contains a 
+		type or mimetype. Type corresponds to a .NET class that support 
+		text/value conversion through the TypeConverter architecture. 
+		Classes that don't support this are serialized and stored with the 
+		mimetype set.
+
+		The mimetype is used for serialized objects, and tells the 
+		ResXResourceReader how to depersist the object. This is currently not 
+		extensible. For a given mimetype the value must be set accordingly:
+
+		Note - application/x-microsoft.net.object.binary.base64 is the format 
+		that the ResXResourceWriter will generate, however the reader can 
+		read any of the formats listed below.
+
+		mimetype: application/x-microsoft.net.object.binary.base64
+		value   : The object must be serialized with 
+			: System.Serialization.Formatters.Binary.BinaryFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.soap.base64
+		value   : The object must be serialized with 
+			: System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.bytearray.base64
+		value   : The object must be serialized into a byte array 
+			: using a System.ComponentModel.TypeConverter
+			: and then encoded with base64 encoding.
+	-->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="_cache_dir" xml:space="preserve">
+    <value>Где Osprey хранит файлы, которые строятся один раз и повторно используются в последующих поисках: {0} каждого прогона (его спектры, читаются быстрее, чем файл данных) и, для библиотеки {2}, файл {5}, в который она преобразована (например, hela{2}{5}). По умолчанию каждый из них помещается рядом с исходным файлом или в {4} либо {1}, если эта папка доступна только для чтения. Укажите этот параметр, чтобы размещать их в другом месте, например когда данные и библиотека находятся в общей папке только для чтения, или чтобы несколько анализов использовали общий кэш. Запуск на HPC ({3}), записывающий в {4} вне папки с данными, должен указывать один и тот же каталог для всех узлов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_decoy_pairing_manifest" xml:space="preserve">
+    <value>С {0} и библиотекой {1} или {3}: файл сопоставления пар FDRBench (TSV из 5 столбцов), который сопоставляет каждую ложную последовательность и каждый пептид-ловушку с его целевой последовательностью. Библиотека {2} хранит сопоставление в собственной таблице и в нем не нуждается.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_decoys_in_library" xml:space="preserve">
+    <value>Выполнять поиск с ложными последовательностями из библиотеки вместо создания обращенной ложной последовательности для каждой целевой. Ложная последовательность распознается по собственной таблице ложных последовательностей библиотеки (в {2}), по ее столбцу Decoy (в {0}) или по идентификатору белка, начинающемуся с одного из {1}; если ни одна не распознана, поиск останавливается с ошибкой.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_demux" xml:space="preserve">
+    <value>Демультиплексировать DIA с перекрывающимися (смещенными) окнами в узкие интервалы перед поиском (по умолчанию: {0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_diskstamp" xml:space="preserve">
+    <value>Записывать строку [{0}] с изменением занятого пространства с момента начала запуска на томе, содержащем пофайловые результаты запуска (выходной каталог, иначе папка первого входного файла), и со свободным местом на томе: в начале, каждые {1} мин, на границе каждой задачи и в конце, для контроля использования диска при длительных запусках</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_experiment_fdr" xml:space="preserve">
+    <value>Порог FDR на уровне эксперимента (по умолчанию: 0.01): прекурсор включается в результат, если его q-значение по всем прогонам не превышает это значение. {0} определяет, какое q-значение используется.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_export_library" xml:space="preserve">
+    <value>Записать библиотеку, заданную {0}, по этому пути в формате {1} и завершить работу без поиска. Это файл, который поиск хранит в кэше для библиотеки {4} или {5} (например, hela{4}{1}): библиотека в том виде, в котором ее загружает поиск, с ложными последовательностями и их сопоставлением в собственной таблице (с {2} и {3} для библиотеки {4} или {5}), поэтому она не требует файла сопоставления, при повторном поиске дает точно такие же результаты, как оригинал, и может быть импортирована в Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdr_level" xml:space="preserve">
+    <value>К какому q-значению на уровне эксперимента применяется {1}: {0} (по умолчанию; собственное для каждого прекурсора), peptide (q-значение его пептида по всем зарядовым состояниям) или both (большее из двух).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdrbench" xml:space="preserve">
+    <value>Записать входной файл TSV, совместимый с FDRBench, по этому пути. Уровень берется из {0} ({2}; {3} и {4} выводят уровень прекурсоров). Включает все приведенные в результатах целевые последовательности, то есть пептиды, фактически записанные в результат, независимо от q-значения, с исходным дискриминантом SVM в виде '{1}', чтобы FDRBench мог вычислить истинный FDR путем подсчета пептидов-ловушек без усечения по порогу Osprey.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdrbench_pass" xml:space="preserve">
+    <value>С {0}: какой проход FDR выводить. 2 (по умолчанию) = результаты второго прохода, записанные в blib (FDR того, что выдает Osprey). 1 = полный пул первого прохода до его фильтрации для второго прохода (все оцененные целевые последовательности независимо от q) с q-значениями первого прохода, что соответствует входным данным FDRBench исходного Osprey на Rust (допущение, на котором основан результат второго прохода). {3} = вывести оба за один запуск, записав по пути {0} с суффиксами имени {1} / {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdrbench_per_run" xml:space="preserve">
+    <value>С {0}: выводить одну строку на (прекурсор, прогон) с q-значениями на уровне прогона (добавляет столбец '{1}'). По умолчанию одна строка на прекурсор с q-значениями на уровне эксперимента.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_feature_set" xml:space="preserve">
+    <value>Признаки PIN, на которых обучается классификатор FDR, каждый набор входит в следующий: {0} (исходные 21 основной признак), {5} (основные и меньше признаков семейств: меньше столбцов признаков при небольшой потере обнаружений), {1} (ближайший к {2} при HRAM) или {2} (все оценки, для исследований). По умолчанию {1} как для данных {3}, так и при разрешении {4}; при разрешении {4} признаки, применимые только к данным HRAM, исключаются при любом наборе. При оценке признаки набора записываются в файлы оценок, поэтому поиск с другим набором выполняет оценку заново.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fragment_tolerance" xml:space="preserve">
+    <value>Допуск m/z для фрагментов в единицах, заданных {0} (по умолчанию: 10 ppm или 0.5 m/z с {1} {2}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fragment_unit" xml:space="preserve">
+    <value>Единица для {0}: ppm или mz (по умолчанию: ppm или mz с {1} {2}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_help" xml:space="preserve">
+    <value>Показать эту справку ({0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_help_env" xml:space="preserve">
+    <value>Показать параметры для разработчиков, которые Osprey читает из переменных среды, сгруппированные по тому, что они изменяют</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_input" xml:space="preserve">
+    <value>Файлы масс-спектрометрических данных для поиска: mzML или любой формат, читаемый ProteoWizard, включая файлы производителей приборов (.raw, .d, .wiff, .lcd). В Linux некоторые форматы производителей не читаются; сначала преобразуйте их в mzML.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_input_list" xml:space="preserve">
+    <value>Файл со списком входных путей, по одному на строку (комментарии # игнорируются). Ограниченная альтернатива длинному списку {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_install_cuda_runtime" xml:space="preserve">
+    <value>Скачать среду выполнения NVIDIA CUDA с nuget.org (несколько ГБ; сначала в журнал записывается размер, и каждый пакет проверяется по хэшам, с которыми тестировалась эта сборка) в папку {0} и завершить работу, чтобы {1} мог выполнять прогнозирование на GPU. Других параметров в командной строке не требуется.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_library" xml:space="preserve">
+    <value>Спектральная библиотека для поиска: {0} (в том виде, как ее записывают {4} и CarafeSharp, или созданная в Skyline или BiblioSpec), либо, для сравнения с DIA-NN, библиотека в формате {1}, который импортирует DIA-NN, например записанная для него Java-версией Carafe, либо библиотека DIA-NN 2.x {5}: report-lib{5} поиска или прогнозируемая библиотека, которую DIA-NN преобразовал из своего {6} ({6} отклоняется с указанием команды DIA-NN для его преобразования). Без {2} Osprey создает обращенную ложную последовательность для каждой целевой, а библиотека, содержащая ложные последовательности, отклоняется. С {2} используются собственные ложные последовательности библиотеки: {0} сопоставляет их по своей таблице, а {1} или {5} помечает их по столбцу Decoy или префиксу идентификатора ложной последовательности и сопоставляет их по {3} (файлу сопоставления пар FDRBench) или по составу.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_keep_scores_parquet" xml:space="preserve">
+    <value>Также записывать признаки каждого прогона, все столбцы признаков, в {0} в первом проходе и в {1} во втором, рядом с {2}, содержащим только оценки прогона, чтобы последующий запуск мог заново обучить модель прогона без повторной оценки прогона</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_log_file" xml:space="preserve">
+    <value>Записывать весь вывод в этот файл вместо консоли</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_memstamp" xml:space="preserve">
+    <value>Добавлять в начало каждой строки вывода два значения использования памяти, управляемую память и закрытые байты процесса в МБ, для контроля использования памяти при длительных запусках</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_model_diagnostics" xml:space="preserve">
+    <value>Записать автономный интерактивный HTML-отчет об обученной модели оценки, калибровке FDR и совместном назначении нескольких идентификаций одному пику</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_no_prefilter" xml:space="preserve">
+    <value>Оценивать каждый прекурсор библиотеки в каждом окне изоляции, а не только те, чьи фрагменты сначала показывают сигнал коэлюирования. Примерно на 30% медленнее; для проверки того, что предварительный фильтр не теряет обнаружений.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_output" xml:space="preserve">
+    <value>Результат поиска для Skyline: {0}, содержащий для каждого прекурсора, прошедшего FDR, библиотечный спектр, с которым выполнялся поиск (прогнозируемый, с {1}), время удерживания и границы пика его лучшего прогона, его q-значение прекурсора и PEP по всему эксперименту, q-значение его пептида, а также для каждого прогона, в котором он был обнаружен, время удерживания, границы пика и q-значение в этом прогоне. В нем также содержатся группы белков, к которым относятся его пептиды, с их q-значениями.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_output_dir" xml:space="preserve">
+    <value>Записывать промежуточные файлы сюда - оценки и калибровку каждого прогона и файлы FDR для всего анализа - вместо {0}. Результат и его отчеты остаются там, где указано в {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files" xml:space="preserve">
+    <value>Число входных файлов, обрабатываемых одновременно на каждом пофайловом этапе (OUTER), у которого ниже нет собственного флага. Не указано: по одному (по умолчанию). Без значения: автоматически по свободной памяти и числу ядер. &lt;N&gt;: ровно N независимо от памяти и ядер. Отличается от {0}. Имеет смысл задавать только для данных высокого разрешения на сервере, где ядер больше, чем может загрузить поиск по одному файлу (многопроцессорная машина с NUMA); на рабочей станции не задавайте его и позвольте {0} использовать ядра.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files_caching" xml:space="preserve">
+    <value>Число файлов, которые {1} кэширует одновременно, заменяя {0} только для этого этапа, в тех же формах (при полном запуске кэширование выполняется внутри оценки, с ее числом). Декодирование формата производителя выполняется в одном потоке, поэтому это значение может превышать число для оценки; разбор mzML по-прежнему выполняется по одному.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files_rescoring" xml:space="preserve">
+    <value>Число файлов, повторно оцениваемых одновременно ({1} и пофайловые фазы второго прохода), заменяет {0} только для этого этапа, в тех же формах.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files_scoring" xml:space="preserve">
+    <value>Число файлов, оцениваемых одновременно ({1}), заменяет {0} только для этого этапа, в тех же формах.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_perf_stats" xml:space="preserve">
+    <value>Выводить машиночитаемые строки {0}, которые читают скрипты и средства анализа производительности (по умолчанию выключено)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_protein_boost" xml:space="preserve">
+    <value>Как обнаружение усиливается другими обнаружениями его белка: {0} обучает первый проход с учитывающим белки столбцом (для каждого кандидата - лучшая оценка первого раунда среди других пептидов его белка в том же прогоне, что включает двухраундовое обучение первого прохода); {1} оставляет модель не учитывающей белки, а затем перед вычислением q-значений прогона добавляет к оценкам каждого прогона бонус за другие надежные обнаружения в этом прогоне на белке кандидата; {2} ничего не усиливает. По умолчанию {0} как для данных {3}, так и при разрешении {4}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_protein_bonus" xml:space="preserve">
+    <value>Сила усиления {0} {1}, от {2} до {3} (по умолчанию {4}). Каждый шаг увеличивает бонус, который обнаружение получает от других надежных обнаружений его белка в том же прогоне. Более высокие значения дают больше пептидов белков, имеющих другие подтверждения, и оставляют больше оставшихся ложных обнаружений на реальных белках, приближаясь к {5}; более низкие значения остаются ближе к результату без учета белков. Значение по умолчанию уравновешивает оба эффекта. Указанный отдельно, параметр включает {0} {1}; с любым другим значением {0} это ошибка.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_protein_fdr" xml:space="preserve">
+    <value>Порог FDR на уровне белков (по умолчанию: 0.01)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_reconciliation_compaction_fdr" xml:space="preserve">
+    <value>Порог q-значения пептида для сохранения пептидов первого прохода для межпрогонного согласования и второго прохода (по умолчанию: 0.01 = {0}; ослабьте, например, до 0.05, чтобы расширить пул согласования)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_resolution" xml:space="preserve">
+    <value>Способ оценки спектров: {0} (приборы Orbitrap, Astral и TOF) разбивает их на мелкие интервалы, использует признаки прекурсоров MS1 и сопоставляет фрагменты и прекурсоры в пределах 10 ppm; {1} (ионные ловушки, например Stellar) разбивает их на крупные интервалы, без признаков MS1, и сопоставляет фрагменты в пределах 0.5 m/z, а прекурсоры в пределах 1.0 m/z. Значение по умолчанию, {2}, выбирает между ними, измеряя, насколько близко расположены пики спектров MS2 первого входного файла, и записывает результат измерения в журнал; укажите {0} или {1}, чтобы выбрать самостоятельно. Все входные файлы одного поиска оцениваются одинаково.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_run_fdr" xml:space="preserve">
+    <value>Порог FDR на уровне прогона (по умолчанию: 0.01). Прекурсор из результата получает идентификацию в Skyline в каждом прогоне, где его q-значение в этом прогоне не превышает этот порог, или в своем лучшем прогоне, если таких нет; модель оценки также обучается и тестируется при этом пороге.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_shared_peptides" xml:space="preserve">
+    <value>Как пептид, общий для нескольких групп белков, учитывается при выводе белков: {0} (по умолчанию; в пользу каждой группы, с которой он сопоставлен), razor (только в пользу группы с наибольшим числом уникальных пептидов) или unique (ни в пользу одной).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_strip_entrapment" xml:space="preserve">
+    <value>Исключить пептиды-ловушки и группы белков, состоящие только из них, из результата ({0} и отчетов); отчет {1} по-прежнему их учитывает. По умолчанию: они включаются в результат как целевые.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_task" xml:space="preserve">
+    <value>HPC: выполнить ровно одну задачу (один узел = одна задача). Не указывайте для полного конвейера. {0} готовит кэши {1}; {4} записывает файлы parquet {5}, а для ЗАВЕРШЕННОГО запуска - только отсутствующие; {2} заново создает только отчет {3} для ЗАВЕРШЕННОГО запуска, не записывая других результатов. С {6} задачи {7}, {8} и {9} выполняют построение библиотеки по одной фазе, а четыре этапа поиска выполняют поиск по прогнозируемой ею библиотеке или, с {10}, по прогонам настройки.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_threads" xml:space="preserve">
+    <value>Потоки основного поиска на файл (INNER; по умолчанию: все ядра), распределяемые между файлами, которые этап оценки или повторной оценки обрабатывает одновременно ({0} или его формы для отдельных этапов)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_timestamp" xml:space="preserve">
+    <value>Добавлять в начало каждой строки вывода {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_torch_runtimes" xml:space="preserve">
+    <value>Папка установленных сред выполнения libtorch, в которую {0} устанавливает среду выполнения NVIDIA CUDA и в которой ее ищет {1}, каждая среда в отдельной папке (по умолчанию: Osprey\torch в локальной папке данных приложений пользователя). Skyline передает свою папку Tools, поэтому одно скачивание обслуживает и AlphaPeptDeep, и Osprey; задание на кластере указывает общую папку.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_training_export" xml:space="preserve">
+    <value>Записывать {0} для каждого прогона: каждый целевой прекурсор с q прогона &lt;= {1} с наблюдаемыми интенсивностями его полной b/y-лестницы и признаками интерференции для каждого иона (для обучения CarafeSharp). Добавление этого параметра к завершенному запуску записывает только экспорт и ничего не оценивает повторно.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_training_export_claimant_q" xml:space="preserve">
+    <value>С {0}: q-значение прогона, при котором другая целевая последовательность считается претендентом на общий пик фрагмента (по умолчанию: {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_training_export_max_q" xml:space="preserve">
+    <value>С {0}: q-значение прекурсора в прогоне, которого должна достичь целевая последовательность, чтобы быть экспортированной (по умолчанию: {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_training_export_xics" xml:space="preserve">
+    <value>С {0}: также записывать для каждого прекурсора матрицу XIC по ионам в пределах его окончательных границ пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_verbose" xml:space="preserve">
+    <value>Показывать дополнительные сведения (например, итерации Percolator по фолдам), скрытые по умолчанию</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_version" xml:space="preserve">
+    <value>Показать версию</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_work_dir" xml:space="preserve">
+    <value>Записывать промежуточные файлы и кэши сюда, а не рядом с каждым входным файлом, чтобы папка данных могла быть доступна только для чтения. {0} и {1} направляют одно из двух в другое место.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fasta" xml:space="preserve">
+    <value>Спрогнозировать спектральную библиотеку по этому файлу FASTA белков с помощью моделей CarafeSharp и выполнить поиск по ней вместо {0}. Библиотека записывается рядом с результатом как {1} и может быть указана в {0} в следующий раз; ее рабочие файлы помещаются в {2}. Применяются параметры разделов Library Digest и Library Prediction, а с {3} - раздела Library Tuning.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_precursors" xml:space="preserve">
+    <value>С {0} и {1}: спрогнозировать спектральную библиотеку ровно для прекурсоров из этой таблицы с разделителями-табуляциями (столбцы {2} в нотации alphabase, как ее записывает Skyline для построения библиотеки) и записать ее непосредственно как выходной файл {3}, каждый прекурсор с его CCS. Прогнозирование выполняют предобученные модели или {4}; применяются параметры Library Prediction, а параметры Library Digest и ловушки - нет. С {5} и {6} файл FASTA является обучающей библиотекой, по которой выполняется поиск в прогонах дообучения, модели сначала дообучаются на них, а затем дообученные модели прогнозируют таблицу; тогда {0} не требуется, а параметры Library Digest и Library Tuning применяются к обучающей библиотеке.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_model" xml:space="preserve">
+    <value>С {0}: прогнозировать библиотеку с помощью этой сохраненной дообученной модели ({1}, полученной при обучении CarafeSharp) вместо предобученных моделей. С {2} дообучение начинается с нее.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_device" xml:space="preserve">
+    <value>С {0}: где прогнозируется библиотека: {1} (по умолчанию: GPU, если на компьютере есть GPU NVIDIA, способный использовать среду выполнения CUDA, и среда выполнения установлена, см. {4}, иначе CPU), {2} (GPU; запуск, который не может его использовать, завершается с ошибкой до начала с указанием причины) или {3}. В журнале указывается устройство, на котором выполнялась каждая фаза построения библиотеки.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_entrapment" xml:space="preserve">
+    <value>С {0}: добавить пептид-ловушку к каждой целевой последовательности (или к этой доле целевых, от {1} до 1), полученный перемешиванием целевой последовательности или, с {2}, взятый из чужеродного протеома, каждый со своей ложной последовательностью. Для измерения истинного FDR с помощью FDRBench, файл сопоставления пар которого записывается как {3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_entrapment_fasta" xml:space="preserve">
+    <value>С {0}: брать пептиды-ловушки, подобранные по массе, из этого файла FASTA белков другого вида вместо перемешивания целевых последовательностей.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_entrapment_in_targets" xml:space="preserve">
+    <value>С {0}: также добавить для этой доли целевых последовательностей (до 1) пептид-ловушку, помещенный на случайный целевой белок, чтобы подтверждение на уровне белка, которое шаг с учетом белков дает ложным целевым, распространялось и на ловушки; только peptide_type в файле сопоставления пар помечает их как ловушки. Добавляется к ловушкам из {0} ({0} 0.1 {1} 0.1 дает 20% ловушек); в сумме не более 1 и не менее {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_training_input" xml:space="preserve">
+    <value>С {0}: дообучить модели на этих прогонах перед прогнозированием библиотеки. Поиск в прогонах выполняется по библиотеке, прогнозируемой так же, как без этого параметра, их экспорт обучающих данных дообучает модели MS2 и RT, а библиотека, по которой выполняется поиск для результата, прогнозируется дообученными моделями. Прогон не обязательно должен входить в {1}: прогон, не входящий в него, используется только для дообучения и отсутствует в результате. Дообученная модель сохраняется рядом с результатом как {2}, который в следующий раз принимает {3}. Применяются параметры раздела Library Tuning.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_training_search" xml:space="preserve">
+    <value>С {0} и {1}: этап, выбранный {2}, является этапом поиска прогонов настройки, а не результата: он выполняет поиск в прогонах {1} по библиотеке, прогнозируемой {3}, записывает в {4} и записывает экспорт обучающих данных, который читает {5}. Укажите его для каждого узла этого поиска, а остальным передайте ту же командную строку без него. Те же четыре задачи для любого числа прогонов настройки, включая один.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_training_input_list" xml:space="preserve">
+    <value>С {3}: файл прогонов {0}, по одному пути на строку (комментарии # игнорируются), как {1} для {2}: длинный список прогонов в командной строке может превысить ограничение длины командной строки Windows и скрывает остальные аргументы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_task_files" xml:space="preserve">
+    <value>С {0}: вывести файлы, которые задача читает и записывает для этой командной строки, по одному на строку как входные или выходные, с задачей и путем, и завершить работу без ее выполнения: что нужно передать узлу и что он передает дальше.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_cache_dir_property" xml:space="preserve">
+    <value>Папка кэша спектров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_spectra_cache" xml:space="preserve">
+    <value>Записывать ли {0} каждого файла данных при первом чтении, чтобы повторная оценка во втором проходе и последующие поиски читали его вместо файла данных. С {2} (по умолчанию) ничего не записывается, и каждый файл данных читается снова там, где нужны его спектры; спектры каждого файла хранятся в памяти во время его оценки, а кэша на диске нет, тогда как для данных Astral он составляет около 70% размера файлов данных. С {1} записывается кэш каждого файла данных, что замедляет первый поиск и немного ускоряет последующие поиски тех же файлов при параллельной обработке нескольких файлов. Уже существующий кэш читается в любом случае. См. также {3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_spectra_cache_property" xml:space="preserve">
+    <value>Записывать кэши спектров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_decoys_in_library_property" xml:space="preserve">
+    <value>Использовать ложные последовательности библиотеки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_demux_property" xml:space="preserve">
+    <value>Демультиплексировать смещенные окна</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_device_property" xml:space="preserve">
+    <value>Устройство для прогнозирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_experiment_fdr_property" xml:space="preserve">
+    <value>FDR эксперимента</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdr_level_property" xml:space="preserve">
+    <value>Уровень FDR эксперимента</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdrbench_property" xml:space="preserve">
+    <value>Выходной файл FDRBench</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdrbench_pass_property" xml:space="preserve">
+    <value>Проход FDRBench</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdrbench_per_run_property" xml:space="preserve">
+    <value>Строка FDRBench на прогон</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_feature_set_property" xml:space="preserve">
+    <value>Набор признаков FDR</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fragment_tolerance_property" xml:space="preserve">
+    <value>Допуск по фрагментам</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fragment_unit_property" xml:space="preserve">
+    <value>Единица допуска по фрагментам</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_model_diagnostics_property" xml:space="preserve">
+    <value>Записывать отчет диагностики модели</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_no_prefilter_property" xml:space="preserve">
+    <value>Оценка без предварительного фильтра</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files_property" xml:space="preserve">
+    <value>Параллельные файлы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files_caching_property" xml:space="preserve">
+    <value>Параллельные файлы (кэширование)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files_rescoring_property" xml:space="preserve">
+    <value>Параллельные файлы (повторная оценка)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files_scoring_property" xml:space="preserve">
+    <value>Параллельные файлы (оценка)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_protein_boost_property" xml:space="preserve">
+    <value>Усиление по белкам</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_protein_bonus_property" xml:space="preserve">
+    <value>Бонус по белкам</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_protein_fdr_property" xml:space="preserve">
+    <value>FDR белков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_reconciliation_compaction_fdr_property" xml:space="preserve">
+    <value>FDR согласования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_resolution_property" xml:space="preserve">
+    <value>Разрешение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_run_fdr_property" xml:space="preserve">
+    <value>FDR прогона</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_shared_peptides_property" xml:space="preserve">
+    <value>Общие пептиды</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_strip_entrapment_property" xml:space="preserve">
+    <value>Исключить ловушки из результата</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_threads_property" xml:space="preserve">
+    <value>Потоки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_training_export_max_q_property" xml:space="preserve">
+    <value>Максимальное q-значение для экспорта обучающих данных</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_verbose_property" xml:space="preserve">
+    <value>Подробный вывод</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_culture" xml:space="preserve">
+    <value>Выводить сообщения на указанном языке (en, ja, zh-Hans) вместо языка операционной системы. Числа в аргументах читаются в инвариантной культуре (точка как десятичный разделитель) независимо от языка, и аргумент можно указать в любом месте командной строки.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

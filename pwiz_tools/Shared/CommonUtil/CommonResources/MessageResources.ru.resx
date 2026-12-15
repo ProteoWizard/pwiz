@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+		Microsoft ResX Schema
+
+		Version 1.3
+
+		The primary goals of this format is to allow a simple XML format 
+		that is mostly human readable. The generation and parsing of the 
+		various data types are done through the TypeConverter classes 
+		associated with the data types.
+
+		Example:
+
+		... ado.net/XML headers & schema ...
+		<resheader name="resmimetype">text/microsoft-resx</resheader>
+		<resheader name="version">1.3</resheader>
+		<resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+		<resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+		<data name="Name1">this is my long string</data>
+		<data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+		<data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+			[base64 mime encoded serialized .NET Framework object]
+		</data>
+		<data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+			[base64 mime encoded string representing a byte array form of the .NET Framework object]
+		</data>
+
+		There are any number of "resheader" rows that contain simple 
+		name/value pairs.
+
+		Each data row contains a name, and value. The row also contains a 
+		type or mimetype. Type corresponds to a .NET class that support 
+		text/value conversion through the TypeConverter architecture. 
+		Classes that don't support this are serialized and stored with the 
+		mimetype set.
+
+		The mimetype is used for serialized objects, and tells the 
+		ResXResourceReader how to depersist the object. This is currently not 
+		extensible. For a given mimetype the value must be set accordingly:
+
+		Note - application/x-microsoft.net.object.binary.base64 is the format 
+		that the ResXResourceWriter will generate, however the reader can 
+		read any of the formats listed below.
+
+		mimetype: application/x-microsoft.net.object.binary.base64
+		value   : The object must be serialized with 
+			: System.Serialization.Formatters.Binary.BinaryFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.soap.base64
+		value   : The object must be serialized with 
+			: System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.bytearray.base64
+		value   : The object must be serialized into a byte array 
+			: using a System.ComponentModel.TypeConverter
+			: and then encoded with base64 encoding.
+	-->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="StreamEx_ReadOrThrow_Failed_reading__0__bytes__Source_may_be_corrupted_" xml:space="preserve">
+    <value>Не удалось прочитать {0} байт. Возможно, источник поврежден.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProcessRunner_KillAndWaitForExit_Warning__process__0__had_not_exited__1__seconds_after_being_killed__files_it_has_open_may_still_be_locked_" xml:space="preserve">
+    <value>Предупреждение: процесс {0} не завершился через {1} с после принудительного завершения; открытые им файлы могут оставаться заблокированными.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProcessRunner_Run_Run_command_" xml:space="preserve">
+    <value>Команда запуска:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Kernel32_CopyFileWithProgress_Failed_to_copy___0___to___1__" xml:space="preserve">
+    <value>Не удалось скопировать '{0}' в '{1}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileEx_SafeDelete_Path_is_empty" xml:space="preserve">
+    <value>Путь пуст</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileEx_SafeDelete_Unable_to_delete_directory___0_" xml:space="preserve">
+    <value>Не удалось удалить каталог: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileEx_SafeDelete_Path_contains_invalid_characters___0_" xml:space="preserve">
+    <value>Путь содержит недопустимые символы: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileEx_SafeDelete_Unable_to_delete_file_which_is_in_use___0_" xml:space="preserve">
+    <value>Не удалось удалить используемый файл: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileEx_SafeDelete_Unable_to_delete_read_only_file___0_" xml:space="preserve">
+    <value>Не удалось удалить файл, доступный только для чтения: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileEx_SafeDelete_Insufficient_permission_to_delete_file___0_" xml:space="preserve">
+    <value>Недостаточно прав для удаления файла: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileEx_SafeDelete_File_path_is_too_long___0_" xml:space="preserve">
+    <value>Слишком длинный путь к файлу: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileEx_SafeDelete_File_path_is_invalid___0_" xml:space="preserve">
+    <value>Недопустимый путь к файлу: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileEx_SafeDelete_Directory_could_not_be_found___0_" xml:space="preserve">
+    <value>Не удалось найти каталог: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_MapHttpException_The_request_to__0__timed_out__Please_try_again_" xml:space="preserve">
+    <value>Истекло время ожидания запроса к {0}. Повторите попытку.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_MapHttpException_No_network_connection_detected__Please_check_your_internet_connection_and_try_again_" xml:space="preserve">
+    <value>Сетевое подключение не обнаружено. Проверьте подключение к Интернету и повторите попытку.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_MapHttpException_Failed_to_resolve_host__0___Please_check_your_DNS_settings_or_VPN_proxy_" xml:space="preserve">
+    <value>Не удалось разрешить имя узла {0}. Проверьте настройки DNS или VPN/прокси.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_MapHttpException_Failed_to_connect_to__0___Please_check_your_network_connection__VPN_proxy__or_firewall_" xml:space="preserve">
+    <value>Не удалось подключиться к {0}. Проверьте сетевое подключение, VPN/прокси или брандмауэр.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_MapHttpException_The_connection_was_lost_during_download__Please_check_your_internet_connection_and_try_again_" xml:space="preserve">
+    <value>Соединение было потеряно во время скачивания. Проверьте подключение к Интернету и повторите попытку.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_ReadWithTimeout_The_read_operation_timed_out_while_downloading_from__0__" xml:space="preserve">
+    <value>Истекло время ожидания операции чтения при скачивании из {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_MapHttpException_server" xml:space="preserve">
+    <value>сервер</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_MapHttpException_The_requested_resource_at__0__was_not_found__HTTP_404___Please_verify_the_URL_" xml:space="preserve">
+    <value>Запрошенный ресурс {0} не найден (HTTP 404). Проверьте URL.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_MapHttpException_The_server__0__encountered_an_internal_error__HTTP_500___Please_try_again_later_or_contact_the_server_administrator_" xml:space="preserve">
+    <value>На сервере {0} произошла внутренняя ошибка (HTTP 500). Повторите попытку позже или обратитесь к администратору сервера.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_MapHttpException_Access_to__0__was_denied__HTTP_401___Authentication_may_be_required_" xml:space="preserve">
+    <value>Доступ к {0} запрещен (HTTP 401). Возможно, требуется проверка подлинности.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_MapHttpException_Access_to__0__was_forbidden__HTTP_403___You_may_not_have_permission_to_access_this_resource_" xml:space="preserve">
+    <value>Доступ к {0} запрещен (HTTP 403). Возможно, у вас нет разрешения на доступ к этому ресурсу.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_MapHttpException_Too_many_requests_to__0___HTTP_429___Please_wait_before_trying_again_" xml:space="preserve">
+    <value>Слишком много запросов к {0} (HTTP 429). Подождите, прежде чем повторить попытку.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_MapHttpException_The_server__0__returned_an_error__HTTP__1____Please_try_again_or_contact_support_" xml:space="preserve">
+    <value>Сервер {0} вернул ошибку (HTTP {1}). Повторите попытку или обратитесь в службу поддержки.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_GetProgressMessageWithSize_Downloaded__0__of__1_" xml:space="preserve">
+    <value>Скачано {0} из {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_GetProgressMessageWithSize_Uploaded__0__of__1_" xml:space="preserve">
+    <value>Отправлено {0} из {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HttpClientWithProgress_CreateResponseFailedException_Response_status_code_does_not_indicate_success___0____1___for__2_" xml:space="preserve">
+    <value>Код состояния ответа не указывает на успех: {0} ({1}) для {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileLockingProcessFinder_ToFileLockingException_The_file___0___was_locked_but_has_since_been_deleted_from___1__" xml:space="preserve">
+    <value>Файл '{0}' был заблокирован, но затем удален из '{1}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileLockingProcessFinder_ToFileLockingException_this_process" xml:space="preserve">
+    <value>этот процесс</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileLockingProcessFinder_ToFileLockingException_The_file___0___is_locked_by___1_" xml:space="preserve">
+    <value>Файл '{0}' заблокирован: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecisionNumber_Parse_Unable_to_parse___0___as_a_number" xml:space="preserve">
+    <value>Не удалось преобразовать '{0}' в число</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PositiveNumberFilterHandler_RejectNegative_The_filter_value_cannot_be_negative_" xml:space="preserve">
+    <value>Значение фильтра не может быть отрицательным.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListFilterHandler_MatchesComparison_Cannot_compare_a_list_of__0__values_with_a_list_of__1__values_" xml:space="preserve">
+    <value>Невозможно сравнить список значений длиной {0} со списком значений длиной {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SimpleFileSaver_GetTempFileName_Access_denied__unable_to_create_a_file_in_the_folder___0____Adjust_the_folder_write_" xml:space="preserve">
+    <value>Доступ запрещен: невозможно создать файл в папке '{0}'. Измените разрешения на запись для папки или повторите операцию после перемещения или копирования файлов в другую папку.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SimpleFileSaver_GetTempFileName_Failed_to_allocate_a_temporary_file_in_the_folder___0___after__1__attempts_" xml:space="preserve">
+    <value>Не удалось выделить временный файл в папке '{0}' (попыток: {1}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProgressReporter_Report__0____1_____2___3____4__elapsed_" xml:space="preserve">
+    <value>{0}  {1:0.00}% ({2:N0}/{3:N0}, прошло {4})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PipelineDriver_OnSkipped__0___skipping__its_outputs_are_current_" xml:space="preserve">
+    <value>{0}: пропуск, выходные данные актуальны</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PipelineDriver_OnStarting__0___starting" xml:space="preserve">
+    <value>{0}: запуск</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PipelineDriver_OnDone__0___done___1_F1_s_" xml:space="preserve">
+    <value>{0}: готово ({1:F1}s)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RehydrateFailedException_The__0__step_could_not_reload_its_results_from_the_intermediate_files__exit_code__1___" xml:space="preserve">
+    <value>Этапу {0} не удалось повторно загрузить результаты из промежуточных файлов (код выхода {1}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

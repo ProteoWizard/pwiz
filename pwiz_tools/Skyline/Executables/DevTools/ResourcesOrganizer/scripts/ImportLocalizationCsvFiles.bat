@@ -28,6 +28,15 @@ if exist localization.zh-Hans.csv (
     echo localization.zh-Hans.csv not found, skipping Chinese
 )
 
+REM Import Russian translations
+if exist localization.ru.csv (
+    echo Importing Russian translations from localization.ru.csv
+    REM Inside a parenthesized block %ERRORLEVEL% is expanded before the command runs; test it with ||
+    %RESORGANIZER% importLocalizationCsv --db ForImportLocalizationCsv.db --input localization.ru.csv --language ru || goto error
+) else (
+    echo localization.ru.csv not found, skipping Russian
+)
+
 REM Export updated resx files
 echo Exporting updated resx files
 %RESORGANIZER% exportResx --db ForImportLocalizationCsv.db ImportedResxFiles.zip

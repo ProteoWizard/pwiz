@@ -88,7 +88,7 @@ namespace pwiz.Osprey
         }
 
         /// <summary>
-        /// True when this run may write Japanese or Chinese: an explicit <c>--culture</c> (SkylineCmd's
+        /// True when this run may write Japanese, Chinese or Russian: an explicit <c>--culture</c> (SkylineCmd's
         /// rule), or a UI language Osprey ships translations for.
         /// </summary>
         private static bool UsesTranslatedText(string[] args)
@@ -103,7 +103,7 @@ namespace pwiz.Osprey
                 // A malformed --culture is reported by RunCommand; decide from the UI language.
             }
             string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-            return language == @"ja" || language == @"zh";
+            return language == @"ja" || language == @"zh" || language == @"ru";
         }
 
         /// <summary>

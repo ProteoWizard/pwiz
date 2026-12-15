@@ -28,6 +28,9 @@ pushd %PWIZ_ROOT%
 call %~dp0MakeResourcesDb.bat %WORKDIR%\CurrentRelease.db
 popd
 pushd %WORKDIR%
+REM Russian (ru) is not in LastReleaseResources.db yet either. Leaving it off --language keeps
+REM importLastVersion from reverting the Russian drafts: the .ru.resx files are left as they are.
+REM Add ru here once a release puts it in the baseline.
 %RESORGANIZER% importLastVersion --db CurrentRelease.db %LASTVERSIONDB% --output MergedResources.db --language ja zh-Hans
 if %ERRORLEVEL% neq 0 (
     goto error

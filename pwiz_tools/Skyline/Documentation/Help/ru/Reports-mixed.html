@@ -1,0 +1,849 @@
+<html><head>
+<meta charset="utf-8">
+<style>body {
+    font: .875em/1.35 'Segoe UI','Lucida Grande',Verdana,Arial,Helvetica,sans-serif;
+}
+.RowType {
+    font-size: 1.769em;
+    line-height: 1.3em;
+    font-family: 'Segoe UI Semibold','Segoe UI','Lucida Grande',Verdana,Arial,Helvetica,sans-serif;
+    color: #000;
+}
+table {
+border: 1px solid #bbb;
+border-collapse: collapse;
+    margin-bottom: 20px;
+    margin-top: 20px;
+}
+th {
+    background-color: #ededed;
+    color: #636363;
+    text-align: left;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    padding-right: 8px;
+    padding-left: 8px;
+    font-weight: bold;
+    border: 1px solid #bbb;
+}
+td {
+    color: #2a2a2a;
+    vertical-align: top;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    padding-right: 8px;
+    padding-left: 8px;
+    border: 1px solid #bbb;
+}
+.Hidden {
+    font-style: italic; 
+}
+.Obsolete {
+    text-decoration: line-through;
+}</style>
+</head><body>
+<div id="pwiz.Skyline.Model.Databinding.Entities.SkylineDocument"><span class="RowType">SkylineDocument</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Списки молекул</td><td class="ColumnDescription">Набор верхнего уровня, группирующий все молекулы в документе Skyline.</td><td class="ColumnType">Список <a href="#pwiz.Skyline.Model.Databinding.Entities.Protein">Список молекул</a></td></tr>
+<tr><td class="ColumnCaption">Повторы</td><td class="ColumnDescription">Повторы</td><td class="ColumnType">Список <a href="#pwiz.Skyline.Model.Databinding.Entities.Replicate">Повтор</a></td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.Protein"><span class="RowType">Список молекул</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Молекулы</td><td class="ColumnDescription">Молекулы в списке молекул.</td><td class="ColumnType">Список <a href="#pwiz.Skyline.Model.Databinding.Entities.Peptide">Молекула</a></td></tr>
+<tr><td class="ColumnCaption">Результаты списка молекул</td><td class="ColumnDescription">Результаты списка молекул</td><td class="ColumnType">Сопоставление ResultKey с <a href="#pwiz.Skyline.Model.Databinding.Entities.ProteinResult">Результат списка молекул</a></td></tr>
+<tr><td class="ColumnCaption">Имя списка молекул</td><td class="ColumnDescription">Имя списка молекул.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Описание белка</td><td class="ColumnDescription">При импорте белков в Skyline из общедоступных файлов последовательностей
+FASTA предоставляется описание белка. Описание белка также можно увидеть,
+наведя указатель мыши на имя белка в дереве пептидов.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Идентификатор белка</td><td class="ColumnDescription">Идентификатор белка</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Предпочтительное имя белка</td><td class="ColumnDescription">Предпочтительное имя белка</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Ген белка</td><td class="ColumnDescription">Ген белка</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Вид белка</td><td class="ColumnDescription">Вид белка</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Последовательность белка</td><td class="ColumnDescription">При импорте белков в Skyline из общедоступных файлов последовательностей
+FASTA доступна полная последовательность белка. Последовательность белка также можно увидеть,
+наведя указатель мыши на имя белка в дереве пептидов.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Автовыбор молекул</td><td class="ColumnDescription">Если значение истинно, Skyline будет автоматически добавлять молекулы в список молекул или удалять их из него на основе текущих настроек.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Покрытие последовательности белка</td><td class="ColumnDescription">Доля аминокислот в последовательности белка, которые могут входить в последовательность одного или нескольких дочерних пептидов.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Примечание к списку молекул</td><td class="ColumnDescription">Произвольное текстовое примечание к списку молекул.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Локатор списка молекул</td><td class="ColumnDescription">Уникальный идентификатор списка молекул в документе. Начинается с &quot;MoleculeGroup:&quot;.</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.Replicate"><span class="RowType">Повтор</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Имя повтора</td><td class="ColumnDescription">Имя повтора, присвоенное данным при импорте.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Файлы</td><td class="ColumnDescription">Файлы</td><td class="ColumnType">Список <a href="#pwiz.Skyline.Model.Databinding.Entities.ResultFile">Файл результатов</a></td></tr>
+<tr><td class="ColumnCaption">Тип образца</td><td class="ColumnDescription">Тип образца. Одно из следующих значений: 
+      Неизвестно (измеряемый образец)
+      Стандарт (внешний стандарт с известным количеством аналита для калибровочной кривой)
+      Контроль качества (с известным количеством аналита для проверки калибровки)
+      Растворитель
+      Бланк
+      Двойной бланк</td><td class="ColumnType">Тип образца</td></tr>
+<tr><td class="ColumnCaption">Концентрация аналита</td><td class="ColumnDescription">Известное количество аналита, добавленного во внешний стандарт или стандарт контроля качества.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Коэффициент разбавления образца</td><td class="ColumnDescription">Степень разбавления образца перед анализом. 
+Внешние стандарты обычно имеют коэффициент разбавления 1, а неизвестные образцы могут быть разбавлены с коэффициентом больше 1, чтобы попасть в диапазон количественного определения прибора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Имя серии</td><td class="ColumnDescription">Имя серии, к которой принадлежит этот повтор. Калибровочная кривая для конкретного повтора
+рассчитывается по подмножеству внешних стандартов с тем же именем серии.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Локатор повтора</td><td class="ColumnDescription">Уникальный идентификатор повтора в документе. Всегда состоит из &quot;Replicate:/&quot; и имени повтора.</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.Peptide"><span class="RowType">Молекула</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Прекурсоры</td><td class="ColumnDescription">Прекурсоры</td><td class="ColumnType">Список <a href="#pwiz.Skyline.Model.Databinding.Entities.Precursor">Прекурсор</a></td></tr>
+<tr><td class="ColumnCaption">Результаты молекулы</td><td class="ColumnDescription">Результаты, связанные с молекулой.</td><td class="ColumnType">Сопоставление ResultKey с <a href="#pwiz.Skyline.Model.Databinding.Entities.PeptideResult">Результат молекулы</a></td></tr>
+<tr><td class="ColumnCaption">Список молекул</td><td class="ColumnDescription">Группа молекул в документе Skyline.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Protein">Список молекул</a></td></tr>
+<tr><td class="ColumnCaption">Последовательность пептида</td><td class="ColumnDescription">Аминокислотная последовательность пептида.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Длина последовательности пептида</td><td class="ColumnDescription">Число аминокислот в последовательности пептида.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Модифицированная последовательность пептида</td><td class="ColumnDescription">Аминокислотная последовательность с указанием только разностей масс
+структурных модификаций (например, AC[+57]GR).</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.ProteomicSequence">ProteomicSequence</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Моноизотопные массы модифицированной последовательности пептида</td><td class="ColumnDescription">Модифицированная последовательность пептида, в которой модификации указаны их моноизотопными массами, например &quot;C[+57.021464]&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Средние массы модифицированной последовательности пептида</td><td class="ColumnDescription">Модифицированная последовательность пептида, в которой модификации указаны их средними массами, например &quot;C[+57.05162]&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Трехбуквенные коды модифицированной последовательности пептида</td><td class="ColumnDescription">Модифицированная последовательность пептида, в которой модификации указаны трехбуквенными кодами, например &quot;C[CAM]&quot;. Если у модификации нет трехбуквенного кода, используется ее полное название.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Полные имена модифицированной последовательности пептида</td><td class="ColumnDescription">Модифицированная последовательность пептида, в которой модификации указаны полными названиями, например &quot;C[Carbamidomethyl (C)]&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">ID Unimod модифицированной последовательности пептида</td><td class="ColumnDescription">Модифицированная последовательность пептида, в которой модификации указаны идентификаторами Unimod, например &quot;C(unimod:4)&quot;. Если у модификации нет идентификатора Unimod, используется ее полное название.</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Имя молекулы</td><td class="ColumnDescription">Общее название, которое может быть присвоено молекуле в нейтральной немеченой форме.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Формула молекулы</td><td class="ColumnDescription">Элементная химическая формула нейтральной немеченой молекулы, измеряемой на масс-спектрометре.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Тип стандарта</td><td class="ColumnDescription">Тип стандарта</td><td class="ColumnType">Тип стандарта</td></tr>
+<tr><td class="ColumnCaption">Предыдущая аминокислота</td><td class="ColumnDescription">Предыдущая аминокислота</td><td class="ColumnType">Char</td></tr>
+<tr><td class="ColumnCaption">Следующая аминокислота</td><td class="ColumnDescription">Аминокислотный остаток, расположенный в последовательности белка непосредственно после пептида.</td><td class="ColumnType">Char</td></tr>
+<tr><td class="ColumnCaption">Первая позиция</td><td class="ColumnDescription">Позиция первой (N-концевой) аминокислоты пептида в
+последовательности содержащего его белка или #N/A, если последовательность белка недоступна.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Последняя позиция</td><td class="ColumnDescription">Позиция последней (C-концевой) аминокислоты пептида в
+последовательности содержащего его белка или #N/A, если последовательность белка недоступна</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Пропущенные расщепления</td><td class="ColumnDescription">Число сайтов пропущенного расщепления в последовательности пептида</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Оценка калькулятора времени удерживания</td><td class="ColumnDescription">Исходная оценка пептида, полученная текущим
+калькулятором времени удерживания, если он используется (например, SSRCalc или оценка iRT)
+    </td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Прогнозируемое время удерживания</td><td class="ColumnDescription">Время удерживания, прогнозируемое регрессией времени удерживания
+между набором измеренных результатов и калькулятором времени удерживания (в настоящее время доступен только
+SSRCalc 3.0), или #N/A, если регрессия времени удерживания не назначена.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Среднее измеренное время удерживания</td><td class="ColumnDescription">Среднее время удерживания пептида по всем повторам</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явное время удерживания</td><td class="ColumnDescription">Точное прогнозируемое время удерживания (в минутах) для мишени; переопределяет все остальные методы прогнозирования.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явное окно времени удерживания</td><td class="ColumnDescription">Точное требуемое окно времени удерживания (в минутах) для мишени; переопределяет все остальные настройки, используемые для вычисления этого значения.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Метод нормализации</td><td class="ColumnDescription">Переопределение метода нормализации, используемого для данной молекулы при абсолютном количественном определении и сравнении групп.</td><td class="ColumnType">Метод нормализации</td></tr>
+<tr><td class="ColumnCaption">Суррогатный внешний стандарт</td><td class="ColumnDescription">Имя другого пептида или молекулы, аппроксимированная калибровочная кривая которого будет использоваться для количественного определения этого пептида или молекулы</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Примечание к молекуле</td><td class="ColumnDescription">Произвольное текстовое примечание к молекуле.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Локатор молекулы</td><td class="ColumnDescription">Уникальный идентификатор молекулы в документе. Начинается с &quot;Molecule:&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Концентрация внутреннего стандарта</td><td class="ColumnDescription">Количество внутреннего стандарта в образце.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Множитель концентрации</td><td class="ColumnDescription">Значение, на которое умножается &quot;концентрация аналита&quot; повтора, чтобы получить конкретную концентрацию данного пептида или молекулы.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Калибровочная кривая</td><td class="ColumnDescription">Калибровочная кривая, рассчитанная по повторам с типом образца &quot;Стандарт&quot; и заданным значением &quot;Концентрация аналита&quot;.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.CalibrationCurveMetrics">Калибровочная кривая</a></td></tr>
+<tr><td class="ColumnCaption">Аналитические характеристики</td><td class="ColumnDescription">Пределы обнаружения и количественного определения для пептида или молекулы. Метод их расчета можно выбрать на вкладке &quot;Количественное определение&quot; в настройках пептидов.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.FiguresOfMerit">Аналитические характеристики</a></td></tr>
+<tr><td class="ColumnCaption">InChiKey</td><td class="ColumnDescription">Стандартизированный идентификатор молекулы</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">CAS</td><td class="ColumnDescription">Стандартизированный идентификатор молекулы</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">HMDB</td><td class="ColumnDescription">Стандартизированный идентификатор молекулы</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">InChI</td><td class="ColumnDescription">Стандартизированный идентификатор молекулы</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">SMILES</td><td class="ColumnDescription">Стандартизированный идентификатор молекулы</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">KEGG</td><td class="ColumnDescription">Стандартизированный идентификатор молекулы</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Автовыбор прекурсоров</td><td class="ColumnDescription">Если значение истинно, Skyline будет автоматически добавлять или удалять прекурсоры на основе фильтра настроек переходов, спектральной библиотеки и т. д.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">ID группы атрибутов</td><td class="ColumnDescription">Влияет на группировку пептидов или молекул при расчете доли площади атрибута.</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.CalibrationCurveMetrics"><span class="RowType">Калибровочная кривая</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Наклон</td><td class="ColumnDescription">Коэффициент при линейном члене аппроксимирующей кривой или прямой.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Свободный член</td><td class="ColumnDescription">Свободный член аппроксимирующей прямой или кривой</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Точка излома</td><td class="ColumnDescription">Для билинейной регрессии - координата X точки пересечения двух прямых.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Число точек</td><td class="ColumnDescription">Число точек данных, использованных при аппроксимации кривой.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Квадратичный коэффициент</td><td class="ColumnDescription">Коэффициент при члене x в квадрате в квадратичной регрессии.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">R-квадрат</td><td class="ColumnDescription">Коэффициент детерминации</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Сообщение об ошибке</td><td class="ColumnDescription">Текст сообщения об ошибке, возникшей при попытке вычислить это значение (если была).</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.FiguresOfMerit"><span class="RowType">Аналитические характеристики</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Предел обнаружения</td><td class="ColumnDescription"> Нижний предел концентрации, при котором аналит можно надежно отличить от холостой пробы.
+      Параметры расчета нижнего предела обнаружения можно задать на вкладке &quot;Количественное определение&quot; в настройках пептидов.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Предел количественного определения</td><td class="ColumnDescription">Нижний предел концентрации, при котором аналит считается поддающимся количественному определению.
+Параметры определения этого значения можно задать на вкладке &quot;Количественное определение&quot; в настройках пептидов.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.ProteinResult"><span class="RowType">Результат списка молекул</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Повтор</td><td class="ColumnDescription">Повтор</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Replicate">Повтор</a></td></tr>
+<tr><td class="ColumnCaption">Содержание списка молекул</td><td class="ColumnDescription">Число, отражающее содержание списка молекул.
+Обычно это сумма площадей пиков переходов, но значение может отличаться в зависимости от метода нормализации, заданного в настройках количественного определения молекул.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Protein+AbundanceValue">AbundanceValue</a></td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Collections.ResultKey"><span class="RowType">ResultKey</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Индекс повтора</td><td class="ColumnDescription">Индекс повтора</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Имя повтора</td><td class="ColumnDescription">Имя повтора, присвоенное данным при импорте.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Индекс файла</td><td class="ColumnDescription">Индекс файла</td><td class="ColumnType">Int32</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.ResultFile"><span class="RowType">Файл результатов</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Повтор</td><td class="ColumnDescription">Повтор</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Replicate">Повтор</a></td></tr>
+<tr><td class="ColumnCaption">Имя файла</td><td class="ColumnDescription">Имя файла, из которого импортированы данные</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Путь к файлу</td><td class="ColumnDescription">Полный путь и имя файла, из которого импортированы данные.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Имя образца</td><td class="ColumnDescription">Имя образца, если данные импортированы из многообразцового файла WIFF,
+или повторно имя файла для других типов файлов.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Время изменения</td><td class="ColumnDescription">Последние дата и время изменения исходного файла масс-спектрометра
+на диске</td><td class="ColumnType">DateTime</td></tr>
+<tr><td class="ColumnCaption">Время сбора данных</td><td class="ColumnDescription">Последние дата и время, когда масс-спектрометр начал сбор данных этого
+повтора. Или #N/A, если файл был импортирован версией старше 1.1.</td><td class="ColumnType">DateTime</td></tr>
+<tr><td class="ColumnCaption">Явная площадь глобального стандарта</td><td class="ColumnDescription">Значение, используемое при расчете значения &quot;Отношение к глобальным стандартам&quot;. 
+    Используйте его, если нужно нормализовать площади пиков в конкретном повторе делением на значение, рассчитанное вне Skyline.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Площадь полного ионного тока</td><td class="ColumnDescription">Интеграл полного ионного тока по всему прогону.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Единицы ионной подвижности</td><td class="ColumnDescription">Единицы ионной подвижности, используемые при извлечении хроматограмм.</td><td class="ColumnType">eIonMobilityUnits</td></tr>
+<tr><td class="ColumnCaption">Локатор файла результатов</td><td class="ColumnDescription">Уникальный идентификатор файла результатов в документе. Начинается с &quot;ResultFile:/&quot;, за которым следует имя повтора. 
+Обычно заканчивается именем файла результатов, но может содержать дополнительные атрибуты, например полный путь, если имя файла в повторе не уникально.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Идентификатор образца</td><td class="ColumnDescription">Произвольный текстовый идентификатор образца (может быть общим для нескольких файлов). Считывается из атрибута &quot;sample id&quot; импортированного файла результатов</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Серийный номер прибора</td><td class="ColumnDescription">Серийный номер прибора, прочитанный из импортированного файла результатов</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Медиана площади пика</td><td class="ColumnDescription">Медианная площадь пика перехода среди результатов переходов в данном файле результатов.
+Эта медианная площадь пика используется, если метод нормализации - &quot;Выравнивание медиан&quot;.
+Если есть тип метки внутреннего стандарта, медианная площадь пика рассчитывается только по площадям пиков переходов, у прекурсоров которых тип метки - внутренний стандарт.
+Если площадей пиков внутреннего стандарта нет, медианная площадь пика перехода рассчитывается по площадям пиков всех переходов.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Делитель нормализации</td><td class="ColumnDescription">Число, на которое делятся наблюдаемые значения при использовании метода нормализации по умолчанию.
+Метод нормализации по умолчанию задается на вкладке &quot;Количественное определение&quot; в диалоговом окне настроек пептидов или молекул.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.Precursor"><span class="RowType">Прекурсор</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Молекула</td><td class="ColumnDescription">Молекулы входят в списки молекул и содержат прекурсоры.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Peptide">Молекула</a></td></tr>
+<tr><td class="ColumnCaption">Переходы</td><td class="ColumnDescription">Переходы</td><td class="ColumnType">Список <a href="#pwiz.Skyline.Model.Databinding.Entities.Transition">Переход</a></td></tr>
+<tr><td class="ColumnCaption">Результаты прекурсора</td><td class="ColumnDescription">Результаты прекурсора</td><td class="ColumnType">Сопоставление ResultKey с <a href="#pwiz.Skyline.Model.Databinding.Entities.PrecursorResult">Результат прекурсора</a></td></tr>
+<tr><td class="ColumnCaption">Сводка результатов прекурсора</td><td class="ColumnDescription">Сводка результатов прекурсора</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.PrecursorResultSummary">PrecursorResultSummary</a></td></tr>
+<tr><td class="ColumnCaption">Заряд прекурсора</td><td class="ColumnDescription">Заряд иона-прекурсора.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Тип изотопной метки</td><td class="ColumnDescription">Имя типа метки, связанного с ионом-прекурсором (легкий/тяжелый),
+указывающее, какие изотопные модификации применены</td><td class="ColumnType">Тип изотопной метки</td></tr>
+<tr><td class="ColumnCaption">Нейтральная масса прекурсора</td><td class="ColumnDescription">Нейтральная масса прекурсора в дальтонах</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Число переходов</td><td class="ColumnDescription">Число переходов в этом прекурсоре.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Имя иона-прекурсора</td><td class="ColumnDescription">Имя прекурсора.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Формула иона-прекурсора</td><td class="ColumnDescription">Формула иона-прекурсора.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Нейтральная формула прекурсора</td><td class="ColumnDescription">Формула иона-прекурсора. Устарело; вместо этого следует использовать &quot;PrecursorIonFomula&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Аддукт прекурсора</td><td class="ColumnDescription">Аддукт, применяемый к молекуле для получения прекурсора.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">m/z прекурсора</td><td class="ColumnDescription">Отношение массы к заряду (m/z) иона-прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Энергия соударений</td><td class="ColumnDescription">Энергия соударений для иона-прекурсора согласно стандартному уравнению энергии соударений
+для конкретного прибора/производителя в Skyline</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Потенциал декластеризации</td><td class="ColumnDescription">Потенциал декластеризации для иона-прекурсора согласно стандартному
+уравнению потенциала декластеризации для конкретного прибора/производителя в Skyline</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Модифицированная последовательность</td><td class="ColumnDescription">Последовательность пептида, включая любые модификации аминокислот, например
+алкилирование цистеина. (пример: AGLC[+57]QTFVYGGC[+57]R)</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.ProteomicSequence">ProteomicSequence</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Моноизотопные массы модифицированной последовательности</td><td class="ColumnDescription">Модифицированная последовательность прекурсора, в которой модификации указаны их моноизотопными массами, например &quot;C[+57.021464]&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Средние массы модифицированной последовательности</td><td class="ColumnDescription">Модифицированная последовательность прекурсора, в которой модификации указаны их средними массами, например &quot;C[+57.05162]&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Трехбуквенные коды модифицированной последовательности</td><td class="ColumnDescription">Модифицированная последовательность прекурсора, в которой модификации указаны трехбуквенными кодами, например &quot;C[CAM]&quot;. Если у модификации нет трехбуквенного кода, используется ее полное название.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Полные имена модифицированной последовательности</td><td class="ColumnDescription">Модифицированная последовательность прекурсора, в которой модификации указаны полными названиями, например &quot;C[Carbamidomethyl (C)]&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">ID Unimod модифицированной последовательности</td><td class="ColumnDescription">Модифицированная последовательность прекурсора, в которой модификации указаны идентификаторами Unimod, например &quot;C(unimod:4)&quot;. Если у модификации нет идентификатора Unimod, используется ее полное название.</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Явная энергия соударений прекурсора</td><td class="ColumnDescription">Точная требуемая энергия соударений для мишени в методах SRM или списках переходов; переопределяет все значения модели и библиотеки оптимизации. В свою очередь может быть переопределена явной энергией соударений для отдельного перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явное компенсационное напряжение</td><td class="ColumnDescription">Точное требуемое компенсационное напряжение (фильтр ионной подвижности) для мишени в методах SRM или списках переходов; переопределяет все значения модели и библиотеки оптимизации.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явная ионная подвижность</td><td class="ColumnDescription">Значение ионной подвижности в центре окна фильтра, используемого при извлечении хроматограмм</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явные единицы ионной подвижности</td><td class="ColumnDescription">Единицы явных значений ионной подвижности.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Явное сечение столкновений</td><td class="ColumnDescription">Точное требуемое сечение столкновений (в квадратных ангстремах), которое преобразуется в ионную подвижность и используется для извлечения хроматограмм из масс-спектров с ионной подвижностью; переопределяет все значения модели. </td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Концентрация прекурсора</td><td class="ColumnDescription">Концентрация, в которой этот прекурсор был добавлен в образец. Используется для построения кривых отклика изотопологов.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Библиотечная ионная подвижность</td><td class="ColumnDescription">Сведения об ионной подвижности прекурсора из библиотеки ионной подвижности</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.IonMobilityObject">IonMobilityObject</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Библиотечное значение ионной подвижности</td><td class="ColumnDescription">Ионная подвижность прекурсора из библиотеки ионной подвижности</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Библиотечные единицы ионной подвижности</td><td class="ColumnDescription">Единицы значения ионной подвижности из библиотеки</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Библиотечное сечение столкновений</td><td class="ColumnDescription">Сечение столкновений прекурсора из библиотеки ионной подвижности</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Библиотечное смещение ионной подвижности при высокой энергии</td><td class="ColumnDescription">Высокоэнергетическое смещение для прекурсора из библиотеки ионной подвижности</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Фильтр спектров</td><td class="ColumnDescription">Дополнительные критерии, которым должны удовлетворять спектры для включения в хроматограмму выделенного иона</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Примечание к прекурсору</td><td class="ColumnDescription">Произвольное текстовое примечание к прекурсору, добавленное командой &quot;Изменить примечание&quot; в
+меню &quot;Правка&quot;</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Имя библиотеки</td><td class="ColumnDescription">Имя спектральной библиотеки MS/MS, если с ионом-прекурсором
+связан спектр спектральной библиотеки MS/MS.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Тип библиотеки</td><td class="ColumnDescription">Тип спектральной библиотеки MS/MS (BiblioSpec, GPM, NIST), если с ионом-прекурсором
+связан спектр спектральной библиотеки MS/MS.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Библиотечная оценка вероятности</td><td class="ColumnDescription">Вероятностная оценка, присвоенная этому совпадению во входных файлах, по которым построена спектральная библиотека.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Библиотечная оценка 1</td><td class="ColumnDescription">Исходная оценка пептида в библиотеке, которая может использоваться или не использоваться для ранжирования
+прекурсоров белка.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Библиотечная оценка 2</td><td class="ColumnDescription">Исходная оценка пептида в библиотеке, которая может использоваться или не использоваться для ранжирования
+прекурсоров белка.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Библиотечная оценка 3</td><td class="ColumnDescription">Исходная оценка пептида в библиотеке, которая может использоваться или не использоваться для ранжирования
+прекурсоров белка.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Ложный</td><td class="ColumnDescription">Истинно, если это ложный прекурсор.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Сдвиг m/z ложной последовательности</td><td class="ColumnDescription">Сдвиг m/z, применяемый к прекурсору для получения
+ложного m/z</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Автовыбор переходов</td><td class="ColumnDescription">Если значение истинно, Skyline будет автоматически добавлять или удалять переходы прекурсора в зависимости от фильтра настроек переходов, спектральной библиотеки и т. д.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Целевое отношение качественных ионов</td><td class="ColumnDescription">Среднее значений отношения качественных ионов по всем повторам внешних стандартов, не исключенным из калибровки.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Образцовый пик</td><td class="ColumnDescription">Пик с наилучшей оценкой из одного из повторов документа или одних из явных границ пика из библиотеки</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.SourcedPeakValue">SourcedPeakValue</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Эталонное время удерживания</td><td class="ColumnDescription">Нормализованное время удерживания вершины пика с наилучшей оценкой</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Эталонное время начала</td><td class="ColumnDescription">Нормализованное время удерживания начала пика из повтора или файла библиотеки с наилучшей оценкой</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Эталонное время окончания</td><td class="ColumnDescription">Нормализованное время удерживания конца пика из повтора или файла библиотеки с наилучшей оценкой</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Эталонная оценка</td><td class="ColumnDescription">Оценка пика с наилучшей оценкой в повторе или библиотеке</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Эталонное имя повтора</td><td class="ColumnDescription">Имя повтора с пиком, имеющим наилучшую оценку</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Эталонное имя библиотеки</td><td class="ColumnDescription">Имя библиотеки с пиком, имеющим наилучшую оценку</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Эталонный путь к файлу</td><td class="ColumnDescription">Путь к файлу результатов с пиком, имеющим наилучшую оценку</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Локатор прекурсора</td><td class="ColumnDescription">Уникальный идентификатор прекурсора в документе. Начинается с &quot;Precursor:&quot; и обычно заканчивается типом метки прекурсора, за которым следует его аддукт.</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.PrecursorResultSummary"><span class="RowType">PrecursorResultSummary</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Лучшее время удерживания</td><td class="ColumnDescription">Значение RetentionTime перехода с наибольшей
+максимальной интенсивностью для прекурсора.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.RetentionTimeSummary">RetentionTimeSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Мин. лучшее время удерживания</td><td class="ColumnDescription">Минимум значений BestRetentionTime прекурсора</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Макс. лучшее время удерживания</td><td class="ColumnDescription">Максимум значений BestRetentionTime прекурсора</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Диапазон лучшего времени удерживания</td><td class="ColumnDescription">Разность между MaxBestRetentionTime и
+MinBestRetentionTime, позволяющая оценить разброс измеренных
+времен удерживания.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Среднее лучшее время удерживания</td><td class="ColumnDescription">Среднее значений BestRetentionTime прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdev лучшего времени удерживания</td><td class="ColumnDescription">Стандартное отклонение значений BestRetentionTime
+      прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV лучшего времени удерживания</td><td class="ColumnDescription">Коэффициент вариации (CV) значений
+BestRetentionTime прекурсора.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">q-значение обнаружения</td><td class="ColumnDescription">Оценка частоты ложных обнаружений (FDR), присваиваемая каждому выбранному пику мишени после применения модели mProphet.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.DetectionQValueSummary">DetectionQValueSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Мин. q-значение обнаружения</td><td class="ColumnDescription">Минимум оценки частоты ложных обнаружений (FDR), присвоенной каждому выбранному пику мишени после применения модели mProphet.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Макс. q-значение обнаружения</td><td class="ColumnDescription">Максимум оценки частоты ложных обнаружений (FDR), присвоенной каждому выбранному пику мишени после применения
+модели mProphet.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Медиана q-значения обнаружения</td><td class="ColumnDescription">Медиана оценки частоты ложных обнаружений (FDR), присвоенной каждому выбранному пику мишени после применения модели mProphet.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Макс. FWHM</td><td class="ColumnDescription">Максимальная полная ширина на половине высоты (FWHM) среди переходов
+прекурсора.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.FwhmSummary">FwhmSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Средняя макс. FWHM</td><td class="ColumnDescription">Среднее значений MaxFwhm (ширина пика) прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdev максимальной Fwhm</td><td class="ColumnDescription">Стандартное отклонение значений MaxFwhm (ширина пика) прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV макс. FWHM</td><td class="ColumnDescription">Коэффициент вариации (CV) значений MaxFwhm (ширина пика)
+прекурсора.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Общая площадь</td><td class="ColumnDescription">Сумма значений Area всех отдельных переходов данного
+прекурсора.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.AreaSummary">AreaSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Средняя общая площадь</td><td class="ColumnDescription">Среднее значений TotalArea прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdev общей площади</td><td class="ColumnDescription">Стандартное отклонение значений TotalArea прекурсора</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV общей площади</td><td class="ColumnDescription">Коэффициент вариации (CV) значений TotalArea прекурсора</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Отношение общих площадей</td><td class="ColumnDescription">Отношение TotalArea этого прекурсора к первому типу метки
+внутреннего стандарта; до версии 0.7 это всегда было отношение легкий/тяжелый и отображалось для
+тяжелого прекурсора.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.AreaRatioSummary">AreaRatioSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Среднее отношение общих площадей</td><td class="ColumnDescription"> Среднее значений TotalAreaRatio прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdev отношения общих площадей</td><td class="ColumnDescription">Стандартное отклонение значений TotalAreaNormalized
+прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV отношения общих площадей</td><td class="ColumnDescription">Коэффициент вариации (CV) значений TotalAreaRatio прекурсора</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Нормализованная общая площадь</td><td class="ColumnDescription">Значение TotalArea, нормализованное на сумму значений TotalArea
+всех пептидных прекурсоров в документе</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.AreaNormalizedSummary">AreaNormalizedSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Средняя нормализованная общая площадь</td><td class="ColumnDescription">Среднее значений TotalAreaNormalized прекурсора</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdev нормализованной общей площади</td><td class="ColumnDescription">Stdev нормализованной общей площади</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV нормализованной общей площади</td><td class="ColumnDescription">Коэффициент вариации (CV) значений TotalAreaNormalized прекурсора.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Макс. высота</td><td class="ColumnDescription">Макс. высота</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.AreaSummary">AreaSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Средняя макс. высота</td><td class="ColumnDescription">Средняя макс. высота</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdev максимальной высоты</td><td class="ColumnDescription">Stdev максимальной высоты</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV макс. высоты</td><td class="ColumnDescription">CV макс. высоты</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.PeptideResult"><span class="RowType">Результат молекулы</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Доля найденных пиков молекулы</td><td class="ColumnDescription">Доля найденных пиков молекулы</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Время удерживания молекулы</td><td class="ColumnDescription">Среднее значений лучшего времени удерживания прекурсоров в конкретном повторе.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Прогнозируемое время удерживания для результата</td><td class="ColumnDescription">Время удерживания пептида в каждом повторе.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Отношение к стандарту</td><td class="ColumnDescription">Отношение площадей пептида легкий/тяжелый</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Лучший повтор</td><td class="ColumnDescription">Истинно, если у этого повтора наибольшая общая оценка пика пептида.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Доля модифицированной площади</td><td class="ColumnDescription">Нормализованная площадь результата этого пептида, деленная на сумму результатов всех пептидов этого белка и повтора с той же немодифицированной последовательностью.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Доля площади атрибута</td><td class="ColumnDescription">Отношение нормализованной площади к сумме нормализованных площадей всех остальных пептидов или молекул в документе с той же долей площади атрибута.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Файл результатов</td><td class="ColumnDescription">Файл результатов</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.ResultFile">Файл результатов</a></td></tr>
+<tr><td class="ColumnCaption">Результат списка молекул</td><td class="ColumnDescription">Результат списка молекул</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.ProteinResult">Результат списка молекул</a></td></tr>
+<tr><td class="ColumnCaption">Исключить из калибровки</td><td class="ColumnDescription">Следует ли исключить результаты этого повтора из расчета калибровочной кривой пептида.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Количественное определение</td><td class="ColumnDescription">Значения, связанные с использованием калибровочной кривой или метода нормализации для количественного определения аналита.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.QuantificationResult">QuantificationResult</a></td></tr>
+<tr><td class="ColumnCaption">Калибровочная кривая повтора</td><td class="ColumnDescription">Калибровочная кривая, построенная по повторам с тем же именем серии, что и у этого повтора.
+Если для какого-либо прекурсора этого пептида задана концентрация прекурсора, калибровочная кривая будет кривой отклика изотопологов.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.CalibrationCurveMetrics">Калибровочная кривая</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Наклон повтора</td><td class="ColumnDescription">Наклон калибровочной кривой повтора</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Свободный член повтора</td><td class="ColumnDescription">Свободный член калибровочной кривой повтора</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Точка излома повтора</td><td class="ColumnDescription">Точка излома билинейной калибровочной кривой повтора</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Число точек повтора</td><td class="ColumnDescription">Число точек данных, по которым аппроксимирована калибровочная кривая повтора</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Квадратичный коэффициент повтора</td><td class="ColumnDescription">Коэффициент при члене x в квадрате калибровочной кривой повтора</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">R-квадрат повтора</td><td class="ColumnDescription">Коэффициент детерминации калибровочной кривой повтора</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Сообщение об ошибке повтора</td><td class="ColumnDescription">Текст сообщения об ошибке, возникшей при попытке аппроксимации калибровочной кривой повтора (если была)</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Аналитические характеристики серии</td><td class="ColumnDescription">Аналитические характеристики, рассчитанные по подмножеству повторов внешних стандартов с тем же именем серии, что и у этого повтора.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.FiguresOfMerit">Аналитические характеристики</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Предел обнаружения серии</td><td class="ColumnDescription">Нижний предел обнаружения, рассчитанный по подмножеству повторов внешних стандартов с тем же именем серии, что и у этого повтора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Предел количественного определения серии</td><td class="ColumnDescription">Нижний предел количественного определения, рассчитанный по подмножеству повторов внешних стандартов с тем же именем серии, что и у этого повтора.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Явная концентрация аналита</td><td class="ColumnDescription">Концентрация данной молекулы или пептида в данном повторе.
+Если явная концентрация аналита не задана, концентрация аналита считается равной 
+концентрации аналита для повтора, умноженной на множитель концентрации пептида или молекулы.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Число совпадений пептид-спектр</td><td class="ColumnDescription">Число спектров в спектральной библиотеке, соответствующих пептиду и файлу результатов.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Локатор результата молекулы</td><td class="ColumnDescription">Уникальный идентификатор результата молекулы в документе. Начинается с &quot;MoleculeResult:&quot; и содержит имя молекулы и имя повтора.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">RatioLightToHeavy</td><td class="ColumnDescription"></td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">DotProductLightToHeavy</td><td class="ColumnDescription"></td><td class="ColumnType">Double</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.Protein+AbundanceValue"><span class="RowType">AbundanceValue</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Содержание списка молекул (необработанное)</td><td class="ColumnDescription">Число, отражающее содержание списка молекул.
+Обычно это сумма площадей пиков переходов, но значение может отличаться в зависимости от метода нормализации, заданного в настройках количественного определения молекул.
+Доступно, даже если отсутствующие данные влияют на сравнение между повторами.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Содержание списка молекул (строгое)</td><td class="ColumnDescription">Число, отражающее содержание списка молекул.
+Обычно это сумма площадей пиков переходов, но значение может отличаться в зависимости от метода нормализации, заданного в настройках количественного определения молекул.
+Недоступно, если отсутствующие данные влияют на сравнение между повторами.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Содержание списка молекул (сообщение)</td><td class="ColumnDescription">Предупреждение, если отсутствующие данные влияют на сравнение значений &quot;Содержание списка молекул&quot; между повторами</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.Transition"><span class="RowType">Переход</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Прекурсор</td><td class="ColumnDescription">Прекурсор</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Precursor">Прекурсор</a></td></tr>
+<tr><td class="ColumnCaption">Результаты переходов</td><td class="ColumnDescription">Результаты переходов</td><td class="ColumnType">Сопоставление ResultKey с <a href="#pwiz.Skyline.Model.Databinding.Entities.TransitionResult">Результат перехода</a></td></tr>
+<tr><td class="ColumnCaption">Сводка результатов переходов</td><td class="ColumnDescription">Сводка результатов переходов</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.TransitionResultSummary">TransitionResultSummary</a></td></tr>
+<tr><td class="ColumnCaption">Заряд продукта</td><td class="ColumnDescription">Заряд (z) иона-продукта.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Нейтральная масса продукта</td><td class="ColumnDescription">Нейтральная масса пептидного фрагмента иона-продукта в дальтонах.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">m/z продукта</td><td class="ColumnDescription">Отношение массы к заряду (m/z) иона-продукта.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Фрагментный ион</td><td class="ColumnDescription">Название фрагмента пептида иона-продукта (например, y8, y10, b7 и т. д.).</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Формула иона-продукта</td><td class="ColumnDescription">Формула иона-продукта.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Нейтральная формула продукта</td><td class="ColumnDescription">Формула иона-продукта. Устарело; вместо этого следует использовать &quot;ProductIonFormula&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Аддукт продукта</td><td class="ColumnDescription">Аддукт, примененный к иону-продукту.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Тип фрагментного иона</td><td class="ColumnDescription">Тип иона-продукта (y, b, c, z, a, x, прекурсор)</td><td class="ColumnType">IonType</td></tr>
+<tr><td class="ColumnCaption">Порядковый номер фрагментного иона</td><td class="ColumnDescription">Позиция аминокислоты в пептиде, после которой (с C-конца)
+пептид расщепился при фрагментации. (например, 8, 10, 7 и т. д.)</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Аминокислота расщепления</td><td class="ColumnDescription">Конкретный аминокислотный остаток пептида, после которого (с C-конца)
+пептид расщепился при фрагментации. (например, P, M, S, T и т. д.)</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Нейтральная масса потери</td><td class="ColumnDescription">Общая масса всех нейтральных потерь этого фрагмента.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Потери</td><td class="ColumnDescription">Список всех нейтральных потерь этого фрагмента через запятую</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Формулы потерь</td><td class="ColumnDescription">Список химических формул всех нейтральных потерь этого фрагмента через запятую или пусто, если не для всех потерь есть формулы</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Количественный</td><td class="ColumnDescription">Следует ли учитывать площадь пика перехода при количественном определении пептидов.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Явная энергия соударений</td><td class="ColumnDescription">Точная требуемая энергия соударений для мишени в методах SRM или списках переходов; переопределяет все значения модели, библиотеки оптимизации или явные значения для прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явное значение S-Lens</td><td class="ColumnDescription">Точное требуемое значение S-линзы (только для приборов Thermo) для мишени в методах SRM или списках переходов.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явное напряжение на конусе</td><td class="ColumnDescription">Точное требуемое напряжение на конусе (только для приборов Waters) для мишени в методах SRM или списках переходов.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явный потенциал декластеризации</td><td class="ColumnDescription">Точный требуемый потенциал декластеризации (только для приборов SCIEX) для мишени в методах SRM или списках переходов; переопределяет все значения модели.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явное смещение ионной подвижности при высокой энергии</td><td class="ColumnDescription">Высокоэнергетическое смещение ионной подвижности, используемое при извлечении хроматограмм</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Примечание к переходу</td><td class="ColumnDescription">Произвольное текстовое примечание к переходу, добавленное командой &quot;Изменить примечание&quot; в
+меню &quot;Правка&quot;</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Ранг в библиотеке</td><td class="ColumnDescription">Ранг этого перехода по LibraryIntensity среди всех переходов,
+разрешенных настройками фильтра переходов; в интерфейсе отображается как “(rank #)”.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Интенсивность в библиотеке</td><td class="ColumnDescription">Интенсивность пика MS/MS, соответствующая иону-продукту перехода
+в соответствующем библиотечном спектре.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Индекс изотопного распределения</td><td class="ColumnDescription">Ноль для моноизотопного пика, 1 для M+1, 2 для M+2 и т. д. </td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Ранг в изотопном распределении</td><td class="ColumnDescription">Ранг на основе IsotopeDistProportion среди всех изотопных
+пиков прогнозируемого изотопного распределения; в интерфейсе отображается как “(irank #)”.
+В настоящее время доступен только для переходов прекурсоров, отфильтрованных из сканов MS1
+высокого разрешения.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Доля в изотопном распределении</td><td class="ColumnDescription">Доля всего изотопного распределения, прогнозируемая для
+этого изотопного пика. В настоящее время доступна только для переходов прекурсоров, отфильтрованных из сканов MS1
+высокого разрешения.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Ширина фильтра полного сканирования</td><td class="ColumnDescription">Ширина фильтра полного сканирования</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Переход ложный</td><td class="ColumnDescription">True, если это ложный переход</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Сдвиг m/z ложной последовательности продукта</td><td class="ColumnDescription">Сдвиг m/z, применяемый к иону-продукту для получения
+ложного m/z.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Локатор перехода</td><td class="ColumnDescription">Уникальный идентификатор перехода в документе. Начинается с &quot;Transition:&quot;.</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.TransitionResultSummary"><span class="RowType">TransitionResultSummary</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Время удерживания</td><td class="ColumnDescription">Время удерживания в точке максимальной интенсивности пика перехода.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.RetentionTimeSummary">RetentionTimeSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Мин. время удерживания</td><td class="ColumnDescription">Минимум значений RetentionTime перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Макс. время удерживания</td><td class="ColumnDescription">Максимум значений RetentionTime перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Диапазон времени удерживания</td><td class="ColumnDescription">Разность между MaxRetentionTime и
+MinRetentionTime, позволяющая оценить разброс измеренных
+времен удерживания.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Среднее время удерживания</td><td class="ColumnDescription">Среднее значений RetentionTime перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdev времени удерживания</td><td class="ColumnDescription">Стандартное отклонение значений RetentionTime перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV времени удерживания</td><td class="ColumnDescription">Коэффициент вариации (CV) значений RetentionTime перехода.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">FWHM</td><td class="ColumnDescription">Полная ширина на половине высоты (FWHM) пика перехода.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.FwhmSummary">FwhmSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Средняя FWHM</td><td class="ColumnDescription">Среднее значений Fwhm (ширина пика) перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdev Fwhm</td><td class="ColumnDescription">Стандартное отклонение значений Fwhm (ширина пика) перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV FWHM</td><td class="ColumnDescription">Коэффициент вариации (CV) значений Fwhm (ширина пика) перехода</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Площадь</td><td class="ColumnDescription">Площадь под кривой (AUC) за вычетом фона для пика перехода.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.AreaSummary">AreaSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Средняя площадь</td><td class="ColumnDescription">Среднее значений Area перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdev площади</td><td class="ColumnDescription">Стандартное отклонение значений Area перехода</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Площадь Cv</td><td class="ColumnDescription">Коэффициент вариации (CV) значений Area перехода.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Нормализованная площадь</td><td class="ColumnDescription">Площадь, нормализованная на сумму значений площади всех переходов
+в документе.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.AreaNormalizedSummary">AreaNormalizedSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Средняя нормализованная площадь</td><td class="ColumnDescription">Среднее значений AreaNormalized перехода</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdev нормализованной площади</td><td class="ColumnDescription">Стандартное отклонение значений AreaNormalized перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV нормализованной площади</td><td class="ColumnDescription">Коэффициент вариации (CV) значений AreaNormalized
+перехода.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Отношение площадей</td><td class="ColumnDescription">Отношение площади этого перехода к площади соответствующего перехода с
+первым типом метки внутреннего стандарта; до версии 0.7 это всегда было отношение легкий/тяжелый, и
+оно отображалось у тяжелых переходов.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.AreaRatioSummary">AreaRatioSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Среднее отношение площадей</td><td class="ColumnDescription">Среднее значений AreaRatio перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdev отношения площадей</td><td class="ColumnDescription">Стандартное отклонение значений AreaRatio перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV отношения площадей</td><td class="ColumnDescription">Коэффициент вариации (CV) значений AreaRatio перехода.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.PrecursorResult"><span class="RowType">Результат прекурсора</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Прекурсор</td><td class="ColumnDescription">Прекурсор</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Precursor">Прекурсор</a></td></tr>
+<tr><td class="ColumnCaption">q-значение обнаружения</td><td class="ColumnDescription">Оценка частоты ложных обнаружений (FDR), присваиваемая каждому выбранному пику мишени после применения модели mProphet.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Z-оценка обнаружения</td><td class="ColumnDescription">Нормализованная оценка mProphet, присваиваемая каждому выбранному пику (целевому и ложному) после применения модели mProphet, выраженная числом стандартных отклонений (SD) от средней оценки ложных пиков.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Доля найденных пиков прекурсора</td><td class="ColumnDescription">Отношение числа переходов, для которых измерен пик, к
+общему числу переходов пептида. Индикаторы пиков в дереве пептидов
+соответствуют: зеленый = 1.0 (все переходы интегрированы), оранжевый &gt;= 0.5, красный &lt; 0.5.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Лучшее время удерживания</td><td class="ColumnDescription">Значение RetentionTime перехода с наибольшей
+максимальной интенсивностью для прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Макс. FWHM</td><td class="ColumnDescription">Максимальная полная ширина на половине высоты (FWHM) среди переходов
+прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Мин. время начала</td><td class="ColumnDescription">Минимальное значение StartTime среди всех переходов прекурсора. Если границы не изменены
+вручную, все переходы прекурсора используют одинаковые границы интегрирования</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Макс. время окончания</td><td class="ColumnDescription">Максимальное значение EndTime среди всех переходов прекурсора. Если границы не изменены
+вручную, все переходы прекурсора используют одинаковые границы интегрирования.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Общая площадь</td><td class="ColumnDescription">Сумма значений Area всех отдельных переходов данного
+прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Общая площадь MS1</td><td class="ColumnDescription">Общая площадь MS1</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Общая площадь фрагментов</td><td class="ColumnDescription">Общая площадь фрагментов</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Общий фон</td><td class="ColumnDescription">Сумма значений Background всех отдельных переходов
+данного прекурсора</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Общий фон MS1</td><td class="ColumnDescription">Общий фон MS1</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Общий фон фрагментов</td><td class="ColumnDescription">Общий фон фрагментов</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Отношение общих площадей</td><td class="ColumnDescription">Отношение TotalArea этого прекурсора к первому типу метки
+внутреннего стандарта; до версии 0.7 это всегда было отношение легкий/тяжелый и отображалось для
+тяжелого прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Скалярное произведение отношений</td><td class="ColumnDescription">Соответствует значению &quot;rdotp&quot;, отображаемому в интерфейсе. Вычисление скалярного произведения, описанное для столбца &quot;Библиотечное скалярное произведение&quot;, но между площадями пиков прекурсора (например, легкого) и площадями пиков прекурсора стандартного типа (например, тяжелого), или #N/A, если стандартного типа нет или прекурсор сам относится к стандартному типу.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Нормализованная общая площадь</td><td class="ColumnDescription">Значение TotalArea, нормализованное на сумму значений TotalArea
+всех пептидных прекурсоров в документе</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Макс. высота</td><td class="ColumnDescription">Макс. высота</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Средняя ошибка массы, ppm</td><td class="ColumnDescription">Взвешенное по площади среднее для всех переходов разности между ожидаемым и измеренным значениями m/z, выраженной в миллионных долях (ppm)</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Число усеченных</td><td class="ColumnDescription">Число переходов прекурсора, для которых интегрируемый пик имеет
+границу на одном из краев диапазона времени сбора данных, а интенсивность на этом краю
+превышает другой край более чем на 25% высоты пика за вычетом фона.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Доля усеченных</td><td class="ColumnDescription">Взвешенное по площади среднее (от 0 до 1.0) переходов прекурсора, для которых интегрируемый пик имеет
+границу на одном из краев диапазона времени сбора данных, а интенсивность на этом краю
+превышает другой край более чем на 25% высоты пика за вычетом фона.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Идентифицирован</td><td class="ColumnDescription">Истинно, если для файла результатов существует идентификация пептида по MS/MS в момент времени
+между границами интегрирования пика.</td><td class="ColumnType">PeakIdentification</td></tr>
+<tr><td class="ColumnCaption">Библиотечное скалярное произведение</td><td class="ColumnDescription">Соответствует значению &quot;dotp&quot;, отображаемому в интерфейсе. Скалярное произведение площадей пиков отдельных переходов
+прекурсора и интенсивностей соответствующих ионных пиков в сопоставленном спектре спектральной библиотеки MS/MS
+(Примечание: начиная с версии 1.4 это 1 – Arcos(dotp)/(Pi/2), где dotp
+- описанное выше значение; также называется нормализованным спектральным контрастным углом) или #N/A, если у
+прекурсора нет соответствующего библиотечного спектра или у него менее 4 переходов. Это
+полезное значение для уточнения метода. Лучше всего оно работает при наличии 6 или более
+переходов.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Изотопное скалярное произведение</td><td class="ColumnDescription">Вычисление скалярного произведения, описанное выше, но между
+отдельными площадями пиков прекурсора (M, M+1, M+2 и т. д.) и интенсивностями
+прогнозируемого изотопного распределения или #N/A, если переход не является изотопом прекурсора
+или хроматограмма не извлечена из данных MS1 высокого разрешения.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Сумма, заданная пользователем</td><td class="ColumnDescription">True, если выбранный по умолчанию пик или его границы были изменены вручную.</td><td class="ColumnType">UserSet</td></tr>
+<tr><td class="ColumnCaption">Шаг оптимизации</td><td class="ColumnDescription">Значение шага оптимизации, указывающее отклонение от значения по умолчанию для
+оптимизируемого параметра; 0 для значения параметра по умолчанию или если оптимизация
+в повторе не выполняется.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Опт. энергия соударений</td><td class="ColumnDescription">Значение энергии соударений, соответствующее OptStep, если
+выполняется оптимизация энергии соударений</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Опт. потенциал декластеризации</td><td class="ColumnDescription">Значение потенциала декластеризации, соответствующее
+OptStep, если выполняется оптимизация потенциала декластеризации</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Опт. компенсационное напряжение</td><td class="ColumnDescription">Значение компенсационного напряжения (для фильтрации по ионной подвижности), соответствующее OptStep, если выполняется оптимизация компенсационного напряжения</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Сечение столкновений</td><td class="ColumnDescription">Мера ионной подвижности в квадратных ангстремах, которая обычно преобразуется в соответствующие единицы (например, время дрейфа, inverseK0) и используется для извлечения хроматограмм из масс-спектров с ионной подвижностью.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Ионная подвижность (MS1)</td><td class="ColumnDescription">Центр окна фильтра ионной подвижности, используемого при извлечении хроматограмм для иона-прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Ионная подвижность (фрагменты)</td><td class="ColumnDescription">Центр окна фильтра ионной подвижности, используемого при извлечении хроматограмм для фрагментного иона. Это значение может отличаться от значения для ионов-прекурсоров , так как фрагментные ионы могут двигаться быстрее из-за более энергичных соударений,</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Окно ионной подвижности</td><td class="ColumnDescription">Ширина окна фильтра ионной подвижности, используемого при извлечении хроматограмм.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Единицы ионной подвижности</td><td class="ColumnDescription">Единицы ионной подвижности, используемые при извлечении хроматограмм.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Количественное определение прекурсора</td><td class="ColumnDescription">Значения, связанные с использованием кривой отклика изотопологов для количественного определения результата прекурсора.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.PrecursorQuantificationResult">PrecursorQuantificationResult</a></td></tr>
+<tr><td class="ColumnCaption">Ионные метрики пика LC (MS1)</td><td class="ColumnDescription">Значения, связанные с числом ионов в масс-спектрометре при получении спектров MS1 между границами интегрирования пика</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Results.LcPeakIonMetrics">LcPeakIonMetrics</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Площадь полного ионного тока пика LC (MS1)</td><td class="ColumnDescription">Интеграл полного ионного тока спектров MS1 между границами интегрирования пика</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Общее число ионов в вершине пика (MS1)</td><td class="ColumnDescription">Произведение суммарной интенсивности прекурсоров и времени накопления спектра MS1 с наибольшей интенсивностью прекурсоров</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Общее число ионов в пике LC (MS1)</td><td class="ColumnDescription">Сумма произведений полного ионного тока на время накопления спектров MS1 между границами интегрирования пика</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Число ионов аналита в вершине пика (MS1)</td><td class="ColumnDescription">Произведение суммарной интенсивности прекурсоров и времени накопления спектра MS1 с наибольшей интенсивностью прекурсоров</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Число ионов аналита в пике LC (MS1)</td><td class="ColumnDescription">Сумма произведений суммарной интенсивности прекурсоров на время накопления спектров MS1 между границами интегрирования пика</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">ID спектра в вершине пика (MS1)</td><td class="ColumnDescription">Идентификатор спектра MS1 с наибольшей интенсивностью прекурсоров</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Ионные метрики пика LC (фрагменты)</td><td class="ColumnDescription">Значения, связанные с числом ионов в масс-спектрометре при получении спектров MS2 между границами интегрирования пика</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Results.LcPeakIonMetrics">LcPeakIonMetrics</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Площадь полного ионного тока пика LC (фрагменты)</td><td class="ColumnDescription">Интеграл полного ионного тока спектров MS2 между границами интегрирования пика</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Общее число ионов в вершине пика (фрагменты)</td><td class="ColumnDescription">Произведение полного ионного тока и времени накопления спектра MS2 с наибольшей интенсивностью переходов</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Общее число ионов в пике LC (фрагменты)</td><td class="ColumnDescription">Сумма произведений полного ионного тока на время накопления спектров MS2 между границами интегрирования пика</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Число ионов аналита в вершине пика (фрагменты)</td><td class="ColumnDescription">Произведение суммарной интенсивности переходов и времени накопления спектра MS2 с наибольшей интенсивностью переходов</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Число ионов аналита в пике LC (фрагменты)</td><td class="ColumnDescription">Сумма произведений интенсивностей переходов на время накопления спектров MS2 между границами интегрирования пика</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">ID спектра в вершине пика (фрагменты)</td><td class="ColumnDescription">Идентификатор спектра MS2 с наибольшей интенсивностью переходов</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Исходный пик</td><td class="ColumnDescription">Границы пика, выбранные Skyline при извлечении хроматограмм</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Исходное время удерживания</td><td class="ColumnDescription">Время удерживания вершины пика, выбранного Skyline при начальном извлечении хроматограмм</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Исходное время начала</td><td class="ColumnDescription">Время удерживания начала пика, выбранного Skyline при извлечении хроматограмм</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Исходное время окончания</td><td class="ColumnDescription">Время удерживания конца пика, выбранного Skyline при извлечении хроматограмм</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Исходная оценка</td><td class="ColumnDescription">Оценка пика, присвоенная Skyline при извлечении хроматограмм</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Пик после переинтегрирования</td><td class="ColumnDescription">Границы пика, выбранного при повторном интегрировании с обученной моделью оценки пиков</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Время удерживания после переинтегрирования</td><td class="ColumnDescription">Время удерживания вершины пика, выбранного при повторном интегрировании с обученной моделью оценки пиков</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Время начала после переинтегрирования</td><td class="ColumnDescription">Время удерживания начала пика, выбранного при повторном интегрировании с обученной моделью оценки пиков</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Время окончания после переинтегрирования</td><td class="ColumnDescription">Время удерживания конца пика, выбранного при повторном интегрировании с обученной моделью оценки пиков</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Оценка после переинтегрирования</td><td class="ColumnDescription">Оценка, присвоенная пику, выбранному при повторном интегрировании с обученной моделью оценки пиков</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Примечание к повтору прекурсора</td><td class="ColumnDescription">Произвольное текстовое примечание к набору результатов прекурсора,
+добавленное в таблице результатов.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Результат молекулы</td><td class="ColumnDescription">Результат молекулы</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.PeptideResult">Результат молекулы</a></td></tr>
+<tr><td class="ColumnCaption">Импутированный пик</td><td class="ColumnDescription">Границы пика из повтора с наилучшей оценкой, перенесенные на этот повтор с помощью выравнивания времени удерживания</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.PrecursorResult+ImputedPeakBounds">ImputedPeakBounds</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Импутированное время начала</td><td class="ColumnDescription">Время начала пика из повтора с наилучшей оценкой, перенесенное на этот повтор с помощью выравнивания времени удерживания</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Импутированное время окончания</td><td class="ColumnDescription">Время окончания пика из повтора с наилучшей оценкой, перенесенное на этот повтор с помощью выравнивания времени удерживания</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Локатор результата прекурсора</td><td class="ColumnDescription">Уникальный идентификатор результата прекурсора в документе. Начинается с &quot;PrecursorResult:&quot; и обычно заканчивается именем повтора, но может содержать дополнительные атрибуты для шага оптимизации и файла результатов.</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.QuantificationResult"><span class="RowType">QuantificationResult</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Нормализованная площадь</td><td class="ColumnDescription">Значение, полученное нормализацией интенсивности пептида/молекулы либо согласно
+явно заданному для пептида/молекулы свойству &quot;Метод нормализации&quot; 
+либо согласно методу нормализации, заданному в разделе &quot;Настройки&quot; &gt; &quot;Настройки пептидов&quot; &gt; &quot;Количественное определение&quot;</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Нормализованная площадь (необработанная)</td><td class="ColumnDescription">Значение, полученное нормализацией интенсивности пептида/молекулы либо согласно
+явно заданному для пептида/молекулы свойству &quot;Метод нормализации&quot;
+либо согласно методу нормализации, заданному в разделе &quot;Настройки&quot; &gt; &quot;Настройки пептидов&quot; &gt; &quot;Количественное определение&quot;.
+Доступно, даже если отсутствующие данные влияют на сравнение между повторами.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Нормализованная площадь (строгая)</td><td class="ColumnDescription">Значение, полученное нормализацией интенсивности пептида/молекулы либо согласно
+явно заданному для пептида/молекулы свойству &quot;Метод нормализации&quot;
+либо согласно методу нормализации, заданному в разделе &quot;Настройки&quot; &gt; &quot;Настройки пептидов&quot; &gt; &quot;Количественное определение&quot;.
+Недоступно, если отсутствующие данные влияют на сравнение между повторами.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Нормализованная площадь (сообщение)</td><td class="ColumnDescription">Предупреждение, если отсутствующие данные влияют на значение &quot;Нормализованная площадь&quot; при сравнении повторов</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Рассчитанная концентрация</td><td class="ColumnDescription">Концентрация аналита, рассчитанная одним из способов:
+1. По калибровочной кривой (если в разделе &quot;Настройки пептидов&quot; &gt; &quot;Количественное определение&quot; задана модель регрессии)
+2. По отношению к внутреннему (или суррогатному) стандарту, умноженному на концентрацию внутреннего стандарта</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Рассчитанная концентрация (необработанная)</td><td class="ColumnDescription">Значение рассчитанной концентрации доступно, даже если отсутствующие данные влияют на сравнение между повторами</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Рассчитанная концентрация (строгая)</td><td class="ColumnDescription">Значение рассчитанной концентрации недоступно, если отсутствующие данные влияют на сравнение между повторами</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Рассчитанная концентрация (сообщение)</td><td class="ColumnDescription">Предупреждение, если отсутствующие данные влияют на сравнение значений &quot;Рассчитанная концентрация&quot; между повторами</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Точность</td><td class="ColumnDescription">Отношение рассчитанной концентрации к заданной концентрации аналита</td><td class="ColumnType">Double</td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+</table>
+
+</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.TransitionResult"><span class="RowType">Результат перехода</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Переход</td><td class="ColumnDescription">Переход</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Transition">Переход</a></td></tr>
+<tr><td class="ColumnCaption">Время удерживания</td><td class="ColumnDescription">Время удерживания в точке максимальной интенсивности пика перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">FWHM</td><td class="ColumnDescription">Полная ширина на половине высоты (FWHM) пика перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">FWHM вырожденная</td><td class="ColumnDescription">FWHM вырожденная</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Время начала</td><td class="ColumnDescription">Время удерживания на начальной границе интегрирования для пика перехода</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Время окончания</td><td class="ColumnDescription">Время удерживания на конечной границе интегрирования пика перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Площадь</td><td class="ColumnDescription">Площадь под кривой (AUC) за вычетом фона для пика перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Фон</td><td class="ColumnDescription">Площадь прямоугольника, образованного границами интегрирования,
+базовой линией и линией, перпендикулярной точке минимальной интенсивности пересечения
+границ интегрирования с хроматограммой пика перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Отношение площадей</td><td class="ColumnDescription">Отношение площади этого перехода к площади соответствующего перехода с
+первым типом метки внутреннего стандарта; до версии 0.7 это всегда было отношение легкий/тяжелый, и
+оно отображалось у тяжелых переходов.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Нормализованная площадь</td><td class="ColumnDescription">Площадь, нормализованная на сумму значений площади всех переходов
+в документе.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Высота</td><td class="ColumnDescription">Максимальная интенсивность точек между границами интегрирования
+пика перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Ошибка массы, ppm</td><td class="ColumnDescription">Разность между ожидаемым и измеренным значениями m/z, выраженная в миллионных долях (ppm)</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Усечен</td><td class="ColumnDescription">True, если граница интегрированного пика находится на одном из концов временного диапазона
+сбора данных, где интенсивность на этом конце более чем на 25% высоты пика за вычетом фона
+выше, чем на другом конце.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Ранг пика</td><td class="ColumnDescription">Ранг этого перехода по площади среди всех остальных переходов
+того же прекурсора.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Ранг пика по уровню</td><td class="ColumnDescription">Ранг площади пика в конкретном повторе по уровню MS (т. е. MS1 и MS/MS ранжируются отдельно)</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Пик задан пользователем</td><td class="ColumnDescription">True, если выбранный по умолчанию пик или его границы были изменены вручную</td><td class="ColumnType">UserSet</td></tr>
+<tr><td class="ColumnCaption">Шаг оптимизации</td><td class="ColumnDescription">Значение шага оптимизации, указывающее отклонение от значения по умолчанию для
+оптимизируемого параметра; 0 для значения параметра по умолчанию или если оптимизация
+в повторе не выполняется.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Точек на пик</td><td class="ColumnDescription">Число точек хроматограммы между временем начала и окончания интегрированного пика.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Время цикла в пределах пика</td><td class="ColumnDescription">Время цикла (в секундах) на протяжении интегрированного пика.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Асимметрия</td><td class="ColumnDescription">Мера асимметрии пика хроматограммы.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Эксцесс</td><td class="ColumnDescription">Мера &quot;тяжести хвостов&quot; пика хроматограммы.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Станд. откл. пика</td><td class="ColumnDescription">Стандартное отклонение хроматографического пика.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Корреляция формы</td><td class="ColumnDescription">Корреляция Пирсона хроматографического пика этого перехода с медианной формой пика всех переходов того же прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Коэлюирующий</td><td class="ColumnDescription">Истинно, если пик этого перехода имеет такую же вершину и границы, как другие переходы группы пиков.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Ионная подвижность (фрагменты)</td><td class="ColumnDescription">Центр окна фильтра ионной подвижности, используемого при извлечении хроматограмм для фрагментного иона. Это значение может отличаться от значения для ионов-прекурсоров , так как фрагментные ионы могут двигаться быстрее из-за более энергичных соударений,</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Хроматограмма</td><td class="ColumnDescription">Хроматограмма для перехода и повтора.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Chromatogram">Хроматограмма</a></td></tr>
+<tr><td class="ColumnCaption">Примечание к переходу в повторе</td><td class="ColumnDescription">Произвольное текстовое примечание к набору результатов перехода,
+добавленное в таблице результатов.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Результат перехода количественный</td><td class="ColumnDescription">Считается ли этот результат количественным с учетом изменяемого пользователем свойства Quantitative перехода, а также того, является ли метод сбора данных полного сканирования MS/MS методом DDA, при котором все фрагментные ионы считаются неколичественными.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Результат перехода в MS1</td><td class="ColumnDescription">Получен ли этот результат из скана MS1.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Результат прекурсора</td><td class="ColumnDescription">Результат прекурсора</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.PrecursorResult">Результат прекурсора</a></td></tr>
+<tr><td class="ColumnCaption">Локатор результата перехода</td><td class="ColumnDescription">Уникальный идентификатор результата перехода в документе. Начинается с &quot;TransitionResult:&quot; и обычно заканчивается именем повтора, но может содержать дополнительные атрибуты для шага оптимизации и файла результатов.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Метрики ионов перехода</td><td class="ColumnDescription">Значения, связанные с числом ионов в масс-спектрометре</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Results.TransitionIonMetrics">Метрики ионов перехода</a></td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.PrecursorQuantificationResult"><span class="RowType">PrecursorQuantificationResult</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Нормализованная площадь прекурсора</td><td class="ColumnDescription">Нормализованная площадь результата прекурсора.
+Равна общей площади результата прекурсора, нормализованной согласно методу нормализации пептида.
+Если метод нормализации пептида - &quot;Нет&quot; или отношение к метке, нормализованная площадь прекурсора равна общей площади прекурсора.</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Нормализованная площадь прекурсора (необработанная)</td><td class="ColumnDescription">Нормализованная площадь результата прекурсора.
+Равна общей площади результата прекурсора, нормализованной согласно методу нормализации пептида.
+Если метод нормализации пептида - &quot;Нет&quot; или отношение к метке, нормализованная площадь прекурсора равна общей площади прекурсора.
+Доступно, даже если отсутствующие данные влияют на сравнение между повторами.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Нормализованная площадь прекурсора (строгая)</td><td class="ColumnDescription">Нормализованная площадь результата прекурсора.
+Равна общей площади результата прекурсора, нормализованной согласно методу нормализации пептида.
+Если метод нормализации пептида - &quot;Нет&quot; или отношение к метке, нормализованная площадь прекурсора равна общей площади прекурсора.
+Недоступно, если отсутствующие данные влияют на сравнение между повторами.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Нормализованная площадь прекурсора (сообщение)</td><td class="ColumnDescription">Предупреждение, если отсутствующие значения влияют на сравнение значения &quot;Нормализованная площадь прекурсора&quot; между повторами</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Рассчитанная концентрация прекурсора</td><td class="ColumnDescription">Концентрация результата прекурсора, рассчитанная по кривой отклика изотопологов.</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Рассчитанная концентрация прекурсора (необработанная)</td><td class="ColumnDescription">Концентрация результата прекурсора, рассчитанная по кривой отклика изотопологов.
+Доступно, даже если отсутствующие данные влияют на сравнение между повторами.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Рассчитанная концентрация прекурсора (строгая)</td><td class="ColumnDescription">Концентрация результата прекурсора, рассчитанная по кривой отклика изотопологов.
+Недоступно, если отсутствующие данные влияют на сравнение между повторами.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Рассчитанная концентрация прекурсора (сообщение)</td><td class="ColumnDescription">Предупреждение, если отсутствующие данные влияют на сравнение значений &quot;Рассчитанная концентрация прекурсора&quot; между повторами</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Точность прекурсора</td><td class="ColumnDescription">Отношение рассчитанной концентрации прекурсора к концентрации прекурсора, заданной для прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Отношение качественных ионов</td><td class="ColumnDescription">Отношение суммы площадей пиков неколичественных переходов к сумме площадей пиков количественных переходов этой молекулы или пептида.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Статус отношения качественных ионов</td><td class="ColumnDescription">Описание того, как отношение качественных ионов соотносится с целевым отношением качественных ионов.
+Если в настройках количественного определения задан порог отношения качественных ионов, статус отношения качественных ионов будет &quot;Пройдено&quot; или &quot;Не пройдено&quot;.
+Если порог не задан, статус будет &quot;Равно&quot;, &quot;Низкое&quot; или &quot;Высокое&quot; в зависимости от сравнения с целевым отношением качественных ионов.</td><td class="ColumnType">ValueStatus</td></tr>
+<tr><td class="ColumnCaption">Целевое отношение качественных ионов серии</td><td class="ColumnDescription">Целевое отношение качественных ионов, рассчитанное по подмножеству повторов внешних стандартов с тем же именем серии, что и у этого повтора.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.Chromatogram"><span class="RowType">Хроматограмма</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">m/z прекурсора хроматограммы</td><td class="ColumnDescription">m/z прекурсора хроматограммы</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">m/z продукта хроматограммы</td><td class="ColumnDescription">m/z продукта хроматограммы</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Ширина извлечения хроматограммы</td><td class="ColumnDescription">Полная ширина канала, в котором суммировались интенсивности спектра</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Время начала хроматограммы</td><td class="ColumnDescription">Первое время удерживания на хроматограмме</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Время окончания хроматограммы</td><td class="ColumnDescription">Последнее время удерживания на хроматограмме</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Ионная подвижность хроматограммы</td><td class="ColumnDescription">Центр окна ионной подвижности, использованного для фильтрации спектров при извлечении хроматограмм</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Ширина извлечения ионной подвижности хроматограммы</td><td class="ColumnDescription">Полная ширина окна ионной подвижности, использованного для фильтрации спектров при извлечении хроматограмм</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Единицы ионной подвижности хроматограммы</td><td class="ColumnDescription">Единицы ионной подвижности хроматограммы и ширины окна извлечения по ионной подвижности</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Источник хроматограммы</td><td class="ColumnDescription">Тип сканов, из которых извлечена хроматограмма: &quot;fragment&quot; (фрагментные), &quot;sim&quot; (мониторинг выбранных ионов), &quot;ms1&quot; или &quot;unknown&quot; (неизвестно)</td><td class="ColumnType">ChromSource</td></tr>
+<tr><td class="ColumnCaption">Необработанные данные</td><td class="ColumnDescription">Исходные (неинтерполированные) данные хроматограммы. Времена на хроматограммах распределены неравномерно, а хроматограммы разных переходов могут иметь разное число точек.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Chromatogram+Data">Data</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Необработанное число точек</td><td class="ColumnDescription">Число точек исходной (неинтерполированной) хроматограммы.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Необработанные времена</td><td class="ColumnDescription">Времена удерживания на исходной (неинтерполированной) хроматограмме.</td><td class="ColumnType">FormattableList`1</td></tr>
+<tr><td class="ColumnCaption">Необработанные интенсивности</td><td class="ColumnDescription">Интенсивности исходной (неинтерполированной) хроматограммы.</td><td class="ColumnType">FormattableList`1</td></tr>
+<tr><td class="ColumnCaption">Необработанные ошибки массы</td><td class="ColumnDescription">Ошибки массы исходной (неинтерполированной) хроматограммы.</td><td class="ColumnType">FormattableList`1</td></tr>
+<tr><td class="ColumnCaption">Необработанные ID спектров</td><td class="ColumnDescription">Идентификаторы спектров, давших вклад в точки исходной (неинтерполированной) хроматограммы.</td><td class="ColumnType">ListColumnValue`1</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Интерполированные данные</td><td class="ColumnDescription">Данные хроматограммы, интерполированные по времени так, чтобы времена удерживания были равномерно распределены, а все переходы пептида или молекулы имели одинаковое число точек.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Chromatogram+Data">Data</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Интерполированное число точек</td><td class="ColumnDescription">Число точек интерполированной хроматограммы.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Интерполированные времена</td><td class="ColumnDescription">Времена удерживания на интерполированной хроматограмме.</td><td class="ColumnType">FormattableList`1</td></tr>
+<tr><td class="ColumnCaption">Интерполированные интенсивности</td><td class="ColumnDescription">Интенсивности хроматограммы из интерполированных данных.</td><td class="ColumnType">FormattableList`1</td></tr>
+<tr><td class="ColumnCaption">Интерполированные ошибки массы</td><td class="ColumnDescription">Ошибки массы хроматограммы из интерполированных данных.</td><td class="ColumnType">FormattableList`1</td></tr>
+<tr><td class="ColumnCaption">Интерполированные ID спектров</td><td class="ColumnDescription">Идентификаторы спектров, давших вклад в точки интерполированной хроматограммы.</td><td class="ColumnType">ListColumnValue`1</td></tr>
+</table>
+
+</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Results.TransitionIonMetrics"><span class="RowType">Метрики ионов перехода</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Число ионов перехода в пике LC</td><td class="ColumnDescription">Сумма произведений интенсивностей на время накопления спектров MS2 между границами интегрирования пика</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Число ионов перехода в вершине пика</td><td class="ColumnDescription">Произведение интенсивности и времени накопления спектра с наибольшей интенсивностью выделенного иона для перехода</td><td class="ColumnType">Double</td></tr>
+</table>
+
+
+</body></html>

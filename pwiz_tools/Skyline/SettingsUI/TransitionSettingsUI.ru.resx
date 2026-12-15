@@ -1,0 +1,582 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <metadata name="modeUIHandler.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>17, 17</value>
+  </metadata>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
+  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="btnCancel.Text" xml:space="preserve">
+    <value>Отмена</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabGeneral.Text" xml:space="preserve">
+    <value>Прогнозирование</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabFilter.Text" xml:space="preserve">
+    <value>Фильтр</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabLibrary.Text" xml:space="preserve">
+    <value>Библиотека</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnEditSpectrumFilter.Text" xml:space="preserve">
+    <value>&amp;Изменить...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label13.Text" xml:space="preserve">
+    <value>&amp;Расширенная фильтрация:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="helpTip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>155, 17</value>
+  </metadata>
+  <data name="cbxTriggeredAcquisition.Text" xml:space="preserve">
+    <value>Сбор хроматограмм по &amp;триггеру</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbxTriggeredAcquisition.ToolTip" xml:space="preserve">
+    <value>Указывает, что при сборе спектров для некоторых аналитов во временах удерживания могут быть большие пропуски.
+Пики будут усечены так, чтобы не перекрываться с этими пропусками, а вычитание фона выполняться не будет.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMaxInclusions.ToolTip" xml:space="preserve">
+    <value>Максимальное число окон включения, измеряемых целевым
+прибором при мультиплексном сканировании.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label21.Text" xml:space="preserve">
+    <value>Предел &amp;включения в прошивке:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label33.Text" xml:space="preserve">
+    <value>Ма&amp;кс. время:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label34.Text" xml:space="preserve">
+    <value>Ми&amp;н. время:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMaxTime.ToolTip" xml:space="preserve">
+    <value>Максимальное время в хроматограммах независимо от способа
+их сбора. Этот параметр позволяет сэкономить память и место на диске,
+которые могли бы уйти на неинтересные участки градиента.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMinTime.ToolTip" xml:space="preserve">
+    <value>Минимальное время в хроматограммах независимо от способа
+их сбора. Этот параметр позволяет сэкономить память и место на диске,
+которые могли бы уйти на неинтересные участки градиента.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbDynamicMinimum.Text" xml:space="preserve">
+    <value>&amp;Динамический мин. m/z продукта</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbDynamicMinimum.ToolTip" xml:space="preserve">
+    <value>Если флажок установлен, минимальное значение m/z для ионов-продуктов вычисляется
+динамически по m/z прекурсора с помощью специального уравнения,
+предоставленного Thermo Scientific для приборов LTQ</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMaxTrans.ToolTip" xml:space="preserve">
+    <value>Максимальное общее число переходов, измеряемых целевым
+прибором за одну инъекцию, или пусто, если ограничения нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label17.Text" xml:space="preserve">
+    <value>Предел &amp;переходов в прошивке:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMzMatchTolerance.ToolTip" xml:space="preserve">
+    <value>Максимальное отклонение при сопоставлении значений m/z переходов в методе прибора
+с прогнозируемыми значениями m/z переходов.
+(Применяется только к данным SRM и целевого MS/MS.)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblMethodMatchTolerance.Text" xml:space="preserve">
+    <value>&amp;Допуск сопоставления с методом, m/z:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label10.Text" xml:space="preserve">
+    <value>Ма&amp;кс. m/z:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label11.Text" xml:space="preserve">
+    <value>&amp;Мин. m/z:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMaxMz.ToolTip" xml:space="preserve">
+    <value>Максимальное измеряемое значение m/z для целевого прибора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMinMz.ToolTip" xml:space="preserve">
+    <value>Минимальное измеряемое значение m/z для целевого прибора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabInstrument.Text" xml:space="preserve">
+    <value>Прибор</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabFullScan.Text" xml:space="preserve">
+    <value>Полное сканирование</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabIonMobility.Text" xml:space="preserve">
+    <value>Ионная подвижность</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label19.Text" xml:space="preserve">
+    <value>Компенсационное &amp;напряжение:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label20.Text" xml:space="preserve">
+    <value>&amp;Библиотека оптимизации:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelOptimizeType.Text" xml:space="preserve">
+    <value>&amp;Оптимизировать по:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="helpTip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>155, 17</value>
+  </metadata>
+  <data name="comboOptimizeType.Items" xml:space="preserve">
+    <value>Прекурсор</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboOptimizeType.Items1" xml:space="preserve">
+    <value>Переход</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboOptimizeType.ToolTip" xml:space="preserve">
+    <value>Указывает, выполняется ли оптимизация для суммы всех переходов
+каждого прекурсора или для каждого перехода отдельно</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbUseOptimized.Text" xml:space="preserve">
+    <value>&amp;Использовать оптимизированные значения, если есть</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbUseOptimized.ToolTip" xml:space="preserve">
+    <value>Если флажок установлен, все измеренные оптимизированные значения CE или DP
+будут использоваться для выбора значения, экспортируемого в методы и списки
+переходов. Будет выбрано значение, дающее максимальную суммарную площадь
+пиков.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboDeclusterPotential.ToolTip" xml:space="preserve">
+    <value>Линейное уравнение для прогнозирования оптимального потенциала декластеризации (DP)
+для каждого прекурсора по его отношению массы к заряду. Пептиды с изотопной меткой
+используют прогнозируемый DP немеченой формы. (Только приборы AB)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label12.Text" xml:space="preserve">
+    <value>Потенциал &amp;декластеризации:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboCollisionEnergy.ToolTip" xml:space="preserve">
+    <value>Линейное уравнение для прогнозирования оптимальной энергии соударений (CE)
+для каждого прекурсора по его отношению массы к заряду. Пептиды с изотопной
+меткой используют прогнозируемую CE немеченой формы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label7.Text" xml:space="preserve">
+    <value>&amp;Энергия соударений:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboIonMass.Items" xml:space="preserve">
+    <value>Моноизотопная</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboIonMass.Items1" xml:space="preserve">
+    <value>Среднее</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboIonMass.ToolTip" xml:space="preserve">
+    <value>Способ расчета молекулярной массы (моноизотопная или средняя)
+для вычисления масс всех ионов-продуктов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label2.Text" xml:space="preserve">
+    <value>Масса иона-&amp;продукта:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboPrecursorMass.Items" xml:space="preserve">
+    <value>Моноизотопная</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboPrecursorMass.Items1" xml:space="preserve">
+    <value>Среднее</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboPrecursorMass.ToolTip" xml:space="preserve">
+    <value>Способ расчета молекулярной массы (моноизотопная или средняя)
+для вычисления масс всех прекурсоров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label1.Text" xml:space="preserve">
+    <value>Масса &amp;прекурсора:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbExclusionUseDIAWindow.Text" xml:space="preserve">
+    <value>&amp;Исключать по окну прекурсора DIA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbExclusionUseDIAWindow.ToolTip" xml:space="preserve">
+    <value>Если флажок установлен, окно исключения прекурсора берется из настроек полного сканирования, а не задается симметрично относительно m/z прекурсора. Рекомендуется для данных DIA/SWATH.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabPage1.Text" xml:space="preserve">
+    <value>Пептиды</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label5.Text" xml:space="preserve">
+    <value>&amp;Заряды прекурсоров:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textPeptideIonTypes.ToolTip" xml:space="preserve">
+    <value>Список типов ионов-продуктов через запятую (a, b, c, x, y, z, z., z', p для прекурсора), используемых
+для вычисления возможных ионов-продуктов. z. и z' обозначают радикальный ион z+1 и ион z+2. Они обычно встречаются в экспериментах ExD.
+Можно также использовать z* и z".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="groupBox1.Text" xml:space="preserve">
+    <value>Выбор ионов-продуктов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnEditSpecialTransitions.Text" xml:space="preserve">
+    <value>&amp;Изменить список...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnEditSpecialTransitions.ToolTip" xml:space="preserve">
+    <value>Изменить список доступных специальных ионов-продуктов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label18.Text" xml:space="preserve">
+    <value>&amp;Специальные ионы:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="listAlwaysAdd.ToolTip" xml:space="preserve">
+    <value>Набор специальных ионов-продуктов, измеряемых при их наличии, даже вне
+отфильтрованного диапазона</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboRangeFrom.ToolTip" xml:space="preserve">
+    <value>Начальный ион-продукт отфильтрованного диапазона ионов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label3.Text" xml:space="preserve">
+    <value>&amp;От:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboRangeTo.ToolTip" xml:space="preserve">
+    <value>Конечная точка отфильтрованного диапазона ионов-продуктов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label4.Text" xml:space="preserve">
+    <value>&amp;До:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label6.Text" xml:space="preserve">
+    <value>&amp;Заряды ионов:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label8.Text" xml:space="preserve">
+    <value>&amp;Типы ионов:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textPeptidePrecursorCharges.ToolTip" xml:space="preserve">
+    <value>Список зарядовых состояний через запятую для вычисления
+отношений массы к заряду прекурсоров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textPeptideIonCharges.ToolTip" xml:space="preserve">
+    <value>Список зарядовых состояний через запятую для вычисления
+отношений массы к заряду ионов-продуктов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabPage2.Text" xml:space="preserve">
+    <value>Молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textSmallMoleculeFragmentAdducts.ToolTip" xml:space="preserve">
+    <value>Аддукты:
+    
+Формулы ионов могут содержать описание аддукта в общепринятой нотации, описанной на http://fiehnlab.ucdavis.edu/staff/kind/Metabolomics/MS-Adduct-Calculator (например, "C47H51NO14[M+IsoProp+H]").
+
+Если известен только заряд иона (часто в случае фрагментов), можно использовать аддукты только с зарядом, например "[M+]" (z=1), "[M-]" (z=-1), "[M+3]" (z=3) и т. д.
+
+Поддерживаются множители (например, "2" в "[2M+K]") и изотопные метки (например, "2Cl37" в "[M2Cl37+H]").
+
+Распознаваемые компоненты аддуктов включают обычные химические символы и:
+ACN (C2H3N), DMSO (C2H6OS), FA (CH2O2), Hac (CH3COOH), TFA (C2HF3O2), IsoProp (C3H8O), MeOH (CH3OH), Cl37 (Cl'), Br81 (Br'), H2 (H'), C13 (C'), N15 (N'), O17 (O"), O18 (O')
+
+Зарядовые состояния определяются по наличию следующих компонентов аддуктов:
+H (+1), K (+1), Na (+1), Li (+1), Br (-1), Cl (-1), F (-1), CH3COO (-1), HCOO (-1), NH4 (+1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelSmallMoleculeFragmentAdducts.Text" xml:space="preserve">
+    <value>&amp;Фрагментные аддукты:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textSmallMoleculeIonTypes.ToolTip" xml:space="preserve">
+    <value>Список типов ионов-продуктов через запятую (f для фрагмента, p для прекурсора), используемых при фильтрации спектральных библиотек и т. п.
+</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelSmallMoleculeIonTypes.Text" xml:space="preserve">
+    <value>&amp;Типы ионов:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textSmallMoleculePrecursorAdducts.ToolTip" xml:space="preserve">
+    <value>Аддукты:
+    
+Формулы ионов могут содержать описание аддукта в общепринятой нотации, описанной на http://fiehnlab.ucdavis.edu/staff/kind/Metabolomics/MS-Adduct-Calculator (например, "C47H51NO14[M+IsoProp+H]").
+
+Если известен только заряд иона (часто в случае фрагментов), можно использовать аддукты только с зарядом, например "[M+]" (z=1), "[M-]" (z=-1), "[M+3]" (z=3) и т. д.
+
+Поддерживаются множители (например, "2" в "[2M+K]") и изотопные метки (например, "2Cl37" в "[M2Cl37+H]").
+
+Распознаваемые компоненты аддуктов включают обычные химические символы и:
+ACN (C2H3N), DMSO (C2H6OS), FA (CH2O2), Hac (CH3COOH), TFA (C2HF3O2), IsoProp (C3H8O), MeOH (CH3OH), Cl37 (Cl'), Br81 (Br'), H2 (H'), C13 (C'), N15 (N'), O17 (O"), O18 (O')
+
+Зарядовые состояния определяются по наличию следующих компонентов аддуктов:
+H (+1), K (+1), Na (+1), Li (+1), Br (-1), Cl (-1), F (-1), CH3COO (-1), HCOO (-1), NH4 (+1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblSmallMoleculePrecursorAdducts.Text" xml:space="preserve">
+    <value>&amp;Аддукты прекурсора:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textExclusionWindow.ToolTip" xml:space="preserve">
+    <value>Окно m/z вокруг m/z прекурсора, в пределах которого переходы
+исключаются, или пусто. Окно 20 исключит все переходы
+в пределах 10 по обе стороны от m/z прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAutoSelect.Text" xml:space="preserve">
+    <value>&amp;Автоматически выбирать все подходящие переходы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAutoSelect.ToolTip" xml:space="preserve">
+    <value>Если флажок установлен, переходы для пептидов выбираются автоматически
+с учетом заданных фильтров и настроек библиотек. В противном случае весь
+выбор переходов выполняется вручную при редактировании документа.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lbPrecursorMzWindow.Text" xml:space="preserve">
+    <value>Окно &amp;исключения m/z прекурсора:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label23.Text" xml:space="preserve">
+    <value>&amp;Единицы допуска:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label9.Text" xml:space="preserve">
+    <value>Допуск &amp;сопоставления ионов:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label22.Text" xml:space="preserve">
+    <value>минимум ионов-продуктов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMinIonCount.ToolTip" xml:space="preserve">
+    <value>Выбирать прекурсоры, у которых не меньше указанного числа переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioAllAndFiltered.Text" xml:space="preserve">
+    <value>Из отфильтрованных зарядов и типов ионов &amp;плюс отфильтрованные ионы-продукты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioAllAndFiltered.ToolTip" xml:space="preserve">
+    <value>Применять только заряды и типы ионов из вкладки "Фильтр" при
+выборе пиков MS/MS, соответствующих ионам, для ранжирования,
+но также добавлять все ионы-продукты, соответствующие полному фильтру,
+если они не найдены в библиотеке</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioFiltered.Text" xml:space="preserve">
+    <value>Из отфильтрованных ионов-&amp;продуктов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioFiltered.ToolTip" xml:space="preserve">
+    <value>Применять параметры из вкладки "Фильтр" при выборе пиков MS/MS,
+соответствующих ионам, для ранжирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioAll.Text" xml:space="preserve">
+    <value>Из отфильтрованных &amp;зарядов и типов ионов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioAll.ToolTip" xml:space="preserve">
+    <value>Применять только заряды и типы ионов из вкладки "Фильтр" при
+выборе пиков MS/MS, соответствующих ионам, для ранжирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label14.Text" xml:space="preserve">
+    <value>&amp;Выбрать:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label15.Text" xml:space="preserve">
+    <value>ионов-продуктов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textIonCount.ToolTip" xml:space="preserve">
+    <value>Выбирать указанное число переходов для каждого прекурсора по ранжированию
+интенсивности пиков спектра библиотеки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textTolerance.ToolTip" xml:space="preserve">
+    <value>Максимальное допустимое отклонение при сопоставлении прогнозируемых значений m/z
+ионов-продуктов со значениями m/z пиков измеренной спектральной библиотеки MS/MS</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbLibraryPick.Text" xml:space="preserve">
+    <value>Если доступен &amp;спектр библиотеки, выбирать его наиболее интенсивные ионы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbLibraryPick.ToolTip" xml:space="preserve">
+    <value>Если флажок установлен, фильтр переходов основывается на пиках спектральной библиотеки MS/MS
+всякий раз, когда пептиды сопоставлены со спектром библиотеки.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="helpTip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>155, 17</value>
+  </metadata>
+  <metadata name="contextMenuStripPrecursorAdduct.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>248, 17</value>
+  </metadata>
+  <metadata name="contextMenuStripFragmentAdduct.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>486, 17</value>
+  </metadata>
+  <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <metadata name="$this.TrayHeight" type="System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>97</value>
+  </metadata>
+  <data name="$this.Text" xml:space="preserve">
+    <value>Настройки переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>
