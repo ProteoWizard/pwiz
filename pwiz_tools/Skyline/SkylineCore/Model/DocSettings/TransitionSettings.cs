@@ -1124,34 +1124,6 @@ namespace pwiz.Skyline.Model.DocSettings
             return ionTypes.ToString(sep).Replace(IonType.precursor.ToString(), PRECURSOR_ION_CHAR).Replace(IonType.custom.ToString(), SMALL_MOLECULE_FRAGMENT_CHAR);
         }
 
-        /// <summary>
-        /// The ion types <paramref name="ionTypes"/> once full-scan filtering that needs <paramref name="ionType"/> is
-        /// turned on or off: on adds it, a small molecule fragment first and any other last; off takes it out unless
-        /// <paramref name="initialIonTypes"/>, the ion types before editing began, had it.
-        /// </summary>
-        public static List<IonType> ChangeIonTypeForFullScan(IEnumerable<IonType> ionTypes, IonType ionType, bool enabled,
-            ICollection<IonType> initialIonTypes)
-        {
-            var list = ionTypes.ToList();
-            if (list.Contains(ionType) != enabled)
-            {
-                if (!enabled)
-                {
-                    if (!initialIonTypes.Contains(ionType))
-                        list.Remove(ionType);
-                }
-                else if (ionType == IonType.custom)
-                {
-                    list.Insert(0, ionType);
-                }
-                else
-                {
-                    list.Add(ionType);
-                }
-            }
-            return list;
-        }
-
         public static string ToStringIonTypes(IList<IonType> ionTypes, bool spaces)
         {
             string sep = TextUtil.SEPARATOR_CSV.ToString(CultureInfo.InvariantCulture);

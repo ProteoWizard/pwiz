@@ -336,8 +336,55 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 case PeptideSearchWizardDlg.Workflow.prm:
                     // If these are just the document defaults, use something more appropriate for DIA
                     var settingsCurrent = _documentContainer.Document.Settings.TransitionSettings;
-                    var settings = ImportPeptideSearch.GetWorkflowTransitionSettings(settingsCurrent,
-                        workflow == PeptideSearchWizardDlg.Workflow.dia);
+                    var settings = settingsCurrent;
+                    var defSettings = SrmSettingsList.GetDefault().TransitionSettings;
+                    var defFilter = defSettings.Filter;
+                    if (Equals(settings.Filter, defFilter) ||
+                        // This UI itself can add precursor ions, so avoid detecting that as an important difference
+                        // TODO(kaipot): Better to enable a way to get to the user document rather than the wizard document
+                        Equals(settings.Filter, defFilter
+                            .ChangePeptideIonTypes(defFilter.PeptideIonTypes.Union(new [] { IonType.precursor}).ToArray())
+                            .ChangeSmallMoleculeIonTypes(defFilter.SmallMoleculeIonTypes.Union(new [] { IonType.precursor}).ToArray())
+                            .ChangeExclusionUseDIAWindow(defFilter.ExclusionUseDIAWindow || workflow == PeptideSearchWizardDlg.Workflow.dia)))
+                    {
+                        settings = settings.ChangeFilter(settings.Filter
+                            .ChangePeptidePrecursorCharges(new[] { Adduct.DOUBLY_PROTONATED, Adduct.TRIPLY_PROTONATED })
+                            .ChangePeptideProductCharges(new[] { Adduct.SINGLY_PROTONATED, Adduct.DOUBLY_PROTONATED })
+                            .ChangePeptideIonTypes(new[] { IonType.y, IonType.b, IonType.precursor })
+                            .ChangeFragmentRangeFirstName(TransitionFilter.StartFragmentFinder.ION_3.GetKey())
+                            .ChangeFragmentRangeLastName(TransitionFilter.EndFragmentFinder.LAST_ION.GetKey())
+                            .ChangeMeasuredIons(Array.Empty<MeasuredIon>()));
+                    }
+                    else if (settings.Libraries.Pick == TransitionLibraryPick.all)
+                    {
+                        // Adjust filters to match "all" picking, since they are ignored in the current settings
+                        settings = settings.ChangeFilter(settings.Filter
+                            .ChangeFragmentRangeFirstName(TransitionFilter.StartFragmentFinder.ION_1.GetKey())
+                            .ChangeFragmentRangeLastName(TransitionFilter.EndFragmentFinder.LAST_ION.GetKey())
+                            .ChangeMeasuredIons(Array.Empty<MeasuredIon>())
+                            .ChangeExclusionUseDIAWindow(false));
+                    }
+
+                    var libraries = settings.Libraries.ChangePick(TransitionLibraryPick.filter);    // Always apply the filter when the wizard is used
+                    var defLibraries = defSettings.Libraries;
+                    if (Equals(libraries.IonMatchMzTolerance, defLibraries.IonMatchMzTolerance))
+                        libraries = libraries.ChangeIonMatchMzTolerance(new MzTolerance(0.05));
+                    if (libraries.IonCount == defLibraries.IonCount)
+                        libraries = libraries.ChangeIonCount(6);
+                    if (libraries.MinIonCount == defLibraries.MinIonCount)
+                        libraries = libraries.ChangeMinIonCount(Math.Min(6, libraries.IonCount));
+                    if (!Equals(libraries, settings.Libraries))
+                        settings = settings.ChangeLibraries(libraries);
+
+                    var instrument = settings.Instrument;
+                    var defInstrument = defSettings.Instrument;
+                    if (instrument.MinMz == defInstrument.MinMz)
+                        instrument = instrument.ChangeMinMz(50);
+                    if (instrument.MaxMz == defInstrument.MaxMz)
+                        instrument = instrument.ChangeMaxMz(2000);
+                    if (!Equals(instrument, settings.Instrument))
+                        settings = settings.ChangeInstrument(instrument);
+
                     if (!ReferenceEquals(settings, settingsCurrent))
                         SetFields(settings);
                     break;

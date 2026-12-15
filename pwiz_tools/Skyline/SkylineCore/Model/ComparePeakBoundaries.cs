@@ -72,64 +72,6 @@ namespace pwiz.Skyline.Model
             }
         }
 
-        /// <summary>
-        /// Sorts <paramref name="matches"/> best first: by score, or by q value when the comparison has no scores.
-        /// </summary>
-        public void SortBestFirst(List<PeakBoundsMatch> matches)
-        {
-            matches.Sort(HasNoScores ? (Comparison<PeakBoundsMatch>) PeakBoundsMatch.CompareQValue : PeakBoundsMatch.CompareScore);
-        }
-
-        /// <summary>
-        /// The ROC curve of the matches, which this sorts best first.
-        /// </summary>
-        public List<RocPoint> GetRocPoints(RocNormalizeType normalizer)
-        {
-            SortBestFirst(Matches);
-            return GetRocPoints(Matches, normalizer);
-        }
-
-        /// <summary>
-        /// The ROC curve of matches sorted best first: for each, the observed false positive rate and the correct
-        /// peaks so far, counted as <paramref name="normalizer"/> says, with its q value, the worst for none.
-        /// </summary>
-        public static List<RocPoint> GetRocPoints(IList<PeakBoundsMatch> sortedMatches, RocNormalizeType normalizer)
-        {
-            double scalingFactor = GetScalingFactor(normalizer, sortedMatches);
-            var points = new List<RocPoint>(sortedMatches.Count);
-            int truePositives = 0;
-            int falsePositives = 0;
-            foreach (var match in sortedMatches)
-            {
-                if (match.IsFalsePositive)
-                    falsePositives++;
-                if (match.IsMatch)
-                    truePositives++;
-                points.Add(new RocPoint(falsePositives / (double)(truePositives + falsePositives),
-                    truePositives / scalingFactor, match.QValue ?? 1.0));
-            }
-            return points;
-        }
-
-        /// <summary>
-        /// What the correct peaks of a ROC curve are divided by: 1 for their total, the matches with a true peak, or
-        /// all the matches.
-        /// </summary>
-        public static double GetScalingFactor(RocNormalizeType normalizer, IList<PeakBoundsMatch> matches)
-        {
-            switch (normalizer)
-            {
-                case RocNormalizeType.total:
-                    return 1;
-                case RocNormalizeType.frac_manual:
-                    return matches.Count(match => !match.IsMissingTruePeak);
-                case RocNormalizeType.frac_all:
-                    return matches.Count;
-                default:
-                    throw new InvalidDataException(@"Unrecognized y axis scaling option");
-            }
-        }
-
         private SrmDocument _docCompare;
 
         public ComparePeakBoundaries(PeakScoringModelSpec peakScoringModel) : 
@@ -300,30 +242,6 @@ namespace pwiz.Skyline.Model
             }
             return docNew;
         }
-    }
-
-    /// <summary>
-    /// How the correct peaks of a ROC curve are counted: in total, as a fraction of the matches with a true peak, or
-    /// as a fraction of all the matches.
-    /// </summary>
-    public enum RocNormalizeType { total, frac_manual, frac_all }
-
-    /// <summary>
-    /// A point of a ROC curve: the observed false positive rate and the correct peaks up to a match, with the
-    /// match's q value.
-    /// </summary>
-    public class RocPoint
-    {
-        public RocPoint(double falsePositiveRate, double correctPeaks, double qValue)
-        {
-            FalsePositiveRate = falsePositiveRate;
-            CorrectPeaks = correctPeaks;
-            QValue = qValue;
-        }
-
-        public double FalsePositiveRate { get; }
-        public double CorrectPeaks { get; }
-        public double QValue { get; }
     }
 
     public class PeakBoundsMatch

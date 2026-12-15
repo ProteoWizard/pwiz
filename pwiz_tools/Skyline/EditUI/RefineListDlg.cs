@@ -110,24 +110,94 @@ namespace pwiz.Skyline.EditUI
 
         public void OkDialog()
         {
-            var list = AcceptedPeptideList.Read(_document, PeptidesText, MatchModified);
-            var errorMessage = list.GetErrorMessage();
-            if (errorMessage != null)
+            var reader = new StringReader(PeptidesText);
+            var invalidLines = new List<string>();
+            var notFoundLines = new List<string>();
+            var acceptedPeptides = new List<LibraryKey>();
+            var peptideSequences = GetPeptideSequences();
+
+            string line;
+            while ((line = reader.ReadLine()) != null)
             {
-                MessageDlg.Show(this, errorMessage);
+                line = line.Trim();
+                if (string.IsNullOrEmpty(line))
+                    continue;
+                int foundAt;
+                var charge = Transition.GetChargeFromIndicator(line,
+                    TransitionGroup.MIN_PRECURSOR_CHARGE, TransitionGroup.MAX_PRECURSOR_CHARGE, out foundAt);
+                if (!charge.IsEmpty)
+                    line = line.Substring(0, foundAt);
+                Target target;
+                try
+                {
+                    // CONSIDER(bspratt) small molecule equivalent?
+                    if (!FastaSequence.IsExSequence(line))
+                    {
+                        invalidLines.Add(line);
+                        continue;
+                    }
+                    line = SequenceMassCalc.NormalizeModifiedSequence(line);
+                    target = new Target(line); 
+                }
+                catch (Exception)
+                {
+                    invalidLines.Add(line);
+                    continue;
+                }
+
+                if (!peptideSequences.ContainsKey(target))
+                    notFoundLines.Add(line);
+                else
+                    acceptedPeptides.Add(new LibKey(target, charge).LibraryKey); 
+            }
+
+            if (invalidLines.Count > 0)
+            {
+                if (invalidLines.Count == 1)
+                    MessageDlg.Show(this, string.Format(Resources.RefineListDlg_OkDialog_The_sequence__0__is_not_a_valid_peptide, invalidLines[0]));
+                else
+                    MessageDlg.Show(this, TextUtil.LineSeparate(Resources.RefineListDlg_OkDialog_The_following_sequences_are_not_valid_peptides,string.Empty, TextUtil.LineSeparate(invalidLines)));
                 return;
             }
-            var question = list.GetNotFoundQuestion();
-            if (question != null && MultiButtonMsgDlg.Show(this, question, MultiButtonMsgDlg.BUTTON_OK) != DialogResult.OK)
+            if (acceptedPeptides.Count == 0)
+            {
+                MessageDlg.Show(this, Resources.RefineListDlg_OkDialog_None_of_the_specified_peptides_are_in_the_document);
                 return;
+            }
+            if (notFoundLines.Count > 0)
+            {
+                string message;
+                if (notFoundLines.Count == 1)
+                {
+                    message = string.Format(Resources.RefineListDlg_OkDialog_The_peptide__0__is_not_in_the_document_Do_you_want_to_continue, notFoundLines[0]);
+                }
+                else if (notFoundLines.Count < 15)
+                {
+                    message = TextUtil.LineSeparate(Resources.RefineListDlg_OkDialog_The_following_peptides_are_not_in_the_document, string.Empty,
+                                                    TextUtil.LineSeparate(notFoundLines),string.Empty,
+                                                    Resources.RefineListDlg_OkDialog_Do_you_want_to_continue);
+                }
+                else
+                {
+                    message = string.Format(Resources.RefineListDlg_OkDialog_Of_the_specified__0__peptides__1__are_not_in_the_document_Do_you_want_to_continue,
+                                            notFoundLines.Count + acceptedPeptides.Count, notFoundLines.Count);
+                }
+                if (MultiButtonMsgDlg.Show(this, message, MultiButtonMsgDlg.BUTTON_OK) != DialogResult.OK)
+                    return;
+            }
 
-            AcceptedPeptides = list.Accepted.ToArray();
+            AcceptedPeptides = acceptedPeptides.ToArray();
             DialogResult = DialogResult.OK;
         }
 
         private void btnOk_Click(object sender, EventArgs e)
         {
             OkDialog();
+        }
+
+        private TargetMap<PeptideDocNode> GetPeptideSequences()
+        {
+            return new TargetMap<PeptideDocNode>(_document.Peptides.Select(pep=>new KeyValuePair<Target, PeptideDocNode>(MatchModified ? pep.ModifiedTarget : pep.Target, pep)));
         }
 
         private void textPeptides_Enter(object sender, EventArgs e)

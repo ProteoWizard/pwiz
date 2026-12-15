@@ -2053,7 +2053,24 @@ namespace pwiz.Skyline
             if (peptideList)
             {
                 matcher = new ModificationMatcher();
-                var lines = PastedText.ReadPeptideList(reader, out var sequences);
+                var sequences = new List<string>();
+                var lines = new List<string>();
+                string line;
+                var header = reader.ReadLine(); // Read past header
+                lines.Add(header);
+                while ((line = reader.ReadLine()) != null)
+                {
+                    if (line.StartsWith(PeptideGroupBuilder.PEPTIDE_LIST_PREFIX))
+                    {
+                        lines.Add(line);
+                        continue;
+                    }
+                    string sequence = FastaSequence.NormalizeNTerminalMod(line.Trim());
+                    lines.Add(sequence);
+
+                    sequence = Transition.StripChargeIndicators(sequence, TransitionGroup.MIN_PRECURSOR_CHARGE, TransitionGroup.MAX_PRECURSOR_CHARGE, true);
+                    sequences.Add(sequence);
+                }
 
                 try
                 {

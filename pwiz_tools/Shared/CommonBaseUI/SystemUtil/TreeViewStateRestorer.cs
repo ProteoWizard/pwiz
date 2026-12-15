@@ -18,6 +18,7 @@
  */
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -58,12 +59,32 @@ namespace pwiz.Common.SystemUtil
         /// is a child of b, etc. Multiple nodes and their children are stored as a comma-separated
         /// string, e.g. 0(1(0,1),2(0)),3
         /// </summary>
-        private static string GenerateExpansionString(TreeNodeCollection nodes)
+        private static string GenerateExpansionString(IEnumerable nodes)
         {
-            return TreeStateFormat.GetExpansionString(nodes.Cast<TreeNode>(), node => node.IsExpanded,
-                node => node.Nodes.Cast<TreeNode>());
+            int index = 0;
+            StringBuilder result = new StringBuilder();
+            foreach (TreeNode parent in nodes)
+            {
+                if (parent.IsExpanded)
+                {
+                    if (result.Length > 0)
+                        result.Append(',');
+                    result.Append(index);
+                    string children = GenerateExpansionString(parent.Nodes);
+                    if (children.Length != 0)
+                    {
+                        result.Append('(').Append(children).Append(')');
+                    }
+                }
+                index++;
+            }
+            return result.ToString();
         }
 
+        /// <summary>
+        /// Gets the index of the selected node in a single-select TreeView according to the
+        /// visual order of the nodes in the tree
+        /// </summary>
         protected virtual string GenerateSelectionString()
         {
             int index = 0;
@@ -133,13 +154,62 @@ namespace pwiz.Common.SystemUtil
         /// </summary>
         protected void ExpandTreeFromString(string persistentString)
         {
-            TraverseTreeFromString(Tree.Nodes, persistentString, node => node.Expand());
+            IEnumerator<char> dataEnumerator = persistentString.GetEnumerator();
+            TraverseTreeFromString(Tree.Nodes, dataEnumerator, node => node.Expand());
         }
 
-        private static bool TraverseTreeFromString(TreeNodeCollection nodes, string persistentString, Action<TreeNode> action)
+        /// <summary>
+        /// Traverses the tree structure described by the TreeState string, applying an action to each node.
+        /// Used for both expanding nodes (action = Expand) and validating compatibility (action = no-op).
+        /// </summary>
+        /// <param name="nodes">The TreeNodeCollection to traverse</param>
+        /// <param name="data">Enumerator for the TreeState string</param>
+        /// <param name="action">Action to apply to each node (e.g., node => node.Expand() or node => { })</param>
+        /// <returns>True if traversal completed successfully, false if invalid node index encountered</returns>
+        private static bool TraverseTreeFromString(TreeNodeCollection nodes, IEnumerator<char> data, Action<TreeNode> action)
         {
-            return TreeStateFormat.TraverseExpansionString(persistentString, nodes.Cast<TreeNode>().ToList(),
-                node => node.Nodes.Cast<TreeNode>().ToList(), action);
+            bool finishedEnumerating = !data.MoveNext();
+            int currentNode = 0;
+            while (!finishedEnumerating)
+            {
+                char value = data.Current;
+                switch (value)
+                {
+                    case ',':
+                        finishedEnumerating = !data.MoveNext();
+                        break;
+                    case '(':
+                        // Before descending, check if current node is valid
+                        if (currentNode >= nodes.Count)
+                            return false;
+                        finishedEnumerating = TraverseTreeFromString(nodes[currentNode].Nodes, data, action);
+                        break;
+                    case ')':
+                        return !data.MoveNext();
+                    default: // value must be an integer
+                        StringBuilder dataIndex = new StringBuilder();
+                        dataIndex.Append(value);
+                        finishedEnumerating = !data.MoveNext();
+
+                        // enumerate until the next element is not an integer
+                        while (!finishedEnumerating && data.Current != ',' && data.Current != '(' && data.Current != ')')
+                        {
+                            dataIndex.Append(data.Current);
+                            finishedEnumerating = !data.MoveNext();
+                        }
+
+                        currentNode = int.Parse(dataIndex.ToString());
+
+                        // if invalid node in tree, return false
+                        if (currentNode >= nodes.Count)
+                            return false;
+                        
+                        // Apply the action to the node (e.g., expand it)
+                        action(nodes[currentNode]);
+                        break;
+                }
+            }
+            return true;
         }
 
         /// <summary>
@@ -310,7 +380,8 @@ namespace pwiz.Common.SystemUtil
             
             // Validate expansion string by traversing the tree structure
             // Use a no-op action to just check bounds without modifying the tree
-            bool expansionValid = TraverseTreeFromString(Tree.Nodes, expansionString, node => { });
+            IEnumerator<char> expansionEnumerator = expansionString.GetEnumerator();
+            bool expansionValid = TraverseTreeFromString(Tree.Nodes, expansionEnumerator, node => { });
             
             if (!expansionValid)
                 return false;
