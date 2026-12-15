@@ -1,6 +1,7 @@
 /*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2019 University of Washington - Seattle, WA
  *
@@ -17,18 +18,20 @@
  * limitations under the License.
  */
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Xml.Serialization;
+using Grpc.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Koina;
 using pwiz.Skyline.Model.Koina.Communication;
 using pwiz.Skyline.Model.Koina.Config;
 using pwiz.Skyline.Model.Koina.Models;
-using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestConnected
@@ -36,7 +39,8 @@ namespace pwiz.SkylineTestConnected
     [TestClass]
     public class KoinaConfigTest : AbstractUnitTestEx
     {
-        private const int RETRY_COUNT = 3;
+        // With a 30 second ping deadline, enough attempts to ride out a Koina hang of a few minutes
+        private const int RETRY_COUNT = 10;
 
         /// <summary>
         /// Tests that a connection can successfully be made to the server specified in KoinaConfig.GetKoinaConfig().
@@ -58,15 +62,10 @@ namespace pwiz.SkylineTestConnected
         {
             for(int i=0; i < RETRY_COUNT; i++)
             {
-                var pingPep = new Peptide(@"PING");
-                var peptide = new PeptideDocNode(pingPep);
-                var precursor = new TransitionGroupDocNode(new TransitionGroup(pingPep, Adduct.SINGLY_PROTONATED, IsotopeLabelType.light),
-                    new TransitionDocNode[0]);
-                var input = new KoinaIntensityModel.PeptidePrecursorNCE(peptide, precursor, IsotopeLabelType.light, 32);
-                var intensityModel = KoinaIntensityModel.GetInstance(KoinaIntensityModel.Models.First());
                 try
                 {
-                    intensityModel.PredictSingle(client, SrmSettingsList.GetDefault(), input, CancellationToken.None);
+                    KoinaIntensityModel.GetInstance(KoinaIntensityModel.Models.First()).Ping(client, CancellationToken.None, KOINA_PING_TIMEOUT);
+                    KoinaRetentionTimeModel.GetInstance(KoinaRetentionTimeModel.Models.First()).Ping(client, CancellationToken.None, KOINA_PING_TIMEOUT);
                     return true;
                 }
                 catch (Exception ex)
@@ -79,6 +78,41 @@ namespace pwiz.SkylineTestConnected
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Tests that a call to a Koina server that never answers fails at its deadline, instead of
+        /// waiting until the server gives up, which takes Koina's gateway 5 minutes when its model
+        /// server is stuck.
+        /// </summary>
+        [TestMethod]
+        public void TestKoinaCallDeadline()
+        {
+            // Connections to this listener succeed (the OS completes them from the backlog), but
+            // nothing ever answers on them.
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            try
+            {
+                var silentServer = new KoinaConfig
+                {
+                    Server = @"127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port,
+                    RequireSsl = false
+                };
+                var stopwatch = Stopwatch.StartNew();
+                silentServer.CallWithClient(client =>
+                    AssertEx.ThrowsException<KoinaException>(() => KoinaIntensityModel.GetInstance(KoinaIntensityModel.Models.First()).Ping(client, CancellationToken.None, TimeSpan.FromSeconds(2)), ex =>
+                    {
+                        Assert.IsInstanceOfType(ex.InnerException, typeof(RpcException));
+                        Assert.AreEqual(StatusCode.DeadlineExceeded, ((RpcException)ex.InnerException).StatusCode);
+                    }));
+                AssertEx.IsTrue(stopwatch.Elapsed < TimeSpan.FromSeconds(60),
+                    $@"Call to a silent server took {stopwatch.Elapsed.TotalSeconds:F0} seconds to fail");
+            }
+            finally
+            {
+                listener.Stop();
+            }
         }
 
         /// <summary>

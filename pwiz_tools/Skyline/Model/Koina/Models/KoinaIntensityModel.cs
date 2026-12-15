@@ -1,6 +1,7 @@
 /*
  * Original author: Tobias Rohde <tobiasr .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2019 University of Washington - Seattle, WA
  * 
@@ -29,6 +30,7 @@ using pwiz.Common.Chemistry;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using static Inference.ModelInferRequest.Types;
 
@@ -80,6 +82,15 @@ namespace pwiz.Skyline.Model.Koina.Models
                 var selectedModel = Settings.Default.KoinaIntensityModel;
                 return GetInstance(selectedModel);
             }
+        }
+
+        protected override PeptidePrecursorNCE CreatePingInputRow()
+        {
+            var pingPep = new Peptide(@"PING");
+            var peptide = new PeptideDocNode(pingPep);
+            var precursor = new TransitionGroupDocNode(new TransitionGroup(pingPep, Adduct.SINGLY_PROTONATED, IsotopeLabelType.light),
+                Array.Empty<TransitionDocNode>());
+            return new PeptidePrecursorNCE(peptide, precursor, IsotopeLabelType.light, 32);
         }
 
         public const string SIGNATURE = "v1";

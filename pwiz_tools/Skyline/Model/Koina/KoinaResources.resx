@@ -142,6 +142,9 @@
   <data name="KoinaRetentionTimeModel_KoinaRetentionTimeModel_Retention_time_model___0___does_not_exist" xml:space="preserve">
     <value>Retention time model '{0}' does not exist</value>
   </data>
+  <data name="KoinaModel_Ping_Koina_returned__0__predictions_for_a_one_peptide_request_" xml:space="preserve">
+    <value>Koina returned {0} predictions for a one-peptide request.</value>
+  </data>
   <data name="KoinaPredictingException_KoinaPredictingException_Making_predictions___" xml:space="preserve">
     <value>Making predictions...</value>
   </data>
