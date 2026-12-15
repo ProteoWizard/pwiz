@@ -818,6 +818,18 @@ If your transition list format combines formulas and adducts in a single column 
   <data name="HardklorLogo" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\hardklor_logo.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>
+  <data name="CometLogo" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\comet_logo.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="CruxLogo" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\crux_logo.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="DiannLogo" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\diann_logo.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="MSFraggerLogo" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\msfragger_logo.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
   <data name="MProphetPeakScoringModel_CreateTransitionGroups_MProphetScoringModel_was_given_a_peak_with__0__features__but_it_has__1__peak_feature_calculators" xml:space="preserve">
     <value>MProphetScoringModel was given a peak with {0} features, but it has {1} peak feature calculators</value>
   </data>
@@ -1087,7 +1099,7 @@ If you do not have the original file, you may build the library with embedded sp
     <value>Formula</value>
   </data>
   <data name="MSAmandaLogo" type="System.Resources.ResXFileRef, System.Windows.Forms">
-    <value>..\Resources\LogoAmanda_32.bmp;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+    <value>..\Resources\msamanda_logo.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>
   <data name="OpenDataSourceDialog_lookInComboBox_SelectionChangeCommitted_My_Network_Place" xml:space="preserve">
     <value>My Network Place</value>

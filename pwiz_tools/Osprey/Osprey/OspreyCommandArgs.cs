@@ -192,8 +192,9 @@ namespace pwiz.Osprey
             // and its value (false for off) would end the parse (see ParseArgs).
             (c, p) => { c._config.SpectraCache = p.Value.ToLowerInvariant() == OspreyArgNames.VALUE_ON; })
             {
-                Scope = OspreyPropertyScope.search, DefaultValue = Default(() => OspreyArgNames.VALUE_ON),
-                DescriptionArgs = () => new object[] { SpectraCache.EXT, OspreyArgNames.VALUE_OFF, ARG_CACHE_DIR.ArgumentText }
+                Scope = OspreyPropertyScope.search,
+                DefaultValue = Default(() => new OspreyConfig().SpectraCache ? OspreyArgNames.VALUE_ON : OspreyArgNames.VALUE_OFF),
+                DescriptionArgs = () => new object[] { SpectraCache.EXT, OspreyArgNames.VALUE_ON, OspreyArgNames.VALUE_OFF, ARG_CACHE_DIR.ArgumentText }
             };
         public static readonly OspreyArgument ARG_KEEP_SCORES_PARQUET = new OspreyArgument(OspreyArgNames.KEEP_SCORES_PARQUET,
             (c, p) => c._config.KeepScoresParquet = true)

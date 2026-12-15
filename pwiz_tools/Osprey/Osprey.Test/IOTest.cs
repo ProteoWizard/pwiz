@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -2302,9 +2303,11 @@ namespace pwiz.Osprey.Test
                 return new FdrEntry
                 {
                     EntryId = lib.Id, IsDecoy = (lib.Id & LibraryEntry.DECOY_ID_BIT) != 0, Charge = lib.Charge,
+                    // Every time is one of the run's three spectrum times, as a scored peak's are.
                     ModifiedSequence = lib.ModifiedSequence, ScanNumber = (uint)(1000 + i), ApexRt = 5.0 + i,
-                    StartRt = 4.5 + i, EndRt = 5.5 + i, BoundsArea = 100.0 * (i + 1), BoundsSnr = 3.0 + i,
-                    Features = features
+                    StartRt = 5.0 + Math.Max(0, i - 1), EndRt = 5.0 + Math.Min(2, i + 1),
+                    BoundsArea = 100.0 * (i + 1), BoundsSnr = 3.0 + i,
+                    Features = PinFeatureMask.Hram.ScoredRow(features)
                 };
             }).ToList();
             var libraryById = library.ToDictionary(lib => lib.Id);
@@ -2319,8 +2322,13 @@ namespace pwiz.Osprey.Test
                 Assert.IsFalse(ParquetScoreCache.IsStubScoresParquet(full.SafeName));
                 Assert.IsTrue(ParquetScoreCache.IsStubScoresParquet(stub.SafeName));
                 Assert.IsTrue(new FileInfo(stub.SafeName).Length < new FileInfo(full.SafeName).Length);
-                foreach (string absent in new[] { @"sequence", @"modified_sequence", @"precursor_mz", @"protein_ids", @"file_name", @"xcorr" })
+                foreach (string absent in new[] { @"sequence", @"modified_sequence", @"precursor_mz", @"protein_ids", @"file_name", @"xcorr", @"bounds_area", @"bounds_snr" })
                     Assert.IsFalse(ParquetScoreCache.HasColumn(stub.SafeName, absent), absent);
+                // The peak location is coded against the run's retention time table.
+                foreach (string coded in new[] { @"scan_number", @"apex_rt", @"start_rt", @"end_rt" })
+                    Assert.IsFalse(ParquetScoreCache.HasColumn(stub.SafeName, coded), coded);
+                Assert.IsTrue(ParquetScoreCache.HasColumn(stub.SafeName, @"apex_index"));
+                Assert.IsTrue(ParquetScoreCache.HasColumn(full.SafeName, @"apex_rt"));
                 Assert.IsTrue(ParquetScoreCache.HasPinFeatureColumns(stub.SafeName));
                 var probe = ParquetScoreCache.ProbeResumeSchemaAndRows(stub.SafeName);
                 Assert.IsTrue(probe.HasPinFeatures);
@@ -2336,10 +2344,14 @@ namespace pwiz.Osprey.Test
                     Assert.AreEqual(fullStubs[i].IsDecoy, stubStubs[i].IsDecoy);
                     Assert.AreEqual(fullStubs[i].Charge, stubStubs[i].Charge);
                     Assert.AreEqual(fullStubs[i].ModifiedSequence, stubStubs[i].ModifiedSequence);
+                    Assert.AreEqual(fullStubs[i].ScanNumber, stubStubs[i].ScanNumber);
                     Assert.AreEqual(fullStubs[i].ApexRt, stubStubs[i].ApexRt);
                     Assert.AreEqual(fullStubs[i].StartRt, stubStubs[i].StartRt);
+                    Assert.AreEqual(fullStubs[i].EndRt, stubStubs[i].EndRt);
                     Assert.AreEqual(fullStubs[i].CoelutionSum, stubStubs[i].CoelutionSum);
-                    Assert.AreEqual(fullStubs[i].BoundsArea, stubStubs[i].BoundsArea);
+                    // The peak's area is the training export's, read from the features checkpoint.
+                    Assert.AreNotEqual(0.0, fullStubs[i].BoundsArea);
+                    Assert.AreEqual(0.0, stubStubs[i].BoundsArea);
                 }
                 var scalars = new List<string>();
                 ParquetScoreCache.ReadFdrStubScalars(stub.SafeName,
@@ -2349,7 +2361,40 @@ namespace pwiz.Osprey.Test
                 Assert.ThrowsException<InvalidOperationException>(() =>
                     ParquetScoreCache.LoadFdrStubsFromParquet(stub.SafeName));
             }
+            AssertUncodableStubKeepsRetentionTimes(entries, metadata, libraryById);
             AssertStubCarriesFirstPassScores(entries, metadata, libraryById);
+        }
+
+        /// <summary>
+        /// Rows whose times are not shared (more distinct times than rows to hold the table) are
+        /// written with their scan numbers and retention times as columns, and read back the same.
+        /// </summary>
+        private static void AssertUncodableStubKeepsRetentionTimes(List<FdrEntry> entries,
+            Dictionary<string, string> metadata, Dictionary<uint, LibraryEntry> libraryById)
+        {
+            var spread = entries.Select((e, i) => new FdrEntry
+            {
+                EntryId = e.EntryId, IsDecoy = e.IsDecoy, Charge = e.Charge, ModifiedSequence = e.ModifiedSequence,
+                ScanNumber = e.ScanNumber, ApexRt = 5.0 + i, StartRt = 4.5 + i, EndRt = 5.5 + i, Features = e.Features
+            }).ToList();
+            using (var stub = new SimpleFileSaver(Path.Combine(Path.GetTempPath(), @"osprey_stub_" + Path.GetRandomFileName() + @".parquet")))
+            {
+                ParquetScoreCache.WriteScoresParquet(stub.SafeName, spread, metadata, libraryById, @"test", false,
+                    PinFeatureMask.Hram.StubColumnsOnly(), true);
+                Assert.IsTrue(ParquetScoreCache.HasColumn(stub.SafeName, @"apex_rt"));
+                Assert.IsFalse(ParquetScoreCache.HasColumn(stub.SafeName, @"apex_index"));
+                var read = ParquetScoreCache.LoadFdrStubsFromParquet(stub.SafeName, null, null,
+                    new LibraryIdentity(libraryById.Values.ToList()));
+                Assert.AreEqual(spread.Count, read.Count);
+                foreach (var row in read)
+                {
+                    var written = spread.Single(e => e.EntryId == row.EntryId);
+                    Assert.AreEqual(written.ScanNumber, row.ScanNumber);
+                    Assert.AreEqual(written.ApexRt, row.ApexRt);
+                    Assert.AreEqual(written.StartRt, row.StartRt);
+                    Assert.AreEqual(written.EndRt, row.EndRt);
+                }
+            }
         }
 
         /// <summary>
@@ -2432,12 +2477,12 @@ namespace pwiz.Osprey.Test
             {
                 EntryId = row1.EntryId, IsDecoy = row1.IsDecoy, Charge = row1.Charge,
                 ScanNumber = row1.ScanNumber, ParquetIndex = 1, ApexRt = 7.0, StartRt = 6.5, EndRt = 7.5,
-                Features = new double[ParquetScoreCache.NUM_PIN_FEATURES], Score = 3.25,
+                Features = new double[PinFeatureMask.Hram.VectorLength], Score = 3.25,
             };
             var gapFill = new FdrEntry
             {
                 EntryId = 104, Charge = 2, ScanNumber = 2000, ApexRt = 9.0, StartRt = 8.5, EndRt = 9.5,
-                Features = new double[ParquetScoreCache.NUM_PIN_FEATURES], Score = -0.75,
+                Features = new double[PinFeatureMask.Hram.VectorLength], Score = -0.75,
             };
             ParquetScoreCache.StreamReconciledScoresParquet(stubPath, reconciledPath,
                 new Dictionary<uint, FdrEntry> { { 1, moved } }, new List<FdrEntry> { gapFill },
@@ -2922,7 +2967,7 @@ namespace pwiz.Osprey.Test
                 features[f] = f + 1.0;
             var entries = new List<FdrEntry>
             {
-                new FdrEntry { EntryId = 1, Charge = 2, ScanNumber = 10, ModifiedSequence = "PEPTIDE", Features = features },
+                new FdrEntry { EntryId = 1, Charge = 2, ScanNumber = 10, ModifiedSequence = "PEPTIDE", Features = selection.ScoredRow(features) },
             };
             string dest = Path.Combine(Path.GetTempPath(),
                 @"osprey_featmask_" + Path.GetRandomFileName() + @".parquet");
@@ -2931,8 +2976,8 @@ namespace pwiz.Osprey.Test
                 ParquetScoreCache.WriteScoresParquet(saver.SafeName, entries, null, null, "f.mzML", false, selection);
 
                 var expectedColumns = new List<string>();
-                double[] stored = ParquetScoreCache.LoadFullFdrEntries(saver.SafeName, selection).Single().Features;
-                double[] loaded = ParquetScoreCache.LoadPinFeaturesFromParquet(saver.SafeName, selection).Single();
+                double[] stored = selection.AllFeatures(ParquetScoreCache.LoadFullFdrEntries(saver.SafeName, selection).Single().Features.AsArray());
+                double[] loaded = ParquetScoreCache.LoadPinFeaturesFromParquet(saver.SafeName, selection).Single().AsArray();
                 var loadedByName = selection.FdrFeatureNames.Zip(loaded, (name, v) => (name, v))
                     .ToDictionary(p => p.name, p => p.v);
                 Assert.AreEqual(loaded.Length, loadedByName.Count, arm);
@@ -3061,7 +3106,7 @@ namespace pwiz.Osprey.Test
 
         private static string WriteScoresWithXic(string dir, string stem, OspreyConfig config, int xicCount)
         {
-            var features = new double[ParquetScoreCache.NUM_PIN_FEATURES];
+            var features = new double[PinFeatureMask.Hram.VectorLength];
             var entries = new List<FdrEntry>
             {
                 new FdrEntry { EntryId = 1, Charge = 2, ScanNumber = 10, ModifiedSequence = "PEPTIDE", Features = features },
@@ -3117,7 +3162,7 @@ namespace pwiz.Osprey.Test
                         StartRt = id + 0.1,
                         EndRt = id + 0.9,
                         ModifiedSequence = "PEPTIDE" + id,
-                        Features = features,
+                        Features = PinFeatureMask.Hram.ScoredRow(features),
                         ReferenceXicRts = new[] { id + 1.5, id + 2.5, id + 3.5 },
                         ReferenceXicIntensities = new[] { id * 2.0, id * 3.0 },
                     });
@@ -3162,7 +3207,7 @@ namespace pwiz.Osprey.Test
                     Assert.AreEqual(single[i].StartRt, multi[i].StartRt);
                     Assert.AreEqual(single[i].EndRt, multi[i].EndRt);
                     Assert.AreEqual(single[i].ModifiedSequence, multi[i].ModifiedSequence);
-                    CollectionAssert.AreEqual(single[i].Features, multi[i].Features);
+                    CollectionAssert.AreEqual(single[i].Features.AsArray(), multi[i].Features.AsArray());
                     CollectionAssert.AreEqual(single[i].ReferenceXicRts, multi[i].ReferenceXicRts);
                     CollectionAssert.AreEqual(single[i].ReferenceXicIntensities, multi[i].ReferenceXicIntensities);
                 }
@@ -3184,7 +3229,7 @@ namespace pwiz.Osprey.Test
                         Charge = 2,
                         ScanNumber = id,
                         ModifiedSequence = "PEP" + id,
-                        Features = new double[ParquetScoreCache.NUM_PIN_FEATURES],
+                        Features = new double[PinFeatureMask.Hram.VectorLength],
                         // ReferenceXicRts / ReferenceXicIntensities left null (empty).
                     });
                 }
@@ -3360,7 +3405,7 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(e.StartRt, a.StartRt);
                 Assert.AreEqual(e.EndRt, a.EndRt);
                 Assert.AreEqual(e.BoundsArea, a.BoundsArea);
-                CollectionAssert.AreEqual(e.Features, a.Features);
+                CollectionAssert.AreEqual(e.Features.AsArray(), a.Features.AsArray());
                 CollectionAssert.AreEqual(e.ReferenceXicRts, a.ReferenceXicRts);
                 CollectionAssert.AreEqual(e.ReferenceXicIntensities, a.ReferenceXicIntensities);
             }
@@ -3857,7 +3902,7 @@ namespace pwiz.Osprey.Test
                 BoundsArea = id + 0.3,
                 BoundsSnr = id + 0.7,
                 ModifiedSequence = "PEPTIDE" + id,
-                Features = features,
+                Features = PinFeatureMask.Hram.ScoredRow(features),
                 ReferenceXicRts = new[] { baseValue + 1.5, baseValue + 2.5 },
                 ReferenceXicIntensities = new[] { baseValue * 2.0, baseValue * 3.0 },
             };
@@ -3886,7 +3931,7 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(e.BoundsArea, a.BoundsArea);
                 Assert.AreEqual(e.BoundsSnr, a.BoundsSnr);
                 Assert.AreEqual(e.ModifiedSequence, a.ModifiedSequence);
-                CollectionAssert.AreEqual(e.Features, a.Features);
+                CollectionAssert.AreEqual(e.Features.AsArray(), a.Features.AsArray());
                 CollectionAssert.AreEqual(e.ReferenceXicRts, a.ReferenceXicRts);
                 CollectionAssert.AreEqual(e.ReferenceXicIntensities, a.ReferenceXicIntensities);
             }
@@ -3917,6 +3962,49 @@ namespace pwiz.Osprey.Test
                 Pep = pep,
                 ModifiedSequence = "PEPTIDE",
             };
+        }
+
+        [TestMethod]
+        public void TestStagedSidecarStamps()
+        {
+            if (OperatingSystem.IsWindows())
+                return; // Creating links can require elevation.
+
+            var dir = Directory.CreateTempSubdirectory();
+            try
+            {
+                const FdrScoresSidecar.Pass pass = FdrScoresSidecar.Pass.FirstPass;
+                string retained = Path.Combine(dir.FullName, @"retained.bin");
+                RetainedBaseIdSidecar.Write(retained, new[] { 7u }, TestStamps.Any);
+                AssertStagedSidecar(retained, RetainedBaseIdSidecar.ReadStamp);
+
+                string experiment = Path.Combine(dir.FullName, @"experiment.bin");
+                var accumulator = new FdrExperimentAccumulator();
+                accumulator.Add(7, 0.01, 0.02, 0.03, -1.0, 1.0, 1.0);
+                FdrExperimentSidecar.Write(experiment, accumulator.Records, pass, TestStamps.Any);
+                AssertStagedSidecar(experiment, path => FdrExperimentSidecar.ReadStamp(path, pass));
+
+                string scores = Path.Combine(dir.FullName, @"scores.bin");
+                FdrScoresSidecar.Write(scores, new[] { MakeFdrEntry(7, -1.0, 0.01, 0.02) }, pass, TestStamps.Any);
+                AssertStagedSidecar(scores, path => FdrScoresSidecar.ReadStamp(path, pass));
+            }
+            finally
+            {
+                dir.Delete(true);
+            }
+        }
+
+        private static void AssertStagedSidecar(string path, Func<string, ArtifactStamp> readStamp)
+        {
+            string link = path + @".link";
+            File.CreateSymbolicLink(link, Path.GetFileName(path));
+            Assert.IsNotNull(readStamp(path), path);
+            Assert.AreEqual(TestStamps.Any.ToString(), readStamp(link)?.ToString(), path);
+            using (var stream = File.OpenWrite(path))
+                stream.SetLength(stream.Length - 1);
+            Assert.IsNull(readStamp(link), path);
+            File.Delete(path);
+            Assert.IsNull(readStamp(link), path);
         }
 
         /// <summary>

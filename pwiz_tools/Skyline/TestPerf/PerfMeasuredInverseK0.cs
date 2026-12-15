@@ -80,7 +80,7 @@ namespace TestPerf // Note: tests in the "TestPerf" namespace only run when the 
                 SkylineWindow.SaveDocument(testPath); 
                 SkylineWindow.NewDocument();
                 VerifySerialization(testPath, false);
-                SkylineWindow.LoadFile(testPath);
+                SkylineWindow.OpenDocumentFilePath(testPath);
             });
             document = WaitForDocumentLoaded(240000);
             var transitions = document.MoleculeTransitions.ToArray();

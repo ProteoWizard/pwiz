@@ -29,6 +29,7 @@ using Microsoft.Win32;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
 using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Tools;
@@ -47,6 +48,68 @@ namespace pwiz.Skyline.Model.Lib
 
         /// <summary>DIA-NN's console output, teed to disk as it runs, beside the --out file (the document).</summary>
         public const string STDOUT_LOG_NAME = @"diann-skyline-stdout.log";
+
+        /// <summary>The library of what the search found, which BiblioSpec builds the document library from.</summary>
+        public const string OUTPUT_LIB_NAME = @"diann-output-lib.parquet";
+
+        /// <summary>The search report, found by BiblioSpec from <see cref="OUTPUT_LIB_NAME"/> by dropping "-lib".</summary>
+        public const string OUTPUT_REPORT_NAME = @"diann-output.parquet";
+
+        /// <summary>The file in a Bruker .d folder that holds timsTOF data, which DIA-NN reads.</summary>
+        public const string TIMSTOF_ANALYSIS_FILE = @"analysis.tdf";
+
+        /// <summary>
+        /// Whether DIA-NN reads a spectrum file of the given <see cref="DataSourceUtil"/> source type
+        /// itself; files it does not read are converted to mzML first.
+        /// </summary>
+        /// <param name="sourceType">The file's <see cref="DataSourceUtil"/> source type</param>
+        /// <param name="isTimsTof">For a Bruker .d folder, whether it holds timsTOF data (rather than BAF or TSF)</param>
+        /// <param name="isOneSampleOfSeveral">Whether the file is one sample picked from a multi-sample file</param>
+        public static bool ReadsFormat(string sourceType, bool isTimsTof, bool isOneSampleOfSeveral)
+        {
+            switch (sourceType)
+            {
+                case DataSourceUtil.TYPE_THERMO_RAW:
+                case DataSourceUtil.TYPE_MZML:
+                    return true;
+                case DataSourceUtil.TYPE_WIFF:
+                case DataSourceUtil.TYPE_WIFF2:
+                    // DIA-NN cannot be told to search only one sample of a file
+                    return !isOneSampleOfSeveral;
+                case DataSourceUtil.TYPE_BRUKER:
+                    return isTimsTof;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Counts the precursors in a DIA-NN library parquet. False when the file cannot be read.
+        /// </summary>
+        /// <remarks>
+        /// Read through <see cref="ActionUtil.CallWithoutSynchronizationContext{T}"/> because
+        /// ParquetReader.CreateAsync's continuation posts back to the calling SynchronizationContext,
+        /// and blocking on it from the UI thread deadlocks.
+        /// </remarks>
+        public static bool TryCountLibraryRows(string parquetPath, out long rowCount)
+        {
+            long? count = ActionUtil.CallWithoutSynchronizationContext(() =>
+            {
+                try
+                {
+                    using var stream = File.OpenRead(parquetPath);
+                    // The reader holds nothing of its own over a caller's stream, so it is not disposed
+                    var reader = Parquet.ParquetReader.CreateAsync(stream).GetAwaiter().GetResult();
+                    return (long?) reader.RowGroups.Sum(rg => rg.RowCount);
+                }
+                catch
+                {
+                    return null;
+                }
+            });
+            rowCount = count ?? 0;
+            return count.HasValue;
+        }
         public static string DiannDirectory => Path.Combine(ToolDescriptionHelpers.GetToolsDirectory(), DIANN_FILENAME);
         public static string DiannBinary =>
             Settings.Default.SearchToolList.GetToolPathOrDefault(SearchToolType.DIANN, Path.Combine(DiannDirectory, @"diann.exe"));
@@ -303,14 +366,25 @@ namespace pwiz.Skyline.Model.Lib
         };
 
         /// <summary>
-        /// Convert a Skyline enzyme to a DIA-NN --cut argument value.
-        /// Returns null if the enzyme has no known mapping (use no --cut arg = non-specific).
+        /// Convert a Skyline enzyme to a DIA-NN --cut argument value: the pattern for a name DIA-NN
+        /// users know, otherwise one made from the enzyme's cleavage residues, since Skyline's own
+        /// enzyme names (LysC, ArgC, GluC) and any enzyme a user defines are not in the map.
+        /// Returns null if the enzyme is null (use no --cut arg).
         /// </summary>
         public static string GetDiannCutPattern(Enzyme enzyme)
         {
             if (enzyme == null)
                 return null;
-            return ENZYME_MAP.TryGetValue(enzyme.Name, out var pattern) ? pattern : null;
+            if (ENZYME_MAP.TryGetValue(enzyme.Name, out var pattern))
+                return pattern;
+
+            // K* cuts after K, *K cuts before K, !*P never cuts before P. A restriction on
+            // N-terminal cleavage has no pattern here and is left out.
+            var cuts = new List<string>();
+            cuts.AddRange((enzyme.CleavageC ?? string.Empty).Select(aa => aa + @"*"));
+            cuts.AddRange((enzyme.CleavageN ?? string.Empty).Select(aa => @"*" + aa));
+            cuts.AddRange((enzyme.RestrictC ?? string.Empty).Select(aa => @"!*" + aa));
+            return cuts.Count > 0 ? string.Join(@",", cuts) : null;
         }
 
         /// <summary>
@@ -324,13 +398,16 @@ namespace pwiz.Skyline.Model.Lib
             double mass = mod.MonoisotopicMass ?? 0;
             string massStr = mass.ToString(@"F6", CultureInfo.InvariantCulture);
 
+            // Skyline lists several residues as "S, T"; DIA-NN takes them run together, and a space
+            // would end the argument on the command line
+            string residues = string.Concat(mod.AminoAcids);
             string aminoAcids;
             if (mod.Terminus == ModTerminus.N)
-                aminoAcids = string.IsNullOrEmpty(mod.AAs) ? @"n" : mod.AAs.ToLowerInvariant();
+                aminoAcids = residues.Length == 0 ? @"n" : residues.ToLowerInvariant();
             else if (mod.Terminus == ModTerminus.C)
-                aminoAcids = string.IsNullOrEmpty(mod.AAs) ? @"c" : mod.AAs;
+                aminoAcids = residues.Length == 0 ? @"c" : residues;
             else
-                aminoAcids = mod.AAs ?? string.Empty;
+                aminoAcids = residues;
 
             if (unimodId.HasValue)
                 return string.Format(@"UniMod:{0},{1},{2}", unimodId.Value, massStr, aminoAcids);
@@ -734,8 +811,8 @@ namespace pwiz.Skyline.Model.Lib
         {
             // Names paired so DiaNNSpecLibReader's "-lib.parquet" -> ".parquet"
             // report-derivation rule resolves the report file from the lib filename.
-            string outputReportPath = Path.Combine(outputDir, @"diann-output.parquet");
-            string outputLibPath = Path.Combine(outputDir, @"diann-output-lib.parquet");
+            string outputReportPath = Path.Combine(outputDir, OUTPUT_REPORT_NAME);
+            string outputLibPath = Path.Combine(outputDir, OUTPUT_LIB_NAME);
 
             if (cancelToken.IsCancellationRequested)
                 return null;
@@ -808,7 +885,12 @@ namespace pwiz.Skyline.Model.Lib
 
         public double Ms1Accuracy { get; set; }
         public double Ms2Accuracy { get; set; }
-        public double QValue { get; set; } = 0.01;
+        public const double DEFAULT_QVALUE = 0.01;
+        // DIA-NN's CLI default for --var-mods is 1; the GUI default is 2. Match the GUI
+        // so we're not silently more restrictive than what most DIA-NN users get.
+        public const int DEFAULT_MAX_VAR_MODS = 2;
+
+        public double QValue { get; set; } = DEFAULT_QVALUE;
         public int Threads { get; set; } = Environment.ProcessorCount;
         public int MinPepLen { get; set; } = 7;
         public int MaxPepLen { get; set; } = 30;
@@ -816,9 +898,7 @@ namespace pwiz.Skyline.Model.Lib
         public int MaxPrCharge { get; set; } = 4;
         public int MaxMissedCleavages { get; set; } = 1;
         public bool MetExcision { get; set; } = true;
-        // DIA-NN's CLI default for --var-mods is 1; the GUI default is 2. Match the GUI
-        // so we're not silently more restrictive than what most DIA-NN users get.
-        public int MaxVarMods { get; set; } = 2;
+        public int MaxVarMods { get; set; } = DEFAULT_MAX_VAR_MODS;
 
         /// <summary>
         /// When true, <see cref="DiannHelpers.GeneratePredictedLibrary"/> short-circuits and returns

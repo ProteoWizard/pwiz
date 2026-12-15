@@ -2395,16 +2395,6 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Failed to load calibration for {0}: {1}.
-        /// </summary>
-        public static string PerFileScoringTask_LoadJoinOnlyCalibration___Failed_to_load_calibration_for__0____1_ {
-            get {
-                return ResourceManager.GetString("PerFileScoringTask_LoadJoinOnlyCalibration___Failed_to_load_calibration_for__0___" +
-                        "_1_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to {1} loads one file at a time ({0:N0} files)..
         /// </summary>
         public static string PerFileScoringTask_LoadJoinOnlyPerRunNames__1__loads_one_file_at_a_time___0__files__ {
