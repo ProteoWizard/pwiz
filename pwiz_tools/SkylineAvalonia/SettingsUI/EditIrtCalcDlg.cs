@@ -393,8 +393,7 @@ internal sealed class EditIrtCalcDlg : Window
         ProcessedIrtAverages irtAverages;
         try
         {
-            var providers = _document.Settings.MeasuredResults.MSDataFileInfos
-                .Select(fileInfo => (IRetentionTimeProvider)new DocumentRetentionTimeProvider(_document, fileInfo)).ToArray();
+            var providers = DocumentRetentionTimeProvider.GetProviders(_document).ToArray();
             irtAverages = ProcessRetentionTimes(providers, _standardPeptides.ToArray());
         }
         catch (Exception x)
@@ -487,8 +486,8 @@ internal sealed class EditIrtCalcDlg : Window
             AskRecalibrate(irtAverages, AddIrtPeptidesAction.replace);
             return;
         }
-        GetPeptideLists(irtAverages.DbIrtPeptides, out _, out var changed, out var overwrite, out var keep);
-        new AddIrtPeptidesDlg(irtAverages, changed, overwrite, keep).ShowDialog<AddIrtPeptidesAction?>(this).ContinueWith(task =>
+        var changes = new IrtLibraryChanges(_libraryPeptides, irtAverages.DbIrtPeptides);
+        new AddIrtPeptidesDlg(irtAverages, changes.Changed, changes.Overwrite, changes.Keep).ShowDialog<AddIrtPeptidesAction?>(this).ContinueWith(task =>
         {
             if (task.Result is { } action)
                 AskRecalibrate(irtAverages, action);
@@ -541,9 +540,10 @@ internal sealed class EditIrtCalcDlg : Window
             _standardPeptides.AddRange(newStandards);
             ShowPeptides(_gridStandard, _standardPeptides);
         }
-        GetPeptideLists(peptidesNew, out var libraryIndices, out _, out var overwrite, out var keep);
-        var setOverwrite = new HashSet<Target>(overwrite);
-        var setKeep = new HashSet<Target>(keep);
+        var changes = new IrtLibraryChanges(_libraryPeptides, peptidesNew);
+        var libraryIndices = changes.ExistingIndices;
+        var setOverwrite = new HashSet<Target>(changes.Overwrite);
+        var setKeep = new HashSet<Target>(changes.Keep);
         foreach (var peptide in peptidesNew)
         {
             var target = peptide.ModifiedTarget;
@@ -568,75 +568,6 @@ internal sealed class EditIrtCalcDlg : Window
         ShowPeptides(_gridLibrary, _libraryPeptides);
         if (newStandards != null)
             HandleStandardsChanged();
-    }
-
-    /// <summary>
-    /// As LibraryGridViewDriver.GetPeptideLists: where each new peptide already is among the others, and which of
-    /// those change, are replaced because their values came from MS/MS scans, or kept because theirs came from peaks.
-    /// </summary>
-    private void GetPeptideLists(IEnumerable<DbIrtPeptide> peptidesNew, out LibKeyMap<int> libraryIndices,
-        out List<Target> changed, out List<Target> overwrite, out List<Target> keep)
-    {
-        var indices = ImmutableList.ValueOf(Enumerable.Range(0, _libraryPeptides.Count)
-            .Where(i => _libraryPeptides[i].ModifiedTarget != null));
-        libraryIndices = new LibKeyMap<int>(indices, indices.Select(i => _libraryPeptides[i].ModifiedTarget.GetLibKey(Adduct.EMPTY).LibraryKey));
-        changed = new List<Target>();
-        overwrite = new List<Target>();
-        keep = new List<Target>();
-        foreach (var peptide in peptidesNew)
-        {
-            if (!libraryIndices.TryGetValue(peptide.ModifiedTarget, out int index))
-                continue;
-            var existing = _libraryPeptides[index];
-            if (Equals(peptide, existing))
-                continue;
-            if (peptide.TimeSource != existing.TimeSource && existing.TimeSource.HasValue)
-            {
-                if (existing.TimeSource.Value == (int)TimeSource.scan)
-                {
-                    overwrite.Add(peptide.ModifiedTarget);
-                    continue;
-                }
-                if (existing.TimeSource.Value == (int)TimeSource.peak)
-                {
-                    keep.Add(peptide.ModifiedTarget);
-                    continue;
-                }
-            }
-            changed.Add(peptide.ModifiedTarget);
-        }
-        changed.Sort();
-        overwrite.Sort();
-        keep.Sort();
-    }
-
-    /// <summary>As LibraryGridViewDriver.DocumentRetentionTimeProvider: the measured times of the document's peptides in one run.</summary>
-    private sealed class DocumentRetentionTimeProvider : IRetentionTimeProvider
-    {
-        private readonly Dictionary<Target, double> _times = new();
-
-        public DocumentRetentionTimeProvider(SrmDocument document, ChromFileInfo fileInfo)
-        {
-            Name = fileInfo.FilePath.ToString();
-            foreach (var nodePep in document.Molecules)
-            {
-                var modSeq = document.Settings.GetModifiedSequence(nodePep);
-                if (_times.ContainsKey(modSeq))
-                    continue;
-                var centerTime = nodePep.GetSchedulingTime(fileInfo.FileId);
-                if (centerTime.HasValue)
-                    _times.Add(modSeq, centerTime.Value);
-            }
-        }
-
-        public string Name { get; }
-
-        public double? GetRetentionTime(Target sequence) => _times.TryGetValue(sequence, out var time) ? time : null;
-
-        public TimeSource? GetTimeSource(Target sequence) => TimeSource.peak;
-
-        public IEnumerable<MeasuredRetentionTime> PeptideRetentionTimes =>
-            _times.Select(pepTime => new MeasuredRetentionTime(pepTime.Key, pepTime.Value));
     }
 
     private bool DatabaseChanged
