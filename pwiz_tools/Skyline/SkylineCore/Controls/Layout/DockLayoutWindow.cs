@@ -21,6 +21,7 @@ using System;
 using System.Linq;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls.Graphs;
+using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 
@@ -183,6 +184,30 @@ namespace pwiz.Skyline.Controls.Layout
         {
             return new DockLayoutWindow(DockLayoutWindowType.List,
                 PersistentString.FromParts(LIST_GRID_FORM).Append(listName).ToString(), listName, null);
+        }
+
+        /// <summary>A heat map or PCA plot of the rows of the grid <paramref name="ownerGrid"/>.</summary>
+        public static DockLayoutWindow DataboundGraph(DockLayoutWindowType type, DataGridId ownerGrid)
+        {
+            string className = type switch
+            {
+                DockLayoutWindowType.HeatMap => HEAT_MAP_GRAPH,
+                DockLayoutWindowType.Pca => PCA_PLOT,
+                _ => throw new ArgumentException(type.ToString())
+            };
+            return new DockLayoutWindow(type,
+                PersistentString.FromParts(className).Concat(ownerGrid.ToPersistedString()).ToString(), null, null);
+        }
+
+        /// <summary>For a heat map or PCA plot, the grid whose rows it shows, or null when its persist string has none.</summary>
+        public DataGridId OwnerGrid
+        {
+            get
+            {
+                if (Type != DockLayoutWindowType.HeatMap && Type != DockLayoutWindowType.Pca)
+                    return null;
+                return DataGridId.FromPersistentString(Details, out _);
+            }
         }
 
         /// <summary>A fold change grid, bar graph or volcano plot of a group comparison.</summary>
