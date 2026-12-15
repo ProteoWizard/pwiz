@@ -1221,10 +1221,7 @@ internal sealed class TransitionSettingsUI : Window
         var ionTypes = TransitionFilter.ParseTypes(_ionTypes.Text ?? string.Empty, new IonType[0]).ToList();
         if (ionTypes.Contains(IonType.precursor) != ms1Enabled)
         {
-            if (ms1Enabled)
-                ionTypes.Add(IonType.precursor);
-            else if (!_initialIonTypes.Contains(IonType.precursor))
-                ionTypes.Remove(IonType.precursor);
+            ionTypes = TransitionFilter.ChangeIonTypeForFullScan(ionTypes, IonType.precursor, ms1Enabled, _initialIonTypes);
             if (ionTypes.Count > 0)
                 _ionTypes.Text = TransitionFilter.ToStringIonTypes(ionTypes, true);
         }
@@ -1240,16 +1237,8 @@ internal sealed class TransitionSettingsUI : Window
         var ionTypes = TransitionFilter.ParseSmallMoleculeTypes(_moleculeIonTypes.Text ?? string.Empty, new IonType[0]).ToList();
         if (ionTypes.Contains(ionType) == enabled)
             return;
-        if (!enabled)
-        {
-            if (_transitionSettings.Filter.SmallMoleculeIonTypes.Contains(ionType))
-                return;
-            ionTypes.Remove(ionType);
-        }
-        else if (ionType == IonType.custom)
-            ionTypes.Insert(0, ionType);
-        else
-            ionTypes.Add(ionType);
+        ionTypes = TransitionFilter.ChangeIonTypeForFullScan(ionTypes, ionType, enabled,
+            _transitionSettings.Filter.SmallMoleculeIonTypes);
         if (ionTypes.Count > 0)
             _moleculeIonTypes.Text = TransitionFilter.ToStringSmallMoleculeIonTypes(ionTypes, true);
     }
