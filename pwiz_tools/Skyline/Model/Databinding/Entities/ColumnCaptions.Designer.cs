@@ -637,7 +637,7 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Collisional Cross Section.
+        ///   Looks up a localized string similar to Collision Cross Section.
         /// </summary>
         public static string CollisionalCrossSection {
             get {
@@ -1051,7 +1051,7 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Explicit Collisional Cross Section.
+        ///   Looks up a localized string similar to Explicit Collision Cross Section.
         /// </summary>
         public static string ExplicitCollisionalCrossSection {
             get {

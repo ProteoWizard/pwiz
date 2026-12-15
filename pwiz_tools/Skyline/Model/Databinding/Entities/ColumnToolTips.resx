@@ -260,7 +260,7 @@ maximum intensity for the precursor.</value>
     <value>Standardized molecular identifier</value>
   </data>
   <data name="CcsErrorPercent">
-    <value>The difference between the expected and measured collisional cross section (CCS) values expressed as a percent of the expected value</value>
+    <value>The difference between the expected and measured collision cross section (CCS) values expressed as a percent of the expected value</value>
   </data>
   <data name="Chosen">
     <value>True if the peak boundaries of the candidate peak are the same as the integration boundaries that are used for all of the transitions in the peak group.</value>
@@ -453,7 +453,7 @@ If the Explicit Analyte Concentration is not specified then the concentration of
 to be the Analyte Concentration from the Replicate times the Concentration Multiplier of the Peptide or Molecule.</value>
   </data>
   <data name="ExplicitCollisionalCrossSection">
-    <value>The exact desired collisional cross section (in square angstroms) to be converted to ion mobility and used in extracting chromatograms from ion mobility mass spectra, overriding all model values. </value>
+    <value>The exact desired collision cross section (in square angstroms) to be converted to ion mobility and used in extracting chromatograms from ion mobility mass spectra, overriding all model values. </value>
   </data>
   <data name="ExplicitCollisionEnergy">
     <value>The exact desired collision energy to be used in SRM methods or transitions lists for a target, overriding all model or optimization library or per-precursor explicit values.</value>

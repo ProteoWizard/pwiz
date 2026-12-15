@@ -361,9 +361,14 @@ namespace pwiz.SkylineTestUtil
         private static string GetTargetZipFilePath(string zipPath, out string zipFilePath)
         {
             var downloadsFolder = PathEx.GetDownloadsPath();
-            var urlFolder = zipPath.Split('/')[zipPath.Split('/').Length - 2]; // usually "tutorial" or "PerfTest"
-            var targetFolder =
-                Path.Combine(downloadsFolder, char.ToUpper(urlFolder[0]) + urlFolder.Substring(1)); // "tutorial"->"Tutorial"
+            var urlParts = zipPath.Split('/');
+            var folderParts = new List<string> { urlParts[urlParts.Length - 2] }; // usually "tutorials" or "perftests"
+            // A data set in a subfolder of "tutorials" goes in the same subfolder under "Tutorials"
+            int tutorialsIndex = Array.FindLastIndex(urlParts, part => string.Equals(part, @"tutorials", StringComparison.OrdinalIgnoreCase));
+            if (tutorialsIndex > 0)
+                folderParts = urlParts.Skip(tutorialsIndex).Take(urlParts.Length - 1 - tutorialsIndex).ToList();
+            folderParts[0] = char.ToUpper(folderParts[0][0]) + folderParts[0].Substring(1); // "tutorials"->"Tutorials"
+            var targetFolder = Path.Combine(new[] { downloadsFolder }.Concat(folderParts).ToArray());
             var fileName = zipPath.Substring(zipPath.LastIndexOf('/') + 1);
             zipFilePath = Path.Combine(targetFolder, fileName);
             return targetFolder;

@@ -119,7 +119,7 @@
     <value>Charge</value>
   </data>
   <data name="Description_CCS" xml:space="preserve">
-    <value>Collisional cross section (CCS) of the ion isolated to acquire the spectrum</value>
+    <value>Collision cross section (CCS) of the ion isolated to acquire the spectrum</value>
   </data>
   <data name="Description_Charge" xml:space="preserve">
     <value>Precursor charge of the selected ion</value>

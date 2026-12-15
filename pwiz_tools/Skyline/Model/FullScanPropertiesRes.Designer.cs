@@ -169,7 +169,7 @@ namespace pwiz.Skyline.Model {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Collisional cross section (CCS) of the ion isolated to acquire the spectrum.
+        ///   Looks up a localized string similar to Collision cross section (CCS) of the ion isolated to acquire the spectrum.
         /// </summary>
         internal static string Description_CCS {
             get {
@@ -412,7 +412,7 @@ namespace pwiz.Skyline.Model {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Per-peak collisional cross section observed for the current target in the active replicate, with percent error vs the target CCS.
+        ///   Looks up a localized string similar to Per-peak collision cross section observed for the current target in the active replicate, with percent error vs the target CCS.
         /// </summary>
         internal static string Description_ObservedCCS {
             get {

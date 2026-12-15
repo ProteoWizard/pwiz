@@ -161,13 +161,13 @@
     <value>CCS</value>
   </data>
   <data name="Description_CCS" xml:space="preserve">
-    <value>Collisional cross section (CCS) of the ion isolated to acquire the spectrum</value>
+    <value>Collision cross section (CCS) of the ion isolated to acquire the spectrum</value>
   </data>
   <data name="ObservedCCS" xml:space="preserve">
     <value>Observed CCS</value>
   </data>
   <data name="Description_ObservedCCS" xml:space="preserve">
-    <value>Per-peak collisional cross section observed for the current target in the active replicate, with percent error vs the target CCS</value>
+    <value>Per-peak collision cross section observed for the current target in the active replicate, with percent error vs the target CCS</value>
   </data>
   <data name="IonMobility" xml:space="preserve">
     <value>Ion Mobility</value>

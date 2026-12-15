@@ -1597,7 +1597,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 else
                 {
                     // For IM data, show the ion mobility center
-                    var imFilter = _msDataFileScanHelper.CurrentTransition?.IonMobilityInfo;
+                    var imFilter = _msDataFileScanHelper.DisplayedTransition?.IonMobilityInfo;
                     if (imFilter != null && imFilter.HasIonMobilityValue)
                         peakCenter = imFilter.IonMobility.Mobility.Value;
                 }
@@ -1623,13 +1623,12 @@ namespace pwiz.Skyline.Controls.Graphs
                 // current target's peak in this replicate has an observed IM, draw a
                 // dotted line at that value. Paired with the dashed target-IM line
                 // above so the visible gap between them IS the IM error. The value is
-                // the current target transition's per-peak observed IM, stable as the user
-                // scrubs scans inside the peak; the Document Grid's per-precursor Observed
-                // Ion Mobility is the abundance-weighted aggregate across the transitions.
+                // per-peak, stable as the user scrubs scans inside the peak: the precursor's
+                // in MS1 scans, otherwise the displayed transition's.
                 if (!isWatersSonarData)
                 {
-                    var observedIm = TryGetCurrentTargetChromInfo()?.ObservedIonMobility;
-                    if (observedIm.HasValue && observedIm.Value > 0)
+                    var observedIm = GetObservedIonMobilityValues()?.IonMobility;
+                    if (observedIm.HasValue)
                     {
                         var observedLine = new LineObj(
                             Color.FromArgb(180, Color.DarkViolet),
@@ -1673,7 +1672,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 if (spectrumPrecursor.PrecursorCollisionEnergy != null)
                     spectrumProperties.CE = spectrumPrecursor.PrecursorCollisionEnergy.Value.ToString(Formats.OPT_PARAMETER);
 
-                var transition = _msDataFileScanHelper.CurrentTransition;
+                var transition = _msDataFileScanHelper.DisplayedTransition;
                 if (transition != null)
                 {
                     if (transition.IonMobilityInfo != null && transition.IonMobilityInfo.IonMobilityAndCCS != null)
@@ -1691,7 +1690,7 @@ namespace pwiz.Skyline.Controls.Graphs
                     // Per-peak observed IM, observed CCS, and peak RT for the current
                     // target in the active replicate - mirrors the dotted observed-line
                     // tooltip and Document Grid's ObservedIonMobility/ObservedCcs columns.
-                    PopulateObservedAndPeakRtProperties(spectrumProperties, transition);
+                    PopulateObservedAndPeakRtProperties(spectrumProperties);
                 }
                 if (hasIonMobilityDimension)
                 {
@@ -1724,8 +1723,8 @@ namespace pwiz.Skyline.Controls.Graphs
                     else
                         spectrumProperties.ScanId = _msDataFileScanHelper.MsDataSpectra[0].Id; 
 
-                    if (_msDataFileScanHelper.CurrentTransition?.IonMobilityInfo?.HighEnergyIonMobilityOffset != null)
-                        spectrumProperties.HighEnergyOffset = _msDataFileScanHelper.CurrentTransition?.IonMobilityInfo?.HighEnergyIonMobilityOffset.ToString();
+                    if (_msDataFileScanHelper.DisplayedTransition?.IonMobilityInfo?.HighEnergyIonMobilityOffset != null)
+                        spectrumProperties.HighEnergyOffset = _msDataFileScanHelper.DisplayedTransition?.IonMobilityInfo?.HighEnergyIonMobilityOffset.ToString();
                 }
                 else
                 {
@@ -2469,6 +2468,23 @@ namespace pwiz.Skyline.Controls.Graphs
             targetPane.AxisChange();
         }
 
+        /// <summary>
+        /// Zooms the heatmap's ion mobility axis, as dragging a zoom box would, and keeps the
+        /// mobilogram aligned with it.
+        /// </summary>
+        public void SetIonMobilityScale(double min, double max)
+        {
+            _heatMapPane.ZoomStack.Push(_heatMapPane, ZoomState.StateType.Zoom);
+            var yScale = _heatMapPane.YAxis.Scale;
+            yScale.MinAuto = yScale.MaxAuto = false;
+            yScale.Min = min;
+            yScale.Max = max;
+            using (var g = graphControl.CreateGraphics())
+                _heatMapPane.SetScale(g);
+            SyncMobilogramYAxisFromHeatmap();
+            graphControl.Refresh();
+        }
+
         public MzRange Range
         {
             get { return new MzRange(GraphPane.XAxis.Scale.Min, GraphPane.XAxis.Scale.Max); }
@@ -3135,7 +3151,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 }
                 else
                 {
-                    var imFilter = _msDataFileScanHelper.CurrentTransition?.IonMobilityInfo;
+                    var imFilter = _msDataFileScanHelper.DisplayedTransition?.IonMobilityInfo;
                     if (imFilter != null && imFilter.HasIonMobilityValue)
                         filterPeak = imFilter.IonMobility.Mobility.Value;
                 }
@@ -3154,8 +3170,8 @@ namespace pwiz.Skyline.Controls.Graphs
             double observedPeak = double.NaN;
             if (!_msDataFileScanHelper.IsWatersSonarData && !double.IsNaN(filterMin))
             {
-                var observedIm = TryGetCurrentTargetChromInfo()?.ObservedIonMobility;
-                if (observedIm.HasValue && observedIm.Value > 0)
+                var observedIm = GetObservedIonMobilityValues()?.IonMobility;
+                if (observedIm.HasValue)
                     observedPeak = observedIm.Value;
             }
             PopulateMobilogramPane(transitionCurves, filterMin, filterMax, filterPeak, observedPeak);
@@ -3179,9 +3195,9 @@ namespace pwiz.Skyline.Controls.Graphs
             return _transitionMobilograms;
         }
 
-        private List<KeyValuePair<float, double>> GetCurrentTransitionMobilogram()
+        private List<KeyValuePair<float, double>> GetDisplayedTransitionMobilogram()
         {
-            int transitionIndex = _msDataFileScanHelper.TransitionIndex;
+            int transitionIndex = _msDataFileScanHelper.DisplayedTransitionIndex;
             return GetTransitionMobilograms().FirstOrDefault(kvp => kvp.Key == transitionIndex).Value;
         }
 
@@ -3850,7 +3866,7 @@ namespace pwiz.Skyline.Controls.Graphs
         {
             if (_msDataFileScanHelper == null || _msDataFileScanHelper.IsWatersSonarData)
                 return null;
-            var imFilter = _msDataFileScanHelper.CurrentTransition?.IonMobilityInfo;
+            var imFilter = _msDataFileScanHelper.DisplayedTransition?.IonMobilityInfo;
             if (imFilter == null || !imFilter.HasIonMobilityValue)
                 return null;
 
@@ -3859,13 +3875,10 @@ namespace pwiz.Skyline.Controls.Graphs
             double targetIm = imFilter.IonMobility.Mobility.Value;
             float targetYpx = pane.YAxis.Scale.Transform(targetIm);
 
-            // Per-peak chromInfo carries observed IM and peak RT. Null when no peak
-            // is picked / no IM tracked - in that case only the target line tooltip
-            // is available.
-            var currentChromInfo = TryGetCurrentTargetChromInfo();
-            double? observedIm = currentChromInfo?.ObservedIonMobility;
-            if (observedIm.HasValue && observedIm.Value <= 0)
-                observedIm = null;
+            // Per-peak observed IM and peak RT. No observed IM when no peak is picked or
+            // no IM was tracked - in that case only the target line tooltip is available.
+            var observed = GetObservedIonMobilityValues();
+            double? observedIm = observed?.IonMobility;
 
             // Pick whichever line the cursor is closer to, if either is within reach.
             bool nearTarget = Math.Abs(cursorYpx - targetYpx) <= maxDistPx;
@@ -3914,33 +3927,32 @@ namespace pwiz.Skyline.Controls.Graphs
                 // AddHeaderRow renders as a single full-width cell that doesn't
                 // participate in the per-column width calculation, so the long
                 // header text doesn't push the data rows' value column to the right.
+                // An observed IM is only read from a picked peak, so the peak RT is there.
                 string headerText = string.Format(
                     GraphsResources.GraphFullScan_ToolTip_ObservedAtPeakHeaderFormat,
-                    currentChromInfo.RetentionTime.ToString(Formats.RETENTION_TIME));
+                    observed.PeakRetentionTime.GetValueOrDefault().ToString(Formats.RETENTION_TIME));
                 table.AddHeaderRow(headerText, rt);
 
                 table.AddDetailRow(imAxisLabel,
-                    FormatWithPercentError(observedIm.Value, targetIm, Formats.IonMobility), rt);
+                    FormatWithPercentError(observedIm.Value, observed.TargetIonMobility, Formats.IonMobility), rt);
 
                 // CCS row from the observed CCS stored with the peak (the same value the properties
                 // pane and Document Grid show), which exists only for precursor ions and only when
                 // the source file provides an IM->CCS conversion. The % error is observed CCS vs
                 // the CCS we were told to filter on (library/explicit - ground truth, and the same
-                // value shown in the CCS row above and used by the Document Grid's CcsErrorPercent).
-                // A zero target (we were given only IM, no CCS) renders the value without an error.
-                var observedCcs = currentChromInfo.ObservedCcs;
-                if (observedCcs.HasValue && observedCcs.Value > 0)
+                // value used by the Document Grid's CcsErrorPercent). A zero target (we were given
+                // only IM, no CCS) renders the value without an error.
+                if (observed.Ccs.HasValue)
                 {
-                    double targetCcsForError = imFilter.CollisionalCrossSectionSqA.GetValueOrDefault();
                     table.AddDetailRow(GraphsResources.GraphFullScan_ToolTip_Ccs,
-                        FormatWithPercentError(observedCcs.Value, targetCcsForError, Formats.CCS), rt);
+                        FormatWithPercentError(observed.Ccs.Value, observed.TargetCcs, Formats.CCS), rt);
                 }
 
-                // Mobility-peak shape metrics from the current transition's mobilogram (the curve
+                // Mobility-peak shape metrics from the displayed transition's mobilogram (the curve
                 // the mobilogram pane draws for it): area under the curve, apex height, and FWHM.
                 // Single-peak assumption; omitted when the curve has too few points to
                 // characterize a peak.
-                var peakMetrics = MobilogramPeakMetrics.Compute(GetCurrentTransitionMobilogram()?
+                var peakMetrics = MobilogramPeakMetrics.Compute(GetDisplayedTransitionMobilogram()?
                     .Select(p => new KeyValuePair<double, double>(p.Key, p.Value)));
                 if (peakMetrics.HasValue)
                 {
@@ -3963,36 +3975,27 @@ namespace pwiz.Skyline.Controls.Graphs
         // Populates the per-peak observed IM/CCS and peak RT on the properties pane.
         // Each value renders with its percent error inline (e.g., "1.534 (-0.2% error)")
         // so the pane mirrors the observed-line tooltip and Document Grid columns.
-        private void PopulateObservedAndPeakRtProperties(FullScanProperties props, TransitionFullScanInfo transition)
+        private void PopulateObservedAndPeakRtProperties(FullScanProperties props)
         {
-            var chromInfo = TryGetCurrentTargetChromInfo();
-            if (chromInfo == null)
+            var observed = GetObservedIonMobilityValues();
+            if (observed == null)
                 return;
-            // Only show a peak RT when a peak was actually picked - an empty chrom info has RT 0,
-            // which would render a misleading "0" in the properties pane.
-            if (!chromInfo.IsEmpty)
-                props.PeakRetentionTime = chromInfo.RetentionTime.ToString(Formats.RETENTION_TIME);
+            // Only show a peak RT when a peak was actually picked, rather than a misleading "0".
+            if (observed.PeakRetentionTime.HasValue)
+                props.PeakRetentionTime = observed.PeakRetentionTime.Value.ToString(Formats.RETENTION_TIME);
 
-            var imFilter = transition.IonMobilityInfo;
-            double? targetIm = imFilter?.IonMobility?.Mobility;
-            if (chromInfo.ObservedIonMobility.HasValue && chromInfo.ObservedIonMobility.Value > 0)
+            if (observed.IonMobility.HasValue)
             {
-                var observedIm = chromInfo.ObservedIonMobility.Value;
                 string unitsLabel = IonMobilityValue.GetUnitsString(_msDataFileScanHelper.IonMobilityUnits);
-                string valueText = FormatWithPercentError(observedIm,
-                    targetIm.GetValueOrDefault(), Formats.IonMobility);
+                string valueText = FormatWithPercentError(observed.IonMobility.Value,
+                    observed.TargetIonMobility, Formats.IonMobility);
                 props.ObservedIonMobility = TextUtil.SpaceSeparate(valueText, unitsLabel);
 
-                // Observed CCS is the per-peak value already stored on the chrom info (the same
-                // value the Document Grid shows - computed at cache build when the source had an
-                // IM->CCS converter, null otherwise), so no need to re-run the vendor conversion
-                // here. The % error is against the CCS we filtered on (library/explicit - ground
-                // truth).
-                if (chromInfo.ObservedCcs.HasValue && chromInfo.ObservedCcs.Value > 0)
-                {
-                    double targetCcsForError = chromInfo.IonMobility?.CollisionalCrossSectionSqA ?? 0;
-                    props.ObservedCCS = FormatWithPercentError(chromInfo.ObservedCcs.Value, targetCcsForError, Formats.CCS);
-                }
+                // Observed CCS is the stored per-peak value (the same value the Document Grid shows),
+                // so no need to re-run the vendor conversion here. The % error is against the CCS we
+                // filtered on (library/explicit - ground truth).
+                if (observed.Ccs.HasValue)
+                    props.ObservedCCS = FormatWithPercentError(observed.Ccs.Value, observed.TargetCcs, Formats.CCS);
             }
         }
 
@@ -4030,13 +4033,42 @@ namespace pwiz.Skyline.Controls.Graphs
                 precursor.IsolationWindowUpper.Value.ToString(Formats.Mz));
         }
 
-        // TransitionChromInfo for the current target in the active replicate.
-        // Returns null when the transition is unknown, the replicate isn't loaded,
-        // or no chromInfo is found for the current file. Callers read out specific
-        // fields (e.g., ObservedIonMobility, RetentionTime).
-        private TransitionChromInfo TryGetCurrentTargetChromInfo()
+        /// <summary>
+        /// The observed ion mobility shown for the displayed scans, with the peak it was read from
+        /// and the filter values it is compared against.
+        /// </summary>
+        private sealed class ObservedIonMobilityValues
         {
-            var transition = _msDataFileScanHelper?.CurrentTransition;
+            public ObservedIonMobilityValues(double? ionMobility, double? ccs,
+                double? targetIonMobility, double? targetCcs, double? peakRetentionTime)
+            {
+                IonMobility = ionMobility > 0 ? ionMobility : null;
+                Ccs = IonMobility.HasValue && ccs > 0 ? ccs : null;
+                TargetIonMobility = targetIonMobility ?? 0;
+                TargetCcs = targetCcs ?? 0;
+                PeakRetentionTime = peakRetentionTime;
+            }
+
+            // Null when no valid observed IM exists
+            public double? IonMobility { get; }
+            // Null when there is no observed IM, or the source has no IM->CCS conversion
+            public double? Ccs { get; }
+            // Zero when there is no target, so no error is shown
+            public double TargetIonMobility { get; }
+            public double TargetCcs { get; }
+            // Null when no peak was picked
+            public double? PeakRetentionTime { get; }
+        }
+
+        // The observed ion mobility for the displayed scans in the active replicate. In MS1 scans it
+        // is the precursor's, combined over its MS1 isotope channels with its observed CCS, the same
+        // values the Document Grid reports for the precursor, whichever transition was clicked. In
+        // other scans it is the displayed transition's own value, compared against that transition's
+        // filter. Null when the transition is unknown, the replicate isn't loaded, or the current file
+        // has no results for it.
+        private ObservedIonMobilityValues GetObservedIonMobilityValues()
+        {
+            var transition = _msDataFileScanHelper?.DisplayedTransition;
             var doc = _documentContainer?.DocumentUI;
             var dataFilePath = _msDataFileScanHelper?.ScanProvider?.DataFilePath;
             if (transition?.Id == null || doc == null || dataFilePath == null)
@@ -4059,17 +4091,42 @@ namespace pwiz.Skyline.Controls.Graphs
                 return null;
             var fileId = chromSet.FindFile(dataFilePath);
             var nodePath = DocNodePath.GetNodePath(transition.Id, doc);
-            var transitionNode = nodePath?.Transition;
-            if (transitionNode?.Results == null || replicateIdx >= transitionNode.Results.Count)
+            if (nodePath?.Transition == null)
                 return null;
-            var chromInfoList = transitionNode.Results[replicateIdx];
             int optStep = _msDataFileScanHelper.OptStep ?? 0;
-            foreach (var chromInfo in chromInfoList)
+            TransitionChromInfo FindTransitionChromInfo(TransitionDocNode nodeTran)
             {
-                if (chromInfo != null && ReferenceEquals(chromInfo.FileId, fileId) && chromInfo.OptimizationStep == optStep)
-                    return chromInfo;
+                if (nodeTran.Results == null || replicateIdx >= nodeTran.Results.Count)
+                    return null;
+                return nodeTran.Results[replicateIdx].FirstOrDefault(ci =>
+                    ci != null && ReferenceEquals(ci.FileId, fileId) && ci.OptimizationStep == optStep);
             }
-            return null;
+
+            if (_msDataFileScanHelper.Source == ChromSource.ms1)
+            {
+                var nodeGroup = nodePath.Precursor;
+                var result = ObservedIonMobilityCalculator.Calculate(
+                    nodeGroup.Transitions.Select(t => (t, FindTransitionChromInfo(t))),
+                    true, () => ObservedIonMobilityCalculator.GetPrecursorHighEnergyOffset(doc.Settings,
+                        nodePath.Peptide, nodeGroup, dataFilePath));
+                TransitionGroupChromInfo groupChromInfo = null;
+                if (nodeGroup.Results != null && replicateIdx < nodeGroup.Results.Count)
+                {
+                    groupChromInfo = nodeGroup.Results[replicateIdx].FirstOrDefault(ci =>
+                        ci != null && ReferenceEquals(ci.FileId, fileId) && ci.OptimizationStep == optStep);
+                }
+                return new ObservedIonMobilityValues(result.IonMobility, result.Ccs,
+                    result.Target?.IonMobility?.Mobility, result.Target?.CollisionalCrossSectionSqA,
+                    groupChromInfo?.RetentionTime);
+            }
+
+            var chromInfo = FindTransitionChromInfo(nodePath.Transition);
+            if (chromInfo == null)
+                return null;
+            var imFilter = transition.IonMobilityInfo;
+            return new ObservedIonMobilityValues(chromInfo.ObservedIonMobility, chromInfo.ObservedCcs,
+                imFilter?.IonMobility?.Mobility, imFilter?.CollisionalCrossSectionSqA,
+                chromInfo.IsEmpty ? (double?)null : chromInfo.RetentionTime);
         }
 
         private TableDesc GetSpectrumTooltipTable(PointF pt, MSGraphPane spectrumPane = null)
@@ -4328,10 +4385,9 @@ namespace pwiz.Skyline.Controls.Graphs
         public bool ShowObservedIonMobilityTooltipForScreenshot()
         {
             var pane = GraphPane;
-            var imFilter = _msDataFileScanHelper?.CurrentTransition?.IonMobilityInfo;
-            var observedIm = TryGetCurrentTargetChromInfo()?.ObservedIonMobility;
-            if (pane == null || imFilter == null || !imFilter.HasIonMobilityValue ||
-                !observedIm.HasValue || observedIm.Value <= 0)
+            var imFilter = _msDataFileScanHelper?.DisplayedTransition?.IonMobilityInfo;
+            var observedIm = GetObservedIonMobilityValues()?.IonMobility;
+            if (pane == null || imFilter == null || !imFilter.HasIonMobilityValue || !observedIm.HasValue)
                 return false;
             // Anchor on the dotted observed-IM line: y is the IM value transformed to pixels,
             // x a representative point across the chart.

@@ -310,7 +310,7 @@
     <value>Coeluting</value>
   </data>
   <data name="CollisionalCrossSection">
-    <value>Collisional Cross Section</value>
+    <value>Collision Cross Section</value>
   </data>
   <data name="CollisionCrossSection">
     <value>Collision Cross Section</value>
@@ -448,7 +448,7 @@
     <value>Explicit Analyte Concentration</value>
   </data>
   <data name="ExplicitCollisionalCrossSection">
-    <value>Explicit Collisional Cross Section</value>
+    <value>Explicit Collision Cross Section</value>
   </data>
   <data name="ExplicitCollisionEnergy">
     <value>Explicit Collision Energy</value>

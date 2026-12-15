@@ -166,7 +166,7 @@
     <value>1</value>
   </data>
   <data name="comboIonMobilityLibrary.ToolTip" xml:space="preserve">
-    <value>Select or create a table of collisional cross section values and/or measured ion mobility values for specific peptides and adducts.</value>
+    <value>Select or create a table of collision cross section values and/or measured ion mobility values for specific peptides and adducts.</value>
   </data>
   <data name="&gt;&gt;comboIonMobilityLibrary.Name" xml:space="preserve">
     <value>comboIonMobilityLibrary</value>

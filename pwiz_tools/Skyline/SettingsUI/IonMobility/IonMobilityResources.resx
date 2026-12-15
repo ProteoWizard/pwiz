@@ -137,7 +137,7 @@
     <value>Reading ion mobility information</value>
   </data>
   <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_Invalid_number_format__0__for_collisional_cross_section_on_line__1__" xml:space="preserve">
-    <value>Invalid number format {0} for collisional cross section on line {1}.</value>
+    <value>Invalid number format {0} for collision cross section on line {1}.</value>
   </data>
   <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_Invalid_number_format__0__for_ion_mobility_on_line__1__" xml:space="preserve">
     <value>Invalid number format {0} for ion mobility on line {1}.</value>
@@ -146,7 +146,7 @@
     <value>Supported units include: {0}</value>
   </data>
   <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_collisional_cross_section__0__must_be_greater_than_zero_on_line__1__" xml:space="preserve">
-    <value>The collisional cross section {0} must be greater than zero on line {1}.</value>
+    <value>The collision cross section {0} must be greater than zero on line {1}.</value>
   </data>
   <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_ion_mobility_value___0___on_line__1__must_be_greater_than_zero" xml:space="preserve">
     <value>The ion mobility value "{0}" on line {1} must be greater than zero</value>

@@ -70,7 +70,7 @@ namespace pwiz.SkylineTestFunctional
                 {"RetentionTime",33.05.ToString(CultureInfo.CurrentCulture)},
                 {"IonMobility",3.477.ToString(CultureInfo.CurrentCulture) + " msec"},
                 {"ObservedIonMobility", string.Format(GraphsResources.GraphFullScan_ToolTip_ObservedValueWithErrorFormat,
-                    (3.383).ToString(CultureInfo.CurrentCulture), (-2.7).ToString(CultureInfo.CurrentCulture)) + " msec"},
+                    (3.377).ToString(CultureInfo.CurrentCulture), (-2.9).ToString(CultureInfo.CurrentCulture)) + " msec"},
                 {"IsolationWindow","50:2000 (-975:+975)"},
                 {"PeakRetentionTime",32.95.ToString(CultureInfo.CurrentCulture)},
                 {"IonMobilityRange",TextUtil.AppendColon(0.069.ToString(CultureInfo.CurrentCulture)) + 13.8.ToString(CultureInfo.CurrentCulture)},
@@ -347,6 +347,7 @@ namespace pwiz.SkylineTestFunctional
             ClickChromatogram(33.11, 15.055, PaneKey.PRODUCTS);
             TestScale(529, 533, 0, 50);
             TestPropertySheet(expectedPropertiesProduct);
+            TestMs1ShowsPrecursorObservedIonMobility();
             ClickChromatogram(33.06, 68.8, PaneKey.PRECURSORS);
             TestScale(452, 456, 0, 300);
             TestPropertySheet(expectedPropertiesPrecursor);
@@ -705,6 +706,49 @@ namespace pwiz.SkylineTestFunctional
             WaitForGraphs();
             TestScale(100, 600, 0, 400);    // The matched ion count below does not depend on the scale
             RunUI(() => AssertEx.AreEqual(48, SkylineWindow.GraphFullScan.SpectrumInfo.PeaksMatched.Count()));
+        }
+
+        /// <summary>
+        /// With a fragment chromatogram clicked, switching the Full Scan graph to MS1 shows the
+        /// precursor's observed ion mobility - the predicted-abundance-weighted mean over its MS1
+        /// isotope channels, as the Document Grid reports it - not the clicked fragment's.
+        /// </summary>
+        private void TestMs1ShowsPrecursorObservedIonMobility()
+        {
+            // Computed here from the stored per-transition values, independent of the graph code
+            var nodeGroup = SkylineWindow.Document.MoleculeTransitionGroups.Single(g => Math.Floor(g.PrecursorMz) == 453);
+            double weightedSum = 0, totalWeight = 0;
+            double? targetIm = null;
+            foreach (var nodeTran in nodeGroup.Transitions.Where(t => t.IsMs1))
+            {
+                var chromInfo = nodeTran.Results[0].Single(ci => ci.OptimizationStep == 0);
+                targetIm ??= chromInfo.IonMobility.IonMobility.Mobility;
+                if (!(chromInfo.ObservedIonMobility > 0))
+                    continue;
+                weightedSum += chromInfo.ObservedIonMobility.Value * nodeTran.IsotopeDistInfo.Proportion;
+                totalWeight += nodeTran.IsotopeDistInfo.Proportion;
+            }
+            Assert.IsTrue(totalWeight > 0 && targetIm.HasValue);
+            var fragmentObservedIm = nodeGroup.Transitions.Where(t => !t.IsMs1)
+                .Select(t => t.Results[0].Single(ci => ci.OptimizationStep == 0).ObservedIonMobility).First(im => im > 0);
+            var expectedObservedIm = weightedSum / totalWeight;
+            // Otherwise this test cannot tell the precursor value from a fragment's
+            Assert.AreNotEqual(Math.Round(fragmentObservedIm.Value, 3), Math.Round(expectedObservedIm, 3));
+
+            RunUI(() => SkylineWindow.GraphFullScan.SelectScanType(ChromSource.ms1));
+            WaitForConditionUI(() => SkylineWindow.GraphFullScan.IsLoaded);
+            WaitForGraphs();
+            var msGraph = SkylineWindow.GraphFullScan.MsGraphExtension;
+            var propertiesButton = SkylineWindow.GraphFullScan.PropertyButton;
+            RunUI(() => propertiesButton.PerformClick());
+            WaitForConditionUI(() => msGraph.PropertiesVisible);
+            WaitForGraphs();
+            string observedIonMobility = null;
+            RunUI(() => observedIonMobility = ((FullScanProperties)msGraph.PropertiesSheet.SelectedObject).ObservedIonMobility);
+            RunUI(() => propertiesButton.PerformClick());
+            WaitForConditionUI(() => !msGraph.PropertiesVisible);
+            var expected = GraphFullScan.FormatWithPercentError(expectedObservedIm, targetIm.Value, Formats.IonMobility) + " msec";
+            AssertEx.AreEqual(expected, observedIonMobility);
         }
 
         private void TestPropertySheet(Dictionary<string, object> expectedPropertiesDict)

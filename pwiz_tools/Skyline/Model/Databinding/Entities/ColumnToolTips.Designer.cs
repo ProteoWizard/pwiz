@@ -523,7 +523,7 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The difference between the expected and measured collisional cross section (CCS) values expressed as a percent of the expected value.
+        ///   Looks up a localized string similar to The difference between the expected and measured collision cross section (CCS) values expressed as a percent of the expected value.
         /// </summary>
         public static string CcsErrorPercent {
             get {
@@ -1075,7 +1075,7 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The exact desired collisional cross section (in square angstroms) to be converted to ion mobility and used in extracting chromatograms from ion mobility mass spectra, overriding all model values. .
+        ///   Looks up a localized string similar to The exact desired collision cross section (in square angstroms) to be converted to ion mobility and used in extracting chromatograms from ion mobility mass spectra, overriding all model values. .
         /// </summary>
         public static string ExplicitCollisionalCrossSection {
             get {

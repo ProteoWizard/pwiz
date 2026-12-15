@@ -120,7 +120,7 @@ namespace pwiz.Skyline.SettingsUI.IonMobility {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid number format {0} for collisional cross section on line {1}..
+        ///   Looks up a localized string similar to Invalid number format {0} for collision cross section on line {1}..
         /// </summary>
         public static string CollisionalCrossSectionGridViewDriverBase_ValidateRow_Invalid_number_format__0__for_collisional_cross_section_on_line__1__ {
             get {
@@ -150,7 +150,7 @@ namespace pwiz.Skyline.SettingsUI.IonMobility {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The collisional cross section {0} must be greater than zero on line {1}..
+        ///   Looks up a localized string similar to The collision cross section {0} must be greater than zero on line {1}..
         /// </summary>
         public static string CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_collisional_cross_section__0__must_be_greater_than_zero_on_line__1__ {
             get {
