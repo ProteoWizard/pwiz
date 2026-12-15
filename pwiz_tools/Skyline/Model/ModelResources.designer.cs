@@ -491,6 +491,37 @@ namespace pwiz.Skyline.Model {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to DIA-NN found no precursors at q-value {0}. Go back to the search settings page to widen the q-value threshold, change peptide-length or charge-range filters, or verify that the FASTA and DIA data files are matched correctly..
+        /// </summary>
+        public static string DiannSearchEngine_Run_DIA_NN_found_no_precursors_at_q_value__0_ {
+            get {
+                return ResourceManager.GetString("DiannSearchEngine_Run_DIA_NN_found_no_precursors_at_q_value__0_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to DIA-NN search did not produce a spectral library output..
+        /// </summary>
+        public static string DiannSearchEngine_Run_DIA_NN_search_did_not_produce_a_spectral_library_output_ {
+            get {
+                return ResourceManager.GetString("DiannSearchEngine_Run_DIA_NN_search_did_not_produce_a_spectral_library_output_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The DIA-NN spectral library file could not be read:
+        ///
+        ///{0}
+        ///
+        ///The file may be truncated or corrupted from an interrupted search. Try running the search again..
+        /// </summary>
+        public static string DiannSearchEngine_Run_The_DIA_NN_spectral_library_file_could_not_be_read {
+            get {
+                return ResourceManager.GetString("DiannSearchEngine_Run_The_DIA_NN_spectral_library_file_could_not_be_read", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Re-using existing DIA-Umpire file (with equivalent settings) for {0}.
         /// </summary>
         public static string DiaUmpireDdaConverter_Run_Re_using_existing_DiaUmpire_file__with_equivalent_settings__for__0_ {
@@ -1842,6 +1873,51 @@ namespace pwiz.Skyline.Model {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Looking for the iRT standard peptides in {0}.
+        /// </summary>
+        public static string RunPeptideSearchPipeline_GetSearchFastaEntries_Looking_for_the_iRT_standard_peptides_in__0_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchPipeline_GetSearchFastaEntries_Looking_for_the_iRT_standard_peptides_in__0_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Comparing {0} with {1}.
+        /// </summary>
+        public static string RunPeptideSearchPipeline_IsFastaWithEntries_Comparing__0__with__1_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchPipeline_IsFastaWithEntries_Comparing__0__with__1_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Writing {0}.
+        /// </summary>
+        public static string RunPeptideSearchPipeline_WriteSearchFasta_Writing__0_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchPipeline_WriteSearchFasta_Writing__0_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Failed to restore the library {0}. It remains in the file {1}..
+        /// </summary>
+        public static string RunPeptideSearchPipeline_SetAsideLibrary_Failed_to_restore_the_library__0___It_remains_in_the_file__1__ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchPipeline_SetAsideLibrary_Failed_to_restore_the_library__0___It_remains_in_the_file__1__", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The file {0} holds a library that an earlier run replaced and could not restore. Move or delete it before overwriting the library again..
+        /// </summary>
+        public static string RunPeptideSearchPipeline_SetAsideLibrary_The_file__0__holds_a_library_that_an_earlier_run_replaced_and_could_not_restore__Move_or_delete_it_before_overwriting_the_library_again_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchPipeline_SetAsideLibrary_The_file__0__holds_a_library_that_an_earlier_run_replaced_and_could_not_restore__Move_or_delete_it_before_overwriting_the_library_again_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Failed to find a valid SCIEX OS installation..
         /// </summary>

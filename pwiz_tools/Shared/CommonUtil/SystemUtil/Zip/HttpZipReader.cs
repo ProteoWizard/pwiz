@@ -31,7 +31,7 @@ namespace pwiz.Common.SystemUtil.Zip
     /// keeps its directory, is fetched on open and kept, so that reading the directory costs no
     /// further request.
     /// </summary>
-    public class HttpZipReader : PartialZipReader
+    public sealed class HttpZipReader : PartialZipReader
     {
         private readonly HttpClientWithProgress _httpClient;
         private readonly Uri _uri;

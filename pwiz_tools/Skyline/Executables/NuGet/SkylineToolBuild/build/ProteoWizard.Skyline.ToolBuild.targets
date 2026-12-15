@@ -1,0 +1,69 @@
+<Project>
+
+  <!-- Builds a Skyline external tool from its project. The author writes tool-inf\tool.json and adds
+       the logo and any other files to tool-inf. On build, tool-inf goes into the output folder, with
+       tool.json given the project's Version and the ProteoWizard.Skyline.JsonToolClient version as
+       its minSkylineVersion where it leaves them out, and with an info.properties written from it for
+       the Tool Store. On publish, the publish folder also becomes the tool zip. -->
+
+  <UsingTask TaskName="pwiz.Skyline.ToolBuild.WriteSkylineToolManifest"
+             AssemblyFile="$(MSBuildThisFileDirectory)..\tasks\netstandard2.0\ProteoWizard.Skyline.ToolBuild.dll" />
+
+  <PropertyGroup>
+    <SkylineToolManifestFile>$(SkylineToolInfDir)tool.json</SkylineToolManifestFile>
+    <_SkylineToolInfOutputDir>$(IntermediateOutputPath)tool-inf\</_SkylineToolInfOutputDir>
+    <SkylineToolZipPath Condition="'$(SkylineToolZipPath)' == ''">$([MSBuild]::NormalizePath('$(PublishDir)', '..', '$(AssemblyName).zip'))</SkylineToolZipPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <_SkylineToolInfFile Include="$(SkylineToolInfDir)**\*" Exclude="$(SkylineToolInfDir)tool.json;$(SkylineToolInfDir)info.properties" />
+  </ItemGroup>
+
+  <Target Name="WriteSkylineToolManifest"
+          Inputs="$(SkylineToolManifestFile);@(_SkylineToolInfFile);$(MSBuildProjectFullPath)"
+          Outputs="$(_SkylineToolInfOutputDir)tool.json;$(_SkylineToolInfOutputDir)info.properties">
+    <Error Code="SKYTOOL000" Condition="!Exists('$(SkylineToolManifestFile)')"
+           Text="$(SkylineToolManifestFile) is missing. A Skyline tool describes itself and its menu items in tool-inf\tool.json." />
+    <Warning Code="SKYTOOL011" Condition="Exists('$(SkylineToolInfDir)info.properties')"
+             Text="tool-inf\info.properties is written from tool.json, so the one in the project is not used. Delete it." />
+    <WriteSkylineToolManifest ManifestFile="$(SkylineToolManifestFile)"
+                              ToolInfFiles="@(_SkylineToolInfFile)"
+                              OutputDirectory="$(_SkylineToolInfOutputDir)"
+                              Version="$(Version)"
+                              JsonToolClientVersion="$(SkylineJsonToolClientVersion)" />
+    <ItemGroup>
+      <FileWrites Include="$(_SkylineToolInfOutputDir)tool.json;$(_SkylineToolInfOutputDir)info.properties" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Puts tool-inf into the output and publish folders. Runs on every build, after the files are
+       written or found up to date, because items added in a skipped target are lost. -->
+  <Target Name="AddSkylineToolInfFiles" BeforeTargets="AssignTargetPaths" DependsOnTargets="WriteSkylineToolManifest">
+    <ItemGroup>
+      <None Remove="@(_SkylineToolInfFile);$(SkylineToolInfDir)tool.json;$(SkylineToolInfDir)info.properties" />
+      <None Include="@(_SkylineToolInfFile)" Link="tool-inf\%(RecursiveDir)%(Filename)%(Extension)"
+            CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <_SkylineToolInfWritten Include="$(_SkylineToolInfOutputDir)tool.json;$(_SkylineToolInfOutputDir)info.properties" />
+      <None Include="@(_SkylineToolInfWritten)" Link="tool-inf\%(Filename)%(Extension)"
+            CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Makes the tool zip from the publish folder, after checking that every menu item's command is
+       in it -->
+  <Target Name="ZipSkylineTool" AfterTargets="Publish" Condition="'$(SkylineToolZip)' == 'true'">
+    <WriteSkylineToolManifest ManifestFile="$(SkylineToolManifestFile)"
+                              ToolInfFiles="@(_SkylineToolInfFile)"
+                              OutputDirectory="$(_SkylineToolInfOutputDir)"
+                              Version="$(Version)"
+                              JsonToolClientVersion="$(SkylineJsonToolClientVersion)">
+      <Output TaskParameter="Commands" ItemName="_SkylineToolCommand" />
+    </WriteSkylineToolManifest>
+    <Error Code="SKYTOOL012" Condition="!Exists('$(PublishDir)%(_SkylineToolCommand.Identity)')"
+           Text="The command of menu item &quot;%(_SkylineToolCommand.Title)&quot;, %(_SkylineToolCommand.Identity), is not in the publish folder, so Skyline would not find it in the tool zip." />
+    <Delete Files="$(SkylineToolZipPath)" />
+    <ZipDirectory SourceDirectory="$(PublishDir)" DestinationFile="$(SkylineToolZipPath)" />
+    <Message Importance="high" Text="$(MSBuildProjectName) -> $(SkylineToolZipPath)" />
+  </Target>
+
+</Project>
