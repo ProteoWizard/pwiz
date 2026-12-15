@@ -72,7 +72,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             _directDiaPanel.Controls.Add(_cbGpf);
 
             // For Osprey, the library it searches: one it predicts from the FASTA, with entrapment
-            // peptides if asked for, or an existing one. LayoutPage places each row's controls.
+            // peptides if asked for, or an existing one. Each label is above its control, so that its
+            // translated width moves nothing. LayoutPage places the rows.
             int indent = DpiUtil.Scale(this, 22);
             _rbPredictLibrary = new RadioButton
             {
@@ -98,14 +99,25 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 Name = @"lblEntrapmentPercent",
                 Text = PeptideSearchResources.ConverterSettingsControl_ConverterSettingsControl_Entrapment____of_targets__
             };
-            _tbxEntrapmentPercent = new TextBox { Name = @"tbxEntrapmentPercent", Width = DpiUtil.Scale(this, 50) };
+            _tbxEntrapmentPercent = new TextBox
+            {
+                Left = _lblEntrapmentPercent.Left,
+                Name = @"tbxEntrapmentPercent",
+                Width = DpiUtil.Scale(this, 50)
+            };
             _lblEntrapmentInTargetsPercent = new Label
             {
                 AutoSize = true,
+                Left = _lblEntrapmentPercent.Left,
                 Name = @"lblEntrapmentInTargetsPercent",
                 Text = PeptideSearchResources.ConverterSettingsControl_ConverterSettingsControl_In_target_proteins____of_targets__
             };
-            _tbxEntrapmentInTargetsPercent = new TextBox { Name = @"tbxEntrapmentInTargetsPercent", Width = DpiUtil.Scale(this, 50) };
+            _tbxEntrapmentInTargetsPercent = new TextBox
+            {
+                Left = _lblEntrapmentPercent.Left,
+                Name = @"tbxEntrapmentInTargetsPercent",
+                Width = DpiUtil.Scale(this, 50)
+            };
             _rbExistingLibrary = new RadioButton
             {
                 AutoSize = true,
@@ -126,8 +138,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             _tbxLibraryPath = new TextBox
             {
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Left = _cbGpf.Left + indent,
                 Name = @"tbxLibraryPath"
             };
+            // The path fills its row up to the Browse button
+            _tbxLibraryPath.Width = _btnBrowseLibrary.Left - DpiUtil.Scale(this, 6) - _tbxLibraryPath.Left;
             _directDiaPanel.Controls.AddRange(new Control[]
             {
                 _rbPredictLibrary, _cbAddEntrapment, _lblEntrapmentPercent, _tbxEntrapmentPercent,
@@ -154,6 +169,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         }
 
         private const int ROW_HEIGHT = 30; // In 96-DPI pixels
+        private const int LABEL_ROW_HEIGHT = 18; // A label above its control
 
         private readonly Panel _directDiaPanel;
         private readonly CheckBox _cbGpf;
@@ -366,25 +382,25 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 rows.Add(new Control[] { _cbAddEntrapment });
                 if (PredictsEntrapment)
                 {
-                    rows.Add(new Control[] { _lblEntrapmentPercent, _tbxEntrapmentPercent, _lblEntrapmentInTargetsPercent, _tbxEntrapmentInTargetsPercent });
-                    // Each box after its label, whatever the label's width in the current language
-                    _tbxEntrapmentPercent.Left = _lblEntrapmentPercent.Left + _lblEntrapmentPercent.PreferredWidth + DpiUtil.Scale(this, 4);
-                    _lblEntrapmentInTargetsPercent.Left = _tbxEntrapmentPercent.Right + DpiUtil.Scale(this, 12);
-                    _tbxEntrapmentInTargetsPercent.Left = _lblEntrapmentInTargetsPercent.Left + _lblEntrapmentInTargetsPercent.PreferredWidth + DpiUtil.Scale(this, 4);
+                    rows.Add(new Control[] { _lblEntrapmentPercent });
+                    rows.Add(new Control[] { _tbxEntrapmentPercent });
+                    rows.Add(new Control[] { _lblEntrapmentInTargetsPercent });
+                    rows.Add(new Control[] { _tbxEntrapmentInTargetsPercent });
                 }
-                rows.Add(new Control[] { _rbExistingLibrary, _tbxLibraryPath, _btnBrowseLibrary });
-                // The path fills the row between the choice and the Browse button
-                int pathLeft = _rbExistingLibrary.Left + _rbExistingLibrary.PreferredSize.Width + DpiUtil.Scale(this, 6);
-                _tbxLibraryPath.SetBounds(pathLeft, 0, Math.Max(0, _btnBrowseLibrary.Left - DpiUtil.Scale(this, 6) - pathLeft), 0,
-                    BoundsSpecified.X | BoundsSpecified.Width);
+                rows.Add(new Control[] { _rbExistingLibrary });
+                rows.Add(new Control[] { _tbxLibraryPath, _btnBrowseLibrary });
             }
-            for (int i = 0; i < rows.Count; i++)
+            int top = 0;
+            foreach (var row in rows)
             {
-                foreach (var control in rows[i])
-                    control.Top = i * rowHeight + DpiUtil.Scale(this, control is Button ? 1 : control is TextBox ? 3 : 5);
+                // A label sits close above the control it names
+                bool isLabel = row[0] is Label;
+                foreach (var control in row)
+                    control.Top = top + DpiUtil.Scale(this, control is Button ? 1 : control is TextBox ? 3 : isLabel ? 4 : 5);
+                top += isLabel ? DpiUtil.Scale(this, LABEL_ROW_HEIGHT) : rowHeight;
             }
             _directDiaPanel.Top = diaUmpireDescriptionPanel.Bottom;
-            _directDiaPanel.Height = rows.Count * rowHeight;
+            _directDiaPanel.Height = top;
             // DIA-Umpire's settings fill the rest of the page, keeping its Additional Settings button at the bottom
             diaUmpireSettingsPanel.SetBounds(diaUmpireSettingsPanel.Left, _directDiaPanel.Bottom, diaUmpireSettingsPanel.Width,
                 Math.Max(0, diaUmpireTabPage.Height - _directDiaPanel.Bottom));

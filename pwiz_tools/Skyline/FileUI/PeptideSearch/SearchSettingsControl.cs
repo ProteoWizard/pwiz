@@ -140,13 +140,25 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         }
 
         /// <summary>
+        /// The engines a workflow offers in this build. Osprey is unreleased: offered only where its
+        /// menu item is.
+        /// </summary>
+        public static List<SearchEngine> GetOfferedEngines(bool diaWorkflow)
+        {
+            var choices = (diaWorkflow ? DIA_SEARCH_ENGINES : DDA_SEARCH_ENGINES).ToList();
+            if (!Install.ShowUnreleasedFeatures)
+                choices.Remove(SearchEngine.Osprey);
+            return choices;
+        }
+
+        /// <summary>
         /// Offers the engines of the workflow chosen on the first page: for DIA, every engine, which the DIA
         /// Workflow page then sets up; otherwise the DDA engines. Makes the engine again when what it
         /// searches has changed, since engines are made for it.
         /// </summary>
         private void LoadEngineChoices()
         {
-            var choices = (IsDiaWorkflow ? DIA_SEARCH_ENGINES : DDA_SEARCH_ENGINES).ToList();
+            var choices = GetOfferedEngines(IsDiaWorkflow);
             // DIA spectra are searched directly by MSFragger unless the user chooses otherwise
             var defaultEngine = IsDiaWorkflow ? SearchEngine.MSFragger : choices[0];
             SearchEngine engine;
