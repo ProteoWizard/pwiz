@@ -271,8 +271,10 @@ internal sealed class IntegrationMenu
                 if (documentNew.GetSynchronizeIntegrationChromatogramSets().Any())
                 {
                     var chromInfo = TransitionGroupDocNode.FindChromInfo(documentNew, transitionGroupDocNode, chromSet.Name, filePath)!;
-                    documentNew = MainWindow.ChangeSynchronizedPeaks(documentNew, new IdentityPath(peptidePath, transitionGroupDocNode.TransitionGroup),
-                        chromSet.Name, filePath, chromInfo.StartRetentionTime.GetValueOrDefault(), chromInfo.EndRetentionTime.GetValueOrDefault());
+                    var change = new PeakBoundsChange(new IdentityPath(peptidePath, transitionGroupDocNode.TransitionGroup), null,
+                        chromSet.Name, filePath, chromInfo.StartRetentionTime.GetValueOrDefault(), chromInfo.EndRetentionTime.GetValueOrDefault(), null);
+                    documentNew = PeakBoundsChange.ChangePeakBounds(documentNew,
+                        PeakBoundsChange.GetSynchronizedChanges(documentNew, change, null));
                 }
                 else
                 {

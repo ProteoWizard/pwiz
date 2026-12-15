@@ -2575,7 +2575,7 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// As SkylineWindow.GetSynchronizedPeakBoundChanges and ChangePeakBounds: when the replicate is one whose
+    /// As EditMenu.RemovePeakInternal for synchronized integration: when the replicate is one whose
     /// integration is synchronized, the peak of the precursor in its file is given the same start and end, or
     /// removed, in every other file of the synchronized replicates that has chromatograms for it. Times are not
     /// aligned between files, as Skyline aligns them only while its chromatogram graphs are aligned.
@@ -2611,18 +2611,27 @@ internal sealed partial class MainWindow : Window
 
     /// <summary>
     /// As SkylineWindow's change of a peak picked or removed in a chromatogram graph: the peak of each of the
-    /// precursors is integrated between the new times in the replicate's file, or removed, as one change of the
-    /// document.
+    /// precursors is integrated between the new times in the replicate's file, with its precursors of matching
+    /// retention time and its synchronized replicates as <see cref="PeakBoundsChange"/> does, or removed, as one
+    /// change of the document. Times are not aligned between files, as Skyline aligns them only while its
+    /// chromatogram graphs are aligned.
     /// </summary>
 
     private void ChangePeak(ChromatogramView.PeakChange change)
     {
         bool remove = !change.StartTime.HasValue;
         _documentWindow.ModifyDocument(remove ? "Remove peak" : "Change peak",
-            doc => change.PrecursorPaths.Aggregate(doc, (current, path) => ChangeSynchronizedPeaks(
-                current.ChangePeak(path, change.ReplicateName, change.FilePath, null, change.StartTime, change.EndTime,
-                    UserSet.TRUE, null, false),
-                path, change.ReplicateName, change.FilePath, change.StartTime, change.EndTime)),
+            doc => remove
+                ? change.PrecursorPaths.Aggregate(doc, (current, path) => ChangeSynchronizedPeaks(
+                    current.ChangePeak(path, change.ReplicateName, change.FilePath, null, null, null, UserSet.TRUE, null, false),
+                    path, change.ReplicateName, change.FilePath, null, null))
+                : PeakBoundsChange.ChangePeakBounds(doc, change.PrecursorPaths.SelectMany(path =>
+                {
+                    // As SkylineWindow.ChangePeakBounds with GetSynchronizedPeakBoundChanges
+                    var peakBoundsChange = new PeakBoundsChange(path, null, change.ReplicateName, change.FilePath,
+                        change.StartTime, change.EndTime, null);
+                    return new[] { peakBoundsChange }.Concat(PeakBoundsChange.GetSynchronizedChanges(doc, peakBoundsChange, null));
+                }).ToList()),
             docPair => remove
                 ? pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSimpleEntry(pwiz.Skyline.Model.AuditLog.MessageType.removed_peak_from,
                     docPair.OldDocumentType,
