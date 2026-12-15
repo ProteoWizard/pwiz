@@ -879,45 +879,11 @@ namespace pwiz.Skyline.Menus
         }
 
         private SrmDocument RemovePeakInternal(SrmDocument document, int resultsIndex, ChromFileInfoId chromFileInfoId, IdentityPath groupPath,
-            TransitionGroupDocNode nodeGroup, TransitionDocNode nodeTran, bool syncRecurse = true)
+            TransitionGroupDocNode nodeGroup, TransitionDocNode nodeTran)
         {
-            ChromInfo chromInfo;
-            Transition transition;
-
-            if (nodeTran == null)
-            {
-                chromInfo = nodeGroup.GetChromInfo(resultsIndex, chromFileInfoId);
-                transition = null;
-            }
-            else
-            {
-                chromInfo = nodeTran.GetChromInfo(resultsIndex, chromFileInfoId);
-                transition = nodeTran.Transition;
-            }
-            if (chromInfo == null)
-                return document;
-
-            string name = SkylineWindow.GetGraphChromStrings(resultsIndex, chromInfo.FileId, out var filePath);
-            document = name == null
-                ? document
-                : document.ChangePeak(groupPath, name, filePath, transition, 0, 0, UserSet.TRUE, PeakIdentification.FALSE, false);
-
-            if (syncRecurse)
-            {
-                var syncTargets = document.GetSynchronizeIntegrationChromatogramSets().ToHashSet();
-                for (var i = 0; i < document.MeasuredResults.Chromatograms.Count; i++)
-                {
-                    var chromSet = document.MeasuredResults.Chromatograms[i];
-                    if (syncTargets.Contains(chromSet))
-                    {
-                        foreach (var info in chromSet.MSDataFileInfos.Where(info => !(resultsIndex == i && Equals(chromInfo.FileId, info.FileId))))
-                            document = RemovePeakInternal(document, i, info.FileId, groupPath, nodeGroup, nodeTran, false);
-                    }
-                }
-            }
-
-            return document;
+            return PeakBoundsChange.RemovePeak(document, resultsIndex, chromFileInfoId, groupPath, nodeGroup, nodeTran);
         }
+
         public void CanApplyOrRemovePeak(ToolStripItemCollection removePeakItems, IsotopeLabelType labelType, out bool canApply, out bool canRemove)
         {
             canApply = canRemove = false;
