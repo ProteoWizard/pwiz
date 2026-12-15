@@ -162,7 +162,7 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// What the graph shows a user: its titles, its curves with their legend labels and points, and the text on
     /// its plot; nothing when it shows a message.
     /// </summary>
-    public IList<GraphPaneInfo> DescribePanes()
+    public virtual IList<GraphPaneInfo> DescribePanes()
     {
         if (!HasPlot)
             return new List<GraphPaneInfo>();

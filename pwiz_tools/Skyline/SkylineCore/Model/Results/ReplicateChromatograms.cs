@@ -18,6 +18,8 @@
  * limitations under the License.
  */
 
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -25,8 +27,10 @@ using System.Linq;
 using pwiz.Common.Collections;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Results.Spectra;
 using pwiz.Skyline.Model.Themes;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -51,6 +55,7 @@ namespace pwiz.Skyline.Model.Results
             Document = document;
             Status = GraphStatus.NoSelection;
             Curves = ImmutableList<ChromatogramCurve>.EMPTY;
+            Panes = ImmutableList<ChromatogramPane>.EMPTY;
         }
 
         public SrmDocument Document { get; }
@@ -69,7 +74,21 @@ namespace pwiz.Skyline.Model.Results
         /// <summary>The data file the curves were extracted from.</summary>
         public MsDataFileUri FilePath { get; private set; }
 
+        /// <summary>The curves of all the panes, the top pane's first.</summary>
         public ImmutableList<ChromatogramCurve> Curves { get; private set; }
+
+        /// <summary>
+        /// As Skyline's View > Transitions > Split Graph: whether the curves of a precursor's MS1 transitions and
+        /// of its product transitions are drawn in panes of their own, or, for a peptide whose precursors differ
+        /// in charge, label type or spectrum filter, each precursor's transitions in a pane of its own.
+        /// </summary>
+        public bool SplitGraph { get; set; }
+
+        /// <summary>
+        /// The panes of the graph, top to bottom, each with its curves and the peak of its precursors: one pane,
+        /// unless <see cref="SplitGraph"/> divides the curves among several. None when the status is not Ok.
+        /// </summary>
+        public ImmutableList<ChromatogramPane> Panes { get; private set; }
 
         /// <summary>
         /// Where the integrated peak starts and ends, over all the precursors shown, or null when
@@ -110,6 +129,7 @@ namespace pwiz.Skyline.Model.Results
             ShowsPeptides = false;
             Curves = ImmutableList<ChromatogramCurve>.EMPTY;
             PrecursorPaths = ImmutableList<IdentityPath>.EMPTY;
+            Panes = ImmutableList<ChromatogramPane>.EMPTY;
             PeakStartTime = PeakEndTime = PeakApexTime = null;
             FilePath = null;
             var measuredResults = Document.Settings.MeasuredResults;
@@ -132,11 +152,21 @@ namespace pwiz.Skyline.Model.Results
             var selectedTransition = selection.SelectedTransition;
             float tolerance = (float)Document.Settings.TransitionSettings.Instrument.MzMatchTolerance;
             var precursors = precursor != null ? new[] { precursor } : peptide.TransitionGroups.ToArray();
-            var curves = new List<ChromatogramCurve>();
+            // As GraphChromatogram: with Split Graph, precursors whose panes differ each show their transitions in a
+            // pane of their own, and those that share a pane show their totals; without it, several precursors show
+            // their totals together
+            var groupPaneKeys = precursors.Select(GetPaneKey).ToArray();
+            int countDistinctPaneKeys = groupPaneKeys.Distinct().Count();
+            bool groupsInSeparatePanes = SplitGraph && countDistinctPaneKeys > 1;
+            bool multipleGroupsPerPane = SplitGraph
+                ? countDistinctPaneKeys != groupPaneKeys.Length
+                : precursors.Length > 1;
+            var panes = new List<PaneBuilder>();
             var precursorPaths = new List<IdentityPath>();
             int countLabelTypes = Document.Settings.PeptideSettings.Modifications.CountLabelTypes;
-            foreach (var group in precursors)
+            for (int iGroup = 0; iGroup < precursors.Length; iGroup++)
             {
+                var group = precursors[iGroup];
                 if (!measuredResults.TryLoadChromatogram(chromatogramSet, peptide, group, tolerance, out var groupInfos))
                     continue;
                 // Each precursor's chromatograms from the same file as the first
@@ -147,35 +177,166 @@ namespace pwiz.Skyline.Model.Results
                     continue;
                 FilePath = groupInfo.FilePath;
                 var fileId = chromatogramSet.FindFile(groupInfo);
-                AddPeak(group.GetChromInfo(replicateIndex, fileId));
+                var groupChromInfo = group.GetChromInfo(replicateIndex, fileId);
+                AddPeak(groupChromInfo);
 
                 var groupPath = selection.GetPrecursorPath(group);
                 precursorPaths.Add(groupPath);
+                var groupPaneKey = SplitGraph ? groupPaneKeys[iGroup] : DEFAULT_PANE;
                 var transitions = Transitions.GetTransitions(Document.Settings, group);
+                IEnumerable<ChromatogramCurve> curves;
                 if (selectedTransition != null && Transitions == TransitionDisplay.Single)
-                    curves.AddRange(GetStepCurves(selectedTransition, groupPath, groupInfo, tolerance, chromatogramSet.OptimizationFunction));
+                    curves = GetStepCurves(selectedTransition, groupPath, groupInfo, tolerance, chromatogramSet.OptimizationFunction);
                 else if (precursor != null && Transitions == TransitionDisplay.Single && chromatogramSet.OptimizationFunction != null)
-                    curves.AddRange(GetStepTotalCurves(group, groupPath, groupInfo, tolerance, chromatogramSet.OptimizationFunction,
-                        replicateIndex, fileId));
-                else if (precursor != null && Transitions != TransitionDisplay.Total)
-                    curves.AddRange(GetTransitionCurves(transitions, groupPath, groupInfo, tolerance, selectedTransition));
+                {
+                    curves = GetStepTotalCurves(group, groupPath, groupInfo, tolerance, chromatogramSet.OptimizationFunction,
+                        replicateIndex, fileId);
+                }
+                else if (!multipleGroupsPerPane && Transitions != TransitionDisplay.Total)
+                {
+                    if (SplitGraph && !groupsInSeparatePanes)
+                    {
+                        AddSplitTransitionCurves(panes, group, groupPath, groupInfo, tolerance, selectedTransition, groupChromInfo);
+                        continue;
+                    }
+                    curves = GetTransitionCurves(transitions, groupPath, groupInfo, tolerance, selectedTransition,
+                        GetColorOffset(group, Transitions));
+                }
                 else
                 {
                     var colors = ColorScheme.CurrentColorScheme.PrecursorColors;
                     var color = colors[GraphNodeStyle.GetColorIndex(peptide, group, countLabelTypes) % colors.Count];
                     var summed = GetSummedCurve(group, transitions, groupPath, groupInfo, tolerance, color);
-                    if (summed != null)
-                        curves.Add(summed);
+                    curves = summed != null ? new[] { summed } : Array.Empty<ChromatogramCurve>();
                 }
+                AddToPane(panes, groupPaneKey, curves, groupPath, groupChromInfo);
             }
             if (FilePath == null)
             {
                 Status = GraphStatus.NotInCache;
                 return;
             }
-            Curves = ImmutableList.ValueOf(curves);
+            if (panes.Count == 0)
+                panes.Add(new PaneBuilder(DEFAULT_PANE));
+            Panes = ImmutableList.ValueOf(panes.Select(pane => pane.ToPane()));
+            Curves = ImmutableList.ValueOf(Panes.SelectMany(pane => pane.Curves));
             PrecursorPaths = ImmutableList.ValueOf(precursorPaths);
             Status = GraphStatus.Ok;
+        }
+
+        // As GraphHelper's PaneKey: a pane of a precursor's charge, label type and spectrum filter, or of the MS1 or
+        // product transitions of one precursor, ordered as Skyline orders its panes
+        private static readonly Tuple<Adduct, IsotopeLabelType, SpectrumClassFilter?, bool?> DEFAULT_PANE =
+            Tuple.Create(Adduct.EMPTY, (IsotopeLabelType)null, (SpectrumClassFilter?)null, (bool?)null);
+        private static readonly Tuple<Adduct, IsotopeLabelType, SpectrumClassFilter?, bool?> PRECURSORS_PANE =
+            Tuple.Create(Adduct.EMPTY, (IsotopeLabelType)null, (SpectrumClassFilter?)null, (bool?)false);
+        private static readonly Tuple<Adduct, IsotopeLabelType, SpectrumClassFilter?, bool?> PRODUCTS_PANE =
+            Tuple.Create(Adduct.EMPTY, (IsotopeLabelType)null, (SpectrumClassFilter?)null, (bool?)true);
+
+        private static Tuple<Adduct, IsotopeLabelType, SpectrumClassFilter?, bool?> GetPaneKey(TransitionGroupDocNode group)
+        {
+            return Tuple.Create(group.TransitionGroup.PrecursorAdduct.Unlabeled, group.TransitionGroup.LabelType,
+                (SpectrumClassFilter?)group.SpectrumClassFilter, (bool?)false);
+        }
+
+        /// <summary>
+        /// As GraphChromatogram with Split Graph and a single precursor: its MS1 transitions in one pane and its
+        /// product transitions in another, as far as the Transitions choice shows them.
+        /// </summary>
+        private void AddSplitTransitionCurves(List<PaneBuilder> panes, TransitionGroupDocNode group, IdentityPath groupPath,
+            ChromatogramGroupInfo groupInfo, float tolerance, TransitionDocNode selectedTransition, TransitionGroupChromInfo groupChromInfo)
+        {
+            var display = Transitions;
+            if ((display == TransitionDisplay.Precursors || display == TransitionDisplay.Products) &&
+                !TransitionDisplayExtensions.IsMultipleIonSources(Document.Settings.TransitionSettings.FullScan, group))
+            {
+                display = TransitionDisplay.All;
+            }
+            var precursorTransitions = group.GetMsTransitions(true).ToList();
+            if (display != TransitionDisplay.Products)
+            {
+                AddToPane(panes, PRECURSORS_PANE,
+                    GetTransitionCurves(precursorTransitions, groupPath, groupInfo, tolerance, selectedTransition, 0),
+                    groupPath, groupChromInfo);
+            }
+            if (display != TransitionDisplay.Precursors)
+            {
+                // The product ions keep the colors they have beside the precursor ions
+                AddToPane(panes, PRODUCTS_PANE,
+                    GetTransitionCurves(group.GetMsMsTransitions(true), groupPath, groupInfo, tolerance, selectedTransition,
+                        precursorTransitions.Count),
+                    groupPath, groupChromInfo);
+            }
+        }
+
+        /// <summary>
+        /// As GraphChromatogram: where product ions are shown apart from the precursor ions, their colors follow on
+        /// from the precursor ions', so a product ion has the same color wherever it is shown.
+        /// </summary>
+        private int GetColorOffset(TransitionGroupDocNode group, TransitionDisplay display)
+        {
+            if (display != TransitionDisplay.Products ||
+                !TransitionDisplayExtensions.IsMultipleIonSources(Document.Settings.TransitionSettings.FullScan, group))
+            {
+                return 0;
+            }
+            return group.GetMsTransitions(true).Count();
+        }
+
+        // Adds the curves to the pane of the key, which is made, in its place among the others, for the first of them
+        private static void AddToPane(List<PaneBuilder> panes, Tuple<Adduct, IsotopeLabelType, SpectrumClassFilter?, bool?> key,
+            IEnumerable<ChromatogramCurve> curves, IdentityPath groupPath, TransitionGroupChromInfo groupChromInfo)
+        {
+            var curveList = curves.ToList();
+            if (curveList.Count == 0)
+                return;
+            var pane = panes.FirstOrDefault(p => Equals(p.Key, key));
+            if (pane == null)
+            {
+                pane = new PaneBuilder(key);
+                int index = panes.FindIndex(p => Comparer.Default.Compare(p.Key, key) > 0);
+                panes.Insert(index < 0 ? panes.Count : index, pane);
+            }
+            pane.Add(curveList, groupPath, groupChromInfo);
+        }
+
+        // The panes the curves are divided among: just one, with them all, for a graph that is not split
+        private void SetSinglePane()
+        {
+            Panes = ImmutableList.Singleton(new ChromatogramPane(Curves, PrecursorPaths, PeakStartTime, PeakEndTime, PeakApexTime));
+        }
+
+        /// <summary>A pane as its curves are added, with the peak of the precursors they belong to.</summary>
+        private sealed class PaneBuilder
+        {
+            private readonly List<ChromatogramCurve> _curves = new List<ChromatogramCurve>();
+            private readonly List<IdentityPath> _precursorPaths = new List<IdentityPath>();
+            private double? _peakStartTime;
+            private double? _peakEndTime;
+            private double? _peakApexTime;
+
+            public PaneBuilder(Tuple<Adduct, IsotopeLabelType, SpectrumClassFilter?, bool?> key)
+            {
+                Key = key;
+            }
+
+            public Tuple<Adduct, IsotopeLabelType, SpectrumClassFilter?, bool?> Key { get; }
+
+            public void Add(IEnumerable<ChromatogramCurve> curves, IdentityPath groupPath, TransitionGroupChromInfo groupChromInfo)
+            {
+                _curves.AddRange(curves);
+                if (_precursorPaths.Contains(groupPath))
+                    return;
+                _precursorPaths.Add(groupPath);
+                if (groupChromInfo?.StartRetentionTime == null || groupChromInfo.EndRetentionTime == null)
+                    return;
+                _peakStartTime = System.Math.Min(_peakStartTime ?? double.MaxValue, groupChromInfo.StartRetentionTime.Value);
+                _peakEndTime = System.Math.Max(_peakEndTime ?? double.MinValue, groupChromInfo.EndRetentionTime.Value);
+                _peakApexTime ??= groupChromInfo.RetentionTime;
+            }
+
+            public ChromatogramPane ToPane() =>
+                new ChromatogramPane(_curves, _precursorPaths, _peakStartTime, _peakEndTime, _peakApexTime);
         }
 
         /// <summary>
@@ -237,6 +398,7 @@ namespace pwiz.Skyline.Model.Results
             ShowsPeptides = true;
             Curves = ImmutableList<ChromatogramCurve>.EMPTY;
             PrecursorPaths = ImmutableList<IdentityPath>.EMPTY;
+            Panes = ImmutableList<ChromatogramPane>.EMPTY;
             PeakStartTime = PeakEndTime = PeakApexTime = null;
             FilePath = null;
             var measuredResults = Document.Settings.MeasuredResults;
@@ -311,6 +473,7 @@ namespace pwiz.Skyline.Model.Results
                 });
             }
             Curves = ImmutableList.ValueOf(curves);
+            SetSinglePane();
             Status = GraphStatus.Ok;
         }
 
@@ -324,6 +487,7 @@ namespace pwiz.Skyline.Model.Results
             ShowsPeptides = false;
             Curves = ImmutableList<ChromatogramCurve>.EMPTY;
             PrecursorPaths = ImmutableList<IdentityPath>.EMPTY;
+            Panes = ImmutableList<ChromatogramPane>.EMPTY;
             PeakStartTime = PeakEndTime = PeakApexTime = null;
             FilePath = null;
             var measuredResults = Document.Settings.MeasuredResults;
@@ -385,6 +549,7 @@ namespace pwiz.Skyline.Model.Results
             var colors = ColorScheme.CurrentColorScheme.PrecursorColors;
             Curves = ImmutableList.Singleton(new ChromatogramCurve(label, colors[(int)extractor % colors.Count],
                 selectedPath, true, info.TimeIntensities));
+            SetSinglePane();
             Status = GraphStatus.Ok;
         }
 
@@ -423,10 +588,10 @@ namespace pwiz.Skyline.Model.Results
         }
 
         private IEnumerable<ChromatogramCurve> GetTransitionCurves(IEnumerable<TransitionDocNode> transitions, IdentityPath groupPath,
-            ChromatogramGroupInfo groupInfo, float tolerance, TransitionDocNode selectedTransition)
+            ChromatogramGroupInfo groupInfo, float tolerance, TransitionDocNode selectedTransition, int colorOffset)
         {
             var colors = ColorScheme.CurrentColorScheme.TransitionColors;
-            int iColor = 0;
+            int iColor = colorOffset;
             foreach (var transition in transitions)
             {
                 var color = colors[iColor++ % colors.Count];
@@ -534,6 +699,32 @@ namespace pwiz.Skyline.Model.Results
                 : chromInfo.EndRetentionTime.Value;
             PeakApexTime ??= chromInfo.RetentionTime;
         }
+    }
+
+    /// <summary>One pane of the chromatogram graph: its curves, and the integrated peak of the precursors they show.</summary>
+    public class ChromatogramPane
+    {
+        public ChromatogramPane(IEnumerable<ChromatogramCurve> curves, IEnumerable<IdentityPath> precursorPaths,
+            double? peakStartTime, double? peakEndTime, double? peakApexTime)
+        {
+            Curves = ImmutableList.ValueOf(curves);
+            PrecursorPaths = ImmutableList.ValueOf(precursorPaths);
+            PeakStartTime = peakStartTime;
+            PeakEndTime = peakEndTime;
+            PeakApexTime = peakApexTime;
+        }
+
+        public ImmutableList<ChromatogramCurve> Curves { get; }
+
+        /// <summary>The precursors whose chromatograms the pane shows, none when its curves are of peptides.</summary>
+        public ImmutableList<IdentityPath> PrecursorPaths { get; }
+
+        /// <summary>Where the integrated peak of the pane's precursors starts and ends, or null when none was integrated.</summary>
+        public double? PeakStartTime { get; }
+        public double? PeakEndTime { get; }
+
+        /// <summary>The retention time of the peak's apex, or null.</summary>
+        public double? PeakApexTime { get; }
     }
 
     /// <summary>One chromatogram: intensity against retention time.</summary>
