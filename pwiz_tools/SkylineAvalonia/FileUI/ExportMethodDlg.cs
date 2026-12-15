@@ -221,8 +221,8 @@ internal sealed class ExportMethodDlg : Window
     private void UpdateControls()
     {
         bool standard = MethodType == ExportMethodType.Standard;
-        bool showDwell = standard && !IsSingleDwellInstrumentType(InstrumentType);
-        bool showRunLength = standard && !showDwell && IsAlwaysScheduledInstrumentType(InstrumentType);
+        bool showDwell = standard && !ExportInstrumentType.IsSingleDwellInstrumentType(InstrumentType);
+        bool showRunLength = standard && !showDwell && ExportInstrumentType.IsAlwaysScheduledInstrumentType(InstrumentType, _document);
         _dwellLabel.Text = showRunLength ? "Run duration (min):" : "Dwell time (ms):";
         _dwellLabel.IsVisible = showDwell || showRunLength;
         _dwellTime.IsVisible = showDwell;
@@ -239,25 +239,6 @@ internal sealed class ExportMethodDlg : Window
             _ignoreProteins.IsChecked = false;
         else if (!standard)
             _ignoreProteins.IsChecked = true;
-    }
-
-    // As ExportMethodDlg.IsSingleDwellInstrumentType, for the instruments that take transition lists
-    private static bool IsSingleDwellInstrumentType(string type)
-    {
-        return Equals(type, ExportInstrumentType.SHIMADZU) ||
-               Equals(type, ExportInstrumentType.THERMO) ||
-               Equals(type, ExportInstrumentType.THERMO_QUANTIVA) ||
-               Equals(type, ExportInstrumentType.THERMO_ALTIS) ||
-               Equals(type, ExportInstrumentType.WATERS);
-    }
-
-    // As ExportMethodDlg.IsAlwaysScheduledInstrument, for the instruments that take transition lists
-    private static bool IsAlwaysScheduledInstrumentType(string type)
-    {
-        return Equals(type, ExportInstrumentType.SHIMADZU) ||
-               Equals(type, ExportInstrumentType.THERMO_QUANTIVA) ||
-               Equals(type, ExportInstrumentType.THERMO_ALTIS) ||
-               Equals(type, ExportInstrumentType.WATERS);
     }
 
     /// <summary>
@@ -311,8 +292,13 @@ internal sealed class ExportMethodDlg : Window
                 return null;
             maxVal = (int)max;
         }
-        if (!ValidatePrecursorFit(properties, maxVal))
+        string? fitError = ExportProperties.ValidatePrecursorFit(_document, maxVal, properties.OptimizeType,
+            properties.OptimizeStepCount, properties.PrimaryTransitionCount);
+        if (fitError != null)
+        {
+            ShowError(fitError, _maxTransitions);
             return null;
+        }
         properties.MaxTransitions = maxVal;
         properties.MethodType = MethodType;
 
@@ -332,7 +318,7 @@ internal sealed class ExportMethodDlg : Window
         // A scheduled method with a choice of replicates to schedule from asks which, in OkDialog; one with
         // none uses the average retention times of the replicates if the settings say to, or else the times of
         // the last replicate
-        if (properties.MethodType != ExportMethodType.Standard && !HasMultipleSchedulingOptions(_document))
+        if (properties.MethodType != ExportMethodType.Standard && !ExportProperties.HasMultipleSchedulingOptions(_document))
         {
             if (!_document.Settings.HasResults || Settings.Default.ScheduleAvergeRT)
             {
@@ -345,30 +331,6 @@ internal sealed class ExportMethodDlg : Window
             }
         }
         return properties;
-    }
-
-    /// <summary>
-    /// As ExportMethodDlg.ValidatePrecursorFit: the transitions of each precursor, times the steps of
-    /// what is optimized, must fit in one list.
-    /// </summary>
-    private bool ValidatePrecursorFit(ExportProperties properties, int maxTransitions)
-    {
-        foreach (var nodeGroup in _document.MoleculeTransitionGroups)
-        {
-            int tranRequired = nodeGroup.Children.Count;
-            if (properties.OptimizeType != null)
-                tranRequired *= properties.OptimizeStepCount * 2 + 1;
-            if (tranRequired <= maxTransitions)
-                continue;
-            var format = properties.OptimizeType == null
-                ? "The precursor {0} for {1} has {2} transitions, which exceeds the current maximum {3}."
-                : "The precursor {0} for {1} requires {2} transitions to optimize, which exceeds the current maximum {3}.";
-            ShowError(string.Format(CultureInfo.CurrentCulture, format,
-                SequenceMassCalc.PersistentMZ(nodeGroup.PrecursorMz) + Transition.GetChargeIndicator(nodeGroup.TransitionGroup.PrecursorAdduct),
-                nodeGroup.TransitionGroup.Peptide.TextId, tranRequired, maxTransitions), _maxTransitions);
-            return false;
-        }
-        return true;
     }
 
     /// <summary>As MessageBoxHelper.ValidateNumberTextBox and ValidateDecimalTextBox with a minimum and a maximum.</summary>
@@ -407,19 +369,6 @@ internal sealed class ExportMethodDlg : Window
     }
 
     /// <summary>
-    /// As ExportMethodDlg.HasMultipleSchedulingOptions: a scheduled method may use the measured times of more
-    /// than one replicate, which the user chooses between.
-    /// </summary>
-    private static bool HasMultipleSchedulingOptions(SrmDocument document)
-    {
-        if (!document.Settings.HasResults || !document.Settings.PeptideSettings.Prediction.UseMeasuredRTs)
-            return false;
-        var chromatograms = document.Settings.MeasuredResults.Chromatograms;
-        int scheduled = chromatograms.Count(chromatogramSet => chromatogramSet.OptimizationFunction == null);
-        return scheduled > 1 || scheduled == 0 && chromatograms.Count > 1;
-    }
-
-    /// <summary>
     /// As ExportMethodDlg.OkDialog for a transition list: asks how to schedule when there is a choice, then for
     /// the file, and writes it.
     /// </summary>
@@ -428,7 +377,7 @@ internal sealed class ExportMethodDlg : Window
         var properties = GetExportProperties();
         if (properties == null)
             return;
-        if (properties.MethodType == ExportMethodType.Standard || !HasMultipleSchedulingOptions(_document))
+        if (properties.MethodType == ExportMethodType.Standard || !ExportProperties.HasMultipleSchedulingOptions(_document))
         {
             ChooseFileAndExport(properties);
             return;
