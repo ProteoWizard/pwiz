@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using System.Globalization;
 using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
@@ -26,6 +27,7 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 
 namespace pwiz.SkylineAvalonia;
@@ -88,6 +90,63 @@ internal sealed class TargetTree : UserControl
                 SetExpanded(node, true);
         }
         Select(selectedPaths.Select(Reveal).OfType<TargetNode>().ToList());
+    }
+
+    /// <summary>
+    /// The nodes expanded, the nodes selected and the row at the top, in the text <see cref="TreeStateFormat"/>
+    /// describes, which Skyline saves for its Targets tree in a ".sky.view".
+    /// </summary>
+    public string GetTreeState()
+    {
+        string expansion = TreeStateFormat.GetExpansionString(_roots, node => node.IsExpanded, node => node.Children);
+        int selectedIndex = SelectedNode != null ? _rows.IndexOf(SelectedNode) : -1;
+        var selectionIndices = SelectedNodes.Select(node => _rows.IndexOf(node)).Where(i => i >= 0).OrderBy(i => i);
+        string selection = TreeStateFormat.GetMultipleSelectionString(selectedIndex, selectionIndices);
+        return string.Join(TreeStateFormat.SEPARATOR.ToString(), expansion, selection,
+            TopRowIndex().ToString(CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// Expands and selects the nodes <paramref name="treeState"/> names, in the text <see cref="TreeStateFormat"/>
+    /// describes, scrolling to the node selected; nothing for text not in that form.
+    /// </summary>
+    public void RestoreTreeState(string treeState)
+    {
+        var parts = treeState.Split(TreeStateFormat.SEPARATOR);
+        if (parts.Length < 3)
+            return;
+        try
+        {
+            TreeStateFormat.TraverseExpansionString(parts[0], _roots.ToList(), node => node.Children.ToList(),
+                node =>
+                {
+                    if (node.HasChildren)
+                        node.IsExpanded = true;
+                });
+            ShowExpandedRows();
+            int selectedIndex = TreeStateFormat.ParseMultipleSelectionString(parts[1], _rows.Count, out var selectionIndices);
+            if (selectedIndex < 0)
+                return;
+            var selected = new List<TargetNode> { _rows[selectedIndex] };
+            selected.AddRange(selectionIndices.Where(i => i != selectedIndex).Select(i => _rows[i]));
+            Select(selected);
+        }
+        catch (FormatException)
+        {
+        }
+    }
+
+    /// <summary>The index of the first row in view, or 0 when the list shows none.</summary>
+    private int TopRowIndex()
+    {
+        int top = int.MaxValue;
+        foreach (var container in _list.GetRealizedContainers())
+        {
+            var position = container.TranslatePoint(default, _list);
+            if (position.HasValue && position.Value.Y + container.Bounds.Height > 0)
+                top = Math.Min(top, _list.IndexFromContainer(container));
+        }
+        return top == int.MaxValue || top < 0 ? 0 : top;
     }
 
     /// <summary>The nodes that show, top to bottom.</summary>

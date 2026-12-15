@@ -97,7 +97,7 @@ internal sealed partial class MainWindow
     private DockLayoutWindow? IdentifyWindow(IDockable dockable)
     {
         if (ReferenceEquals(dockable, _targetsTool))
-            return DockLayoutWindow.Targets();
+            return DockLayoutWindow.Targets(_tree.GetTreeState());
         string? id = dockable.Id;
         if (id == null || !_liveReports.ContainsKey(id))
             return null;
@@ -129,6 +129,8 @@ internal sealed partial class MainWindow
         switch (window.Type)
         {
             case DockLayoutWindowType.Targets:
+                if (window.TreeState != null)
+                    _tree.RestoreTreeState(window.TreeState);
                 return _targetsTool;
             case DockLayoutWindowType.Chromatogram:
                 if (window.Name == null || document.MeasuredResults?.ContainsChromatogram(window.Name) != true ||
