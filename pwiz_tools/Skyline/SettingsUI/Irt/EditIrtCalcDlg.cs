@@ -36,7 +36,6 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Lib.ChromLib;
-using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
@@ -941,7 +940,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
                     try
                     {
                         var status = longWait.PerformWork(MessageParent, 800, monitor =>
-                            irtAverages = ProcessRetentionTimes(monitor, GetRetentionTimeProviders(document).ToArray(), RegressionType));
+                            irtAverages = ProcessRetentionTimes(monitor, DocumentRetentionTimeProvider.GetProviders(document).ToArray(), RegressionType));
                         if (status.IsError)
                         {
                             MessageDlg.Show(MessageParent, status.ErrorException.Message);
@@ -959,60 +958,6 @@ namespace pwiz.Skyline.SettingsUI.Irt
                 }
 
                 AddToLibrary(irtAverages);
-            }
-
-            private static IEnumerable<IRetentionTimeProvider> GetRetentionTimeProviders(SrmDocument document)
-            {
-                return document.Settings.MeasuredResults.MSDataFileInfos.Select(fileInfo => new DocumentRetentionTimeProvider(document, fileInfo));
-            }
-
-            private sealed class DocumentRetentionTimeProvider : IRetentionTimeProvider
-            {
-                private readonly TargetMap<double> _dictPeptideRetentionTime;
-
-                public DocumentRetentionTimeProvider(SrmDocument document, ChromFileInfo fileInfo)
-                {
-                    Name = fileInfo.FilePath.ToString();
-
-                    _dictPeptideRetentionTime =
-                        new TargetMap<double>(GetRetentionTimesFromDocument(document, fileInfo));
-                }
-
-                private static IEnumerable<KeyValuePair<Target, double>> GetRetentionTimesFromDocument(SrmDocument document, ChromFileInfo fileInfo)
-                {
-                    var targets = new HashSet<Target>();
-                    foreach (var nodePep in document.Molecules)
-                    {
-                        var modSeq = document.Settings.GetModifiedSequence(nodePep);
-                        if (!targets.Add(modSeq))
-                            continue;
-                        var centerTime = nodePep.GetSchedulingTime(fileInfo.FileId);
-                        if (!centerTime.HasValue)
-                            continue;
-                        yield return new KeyValuePair<Target, double>(modSeq, centerTime.Value);
-                    }
-                }
-
-                public string Name { get; }
-
-                public double? GetRetentionTime(Target sequence)
-                {
-                    return _dictPeptideRetentionTime.TryGetValue(sequence, out var time) ? time : null;
-                }
-
-                public TimeSource? GetTimeSource(Target sequence)
-                {
-                    return TimeSource.peak;
-                }
-
-                public IEnumerable<MeasuredRetentionTime> PeptideRetentionTimes
-                {
-                    get
-                    {
-                        return _dictPeptideRetentionTime.Select(pepTime =>
-                            new MeasuredRetentionTime(pepTime.Key, pepTime.Value));
-                    }
-                }
             }
 
             public void AddSpectralLibrary()
@@ -1327,43 +1272,11 @@ namespace pwiz.Skyline.SettingsUI.Irt
                 out LibKeyMap<int> libraryIndices,
                 out List<Target> changed, out List<Target> overwrite, out List<Target> keep)
             {
-                var targetIndexes = ImmutableList.ValueOf(Enumerable.Range(0, Items.Count)
-                    .Where(index => null != Items[index].ModifiedTarget));
-                libraryIndices = new LibKeyMap<int>(targetIndexes, targetIndexes.Select(i=>Items[i].ModifiedTarget.GetLibKey(Adduct.EMPTY).LibraryKey));
-
-                changed = new List<Target>();
-                overwrite = new List<Target>();
-                keep = new List<Target>();
-
-                // Check for existing matching peptides
-                foreach (var peptide in peptidesNew)
-                {
-                    if (!libraryIndices.TryGetValue(peptide.ModifiedTarget, out var peptideIndex))
-                        continue;
-                    var peptideExist = Items[peptideIndex];
-                    if (Equals(peptide, peptideExist))
-                        continue;
-
-                    if (peptide.TimeSource != peptideExist.TimeSource &&
-                        peptideExist.TimeSource.HasValue)
-                    {
-                        switch (peptideExist.TimeSource.Value)
-                        {
-                            case (int)TimeSource.scan:
-                                overwrite.Add(peptide.ModifiedTarget);
-                                continue;
-                            case (int)TimeSource.peak:
-                                keep.Add(peptide.ModifiedTarget);
-                                continue;
-                        }
-                    }
-
-                    changed.Add(peptide.ModifiedTarget);
-                }
-
-                changed.Sort();
-                overwrite.Sort();
-                keep.Sort();
+                var changes = new IrtLibraryChanges(Items, peptidesNew);
+                libraryIndices = changes.ExistingIndices;
+                changed = changes.Changed;
+                overwrite = changes.Overwrite;
+                keep = changes.Keep;
             }
         }
 
