@@ -434,7 +434,8 @@ namespace pwiz.Skyline.Model.Tools
         /// The text for a culture, trying the culture and then its parents (e.g. "zh-Hans" then
         /// "zh"), and then a translation for a culture within it, before falling back to English.
         /// Skyline's Chinese is "zh-Hans", so that last step is what finds a translation a tool
-        /// author named "zh-CN" or, as the tutorial folders are, "zh-CHS".
+        /// author named "zh-CN". A translation named "zh-CHS", as the tutorial folders are, counts
+        /// as one for "zh-Hans".
         /// </summary>
         public string GetText(CultureInfo culture)
         {
@@ -443,6 +444,10 @@ namespace pwiz.Skyline.Model.Tools
                 for (var c = culture; c != null && !Equals(c, CultureInfo.InvariantCulture); c = c.Parent)
                 {
                     if (Translations.TryGetValue(c.Name, out var translation))
+                        return translation;
+                    var legacyName = LEGACY_CULTURE_NAMES.FirstOrDefault(pair =>
+                        string.Equals(pair.Value, c.Name, StringComparison.OrdinalIgnoreCase)).Key;
+                    if (legacyName != null && Translations.TryGetValue(legacyName, out translation))
                         return translation;
                     // Text is the English, so a regional English translation never replaces it
                     if (c.Name == DEFAULT_LANGUAGE)
@@ -457,8 +462,22 @@ namespace pwiz.Skyline.Model.Tools
             return Text;
         }
 
+        /// <summary>
+        /// The .NET Framework names for Chinese, and the names Skyline's cultures have now. Where
+        /// the legacy names sit among the cultures depends on the globalization data of the
+        /// operating system, so they are matched by name rather than by their parents.
+        /// </summary>
+        private static readonly Dictionary<string, string> LEGACY_CULTURE_NAMES =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                { @"zh-CHS", @"zh-Hans" },
+                { @"zh-CHT", @"zh-Hant" }
+            };
+
         private static bool IsWithin(string cultureName, CultureInfo culture)
         {
+            if (LEGACY_CULTURE_NAMES.ContainsKey(cultureName))
+                return false;
             CultureInfo c;
             try
             {
@@ -470,7 +489,7 @@ namespace pwiz.Skyline.Model.Tools
             }
             for (c = c.Parent; !Equals(c, CultureInfo.InvariantCulture); c = c.Parent)
             {
-                if (Equals(c, culture))
+                if (string.Equals(c.Name, culture.Name, StringComparison.OrdinalIgnoreCase))
                     return true;
             }
             return false;
