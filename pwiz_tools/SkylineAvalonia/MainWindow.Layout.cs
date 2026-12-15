@@ -96,6 +96,12 @@ internal sealed partial class MainWindow
     private readonly Dictionary<IDockable, List<string>> _layoutPassengers = new();
 
     /// <summary>
+    /// The label positions the layout loaded keeps for each summary graph, by id, which Avalonia does not let labels
+    /// be dragged to but saving writes back, so that Skyline places them where they were.
+    /// </summary>
+    private readonly Dictionary<string, string> _summaryLabelLayouts = new();
+
+    /// <summary>
     /// The window a ".sky.view" names for an open panel, or null for one only Avalonia has, as the document summary
     /// and the Properties pane.
     /// </summary>
@@ -109,7 +115,7 @@ internal sealed partial class MainWindow
         if (id.StartsWith(CHROMATOGRAM_GRAPH + ":", StringComparison.Ordinal))
             return DockLayoutWindow.Chromatogram(id.Substring(CHROMATOGRAM_GRAPH.Length + 1));
         foreach (var summary in SUMMARY_GRAPHS.Where(summary => summary.Id == id))
-            return DockLayoutWindow.SummaryGraph(summary.Type, summary.GraphType);
+            return DockLayoutWindow.SummaryGraph(summary.Type, summary.GraphType, _summaryLabelLayouts.TryGetValue(id, out var labelLayout) ? labelLayout : null);
         foreach (var simple in SIMPLE_WINDOWS.Where(simple => simple.Id == id))
             return DockLayoutWindow.Simple(simple.Type);
         if (id.StartsWith(LIST_GRID, StringComparison.Ordinal))
@@ -231,6 +237,8 @@ internal sealed partial class MainWindow
                         ? GraphTypeSummary.detections
                         : GraphTypeSummary.replicate);
                     id = SUMMARY_GRAPHS.FirstOrDefault(summary => summary.Type == window.Type && summary.GraphType == graphType).Id;
+                    if (id != null && window.SummaryLabelLayout != null)
+                        _summaryLabelLayouts[id] = window.SummaryLabelLayout;
                 }
                 else
                 {
@@ -262,6 +270,7 @@ internal sealed partial class MainWindow
         _documents.VisibleDockables = _factory.CreateList<IDockable>(_summaryDocument);
         _documents.ActiveDockable = _summaryDocument;
 
+        _summaryLabelLayouts.Clear();
         var dockables = new IDockable?[layout.Contents.Count];
         for (int i = 0; i < dockables.Length; i++)
         {
@@ -648,6 +657,7 @@ internal sealed partial class MainWindow
             }
         }
         _layoutPassengers.Clear();
+        _summaryLabelLayouts.Clear();
         ShowNewChromatogramGraphs(null, document);
     }
 

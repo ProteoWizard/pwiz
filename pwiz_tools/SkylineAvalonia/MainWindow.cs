@@ -236,6 +236,7 @@ internal sealed partial class MainWindow : Window
             foreach (var entry in _liveReports.Where(entry => ReferenceEquals(entry.Value.Dockable, e.Dockable)).ToList())
             {
                 _liveReports.Remove(entry.Key);
+                _summaryLabelLayouts.Remove(entry.Key);
                 // A graph of a grid's rows stops following the grid
                 (entry.Value.View as IDisposable)?.Dispose();
             }
