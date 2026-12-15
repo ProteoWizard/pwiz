@@ -228,11 +228,11 @@ internal sealed class ComparePeakPickingDlg : Window
         UpdateCompareGrid();
     }
 
-    private ComparePeakPickingNormalizer Normalizer => (_comboYAxis.SelectedItem as string) switch
+    private RocNormalizeType Normalizer => (_comboYAxis.SelectedItem as string) switch
     {
-        FRACTION_OF_MANUAL_IDS => ComparePeakPickingNormalizer.frac_manual,
-        FRACTION_OF_PEAK_GROUPS => ComparePeakPickingNormalizer.frac_all,
-        _ => ComparePeakPickingNormalizer.total,
+        FRACTION_OF_MANUAL_IDS => RocNormalizeType.frac_manual,
+        FRACTION_OF_PEAK_GROUPS => RocNormalizeType.frac_all,
+        _ => RocNormalizeType.total,
     };
 
     /// <summary>
@@ -254,7 +254,7 @@ internal sealed class ComparePeakPickingDlg : Window
         var curves = new List<RocCurve>();
         foreach (var (comparer, index) in active)
         {
-            var points = MakeRocPoints(comparer, Normalizer);
+            var points = comparer.GetRocPoints(Normalizer);
             // Skyline's Q-q plot sorts the matches by q value last, which is the order its grids show them in
             if (!comparer.HasNoQValues)
                 comparer.Matches.Sort(PeakBoundsMatch.CompareQValue);
@@ -262,36 +262,6 @@ internal sealed class ComparePeakPickingDlg : Window
         }
         _graphRoc.Draw(curves, _comboYAxis.SelectedItem as string ?? TOTAL_CORRECT_PEAKS,
             _checkIdLabels.IsChecked == true, _checkXRange.IsChecked == true);
-    }
-
-    /// <summary>
-    /// As ComparePeakPickingDlg.MakeRocLists: the matches sorted best first, by score or, when there are none,
-    /// by q value, and for each the observed false positive rate and the correct peaks so far, with its q value.
-    /// </summary>
-    private static IReadOnlyList<RocPoint> MakeRocPoints(ComparePeakBoundaries comparer, ComparePeakPickingNormalizer normalizer)
-    {
-        var matches = comparer.Matches;
-        matches.Sort(comparer.HasNoScores ? PeakBoundsMatch.CompareQValue : PeakBoundsMatch.CompareScore);
-        double scalingFactor = normalizer switch
-        {
-            ComparePeakPickingNormalizer.frac_manual => matches.Count(match => !match.IsMissingTruePeak),
-            ComparePeakPickingNormalizer.frac_all => matches.Count,
-            _ => 1,
-        };
-        var points = new List<RocPoint>(matches.Count);
-        int truePositives = 0;
-        int falsePositives = 0;
-        foreach (var match in matches)
-        {
-            if (match.IsFalsePositive)
-                falsePositives++;
-            if (match.IsMatch)
-                truePositives++;
-            // Null q values get the worst score
-            points.Add(new RocPoint(falsePositives / (double)(truePositives + falsePositives),
-                truePositives / scalingFactor, match.QValue ?? 1.0));
-        }
-        return points;
     }
 
     // As ComparePeakPickingDlg.UpdateComboBoxes: the checked comparisons, the first chosen
@@ -360,10 +330,6 @@ internal sealed class ComparePeakPickingDlg : Window
 
     private static string QValue(double? value) => value?.ToString(@"E2", CultureInfo.CurrentCulture) ?? string.Empty;
 
-    private enum ComparePeakPickingNormalizer { total, frac_manual, frac_all }
-
-    private sealed record RocPoint(double X, double Y, double QValue);
-
     private sealed record RocCurve(string Name, IReadOnlyList<RocPoint> Points, System.Drawing.Color Color);
 
     /// <summary>The ROC plot, drawn from the comparisons rather than from the document and selection.</summary>
@@ -387,18 +353,18 @@ internal sealed class ComparePeakPickingDlg : Window
                 var points = curve.Points;
                 if (points.Count == 0)
                     continue;
-                maxY = Math.Max(maxY, points.Max(point => point.Y));
-                maxX = focusXRange ? X_AXIS_FOCUS : Math.Max(maxX, points.Max(point => point.X));
-                var scatter = plot.Add.Scatter(points.Select(point => point.X).ToArray(), points.Select(point => point.Y).ToArray(),
+                maxY = Math.Max(maxY, points.Max(point => point.CorrectPeaks));
+                maxX = focusXRange ? X_AXIS_FOCUS : Math.Max(maxX, points.Max(point => point.FalsePositiveRate));
+                var scatter = plot.Add.Scatter(points.Select(point => point.FalsePositiveRate).ToArray(), points.Select(point => point.CorrectPeaks).ToArray(),
                     Color.FromColor(curve.Color));
                 scatter.LegendText = curve.Name;
                 scatter.MarkerSize = 0;
                 scatter.LineWidth = 3;
                 // As ComparePeakPickingDlg.PlaceLabelAtCutoff: the correct peaks at the first point past the rate
-                if (showLabels && points.FirstOrDefault(point => point.X > Q_VALUE_SIG) is { } cutoffPoint)
+                if (showLabels && points.FirstOrDefault(point => point.FalsePositiveRate > Q_VALUE_SIG) is { } cutoffPoint)
                 {
-                    labels.Add(new GraphText(string.Format(CultureInfo.CurrentCulture, @"{0:0.##} (q: {1:F04})", cutoffPoint.Y, cutoffPoint.QValue),
-                        Q_VALUE_SIG, cutoffPoint.Y, CoordinateFrame.Data, AvaloniaColors.Black, 11));
+                    labels.Add(new GraphText(string.Format(CultureInfo.CurrentCulture, @"{0:0.##} (q: {1:F04})", cutoffPoint.CorrectPeaks, cutoffPoint.QValue),
+                        Q_VALUE_SIG, cutoffPoint.CorrectPeaks, CoordinateFrame.Data, AvaloniaColors.Black, 11));
                 }
             }
             if (showLabels)
@@ -435,8 +401,8 @@ internal sealed class ComparePeakPickingDlg : Window
             {
                 foreach (var point in curve.Points)
                 {
-                    writer.WriteLine(string.Join("\t", curve.Name, point.X.ToString(CultureInfo.CurrentCulture),
-                        point.Y.ToString(CultureInfo.CurrentCulture), point.QValue.ToString(CultureInfo.CurrentCulture)));
+                    writer.WriteLine(string.Join("\t", curve.Name, point.FalsePositiveRate.ToString(CultureInfo.CurrentCulture),
+                        point.CorrectPeaks.ToString(CultureInfo.CurrentCulture), point.QValue.ToString(CultureInfo.CurrentCulture)));
                 }
             }
         }
