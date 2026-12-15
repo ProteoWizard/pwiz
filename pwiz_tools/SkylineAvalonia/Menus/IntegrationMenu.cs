@@ -28,7 +28,6 @@ using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Results;
-using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Model.RetentionTimes.PeakImputation;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
@@ -190,9 +189,7 @@ internal sealed class IntegrationMenu
         try
         {
             documentWindow.ModifyDocument("Remove peak",
-                doc => groupPaths.Aggregate(doc, (current, path) => MainWindow.ChangeSynchronizedPeaks(
-                    current.ChangePeak(path, chromSet.Name, filePath, null, 0, 0, UserSet.TRUE, PeakIdentification.FALSE, false),
-                    path, chromSet.Name, filePath, 0, 0)),
+                doc => MainWindow.RemovePeaks(doc, groupPaths, chromSet.Name, filePath),
                 docPair => AuditLogEntry.CreateSimpleEntry(messageType, docPair.OldDocumentType, name, chromSet.Name));
         }
         catch (Exception e)

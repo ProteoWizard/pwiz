@@ -2575,31 +2575,22 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// As EditMenu.RemovePeakInternal for synchronized integration: when the replicate is one whose
-    /// integration is synchronized, the peak of the precursor in its file is given the same start and end, or
-    /// removed, in every other file of the synchronized replicates that has chromatograms for it. Times are not
-    /// aligned between files, as Skyline aligns them only while its chromatogram graphs are aligned.
+    /// As EditMenu.RemovePeakInternal for each precursor: its peak removed in the file of the replicate, and in the
+    /// replicates whose integration is synchronized with it, as <see cref="PeakBoundsChange.RemovePeak"/> does.
     /// </summary>
-    public static SrmDocument ChangeSynchronizedPeaks(SrmDocument document, IdentityPath groupPath, string replicateName,
-        MsDataFileUri filePath, double? startTime, double? endTime)
+    public static SrmDocument RemovePeaks(SrmDocument document, IEnumerable<IdentityPath> groupPaths, string replicateName,
+        MsDataFileUri filePath)
     {
-        var syncTargets = document.GetSynchronizeIntegrationChromatogramSets().ToList();
-        var thisChromSet = syncTargets.FirstOrDefault(chromSet => Equals(chromSet.Name, replicateName));
-        if (thisChromSet == null || document.FindNode(groupPath) is not TransitionGroupDocNode nodeGroup)
-            return document;
-        var thisFile = thisChromSet.FindFile(filePath);
-        foreach (var chromSet in syncTargets)
+        if (!document.Settings.HasResults ||
+            !document.Settings.MeasuredResults.TryGetChromatogramSet(replicateName, out var chromSet, out int resultsIndex) ||
+            chromSet.FindFile(filePath) is not { } fileId)
         {
-            foreach (var info in chromSet.MSDataFileInfos)
-            {
-                if (ReferenceEquals(chromSet, thisChromSet) && ReferenceEquals(thisFile, info.FileId) ||
-                    TransitionGroupDocNode.FindChromInfo(document, nodeGroup, chromSet.Name, info.FilePath) == null)
-                {
-                    continue;
-                }
-                document = document.ChangePeak(groupPath, chromSet.Name, info.FilePath, null, startTime, endTime,
-                    UserSet.TRUE, null, false);
-            }
+            return document;
+        }
+        foreach (var groupPath in groupPaths)
+        {
+            if (document.FindNode(groupPath) is TransitionGroupDocNode nodeGroup)
+                document = PeakBoundsChange.RemovePeak(document, resultsIndex, fileId, groupPath, nodeGroup, null);
         }
         return document;
     }
@@ -2622,9 +2613,7 @@ internal sealed partial class MainWindow : Window
         bool remove = !change.StartTime.HasValue;
         _documentWindow.ModifyDocument(remove ? "Remove peak" : "Change peak",
             doc => remove
-                ? change.PrecursorPaths.Aggregate(doc, (current, path) => ChangeSynchronizedPeaks(
-                    current.ChangePeak(path, change.ReplicateName, change.FilePath, null, null, null, UserSet.TRUE, null, false),
-                    path, change.ReplicateName, change.FilePath, null, null))
+                ? RemovePeaks(doc, change.PrecursorPaths, change.ReplicateName, change.FilePath)
                 : PeakBoundsChange.ChangePeakBounds(doc, change.PrecursorPaths.SelectMany(path =>
                 {
                     // As SkylineWindow.ChangePeakBounds with GetSynchronizedPeakBoundChanges
