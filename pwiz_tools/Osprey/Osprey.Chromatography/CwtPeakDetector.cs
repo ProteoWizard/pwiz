@@ -121,14 +121,26 @@ namespace pwiz.Osprey.Chromatography
         /// <returns>Convolved output with the same length as the input signal.</returns>
         public static double[] Convolve(double[] signal, double[] kernel)
         {
+            double[] output = new double[signal.Length];
+            Convolve(signal, kernel, output, 0);
+            return output;
+        }
+
+        /// <summary>
+        /// <see cref="Convolve(double[],double[])"/> into <paramref name="output"/> from
+        /// <paramref name="outputStart"/>, every point of the signal's length written.
+        /// </summary>
+        private static void Convolve(double[] signal, double[] kernel, double[] output, int outputStart)
+        {
             int n = signal.Length;
             int k = kernel.Length;
             if (n == 0 || k == 0)
-                return new double[n];
+            {
+                Array.Clear(output, outputStart, n);
+                return;
+            }
 
             int halfK = k / 2;
-            double[] output = new double[n];
-
             for (int i = 0; i < n; i++)
             {
                 double sum = 0.0;
@@ -138,10 +150,41 @@ namespace pwiz.Osprey.Chromatography
                     if (signalIdx >= 0 && signalIdx < n)
                         sum += signal[signalIdx] * kernel[j];
                 }
-                output[i] = sum;
+                output[outputStart + i] = sum;
+            }
+        }
+
+        // The fragments' convolved XICs for one consensus, one after another: scratch a thread
+        // keeps, since every candidate convolved every XIC into an array of its own.
+        [ThreadStatic] private static double[] _cwtScratch;
+
+        private static double[] ConvolveAll(List<XicData> xics, double[] kernel, int nScans)
+        {
+            int needed = xics.Count * nScans;
+            if (_cwtScratch == null || _cwtScratch.Length < needed)
+                _cwtScratch = new double[Math.Max(needed, 4096)];
+            for (int f = 0; f < xics.Count; f++)
+                Convolve(xics[f].Intensities, kernel, _cwtScratch, f * nScans);
+            return _cwtScratch;
+        }
+
+        /// <summary>
+        /// <see cref="ConsensusMedianCwt(double[][],int)"/> over coefficients held one fragment
+        /// after another in <paramref name="cwtCoeffs"/>, <paramref name="nScans"/> each.
+        /// </summary>
+        private static double[] ConsensusMedianCwt(double[] cwtCoeffs, int nFrags, int nScans)
+        {
+            double[] consensus = new double[nScans];
+            double[] buf = new double[nFrags];
+
+            for (int s = 0; s < nScans; s++)
+            {
+                for (int f = 0; f < nFrags; f++)
+                    buf[f] = cwtCoeffs[f * nScans + s];
+                consensus[s] = SmallMedianInPlace(buf);
             }
 
-            return output;
+            return consensus;
         }
 
         /// <summary>
@@ -488,10 +531,7 @@ namespace pwiz.Osprey.Chromatography
             sigma = EstimateScale(xics);
             int kernelRadius = Math.Min((int)Math.Ceiling(5.0 * sigma), nScans / 2);
             double[] kernel = MexicanHatKernel(sigma, kernelRadius);
-            double[][] cwtCoeffs = new double[xics.Count][];
-            for (int f = 0; f < xics.Count; f++)
-                cwtCoeffs[f] = Convolve(xics[f].Intensities, kernel);
-            return ConsensusMedianCwt(cwtCoeffs, nScans);
+            return ConsensusMedianCwt(ConvolveAll(xics, kernel, nScans), xics.Count, nScans);
         }
 
         /// <summary>
@@ -551,13 +591,8 @@ namespace pwiz.Osprey.Chromatography
             int kernelRadius = Math.Min((int)Math.Ceiling(5.0 * sigma), nScans / 2);
             double[] kernel = MexicanHatKernel(sigma, kernelRadius);
 
-            // Convolve each fragment XIC with the Mexican Hat kernel
-            double[][] cwtCoeffs = new double[nFrags][];
-            for (int f = 0; f < nFrags; f++)
-                cwtCoeffs[f] = Convolve(xics[f].Intensities, kernel);
-
-            // Compute pointwise median consensus
-            double[] consensus = ConsensusMedianCwt(cwtCoeffs, nScans);
+            // Convolve each fragment XIC with the Mexican Hat kernel, then the pointwise median consensus
+            double[] consensus = ConsensusMedianCwt(ConvolveAll(xics, kernel, nScans), nFrags, nScans);
 
             // Build reference signal (sum of raw fragment intensities)
             double[] refSignal = new double[nScans];
