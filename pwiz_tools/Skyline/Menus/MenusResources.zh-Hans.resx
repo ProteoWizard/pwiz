@@ -205,9 +205,6 @@
   <data name="SkylineWindow_ModifyTransition_Modify_Transition" xml:space="preserve">
     <value>修饰离子对</value>
   </data>
-  <data name="SkylineWindow_Paste_Empty_sequence_found_at_line__0__" xml:space="preserve">
-    <value>第 {0} 行发现空序列。</value>
-  </data>
   <data name="SkylineWindow_Paste_Failed_reading_Skyline_document_from_the_clipboard_" xml:space="preserve">
     <value>从剪切板读取 Skyline 文档失败。</value>
   </data>
@@ -229,17 +226,8 @@
   <data name="SkylineWindow_Paste_peptides" xml:space="preserve">
     <value>肽段</value>
   </data>
-  <data name="SkylineWindow_Paste_Protein_sequence_not_found" xml:space="preserve">
-    <value>未发现蛋白质序列。</value>
-  </data>
   <data name="SkylineWindow_Paste_proteins" xml:space="preserve">
     <value>蛋白质</value>
-  </data>
-  <data name="SkylineWindow_Paste_The_protein_sequence_must_be_the_last_value_in_each_line" xml:space="preserve">
-    <value>蛋白质序列必须是每行的最后一个值。</value>
-  </data>
-  <data name="SkylineWindow_Paste_Unexpected_character_period_found" xml:space="preserve">
-    <value>发现意外字符“.”。</value>
   </data>
   <data name="SkylineWindow_PickPeakInChromatograms_Apply_picked_peak" xml:space="preserve">
     <value>应用拣选的峰</value>
@@ -315,9 +303,6 @@
   </data>
   <data name="SkylineWindow_sortProteinsMenuItem_Click_Sort_proteins_by_name" xml:space="preserve">
     <value>按名称归类蛋白质</value>
-  </data>
-  <data name="SkylineWindow_Unexpected_character__0__found_on_line__1__" xml:space="preserve">
-    <value>第 {1} 行发现意外字符“{0}”。</value>
   </data>
   <data name="RefineMenu_ShowGenerateDecoysDlg_Are_you_sure_you_want_to_add_decoys_to_this_document_" xml:space="preserve">
     <value>确定要向本文档添加诱饵吗？ 

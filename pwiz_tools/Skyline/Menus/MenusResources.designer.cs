@@ -741,15 +741,6 @@ namespace pwiz.Skyline.Menus {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Empty sequence found at line {0}..
-        /// </summary>
-        public static string SkylineWindow_Paste_Empty_sequence_found_at_line__0__ {
-            get {
-                return ResourceManager.GetString("SkylineWindow_Paste_Empty_sequence_found_at_line__0__", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Failed reading Skyline document from the clipboard..
         /// </summary>
         public static string SkylineWindow_Paste_Failed_reading_Skyline_document_from_the_clipboard_ {
@@ -813,38 +804,11 @@ namespace pwiz.Skyline.Menus {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Protein sequence not found..
-        /// </summary>
-        public static string SkylineWindow_Paste_Protein_sequence_not_found {
-            get {
-                return ResourceManager.GetString("SkylineWindow_Paste_Protein_sequence_not_found", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to proteins.
         /// </summary>
         public static string SkylineWindow_Paste_proteins {
             get {
                 return ResourceManager.GetString("SkylineWindow_Paste_proteins", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The protein sequence must be the last value in each line..
-        /// </summary>
-        public static string SkylineWindow_Paste_The_protein_sequence_must_be_the_last_value_in_each_line {
-            get {
-                return ResourceManager.GetString("SkylineWindow_Paste_The_protein_sequence_must_be_the_last_value_in_each_line", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Unexpected character &apos;.&apos; found..
-        /// </summary>
-        public static string SkylineWindow_Paste_Unexpected_character_period_found {
-            get {
-                return ResourceManager.GetString("SkylineWindow_Paste_Unexpected_character_period_found", resourceCulture);
             }
         }
         
@@ -1080,13 +1044,5 @@ namespace pwiz.Skyline.Menus {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Unexpected character &apos;{0}&apos; found on line {1}..
-        /// </summary>
-        public static string SkylineWindow_Unexpected_character__0__found_on_line__1__ {
-            get {
-                return ResourceManager.GetString("SkylineWindow_Unexpected_character__0__found_on_line__1__", resourceCulture);
-            }
-        }
     }
 }

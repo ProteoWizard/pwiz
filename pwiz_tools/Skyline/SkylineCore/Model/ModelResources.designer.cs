@@ -1620,6 +1620,51 @@ namespace pwiz.Skyline.Model {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Empty sequence found at line {0}..
+        /// </summary>
+        public static string PastedText_CheckFastaSequences_Empty_sequence_found_at_line__0__ {
+            get {
+                return ResourceManager.GetString("PastedText_CheckFastaSequences_Empty_sequence_found_at_line__0__", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Protein sequence not found..
+        /// </summary>
+        public static string PastedText_Read_Protein_sequence_not_found {
+            get {
+                return ResourceManager.GetString("PastedText_Read_Protein_sequence_not_found", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The protein sequence must be the last value in each line..
+        /// </summary>
+        public static string PastedText_Read_The_protein_sequence_must_be_the_last_value_in_each_line {
+            get {
+                return ResourceManager.GetString("PastedText_Read_The_protein_sequence_must_be_the_last_value_in_each_line", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Unexpected character '.' found..
+        /// </summary>
+        public static string PastedText_SequencesToFasta_Unexpected_character_period_found {
+            get {
+                return ResourceManager.GetString("PastedText_SequencesToFasta_Unexpected_character_period_found", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Unexpected character '{0}' found on line {1}..
+        /// </summary>
+        public static string PastedText_Unexpected_character__0__found_on_line__1__ {
+            get {
+                return ResourceManager.GetString("PastedText_Unexpected_character__0__found_on_line__1__", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Importing Peak Boundaries.
         /// </summary>
         public static string PeakBoundaryImporter_Import_Importing_Peak_Boundaries {
