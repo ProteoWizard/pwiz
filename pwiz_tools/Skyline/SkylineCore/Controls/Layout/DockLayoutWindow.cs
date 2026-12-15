@@ -224,8 +224,11 @@ namespace pwiz.Skyline.Controls.Layout
                 groupComparisonName, null);
         }
 
-        /// <summary>A retention time, peak area, mass error or detections graph of a graph type.</summary>
-        public static DockLayoutWindow SummaryGraph(DockLayoutWindowType type, GraphTypeSummary graphType)
+        /// <summary>
+        /// A retention time, peak area, mass error or detections graph of a graph type, with the label layout
+        /// <see cref="SummaryLabelLayout"/> reads back, when there is one.
+        /// </summary>
+        public static DockLayoutWindow SummaryGraph(DockLayoutWindowType type, GraphTypeSummary graphType, string labelLayout = null)
         {
             string controller = type switch
             {
@@ -235,8 +238,10 @@ namespace pwiz.Skyline.Controls.Layout
                 DockLayoutWindowType.Detections => DETECTIONS_GRAPH_CONTROLLER,
                 _ => throw new ArgumentException(type.ToString())
             };
-            return new DockLayoutWindow(type, string.Join(PersistentString.SEPARATOR.ToString(), GRAPH_SUMMARY, controller, graphType),
-                null, graphType);
+            string persistString = string.Join(PersistentString.SEPARATOR.ToString(), GRAPH_SUMMARY, controller, graphType);
+            if (labelLayout != null)
+                persistString += PersistentString.SEPARATOR + TextUtil.EscapePipe(labelLayout);
+            return new DockLayoutWindow(type, persistString, null, graphType);
         }
 
         /// <summary>A window that keeps nothing but its kind.</summary>
