@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Vendor.Common.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Bundled 7-Zip for decrypting the password-protected vendor archives at runtime. Same
          binaries the build-time ExtractXxxAssemblies targets use via $(SevenZaExe); ~750 KB,
          a small price for not depending on a managed 7z library that handles AES encryption.

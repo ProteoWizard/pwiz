@@ -183,6 +183,16 @@ namespace pwiz.Skyline.Properties {
         /// <summary>
         ///   Looks up a localized resource of type System.Drawing.Bitmap.
         /// </summary>
+        public static System.Drawing.Bitmap CometLogo {
+            get {
+                object obj = ResourceManager.GetObject("CometLogo", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
         public static System.Drawing.Bitmap Comment {
             get {
                 object obj = ResourceManager.GetObject("Comment", resourceCulture);
@@ -206,6 +216,16 @@ namespace pwiz.Skyline.Properties {
         public static System.Drawing.Bitmap Copy_Bitmap {
             get {
                 object obj = ResourceManager.GetObject("Copy_Bitmap", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap CruxLogo {
+            get {
+                object obj = ResourceManager.GetObject("CruxLogo", resourceCulture);
                 return ((System.Drawing.Bitmap)(obj));
             }
         }
@@ -246,6 +266,16 @@ namespace pwiz.Skyline.Properties {
         public static System.Drawing.Bitmap Delete {
             get {
                 object obj = ResourceManager.GetObject("Delete", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap DiannLogo {
+            get {
+                object obj = ResourceManager.GetObject("DiannLogo", resourceCulture);
                 return ((System.Drawing.Bitmap)(obj));
             }
         }
@@ -806,6 +836,16 @@ namespace pwiz.Skyline.Properties {
         public static System.Drawing.Bitmap MSAmandaLogo {
             get {
                 object obj = ResourceManager.GetObject("MSAmandaLogo", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap MSFraggerLogo {
+            get {
+                object obj = ResourceManager.GetObject("MSFraggerLogo", resourceCulture);
                 return ((System.Drawing.Bitmap)(obj));
             }
         }

@@ -2,6 +2,7 @@
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Copyright 2026 University of Washington - Seattle, WA
  *
@@ -333,6 +334,44 @@ namespace pwiz.CarafeSharp.Test
             (code, output, error) = Run(predictTsv);
             Assert.AreEqual(0, code, error);
             Assert.IsFalse(output.Contains(string.Format(MessageResources.PipelineDriver_OnSkipped__0___skipping__its_outputs_are_current_, PredictLibraryTask.TASK_NAME)), output);
+        }
+
+        [TestMethod]
+        public void TestStagedFastaValidity()
+        {
+            if (OperatingSystem.IsWindows())
+                return; // Creating symbolic links can require elevation.
+
+            string staged = WriteText(@"proteins.fasta", PROTEINS);
+            var task = new PredictLibraryTask(new LibrarySettings { Database = staged });
+            var ctx = new CarafeContext(new[] { task }, TextWriter.Null, TextWriter.Null);
+            string original = task.ValidityKey(ctx);
+
+            // Keep the command line and staged name fixed, even when the target has a different name.
+            string source = Path.Combine(_folder, @"source.fasta");
+            File.Move(staged, source);
+            File.CreateSymbolicLink(staged, @"source.fasta");
+            Assert.AreEqual(original, task.ValidityKey(ctx));
+
+            // Restaging the same file through a chain must not force another prediction.
+            string middle = Path.Combine(_folder, @"intermediate.fasta");
+            File.Move(staged, middle);
+            File.CreateSymbolicLink(staged, middle);
+            Assert.AreEqual(original, task.ValidityKey(ctx));
+
+            // Either a new timestamp or a different size on the target invalidates the library.
+            var modified = File.GetLastWriteTimeUtc(source).AddMinutes(-1);
+            File.SetLastWriteTimeUtc(source, modified);
+            string touched = task.ValidityKey(ctx);
+            Assert.AreNotEqual(original, touched);
+            File.AppendAllText(source, Environment.NewLine);
+            File.SetLastWriteTimeUtc(source, modified);
+            Assert.AreNotEqual(touched, task.ValidityKey(ctx));
+
+            File.Delete(source);
+            string dangling = task.ValidityKey(ctx);
+            File.Delete(staged);
+            Assert.AreEqual(task.ValidityKey(ctx), dangling);
         }
 
         [TestMethod]

@@ -42,6 +42,7 @@ using pwiz.Skyline.Controls.FilesTree;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.Graphs.Calibration;
 using pwiz.Skyline.Controls.GroupComparison;
+using pwiz.Skyline.Controls.Layout;
 using pwiz.Skyline.Controls.Lists;
 using pwiz.Skyline.Controls.SeqNode;
 using pwiz.Skyline.EditUI;
@@ -508,11 +509,21 @@ namespace pwiz.Skyline
         {
             using (new DockPanelLayoutLock(dockPanel, true))
             {
+                // Read through SkylineCore's model of the layout, which every version of Skyline shares
+                var layout = DockLayout.Read(layoutStream);
                 if (Program.SkylineOffscreen)
                 {
-                    layoutStream = MoveLayoutOffScreen(layoutStream);
+                    var offscreen = GetOffscreenPoint();
+                    foreach (var floatingWindow in layout.FloatingWindows)
+                    {
+                        floatingWindow.X = offscreen.X;
+                        floatingWindow.Y = offscreen.Y;
+                    }
                 }
-                LoadLayoutLocked(layoutStream);
+                var memoryStream = new MemoryStream();
+                layout.Write(memoryStream);
+                memoryStream.Position = 0;
+                LoadLayoutLocked(memoryStream);
             }
         }
 
@@ -625,40 +636,6 @@ namespace pwiz.Skyline
             }
         }
 
-        /// <summary>
-        /// Change the "Bounds" attribute of the "FloatingWindow" elements in the .sky.view file
-        /// to a point offscreen.
-        /// </summary>
-        private static MemoryStream MoveLayoutOffScreen(Stream layoutStream)
-        {
-            const string attrBounds = @"Bounds";
-            var xd = new XmlDocument();
-            xd.Load(layoutStream);
-            var rectangleConverter = new RectangleConverter();
-            foreach (XmlElement el in xd.SelectNodes(@"//FloatingWindow")!)
-            {
-                var strBounds = el.GetAttribute(attrBounds);
-                if (!string.IsNullOrEmpty(strBounds))
-                {
-                    if (rectangleConverter.ConvertFromInvariantString(el.GetAttribute(attrBounds)) 
-                        is Rectangle rectBounds)
-                    {
-                        var newBounds = new Rectangle(GetOffscreenPoint(), rectBounds.Size);
-                        el.SetAttribute(attrBounds, rectangleConverter.ConvertToInvariantString(newBounds));
-                    }
-                }
-            }
-
-            var memoryStream = new MemoryStream();
-            var xmlTextWriter = new XmlTextWriter(memoryStream, new UTF8Encoding(false)) // UTF-8 without BOM
-            {
-                Formatting = Formatting.Indented
-            };
-            xd.Save(xmlTextWriter);
-            memoryStream.Position = 0;
-            return memoryStream;
-        }
-
         public void DestroyAllChromatogramsGraph()
         {
             // Remove any multi-progress left in the list
@@ -706,139 +683,96 @@ namespace pwiz.Skyline
 
         private IDockableForm DeserializeForm(string persistentString)
         {
-            if (persistentString.StartsWith(typeof(SequenceTreeForm).ToString()))
+            var window = DockLayoutWindow.Parse(persistentString);
+            switch (window.Type)
             {
-                return _sequenceTreeForm ?? CreateSequenceTreeForm(persistentString);
-            }
-            else if (Equals(persistentString, typeof(GraphSpectrum).ToString()))
-            {
-                return _graphSpectrum ?? CreateGraphSpectrum();                
-            }
-            else if (persistentString.StartsWith(typeof(FilesTreeForm).ToString()))
-            {
-                // show FilesTree if it has serialized state in the .view file
-                return FilesTreeForm ?? CreateFilesTreeForm(persistentString);
-            }
-
-            var split = persistentString.Split('|');
-            var splitLength = split.Length;
-            var graphSummaryTypeName = split[0];
-            var controllerTypeName = string.Empty;
-            var graphTypeName = string.Empty;
-
-            if (splitLength > 1)
-                controllerTypeName = split[1];
-            if (splitLength > 2)
-                graphTypeName = split[2];
-
-            // Backward compatibility
-            if (persistentString.EndsWith(@"Skyline.Controls.GraphRetentionTime") ||
-                splitLength == 2 && graphSummaryTypeName == typeof(GraphSummary).ToString() &&
-                controllerTypeName == typeof(RTGraphController).Name)
-            {
-                var type = RTGraphController.GraphType;
-                return _listGraphRetentionTime.FirstOrDefault(g => g.Type == type) ?? CreateGraphRetentionTime(type);
-            }
-
-            // Backward compatibility
-            if (persistentString.EndsWith(@"Skyline.Controls.GraphPeakArea") ||
-            splitLength == 2 && graphSummaryTypeName == typeof(GraphSummary).ToString() &&
-            controllerTypeName == typeof(AreaGraphController).Name)
-            {
-                var type = AreaGraphController.GraphType;
-                return _listGraphPeakArea.FirstOrDefault(g => g.Type == type) ?? CreateGraphPeakArea(type);
-            }
-
-            // Backward compatibility
-            if (splitLength == 2 && graphSummaryTypeName == typeof(GraphSummary).ToString() &&
-                controllerTypeName == typeof(MassErrorGraphController).Name)
-            {
-                var type = MassErrorGraphController.GraphType;
-                return _listGraphMassError.FirstOrDefault(g => g.Type == type) ?? CreateGraphMassError(type);
-            }
-
-            if (splitLength >= 3 && graphSummaryTypeName == typeof(GraphSummary).ToString())
-            {
-                var type = Helpers.ParseEnum(graphTypeName, GraphTypeSummary.invalid);
-
-                GraphSummary graphSummary = null;
-                if (controllerTypeName == typeof(RTGraphController).Name)
-                    graphSummary = _listGraphRetentionTime.FirstOrDefault(g => g.Type == type) ?? CreateGraphRetentionTime(type);
-                else if (controllerTypeName == typeof(AreaGraphController).Name)
-                    graphSummary = _listGraphPeakArea.FirstOrDefault(g => g.Type == type) ?? CreateGraphPeakArea(type);
-                else if (controllerTypeName == typeof(MassErrorGraphController).Name)
-                    graphSummary = _listGraphMassError.FirstOrDefault(g => g.Type == type) ?? CreateGraphMassError(type);
-                else if (controllerTypeName == typeof(DetectionsGraphController).Name)
-                    graphSummary = _listGraphDetections.FirstOrDefault(g => g.Type == type) ?? CreateGraphDetections(type);
-                if (graphSummary != null && splitLength > 3)
-                    graphSummary.LabelLayoutString = TextUtil.UnescapePipe(split[3]);
-                return graphSummary;
-            }
-
-            if (Equals(persistentString, typeof(ResultsGridForm).ToString()) || Equals(persistentString, typeof (LiveResultsGrid).ToString()))
-            {
-                return _resultsGridForm ?? CreateResultsGrid();
-            }
-            if (Equals(persistentString, typeof(CandidatePeakForm).ToString()))
-            {
-                return _candidatePeakForm ?? CreateCandidatePeakForm();
-            }
-            if (Equals(persistentString, typeof (DocumentGridForm).ToString()))
-            {
-                return _documentGridForm ?? CreateDocumentGrid();
-            }
-            if (Equals(persistentString, typeof (CalibrationForm).ToString()))
-            {
-                return _calibrationForm ?? CreateCalibrationForm();
-            }
-            if (Equals(persistentString, typeof(AuditLogForm).ToString()))
-            {
-                return _auditLogForm ?? CreateAuditLogForm();
-            }
-            if (persistentString.StartsWith(typeof(ListGridForm).ToString()))
-            {
-                return CreateListForm(ListGridForm.GetListName(persistentString));
-            }
-            if (Equals(persistentString, typeof(ImmediateWindow).ToString()))
-            {
-                return _immediateWindow ?? CreateImmediateWindow();
-            }
-            if (persistentString.StartsWith(typeof(GraphChromatogram).ToString()))
-            {
-                if (_listGraphChrom.Count >= MAX_GRAPH_CHROM)
+                case DockLayoutWindowType.Targets:
+                    return _sequenceTreeForm ?? CreateSequenceTreeForm(persistentString);
+                case DockLayoutWindowType.Spectrum:
+                    return _graphSpectrum ?? CreateGraphSpectrum();
+                case DockLayoutWindowType.Files:
+                    // show FilesTree if it has serialized state in the .view file
+                    return FilesTreeForm ?? CreateFilesTreeForm(persistentString);
+                case DockLayoutWindowType.RetentionTimes:
                 {
+                    // A graph saved without a graph type shows the one last chosen
+                    var type = window.GraphType ?? RTGraphController.GraphType;
+                    return WithLabelLayout(_listGraphRetentionTime.FirstOrDefault(g => g.Type == type) ?? CreateGraphRetentionTime(type), window);
+                }
+                case DockLayoutWindowType.PeakAreas:
+                {
+                    var type = window.GraphType ?? AreaGraphController.GraphType;
+                    return WithLabelLayout(_listGraphPeakArea.FirstOrDefault(g => g.Type == type) ?? CreateGraphPeakArea(type), window);
+                }
+                case DockLayoutWindowType.MassErrors:
+                {
+                    var type = window.GraphType ?? MassErrorGraphController.GraphType;
+                    return WithLabelLayout(_listGraphMassError.FirstOrDefault(g => g.Type == type) ?? CreateGraphMassError(type), window);
+                }
+                case DockLayoutWindowType.Detections:
+                {
+                    var type = window.GraphType ?? DetectionsGraphController.GraphType;
+                    return WithLabelLayout(_listGraphDetections.FirstOrDefault(g => g.Type == type) ?? CreateGraphDetections(type), window);
+                }
+                case DockLayoutWindowType.ResultsGrid:
+                    return _resultsGridForm ?? CreateResultsGrid();
+                case DockLayoutWindowType.CandidatePeaks:
+                    return _candidatePeakForm ?? CreateCandidatePeakForm();
+                case DockLayoutWindowType.DocumentGrid:
+                    return _documentGridForm ?? CreateDocumentGrid();
+                case DockLayoutWindowType.Calibration:
+                    return _calibrationForm ?? CreateCalibrationForm();
+                case DockLayoutWindowType.AuditLog:
+                    return _auditLogForm ?? CreateAuditLogForm();
+                case DockLayoutWindowType.List:
+                    return CreateListForm(window.Name);
+                case DockLayoutWindowType.Immediate:
+                    return _immediateWindow ?? CreateImmediateWindow();
+                case DockLayoutWindowType.Chromatogram:
+                    return DeserializeGraphChrom(window.Name);
+                case DockLayoutWindowType.FoldChangeGrid:
+                case DockLayoutWindowType.FoldChangeBarGraph:
+                case DockLayoutWindowType.FoldChangeVolcanoPlot:
+                    return FoldChangeForm.RestoreFoldChangeForm(this, persistentString);
+                case DockLayoutWindowType.HeatMap:
+                case DockLayoutWindowType.Pca:
+                    return DataboundGraph.RestoreDataboundGraph(this, persistentString);
+                case DockLayoutWindowType.FullScan:
+                    return _graphFullScan ?? CreateGraphFullScan();
+                default:
                     return null;
-                }
-                string name = GraphChromatogram.GetTabText(persistentString);
-                var settings = DocumentUI.Settings;
-                if (settings.HasResults)
-                {
-                    bool hasName = settings.MeasuredResults.ContainsChromatogram(name);
-                    // For tests with persisted layouts containing the default chromatogram name
-                    // check for the default name in the current language
-                    if (!hasName && Equals(name, Resources.ResourceManager.GetString(
-                        @"ImportResultsDlg_DefaultNewName_Default_Name", CultureInfo.InvariantCulture)))
-                    {
-                        name = Resources.ImportResultsDlg_DefaultNewName_Default_Name;
-                        hasName = settings.MeasuredResults.ContainsChromatogram(name);
-                    }
-                    if (hasName)
-                        return GetGraphChrom(name) ?? CreateGraphChrom(name);
-                }
             }
+        }
 
-            var databoundForm = (IDockableForm) FoldChangeForm.RestoreFoldChangeForm(this, persistentString)
-                                ?? DataboundGraph.RestoreDataboundGraph(this, persistentString);
-            if (null != databoundForm)
-            {
-                return databoundForm;
-            }
+        private static GraphSummary WithLabelLayout(GraphSummary graphSummary, DockLayoutWindow window)
+        {
+            var labelLayout = window.SummaryLabelLayout;
+            if (graphSummary != null && labelLayout != null)
+                graphSummary.LabelLayoutString = labelLayout;
+            return graphSummary;
+        }
 
-            if (Equals(persistentString, typeof(GraphFullScan).ToString()))
+        private GraphChromatogram DeserializeGraphChrom(string name)
+        {
+            if (_listGraphChrom.Count >= MAX_GRAPH_CHROM)
             {
-                return _graphFullScan ?? CreateGraphFullScan();
+                return null;
             }
-            return null;
+            var settings = DocumentUI.Settings;
+            if (!settings.HasResults)
+                return null;
+            bool hasName = settings.MeasuredResults.ContainsChromatogram(name);
+            // For tests with persisted layouts containing the default chromatogram name
+            // check for the default name in the current language
+            if (!hasName && Equals(name, Resources.ResourceManager.GetString(
+                @"ImportResultsDlg_DefaultNewName_Default_Name", CultureInfo.InvariantCulture)))
+            {
+                name = Resources.ImportResultsDlg_DefaultNewName_Default_Name;
+                hasName = settings.MeasuredResults.ContainsChromatogram(name);
+            }
+            if (!hasName)
+                return null;
+            return GetGraphChrom(name) ?? CreateGraphChrom(name);
         }
 
         public void UpdateGraphPanes()
@@ -3966,8 +3900,6 @@ namespace pwiz.Skyline
 
         #region Graph layout
 
-        private const double MAX_TILED_ASPECT_RATIO = 2;
-
         public void ArrangeGraphsTiled()
         {
             ArrangeGraphs(DisplayGraphsType.Tiled);
@@ -4025,76 +3957,9 @@ namespace pwiz.Skyline
 
             // Figure out how to distribute the panes into rows and columns
             var documentPane = FindPane(listGraphs[0]);
-            double width = documentPane.Width;
-            double height = documentPane.Height;
-            int rows;
-            if (displayType == DisplayGraphsType.Row)
-            {
-                rows = 1;
-            }
-            else if (displayType == DisplayGraphsType.Column)
-            {
-                rows = groups;
-            }
-            else
-            {
-                rows = 1;
-                // ReSharper disable once PossibleLossOfFraction
-                while ((height / rows) / (width / (groups / rows + (groups % rows > 0 ? 1 : 0))) > MAX_TILED_ASPECT_RATIO)
-                    rows++;
-            }
-
-            int longRows = groups%rows;
-            int columnsShort = groups/rows;
-
-            // Distribute the forms into lists representing rows, columns, and groups
-            var listTiles = new List<List<List<DockableForm>>>();
-            if (groupType == GroupGraphsType.distributed)
-            {
-                // As if dealing a card deck over the groups
-                int iForm = 0;
-                int forms = listGraphs.Count;
-                while (iForm < listGraphs.Count)
-                {
-                    for (int iRow = 0; iRow < rows; iRow++)
-                    {
-                        if (listTiles.Count <= iRow)
-                            listTiles.Add(new List<List<DockableForm>>());
-                        var rowTiles = listTiles[iRow];
-                        int columns = columnsShort + (iRow < longRows ? 1 : 0);
-                        for (int iCol = 0; iCol < columns && iForm < forms; iCol++)
-                        {
-                            if (rowTiles.Count <= iCol)
-                                rowTiles.Add(new List<DockableForm>());
-                            var tabbedForms = rowTiles[iCol];
-                            tabbedForms.Add(listGraphs[iForm++]);
-                        }
-                    }
-                }
-            }
-            else
-            {
-                // Filling each group before continuing to the next
-                int count = listGraphs.Count;
-                int longGroups = count % groups;
-                int tabsShort = count / groups;
-                for (int iRow = 0, iGroup = 0, iForm = 0; iRow < rows; iRow++)
-                {
-                    var rowTiles = new List<List<DockableForm>>();
-                    listTiles.Add(rowTiles);
-                    int columns = columnsShort + (iRow < longRows ? 1 : 0);
-                    for (int iCol = 0; iCol < columns; iCol++)
-                    {
-                        var tabbedForms = new List<DockableForm>();
-                        rowTiles.Add(tabbedForms);
-                        int tabs = tabsShort + (iGroup++ < longGroups ? 1 : 0);
-                        for (int iTab = 0; iTab < tabs; iTab++)
-                        {
-                            tabbedForms.Add(listGraphs[iForm++]);                            
-                        }
-                    }
-                }                
-            }
+            var listTiles = GraphArrangement.Arrange(listGraphs, groups, groupType, displayType,
+                documentPane.Width, documentPane.Height);
+            int rows = listTiles.Count;
 
             // Place the forms in the dock panel
             // Rows first
@@ -4110,7 +3975,7 @@ namespace pwiz.Skyline
                 {
                     PlacePane(i, j, columns, DockPaneAlignment.Right, listTiles);
                 }
-            }            
+            }
         }
 
         private void PlacePane(int row, int col, int count,
@@ -4130,8 +3995,7 @@ namespace pwiz.Skyline
             var groupForms = listTiles[row][col];
             var dockableForm = groupForms[0];
             int dim = alignment == DockPaneAlignment.Bottom ? row : col;
-            dockableForm.Show(previousPane, alignment,
-                              ((double)(count - dim)) / (count - dim + 1));
+            dockableForm.Show(previousPane, alignment, GraphArrangement.GetSplitProportion(count, dim));
             ArrangeGraphsTabbed(groupForms);
         }
 
@@ -4192,28 +4056,7 @@ namespace pwiz.Skyline
                 _listGraphPeakArea.ForEach(g => dictOrder.Add(g, iOrder++));
                 if (DocumentUI.Settings.HasResults)
                 {
-                    var chromatograms = DocumentUI.Settings.MeasuredResults.Chromatograms.ToList();
-                    if (order == GroupGraphsOrder.Acquired_Time)
-                    {
-                        chromatograms.Sort((c1, c2) =>
-                        {
-                            var time1 = GetRunStartTime(c1);
-                            var time2 = GetRunStartTime(c2);
-                            if (!time1.HasValue && !time2.HasValue)
-                            {
-                                return 0;
-                            }
-                            else if (!time1.HasValue)
-                            {
-                                return 1;
-                            }
-                            else if (!time2.HasValue)
-                            {
-                                return -1;
-                            }
-                            return time1.Value.CompareTo(time2.Value);
-                        });
-                    }
+                    var chromatograms = GraphArrangement.GetReplicateOrder(DocumentUI.Settings.MeasuredResults, order);
                     foreach (var chromatogramSet in chromatograms)
                     {
                         var graphChrom = GetGraphChrom(chromatogramSet.Name);
@@ -4236,23 +4079,6 @@ namespace pwiz.Skyline
                     listGraphs.Reverse();
             }
             return listGraphs;
-        }
-
-        public DateTime? GetRunStartTime(ChromatogramSet chromatogramSet)
-        {
-            DateTime? runStartTime = null;
-            foreach (var fileInfo in chromatogramSet.MSDataFileInfos)
-            {
-                if (!fileInfo.RunStartTime.HasValue)
-                {
-                    continue;
-                }
-                if (!runStartTime.HasValue || runStartTime.Value > fileInfo.RunStartTime.Value)
-                {
-                    runStartTime = fileInfo.RunStartTime;
-                }
-            }
-            return runStartTime;
         }
 
         #endregion

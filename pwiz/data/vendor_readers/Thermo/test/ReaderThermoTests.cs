@@ -113,6 +113,35 @@ public class ReaderThermoTests
     }
 
     [TestMethod]
+    public void Reader_Thermo_FT_SPS_MS3()
+    {
+        // SPS-MS3 over a full MS1 / MS2 / MS3 tree. IT-HCD-SPS holds a single scan, so the
+        // precursor-to-parent links have nothing to point at there and went unchecked until a
+        // user hit them (#5104).
+        var ctx = SetUp("FT-SPS-MS3.raw");
+        if (ctx is null) return;
+
+        ctx.Run(new ReaderTestConfig());
+        ctx.Run(new ReaderTestConfig { PeakPicking = true });
+
+        ctx.Check();
+    }
+
+    [TestMethod]
+    public void Reader_Thermo_FT_MSX_DIA()
+    {
+        // Multiplexed DIA: ten 4-plex MS2 scans between two survey MS1s. Same gap as above -
+        // FT-HCD-MSX is one spectrum, so its four precursors have no parent in the file.
+        var ctx = SetUp("FT-MSX-DIA.raw");
+        if (ctx is null) return;
+
+        ctx.Run(new ReaderTestConfig());
+        ctx.Run(new ReaderTestConfig { PeakPicking = true });
+
+        ctx.Check();
+    }
+
+    [TestMethod]
     public void Reader_Thermo_IsolationMzOffset_ReportedMassOffset()
     {
         // base + centroid.
@@ -267,6 +296,8 @@ public class ReaderThermoTests
             Reader_Thermo_BSA_FT_ETD();
             Reader_Thermo_BSA_FT_HCD();
             Reader_Thermo_FT_HCD_MSX();
+            Reader_Thermo_FT_MSX_DIA();
+            Reader_Thermo_FT_SPS_MS3();
             Reader_Thermo_IT_HCD_SPS();
             Reader_Thermo_IsolationMzOffset_ReportedMassOffset();
             Reader_Thermo_source_cid_test_3scans();

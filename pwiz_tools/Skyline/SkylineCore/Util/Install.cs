@@ -82,6 +82,23 @@ namespace pwiz.Skyline.Util
         }
 
         public static bool IsDeveloperInstall { get; }
+
+        /// <summary>
+        /// Whether features that are in the code but not yet released are offered to the user:
+        /// Osprey Search, the Carafe source and Koina's FASTA option in Build Library, and Osprey
+        /// as a search tool. True in a developer build and under tests, which exercise them;
+        /// false in a released build, where nothing may lead to them. Every place that offers
+        /// one asks this, so releasing them is a change here.
+        /// </summary>
+        public static bool ShowUnreleasedFeatures
+        {
+            get { return ShowUnreleasedFeaturesForTest ?? (IsDeveloperInstall || ProgramContext.UnitTest); }
+        }
+
+        /// <summary>
+        /// Set by a test to see what a released build offers, or does not.
+        /// </summary>
+        public static bool? ShowUnreleasedFeaturesForTest { get; set; }
         public static bool IsAutomatedBuild { get; private set; }
         public static bool IsRunningOnWine { get; }
 

@@ -158,6 +158,15 @@ namespace pwiz.Skyline.SettingsUI
             comboCarafeModel.Width = cbUseGpu.Left - comboCarafeModel.Left - labelCarafeModel.Left;
             PredictForDocument = true;
             EntrapmentFromFasta = false;
+            if (!Install.ShowUnreleasedFeatures)
+            {
+                // Carafe and Osprey are unreleased, and so is predicting for a FASTA file with
+                // Koina, which digests the FASTA with CarafeSharp. A released build offers the
+                // Files source and Koina for the document's precursors.
+                radioKoinaSource.Top = radioAlphaSource.Top;
+                radioAlphaSource.Visible = false;
+                labelKoinaPredictFor.Visible = comboKoinaPredictFor.Visible = false;
+            }
             helpTip.SetToolTip(cbAddDecoys, SettingsUIResources.BuildLibraryDlg_BuildLibraryDlg_A_reverse_sequence_decoy_of_every_peptide__paired_with_its_target_in_the_library);
             helpTip.SetToolTip(cbAddEntrapment, SettingsUIResources.BuildLibraryDlg_BuildLibraryDlg_Peptides_not_expected_in_the_sample__flagged_as_entrapment_in_the_library_to_measure_the_false_discovery_rate);
             EntrapmentPercentControls.Layout(labelEntrapmentPercent, textEntrapmentPercent, labelEntrapmentInTargetsPercent, textEntrapmentInTargetsPercent);
@@ -607,6 +616,12 @@ namespace pwiz.Skyline.SettingsUI
         public const string DECOY_METHOD_REVERSE = @"reverse";
 
         #region Predict For page
+
+        /// <summary>Whether the Carafe source is offered. Not in a released build until Carafe is released.</summary>
+        public bool IsCarafeSourceOffered => Install.ShowUnreleasedFeatures;
+
+        /// <summary>Whether Koina offers to predict for a protein FASTA file. Not in a released build.</summary>
+        public bool IsKoinaFastaOffered => Install.ShowUnreleasedFeatures;
 
         /// <summary>
         /// True predicts the library for the document's precursors, and Finish is on the first

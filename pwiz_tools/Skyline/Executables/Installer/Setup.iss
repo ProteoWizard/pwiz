@@ -265,7 +265,7 @@ Filename: "{app}\{#MyAppExe}"; Description: "Launch {#ProductName}"; \
 Filename: "{app}\{#MyAppExe}"; Flags: nowait runasoriginaluser; \
     Check: WizardSilent and LaunchRequested
 
-; The WiX admin .msi (UpgradeCodes from Product-template.wxs, 64-bit) installed
+; The retired WiX admin .msi (64-bit, UpgradeCodes below) installed
 ; into the same %ProgramFiles% folder; refuse a per-machine install over it.
 #include "..\..\..\..\scripts\installer\common\LegacyMsi.iss"
 

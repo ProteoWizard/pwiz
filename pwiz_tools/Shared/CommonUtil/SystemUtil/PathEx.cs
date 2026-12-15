@@ -108,6 +108,60 @@ namespace pwiz.Common.SystemUtil
             }
         }
 
+        /// <summary>
+        /// The metadata (length, write time) of the file that opening <paramref name="path"/>
+        /// would read, or null if there is no such file.
+        /// <para>
+        /// A <see cref="FileInfo"/> made from a path measures a symbolic link itself: its length
+        /// is 0 on Windows and the length of the stored target path on Unix, and its write time
+        /// is when the link was made. Workflow managers such as Nextflow stage every input as a
+        /// link, so anything that sizes a file or decides whether it changed from that metadata
+        /// must ask here instead. A chain of links is followed to its end. The name of the
+        /// returned <see cref="FileInfo"/> is the target's: a caller that keys on the name it
+        /// was given takes it from <paramref name="path"/>.
+        /// </para>
+        /// <para>
+        /// Never throws for a path it cannot measure. A null, empty or malformed path, a
+        /// missing file, a directory, a link whose target is gone, a link loop and a target
+        /// that cannot be reached all return null.
+        /// </para>
+        /// </summary>
+        public static FileInfo GetTargetFileInfo(string path)
+        {
+            if (string.IsNullOrEmpty(path))
+                return null;
+            try
+            {
+                var info = new FileInfo(path);
+                if (!info.Exists)
+                    return null;
+                if ((info.Attributes & FileAttributes.ReparsePoint) == 0)
+                    return info;
+                // Null for a reparse point that is not a link (a cloud placeholder, a
+                // deduplicated file), whose own metadata already describes its content.
+                var target = info.ResolveLinkTarget(true) as FileInfo;
+                if (target == null)
+                    return info;
+                return target.Exists ? target : null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
+                                      e is ArgumentException || e is NotSupportedException ||
+                                      e is System.Security.SecurityException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// The length in bytes of the file that opening <paramref name="path"/> would read,
+        /// following symbolic links as <see cref="GetTargetFileInfo"/> does, or 0 if there is
+        /// no such file.
+        /// </summary>
+        public static long GetTargetFileLength(string path)
+        {
+            return GetTargetFileInfo(path)?.Length ?? 0;
+        }
+
         public static string GetCommonRoot(IEnumerable<string> paths)
         {
             string rootPath = string.Empty;

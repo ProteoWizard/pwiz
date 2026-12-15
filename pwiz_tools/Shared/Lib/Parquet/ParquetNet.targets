@@ -10,7 +10,9 @@
     PATCH-NOTES.md what it changes: upstream 6.1.0 plus the ThriftCompactProtocolReader
     struct-skip fix (a defensive read fix), a split of writing a column into preparing
     it in memory and appending it to the file (added public API; written bytes unchanged),
-    and a fix to the narrow integer encoders, which were not safe to run concurrently.
+    a fix to the narrow integer encoders, which were not safe to run concurrently, and a
+    fix to delta-packed uint columns, whose pages other Parquet readers refused when a value
+    had the high bit set or stepped down (6.1.0-osprey4).
 
     Every consumer references the NuGet package for its dependencies (ExcludeAssets="compile"),
     and compiles against and deploys the patched Parquet.dll here. The target below drops

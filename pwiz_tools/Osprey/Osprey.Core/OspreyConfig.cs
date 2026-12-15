@@ -450,12 +450,13 @@ namespace pwiz.Osprey.Core
 
         /// <summary>
         /// Write each input's <c>.spectra.bin</c> the first time it is read, for the second-pass
-        /// re-score and later searches to read (<c>--spectra-cache on</c>, the default). Off, no cache
-        /// is written: per-file scoring and the re-score each read the input itself, trading run time
-        /// for disk. A cache that already exists is read either way. Not in the search hash: the
-        /// output is the same.
+        /// re-score and later searches to read (<c>--spectra-cache on</c>). Off, the default, no cache
+        /// is written: per-file scoring and the re-score each read the input itself, which with one
+        /// reader ahead of the lanes (<c>SpectraPrefetcher</c>) measured as fast as reading the caches
+        /// on one file lane, and faster than a first run that writes them. A cache that already
+        /// exists is read either way. Not in the search hash: the output is the same.
         /// </summary>
-        public bool SpectraCache { get; set; } = true;
+        public bool SpectraCache { get; set; }
 
         /// <summary>
         /// Protein-level FDR threshold. Optional on the command line

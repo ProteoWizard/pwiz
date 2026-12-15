@@ -35,6 +35,12 @@ REM #   SKYLINE_PERF_LANGUAGE  UI language for the run; default en.
 REM #   SKYLINE_TEST_ARGS      if set, skip the two standard suites and run a single
 REM #                          TestRunner with these args instead (still perftests=on),
 REM #                          e.g. test=TestSciexPrmCeOptimization.
+REM #   SKYLINE_KEEP_DOWNLOADS keep downloaded test data in SKYLINE_DOWNLOAD_PATH for the
+REM #                          next run: 1 keeps the zips, 2 keeps the zips and their
+REM #                          persistent extractions. On TeamCity the tests otherwise
+REM #                          delete both after each test, which suits a single-run
+REM #                          cloud VM but costs a long-lived agent ~30 min of
+REM #                          downloads per run.
 REM #
 REM # Scope:
 REM #   Builds Skyline.csproj + TestPerf.csproj + TestTutorial.csproj +
@@ -161,6 +167,9 @@ if %SEQUENTIAL%==1 (
 )
 set TC_DECORATION=
 if defined TEAMCITY_VERSION set TC_DECORATION=teamcitytestdecoration=on
+REM # Report the setting as-is and let the tests interpret it: 1 keeps the downloaded zips, 2 also
+REM # keeps their extractions. One-line if, not a ( ) block, so an odd value can't break parsing.
+if defined SKYLINE_KEEP_DOWNLOADS echo ##teamcity[message text='SKYLINE_KEEP_DOWNLOADS=%SKYLINE_KEEP_DOWNLOADS%: 1 keeps downloaded test data zips for the next run, 2 also keeps their extractions']
 
 REM # Escape hatch: run a single custom TestRunner (still perftests=on) instead of
 REM # the two standard suites. e.g. SKYLINE_TEST_ARGS=test=TestSciexPrmCeOptimization.

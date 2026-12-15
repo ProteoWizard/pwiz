@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -193,11 +194,8 @@ namespace pwiz.Osprey.Tasks
         // prior outputs.
         //
         // Inputs are what a node running this task alone must be given, and nothing else: no
-        // data file and no spectra cache, since the join reads parquets. Each run's
-        // .calibration.json is one, though nothing fails without it - PerFileScoring's rehydrate
-        // reads it behind a File.Exists, for the RT calibrations the cross-run consensus is
-        // planned from, and the calibration view of --model-diagnostics reads it again. Left
-        // behind, the consensus silently changes.
+        // data file and no spectra cache, since the join reads parquets. PerFileScoring's rehydrate
+        // requires each run's calibration file because omitting one changes the consensus.
         public override IEnumerable<string> Inputs(PipelineContext ctx)
         {
             foreach (string libraryInput in ScoringTaskShared.LibraryInputs(ctx.Config))
