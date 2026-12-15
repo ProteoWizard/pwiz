@@ -1275,32 +1275,22 @@ namespace pwiz.Skyline.SettingsUI
 
             if (e.MS1Enabled.HasValue && (peptideIonTypes.Contains(IonType.precursor) != e.MS1Enabled.Value)) // Full-Scan settings adjusted ion types to include or exclude "p"
             {
-                var ions = peptideIonTypes.ToList();
-                if (e.MS1Enabled.Value)
-                    ions.Add(IonType.precursor);
-                else if (!InitialPeptideIonTypes.Contains(IonType.precursor))
-                    ions.Remove(IonType.precursor); // Don't remove this if it was there at the start
+                var ions = TransitionFilter.ChangeIonTypeForFullScan(peptideIonTypes, IonType.precursor, e.MS1Enabled.Value,
+                    InitialPeptideIonTypes);
                 if (ions.Count > 0)
                     textPeptideIonTypes.Text = TransitionFilter.ToStringIonTypes(ions, true);
             }
 
-            var smallMoleculeIonTypes = TransitionFilter.ParseSmallMoleculeTypes(textSmallMoleculeIonTypes.Text, new IonType[0]).ToList();
-            var smallMolIons = smallMoleculeIonTypes.ToList();
-
-            if (e.MS1Enabled.HasValue && smallMoleculeIonTypes.Contains(IonType.precursor) != e.MS1Enabled.Value) // Full-Scan settings adjusted ion types to include or exclude "f"
+            var smallMolIons = TransitionFilter.ParseSmallMoleculeTypes(textSmallMoleculeIonTypes.Text, new IonType[0]).ToList();
+            if (e.MS1Enabled.HasValue) // Full-Scan settings adjusted ion types to include or exclude "p"
             {
-                if (e.MS1Enabled.Value)
-                    smallMolIons.Add(IonType.precursor);
-                else if (!InitialSmallMoleculeIonTypes.Contains(IonType.precursor))
-                    smallMolIons.Remove(IonType.precursor);  // Don't remove this if it was there at the start
+                smallMolIons = TransitionFilter.ChangeIonTypeForFullScan(smallMolIons, IonType.precursor, e.MS1Enabled.Value,
+                    InitialSmallMoleculeIonTypes);
             }
-
-            if (e.MSMSEnabled.HasValue && smallMoleculeIonTypes.Contains(IonType.custom) != e.MSMSEnabled.Value) // Full-Scan settings adjusted ion types to include or exclude "f"
+            if (e.MSMSEnabled.HasValue) // Full-Scan settings adjusted ion types to include or exclude "f"
             {
-                if (e.MSMSEnabled.Value)
-                    smallMolIons.Insert(0, IonType.custom);
-                else if (!InitialSmallMoleculeIonTypes.Contains(IonType.custom))
-                    smallMolIons.Remove(IonType.custom);  // Don't remove this if it was there at the start
+                smallMolIons = TransitionFilter.ChangeIonTypeForFullScan(smallMolIons, IonType.custom, e.MSMSEnabled.Value,
+                    InitialSmallMoleculeIonTypes);
             }
 
             if (smallMolIons.Count > 0)

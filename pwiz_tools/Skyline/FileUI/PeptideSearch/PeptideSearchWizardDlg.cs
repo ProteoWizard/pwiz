@@ -1549,11 +1549,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             if (e.MS1Enabled.HasValue &&
                 (TransitionSettingsControl.PeptideIonTypes.Contains(IonType.precursor) != e.MS1Enabled.Value)) // Full-Scan settings adjusted ion types to include or exclude "p"
             {
-                var list = TransitionSettingsControl.PeptideIonTypes.ToList();
-                if (e.MS1Enabled.Value)
-                    list.Add(IonType.precursor); // MS1 full scan isn't possible without precursors enabled, so be helpful and do so
-                else if (!TransitionSettingsControl.InitialPeptideIonTypes.Contains(IonType.precursor))
-                    list.Remove(IonType.precursor); // Only remove this if it wasn't there at the start
+                // MS1 full scan isn't possible without precursors enabled, so be helpful and do so
+                var list = TransitionFilter.ChangeIonTypeForFullScan(TransitionSettingsControl.PeptideIonTypes,
+                    IonType.precursor, e.MS1Enabled.Value, TransitionSettingsControl.InitialPeptideIonTypes);
                 if (list.Count > 0)
                     TransitionSettingsControl.PeptideIonTypes = list.ToArray();
             }
