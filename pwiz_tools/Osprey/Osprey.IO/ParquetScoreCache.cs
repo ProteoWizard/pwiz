@@ -332,7 +332,12 @@ namespace pwiz.Osprey.IO
                 {
                     Score = new DataField<double>(COLUMN_SCORE);
                     RunPrecursorQ = new DataField<double>(COLUMN_RUN_PRECURSOR_Q);
-                    RunPeptideQ = new DataField<double>(COLUMN_RUN_PEPTIDE_Q);
+                    // The first-pass stub leaves the run peptide q-value out: a reader computes
+                    // it from the file's scores (StubRunPeptideQ). The reconciled stub keeps it,
+                    // because a second-pass value is looked up in the first pass's score-to-q
+                    // table and is not a competition over the reconciled file's own rows.
+                    if (reconciled)
+                        RunPeptideQ = new DataField<double>(COLUMN_RUN_PEPTIDE_Q);
                     if (proteinBest)
                         ProteinBest = new DataField<double>(COLUMN_PROTEIN_BEST);
                 }
@@ -400,7 +405,11 @@ namespace pwiz.Osprey.IO
                 fields.AddRange(Features.Where(field => field != null));
                 // A stub's scores, last, where BuildFdrEntryColumns appends their columns.
                 if (Score != null)
-                    fields.AddRange(new[] { Score, RunPrecursorQ, RunPeptideQ });
+                {
+                    fields.AddRange(new[] { Score, RunPrecursorQ });
+                    if (RunPeptideQ != null)
+                        fields.Add(RunPeptideQ);
+                }
                 if (ProteinBest != null)
                     fields.Add(ProteinBest);
                 Schema = new ParquetSchema(fields.ToArray());
@@ -1078,16 +1087,18 @@ namespace pwiz.Osprey.IO
             {
                 var scores = new double[count];
                 var runPrecursorQs = new double[count];
-                var runPeptideQs = new double[count];
+                var runPeptideQs = fields.RunPeptideQ != null ? new double[count] : null;
                 for (int j = 0; j < count; j++)
                 {
                     scores[j] = entries[j].Score;
                     runPrecursorQs[j] = entries[j].RunPrecursorQvalue;
-                    runPeptideQs[j] = entries[j].RunPeptideQvalue;
+                    if (runPeptideQs != null)
+                        runPeptideQs[j] = entries[j].RunPeptideQvalue;
                 }
                 columns.Add(Column(fields.Score, scores));
                 columns.Add(Column(fields.RunPrecursorQ, runPrecursorQs));
-                columns.Add(Column(fields.RunPeptideQ, runPeptideQs));
+                if (runPeptideQs != null)
+                    columns.Add(Column(fields.RunPeptideQ, runPeptideQs));
             }
             if (fields.ProteinBest != null)
             {
@@ -1123,7 +1134,13 @@ namespace pwiz.Osprey.IO
         /// for a run whose scores live in its stub. False, with nothing handed over, when the file
         /// is missing or carries no scores.
         /// </summary>
-        public static bool ReadScoreRecords(string path, Action<FdrScoreRecord> onRecord)
+        /// <param name="path">The stub scores parquet.</param>
+        /// <param name="runPeptideQ">Computes the run peptide q-values of a file that does not
+        /// store them, which a first-pass stub does not. No default on purpose: every reader says
+        /// where the value comes from, or says it does not read it
+        /// (<see cref="StubRunPeptideQ.NOT_READ"/>).</param>
+        /// <param name="onRecord">Receives each record.</param>
+        public static bool ReadScoreRecords(string path, StubRunPeptideQ runPeptideQ, Action<FdrScoreRecord> onRecord)
         {
             if (onRecord == null)
                 throw new ArgumentNullException(nameof(onRecord));
@@ -1136,6 +1153,8 @@ namespace pwiz.Osprey.IO
                 if (!fieldsByName.ContainsKey(COLUMN_SCORE))
                     return false;
                 var rtTable = PeakRtTable.TryLoad(reader, fieldsByName, path);
+                var computedRunPeptideQs = ComputeAbsentRunPeptideQs(reader, fieldsByName, path, runPeptideQ);
+                int position = 0;
                 for (int g = 0; g < reader.RowGroupCount; g++)
                 {
                     using (var groupReader = reader.OpenRowGroupReader(g))
@@ -1146,11 +1165,53 @@ namespace pwiz.Osprey.IO
                         var runPeptideQs = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RUN_PEPTIDE_Q);
                         var apexRts = ReadPeakColumns(groupReader, fieldsByName, rtTable, false, true, false).ApexRts;
                         for (int row = 0; row < entryIds.Length; row++)
-                            onRecord(new FdrScoreRecord(entryIds[row], scores[row], runPrecursorQs[row], runPeptideQs[row], apexRts[row]));
+                        {
+                            double runPeptideQvalue = runPeptideQs != null ? runPeptideQs[row] : RunPeptideQAt(computedRunPeptideQs, position + row);
+                            onRecord(new FdrScoreRecord(entryIds[row], scores[row], runPrecursorQs[row], runPeptideQvalue, apexRts[row]));
+                        }
+                        position += entryIds.Length;
                     }
                 }
             }
             return true;
+        }
+
+        /// <summary>
+        /// The run peptide q-value of every row of a stub that does not store them, in file order;
+        /// null for a file that does. One read of the three columns the competition takes, ahead
+        /// of the caller's own pass over the file, because a row's value depends on every row.
+        /// </summary>
+        private static double[] ComputeAbsentRunPeptideQs(SyncParquetReader reader,
+            IReadOnlyDictionary<string, DataField> fieldsByName, string path, StubRunPeptideQ runPeptideQ)
+        {
+            if (fieldsByName.ContainsKey(COLUMN_RUN_PEPTIDE_Q))
+                return null;
+            if (runPeptideQ == null)
+                throw new ArgumentNullException(nameof(runPeptideQ));
+            // A reader that does not use the value pays for no second read of the columns.
+            if (runPeptideQ.IsNotRead)
+                return NO_RUN_PEPTIDE_QS;
+            var entryIds = new List<uint>();
+            var isDecoys = new List<bool>();
+            var scores = new List<double>();
+            for (int g = 0; g < reader.RowGroupCount; g++)
+            {
+                using (var groupReader = reader.OpenRowGroupReader(g))
+                {
+                    entryIds.AddRange(ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_ENTRY_ID));
+                    isDecoys.AddRange(ReadColumnByName<bool>(groupReader, fieldsByName, COLUMN_IS_DECOY));
+                    scores.AddRange(ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_SCORE));
+                }
+            }
+            return runPeptideQ.Compute(path, entryIds.ToArray(), isDecoys.ToArray(), scores.ToArray());
+        }
+
+        private static readonly double[] NO_RUN_PEPTIDE_QS = new double[0];
+
+        // NaN for a reader that does not use the value (StubRunPeptideQ.NOT_READ).
+        private static double RunPeptideQAt(double[] computed, int row)
+        {
+            return ReferenceEquals(computed, NO_RUN_PEPTIDE_QS) ? double.NaN : computed[row];
         }
 
         /// <summary>
@@ -1292,8 +1353,14 @@ namespace pwiz.Osprey.IO
         /// every row). <paramref name="rowCount"/> receives the number of rows in the file. False,
         /// with nothing handed over, when the file is missing or carries no scores.
         /// </summary>
+        /// <param name="path">The stub scores parquet.</param>
+        /// <param name="keepScoreIndex">Accepts the rows to hand over, or null for every row.</param>
+        /// <param name="runPeptideQ">Computes the run peptide q-values of a file that does not
+        /// store them, as for <see cref="ReadScoreRecords"/>.</param>
+        /// <param name="onRow">Receives each kept row.</param>
+        /// <param name="rowCount">The number of rows in the file.</param>
         public static bool ReadStubScoreRows(string path, Func<uint, bool> keepScoreIndex,
-            Action<StubScoreRow> onRow, out int rowCount)
+            StubRunPeptideQ runPeptideQ, Action<StubScoreRow> onRow, out int rowCount)
         {
             if (onRow == null)
                 throw new ArgumentNullException(nameof(onRow));
@@ -1307,6 +1374,7 @@ namespace pwiz.Osprey.IO
                 if (!fieldsByName.ContainsKey(COLUMN_SCORE))
                     return false;
                 var rtTable = PeakRtTable.TryLoad(reader, fieldsByName, path);
+                var computedRunPeptideQs = ComputeAbsentRunPeptideQs(reader, fieldsByName, path, runPeptideQ);
                 int position = 0;
                 for (int g = 0; g < reader.RowGroupCount; g++)
                 {
@@ -1328,8 +1396,9 @@ namespace pwiz.Osprey.IO
                             uint scoreIndex = scoreIndexCol != null ? scoreIndexCol[row] : (uint)(position + row);
                             if (keepScoreIndex != null && !keepScoreIndex(scoreIndex))
                                 continue;
+                            double runPeptideQvalue = runPeptideQs != null ? runPeptideQs[row] : RunPeptideQAt(computedRunPeptideQs, position + row);
                             onRow(new StubScoreRow(entryIds[row], scoreIndex, scores[row], runPrecursorQs[row],
-                                runPeptideQs[row], scans?[row] ?? 0u, apexRts?[row] ?? 0.0, startRts?[row] ?? 0.0,
+                                runPeptideQvalue, scans?[row] ?? 0u, apexRts?[row] ?? 0.0, startRts?[row] ?? 0.0,
                                 endRts?[row] ?? 0.0, coelutions?[row] ?? 0.0));
                         }
                         position += scores.Length;
@@ -2932,6 +3001,9 @@ namespace pwiz.Osprey.IO
                 // carries across for a row it does not replace.
                 var scoreCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_SCORE);
                 var runPrecursorQCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RUN_PRECURSOR_Q);
+                // A first-pass stub does not store the run peptide q-value, and a row read from one
+                // here keeps the 1.0 a row with no score has. Nothing reads it from these rows:
+                // the reconciled write takes every stub row's score and q-values from its caller.
                 var runPeptideQCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RUN_PEPTIDE_Q);
                 // The heavy columns: read only when the caller wants the payload.
                 var refXicRtsCol = scalarsOnly

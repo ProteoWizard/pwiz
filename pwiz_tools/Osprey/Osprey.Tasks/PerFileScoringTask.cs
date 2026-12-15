@@ -94,8 +94,9 @@ namespace pwiz.Osprey.Tasks
         public const string TASK_NAME = OspreyTaskNames.PER_FILE_SCORING;
 
         // The key term of a stub scores parquet,
-        // with its layout version: 2 names the score column "score" and adds protein_best.
-        private const string STUB_PARQUET_KEY_TERM = @";parquet=stubscores2";
+        // with its layout version: 2 names the score column "score" and adds protein_best;
+        // 3 stores no run peptide q-value, which a reader computes (StubRunPeptideQ).
+        private const string STUB_PARQUET_KEY_TERM = @";parquet=stubscores3";
 
         /// <summary>
         /// The largest share of generated decoys that may have no fragment of their own before
@@ -1739,7 +1740,8 @@ namespace pwiz.Osprey.Tasks
             // stub writes fragment_coelution_sum from each row's feature vector, so each row gets a
             // vector holding only that feature.
             var stubRows = new List<ParquetScoreCache.StubScoreRow>(entries.Count);
-            ParquetScoreCache.ReadStubScoreRows(scoresPath, null, stubRows.Add, out _);
+            // Only each row's score is taken: the bonus below computes both run q-values again.
+            ParquetScoreCache.ReadStubScoreRows(scoresPath, null, StubRunPeptideQ.NOT_READ, stubRows.Add, out _);
             if (stubRows.Count != entries.Count)
                 throw RowMismatch(fileName, scoresPath, entries.Count);
             var scores = new double[entries.Count];

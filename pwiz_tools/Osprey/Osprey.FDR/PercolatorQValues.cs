@@ -595,6 +595,19 @@ namespace pwiz.Osprey.FDR
         }
 
         /// <summary>
+        /// One run's peptide q-values by row, from all of the run's rows in the order they were
+        /// scored: the peptide half of <see cref="ComputePerFileRunQvalues"/>, for a reader of a
+        /// first-pass stub scores parquet, which stores the run precursor q-value but not this one.
+        /// </summary>
+        public static double[] ComputeRunPeptideQvalues(double[] scores, bool[] labels, uint[] entryIds, string[] peptides)
+        {
+            var indices = new int[scores.Length];
+            for (int r = 0; r < indices.Length; r++)
+                indices[r] = r;
+            return ComputePerRunPeptideQvaluesForFile(scores, labels, entryIds, peptides, indices, 0);
+        }
+
+        /// <summary>
         /// Computes one file's per-run precursor + peptide q-values from its contiguous slice
         /// <c>[off, off+count)</c> of the flat score-pass arrays (nested (file, row) order, so a
         /// file's rows are contiguous). Used by the projection score pass in place of the full

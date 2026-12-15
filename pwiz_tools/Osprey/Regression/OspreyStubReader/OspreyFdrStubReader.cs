@@ -105,7 +105,11 @@ namespace pwiz.Osprey.Regression
             bool ok;
             try
             {
-                ok = FdrScoresSidecar.ReadRecords(sidecarPath, (FdrScoresSidecar.Pass)pass, records.Add);
+                // This tool holds no library, so it cannot compute the run peptide q-value a
+                // first-pass stub leaves out: those records carry NaN there, on both sides of a
+                // comparison. A reconciled stub stores the value, and it is read as stored.
+                ok = FdrScoresSidecar.ReadRecords(sidecarPath, (FdrScoresSidecar.Pass)pass, StubRunPeptideQ.NOT_READ,
+                    records.Add);
             }
             catch (Exception ex)
             {

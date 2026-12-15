@@ -114,7 +114,7 @@ namespace pwiz.Osprey.Tasks
             // Read back from the file even when the caller has just written it, so an export
             // made while re-scoring and one made later from disk see the same rows.
             var rows = ParquetScoreCache.LoadTrainingExportRows(reconciledPath, PinFeatureMask.For(config));
-            var runQ = ReadRunQ(input, out var runQPass, out string runQPath);
+            var runQ = ReadRunQ(input, ScoringTaskShared.StubRunPeptideQFor(ctx), out var runQPass, out string runQPath);
             if (ms2Cal == null)
                 ScoringTaskShared.LoadMassCalibrations(input, OspreyTasksResources.TrainingExportWriter_ExportRun_The_training_export, out ms2Cal, out _, out _);
             MzCalibration.CalibratedTolerance(ms2Cal, config.FragmentTolerance.Tolerance, config.FragmentTolerance.Unit,
@@ -252,11 +252,12 @@ namespace pwiz.Osprey.Tasks
         /// The run q-values an export selects on, as records keyed by (entry_id, apex RT), from
         /// the sidecar <see cref="RunQPath"/> chooses, and which pass they are.
         /// </summary>
-        internal static List<FdrScoreRecord> ReadRunQ(string input, out FdrScoresSidecar.Pass pass, out string path)
+        internal static List<FdrScoreRecord> ReadRunQ(string input, StubRunPeptideQ runPeptideQ,
+            out FdrScoresSidecar.Pass pass, out string path)
         {
             path = RunQPath(input, out pass);
             var records = new List<FdrScoreRecord>();
-            if (!FdrScoresSidecar.ReadRecords(path, pass, records.Add))
+            if (!FdrScoresSidecar.ReadRecords(path, pass, runPeptideQ, records.Add))
             {
                 throw new InvalidDataException(string.Format(
                     OspreyTasksResources.TrainingExportWriter_ReadRunQ_The_intermediate_file___0___is_missing_or_unreadable_, path));

@@ -443,14 +443,19 @@ full parquet used to go. The full layout above is written only as the features c
   `end_rt` bit for bit. A write whose rows cannot be coded (times not finite or out of order,
   two scan numbers at one apex time, more distinct times than rows) keeps those four columns
   instead, as `<stem>.scores-reconciled.parquet` always does.
-- **Scores (3)**, then `protein_best`: `score` (the run's calibrated out-of-fold
-  first-pass score: run precursor q 1% maps to 0, the median best decoy to -1), `run_precursor_q`,
-  `run_peptide_q` - the record a `.1st-pass.fdr_scores.bin` used to carry per run - and,
-  under `--protein-boost best`, `protein_best`, the run's protein-best value of the row. Under
+- **Scores (2)**, then `protein_best`: `score` (the run's calibrated out-of-fold
+  first-pass score: run precursor q 1% maps to 0, the median best decoy to -1) and
+  `run_precursor_q`, and, under `--protein-boost best`, `protein_best`, the run's protein-best
+  value of the row. The run peptide q-value, the third value a `.1st-pass.fdr_scores.bin`
+  record carried, is not stored: it is a competition over this file's scores, decoy flags and
+  peptides, in row order, so every reader of the file's score records computes it from those
+  columns and the library's peptide for each `entry_id` (`StubRunPeptideQ`,
+  `PercolatorQValues.ComputeRunPeptideQvalues`), and gets the writer's values bit for bit. A
+  reader with no library (`Regression/OspreyStubReader`) reports NaN for it. Under
   `--protein-boost bonus` the same column holds the row's protein bonus before the threshold gate,
   and `score` is the bonused score the run's q-values were computed from.
 - **`<stem>.scores-reconciled.parquet`** takes the same layout plus
-  `score_index`, holding the SECOND pass's values: each row's pass-2 `score` (the first-pass
+  `score_index` and `run_peptide_q`, holding the SECOND pass's values: each row's pass-2 `score` (the first-pass
   score of an unmoved row, the run's frozen model's calibrated score of a moved one) and its
   pass-2 run q-values - the record a `.2nd-pass.fdr_scores.bin` used to carry, which is no
   longer written. The column names are the same in both files; the file's pass says

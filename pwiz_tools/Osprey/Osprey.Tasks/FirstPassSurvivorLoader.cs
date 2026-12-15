@@ -51,7 +51,7 @@ namespace pwiz.Osprey.Tasks
     /// rows that do not survive are never built (issue #4486). That inverts the order
     /// this class used to run in - it overlaid the sidecar onto the FULL stub set first,
     /// which is the superset
-    /// <see cref="FdrScoresSidecar.TryRead(string, IList{FdrEntry}, FdrScoresSidecar.Pass)"/> requires -
+    /// <see cref="FdrScoresSidecar.TryRead(string, IList{FdrEntry}, FdrScoresSidecar.Pass, StubRunPeptideQ)"/> requires -
     /// so the overlay is now told which absences were deliberate. Each survivor ends up
     /// with the same values either way, because records are matched by entry_id rather
     /// than by position.</para>
@@ -122,6 +122,12 @@ namespace pwiz.Osprey.Tasks
         /// stub layout parquet (no peptide column) needs. Null reads them from the file.
         /// </summary>
         internal LibraryIdentity Identity { get; set; }
+
+        /// <summary>
+        /// Computes the run peptide q-values of a first-pass stub scores parquet, which does not
+        /// store them.
+        /// </summary>
+        internal StubRunPeptideQ RunPeptideQ { get; set; }
 
         /// <summary>
         /// The survivor count the compaction gate reported, derived arithmetically from
@@ -223,7 +229,7 @@ namespace pwiz.Osprey.Tasks
             string sidecarBase = ScoringTaskShared.ResolveSidecarBasePath(
                 fileName, _perFileParquetPaths, _config);
             string pass1Path = FdrScoresSidecar.Pass1Path(sidecarBase);
-            if (!FdrScoresSidecar.TryRead(pass1Path, stubs, FdrScoresSidecar.Pass.FirstPass,
+            if (!FdrScoresSidecar.TryRead(pass1Path, stubs, FdrScoresSidecar.Pass.FirstPass, RunPeptideQ,
                     entryId => !isSurvivor(entryId), _experimentRecords))
             {
                 error = string.Format(

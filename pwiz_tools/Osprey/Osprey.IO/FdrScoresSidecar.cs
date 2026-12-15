@@ -80,7 +80,7 @@ namespace pwiz.Osprey.IO
     /// <c>persist_fdr_scores</c> call site in Rust's
     /// <c>pipeline.rs</c>. Each record carries the entry's
     /// <c>entry_id</c>, and the loader JOINS on it rather than walking
-    /// by position - see <see cref="TryRead(string, IList{FdrEntry}, Pass)"/>, which
+    /// by position - see <see cref="TryRead(string, IList{FdrEntry}, Pass, StubRunPeptideQ)"/>, which
     /// spells out the two multi-file cases position could not survive.
     /// (This paragraph described positional matching long after that
     /// stopped being true; it now matters more, because the subset
@@ -575,13 +575,19 @@ namespace pwiz.Osprey.IO
         /// rejecting Rust's pre-gap-fill sidecar against the post-gap-
         /// fill parquet load).
         /// </summary>
-        public static bool TryRead(string path, IList<FdrEntry> entries, Pass expectedPass)
+        /// <param name="path">The sidecar.</param>
+        /// <param name="entries">The rows the records land on.</param>
+        /// <param name="expectedPass">The pass the sidecar must hold.</param>
+        /// <param name="runPeptideQ">Computes the run peptide q-values when the records come
+        /// from a first-pass stub, which does not store them
+        /// (<see cref="ParquetScoreCache.ReadScoreRecords"/>). Every read of a sidecar takes one.</param>
+        public static bool TryRead(string path, IList<FdrEntry> entries, Pass expectedPass, StubRunPeptideQ runPeptideQ)
         {
-            return TryRead(path, entries, expectedPass, null);
+            return TryRead(path, entries, expectedPass, runPeptideQ, null);
         }
 
         /// <summary>
-        /// As <see cref="TryRead(string, IList{FdrEntry}, Pass)"/>, but for a caller whose
+        /// As <see cref="TryRead(string, IList{FdrEntry}, Pass, StubRunPeptideQ)"/>, but for a caller whose
         /// <paramref name="entries"/> are a deliberately FILTERED subset rather than the
         /// superset that overload requires.
         ///
@@ -599,7 +605,7 @@ namespace pwiz.Osprey.IO
         /// of records with no entry to land on (issue #4486).</para>
         /// </summary>
         public static bool TryRead(string path, IList<FdrEntry> entries, Pass expectedPass,
-            Func<uint, bool> expectedAbsent,
+            StubRunPeptideQ runPeptideQ, Func<uint, bool> expectedAbsent,
             IReadOnlyDictionary<uint, FdrExperimentRecord> experimentRecords = null)
         {
             if (path == null) throw new ArgumentNullException(nameof(path));
@@ -614,7 +620,7 @@ namespace pwiz.Osprey.IO
             for (int i = 0; i < entries.Count; i++)
                 byEntryId[entries[i].EntryId] = i;
 
-            return TryJoinRows(path, expectedPass, byEntryId, expectedAbsent, experimentRecords,
+            return TryJoinRows(path, expectedPass, runPeptideQ, byEntryId, expectedAbsent, experimentRecords,
                 (row, record, experiment) =>
                 {
                     var e = entries[row];
@@ -647,7 +653,7 @@ namespace pwiz.Osprey.IO
         /// <paramref name="onJoin"/> gets the row <paramref name="rowByEntryId"/> names, the
         /// record, and the record's experiment record when <paramref name="experimentRecords"/>
         /// has one. The single implementation of the join rules, shared by
-        /// <see cref="TryRead(string, IList{FdrEntry}, Pass, Func{uint, bool}, IReadOnlyDictionary{uint, FdrExperimentRecord})"/>
+        /// <see cref="TryRead(string, IList{FdrEntry}, Pass, StubRunPeptideQ, Func{uint, bool}, IReadOnlyDictionary{uint, FdrExperimentRecord})"/>
         /// and any caller holding its rows in another shape, so the two cannot drift.
         ///
         /// <para>The rules: a record lands on the row its entry_id maps to (for a caller with
@@ -667,7 +673,7 @@ namespace pwiz.Osprey.IO
         /// Astral rows moved off their 1.0 default at Stage 6, nine of which flipped a pass-2
         /// co-assignment comparison.</para>
         /// </summary>
-        public static bool TryJoinRows(string path, Pass expectedPass,
+        public static bool TryJoinRows(string path, Pass expectedPass, StubRunPeptideQ runPeptideQ,
             IReadOnlyDictionary<uint, int> rowByEntryId, Func<uint, bool> expectedAbsent,
             IReadOnlyDictionary<uint, FdrExperimentRecord> experimentRecords,
             Action<int, FdrScoreRecord, FdrExperimentRecord?> onJoin)
@@ -676,7 +682,7 @@ namespace pwiz.Osprey.IO
             if (rowByEntryId == null) throw new ArgumentNullException(nameof(rowByEntryId));
             if (onJoin == null) throw new ArgumentNullException(nameof(onJoin));
 
-            return TryWalkRecords(path, expectedPass, (chunk, off) =>
+            return TryWalkRecords(path, expectedPass, runPeptideQ, (chunk, off) =>
             {
                 var record = DecodeRecord(chunk, off);
                 if (!rowByEntryId.TryGetValue(record.EntryId, out int row))
@@ -708,20 +714,20 @@ namespace pwiz.Osprey.IO
         /// <summary>
         /// Overlay sidecar scores onto <paramref name="entriesByEntryId"/>
         /// without requiring a parquet stub list. Same validation rules as
-        /// <see cref="TryRead(string,IList{FdrEntry},Pass)"/>, but the
+        /// <see cref="TryRead(string,IList{FdrEntry},Pass, StubRunPeptideQ)"/>, but the
         /// caller supplies an entry_id-keyed dictionary directly so we
         /// skip rereading the source parquet just to size-check the
         /// sidecar. Used by --task SecondPassFDR Stage 7 where the compacted
         /// entry list already covers every sidecar record we care about.
         /// </summary>
         public static bool TryReadOverlay(string path,
-            IDictionary<uint, FdrEntry> entriesByEntryId, Pass expectedPass,
+            IDictionary<uint, FdrEntry> entriesByEntryId, Pass expectedPass, StubRunPeptideQ runPeptideQ,
             IReadOnlyDictionary<uint, FdrExperimentRecord> experimentRecords = null)
         {
             if (path == null) throw new ArgumentNullException(nameof(path));
             if (entriesByEntryId == null) throw new ArgumentNullException(nameof(entriesByEntryId));
 
-            return TryWalkRecords(path, expectedPass, (chunk, off) =>
+            return TryWalkRecords(path, expectedPass, runPeptideQ, (chunk, off) =>
             {
                 uint recordEntryId = BitConverter.ToUInt32(chunk, off + 0);
                 if (!entriesByEntryId.TryGetValue(recordEntryId, out FdrEntry e))
@@ -786,12 +792,12 @@ namespace pwiz.Osprey.IO
         /// is an allocation proportional to the FILE; what was added is proportional to
         /// nothing.</para>
         /// </summary>
-        private static bool TryWalkRecords(string path, Pass expectedPass,
+        private static bool TryWalkRecords(string path, Pass expectedPass, StubRunPeptideQ runPeptideQ,
             Func<byte[], int, bool> onRecord)
         {
             string stubPath = StubScoresPathFor(path, expectedPass);
             if (stubPath != null)
-                return TryWalkStubRecords(stubPath, onRecord);
+                return TryWalkStubRecords(stubPath, runPeptideQ, onRecord);
 
             // How many records the caller has already been handed. Decides whether a fault
             // means "unusable file" (return false, nothing applied) or "partly applied"
@@ -905,20 +911,21 @@ namespace pwiz.Osprey.IO
         /// keyed by entry_id but must NOT rematerialize the full <see cref="FdrEntry"/> buffer
         /// the resident projection replaced; they read one file's records at a time (O(one
         /// file), not O(all files)) and key them into a per-file map. Same header validation
-        /// as <see cref="TryRead(string,IList{FdrEntry},Pass)"/> (magic / version / pass /
+        /// as <see cref="TryRead(string,IList{FdrEntry},Pass, StubRunPeptideQ)"/> (magic / version / pass /
         /// size); returns <c>false</c> (with the partial callback effects the caller must
         /// discard) on any mismatch or IO failure. Streams one <see cref="RecordLength"/>-byte
         /// record at a time from the source (one record resident, not an O(file-size)
         /// whole-file buffer), matching
         /// Records are delivered in stored (file) order.
         /// </summary>
-        public static bool ReadRecords(string path, Pass expectedPass, Action<FdrScoreRecord> onRecord)
+        public static bool ReadRecords(string path, Pass expectedPass, StubRunPeptideQ runPeptideQ,
+            Action<FdrScoreRecord> onRecord)
         {
             if (path == null) throw new ArgumentNullException(nameof(path));
             if (onRecord == null) throw new ArgumentNullException(nameof(onRecord));
             string stubPath = StubScoresPathFor(path, expectedPass);
             if (stubPath != null)
-                return ParquetScoreCache.ReadScoreRecords(stubPath, onRecord);
+                return ParquetScoreCache.ReadScoreRecords(stubPath, runPeptideQ, onRecord);
 
             try
             {
@@ -1020,17 +1027,19 @@ namespace pwiz.Osprey.IO
         /// record layout so the callback cannot tell the sources apart, with the same answer to
         /// a rejected record: false when nothing was handed over, a throw when something was.
         /// </summary>
-        private static bool TryWalkStubRecords(string stubPath, Func<byte[], int, bool> onRecord)
+        private static bool TryWalkStubRecords(string stubPath, StubRunPeptideQ runPeptideQ,
+            Func<byte[], int, bool> onRecord)
         {
             // Read whole before any record is handed over, so a fault reading the stub is "this
             // file is unusable" (false) and never a partly applied file, as for the binary file.
             var records = new List<FdrScoreRecord>();
             try
             {
-                if (!ParquetScoreCache.ReadScoreRecords(stubPath, records.Add))
+                if (!ParquetScoreCache.ReadScoreRecords(stubPath, runPeptideQ, records.Add))
                     return false;
             }
-            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            // A wrong run peptide q source is a defect in the caller, not an unreadable file.
+            catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StubRunPeptideQ.DefectException))
             {
                 return false;
             }

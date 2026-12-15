@@ -62,17 +62,23 @@ namespace pwiz.Osprey.Tasks
         /// <summary>The analysis-wide 1st-pass experiment records the transfer carries forward.</summary>
         private readonly IReadOnlyDictionary<uint, FdrExperimentRecord> _pass1Experiment;
 
+        /// <summary>Computes the run peptide q-values of a first-pass stub, which does not store them.</summary>
+        private readonly StubRunPeptideQ _runPeptideQ;
+
         /// <summary>The transfer's run-wide counts, summed across the parallel file loop.</summary>
         private Pass2FdrSidecar.TransferTally _transferTally;
 
         private readonly object _transferTallyLock = new object();
 
         /// <param name="pass1Experiment">The analysis-wide 1st-pass experiment records.</param>
+        /// <param name="runPeptideQ">Computes the run peptide q-values of a first-pass stub.</param>
         /// <param name="logWarning">Where a per-file warning goes.</param>
         public Pass2PerFileWorker(
-            IReadOnlyDictionary<uint, FdrExperimentRecord> pass1Experiment, Action<string> logWarning)
+            IReadOnlyDictionary<uint, FdrExperimentRecord> pass1Experiment, StubRunPeptideQ runPeptideQ,
+            Action<string> logWarning)
         {
             _pass1Experiment = pass1Experiment ?? throw new ArgumentNullException(nameof(pass1Experiment));
+            _runPeptideQ = runPeptideQ ?? throw new ArgumentNullException(nameof(runPeptideQ));
             _logWarning = logWarning ?? throw new ArgumentNullException(nameof(logWarning));
         }
 
@@ -88,7 +94,7 @@ namespace pwiz.Osprey.Tasks
         {
             var tally = new Pass2FdrSidecar.TransferTally();
             Pass2FdrSidecar.TransferOneFileByScore(fileName, pass1SidecarPath, survivors,
-                e => e.Score, _pass1Experiment, _logWarning, ref tally);
+                e => e.Score, _pass1Experiment, _runPeptideQ, _logWarning, ref tally);
             AddTally(fileName, pass1SidecarPath, tally);
         }
 

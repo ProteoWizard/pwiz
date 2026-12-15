@@ -41,7 +41,7 @@ namespace pwiz.Osprey.Tasks
     ///
     /// <para><see cref="TryJoinFirstPassSidecar"/> joins the sidecar through
     /// <see cref="FdrScoresSidecar.TryJoinRows"/>, the same walk
-    /// <see cref="FdrScoresSidecar.TryRead(string, IList{FdrEntry}, FdrScoresSidecar.Pass, Func{uint, bool}, IReadOnlyDictionary{uint, FdrExperimentRecord})"/>
+    /// <see cref="FdrScoresSidecar.TryRead(string, IList{FdrEntry}, FdrScoresSidecar.Pass, StubRunPeptideQ, Func{uint, bool}, IReadOnlyDictionary{uint, FdrExperimentRecord})"/>
     /// uses, because the report is compared against a committed regression test and these rows
     /// must fold to the same numbers the stubs did.</para>
     /// </summary>
@@ -120,7 +120,7 @@ namespace pwiz.Osprey.Tasks
         /// </summary>
         public bool TryJoinFirstPassSidecar(string sidecarPath,
             IReadOnlyDictionary<uint, FdrExperimentRecord> experimentRecords,
-            Func<uint, bool> expectedAbsent)
+            StubRunPeptideQ runPeptideQ, Func<uint, bool> expectedAbsent)
         {
             // Reused like the rows: Clear keeps the largest run's capacity, so the map is
             // allocated (and grown) a few times over the fold rather than once per run.
@@ -128,7 +128,7 @@ namespace pwiz.Osprey.Tasks
             for (int i = 0; i < _count; i++)
                 _rowByEntryId[_rows[i].EntryId] = i;
 
-            return FdrScoresSidecar.TryJoinRows(sidecarPath, FdrScoresSidecar.Pass.FirstPass,
+            return FdrScoresSidecar.TryJoinRows(sidecarPath, FdrScoresSidecar.Pass.FirstPass, runPeptideQ,
                 _rowByEntryId, expectedAbsent, experimentRecords,
                 (index, record, experiment) =>
                 {

@@ -78,6 +78,8 @@ namespace pwiz.Osprey.Tasks.ModelDiagnostics
         /// Supplied by the caller because the score-pass path holds them in memory before the
         /// sidecar is written, while the rehydrate path reads one an earlier run left.
         /// </param>
+        /// <param name="runPeptideQ">Computes the run peptide q-values of a first-pass stub scores
+        /// parquet, which does not store them.</param>
         /// <param name="log">Run log sink; every degrade path explains itself through it.</param>
         public static ModelDiagnosticsData.CoAssignmentData Build(
             IReadOnlyList<string> fileNames,
@@ -86,6 +88,7 @@ namespace pwiz.Osprey.Tasks.ModelDiagnostics
             IReadOnlyDictionary<uint, EntrapmentClass> classByBaseId,
             IReadOnlyDictionary<uint, LibraryEntry> libraryById,
             IReadOnlyDictionary<uint, FdrExperimentRecord> experimentRecords,
+            StubRunPeptideQ runPeptideQ,
             IOspreyLog log)
         {
             // The "never throws" promise above needs an actual guard, and it was only ever
@@ -97,7 +100,7 @@ namespace pwiz.Osprey.Tasks.ModelDiagnostics
             try
             {
                 return BuildCore(fileNames, perFileParquetPaths, config, classByBaseId,
-                    libraryById, experimentRecords, log);
+                    libraryById, experimentRecords, runPeptideQ, log);
             }
             catch (Exception ex)
             {
@@ -115,6 +118,7 @@ namespace pwiz.Osprey.Tasks.ModelDiagnostics
             IReadOnlyDictionary<uint, EntrapmentClass> classByBaseId,
             IReadOnlyDictionary<uint, LibraryEntry> libraryById,
             IReadOnlyDictionary<uint, FdrExperimentRecord> experimentRecords,
+            StubRunPeptideQ runPeptideQ,
             IOspreyLog log)
         {
             if (fileNames == null || perFileParquetPaths == null || libraryById == null)
@@ -200,7 +204,7 @@ namespace pwiz.Osprey.Tasks.ModelDiagnostics
                     // and the admitted decoy set too small, and both were then LOGGED as the run's
                     // acceptance boundary. The `admitted != tallied` self-check cannot catch it -
                     // both sides shrink together - so refuse the panel instead of publishing it.
-                    bool readOk = FdrScoresSidecar.ReadRecords(sidecar, FdrScoresSidecar.Pass.FirstPass, rec =>
+                    bool readOk = FdrScoresSidecar.ReadRecords(sidecar, FdrScoresSidecar.Pass.FirstPass, runPeptideQ, rec =>
                     {
                         bool dec = (rec.EntryId & LibraryEntry.DECOY_ID_BIT) != 0;
                         // The experiment-scope half comes from the analysis-wide sidecar
@@ -282,7 +286,7 @@ namespace pwiz.Osprey.Tasks.ModelDiagnostics
                     string reason;
                     int fileUnresolved;
                     int detected = AddFile(builder, f, fileNames[f], perFileParquetPaths, config,
-                        classByBaseId, libraryById, experimentRecords, tally,
+                        classByBaseId, libraryById, experimentRecords, runPeptideQ, tally,
                         out reason, out fileUnresolved);
                     totalUnresolved += fileUnresolved;
                     if (reason != null)
@@ -369,6 +373,7 @@ namespace pwiz.Osprey.Tasks.ModelDiagnostics
             IReadOnlyDictionary<uint, EntrapmentClass> classByBaseId,
             IReadOnlyDictionary<uint, LibraryEntry> libraryById,
             IReadOnlyDictionary<uint, FdrExperimentRecord> experimentRecords,
+            StubRunPeptideQ runPeptideQ,
             AllocationTally tally,
             out string reason,
             out int unresolved)
@@ -395,7 +400,7 @@ namespace pwiz.Osprey.Tasks.ModelDiagnostics
             int added = 0;
             int nUnresolved = 0;
             long allocBefore = tally == null ? 0 : AllocatedBytes();
-            bool ok = FdrScoresSidecar.ReadRecords(sidecarPath, FdrScoresSidecar.Pass.FirstPass, rec =>
+            bool ok = FdrScoresSidecar.ReadRecords(sidecarPath, FdrScoresSidecar.Pass.FirstPass, runPeptideQ, rec =>
             {
                 // Gate BEFORE any allocation: this callback fires for every pre-compaction row.
                 if (!experimentRecords.TryGetValue(rec.EntryId, out var exp))

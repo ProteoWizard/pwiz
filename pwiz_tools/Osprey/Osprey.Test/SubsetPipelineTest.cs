@@ -2659,7 +2659,9 @@ namespace pwiz.Osprey.Test
                     string message = string.Format(@"{0}: entry {1}", fileName, e.EntryId);
                     Assert.AreEqual(e.Score, a.Score, TOLERANCE, message + @" score");
                     Assert.AreEqual(e.RunPrecursorQvalue, a.RunPrecursorQvalue, TOLERANCE, message + @" precursor q");
-                    Assert.AreEqual(e.RunPeptideQvalue, a.RunPeptideQvalue, TOLERANCE, message + @" peptide q");
+                    Assert.AreEqual(double.IsNaN(e.RunPeptideQvalue), double.IsNaN(a.RunPeptideQvalue), message + @" peptide q read");
+                    if (!double.IsNaN(e.RunPeptideQvalue))
+                        Assert.AreEqual(e.RunPeptideQvalue, a.RunPeptideQvalue, TOLERANCE, message + @" peptide q");
                     Assert.AreEqual(e.ApexRt, a.ApexRt, TOLERANCE, message + @" apex RT");
                 }
             }
@@ -2674,7 +2676,9 @@ namespace pwiz.Osprey.Test
             // Collected before asserting, because the reader reports any exception its callback
             // throws as an unreadable file.
             var records = new List<FdrScoreRecord>();
-            Assert.IsTrue(FdrScoresSidecar.ReadRecords(path, pass, records.Add), @"unreadable " + path);
+            // No library here, so a first-pass stub's records carry NaN for the run peptide
+            // q-value it leaves out; a reconciled stub stores the value and it is read as stored.
+            Assert.IsTrue(FdrScoresSidecar.ReadRecords(path, pass, StubRunPeptideQ.NOT_READ, records.Add), @"unreadable " + path);
             var byEntryId = new Dictionary<uint, FdrScoreRecord>();
             foreach (var record in records)
             {

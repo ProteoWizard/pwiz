@@ -273,7 +273,7 @@ namespace pwiz.Osprey.Tasks
         {
             string path = FdrScoresSidecar.Pass1Path(input);
             var targets = new List<(LibraryEntry Entry, double ApexRt)>();
-            bool read = FdrScoresSidecar.ReadRecords(path, FdrScoresSidecar.Pass.FirstPass, record =>
+            bool read = FdrScoresSidecar.ReadRecords(path, FdrScoresSidecar.Pass.FirstPass, StubRunPeptideQ.NOT_READ, record =>
             {
                 if (!(record.RunPrecursorQvalue <= maxQ) || (record.EntryId & LibraryEntry.DECOY_ID_BIT) != 0)
                     return;
