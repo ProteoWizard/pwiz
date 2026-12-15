@@ -213,7 +213,8 @@ internal sealed class OpenForms
 
     private static GraphView? GetGraph(IDockable dockable)
     {
-        return (dockable as Document)?.Content as GraphView;
+        var content = (dockable as Document)?.Content;
+        return content as GraphView ?? (content as PcaPlotView)?.Graph;
     }
 
     private static string? GetToolDockState(Alignment alignment)

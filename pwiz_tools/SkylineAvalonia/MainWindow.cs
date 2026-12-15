@@ -944,6 +944,12 @@ internal sealed partial class MainWindow : Window
         ShowLiveReport("HeatMapGraph:" + gridId, HeatMapGraph.MakeTitle(grid), () => new HeatMapGraph(grid));
     }
 
+    /// <summary>As DataboundGridControl.ShowPcaPlot: the PCA plot of a grid's rows, one per grid.</summary>
+    private void ShowPcaPlot(string gridId, ReportGridView grid)
+    {
+        ShowLiveReport("PcaPlot:" + gridId, PcaPlotView.MakeTitle(grid), () => new PcaPlotView(grid));
+    }
+
     /// <summary>
     /// Closes a panel of the main window, as the close button on its tab does. False for a panel that cannot
     /// be closed, as the Targets tree. UI thread only.
@@ -2305,6 +2311,7 @@ internal sealed partial class MainWindow : Window
                 grid.DefaultOwner = this;
                 string gridId = id;
                 grid.HeatMapRequested += g => ShowHeatMap(gridId, g);
+                grid.PcaPlotRequested += g => ShowPcaPlot(gridId, g);
                 // As DocumentGridForm, whose title, and the Audit Log's, names the report shown
                 if (view is DocumentGridView or AuditLogView)
                     grid.ReportNameChanged += reportName => dockable.Title = reportName == null ? title : title + ": " + reportName;
@@ -2322,7 +2329,7 @@ internal sealed partial class MainWindow : Window
                 groupComparison.ShowGraphRequested += ShowFoldChangeBarGraph;
                 groupComparison.ShowVolcanoPlotRequested += ShowFoldChangeVolcanoPlot;
             }
-            if (view is GraphView graph)
+            if ((view as GraphView ?? (view as PcaPlotView)?.Graph) is { } graph)
             {
                 graph.TitleChanged += newTitle => dockable.Title = newTitle;
                 graph.DialogOwner = this;

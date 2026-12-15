@@ -136,6 +136,9 @@ internal class ReportGridView : UserControl, IScrollToCurrent, IRealizeAllRows
         var showHeatMap = new MenuItem { Header = "Show Heat Map" };
         showHeatMap.Click += (_, _) => ShowHeatMap();
         clusterMenu.Items.Add(showHeatMap);
+        var showPcaPlot = new MenuItem { Header = "Show PCA Plot" };
+        showPcaPlot.Click += (_, _) => ShowPcaPlot();
+        clusterMenu.Items.Add(showPcaPlot);
         _clusterButton.Flyout = clusterMenu;
         _clusterButton.Click += (_, _) => _clusterButton.Flyout.ShowAt(_clusterButton);
         _table =new TableView { ItemsSource = _shown, SelectionMode = SelectionMode.Multiple, CanUserResizeColumns = true, Name = MAIN_GRID_NAME };
@@ -253,6 +256,9 @@ internal class ReportGridView : UserControl, IScrollToCurrent, IRealizeAllRows
     /// <summary>Raised by the Cluster button's Show Heat Map, for the window to show the heat map of the rows.</summary>
     public event Action<ReportGridView>? HeatMapRequested;
 
+    /// <summary>Raised by the Cluster button's Show PCA Plot, for the window to show the PCA plot of the rows.</summary>
+    public event Action<ReportGridView>? PcaPlotRequested;
+
     /// <summary>The report's row objects (a FoldChangeRow, a Peptide...) in the order the grid shows them.</summary>
     public IReadOnlyList<object?> RowValues => _allRows.Select(row => row.Item.Value).ToList();
 
@@ -298,6 +304,13 @@ internal class ReportGridView : UserControl, IScrollToCurrent, IRealizeAllRows
     {
         if (Results != null && !IsRunning)
             HeatMapRequested?.Invoke(this);
+    }
+
+    /// <summary>As DataboundGridControl.ShowPcaPlot: asks the window to show the PCA plot of the rows shown.</summary>
+    public void ShowPcaPlot()
+    {
+        if (Results != null && !IsRunning)
+            PcaPlotRequested?.Invoke(this);
     }
 
     /// <summary>
