@@ -292,6 +292,12 @@
   <data name="ExportProperties_ExportFile_Unrecognized_instrument_type__0__" xml:space="preserve">
     <value>未認識装置タイプ{0}。</value>
   </data>
+  <data name="ExportProperties_ValidatePrecursorFit_The_precursor__0__for__1__has__2__transitions__which_exceeds_the_current_maximum__3__" xml:space="preserve">
+    <value>{1}のプリカーサー{0}には{2}個のトランジションがありますが、これは現在の最大{3}を超えています。</value>
+  </data>
+  <data name="ExportProperties_ValidatePrecursorFit_The_precursor__0__for__1__requires__2__transitions_to_optimize__which_exceeds_the_current_maximum__3__" xml:space="preserve">
+    <value>{1}のプリカーサー{0}には、最適化のため{2}個のトランジションが必要ですが、これは現在の最大{3}を超えています。</value>
+  </data>
   <data name="ExportSchedulingAlgorithmExtension_LOCALIZED_VALUES_Average" xml:space="preserve">
     <value>平均</value>
   </data>
