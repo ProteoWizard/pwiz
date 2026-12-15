@@ -26,6 +26,7 @@ using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.Layout;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Files;
 using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Reports;
@@ -62,11 +63,14 @@ internal sealed partial class MainWindow
     };
 
     /// <summary>The windows that keep nothing but their kind, by id.</summary>
+    private const string RESULTS_GRID_ID = "LiveResultsGrid";
+    private const string DOCUMENT_GRID_ID = "DocumentGridForm";
+
     private static readonly (DockLayoutWindowType Type, string Id)[] SIMPLE_WINDOWS =
     {
         (DockLayoutWindowType.Spectrum, "GraphSpectrum:LibraryMatch"),
-        (DockLayoutWindowType.ResultsGrid, "LiveResultsGrid"),
-        (DockLayoutWindowType.DocumentGrid, "DocumentGridForm"),
+        (DockLayoutWindowType.ResultsGrid, RESULTS_GRID_ID),
+        (DockLayoutWindowType.DocumentGrid, DOCUMENT_GRID_ID),
         (DockLayoutWindowType.AuditLog, "AuditLogForm"),
         (DockLayoutWindowType.CandidatePeaks, "CandidatePeakForm"),
         (DockLayoutWindowType.Calibration, "CalibrationForm:CalibrationCurve"),
@@ -76,6 +80,7 @@ internal sealed partial class MainWindow
     private const string FOLD_CHANGE_GRID = "FoldChangeGrid:";
     private const string FOLD_CHANGE_BAR_GRAPH = "FoldChangeBarGraph:";
     private const string FOLD_CHANGE_VOLCANO_PLOT = "FoldChangeVolcanoPlot:";
+    private const string HEAT_MAP_GRAPH = "HeatMapGraph:";
 
     /// <summary>The Targets tree and the Properties pane, which stay open whatever the layout.</summary>
     private readonly Tool _targetsTool;
@@ -115,6 +120,39 @@ internal sealed partial class MainWindow
             return DockLayoutWindow.FoldChange(DockLayoutWindowType.FoldChangeBarGraph, id.Substring(FOLD_CHANGE_BAR_GRAPH.Length));
         if (id.StartsWith(FOLD_CHANGE_VOLCANO_PLOT, StringComparison.Ordinal))
             return DockLayoutWindow.FoldChange(DockLayoutWindowType.FoldChangeVolcanoPlot, id.Substring(FOLD_CHANGE_VOLCANO_PLOT.Length));
+        if (id.StartsWith(HEAT_MAP_GRAPH, StringComparison.Ordinal) && DataGridIdOf(id.Substring(HEAT_MAP_GRAPH.Length)) is { } ownerGrid)
+            return DockLayoutWindow.DataboundGraph(DockLayoutWindowType.HeatMap, ownerGrid);
+        return null;
+    }
+
+    /// <summary>
+    /// The grid a ".sky.view" names for the grid panel with this id, as Skyline's heat maps name the grid they belong
+    /// to, or null for a panel that is not one of those grids.
+    /// </summary>
+    private static DataGridId? DataGridIdOf(string gridId)
+    {
+        if (gridId == DOCUMENT_GRID_ID)
+            return new DataGridId(DataGridType.DOCUMENT_GRID, null);
+        if (gridId == RESULTS_GRID_ID)
+            return new DataGridId(DataGridType.RESULTS_GRID, null);
+        if (gridId.StartsWith(LIST_GRID, StringComparison.Ordinal))
+            return new DataGridId(DataGridType.LIST, gridId.Substring(LIST_GRID.Length));
+        if (gridId.StartsWith(FOLD_CHANGE_GRID, StringComparison.Ordinal))
+            return new DataGridId(DataGridType.GROUP_COMPARISON, gridId.Substring(FOLD_CHANGE_GRID.Length));
+        return null;
+    }
+
+    /// <summary>The grid window of a grid a ".sky.view" names, or null for one Avalonia does not have.</summary>
+    private static DockLayoutWindow? GridWindowOf(DataGridId dataGridId)
+    {
+        if (Equals(dataGridId.DataGridType, DataGridType.DOCUMENT_GRID))
+            return DockLayoutWindow.Simple(DockLayoutWindowType.DocumentGrid);
+        if (Equals(dataGridId.DataGridType, DataGridType.RESULTS_GRID))
+            return DockLayoutWindow.Simple(DockLayoutWindowType.ResultsGrid);
+        if (Equals(dataGridId.DataGridType, DataGridType.LIST) && dataGridId.Name != null)
+            return DockLayoutWindow.List(dataGridId.Name);
+        if (Equals(dataGridId.DataGridType, DataGridType.GROUP_COMPARISON) && dataGridId.Name != null)
+            return DockLayoutWindow.FoldChange(DockLayoutWindowType.FoldChangeGrid, dataGridId.Name);
         return null;
     }
 
@@ -142,12 +180,26 @@ internal sealed partial class MainWindow
                 id = ChromatogramGraphId(window.Name);
                 break;
             case DockLayoutWindowType.List:
-                if (window.Name == null || dataSettings.Lists.All(list => list.ListName != window.Name))
+                // As SkylineWindow.CreateListForm: a list window saved without its list's name shows the first list
+                string? listName = string.IsNullOrEmpty(window.Name) ? dataSettings.Lists.FirstOrDefault()?.ListName : window.Name;
+                if (listName == null || dataSettings.Lists.All(list => list.ListName != listName))
                     return null;
-                string listName = window.Name;
                 id = LIST_GRID + listName;
                 ShowLiveReport(id, listName, () => new ListGridView(listName));
                 break;
+            case DockLayoutWindowType.HeatMap:
+            {
+                // The heat map's grid opens too, as it shows the grid's rows
+                var gridWindow = window.OwnerGrid is { } ownerGrid ? GridWindowOf(ownerGrid) : null;
+                if (gridWindow == null || OpenLayoutWindow(gridWindow, document)?.Id is not { } gridId ||
+                    _liveReports[gridId].View is not ReportGridView grid)
+                {
+                    return null;
+                }
+                ShowHeatMap(gridId, grid);
+                id = HEAT_MAP_GRAPH + gridId;
+                break;
+            }
             case DockLayoutWindowType.FoldChangeGrid:
             case DockLayoutWindowType.FoldChangeBarGraph:
             case DockLayoutWindowType.FoldChangeVolcanoPlot:
@@ -502,14 +554,16 @@ internal sealed partial class MainWindow
 
         // The zones of the main window: the parts of the panel row before and after the graph area, and above and below it
         // The document zone is the parts of the row from the first that holds graphs or grids to the last, which
-        // takes in a pane a drag docked beside the graph area; the panes either side are the left and right zones
+        // takes in a pane a drag docked beside the graph area; the panes either side are the left and right zones.
+        // The first and last parts of the row are always the left and right zones, whatever grids they hold
         var row = _layout.VisibleDockables ?? new List<IDockable>();
         // A Tool is an IDocument as well, so tools and their docks are ruled out first
         static bool HoldsDocuments(IDockable part) => part is not ITool and not IToolDock && part is IDocument or IDocumentDock ||
                                                       part is IDock { VisibleDockables: { } children } && children.Any(HoldsDocuments);
         int graphIndex = row.IndexOf(GraphArea);
-        int firstDocuments = Math.Min(graphIndex, row.ToList().FindIndex(HoldsDocuments) is var first and >= 0 ? first : graphIndex);
-        int lastDocuments = Math.Max(graphIndex, row.ToList().FindLastIndex(HoldsDocuments));
+        var interior = Enumerable.Range(1, Math.Max(0, row.Count - 2)).Where(i => HoldsDocuments(row[i])).ToList();
+        int firstDocuments = interior.Count > 0 ? Math.Min(graphIndex, interior.First()) : graphIndex;
+        int lastDocuments = interior.Count > 0 ? Math.Max(graphIndex, interior.Last()) : graphIndex;
         var documentParts = row.Skip(firstDocuments).Take(lastDocuments - firstDocuments + 1).ToList();
         var leftParts = row.Take(firstDocuments).ToList();
         var rightParts = row.Skip(lastDocuments + 1).ToList();
