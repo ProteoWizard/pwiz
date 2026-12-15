@@ -739,6 +739,92 @@ namespace pwiz.Skyline.Model
             return GetMoleculeGroupId(baseId);
         }
 
+        /// <summary>
+        /// The document with its molecule groups sorted: the groups of iRT standards only first, the decoys last, and
+        /// each part sorted on its own.
+        /// </summary>
+        public SrmDocument SortMoleculeGroups(Comparison<PeptideGroupDocNode> comparison)
+        {
+            var listIrt = new List<PeptideGroupDocNode>();
+            var listProteins = new List<PeptideGroupDocNode>(Children.Count);
+            var listDecoy = new List<PeptideGroupDocNode>();
+            foreach (var nodePepGroup in MoleculeGroups)
+            {
+                if (nodePepGroup.IsDecoy)
+                    listDecoy.Add(nodePepGroup);
+                else if (nodePepGroup.PeptideCount > 0 && nodePepGroup.Peptides.All(nodePep => nodePep.GlobalStandardType == StandardType.IRT))
+                    listIrt.Add(nodePepGroup);
+                else
+                    listProteins.Add(nodePepGroup);
+            }
+            listIrt.Sort(comparison);
+            listProteins.Sort(comparison);
+            listDecoy.Sort(comparison);
+            return (SrmDocument)ChangeChildrenChecked(listIrt.Concat(listProteins).Concat(listDecoy).ToArray());
+        }
+
+        /// <summary>
+        /// The document with the first molecule group of each name given the new name it maps to, the names being
+        /// those before any is changed.
+        /// </summary>
+        public SrmDocument RenameMoleculeGroups(IEnumerable<KeyValuePair<string, string>> nameToNewName)
+        {
+            var doc = this;
+            foreach (var pair in nameToNewName)
+            {
+                if (Equals(pair.Key, pair.Value))
+                    continue;
+                // Names are looked up before any renaming, so that renames can swap names
+                var node = MoleculeGroups.FirstOrDefault(peptideGroup => Equals(pair.Key, peptideGroup.Name));
+                if (node != null)
+                    doc = (SrmDocument)doc.ReplaceChild(node.ChangeName(pair.Value));
+            }
+            return doc;
+        }
+
+        /// <summary>
+        /// The new name of each molecule group whose sequence FASTA read from <paramref name="reader"/> has under
+        /// another name, the first time it has it. Throws an <see cref="IOException"/> when a name is used by groups
+        /// of different sequences that it names differently.
+        /// </summary>
+        public Dictionary<string, string> GetMoleculeGroupRenamesFromFasta(TextReader reader)
+        {
+            var dictExistToNewName = new Dictionary<string, string>();
+            var dictSeqToNames = new Dictionary<string, List<string>>();
+            foreach (var nodePepGroup in MoleculeGroups)
+            {
+                string sequence = nodePepGroup.PeptideGroup.Sequence;
+                if (string.IsNullOrEmpty(sequence))
+                    continue;
+
+                if (!dictSeqToNames.TryGetValue(sequence, out var names))
+                {
+                    names = new List<string>();
+                    dictSeqToNames.Add(sequence, names);
+                }
+                if (!names.Contains(nodePepGroup.Name))
+                    names.Add(nodePepGroup.Name);
+            }
+
+            foreach (var seq in FastaData.ParseFastaFile(reader))
+            {
+                if (!dictSeqToNames.TryGetValue(seq.Sequence, out var names))
+                    continue;
+                // Ignore multiple occurrences of the same sequence in the FASTA file
+                dictSeqToNames.Remove(seq.Sequence);
+
+                foreach (var name in names)
+                {
+                    if (Equals(name, seq.Name))
+                        continue;
+                    if (dictExistToNewName.ContainsKey(name))
+                        throw new IOException(string.Format(Resources.RenameProteinsDlg_UseFastaFile_The_document_contains_a_naming_conflict_The_name__0__is_currently_used_by_multiple_protein_sequences, name));
+                    dictExistToNewName.Add(name, seq.Name);
+                }
+            }
+            return dictExistToNewName;
+        }
+
         public bool CanTrigger(int? replicateIndex)
         {
             return Molecules.All(p => p.CanTrigger(replicateIndex));
