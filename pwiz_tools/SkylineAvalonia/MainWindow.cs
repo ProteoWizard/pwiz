@@ -1376,10 +1376,10 @@ internal sealed partial class MainWindow : Window
                 matcher = new ModificationMatcher();
                 List<string> sequences;
                 using (var reader = openReader())
-                    peptideListLines = ReadPeptideList(reader, out sequences);
+                    peptideListLines = PastedText.ReadPeptideList(reader, out sequences);
                 matcher.CreateMatches(docCurrent.Settings, sequences, Settings.Default.StaticModList, Settings.Default.HeavyModList);
                 if (!string.IsNullOrEmpty(matcher.FoundMatches) && !await MultiButtonMsgDlg.ShowOkCancel(this,
-                        TextUtil.LineSeparate("Would you like to use the Unimod definitions for the following modifications?",
+                        TextUtil.LineSeparate(SkylineResources.SkylineWindow_ImportFasta_Would_you_like_to_use_the_Unimod_definitions_for_the_following_modifications,
                             string.Empty, matcher.FoundMatches)))
                 {
                     return;
@@ -1447,32 +1447,6 @@ internal sealed partial class MainWindow : Window
         var added = docNew.MoleculeGroups.FirstOrDefault(group => docCurrent.FindNodeIndex(group.Id) < 0);
         if (added != null)
             Select(new[] { new IdentityPath(added.Id) });
-    }
-
-    /// <summary>
-    /// The lines of a peptide list, as SkylineWindow.ImportFasta reads one: its "&gt;&gt;" lines, and each
-    /// peptide with its N-terminal modification normalized; <paramref name="sequences"/> are the peptides
-    /// without charge indicators, for matching their modifications.
-    /// </summary>
-    private static List<string> ReadPeptideList(TextReader reader, out List<string> sequences)
-    {
-        sequences = new List<string>();
-        var lines = new List<string>();
-        lines.Add(reader.ReadLine() ?? string.Empty);
-        string? line;
-        while ((line = reader.ReadLine()) != null)
-        {
-            if (line.StartsWith(PeptideGroupBuilder.PEPTIDE_LIST_PREFIX))
-            {
-                lines.Add(line);
-                continue;
-            }
-            string sequence = FastaSequence.NormalizeNTerminalMod(line.Trim());
-            lines.Add(sequence);
-            sequences.Add(Transition.StripChargeIndicators(sequence, TransitionGroup.MIN_PRECURSOR_CHARGE,
-                TransitionGroup.MAX_PRECURSOR_CHARGE, true));
-        }
-        return lines;
     }
 
     /// <summary>The window showing the progress of importing results, or null when none is open. UI thread only.</summary>
