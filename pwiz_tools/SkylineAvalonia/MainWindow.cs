@@ -2516,6 +2516,22 @@ internal sealed partial class MainWindow : Window
         focused?.Focus();
     }
 
+    /// <summary>
+    /// As BackgroundLoader.CloseRemovedStreams for the window: closes the results caches the window showed that the
+    /// document it shows now no longer has. A graph drawn from the earlier document, after the results loader closed
+    /// those caches, opened them again, and an open cache keeps an import from replacing its file.
+    /// </summary>
+    private static void CloseRemovedCacheStreams(SrmDocument? before, SrmDocument document)
+    {
+        var streamsBefore = before?.Settings.MeasuredResults?.ReadStreams;
+        if (streamsBefore == null)
+            return;
+        var streamsNow = (document.Settings.MeasuredResults?.ReadStreams ?? Enumerable.Empty<IPooledStream>())
+            .Select(stream => stream.GlobalIndex).ToHashSet();
+        foreach (var stream in streamsBefore.Where(stream => !streamsNow.Contains(stream.GlobalIndex)))
+            stream.CloseStream();
+    }
+
     /// <summary>View > Chromatograms > Previous or Next Replicate: the replicate before or after the one chosen.</summary>
     private void StepReplicate(int step)
     {
@@ -2972,6 +2988,7 @@ internal sealed partial class MainWindow : Window
             ReplicateIndex = Math.Max(0, _replicates.SelectedIndex),
         });
         ShowNewChromatogramGraphs(before, document);
+        CloseRemovedCacheStreams(before, document);
         ShowDocumentDetails(document, path);
     }
 
