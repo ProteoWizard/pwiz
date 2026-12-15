@@ -113,31 +113,11 @@ internal sealed class RefineMenu
             docPair => AuditLogEntry.CreateRemoveNodesEntry(docPair, singular, plural));
     }
 
-    /// <summary>
-    /// As RefineMenu.PerformSort: the proteins sorted, the iRT standards first and the decoys last, each
-    /// group sorted on its own.
-    /// </summary>
+    // As RefineMenu.PerformSort
     private void SortProteins(string description, Comparison<PeptideGroupDocNode> comparison, MessageType type)
     {
-        Modify(description, doc =>
-        {
-            var listIrt = new List<PeptideGroupDocNode>();
-            var listProteins = new List<PeptideGroupDocNode>(doc.Children.Count);
-            var listDecoy = new List<PeptideGroupDocNode>();
-            foreach (var nodePepGroup in doc.MoleculeGroups)
-            {
-                if (nodePepGroup.IsDecoy)
-                    listDecoy.Add(nodePepGroup);
-                else if (nodePepGroup.PeptideCount > 0 && nodePepGroup.Peptides.All(nodePep => nodePep.GlobalStandardType == StandardType.IRT))
-                    listIrt.Add(nodePepGroup);
-                else
-                    listProteins.Add(nodePepGroup);
-            }
-            listIrt.Sort(comparison);
-            listProteins.Sort(comparison);
-            listDecoy.Sort(comparison);
-            return (SrmDocument)doc.ChangeChildrenChecked(listIrt.Concat(listProteins).Concat(listDecoy).ToArray());
-        }, docPair => AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(type, docPair.NewDocumentType)));
+        Modify(description, doc => doc.SortMoleculeGroups(comparison),
+            docPair => AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(type, docPair.NewDocumentType)));
     }
 
     /// <summary>
@@ -223,23 +203,11 @@ internal sealed class RefineMenu
             if (task.Result is not { } nameToNewName)
                 return;
             var renamed = nameToNewName.Where(pair => !Equals(pair.Key, pair.Value)).ToList();
-            Modify("Rename proteins", doc => RenameProteins(doc, renamed),
+            Modify("Rename proteins", doc => doc.RenameMoleculeGroups(renamed),
                 docPair => AuditLogEntry.CreateCountChangeEntry(MessageType.renamed_single_protein,
                     MessageType.renamed_proteins, docPair.NewDocumentType, renamed,
                     pair => MessageArgs.Create(pair.Key, pair.Value), null));
         }, TaskScheduler.FromCurrentSynchronizationContext());
-    }
-
-    // As RefineMenu.RenameProtein: the first protein with each name
-    private static SrmDocument RenameProteins(SrmDocument doc, IEnumerable<KeyValuePair<string, string>> renamed)
-    {
-        foreach (var pair in renamed)
-        {
-            var node = doc.MoleculeGroups.FirstOrDefault(nodePepGroup => Equals(pair.Key, nodePepGroup.Name));
-            if (node != null)
-                doc = (SrmDocument)doc.ReplaceChild(node.ChangeName(pair.Value));
-        }
-        return doc;
     }
 
     /// <summary>

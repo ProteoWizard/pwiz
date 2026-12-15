@@ -145,41 +145,16 @@ internal sealed class RenameProteinsDlg : Window
 
     /// <summary>
     /// As RenameProteinsDlg.UseFastaFile: each protein whose sequence the FASTA file has, named as the file
-    /// names it, when that differs.
+    /// names it, when that differs, as <see cref="SrmDocument.GetMoleculeGroupRenamesFromFasta"/> finds.
     /// </summary>
     public void UseFastaFile(string fastaFile)
     {
         try
         {
-            var existToNewName = new Dictionary<string, string>();
-            var seqToNames = new Dictionary<string, List<string>>();
-            foreach (var nodePepGroup in _document.MoleculeGroups)
-            {
-                string sequence = nodePepGroup.PeptideGroup.Sequence;
-                if (string.IsNullOrEmpty(sequence))
-                    continue;
-                if (!seqToNames.TryGetValue(sequence, out var names))
-                    seqToNames.Add(sequence, names = new List<string>());
-                if (!names.Contains(nodePepGroup.Name))
-                    names.Add(nodePepGroup.Name);
-            }
+            Dictionary<string, string> existToNewName;
             using (var reader = new StreamReader(fastaFile))
             {
-                foreach (var seq in FastaData.ParseFastaFile(reader))
-                {
-                    if (!seqToNames.TryGetValue(seq.Sequence, out var names))
-                        continue;
-                    seqToNames.Remove(seq.Sequence);
-                    foreach (var name in names.Where(name => !Equals(name, seq.Name)))
-                    {
-                        if (existToNewName.ContainsKey(name))
-                        {
-                            throw new IOException(string.Format(CultureInfo.CurrentCulture,
-                                SkylineResources.RenameProteinsDlg_UseFastaFile_The_document_contains_a_naming_conflict_The_name__0__is_currently_used_by_multiple_protein_sequences, name));
-                        }
-                        existToNewName.Add(name, seq.Name);
-                    }
-                }
+                existToNewName = _document.GetMoleculeGroupRenamesFromFasta(reader);
             }
             if (!SetNewNames(existToNewName))
             {
