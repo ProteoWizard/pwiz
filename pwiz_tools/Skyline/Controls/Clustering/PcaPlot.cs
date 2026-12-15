@@ -19,7 +19,6 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
@@ -39,9 +38,8 @@ namespace pwiz.Skyline.Controls.Clustering
 {
     public partial class PcaPlot : DataboundGraph
     {
-        private List<Tuple<string, PivotedProperties.SeriesGroup>> _datasetOptions;
+        private PcaPlotData _data;
         private bool _inUpdateControls;
-        private static readonly Color MISSING_COLOR = Color.Black;
         private readonly PcaCalculator _calculator;
         private PcaChoice _pcaChoice = PcaChoice.EMPTY;
         public PcaPlot()
@@ -89,16 +87,17 @@ namespace pwiz.Skyline.Controls.Clustering
             try
             {
                 _inUpdateControls = true;
-                var newDatasetOptions = GetDatasetOptions();
+                _data = Clusterer == null ? null : new PcaPlotData(Clusterer, ColorScheme, Localizer);
                 comboDataset.Items.Clear();
-                foreach (var tuple in newDatasetOptions)
+                var dataSets = _data?.DataSets ?? ImmutableList.Empty<PcaPlotData.DataSet>();
+                foreach (var dataSet in dataSets)
                 {
-                    comboDataset.Items.Add(tuple.Item1);
+                    comboDataset.Items.Add(dataSet.Caption);
                 }
 
-                if (newDatasetOptions.Any())
+                if (dataSets.Any())
                 {
-                    if (PcaChoiceValue.DataSetIndex < newDatasetOptions.Count)
+                    if (PcaChoiceValue.DataSetIndex < dataSets.Count)
                     {
                         comboDataset.SelectedIndex = PcaChoiceValue.DataSetIndex;
                     }
@@ -107,7 +106,6 @@ namespace pwiz.Skyline.Controls.Clustering
                         comboDataset.SelectedIndex = 0;
                     }
                 }
-                _datasetOptions = newDatasetOptions;
                 UpdateGraph();
             }
             finally
@@ -117,60 +115,14 @@ namespace pwiz.Skyline.Controls.Clustering
 
         }
 
-        private List<Tuple<string, PivotedProperties.SeriesGroup>> GetDatasetOptions()
-        {
-            var newDatasetOptions = new List<Tuple<string, PivotedProperties.SeriesGroup>>();
-            if (Clusterer == null)
-            {
-                return newDatasetOptions;
-            }
-            if (Clusterer.RowHeaderLevels.Any())
-            {
-                newDatasetOptions.Add(Tuple.Create(
-                    TextUtil.SpaceSeparate(Clusterer.RowHeaderLevels.Select(pd => pd.ColumnCaption.GetCaption(Localizer))),
-                    (PivotedProperties.SeriesGroup)null));
-            }
-
-            foreach (var seriesGroup in Clusterer.Properties.PivotedProperties.SeriesGroups)
-            {
-                if (seriesGroup.PivotKeys.Count <= 1)
-                {
-                    continue;
-                }
-
-                string caption;
-                var columnHeaders = Clusterer.Properties.GetColumnHeaders(seriesGroup).ToList();
-                if (columnHeaders.Any())
-                {
-                    caption = TextUtil.SpaceSeparate(columnHeaders.Select(c => c.SeriesCaption.GetCaption(Localizer)));
-                }
-                else
-                {
-                    var values = seriesGroup.SeriesList.Where(series =>
-                        Clusterer.Properties.GetColumnRole(series) is ClusterRole.Transform).ToList();
-                    if (values.Any())
-                    {
-                        caption = TextUtil.SpaceSeparate(values.Select(v => v.SeriesCaption.GetCaption(Localizer)));
-                    }
-                    else
-                    {
-                        continue;
-                    }
-                }
-                newDatasetOptions.Add(Tuple.Create(caption, seriesGroup));
-            }
-
-            return newDatasetOptions;
-        }
-
         public void UpdateGraph()
         {
-            if (Clusterer == null || _pcaChoice.DataSetIndex < 0 || _pcaChoice.DataSetIndex >= _datasetOptions.Count)
+            if (_data == null || _pcaChoice.DataSetIndex < 0 || _pcaChoice.DataSetIndex >= _data.DataSets.Count)
             {
                 return;
             }
             UpdateTitle(Resources.PcaPlot_RefreshData_PCA_Plot);
-            var seriesGroup = _datasetOptions[_pcaChoice.DataSetIndex].Item2;
+            var dataSet = _data.DataSets[_pcaChoice.DataSetIndex];
             List<SymbolType> symbolTypes = new List<SymbolType>()
             {
                 SymbolType.Square,
@@ -186,37 +138,22 @@ namespace pwiz.Skyline.Controls.Clustering
             };
 
             zedGraphControl1.GraphPane.CurveList.Clear();
-            var clusteredProperties = Clusterer.Properties;
-            Dictionary<ImmutableList<HeaderLevel>, PointPairList> pointLists;
-            int numberOfDimensions;
+            int numberOfDimensions = _data.GetDimensionCount(dataSet);
+            _pcaChoice = _pcaChoice.ConstrainComponents(numberOfDimensions);
+            var pointLists = _data.GetPoints(dataSet, _pcaChoice.XComponent, _pcaChoice.YComponent);
             string graphTitle;
-            if (seriesGroup == null)
+            if (dataSet.SeriesGroup == null)
             {
-                numberOfDimensions = clusteredProperties.RowValues.Count() +
-                                     clusteredProperties.PivotedProperties.SeriesGroups.SelectMany(group =>
-                                             group.SeriesList.Where(series =>
-                                                 clusteredProperties.GetColumnRole(series) is ClusterRole.Transform))
-                                         .Sum(series => series.PropertyIndexes.Count);
-                _pcaChoice = _pcaChoice.ConstrainComponents(numberOfDimensions);
-                pointLists = GetRowPointPairLists(_pcaChoice.XComponent, _pcaChoice.YComponent);
                 graphTitle = ClusteringResources.PcaPlot_UpdateGraph_PCA_on_rows;
             }
             else
             {
-                var valueSeriesList = seriesGroup.SeriesList.Where(series =>
-                    Clusterer.Properties.GetColumnRole(series) is ClusterRole.Transform).ToList();
-                numberOfDimensions = Clusterer.RowItems.Count * valueSeriesList.Count;
-                _pcaChoice = _pcaChoice.ConstrainComponents(numberOfDimensions);
-                pointLists = GetColumnPointPairLists(seriesGroup, _pcaChoice.XComponent, _pcaChoice.YComponent);
-                graphTitle = TextUtil.SpaceSeparate(
-                    valueSeriesList.Select(series => series.SeriesCaption.GetCaption(Localizer)));
-                if (clusteredProperties.RowHeaders.Any())
+                graphTitle = TextUtil.SpaceSeparate(dataSet.ValueCaptions);
+                var rowHeaderCaptions = _data.GetRowHeaderCaptions(Localizer).ToList();
+                if (rowHeaderCaptions.Any())
                 {
-                    graphTitle += ClusteringResources.PcaPlot_UpdateGraph__Across_ +
-                                  TextUtil.SpaceSeparate(
-                                      clusteredProperties.RowHeaders.Select(pd => pd.ColumnCaption.GetCaption(Localizer)));
+                    graphTitle += ClusteringResources.PcaPlot_UpdateGraph__Across_ + TextUtil.SpaceSeparate(rowHeaderCaptions);
                 }
-
             }
             numericUpDownYAxis.Maximum = numericUpDownXAxis.Maximum = numberOfDimensions;
             numericUpDownXAxis.Value = _pcaChoice.XComponent + 1;
@@ -248,7 +185,12 @@ namespace pwiz.Skyline.Controls.Clustering
                     color = entry.Key[colorHeaderLevel].Color;
                 }
 
-                var lineItem = new LineItem(label, entry.Value, color, symbolType)
+                var pointPairList = new PointPairList();
+                foreach (var point in entry.Value)
+                {
+                    pointPairList.Add(new PointPair(point.X, point.Y) { Tag = point.PointInfo });
+                }
+                var lineItem = new LineItem(label, pointPairList, color, symbolType)
                 {
                     Tag = entry.Key
                 };
@@ -263,85 +205,6 @@ namespace pwiz.Skyline.Controls.Clustering
             zedGraphControl1.GraphPane.Legend.IsVisible = zedGraphControl1.GraphPane.CurveList.Count < 16;
             zedGraphControl1.GraphPane.AxisChange();
             zedGraphControl1.Invalidate();
-        }
-
-        private Dictionary<ImmutableList<HeaderLevel>, PointPairList> GetRowPointPairLists(int xAxisIndex, int yAxisIndex)
-        {
-            var pointLists = new Dictionary<ImmutableList<HeaderLevel>, PointPairList>();
-            var results = Clusterer.PerformPcaOnRows(Math.Max(xAxisIndex, yAxisIndex) + 1);
-            var cellLocator = CellLocator.ForRow(Clusterer.Properties.RowHeaders);
-            for (int iRow = 0; iRow < results.ItemLabels.Count; iRow++)
-            {
-                var rowItem = results.ItemLabels[iRow];
-                var headers = new List<HeaderLevel>();
-                foreach (var pdHeader in Clusterer.Properties.RowHeaders)
-                {
-                    var objectValue = pdHeader.GetValue(rowItem);
-                    headers.Add(new HeaderLevel(pdHeader.ColumnCaption, objectValue,
-                        ColorScheme.GetColor(pdHeader, rowItem) ?? MISSING_COLOR));
-                }
-
-                var key = ImmutableList.ValueOf(headers);
-                PointPairList pointPairList;
-                if (!pointLists.TryGetValue(key, out pointPairList))
-                {
-                    pointPairList = new PointPairList();
-                    pointLists.Add(key, pointPairList);
-                }
-                var pointInfo = new PointInfo(key);
-                pointInfo = pointInfo.ChangeIdentityPath(cellLocator.GetSkylineDocNode(rowItem)?.IdentityPath)
-                    .ChangeReplicateName(cellLocator.GetReplicate(rowItem)?.Name);
-                var point = new PointPair(results.ItemComponents[iRow][xAxisIndex], results.ItemComponents[iRow][yAxisIndex])
-                {
-                    Tag = pointInfo
-                }; 
-                pointPairList.Add(point);
-            }
-
-            return pointLists;
-        }
-
-        private Dictionary<ImmutableList<HeaderLevel>, PointPairList> GetColumnPointPairLists(
-            PivotedProperties.SeriesGroup seriesGroup, int xAxisIndex, int yAxisIndex)
-        {
-            var pointLists = new Dictionary<ImmutableList<HeaderLevel>, PointPairList>();
-
-            var results = Clusterer.PerformPcaOnColumnGroup(seriesGroup, Math.Max(xAxisIndex, yAxisIndex) + 1);
-            var headerLevels = Clusterer.Properties.GetColumnHeaders(seriesGroup).ToList();
-
-
-            for (int iColumn = 0; iColumn < results.ItemComponents.Count; iColumn++)
-            {
-                var headers = new List<HeaderLevel>();
-                foreach (var series in headerLevels)
-                {
-                    var pd = series.PropertyDescriptors[iColumn];
-                    var objectValue = Clusterer.RowItems.Select(pd.GetValue).FirstOrDefault(value => null != value);
-                    headers.Add(new HeaderLevel(series.SeriesCaption, objectValue, ColorScheme.GetColor(series, objectValue) ?? MISSING_COLOR));
-                }
-                var key = ImmutableList.ValueOf(headers);
-                PointPairList pointPairList;
-                if (!pointLists.TryGetValue(key, out pointPairList))
-                {
-                    pointPairList = new PointPairList();
-                    pointLists.Add(key, pointPairList);
-                }
-                var pointInfo = new PointInfo(key);
-                var cellLocator = CellLocator.ForColumn(headerLevels.Select(series => series.PropertyDescriptors[iColumn]).ToList(),
-                    ImmutableList.Empty<DataPropertyDescriptor>());
-                var rowItem = Clusterer.RowItems[0];
-                pointInfo = pointInfo.ChangeIdentityPath(cellLocator.GetSkylineDocNode(rowItem)?.IdentityPath)
-                    .ChangeReplicateName(cellLocator.GetReplicate(rowItem)?.Name);
-                var pointPair = new PointPair(results.ItemComponents[iColumn][xAxisIndex],
-                    results.ItemComponents[iColumn][yAxisIndex])
-                {
-                    Tag = pointInfo
-                };
-
-                pointPairList.Add(pointPair);
-            }
-
-            return pointLists;
         }
 
         public PcaChoice PcaChoiceValue
@@ -376,60 +239,6 @@ namespace pwiz.Skyline.Controls.Clustering
             PcaChoiceValue = PcaChoiceValue.ChangeYComponent((int) numericUpDownYAxis.Value - 1);
         }
 
-        public class HeaderLevel
-        {
-            public HeaderLevel(IColumnCaption seriesCaption, object headerValue, Color color)
-            {
-                Caption = seriesCaption;
-                Value = headerValue;
-                Color = color;
-            }
-
-            public IColumnCaption Caption { get; }
-            public object Value { get; }
-            public Color Color { get; }
-
-            protected bool Equals(HeaderLevel other)
-            {
-                return Equals(Value, other.Value);
-            }
-
-            public override bool Equals(object obj)
-            {
-                if (ReferenceEquals(null, obj)) return false;
-                if (ReferenceEquals(this, obj)) return true;
-                if (obj.GetType() != this.GetType()) return false;
-                return Equals((HeaderLevel) obj);
-            }
-
-            public override int GetHashCode()
-            {
-                return (Value != null ? Value.GetHashCode() : 0);
-            }
-        }
-
-        public class PointInfo : Immutable
-        {
-            public PointInfo(IEnumerable<HeaderLevel> headerLevels)
-            {
-                HeaderLevels = ImmutableList.ValueOf(headerLevels);
-            }
-
-            public ImmutableList<HeaderLevel> HeaderLevels { get; private set; }
-            public IdentityPath IdentityPath { get; private set; }
-
-            public PointInfo ChangeIdentityPath(IdentityPath identityPath)
-            {
-                return ChangeProp(ImClone(this), im => im.IdentityPath = identityPath);
-            }
-            public string ReplicateName { get; private set; }
-
-            public PointInfo ChangeReplicateName(string replicateName)
-            {
-                return ChangeProp(ImClone(this), im => im.ReplicateName = replicateName);
-            }
-        }
-
         private void comboDataset_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (_inUpdateControls)
@@ -451,7 +260,7 @@ namespace pwiz.Skyline.Controls.Clustering
             return true;
         }
 
-        private PointInfo PointInfoFromMousePoint(Point point)
+        private PcaPlotData.PointInfo PointInfoFromMousePoint(Point point)
         {
             if (!zedGraphControl1.GraphPane.FindNearestPoint(point, out CurveItem nearestCurve, out int iNearest))
             {
@@ -463,7 +272,7 @@ namespace pwiz.Skyline.Controls.Clustering
                 return null;
             }
 
-            var pointInfo = nearestCurve.Points[iNearest].Tag as PointInfo;
+            var pointInfo = nearestCurve.Points[iNearest].Tag as PcaPlotData.PointInfo;
             return pointInfo;
         }
 
@@ -540,101 +349,6 @@ namespace pwiz.Skyline.Controls.Clustering
             return PersistentString.Parse(base.GetPersistentString())
                 .Append(PcaChoiceValue.ToPersistentStringPart())
                 .ToString();
-        }
-
-        public class PcaChoice : Immutable
-        {
-            public static readonly PcaChoice EMPTY = new PcaChoice(0, 1, -1);
-
-            public PcaChoice(int xComponent, int yComponent, int dataSetIndex)
-            {
-                XComponent = xComponent;
-                YComponent = yComponent;
-                DataSetIndex = dataSetIndex;
-            }
-            public int XComponent { get; private set; }
-
-            public PcaChoice ChangeXComponent(int xComponent)
-            {
-                return ChangeProp(ImClone(this), im => im.XComponent = xComponent);
-            }
-            public int YComponent { get; private set; }
-
-            public PcaChoice ChangeYComponent(int yComponent)
-            {
-                return ChangeProp(ImClone(this), im => im.YComponent = yComponent);
-            }
-            public int DataSetIndex { get; private set; }
-
-            public PcaChoice ConstrainComponents(int numberOfDimensions)
-            {
-                if (XComponent < numberOfDimensions && YComponent < numberOfDimensions)
-                {
-                    return this;
-                }
-
-                return ChangeProp(ImClone(this), im =>
-                {
-                    im.XComponent = Math.Min(im.XComponent, numberOfDimensions - 1);
-                    im.YComponent = Math.Min(im.YComponent, numberOfDimensions - 1);
-                });
-            }
-
-            public PcaChoice ChangeDataSetIndex(int dataSetIndex)
-            {
-                return ChangeProp(ImClone(this), im => im.DataSetIndex = dataSetIndex);
-            }
-
-            public string ToPersistentStringPart()
-            {
-                return string.Join(@",", XComponent.ToString(CultureInfo.InvariantCulture),
-                    YComponent.ToString(CultureInfo.InvariantCulture),
-                    DataSetIndex.ToString(CultureInfo.InvariantCulture));
-            }
-
-            public static PcaChoice ParsePersistentString(string str)
-            {
-                var parts = str.Split(',');
-                if (parts.Length != 3)
-                {
-                    return null;
-                }
-
-                var intParts = new List<int>();
-                foreach (var part in parts)
-                {
-                    if (!int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out int intPart))
-                    {
-                        return null;
-                    }
-                    intParts.Add(intPart);
-                }
-                return new PcaChoice(intParts[0], intParts[1], intParts[2]);
-            }
-
-            protected bool Equals(PcaChoice other)
-            {
-                return XComponent == other.XComponent && YComponent == other.YComponent && DataSetIndex == other.DataSetIndex;
-            }
-
-            public override bool Equals(object obj)
-            {
-                if (ReferenceEquals(null, obj)) return false;
-                if (ReferenceEquals(this, obj)) return true;
-                if (obj.GetType() != this.GetType()) return false;
-                return Equals((PcaChoice) obj);
-            }
-
-            public override int GetHashCode()
-            {
-                unchecked
-                {
-                    var hashCode = XComponent;
-                    hashCode = (hashCode * 397) ^ YComponent;
-                    hashCode = (hashCode * 397) ^ DataSetIndex;
-                    return hashCode;
-                }
-            }
         }
     }
 }
