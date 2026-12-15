@@ -269,20 +269,7 @@ namespace pwiz.Skyline.Menus
 
         private SrmDocument RenameProtein(SrmDocument doc, RenameProteinsDlg dlg)
         {
-            foreach (var name in dlg.DictNameToName.Keys)
-            {
-                PeptideGroupDocNode node = Document.MoleculeGroups.FirstOrDefault(peptideGroup => Equals(name, peptideGroup.Name));
-                if (node != null)
-                {
-                    var renameProtein = new RenameProteinsDlg.RenameProteins { CurrentName = name, NewName = dlg.DictNameToName[name] };
-                    if (renameProtein.CurrentName != renameProtein.NewName)
-                    {
-                        doc = (SrmDocument)doc.ReplaceChild(node.ChangeName(renameProtein.NewName));
-                    }
-                }
-
-            }
-            return doc;
+            return doc.RenameMoleculeGroups(dlg.DictNameToName);
         }
 
         public void sortProteinsByNameToolStripMenuItem_Click(object sender, EventArgs e)
@@ -307,31 +294,8 @@ namespace pwiz.Skyline.Menus
 
         private void PerformSort(string title, Comparison<PeptideGroupDocNode> comparison, MessageType type)
         {
-            ModifyDocument(title, doc =>
-            {
-                var listIrt = new List<PeptideGroupDocNode>();
-                var listProteins = new List<PeptideGroupDocNode>(doc.Children.Count);
-                var listDecoy = new List<PeptideGroupDocNode>();
-                foreach (var nodePepGroup in doc.MoleculeGroups)
-                {
-                    if (nodePepGroup.IsDecoy)
-                    {
-                        listDecoy.Add(nodePepGroup);
-                    }
-                    else if (nodePepGroup.PeptideCount > 0 && nodePepGroup.Peptides.All(nodePep => nodePep.GlobalStandardType == StandardType.IRT))
-                    {
-                        listIrt.Add(nodePepGroup);
-                    }
-                    else
-                    {
-                        listProteins.Add(nodePepGroup);
-                    }
-                }
-                listIrt.Sort(comparison);
-                listProteins.Sort(comparison);
-                listDecoy.Sort(comparison);
-                return (SrmDocument)doc.ChangeChildrenChecked(listIrt.Concat(listProteins).Concat(listDecoy).ToArray());
-            }, docPair => AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(type, docPair.NewDocumentType)));
+            ModifyDocument(title, doc => doc.SortMoleculeGroups(comparison),
+                docPair => AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(type, docPair.NewDocumentType)));
         }
 
         private void acceptPeptidesMenuItem_Click(object sender, EventArgs e)
