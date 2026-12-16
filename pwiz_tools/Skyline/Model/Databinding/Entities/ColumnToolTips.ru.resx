@@ -98,15 +98,15 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AbsFoldChange">
-    <value>Абсолютное значение кратности изменения</value>
+    <value>Абсолютное значение кратного изменения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="AbsLog2FoldChange">
-    <value>Абсолютное значение двоичного логарифма кратности изменения</value>
+    <value>Абсолютное значение двоичного логарифма кратного изменения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Abundance">
-    <value>Значение для этого повтора, использованное при расчете кратности изменения. Число зависит от метода нормализации, а также от того, на каком уровне рассчитывается кратность изменения: белков или пептидов.</value>
+    <value>Значение для этого повтора, использованное при расчете кратного изменения. Число зависит от метода нормализации, а также от того, на каком уровне рассчитывается кратное изменение: белков или пептидов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Accuracy">
@@ -368,7 +368,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CollisionCrossSection">
-    <value>Сечение столкновений прекурсора</value>
+    <value>Сечение столкновения прекурсора</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CollisionEnergy">
@@ -385,7 +385,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ConfidenceLevel">
-    <value>Доверительная вероятность, использованная для определения доверительного интервала кратности изменения.</value>
+    <value>Доверительная вероятность, использованная для определения доверительного интервала кратного изменения.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ConstantNeutralLoss">
@@ -472,7 +472,7 @@ BestRetentionTime прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="DetectionQValue">
-    <value>Оценка частоты ложных обнаружений (FDR), присваиваемая каждому выбранному пику мишени после применения модели mProphet.</value>
+    <value>Оценка доли ложноположительных идентификаций (FDR), присваиваемая каждому выбранному пику целевого объекта после применения модели mProphet.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="DetectionZScore">
@@ -555,23 +555,23 @@ BestRetentionTime прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitCollisionalCrossSection">
-    <value>Точное требуемое сечение столкновений (в квадратных ангстремах), которое преобразуется в ионную подвижность и используется для извлечения хроматограмм из масс-спектров с ионной подвижностью; переопределяет все значения модели. </value>
+    <value>Точное требуемое сечение столкновения (в квадратных ангстремах), которое преобразуется в ионную подвижность и используется для извлечения хроматограмм из масс-спектров с ионной подвижностью; переопределяет все значения модели. </value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitCollisionEnergy">
-    <value>Точная требуемая энергия соударений для мишени в методах SRM или списках переходов; переопределяет все значения модели, библиотеки оптимизации или явные значения для прекурсора.</value>
+    <value>Точная требуемая энергия соударений для целевого объекта в методах SRM или списках переходов; переопределяет все значения модели, библиотеки оптимизации или явные значения для прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitCompensationVoltage">
-    <value>Точное требуемое компенсационное напряжение (фильтр ионной подвижности) для мишени в методах SRM или списках переходов; переопределяет все значения модели и библиотеки оптимизации.</value>
+    <value>Точное требуемое компенсирующее напряжение (фильтр ионной подвижности) для целевого объекта в методах SRM или списках переходов; переопределяет все значения модели и библиотеки оптимизации.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitConeVoltage">
-    <value>Точное требуемое напряжение на конусе (только для приборов Waters) для мишени в методах SRM или списках переходов.</value>
+    <value>Точное требуемое напряжение на конусе (только для приборов Waters) для целевого объекта в методах SRM или списках переходов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitDeclusteringPotential">
-    <value>Точный требуемый потенциал декластеризации (только для приборов SCIEX) для мишени в методах SRM или списках переходов; переопределяет все значения модели.</value>
+    <value>Точный требуемый потенциал декластеризации (только для приборов SCIEX) для целевого объекта в методах SRM или списках переходов; переопределяет все значения модели.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitDriftTimeHighEnergyOffsetMsec">
@@ -600,15 +600,15 @@ BestRetentionTime прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitRetentionTime">
-    <value>Точное прогнозируемое время удерживания (в минутах) для мишени; переопределяет все остальные методы прогнозирования.</value>
+    <value>Точное предсказанное время удерживания (в минутах) для целевого объекта; переопределяет все остальные методы предсказания.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitRetentionTimeWindow">
-    <value>Точное требуемое окно времени удерживания (в минутах) для мишени; переопределяет все остальные настройки, используемые для вычисления этого значения.</value>
+    <value>Точное требуемое окно времени удерживания (в минутах) для целевого объекта; переопределяет все остальные настройки, используемые для вычисления этого значения.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitSLens">
-    <value>Точное требуемое значение S-линзы (только для приборов Thermo) для мишени в методах SRM или списках переходов.</value>
+    <value>Точное требуемое значение S-линзы (только для приборов Thermo) для целевого объекта в методах SRM или списках переходов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Features">
@@ -641,7 +641,7 @@ BestRetentionTime прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="FoldChange">
-    <value>Значение кратности изменения. Кратность изменения - это отношение нормализованной интенсивности опытной группы к нормализованной интенсивности контрольной группы.</value>
+    <value>Значение кратного изменения. Кратное изменение - это отношение нормализованной интенсивности опытной группы к нормализованной интенсивности контрольной группы.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="FoldChangeResult">
@@ -670,7 +670,7 @@ BestRetentionTime прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Fwhm">
-    <value>Полная ширина на половине высоты (FWHM) пика перехода.</value>
+    <value>Ширина пика перехода на половине высоты (FWHM).</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="FwhmDegenerate">
@@ -805,14 +805,14 @@ BestRetentionTime прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="IsotopeDistProportion">
-    <value>Доля всего изотопного распределения, прогнозируемая для
+    <value>Доля всего изотопного распределения, предсказанная для
 этого изотопного пика. В настоящее время доступна только для переходов прекурсоров, отфильтрованных из сканов MS1
 высокого разрешения.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="IsotopeDistRank">
     <value>Ранг на основе IsotopeDistProportion среди всех изотопных
-пиков прогнозируемого изотопного распределения; в интерфейсе отображается как “(irank #)”.
+пиков предсказанного изотопного распределения; в интерфейсе отображается как “(irank #)”.
 В настоящее время доступен только для переходов прекурсоров, отфильтрованных из сканов MS1
 высокого разрешения.</value>
     <comment>Needs Review:New resource</comment>
@@ -820,7 +820,7 @@ BestRetentionTime прекурсора.</value>
   <data name="IsotopeDotProduct">
     <value>Вычисление скалярного произведения, описанное выше, но между
 отдельными площадями пиков прекурсора (M, M+1, M+2 и т. д.) и интенсивностями
-прогнозируемого изотопного распределения или #N/A, если переход не является изотопом прекурсора
+предсказанного изотопного распределения или #N/A, если переход не является изотопом прекурсора
 или хроматограмма не извлечена из данных MS1 высокого разрешения.</value>
     <comment>Needs Review:New resource</comment>
   </data>
@@ -895,7 +895,7 @@ BestRetentionTime прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LibraryCollisionCrossSection">
-    <value>Сечение столкновений прекурсора из библиотеки ионной подвижности</value>
+    <value>Сечение столкновения прекурсора из библиотеки ионной подвижности</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LibraryDotProduct">
@@ -974,11 +974,11 @@ BestRetentionTime прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LinearFit">
-    <value>Результат линейной регрессии для определения кратности изменения.</value>
+    <value>Результат линейной регрессии для определения кратного изменения.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Log2FoldChange">
-    <value>Двоичный логарифм значения кратности изменения.</value>
+    <value>Двоичный логарифм значения кратного изменения.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Losses">
@@ -1014,7 +1014,7 @@ BestRetentionTime прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MaxDetectionQValue" xml:space="preserve">
-    <value>Максимум оценки частоты ложных обнаружений (FDR), присвоенной каждому выбранному пику мишени после применения
+    <value>Максимум оценки доли ложноположительных идентификаций (FDR), присвоенной каждому выбранному пику целевого объекта после применения
 модели mProphet.</value>
     <comment>Needs Review:New resource</comment>
   </data>
@@ -1024,11 +1024,11 @@ BestRetentionTime прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MaxFoldChange">
-    <value>Верхняя граница доверительного интервала кратности изменения.</value>
+    <value>Верхняя граница доверительного интервала кратного изменения.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MaxFwhm">
-    <value>Максимальная полная ширина на половине высоты (FWHM) среди переходов
+    <value>Максимальная ширина пика на половине высоты (FWHM) среди переходов
 прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
@@ -1093,7 +1093,7 @@ BestRetentionTime прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MedianDetectionQValue" xml:space="preserve">
-    <value>Медиана оценки частоты ложных обнаружений (FDR), присвоенной каждому выбранному пику мишени после применения модели mProphet.</value>
+    <value>Медиана оценки доли ложноположительных идентификаций (FDR), присвоенной каждому выбранному пику целевого объекта после применения модели mProphet.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MedianPeakArea">
@@ -1104,7 +1104,7 @@ BestRetentionTime прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Message">
-    <value>Предупреждение (если есть) об отсутствующих значениях, которые могут повлиять на сравнение значения "Необработанные" между повторами.</value>
+    <value>Предупреждение (если есть) о пропущенных значениях, которые могут повлиять на сравнение значения "Необработанные" между повторами.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Min">
@@ -1116,11 +1116,11 @@ BestRetentionTime прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MinDetectionQValue" xml:space="preserve">
-    <value>Минимум оценки частоты ложных обнаружений (FDR), присвоенной каждому выбранному пику мишени после применения модели mProphet.</value>
+    <value>Минимум оценки доли ложноположительных идентификаций (FDR), присвоенной каждому выбранному пику целевого объекта после применения модели mProphet.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MinFoldChange">
-    <value>Нижняя граница доверительного интервала кратности изменения.</value>
+    <value>Нижняя граница доверительного интервала кратного изменения.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MinRetentionTime">
@@ -1133,7 +1133,7 @@ BestRetentionTime прекурсора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MissedCleavages">
-    <value>Число сайтов пропущенного расщепления в последовательности пептида</value>
+    <value>Число пропущенных сайтов расщепления в последовательности пептида</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ModelScore">
@@ -1341,7 +1341,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="OptCompensationVoltage">
-    <value>Значение компенсационного напряжения (для фильтрации по ионной подвижности), соответствующее OptStep, если выполняется оптимизация компенсационного напряжения</value>
+    <value>Значение компенсирующего напряжения (для фильтрации по ионной подвижности), соответствующее OptStep, если выполняется оптимизация компенсирующего напряжения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="OptDeclusteringPotential">
@@ -1388,7 +1388,7 @@ OptStep, если выполняется оптимизация потенциа
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PeakQValue">
-    <value>Расчетное q-значение (частота ложных обнаружений), которое получил бы пик с такой оценкой, если бы он был выбран Skyline.</value>
+    <value>Расчетное q-значение (доля ложноположительных идентификаций), которое получил бы пик с такой оценкой, если бы он был выбран Skyline.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PeakRank">
@@ -1539,7 +1539,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PrecursorExplicitCollisionEnergy" xml:space="preserve">
-    <value>Точная требуемая энергия соударений для мишени в методах SRM или списках переходов; переопределяет все значения модели и библиотеки оптимизации. В свою очередь может быть переопределена явной энергией соударений для отдельного перехода.</value>
+    <value>Точная требуемая энергия соударений для целевого объекта в методах SRM или списках переходов; переопределяет все значения модели и библиотеки оптимизации. В свою очередь может быть переопределена явной энергией соударений для отдельного перехода.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PrecursorIonFormula">
@@ -1574,7 +1574,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PrecursorNormalizedAreaMessage">
-    <value>Предупреждение, если отсутствующие значения влияют на сравнение значения "Нормализованная площадь прекурсора" между повторами</value>
+    <value>Предупреждение, если пропущенные значения влияют на сравнение значения "Нормализованная площадь прекурсора" между повторами</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PrecursorNormalizedAreaRaw">
@@ -1637,7 +1637,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PredictedRetentionTime">
-    <value>Время удерживания, прогнозируемое регрессией времени удерживания
+    <value>Время удерживания, предсказанное регрессией времени удерживания
 между набором измеренных результатов и калькулятором времени удерживания (в настоящее время доступен только
 SSRCalc 3.0), или #N/A, если регрессия времени удерживания не назначена.</value>
     <comment>Needs Review:New resource</comment>
@@ -1820,7 +1820,7 @@ MinRetentionTime, позволяющая оценить разброс изме�
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="RatioDotProduct">
-    <value>Соответствует значению "rdotp", отображаемому в интерфейсе. Вычисление скалярного произведения, описанное для столбца "Библиотечное скалярное произведение", но между площадями пиков прекурсора (например, легкого) и площадями пиков прекурсора стандартного типа (например, тяжелого), или #N/A, если стандартного типа нет или прекурсор сам относится к стандартному типу.</value>
+    <value>Соответствует значению "rdotp", отображаемому в интерфейсе. Вычисление скалярного произведения, описанное для столбца "Скалярное произведение с библиотекой", но между площадями пиков прекурсора (например, легкого) и площадями пиков прекурсора стандартного типа (например, тяжелого), или #N/A, если стандартного типа нет или прекурсор сам относится к стандартному типу.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="RatioToStandard">
@@ -1884,11 +1884,11 @@ MinRetentionTime, позволяющая оценить разброс изме�
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ReplicateAbundance">
-    <value>Сведения о значениях повтора, использованных для расчета кратности изменения</value>
+    <value>Сведения о значениях повтора, использованных для расчета кратного изменения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ReplicateAbundances">
-    <value>Набор значений отдельных повторов, использованных для расчета кратности изменения</value>
+    <value>Набор значений отдельных повторов, использованных для расчета кратного изменения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ReplicateCalibrationCurve">
@@ -2001,8 +2001,8 @@ Needs Review:New resource</comment>
       Стандарт (внешний стандарт с известным количеством аналита для калибровочной кривой)
       Контроль качества (с известным количеством аналита для проверки калибровки)
       Растворитель
-      Бланк
-      Двойной бланк</value>
+      Холостой
+      Двойной холостой</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ScanDescription">
@@ -2042,7 +2042,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SpectrumFilter">
-    <value>Дополнительные критерии, которым должны удовлетворять спектры для включения в хроматограмму выделенного иона</value>
+    <value>Дополнительные критерии, которым должны удовлетворять спектры для включения в экстрагированную ионную хроматограмму</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SpectrumIds">

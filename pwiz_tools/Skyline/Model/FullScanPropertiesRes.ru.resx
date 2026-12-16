@@ -178,7 +178,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Description_CCS" xml:space="preserve">
-    <value>Сечение столкновений (CCS) иона, изолированного для получения спектра</value>
+    <value>Сечение столкновения (CCS) иона, изолированного для получения спектра</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="IonMobility" xml:space="preserve">
@@ -382,7 +382,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="dotp" xml:space="preserve">
-    <value>Библиотечное скалярное произведение</value>
+    <value>Скалярное произведение с библиотекой</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Description_dotp" xml:space="preserve">

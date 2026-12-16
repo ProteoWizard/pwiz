@@ -118,11 +118,11 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AbsFoldChange">
-    <value>Абсолютная кратность изменения</value>
+    <value>Абсолютное кратное изменение</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="AbsLog2FoldChange">
-    <value>Абсолютный log2 кратности изменения</value>
+    <value>Абсолютный log2 кратного изменения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Abundance">
@@ -366,11 +366,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CollisionalCrossSection">
-    <value>Сечение столкновений</value>
+    <value>Сечение столкновения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CollisionCrossSection">
-    <value>Сечение столкновений</value>
+    <value>Сечение столкновения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CollisionEnergy">
@@ -378,7 +378,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CompensationVoltage">
-    <value>Компенсационное напряжение</value>
+    <value>Компенсирующее напряжение</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ConcentrationMultiplier">
@@ -546,7 +546,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitCollisionalCrossSection">
-    <value>Явное сечение столкновений</value>
+    <value>Явное сечение столкновения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitCollisionEnergy">
@@ -554,7 +554,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitCompensationVoltage">
-    <value>Явное компенсационное напряжение</value>
+    <value>Явное компенсирующее напряжение</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitConeVoltage">
@@ -630,11 +630,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="FoldChange">
-    <value>Кратность изменения</value>
+    <value>Кратное изменение</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="FoldChangeResult">
-    <value>Результат кратности изменения</value>
+    <value>Результат кратного изменения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="FragmentIon">
@@ -854,11 +854,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LibraryCollisionCrossSection">
-    <value>Библиотечное сечение столкновений</value>
+    <value>Библиотечное сечение столкновения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LibraryDotProduct">
-    <value>Библиотечное скалярное произведение</value>
+    <value>Скалярное произведение с библиотекой</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LibraryIntensity">
@@ -922,7 +922,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Log2FoldChange">
-    <value>Log2 кратности изменения</value>
+    <value>Log2 кратного изменения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Losses">
@@ -966,7 +966,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MaxFoldChange">
-    <value>Макс. кратность изменения</value>
+    <value>Макс. кратное изменение</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MaxFwhm">
@@ -1058,7 +1058,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MinFoldChange">
-    <value>Мин. кратность изменения</value>
+    <value>Мин. кратное изменение</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MinRetentionTime">
@@ -1258,7 +1258,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="OptCompensationVoltage">
-    <value>Опт. компенсационное напряжение</value>
+    <value>Опт. компенсирующее напряжение</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="OptDeclusteringPotential">
@@ -1526,11 +1526,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PredictedResultRetentionTime">
-    <value>Прогнозируемое время удерживания для результата</value>
+    <value>Предсказанное время удерживания для результата</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PredictedRetentionTime">
-    <value>Прогнозируемое время удерживания</value>
+    <value>Предсказанное время удерживания</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PresetScanConfiguration">

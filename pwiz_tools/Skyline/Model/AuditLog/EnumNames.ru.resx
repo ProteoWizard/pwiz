@@ -198,11 +198,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LodCalculation_blank_plus_2_sd" xml:space="preserve">
-    <value>Бланк плюс 2 * SD</value>
+    <value>Холостой образец плюс 2 * SD</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LodCalculation_blank_plus_3_sd" xml:space="preserve">
-    <value>Бланк плюс 3 * SD</value>
+    <value>Холостой образец плюс 3 * SD</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LodCalculation_none" xml:space="preserve">
@@ -370,7 +370,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="RetentionTimeFilterType_scheduling_windows" xml:space="preserve">
-    <value>Использовать только сканы в пределах прогнозируемого RT</value>
+    <value>Использовать только сканы в пределах предсказанного RT</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="String1FullScanMassAnalyzerType_centroided" xml:space="preserve">
@@ -414,15 +414,15 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="eIonMobilityUnits_compensation_V" xml:space="preserve">
-    <value>Компенсационное напряжение (V)</value>
+    <value>Компенсирующее напряжение (V)</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SampleType_blank" xml:space="preserve">
-    <value>Бланк</value>
+    <value>Холостой</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SampleType_double_blank" xml:space="preserve">
-    <value>Двойной бланк</value>
+    <value>Двойной холостой</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SampleType_qc" xml:space="preserve">

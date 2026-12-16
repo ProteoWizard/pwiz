@@ -279,7 +279,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SearchSettingsParamsFileParser_ImportFromFile_Unable_to_detect_search_engine_from_params_file__0_" xml:space="preserve">
-    <value>Не удалось определить поисковую программу по файлу параметров: {0}</value>
+    <value>Не удалось определить поисковую систему по файлу параметров: {0}</value>
     <comment>Needs Review:New resource</comment>
   </data>
 </root>

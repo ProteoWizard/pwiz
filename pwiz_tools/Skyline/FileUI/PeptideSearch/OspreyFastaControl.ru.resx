@@ -28,7 +28,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="lblMissedCleavages.Text" xml:space="preserve">
-    <value>&amp;Макс. число пропущенных расщеплений:</value>
+    <value>&amp;Макс. число пропущенных сайтов расщепления:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">

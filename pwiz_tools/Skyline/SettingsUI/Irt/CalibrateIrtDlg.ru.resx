@@ -146,7 +146,7 @@
     <value>True</value>
   </metadata>
   <data name="calibratePeptides.HeaderText" xml:space="preserve">
-    <value>Мишень</value>
+    <value>Целевой объект</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <metadata name="calibrateMeasuredRt.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">

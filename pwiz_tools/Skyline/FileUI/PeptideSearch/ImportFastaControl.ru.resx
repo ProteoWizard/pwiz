@@ -145,7 +145,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="label2.Text" xml:space="preserve">
-    <value>Макс. число &amp;пропущенных расщеплений:</value>
+    <value>Макс. число &amp;пропущенных сайтов расщепления:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="label3.Text" xml:space="preserve">
@@ -180,11 +180,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="comboQValueLevel.ToolTip" xml:space="preserve">
-    <value>Значение уровня эксперимента из библиотеки, по которому фильтруются импортируемые мишени</value>
+    <value>Значение уровня эксперимента из библиотеки, по которому фильтруются импортируемые целевые объекты</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="textQValueCutoff.ToolTip" xml:space="preserve">
-    <value>Импортируются только мишени, запись библиотеки которых имеет значение уровня эксперимента не выше этого порогового значения. Оставьте поле пустым, чтобы импортировать все мишени.</value>
+    <value>Импортируются только целевые объекты, запись библиотеки которых имеет значение уровня эксперимента не выше этого порогового значения. Оставьте поле пустым, чтобы импортировать все целевые объекты.</value>
     <comment>Needs Review:New resource</comment>
   </data>
 </root>

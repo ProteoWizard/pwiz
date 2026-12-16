@@ -177,7 +177,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="abundanceTargetsMenuItem.Text" xml:space="preserve">
-    <value>Мишени</value>
+    <value>Целевые объекты</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="excludeTargetsStandardsMenuItem.Text" xml:space="preserve">

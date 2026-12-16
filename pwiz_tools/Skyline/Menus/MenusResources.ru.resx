@@ -119,11 +119,11 @@
   </resheader>
   <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
   <data name="ChromatogramContextMenu_Collision_Cross_Section" xml:space="preserve">
-    <value>Сечение столкновений</value>
+    <value>Сечение столкновения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ChromatogramContextMenu_InsertIonMobilityMenuItems_Compensation_Voltage" xml:space="preserve">
-    <value>Компенсационное напряжение</value>
+    <value>Компенсирующее напряжение</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ChromatogramContextMenu_InsertIonMobilityMenuItems_Drift_Time" xml:space="preserve">
@@ -199,7 +199,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_ExpandProteins_The_number_of_targets_exceeds_the_limit_for_this_operation_" xml:space="preserve">
-    <value>Число мишеней превышает допустимый предел для этой операции.</value>
+    <value>Число целевых объектов превышает допустимый предел для этой операции.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_generateDecoysMenuItem_Click_Are_you_sure_you_want_to_continue" xml:space="preserve">
@@ -327,7 +327,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_ShowCompareModelsDlg_The_document_must_have_targets_in_order_to_compare_model_peak_picking_" xml:space="preserve">
-    <value>Для сравнения выбора пиков моделями документ должен содержать мишени.</value>
+    <value>Для сравнения выбора пиков моделями документ должен содержать целевые объекты.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_ShowGenerateDecoysDlg_Generate_Decoys" xml:space="preserve">
@@ -403,7 +403,7 @@
   </data>
   <data name="EditMenu_ImputePeakBoundaries_" xml:space="preserve">
     <value>Для этого документа не выбраны параметры импутации.
-Чтобы выбрать параметры импутации, перейдите на вкладку "Прогнозирование" в окне "Настройки пептидов".</value>
+Чтобы выбрать параметры импутации, перейдите на вкладку "Предсказание" в окне "Настройки пептидов".</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditMenu_ImputePeakBoundaries_Imputing_peak_boundaries" xml:space="preserve">

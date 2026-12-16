@@ -65,11 +65,11 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="_build_entrapment_fasta" xml:space="preserve">
-    <value>Построить пептидный файл FASTA, по которому прогнозируется библиотека: результат расщепления белков из --db с ложными пептидами и, при --entrapment, пептидами-ловушками; манифест пар записывается в --manifest.</value>
+    <value>Построить пептидный файл FASTA, по которому предсказывается библиотека: результат расщепления белков из --db с ложными пептидами и, при --entrapment, пептидами-ловушками; манифест пар записывается в --manifest.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_reconcile_manifest" xml:space="preserve">
-    <value>Записать манифест пар из --manifest, согласованный с прогнозируемой библиотекой из --predicted-library, исключив пары, которые библиотека сохранила не полностью.</value>
+    <value>Записать манифест пар из --manifest, согласованный с предсказанной библиотекой из --predicted-library, исключив пары, которые библиотека сохранила не полностью.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_manifest" xml:space="preserve">
@@ -77,7 +77,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_predicted_library" xml:space="preserve">
-    <value>Прогнозируемая библиотека (TSV или .blib), с которой согласуется манифест.</value>
+    <value>Предсказанная библиотека (TSV или .blib), с которой согласуется манифест.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_model_info" xml:space="preserve">
@@ -85,11 +85,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_db" xml:space="preserve">
-    <value>Файл FASTA, по которому прогнозируется библиотека (пептиды в том виде, в каком их записывает --build-entrapment-fasta, или белки), либо белки, которые расщепляет --build-entrapment-fasta. При обучении (--i) — библиотека, прогнозируемая затем дообученными моделями.</value>
+    <value>Файл FASTA, по которому предсказывается библиотека (пептиды в том виде, в каком их записывает --build-entrapment-fasta, или белки), либо белки, которые расщепляет --build-entrapment-fasta. При обучении (--i) — библиотека, предсказываемая затем дообученными моделями.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_i" xml:space="preserve">
-    <value>Результаты Osprey для обучения: его .blib с --ms или его обучающие экспорты (.training.parquet одного прогона, их список через запятую или папка с ними) с --ms или без. Если указан .blib без --ms, вместо обучения прогнозируется библиотека, как в Carafe.</value>
+    <value>Результаты Osprey для обучения: его .blib с --ms или его обучающие экспорты (.training.parquet одного прогона, их список через запятую или папка с ними) с --ms или без. Если указан .blib без --ms, вместо обучения предсказывается библиотека, как в Carafe.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_ms" xml:space="preserve">
@@ -105,11 +105,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_enzyme" xml:space="preserve">
-    <value>Фермент, по индексу или имени в таблице ферментов ниже (по умолчанию 1, Trypsin). Индекс 0, неспецифичный, расщепляет после каждого остатка и задает 100 пропущенных расщеплений; NoCut, последний, никогда не расщепляет, поэтому каждая запись FASTA — один пептид.</value>
+    <value>Фермент, по индексу или имени в таблице ферментов ниже (по умолчанию 1, Trypsin). Индекс 0, неспецифичный, расщепляет после каждого остатка и задает 100 пропущенных сайтов расщепления; NoCut, последний, никогда не расщепляет, поэтому каждая запись FASTA — один пептид.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_miss_c" xml:space="preserve">
-    <value>Максимальное число пропущенных расщеплений (по умолчанию 2).</value>
+    <value>Максимальное число пропущенных сайтов расщепления (по умолчанию 2).</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_min_length" xml:space="preserve">
@@ -149,7 +149,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_max_pep_charge" xml:space="preserve">
-    <value>Максимальный заряд прекурсора (по умолчанию 3 для построения FASTA, 4 для прогнозирования библиотеки).</value>
+    <value>Максимальный заряд прекурсора (по умолчанию 3 для построения FASTA, 4 для предсказания библиотеки).</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_i2l" xml:space="preserve">
@@ -229,19 +229,19 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_nce" xml:space="preserve">
-    <value>Нормализованная энергия соударений, для которой прогнозирует модель MS2 (по умолчанию 27 или та, при которой обучена используемая дообученная модель).</value>
+    <value>Нормализованная энергия соударений, для которой выполняет предсказание модель MS2 (по умолчанию 27 или та, при которой обучена используемая дообученная модель).</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_ms_instrument" xml:space="preserve">
-    <value>Прибор, для которого прогнозируются интенсивности фрагментов (по умолчанию Eclipse или тот, на данных которого обучена дообученная модель). Каждое имя выбирает одну из пяти групп приборов, известных предобученной модели: QE (QE, QE+, QEHF, QEHFX, Exploris), Lumos (Lumos, Fusion, Eclipse, Astral, Stellar, Velos, Elite, приборы Tribrid), timsTOF, SciexTOF и ThermoTOF.</value>
+    <value>Прибор, для которого предсказываются интенсивности фрагментов (по умолчанию Eclipse или тот, на данных которого обучена дообученная модель). Каждое имя выбирает одну из пяти групп приборов, известных предобученной модели: QE (QE, QE+, QEHF, QEHFX, Exploris), Lumos (Lumos, Fusion, Eclipse, Astral, Stellar, Velos, Elite, приборы Tribrid), timsTOF, SciexTOF и ThermoTOF.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_activation" xml:space="preserve">
-    <value>Тип фрагментации, для которого прогнозируется библиотека: beam-CID (HCD, а также CID приборов Sciex и Bruker) или reCID (резонансная CID в ионной ловушке). Если не указан — тот, на котором обучена дообученная модель.</value>
+    <value>Тип фрагментации, для которого предсказывается библиотека: beam-CID (HCD, а также CID приборов Sciex и Bruker) или reCID (резонансная CID в ионной ловушке). Если не указан — тот, на котором обучена дообученная модель.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_analyzer" xml:space="preserve">
-    <value>Масс-анализатор MS2, для которого прогнозируется библиотека: Orbitrap, LIT (линейная ионная ловушка, как в Stellar) или ToF (как в Astral, timsTOF, Sciex TOF). Если не указан — тот, на котором обучена дообученная модель.</value>
+    <value>Масс-анализатор MS2, для которого предсказывается библиотека: Orbitrap, LIT (линейная ионная ловушка, как в Stellar) или ToF (как в Astral, timsTOF, Sciex TOF). Если не указан — тот, на котором обучена дообученная модель.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_rt_max" xml:space="preserve">
@@ -249,7 +249,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_ccs" xml:space="preserve">
-    <value>Прогнозировать ионную подвижность (1/K0) для timsTOF.</value>
+    <value>Предсказывать ионную подвижность (1/K0) для timsTOF.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_pairing_manifest" xml:space="preserve">
@@ -257,7 +257,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_library_contract" xml:space="preserve">
-    <value>Проверить библиотеку на соответствие контракту библиотек Osprey (одна строка на прекурсор, чистые идентификаторы, помеченные ложные пептиды и ловушки, манифест как определяющий источник, целые пары) до прогнозирования и после записи, отклонить или отбросить ее при нарушении и пометить .blib как соответствующую контракту, чтобы Osprey при загрузке проверял ее, а не исправлял. Требует --lf-type blib и --pairing-manifest, а также FASTA, построенного без добавляемого Carafe суффикса идентификатора для каждого пептида.</value>
+    <value>Проверить библиотеку на соответствие контракту библиотек Osprey (одна строка на прекурсор, чистые идентификаторы, помеченные ложные пептиды и ловушки, манифест как определяющий источник, целые пары) до предсказания и после записи, отклонить или отбросить ее при нарушении и пометить .blib как соответствующую контракту, чтобы Osprey при загрузке проверял ее, а не исправлял. Требует --lf-type blib и --pairing-manifest, а также FASTA, построенного без добавляемого Carafe суффикса идентификатора для каждого пептида.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_rt_reference" xml:space="preserve">
@@ -265,11 +265,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_model_dir" xml:space="preserve">
-    <value>Папка дообученной модели Carafe для прогнозирования: ее модели MS2 и RT (заданные в --tf), метрики и сводка обучающего прогона.</value>
+    <value>Папка дообученной модели Carafe для предсказания: ее модели MS2 и RT (заданные в --tf), метрики и сводка обучающего прогона.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_model" xml:space="preserve">
-    <value>Сохраненная модель (.model.zip, архив ZIP), которую каждый обучающий запуск записывает в --o: по ней можно прогнозировать библиотеку или с помощью --i дообучать ее дальше. Отсутствует в Java-версии Carafe.</value>
+    <value>Сохраненная модель (.model.zip, архив ZIP), которую каждый обучающий запуск записывает в --o: по ней можно предсказывать библиотеку или с помощью --i дообучать ее дальше. Отсутствует в Java-версии Carafe.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_pretrained" xml:space="preserve">
@@ -281,7 +281,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_rt_model" xml:space="preserve">
-    <value>Модель времени удерживания (по умолчанию модель дообученной модели, иначе chronologer). Модель, отличная от модели дообученной модели, прогнозирует своей предобученной моделью, Chronologer — в iRT. Отсутствует в Java-версии Carafe.</value>
+    <value>Модель времени удерживания (по умолчанию модель дообученной модели, иначе chronologer). Модель, отличная от модели дообученной модели, предсказывает своей предобученной моделью, Chronologer — в iRT. Отсутствует в Java-версии Carafe.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_device" xml:space="preserve">
@@ -445,7 +445,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_miss_c_property" xml:space="preserve">
-    <value>Максимум пропущенных расщеплений</value>
+    <value>Максимум пропущенных сайтов расщепления</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_min_length_property" xml:space="preserve">
@@ -533,7 +533,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_ccs_property" xml:space="preserve">
-    <value>Прогнозировать ионную подвижность</value>
+    <value>Предсказывать ионную подвижность</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_rt_model_property" xml:space="preserve">

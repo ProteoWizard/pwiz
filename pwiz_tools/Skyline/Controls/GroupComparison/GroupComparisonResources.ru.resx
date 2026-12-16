@@ -131,7 +131,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="FoldChangeForm_BuildContextMenu_Volcano_Plot" xml:space="preserve">
-    <value>Диаграмма вулкан</value>
+    <value>График volcano plot</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="VolcanoPlotFormattingDlg_VolcanoPlotFormattingDlg_Protein_Expression_Formatting" xml:space="preserve">

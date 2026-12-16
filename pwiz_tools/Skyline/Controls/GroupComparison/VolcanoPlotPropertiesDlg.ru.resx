@@ -128,7 +128,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="label1.Text" xml:space="preserve">
-    <value>Порог &amp;кратности изменения:</value>
+    <value>Порог &amp;кратного изменения:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="label3.Text" xml:space="preserve">
@@ -147,7 +147,7 @@
     <value>True</value>
   </metadata>
   <data name="$this.Text" xml:space="preserve">
-    <value>Свойства диаграммы вулкан</value>
+    <value>Свойства графика volcano plot</value>
     <comment>Needs Review:New resource</comment>
   </data>
 </root>

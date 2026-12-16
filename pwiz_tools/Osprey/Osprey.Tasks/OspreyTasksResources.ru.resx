@@ -246,7 +246,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Calibrator_RunCalibration_Refined_RT_calibration_rejected__its_linear_fit_over__0__points_covers_too_little_of_the_" xml:space="preserve">
-    <value>Уточненная калибровка RT отклонена: ее линейная аппроксимация по {0:N0} точкам охватывает слишком малую часть градиента или прогнозирует времена удерживания за пределами прогона. Сохраняется первая калибровка.</value>
+    <value>Уточненная калибровка RT отклонена: ее линейная аппроксимация по {0:N0} точкам охватывает слишком малую часть градиента или предсказывает времена удерживания за пределами прогона. Сохраняется первая калибровка.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Calibrator_RunCalibration_Refined_RT_tolerance___0__min__MAD__1___robust_SD__2___residual_SD__3____4__points__R_2__" xml:space="preserve">
@@ -962,7 +962,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PerFileRescoreTask_private____0__targets_had_no_signal_within_their_new_peak_boundaries__their_scores_were_reset_" xml:space="preserve">
-    <value>Мишеней без сигнала в новых границах пиков: {0:N0}; их оценки сброшены.</value>
+    <value>Целевых объектов без сигнала в новых границах пиков: {0:N0}; их оценки сброшены.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PerFileScoringTask_CheckDecoysUsable_Decoys_with_no_fragment_distinct_from_their_target___0__of__1____2____generated_" xml:space="preserve">

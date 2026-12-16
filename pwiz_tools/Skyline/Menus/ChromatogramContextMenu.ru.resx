@@ -173,7 +173,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="retentionTimePredContextMenuItem.Text" xml:space="preserve">
-    <value>Прогноз времени удерживания</value>
+    <value>Предсказание времени удерживания</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="peptideIDTimesContextMenuItem.Text" xml:space="preserve">
@@ -289,7 +289,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="smoothSGChromContextMenuItem.Text" xml:space="preserve">
-    <value>Сглаживание Savitzky-Golay</value>
+    <value>Сглаживание фильтром Савицкого — Голея</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="autoZoomNoneContextMenuItem.Text" xml:space="preserve">

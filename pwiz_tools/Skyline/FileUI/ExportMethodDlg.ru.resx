@@ -165,7 +165,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelMaxTransitions.Text" xml:space="preserve">
-    <value>Ма&amp;кс. число переходов на ввод образца:</value>
+    <value>Ма&amp;кс. число переходов на ввод пробы:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="btnCancel.Text" xml:space="preserve">
@@ -188,11 +188,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="textDwellTime.ToolTip" xml:space="preserve">
-    <value>Время регистрации на переход в миллисекундах, требуется для методов Agilent и SCIEX без расписания.</value>
+    <value>Время накопления сигнала на переход в миллисекундах, требуется для методов Agilent и SCIEX без расписания.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelDwellTime.Text" xml:space="preserve">
-    <value>&amp;Время регистрации (ms):</value>
+    <value>&amp;Время накопления сигнала (ms):</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="comboInstrument.ToolTip" xml:space="preserve">
@@ -305,7 +305,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="comboTuning.ToolTip" xml:space="preserve">
-    <value>Уровень настройки, используемый при оптимизации компенсационного напряжения.</value>
+    <value>Уровень настройки, используемый при оптимизации компенсирующего напряжения.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="cbExportEdcMass.Text" xml:space="preserve">
@@ -323,7 +323,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="cbWriteCoV.ToolTip" xml:space="preserve">
-    <value>Записывать столбец компенсационного напряжения FAIMS для приборов Thermo TSQ.</value>
+    <value>Записывать столбец компенсирующего напряжения FAIMS для приборов Thermo TSQ.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="textPrimaryCount.ToolTip" xml:space="preserve">
@@ -392,7 +392,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelXICWidth.Text" xml:space="preserve">
-    <value>Ширина XIC (Da):</value>
+    <value>Ширина XIC (Да):</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">

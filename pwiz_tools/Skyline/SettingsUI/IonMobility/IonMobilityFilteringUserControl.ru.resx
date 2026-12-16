@@ -132,7 +132,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="comboIonMobilityLibrary.ToolTip" xml:space="preserve">
-    <value>Выберите или создайте таблицу значений сечений столкновений и/или измеренных значений ионной подвижности для определенных пептидов и аддуктов.</value>
+    <value>Выберите или создайте таблицу значений сечения столкновения и/или измеренных значений ионной подвижности для определенных пептидов и аддуктов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelIonMobilityLibrary.Text" xml:space="preserve">

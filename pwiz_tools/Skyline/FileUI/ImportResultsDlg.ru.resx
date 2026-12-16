@@ -124,11 +124,11 @@
   <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
   <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
   <data name="radioCreateMultipleMulti.Text" xml:space="preserve">
-    <value>Добавить повторы с &amp;несколькими инъекциями из каталогов</value>
+    <value>Добавить повторы с &amp;несколькими вводами проб из каталогов</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="radioCreateMultipleMulti.ToolTip" xml:space="preserve">
-    <value>Добавить любое количество повторов с несколькими инъекциями,
+    <value>Добавить любое количество повторов с несколькими вводами пробы,
 организованных в каталогах следующим образом:
     &lt;root&gt;\
         replicate1\
@@ -142,14 +142,14 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="radioCreateMultiple.Text" xml:space="preserve">
-    <value>Добавить повторы с &amp;одной инъекцией из файлов</value>
+    <value>Добавить повторы с &amp;одним вводом пробы из файлов</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="radioCreateMultiple.ToolTip" xml:space="preserve">
-    <value>Добавить любое количество повторов с одной инъекцией из файлов.
-Файлы могут содержать одну инъекцию на файл или
-несколько инъекций на файл (.wiff). Каждая инъекция будет
-добавлена как отдельный повтор.
+    <value>Добавить любое количество повторов с одним вводом пробы из файлов.
+Файлы могут содержать один ввод пробы на файл или
+несколько вводов пробы на файл (.wiff). Каждый ввод пробы будет
+добавлен как отдельный повтор.
 </value>
     <comment>Needs Review:New resource</comment>
   </data>
@@ -158,9 +158,9 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="radioAddExisting.ToolTip" xml:space="preserve">
-    <value>Добавить инъекции из файлов в существующий повтор, собранный
-как повтор с несколькими инъекциями, но не импортированный
-за одну операцию, по мере появления результатов инъекций.</value>
+    <value>Добавить данные вводов проб из файлов в существующий повтор, собранный
+как повтор с несколькими вводами проб, но не импортированный
+за одну операцию, по мере появления результатов вводов проб.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="radioCreateNew.Text" xml:space="preserve">
@@ -168,7 +168,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="radioCreateNew.ToolTip" xml:space="preserve">
-    <value>Добавить один новый повтор с любым количеством инъекций
+    <value>Добавить один новый повтор с любым количеством вводов пробы
 и заданным именем.</value>
     <comment>Needs Review:New resource</comment>
   </data>

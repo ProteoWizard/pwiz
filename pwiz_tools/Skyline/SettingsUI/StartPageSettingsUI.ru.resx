@@ -158,7 +158,7 @@
   </data>
   <data name="radioBtnRefine.ToolTip" xml:space="preserve">
     <value>Измерение широкого набора переходов для определения
-оптимальных переходов для пептидов-мишеней.</value>
+оптимальных переходов для целевых пептидов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="radioBtnQuant.Text" xml:space="preserve">

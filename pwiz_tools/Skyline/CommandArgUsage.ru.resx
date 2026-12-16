@@ -182,7 +182,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_exp_max_trans" xml:space="preserve">
-    <value>Максимальное число переходов на инжекцию для стратегий экспорта “protein” и “buckets” ИЛИ максимальное число одновременных переходов для методов с расписанием. По умолчанию 100.</value>
+    <value>Максимальное число переходов на один ввод пробы для стратегий экспорта “protein” и “buckets” ИЛИ максимальное число одновременных переходов для методов с расписанием. По умолчанию 100.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_exp_method_instrument" xml:space="preserve">
@@ -210,7 +210,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_exp_strategy" xml:space="preserve">
-    <value>Стратегия разделения метода на инжекции. По умолчанию “single”.</value>
+    <value>Стратегия разделения метода на вводы проб. По умолчанию “single”.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_exp_template" xml:space="preserve">
@@ -234,11 +234,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_import_all" xml:space="preserve">
-    <value>Импортирует из папки все файлы или вложенные папки, которых еще нет в документе, называя каждый повтор по базовому имени файла или вложенной папки, если не указан также параметр --import-naming-pattern. Если указан --import-replicate-name, все файлы добавляются в один повтор с несколькими инжекциями.</value>
+    <value>Импортирует из папки все файлы или вложенные папки, которых еще нет в документе, называя каждый повтор по базовому имени файла или вложенной папки, если не указан также параметр --import-naming-pattern. Если указан --import-replicate-name, все файлы добавляются в один повтор с несколькими вводами пробы.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_import_all_files" xml:space="preserve">
-    <value>Импортирует из папки все файлы (но не вложенные папки), которых еще нет в документе, называя каждый повтор по базовому имени файла, если не указан также параметр --import-naming-pattern. Если указан --import-replicate-name, все файлы добавляются в один повтор с несколькими инжекциями.</value>
+    <value>Импортирует из папки все файлы (но не вложенные папки), которых еще нет в документе, называя каждый повтор по базовому имени файла, если не указан также параметр --import-naming-pattern. Если указан --import-replicate-name, все файлы добавляются в один повтор с несколькими вводами проб.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_import_append" xml:space="preserve">
@@ -334,7 +334,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_import_search_file" xml:space="preserve">
-    <value>Импортирует файл результатов поиска пептидов в открытый документ и строит спектральную библиотеку для этого документа. Для нескольких файлов можно указать несколько раз. Чтобы добавить сопоставленные пептиды как мишени, используйте аргумент –import-fasta.</value>
+    <value>Импортирует файл результатов поиска пептидов в открытый документ и строит спектральную библиотеку для этого документа. Для нескольких файлов можно указать несколько раз. Чтобы добавить сопоставленные пептиды как целевые объекты, используйте аргумент –import-fasta.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_import_search_include_ambiguous" xml:space="preserve">
@@ -342,7 +342,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_import_search_prefer_embedded_spectra" xml:space="preserve">
-    <value>Для файлов MaxQuant msms.txt: принудительно использовать спектры из файла вместо открытия файлов необработанных данных для исходных спектров. Файлы MaxQuant msms.txt содержат спектры с деконволюцией зарядовых состояний, которые могут не подходить для выбора мишеней.</value>
+    <value>Для файлов MaxQuant msms.txt: принудительно использовать спектры из файла вместо открытия файлов необработанных данных для исходных спектров. Файлы MaxQuant msms.txt содержат спектры с деконволюцией зарядовых состояний, которые могут не подходить для выбора целевых объектов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_import_threads" xml:space="preserve">
@@ -486,7 +486,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_share_type" xml:space="preserve">
-    <value>Задает тип архива для общего доступа, 'minimal' или 'complete', когда указан --share-zip. По умолчанию используется 'minimal', при котором размер архива сокращается до минимума, необходимого для представления мишеней документа, а 'complete' полностью сохраняет все файлы проекта.</value>
+    <value>Задает тип архива для общего доступа, 'minimal' или 'complete', когда указан --share-zip. По умолчанию используется 'minimal', при котором размер архива сокращается до минимума, необходимого для представления целевых объектов документа, а 'complete' полностью сохраняет все файлы проекта.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_share_zip" xml:space="preserve">
@@ -618,7 +618,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_full_scan_rt_filter_tolerance" xml:space="preserve">
-    <value>Число минут в обе стороны от прогнозируемого времени или идентификаций MS/MS, т. е. ± минуты.</value>
+    <value>Число минут в обе стороны от предсказанного времени или идентификаций MS/MS, т. е. ± минуты.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_panorama_folder" xml:space="preserve">
@@ -794,7 +794,7 @@ http://localhost:8080</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_exp_dwell_time" xml:space="preserve">
-    <value>Время регистрации на переход. Этот параметр обязателен для списков переходов без расписания.</value>
+    <value>Время накопления сигнала на переход. Этот параметр обязателен для списков переходов без расписания.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_exp_run_length" xml:space="preserve">
@@ -822,7 +822,7 @@ http://localhost:8080</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandArgs_GROUP_REFINEMENT" xml:space="preserve">
-    <value>Уточнение списка мишеней</value>
+    <value>Уточнение списка целевых объектов</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_refine_add_label_type" xml:space="preserve">
@@ -854,7 +854,7 @@ http://localhost:8080</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_refine_missing_library" xml:space="preserve">
-    <value>Все мишени, не соответствующие совпадению в библиотеке, будут удалены.</value>
+    <value>Все целевые объекты, не соответствующие совпадению в библиотеке, будут удалены.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_refine_remove_duplicates" xml:space="preserve">
@@ -918,11 +918,11 @@ http://localhost:8080</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandArgs_GROUP_REFINEMENT_W_RESULTS" xml:space="preserve">
-    <value>Уточнение списка мишеней на основе импортированных результатов</value>
+    <value>Уточнение списка целевых объектов на основе импортированных результатов</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_tran_precursor_ion_charges" xml:space="preserve">
-    <value>Список зарядовых состояний ионов-прекурсоров через запятую, применяемых к молекулам пептидов для создания мишеней-прекурсоров. Изменяет настройки фильтра переходов открытого документа.</value>
+    <value>Список зарядовых состояний ионов-прекурсоров через запятую, применяемых к молекулам пептидов для создания целевых прекурсоров. Изменяет настройки фильтра переходов открытого документа.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_tran_product_ion_charges" xml:space="preserve">
@@ -962,7 +962,7 @@ http://localhost:8080</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_import_samplename_pattern" xml:space="preserve">
-    <value>Регулярное выражение, применяемое к именам образцов (например, в файле .wiff с несколькими инъекциями) для выбора импортируемых образцов.</value>
+    <value>Регулярное выражение, применяемое к именам образцов (например, в файле .wiff с несколькими вводами проб) для выбора импортируемых образцов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_exp_order_by_mz" xml:space="preserve">
@@ -970,19 +970,19 @@ http://localhost:8080</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_tran_predict_ce" xml:space="preserve">
-    <value>Изменяет параметр прогнозирования энергии соударений в настройках переходов на один из ранее определенных вариантов.</value>
+    <value>Изменяет параметр предсказания энергии соударений в настройках переходов на один из ранее определенных вариантов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_tran_predict_cov" xml:space="preserve">
-    <value>Изменяет параметр прогнозирования компенсационного напряжения в настройках переходов на один из ранее определенных вариантов.</value>
+    <value>Изменяет параметр предсказания компенсирующего напряжения в настройках переходов на один из ранее определенных вариантов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_tran_predict_dp" xml:space="preserve">
-    <value>Изменяет параметр прогнозирования потенциала декластеризации в настройках переходов на один из ранее определенных вариантов.</value>
+    <value>Изменяет параметр предсказания потенциала декластеризации в настройках переходов на один из ранее определенных вариантов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_tran_predict_optdb" xml:space="preserve">
-    <value>Изменяет библиотеку оптимизации в настройках переходов, используемую для прогнозирования параметров прибора, на один из ранее определенных вариантов.</value>
+    <value>Изменяет библиотеку оптимизации в настройках переходов, используемую для предсказания параметров прибора, на один из ранее определенных вариантов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_version" xml:space="preserve">
@@ -1018,7 +1018,7 @@ http://localhost:8080</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_refine_gc_fold_change_cutoff" xml:space="preserve">
-    <value>Оставить только мишени, у которых кратность изменения при сравнении групп выше этого порогового значения. (необязательно для уточнения по сравнению групп)</value>
+    <value>Оставить только целевые объекты, у которых кратное изменение при сравнении групп выше этого порогового значения. (необязательно для уточнения по сравнению групп)</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_refine_gc_ms_level" xml:space="preserve">
@@ -1026,11 +1026,11 @@ http://localhost:8080</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_refine_gc_name" xml:space="preserve">
-    <value>Имя ранее определенного сравнения групп, используемого при уточнении для значимо изменяющихся мишеней. Укажите аргумент несколько раз с разными именами, чтобы сохранить объединение нескольких сравнений.</value>
+    <value>Имя ранее определенного сравнения групп, используемого при уточнении для значимо изменяющихся целевых объектов. Укажите аргумент несколько раз с разными именами, чтобы сохранить объединение нескольких сравнений.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_refine_gc_p_value_cutoff" xml:space="preserve">
-    <value>Оставить только мишени, у которых скорректированное p-значение при сравнении групп ниже указанного порогового значения. (обязательно для уточнения по сравнению групп)</value>
+    <value>Оставить только целевые объекты, у которых скорректированное p-значение при сравнении групп ниже указанного порогового значения. (обязательно для уточнения по сравнению групп)</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandArgs_GROUP_MINIMIZE_RESULTS_Minimizing_results_file_size" xml:space="preserve">
@@ -1098,11 +1098,11 @@ http://localhost:8080</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_full_scan_rt_filter" xml:space="preserve">
-    <value>Задает, будут ли время начала и окончания хроматограмм ограничены диапазоном вокруг прогнозируемого времени удерживания или времени удерживания идентификаций MS/MS.</value>
+    <value>Задает, будут ли время начала и окончания хроматограмм ограничены диапазоном вокруг предсказанного времени удерживания или времени удерживания идентификаций MS/MS.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_library_match_tolerance" xml:space="preserve">
-    <value>Максимальное отклонение, допустимое при сопоставлении прогнозируемых значений m/z ионов-продуктов со значениями m/z пиков измеренной спектральной библиотеки MS/MS. Отклонение может быть задано в единицах m/z или PPM.</value>
+    <value>Максимальное отклонение, допустимое при сопоставлении предсказанных значений m/z ионов-продуктов со значениями m/z пиков измеренной спектральной библиотеки MS/MS. Отклонение может быть задано в единицах m/z или PPM.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_library_min_product_ions" xml:space="preserve">
@@ -1114,7 +1114,7 @@ http://localhost:8080</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_associate_proteins_group_proteins" xml:space="preserve">
-    <value>Белки, соответствующие одному и тому же набору пептидов, будут объединены в одну мишень документа.</value>
+    <value>Белки, соответствующие одному и тому же набору пептидов, будут объединены в один целевой объект документа.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_associate_proteins_minimal_protein_list" xml:space="preserve">
@@ -1146,7 +1146,7 @@ http://localhost:8080</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_instrument_method_mz_tolerance" xml:space="preserve">
-    <value>Максимальное отклонение при сопоставлении значений m/z переходов метода прибора с прогнозируемыми значениями m/z переходов. (Применяется только к изолированным значениям m/z SRM и PRM.)</value>
+    <value>Максимальное отклонение при сопоставлении значений m/z переходов метода прибора с предсказанными значениями m/z переходов. (Применяется только к изолированным значениям m/z SRM и PRM.)</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_instrument_min_mz" xml:space="preserve">
@@ -1266,7 +1266,7 @@ http://localhost:8080</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_annotation_targets" xml:space="preserve">
-    <value>Список типов мишеней через запятую, к которым применяется аннотация в операции --annotation-name.</value>
+    <value>Список типов целевых объектов через запятую, к которым применяется аннотация в операции --annotation-name.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_annotation_type" xml:space="preserve">
@@ -1298,11 +1298,11 @@ http://localhost:8080</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_pep_digest_enzyme" xml:space="preserve">
-    <value>Определение фермента-протеазы, используемое для выделения пептидных последовательностей из белковых последовательностей, добавленных в документ в качестве мишеней. Для списков пептидов, добавленных в качестве мишеней, этот параметр учитывается только при подсчете пропущенных расщеплений.</value>
+    <value>Определение фермента-протеазы, используемое для выделения пептидных последовательностей из белковых последовательностей, добавленных в документ в качестве целевых объектов. Для списков пептидов, добавленных в качестве целевых объектов, этот параметр учитывается только при подсчете пропущенных сайтов расщепления.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_pep_max_missed_cleavages" xml:space="preserve">
-    <value>Максимальное число пропущенных расщеплений, допустимое в пептиде при расщеплении белка.</value>
+    <value>Максимальное число пропущенных сайтов расщепления, допустимое в пептиде при расщеплении белка.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_pep_unique_by" xml:space="preserve">

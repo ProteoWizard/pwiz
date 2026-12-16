@@ -162,11 +162,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="timeTargetsContextMenuItem.Text" xml:space="preserve">
-    <value>Мишени</value>
+    <value>Целевые объекты</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="targetsAt1FDRToolStripMenuItem.Text" xml:space="preserve">
-    <value>Мишени при FDR 1%</value>
+    <value>Целевые объекты при FDR 1%</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="timeStandardsContextMenuItem.Text" xml:space="preserve">
@@ -202,7 +202,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="predictionRTContextMenuItem.Text" xml:space="preserve">
-    <value>Прогнозирование</value>
+    <value>Предсказание</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="setRTThresholdContextMenuItem.Text" xml:space="preserve">

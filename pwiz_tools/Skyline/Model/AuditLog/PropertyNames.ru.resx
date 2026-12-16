@@ -182,7 +182,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PeptideSettings_Prediction" xml:space="preserve">
-    <value>Прогнозирование</value>
+    <value>Предсказание</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SrmDocument_Settings" xml:space="preserve">
@@ -422,7 +422,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="TransitionPrediction_NonNullCompensationVoltage" xml:space="preserve">
-    <value>Компенсационное напряжение</value>
+    <value>Компенсирующее напряжение</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PeptideSettings_Filter" xml:space="preserve">
@@ -478,11 +478,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="DigestSettings_MaxMissedCleavages" xml:space="preserve">
-    <value>Макс. пропущенных расщеплений</value>
+    <value>Макс. число пропущенных сайтов расщепления</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="TransitionFullScan_MassAccuracy" xml:space="preserve">
-    <value>Точность массы</value>
+    <value>Точность измерения массы</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="TransitionFullScan_Resolution" xml:space="preserve">
@@ -824,7 +824,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="QuantificationSettings_RegressionWeighting" xml:space="preserve">
-    <value>Взвешивание регрессии</value>
+    <value>Весовой фактор регрессии</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="QuantificationSettings_Units" xml:space="preserve">
@@ -880,7 +880,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="TransitionSettings_Prediction" xml:space="preserve">
-    <value>Прогнозирование</value>
+    <value>Предсказание</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="AnnotationDef_Type" xml:space="preserve">
@@ -980,7 +980,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Targets" xml:space="preserve">
-    <value>Мишени</value>
+    <value>Целевые объекты</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PeptideDocNode_GlobalStandardType" xml:space="preserve">
@@ -1112,7 +1112,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ImportResultsSettings_SingleInjectionReplicates" xml:space="preserve">
-    <value>Добавить повторы с одной инъекцией из файлов</value>
+    <value>Добавить повторы с одним вводом пробы из файлов</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ImportResultsSettings_AddNewReplicate" xml:space="preserve">
@@ -1128,7 +1128,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ImportResultsSettings_MultiInjectionReplicates" xml:space="preserve">
-    <value>Добавить повторы с несколькими инъекциями из каталогов</value>
+    <value>Добавить повторы с несколькими вводами проб из каталогов</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ImportResultsSettings_Optimization" xml:space="preserve">
@@ -1292,7 +1292,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="BuildPeptideSearchLibrarySettings_CutoffScore" xml:space="preserve">
-    <value>Пороговая оценка</value>
+    <value>Пороговое значение оценки</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="BuildPeptideSearchLibrarySettings_FilterForDocumentPeptides" xml:space="preserve">
@@ -1324,7 +1324,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitTransitionGroupValues_CollisionalCrossSectionSqA" xml:space="preserve">
-    <value>Сечение столкновений (sqA)</value>
+    <value>Сечение столкновения (sqA)</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitTransitionGroupValues_CollisionEnergy" xml:space="preserve">
@@ -1336,7 +1336,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitTransitionGroupValues_CompensationVoltage" xml:space="preserve">
-    <value>Компенсационное напряжение</value>
+    <value>Компенсирующее напряжение</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExplicitTransitionGroupValues_ConeVoltage" xml:space="preserve">
@@ -1416,7 +1416,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ImportFastaSettings_MaxMissedCleavages" xml:space="preserve">
-    <value>Макс. пропущенных расщеплений</value>
+    <value>Макс. число пропущенных сайтов расщепления</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ImportFastaSettings_NumDecoys" xml:space="preserve">
@@ -1456,7 +1456,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PropertiesCutoffSettings_Log2FoldChangeCutoff" xml:space="preserve">
-    <value>Порог Log2 кратности изменения</value>
+    <value>Порог Log2 кратного изменения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PropertiesCutoffSettings_PValueCutoff" xml:space="preserve">
@@ -1748,7 +1748,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ChooseSchedulingReplicatesSettings" xml:space="preserve">
-    <value>Выбор повторов для прогнозирования RT</value>
+    <value>Выбор повторов для предсказания RT</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="FilterMatchedPeptidesSettings" xml:space="preserve">
@@ -1768,7 +1768,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PropertiesCutoffSettings" xml:space="preserve">
-    <value>Настройки порогов графика вулкана</value>
+    <value>Настройки порогов графика volcano plot</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="RetentionScoreCalculatorSpec_AuditLogPersistencePath" xml:space="preserve">
@@ -1904,7 +1904,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="RefinementSettings_FoldChangeCutoff" xml:space="preserve">
-    <value>Пороговое значение кратности изменения</value>
+    <value>Пороговое значение кратного изменения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="RefinementSettings_MSLevelGroupComparison" xml:space="preserve">
@@ -1940,7 +1940,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="TransitionIntegration_SynchronizedIntegrationTargets" xml:space="preserve">
-    <value>Мишени синхронизированного интегрирования</value>
+    <value>Целевые объекты синхронизированного интегрирования</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="TransitionSettings_Integration" xml:space="preserve">
@@ -2032,7 +2032,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MetadataRule_Target" xml:space="preserve">
-    <value>Мишень</value>
+    <value>Целевой объект</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MetadataRuleSet_Name" xml:space="preserve">
@@ -2092,7 +2092,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ImportFastaSettings_FastaImportTargetsFile" xml:space="preserve">
-    <value>Файл FASTA для импорта мишеней</value>
+    <value>Файл FASTA для импорта целевых объектов</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="DdaConverterSettings_InstrumentPreset" xml:space="preserve">
@@ -2256,7 +2256,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="FastaToKoinaInputCsvConfig_MaxMissedCleavage" xml:space="preserve">
-    <value>Макс. пропущенных расщеплений</value>
+    <value>Макс. число пропущенных сайтов расщепления</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="FastaToKoinaInputCsvConfig_MinCharge" xml:space="preserve">

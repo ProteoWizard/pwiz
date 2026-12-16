@@ -142,7 +142,7 @@
     <value>True</value>
   </metadata>
   <data name="$this.Text" xml:space="preserve">
-    <value>Форматирование диаграммы вулкан</value>
+    <value>Форматирование графика volcano plot</value>
     <comment>Needs Review:New resource</comment>
   </data>
 </root>

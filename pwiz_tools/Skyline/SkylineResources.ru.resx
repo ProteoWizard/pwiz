@@ -154,7 +154,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandArgs_DwellTime_The_dwell_time__0__must_be_between__1__and__2__" xml:space="preserve">
-    <value>Время регистрации {0} должно быть в диапазоне от {1} до {2}.</value>
+    <value>Время накопления сигнала {0} должно быть в диапазоне от {1} до {2}.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandArgs_ErrorArgsExclusiveText_Error__The_arguments__0__and__1__options_cannot_be_used_together_" xml:space="preserve">
@@ -327,7 +327,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ExportInstrumentFile_Error__the_retention_time_prediction_calculator_is_unable_to_score___Check_the_calculator_settings_" xml:space="preserve">
-    <value>Ошибка: калькулятор прогнозирования времени удерживания не может выполнить оценку.  Проверьте настройки калькулятора.</value>
+    <value>Ошибка: калькулятор предсказания времени удерживания не может выполнить оценку.  Проверьте настройки калькулятора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ExportInstrumentFile_Error__the_retention_time_predictor_is_unable_to_auto_calculate_a_regression___Check_to_make_sure_the_document_contains_times_for_all_of_the_required_standard_peptides_" xml:space="preserve">
@@ -343,7 +343,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ExportInstrumentFile_Error__to_export_a_scheduled_method__you_must_first_choose_a_retention_time_predictor_in_Peptide_Settings___Prediction_" xml:space="preserve">
-    <value>Ошибка: чтобы экспортировать метод с расписанием, сначала выберите предиктор времени удерживания в разделе "Настройки пептидов / Прогнозирование".</value>
+    <value>Ошибка: чтобы экспортировать метод с расписанием, сначала выберите предиктор времени удерживания в разделе "Настройки пептидов / Предсказание".</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ExportInstrumentFile_Error__To_export_a_scheduled_method__you_must_first_import_results_for_all_peptides_in_the_document_" xml:space="preserve">
@@ -355,7 +355,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ExportInstrumentFile_Warning__Max_transitions_per_injection_must_be_set_to_some_value_between__0__and__1__for_export_strategies__protein__and__buckets__and_for_scheduled_methods__You_specified__3___Defaulting_to__2__" xml:space="preserve">
-    <value>Предупреждение: для стратегий экспорта "protein" и "buckets", а также для методов с расписанием максимальное число переходов на инъекцию должно быть от {0} до {1}. Указано: {3}. Используется значение по умолчанию {2}.</value>
+    <value>Предупреждение: для стратегий экспорта "protein" и "buckets", а также для методов с расписанием максимальное число переходов на один ввод пробы должно быть от {0} до {1}. Указано: {3}. Используется значение по умолчанию {2}.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ExportInstrumentFile_Warning__No_export_strategy_specified__from__single____protein__or__buckets____Defaulting_to__single__" xml:space="preserve">
@@ -367,7 +367,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ExportInstrumentFile_Warning__The_vendor__0__does_not_match_the_vendor_in_either_the_CE_or_DP_prediction_setting___Continuing_exporting_a_transition_list_anyway___" xml:space="preserve">
-    <value>Предупреждение: производитель {0} не соответствует производителю ни в настройке прогнозирования CE, ни в настройке прогнозирования DP.  Экспорт списка переходов все равно продолжается...</value>
+    <value>Предупреждение: производитель {0} не соответствует производителю ни в настройке предсказания CE, ни в настройке предсказания DP.  Экспорт списка переходов все равно продолжается...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ExportInstrumentFile_You_must_export_a__0__transition_list_and_manually_import_it_into_a_method_file_using_vendor_software_" xml:space="preserve">
@@ -700,7 +700,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_SetPredictTranSettings_Error__Failed_attempting_to_change_the_transition_prediction_settings_" xml:space="preserve">
-    <value>Ошибка: Не удалось изменить настройки прогнозирования переходов.</value>
+    <value>Ошибка: Не удалось изменить настройки предсказания переходов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandProgressMonitor_UpdateProgressInternal_Message__" xml:space="preserve">
@@ -868,7 +868,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_CheckRetentionTimeFilter_NoReplicatesAvailableForPrediction" xml:space="preserve">
-    <value>Фильтр времени удерживания полного сканирования в настройках переходов настроен на использование прогнозируемого времени удерживания, но алгоритм прогнозирования не откалиброван. Создать хроматограммы по всему градиенту?</value>
+    <value>Фильтр времени удерживания полного сканирования в настройках переходов настроен на использование предсказанного времени удерживания, но алгоритм предсказания не откалиброван. Создать хроматограммы по всему градиенту?</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_CheckSaveDocument_Do_you_want_to_save_changes" xml:space="preserve">
@@ -1212,7 +1212,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_irtStandardContextMenuItem_Click_In_the_Peptide_Settings___Prediction_tab__click_the_calculator_button_to_edit_the_current_iRT_calculator_" xml:space="preserve">
-    <value>На вкладке "Прогнозирование" в настройках пептидов нажмите кнопку калькулятора, чтобы изменить текущий калькулятор iRT.</value>
+    <value>На вкладке "Предсказание" в настройках пептидов нажмите кнопку калькулятора, чтобы изменить текущий калькулятор iRT.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_irtStandardContextMenuItem_Click_The_standard_peptides_for_an_iRT_calculator_can_only_be_set_in_the_iRT_calculator_editor_" xml:space="preserve">
@@ -1420,7 +1420,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_ShowExportEspFeaturesDialog_The_document_must_contain_targets_for_which_to_export_features_" xml:space="preserve">
-    <value>Документ должен содержать мишени, для которых экспортируются признаки.</value>
+    <value>Документ должен содержать целевые объекты, для которых экспортируются признаки.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_ShowExportLayoutDlg_Export_Window_Layout" xml:space="preserve">
@@ -1452,7 +1452,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_ShowMProphetFeaturesDialog_The_document_must_contain_targets_for_which_to_export_features_" xml:space="preserve">
-    <value>Документ должен содержать мишени, для которых экспортируются признаки.</value>
+    <value>Документ должен содержать целевые объекты, для которых экспортируются признаки.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_ShowMProphetFeaturesDialog_The_document_must_have_imported_results_" xml:space="preserve">
@@ -1500,15 +1500,15 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_targetsAt1FDRToolStripMenuItem_Click_Showing_targets_at_1__FDR_will_set_the_replicate_display_type_to_single__Do_you_want_to_continue_" xml:space="preserve">
-    <value>При отображении мишеней с FDR 1% для типа отображения повторов будет установлено значение "одиночный". Продолжить?</value>
+    <value>При отображении целевых объектов с FDR 1% для типа отображения повторов будет установлено значение "одиночный". Продолжить?</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_UpdateAreaPointsTypeMenuItems_Targets" xml:space="preserve">
-    <value>Мишени</value>
+    <value>Целевые объекты</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_UpdateAreaPointsTypeMenuItems_Targets_at__0___FDR" xml:space="preserve">
-    <value>Мишени при FDR {0}%</value>
+    <value>Целевые объекты при FDR {0}%</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_UpdateGraphUI_Failure_attempting_to_load_the_window_layout_file__0__" xml:space="preserve">

@@ -147,7 +147,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ValidatingIonMobilityPeptide_ValidateCollisionalCrossSection_Measured_collisional_cross_section_values_must_be_valid_decimal_numbers_greater_than_zero_" xml:space="preserve">
-    <value>Измеренные значения сечения столкновений должны быть допустимыми десятичными числами больше нуля.</value>
+    <value>Измеренные значения сечения столкновения должны быть допустимыми десятичными числами больше нуля.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LocateFileDlg_LocateFileDlg_If_you_have_it_installed_please_provide_the_path_below" xml:space="preserve">
@@ -257,7 +257,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_AddGroupComparison_Add_Fold_Change" xml:space="preserve">
-    <value>Добавить кратность изменения</value>
+    <value>Добавить кратное изменение</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_SetLibrary_Error__Cannot_set_library_name_without_path_" xml:space="preserve">
@@ -291,7 +291,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_ImportResults_The_document_contains_decoys_that_do_not_match_the_targets__Out_of__0__decoys_" xml:space="preserve">
-    <value>Документ содержит ложные последовательности, не соответствующие мишеням. Из {0} ложных последовательностей:</value>
+    <value>Документ содержит ложные последовательности, не соответствующие целевым объектам. Из {0} ложных последовательностей:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ResultsGrid_ResultsGrid_User_Set" xml:space="preserve">
@@ -347,7 +347,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="GridColumnsExtension_getDefaultLanguageValues_Target" xml:space="preserve">
-    <value>Мишень</value>
+    <value>Целевой объект</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ResultsGrid_ResultsGrid_Transition_Replicate_Note" xml:space="preserve">
@@ -479,7 +479,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_ShowReintegrateDialog_The_document_must_have_targets_in_order_to_reintegrate_chromatograms_" xml:space="preserve">
-    <value>Для повторного интегрирования хроматограмм в документе должны быть мишени.</value>
+    <value>Для повторного интегрирования хроматограмм в документе должны быть целевые объекты.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_expandAllMenuItem_DropDownOpening__Lists" xml:space="preserve">
@@ -619,7 +619,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_OkDialog_You_have_only_rough_tune_optimized_compensation_voltages_" xml:space="preserve">
-    <value>Компенсационные напряжения оптимизированы только грубой настройкой.</value>
+    <value>Компенсирующие напряжения оптимизированы только грубой настройкой.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="RInstaller_InstallPackages_Error_Installing_Packages" xml:space="preserve">
@@ -696,7 +696,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditIsolationSchemeDlg_OkDialog_The_selected_target_is_not_unique" xml:space="preserve">
-    <value>Выбранная мишень не уникальна.</value>
+    <value>Выбранное целевое значение не уникально.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PasteDlg_UpdateMoleculeType_Explicit_Collision_Energy" xml:space="preserve">
@@ -885,7 +885,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ImportFastaControl_ImportFasta_A_maximum_of_one_decoy_per_target_may_be_generated_when_using_reversed_decoys_" xml:space="preserve">
-    <value>При использовании обращенных ложных последовательностей для каждой мишени можно создать не более одной ложной последовательности.</value>
+    <value>При использовании обращенных ложных последовательностей для каждого целевого объекта можно создать не более одной ложной последовательности.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SpectrumLibraryInfoDlg_SetDetailsText_Unique_peptides" xml:space="preserve">
@@ -1207,7 +1207,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditCoVDlg_btnOk_Click_Maximum_compensation_voltage_cannot_be_less_than_minimum_compensation_volatage_" xml:space="preserve">
-    <value>Максимальное компенсационное напряжение не может быть меньше минимального компенсационного напряжения.</value>
+    <value>Максимальное компенсирующее напряжение не может быть меньше минимального компенсирующего напряжения.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditIsolationSchemeDlg_OkDialog_There_are_gaps_in_a_single_cycle_of_your_extraction_windows__Do_you_want_to_continue_" xml:space="preserve">
@@ -1295,7 +1295,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PasteDlg_UpdateMoleculeType_Collision_Cross_Section__sq_A_" xml:space="preserve">
-    <value>Сечение столкновений (кв. Å)</value>
+    <value>Сечение столкновения (кв. Å)</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_Cannot_read_high_energy_ion_mobility_offset_value___0___on_line__1__" xml:space="preserve">
@@ -1488,7 +1488,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ResultsGrid_ResultsGrid_Opt_Compensation_Voltage" xml:space="preserve">
-    <value>Опт. компенсационное напряжение</value>
+    <value>Опт. компенсирующее напряжение</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ViewLibraryDlg_LoadLibrary_Loading_Library" xml:space="preserve">
@@ -1509,7 +1509,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SmallMoleculeTransitionListReader_ReadPrecursorOrProductColumns_Invalid_collisional_cross_section_value__0_" xml:space="preserve">
-    <value>Недопустимое значение сечения столкновений {0}</value>
+    <value>Недопустимое значение сечения столкновения {0}</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_CanReadFile_Error__File_does_not_exist___0__" xml:space="preserve">
@@ -1584,7 +1584,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_pasted_text_must_at_a_minimum_contain_columns_for_peptide_and_adduct__along_with_collisional_cross_section_and_or_ion_mobility_" xml:space="preserve">
-    <value>Вставляемый текст должен содержать как минимум столбцы пептида и аддукта, а также сечения столкновений и/или ионной подвижности.</value>
+    <value>Вставляемый текст должен содержать как минимум столбцы пептида и аддукта, а также сечения столкновения и/или ионной подвижности.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ExportInstrumentFile_Error__triggered_acquistion_requires_a_spectral_library_or_imported_results_in_order_to_rank_transitions_" xml:space="preserve">
@@ -1669,7 +1669,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="DigestSettings_Validate_maximum_missed_cleavages" xml:space="preserve">
-    <value>максимум пропущенных расщеплений</value>
+    <value>максимум пропущенных сайтов расщепления</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="RTDetails_gridStatistics_KeyDown_Failed_setting_data_to_clipboard" xml:space="preserve">
@@ -1734,7 +1734,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_To_export_a_scheduled_list_you_must_first_choose_a_retention_time_predictor_in_Peptide_Settings_Prediction_or_import_results_for_all_peptides_in_the_document" xml:space="preserve">
-    <value>Чтобы экспортировать метод с расписанием, сначала выберите предиктор времени удерживания в разделе "Настройки пептидов / Прогнозирование" или импортируйте результаты для всех пептидов в документе.</value>
+    <value>Чтобы экспортировать метод с расписанием, сначала выберите предиктор времени удерживания в разделе "Настройки пептидов / Предсказание" или импортируйте результаты для всех пептидов в документе.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="AnnotationDef_AnnotationTarget_Proteins" xml:space="preserve">
@@ -1835,7 +1835,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_OkDialog_You_are_missing_fine_tune_optimized_compensation_voltages_" xml:space="preserve">
-    <value>Отсутствуют компенсационные напряжения, оптимизированные тонкой настройкой.</value>
+    <value>Отсутствуют компенсирующие напряжения, оптимизированные тонкой настройкой.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ComparePeakBoundaries_GenerateComparison_Missing_q_value_for_peptide__0__of_file__1_" xml:space="preserve">
@@ -2268,7 +2268,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_OkDialog_Your_document_does_not_contain_compensation_voltage_results__but_compensation_voltage_is_set_under_transition_settings_" xml:space="preserve">
-    <value>Документ не содержит результатов по компенсационному напряжению, но компенсационное напряжение задано в настройках переходов.</value>
+    <value>Документ не содержит результатов по компенсирующему напряжению, но компенсирующее напряжение задано в настройках переходов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ImportFastaControl_ImportFasta_The_document_does_not_contain_any_peptides_" xml:space="preserve">
@@ -2400,7 +2400,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="TransitionFullScan_ValidateRes_Mass_accuracy_must_be_between__0__and__1__for_centroided_data_" xml:space="preserve">
-    <value>Для центроидных данных точность массы должна быть в диапазоне от {0} до {1}.</value>
+    <value>Для центроидных данных точность измерения массы должна быть в диапазоне от {0} до {1}.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PeakBoundaryImporter_Import_The_value___0___on_line__1__is_not_a_valid_end_time_" xml:space="preserve">
@@ -2456,7 +2456,7 @@ Needs Review:New resource</comment>
     
 Порядок столбцов в Skyline можно изменить, перетаскивая заголовки столбцов влево или вправо.  Для молекул также можно выбрать, какие столбцы включить, с помощью кнопки "Столбцы...".
 
-Большинство списков переходов пептидов можно импортировать с помощью пункта меню "Файл|Импорт|Список переходов..." или даже вставить непосредственно в окно "Мишени". Это можно сделать и со списками переходов молекул, если в них используются следующие названия заголовков столбцов: </value>
+Большинство списков переходов пептидов можно импортировать с помощью пункта меню "Файл|Импорт|Список переходов..." или даже вставить непосредственно в окно "Целевые объекты". Это можно сделать и со списками переходов молекул, если в них используются следующие названия заголовков столбцов: </value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_Charge" xml:space="preserve">
@@ -2648,7 +2648,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PasteDlg_UpdateMoleculeType_Explicit_Compensation_Voltage" xml:space="preserve">
-    <value>Явное компенсационное напряжение</value>
+    <value>Явное компенсирующее напряжение</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ApplyFileAndSampleNameRegex_Error__No_files_match_the_file_name_pattern___0___" xml:space="preserve">
@@ -2842,7 +2842,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ResultsGrid_ResultsGrid_Library_Dot_Product" xml:space="preserve">
-    <value>Библиотечное скалярное произведение</value>
+    <value>Скалярное произведение с библиотекой</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ValidatingIonMobilityPeptide_ValidateSequence_A_modified_peptide_sequence_is_required_for_each_entry_" xml:space="preserve">
@@ -2983,7 +2983,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandArgs_ParseArgsInternal_Warning__Invalid_max_transitions_per_injection_parameter___0___" xml:space="preserve">
-    <value>Предупреждение: недопустимый параметр максимального числа переходов на инжекцию ({0}).</value>
+    <value>Предупреждение: недопустимый параметр максимального числа переходов на ввод пробы ({0}).</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkypDownloadException_GetMessage_Credentials_saved_in_Skyline_for_the_Panorama_server__0__are_for_the_user__1___This_user_does_not_have_permissions_to_download_the_file__The_skyp_file_was_downloaded_by__2__" xml:space="preserve">
@@ -3221,7 +3221,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_ShowChromatogramFeaturesDialog_The_document_must_have_targets_for_which_to_export_chromatograms_" xml:space="preserve">
-    <value>Документ должен содержать мишени, для которых экспортируются хроматограммы.</value>
+    <value>Документ должен содержать целевые объекты, для которых экспортируются хроматограммы.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="GridColumnsExtension_getDefaultLanguageValues_End" xml:space="preserve">
@@ -3307,7 +3307,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_Missing_collisional_cross_section_value_on_line__0__" xml:space="preserve">
-    <value>Отсутствует значение сечения столкновений в строке {0}.</value>
+    <value>Отсутствует значение сечения столкновения в строке {0}.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Skyline_protein" xml:space="preserve">
@@ -3463,7 +3463,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_OkDialog_Compensation_voltage_optimization_should_be_run_on_one_transition_per_peptide__and_the_best_transition_cannot_be_determined_for_the_following_precursors_" xml:space="preserve">
-    <value>Оптимизацию компенсационного напряжения следует выполнять по одному переходу на прекурсор. Не удалось определить лучший переход для следующих прекурсоров:</value>
+    <value>Оптимизацию компенсирующего напряжения следует выполнять по одному переходу на прекурсор. Не удалось определить лучший переход для следующих прекурсоров:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_ImportFastaFile_Failed_reading_the_file__0__1__" xml:space="preserve">
@@ -3507,7 +3507,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_OkDialog_Compensation_Voltage_" xml:space="preserve">
-    <value>Компенсационное напряжение:</value>
+    <value>Компенсирующее напряжение:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PeptideToMoleculeText_Molecules" xml:space="preserve">
@@ -3674,7 +3674,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MzMatchException_suggestion" xml:space="preserve">
-    <value>Проверьте вкладку "Модификации" в настройках пептидов, типы m/z на вкладке "Прогнозирование" или допуск сопоставления с методом (m/z) на вкладке "Прибор" в настройках переходов.</value>
+    <value>Проверьте вкладку "Модификации" в настройках пептидов, типы m/z на вкладке "Предсказание" или допуск сопоставления с методом (m/z) на вкладке "Прибор" в настройках переходов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_Publish_Error_retrieving_server_information__0__" xml:space="preserve">
@@ -3682,7 +3682,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SpectrumFilter_FindFilterPairs_Two_isolation_windows_contain_targets_which_match_the_isolation_target__0__" xml:space="preserve">
-    <value>Два окна изоляции содержат мишени, соответствующие цели изоляции {0}.</value>
+    <value>Два окна изоляции содержат целевые объекты, соответствующие цели изоляции {0}.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PasteDlg_UpdateMoleculeType_Note" xml:space="preserve">
@@ -3789,7 +3789,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_OkDialog_You_are_missing_fine_tune_optimized_compensation_voltages_for_the_following_" xml:space="preserve">
-    <value>Отсутствуют компенсационные напряжения, оптимизированные тонкой настройкой, для следующих элементов:</value>
+    <value>Отсутствуют компенсирующие напряжения, оптимизированные тонкой настройкой, для следующих элементов:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ImportTool_Warning__the_tool__0__was_overwritten" xml:space="preserve">
@@ -3817,7 +3817,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="MeasuredCollisionalCrossSection_Validate_Collisional_cross_section_values_must_be_greater_than_0_" xml:space="preserve">
-    <value>Значения сечения столкновений должны быть больше 0.</value>
+    <value>Значения сечения столкновения должны быть больше 0.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="AlertDlg_GetDefaultButtonText__Abort" xml:space="preserve">
@@ -3969,7 +3969,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ExportInstrumentFile_Error__to_export_a_scheduled_method__you_must_first_choose_a_retention_time_predictor_in_Peptide_Settings___Prediction__or_import_results_for_all_peptides_in_the_document_" xml:space="preserve">
-    <value>Ошибка: чтобы экспортировать метод с расписанием, сначала выберите предиктор времени удерживания в разделе "Настройки пептидов / Прогнозирование" или импортируйте результаты для всех пептидов в документе.</value>
+    <value>Ошибка: чтобы экспортировать метод с расписанием, сначала выберите предиктор времени удерживания в разделе "Настройки пептидов / Предсказание" или импортируйте результаты для всех пептидов в документе.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="DetectionHistogramPane_Tooltip_ReplicateCount" xml:space="preserve">
@@ -3997,7 +3997,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PasteDlg_UpdateMoleculeType_Compensation_Voltage" xml:space="preserve">
-    <value>Компенсационное напряжение</value>
+    <value>Компенсирующее напряжение</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="TestSkylineProcessRunner_RunProcess_The_operation_was_canceled_by_the_user_" xml:space="preserve">
@@ -4017,7 +4017,7 @@ Needs Review:New resource</comment>
     
 Обратите внимание, что порядок столбцов в Skyline можно изменить, перетаскивая заголовки столбцов влево или вправо.
 
-Большинство списков переходов пептидов можно импортировать с помощью пункта меню "Файл|Импорт|Список переходов..." или даже вставить непосредственно в окно "Мишени".</value>
+Большинство списков переходов пептидов можно импортировать с помощью пункта меню "Файл|Импорт|Список переходов..." или даже вставить непосредственно в окно "Целевые объекты".</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ResultsGrid_ResultsGrid_Total_Area_Ratio" xml:space="preserve">
@@ -4255,8 +4255,8 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_CheckRetentionTimeFilter_NoPredictionAlgorithm" xml:space="preserve">
-    <value>Фильтр времени удерживания на вкладке "Полное сканирование" в настройках переходов настроен на использование прогнозируемого времени удерживания, но алгоритм прогнозирования не указан.
-Чтобы исправить это, перейдите на вкладку "Прогнозирование" в настройках пептидов.</value>
+    <value>Фильтр времени удерживания на вкладке "Полное сканирование" в настройках переходов настроен на использование предсказанного времени удерживания, но алгоритм предсказания не указан.
+Чтобы исправить это, перейдите на вкладку "Предсказание" в настройках пептидов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportReportDlg_GetDatabase_Analyzing_document" xml:space="preserve">
@@ -4304,7 +4304,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PasteDlg_UpdateMoleculeType_Explicit_Collision_Cross_Section__sq_A_" xml:space="preserve">
-    <value>Явное сечение столкновений (кв. A)</value>
+    <value>Явное сечение столкновения (кв. A)</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_VerifySchedulingAllowed_You_must_export_a__0__transition_list_and_manually_import_it_into_a_method_file_using_vendor_software_" xml:space="preserve">
@@ -4336,7 +4336,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PasteDlg_ReadPrecursorOrProductColumns_Invalid_compensation_voltage__0_" xml:space="preserve">
-    <value>Недопустимое компенсационное напряжение {0}</value>
+    <value>Недопустимое компенсирующее напряжение {0}</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ImportTransitionListColumnSelectDlg_AssociateProteins_These_filters_cannot_be_applied_as_they_would_result_in_an_empty_transition_list." xml:space="preserve">
@@ -4460,7 +4460,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ExportMProphetFeatures_Error__The_document_must_contain_targets_for_which_to_export_mProphet_features_" xml:space="preserve">
-    <value>Ошибка: документ должен содержать мишени, для которых экспортируются признаки mProphet.</value>
+    <value>Ошибка: документ должен содержать целевые объекты, для которых экспортируются признаки mProphet.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ExportMProphetFeatures_Error__The_document_must_contain_results_to_export_mProphet_features_" xml:space="preserve">
@@ -4508,7 +4508,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_AddAnnotationFromEnvironment_Error__Cannot_add_new_annotation___0___without_providing_at_least_one_target_through__1__" xml:space="preserve">
-    <value>Ошибка: невозможно добавить новую аннотацию '{0}', не указав хотя бы одну мишень через {1}.</value>
+    <value>Ошибка: невозможно добавить новую аннотацию '{0}', не указав хотя бы один целевой объект через {1}.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ExportAnnotations_Try_one_of_the_following_" xml:space="preserve">
@@ -4544,7 +4544,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="BuildLibraryDlg_ValidateBuilder_Add_peptide_precursors_to_the_document_to_build_a_library_from_Koina_predictions_" xml:space="preserve">
-    <value>Добавьте прекурсоры пептидов в документ, чтобы построить библиотеку на основе прогнозов Koina.</value>
+    <value>Добавьте прекурсоры пептидов в документ, чтобы построить библиотеку на основе предсказаний Koina.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CommandLine_ImportPeptideList_Using_the_Unimod_definitions_for_the_following_modifications_" xml:space="preserve">

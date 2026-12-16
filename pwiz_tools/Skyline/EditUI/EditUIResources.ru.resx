@@ -539,7 +539,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SynchronizedIntegrationDlg_comboAlign_SelectedIndexChanged_To_align_to_retention_time_prediction__you_must_first_set_up_a_retention_time_predictor_in_Peptide_Settings___Prediction_" xml:space="preserve">
-    <value>Для выравнивания по прогнозу времени удерживания сначала настройте предиктор времени удерживания в разделе "Настройки пептидов / Прогнозирование".</value>
+    <value>Для выравнивания по предсказанию времени удерживания сначала настройте предиктор времени удерживания в разделе "Настройки пептидов / Предсказание".</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="UniquePeptidesDlg_AddProteinRowsToGrid_Adding_rows_to_grid_" xml:space="preserve">

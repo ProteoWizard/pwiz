@@ -275,7 +275,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EncyclopeDiaSearchControl_Search_Reusing_Koina_predictions_from___0_" xml:space="preserve">
-    <value>Повторное использование прогнозов Koina из: {0}</value>
+    <value>Повторное использование предсказаний Koina из: {0}</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EncyclopeDiaSearchDlg_ImportEncyclopediaLibrary_Ran_EncyclopeDIA_Search" xml:space="preserve">
@@ -637,11 +637,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="OspreySearchDlg_ValidateCurrentPage_Osprey_cannot_predict_a_library_for_the_enzyme__0___Choose_an_enzyme_with_a_standard_cleavage_rule_" xml:space="preserve">
-    <value>Osprey не может спрогнозировать библиотеку для фермента '{0}'. Выберите фермент со стандартным правилом расщепления.</value>
+    <value>Osprey не может предсказать библиотеку для фермента '{0}'. Выберите фермент со стандартным правилом расщепления.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="OspreySearchDlg_ValidateCurrentPage_Osprey_cannot_predict_a_library_with_these_modifications_" xml:space="preserve">
-    <value>Osprey не может спрогнозировать библиотеку с этими модификациями:</value>
+    <value>Osprey не может предсказать библиотеку с этими модификациями:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="OspreySearchDlg_ValidateExistingLibraryPath_Osprey_searches__0__and__1__libraries__not__2__" xml:space="preserve">

@@ -175,15 +175,15 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SequenceTreeForm_UpdateTitle_Targets_by_Accession" xml:space="preserve">
-    <value>Мишени по идентификатору</value>
+    <value>Целевые объекты по идентификатору</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SequenceTreeForm_UpdateTitle_Targets_by_Gene" xml:space="preserve">
-    <value>Мишени по гену</value>
+    <value>Целевые объекты по гену</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SequenceTreeForm_UpdateTitle_Targets_by_Preferred_Name" xml:space="preserve">
-    <value>Мишени по предпочтительному имени</value>
+    <value>Целевые объекты по предпочтительному имени</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SequenceTree_ExpansionTooLargeMessage" xml:space="preserve">

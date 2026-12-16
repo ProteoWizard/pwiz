@@ -194,7 +194,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="BrukerTimsTofIsolationListExporter_CheckIonMobilities_All_targets_must_have_an_ion_mobility_between__0__and__1__as_specified_in_the_template_method__Either_use_a_different_template_method__or_change_the_ion_mobility_values_for_the_following_targets_" xml:space="preserve">
-    <value>Все мишени должны иметь ионную подвижность в диапазоне от {0} до {1}, как указано в шаблоне метода. Используйте другой шаблон метода или измените значения ионной подвижности для следующих мишеней:</value>
+    <value>Все целевые объекты должны иметь ионную подвижность в диапазоне от {0} до {1}, как указано в шаблоне метода. Используйте другой шаблон метода или измените значения ионной подвижности для следующих целевых объектов:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="BrukerTimsTofMethodExporter_ExportMethod_Getting_scheduling___" xml:space="preserve">
@@ -202,7 +202,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="BrukerTimsTofMethodExporter_ExportMethod_Scheduling_failure__no_targets__" xml:space="preserve">
-    <value>Ошибка составления расписания (нет мишеней?)</value>
+    <value>Ошибка составления расписания (нет целевых объектов?)</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="BrukerTimsTofMethodExporter_ExportMethod_Template_is_required_for_method_export_" xml:space="preserve">
@@ -307,7 +307,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_OkDialog_All_targets_must_have_an_ion_mobility_value__These_can_be_set_explicitly_or_contained_in_an_ion_mobility_library_or_spectral_library__The_following_ion_mobility_values_are_missing_" xml:space="preserve">
-    <value>Все мишени должны иметь значение ионной подвижности. Его можно задать явно или получить из библиотеки ионной подвижности или спектральной библиотеки. Отсутствуют следующие значения ионной подвижности:</value>
+    <value>Все целевые объекты должны иметь значение ионной подвижности. Его можно задать явно или получить из библиотеки ионной подвижности или спектральной библиотеки. Отсутствуют следующие значения ионной подвижности:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodTypeExtension_LOCALIZED_VALUES_Scheduled" xml:space="preserve">
@@ -327,7 +327,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportOptimize_COV_Compensation_Voltage" xml:space="preserve">
-    <value>Компенсационное напряжение</value>
+    <value>Компенсирующее напряжение</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportOptimize_COV_FINE_Fine_Tune" xml:space="preserve">
@@ -471,7 +471,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ImportPeptideSearch_Cannot_automatically_train_mProphet_model_without_decoys__but_decoy_options_resulted_in_no_decoys_being_generated__Please_increase_number_of_decoys_per_target__or_disable_automatic_training_of_mProphet_model_" xml:space="preserve">
-    <value>Невозможно автоматически обучить модель mProphet без ложных последовательностей, но параметры ложных последовательностей не привели к их созданию. Увеличьте число ложных последовательностей на мишень или отключите автоматическое обучение модели mProphet.</value>
+    <value>Невозможно автоматически обучить модель mProphet без ложных последовательностей, но параметры ложных последовательностей не привели к их созданию. Увеличьте число ложных последовательностей на целевой объект или отключите автоматическое обучение модели mProphet.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ImportPeptideSearch_Failed_to_build_the_library__0__" xml:space="preserve">
@@ -583,7 +583,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Metrics_ColTarget_Target" xml:space="preserve">
-    <value>Мишень</value>
+    <value>Целевой объект</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ModificationMatcher_CreateMatches_Matching_modifications" xml:space="preserve">
@@ -619,7 +619,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PasteDlg_UpdateMoleculeType_Collisional_Cross_Section__sq_A_" xml:space="preserve">
-    <value>Сечение столкновений (кв. A)</value>
+    <value>Сечение столкновения (кв. A)</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="PasteDlg_UpdateMoleculeType_Explicit_Declustering_Potential" xml:space="preserve">
@@ -865,7 +865,7 @@ Needs Review:New resource</comment>
   <data name="SrmDocument_IsSkylineFile_The_file___0___appears_to_be_a__1__mass_spectrometry_data_file" xml:space="preserve">
     <value>Файл "{0}", по-видимому, является файлом масс-спектрометрических данных {1}, а не документом Skyline (файлом .sky или .sky.zip).
 Если вы хотите выполнить поиск пептидов или молекул в необработанных данных этого файла, используйте Файл &gt; Поиск.
-В противном случае, чтобы работать с масс-спектрометрическими данными в Skyline, сначала задайте мишени (см. Справка &gt; Учебные пособия), затем используйте Файл &gt; Импорт &gt; Результаты для извлечения хроматограмм ваших мишеней из масс-спектрометрических данных.
+В противном случае, чтобы работать с масс-спектрометрическими данными в Skyline, сначала задайте целевые объекты (см. Справка &gt; Учебные пособия), затем используйте Файл &gt; Импорт &gt; Результаты для извлечения хроматограмм ваших целевых объектов из масс-спектрометрических данных.
 Если вы хотите просмотреть необработанные данные, используйте программу просмотра, например SeeMS (можно скачать с сайта proteowizard.org).</value>
     <comment>Needs Review:New resource</comment>
   </data>
@@ -1130,13 +1130,13 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Alphapeptdeep_Warn_unknown_modification" xml:space="preserve">
-    <value>Предупреждение: прогнозируемая библиотека будет неполной, так как обнаружены следующие неизвестные модификации:
+    <value>Предупреждение: предсказанная библиотека будет неполной, так как обнаружены следующие неизвестные модификации:
 
 {0}</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Alphapeptdeep_Warn_limited_modification" xml:space="preserve">
-    <value>Предупреждение: прогнозируемая библиотека может оказаться низкого качества, так как обнаружены следующие модификации, ограниченно поддерживаемые прогнозной моделью по умолчанию:
+    <value>Предупреждение: предсказанная библиотека может оказаться низкого качества, так как обнаружены следующие модификации, ограниченно поддерживаемые предсказательной моделью по умолчанию:
 
 {0}
 
@@ -1144,11 +1144,11 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Alphapeptdeep_Warn_continue_building" xml:space="preserve">
-    <value>Продолжить построение этой прогнозируемой библиотеки?</value>
+    <value>Продолжить построение этой предсказанной библиотеки?</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LibraryHelper_PreparePrecursorInputFile_Preparing_prediction_input_file" xml:space="preserve">
-    <value>Подготовка входного файла для прогнозирования</value>
+    <value>Подготовка входного файла для предсказания</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LibraryHelper_PrepareTrainingInputFile_Preparing_training_input_file" xml:space="preserve">
@@ -1156,19 +1156,19 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CarafeLibraryBuilder_PredictSpectralLibrary_Failed_to_predict_the_library_" xml:space="preserve">
-    <value>Не удалось спрогнозировать библиотеку.</value>
+    <value>Не удалось предсказать библиотеку.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CarafeLibraryBuilder_ExecuteOsprey_Osprey__which_predicts_the_library__is_not_installed_at__0_" xml:space="preserve">
-    <value>Osprey, выполняющий прогнозирование библиотеки, не установлен в {0}.</value>
+    <value>Osprey, выполняющий предсказание библиотеки, не установлен в {0}.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CarafeLibraryBuilder_ExecuteOsprey_Fine_tuning_a_model_on_the_DIA_runs_and_predicting_the_library" xml:space="preserve">
-    <value>Дообучение модели на прогонах DIA и прогнозирование библиотеки</value>
+    <value>Дообучение модели на прогонах DIA и предсказание библиотеки</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CarafeLibraryBuilder_ExecuteOsprey_Predicting_the_library_with_the__0__model" xml:space="preserve">
-    <value>Прогнозирование библиотеки с помощью модели {0}</value>
+    <value>Предсказание библиотеки с помощью модели {0}</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CarafeLibraryBuilder_CopyTunedModel_The_fine_tuned_model__0__was_not_written_" xml:space="preserve">
@@ -1245,7 +1245,7 @@ Needs Review:New resource</comment>
 Needs Review:New resource</comment>
   </data>
   <data name="TorchRuntimes_GetCudaUnavailableReason_No_NVIDIA_GPU_was_found__Predicting_on_the_GPU_needs_an_NVIDIA_GPU_and_its_driver_" xml:space="preserve">
-    <value>GPU NVIDIA не найден. Для прогнозирования на GPU необходимы GPU NVIDIA и его драйвер.</value>
+    <value>GPU NVIDIA не найден. Для предсказания на GPU необходимы GPU NVIDIA и его драйвер.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="TorchRuntimes_GetCudaUnavailableReason_NVIDIA_GPU" xml:space="preserve">
@@ -1254,15 +1254,15 @@ Needs Review:New resource</comment>
 Needs Review:New resource</comment>
   </data>
   <data name="TorchRuntimes_GetCudaUnavailableReason_The__0__has_compute_capability__1___but_predicting_on_the_GPU_needs_compute_capability__2__or_later_" xml:space="preserve">
-    <value>Устройство {0} имеет вычислительные возможности {1}, но для прогнозирования на GPU требуются вычислительные возможности {2} или выше.</value>
+    <value>Устройство {0} имеет вычислительные возможности {1}, но для предсказания на GPU требуются вычислительные возможности {2} или выше.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="TorchRuntimes_GetCudaUnavailableReason_The_NVIDIA_driver_supports_CUDA__0___but_predicting_on_the_GPU_needs_a_driver_for_CUDA__1__or_later__Update_the_NVIDIA_driver_to_predict_on_the_GPU_" xml:space="preserve">
-    <value>Драйвер NVIDIA поддерживает CUDA {0}, но для прогнозирования на GPU требуется драйвер для CUDA {1} или новее. Обновите драйвер NVIDIA, чтобы выполнять прогнозирование на GPU.</value>
+    <value>Драйвер NVIDIA поддерживает CUDA {0}, но для предсказания на GPU требуется драйвер для CUDA {1} или новее. Обновите драйвер NVIDIA, чтобы выполнять предсказание на GPU.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="TorchRuntimes_GetCudaUnavailableReason_Osprey__which_predicts_the_library__is_not_installed__so_its_NVIDIA_CUDA_runtime_packages_are_not_known_" xml:space="preserve">
-    <value>Osprey, выполняющий прогнозирование библиотеки, не установлен, поэтому его пакеты среды выполнения NVIDIA CUDA неизвестны.</value>
+    <value>Osprey, выполняющий предсказание библиотеки, не установлен, поэтому его пакеты среды выполнения NVIDIA CUDA неизвестны.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="TorchRuntimes_InstallCuda_Downloading_the_NVIDIA_CUDA_runtime__package__0__of__1__" xml:space="preserve">

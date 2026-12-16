@@ -118,7 +118,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="SampleSizeUi_OkDialog_The_upper_desired_fold_change_must_be_greater_than_lower_desired_fold_change_" xml:space="preserve">
-    <value>Верхняя желаемая кратность изменения должна быть больше нижней желаемой кратности изменения.</value>
+    <value>Верхнее желаемое кратное изменение должно быть больше нижнего желаемого кратного изменения.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SampleSizeUi_OkDialog_Negative_values_are_not_valid_" xml:space="preserve">
@@ -126,11 +126,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SampleSizeUi_OkDialog_Please_enter_a_value_for_the_upper_desired_fold_change_" xml:space="preserve">
-    <value>Введите значение верхней желаемой кратности изменения.</value>
+    <value>Введите значение верхнего желаемого кратного изменения.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SampleSizeUi_OkDialog_Please_enter_a_value_for_the_lower_desired_fold_change_" xml:space="preserve">
-    <value>Введите значение нижней желаемой кратности изменения.</value>
+    <value>Введите значение нижнего желаемого кратного изменения.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SampleSizeUi_OkDialog_Please_enter_a_value_for_FDR_" xml:space="preserve">

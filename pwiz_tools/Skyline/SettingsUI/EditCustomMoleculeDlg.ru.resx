@@ -131,7 +131,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="textRetentionTime.ToolTip" xml:space="preserve">
-    <value>Переопределяет любое прогнозируемое значение времени удерживания</value>
+    <value>Переопределяет любое предсказанное значение времени удерживания</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="textRetentionTimeWindow.ToolTip" xml:space="preserve">
@@ -139,7 +139,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="textCollisionEnergy.ToolTip" xml:space="preserve">
-    <value>Переопределяет любое прогнозируемое, библиотечное или явное для прекурсора значение энергии соударений</value>
+    <value>Переопределяет любое предсказанное, библиотечное или явное для прекурсора значение энергии соударений</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
@@ -148,7 +148,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="textSLens.ToolTip" xml:space="preserve">
-    <value>Переопределяет любое прогнозируемое или библиотечное значение S-Lens</value>
+    <value>Переопределяет любое предсказанное или библиотечное значение S-Lens</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelConeVoltage.Text" xml:space="preserve">
@@ -160,11 +160,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="textConeVoltage.ToolTip" xml:space="preserve">
-    <value>Переопределяет любое прогнозируемое или библиотечное значение напряжения на конусе</value>
+    <value>Переопределяет любое предсказанное или библиотечное значение напряжения на конусе</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="textDeclusteringPotential.ToolTip" xml:space="preserve">
-    <value>Переопределяет любое прогнозируемое или библиотечное значение потенциала декластеризации</value>
+    <value>Переопределяет любое предсказанное или библиотечное значение потенциала декластеризации</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="textCharge.ToolTip" xml:space="preserve">
@@ -176,11 +176,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="textBoxCCS.ToolTip" xml:space="preserve">
-    <value>Переопределяет любое библиотечное значение сечения столкновений</value>
+    <value>Переопределяет любое библиотечное значение сечения столкновения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="textBoxPrecursorCollisionEnergy.ToolTip" xml:space="preserve">
-    <value>Переопределяет любое прогнозируемое или библиотечное значение энергии соударений; само может быть переопределено явными значениями на уровне перехода</value>
+    <value>Переопределяет любое предсказанное или библиотечное значение энергии соударений; само может быть переопределено явными значениями на уровне перехода</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="btnCancel.Text" xml:space="preserve">
@@ -196,7 +196,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelCCS.Text" xml:space="preserve">
-    <value>&amp;Сечение столкновений (sqA):</value>
+    <value>&amp;Сечение столкновения (sqA):</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelDeclusteringPotential.Text" xml:space="preserve">

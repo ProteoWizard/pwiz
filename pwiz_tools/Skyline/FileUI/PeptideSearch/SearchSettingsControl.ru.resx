@@ -199,7 +199,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelCutoff.Text" xml:space="preserve">
-    <value>&amp;Пороговая оценка:</value>
+    <value>&amp;Пороговое значение оценки:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="btnEditSearchTools.Text" xml:space="preserve">

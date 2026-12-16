@@ -136,11 +136,11 @@
     <value>17, 17</value>
   </metadata>
   <data name="cbDiaUmpire.ToolTip" xml:space="preserve">
-    <value>Создать псевдо-DDA спектры с помощью DIA-Umpire (позволяет использовать любую поисковую программу для DDA)</value>
+    <value>Создать псевдо-DDA спектры с помощью DIA-Umpire (позволяет использовать любую поисковую систему для DDA)</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="label2.Text" xml:space="preserve">
-    <value>Обработка файлов DIA с помощью DIA-Umpire позволяет использовать любую из доступных поисковых программ для DDA. Без DIA-Umpire MSFragger или DIA-NN выполняют поиск непосредственно по спектрам DIA.</value>
+    <value>Обработка файлов DIA с помощью DIA-Umpire позволяет использовать любую из доступных поисковых систем для DDA. Без DIA-Umpire MSFragger или DIA-NN выполняют поиск непосредственно по спектрам DIA.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="lblInstrumentPreset.Text" xml:space="preserve">

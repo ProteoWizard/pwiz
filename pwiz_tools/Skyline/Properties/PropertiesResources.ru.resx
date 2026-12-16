@@ -167,11 +167,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CompensationVoltageList_Label_Compensation__Voltage_Parameters_" xml:space="preserve">
-    <value>Параметры компенсационного &amp;напряжения:</value>
+    <value>Параметры компенсирующего &amp;напряжения:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="CompensationVoltageList_Title_Edit_Compensation_Voltage_Parameter_Sets" xml:space="preserve">
-    <value>Изменить наборы параметров компенсационного напряжения</value>
+    <value>Изменить наборы параметров компенсирующего напряжения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="DeclusterPotentialList_Label_Declustering_Potential_Regressions" xml:space="preserve">

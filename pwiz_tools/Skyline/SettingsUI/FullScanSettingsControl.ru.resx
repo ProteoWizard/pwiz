@@ -129,7 +129,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="label2.Text" xml:space="preserve">
-    <value>мин от прогнозируемого RT</value>
+    <value>мин от предсказанного RT</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelTimeAroundMs2Ids1.Text" xml:space="preserve">

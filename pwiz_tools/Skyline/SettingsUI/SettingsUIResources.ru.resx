@@ -392,7 +392,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditCoVDlg_btnOk_Click_The_compensation_voltage_parameters___0___already_exist_" xml:space="preserve">
-    <value>Параметры компенсационного напряжения '{0}' уже существуют.</value>
+    <value>Параметры компенсирующего напряжения '{0}' уже существуют.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditCustomMoleculeDlg_EditCustomMoleculeDlg__Monoisotopic_m_z_" xml:space="preserve">
@@ -676,11 +676,11 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditOptimizationLibraryDlg_UpdateNumOptimizations__0__optimized_compensation_voltage" xml:space="preserve">
-    <value>Оптимизированных значений компенсационного напряжения: {0}</value>
+    <value>Оптимизированных значений компенсирующего напряжения: {0}</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditOptimizationLibraryDlg_UpdateNumOptimizations__0__optimized_compensation_voltages" xml:space="preserve">
-    <value>Оптимизированных значений компенсационного напряжения: {0}</value>
+    <value>Оптимизированных значений компенсирующего напряжения: {0}</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditOptimizationLibraryDlg_UpdateNumOptimizations__0__optimized_declustering_potential" xml:space="preserve">
@@ -790,7 +790,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditPeakScoringModelDlg_UpdateModelGraph_Targets" xml:space="preserve">
-    <value>Мишени</value>
+    <value>Целевые объекты</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditPeakScoringModelDlg_UpdateModelGraph_Trained_model_is_not_applicable_to_current_dataset_" xml:space="preserve">
@@ -806,7 +806,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditRTDlg_OkDialog_Retention_time_prediction_requires_a_calculator_algorithm" xml:space="preserve">
-    <value>Для прогнозирования времени удерживания требуется алгоритм калькулятора.</value>
+    <value>Для предсказания времени удерживания требуется алгоритм калькулятора.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditRTDlg_OkDialog_The_retention_time_regression__0__already_exists" xml:space="preserve">
@@ -950,7 +950,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="FullScanSettingsControl_SetAnalyzerType_Mass__Accuracy_" xml:space="preserve">
-    <value>&amp;Точность массы:</value>
+    <value>&amp;Точность измерения массы:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="FullScanSettingsControl_UpdateRetentionTimeFilterUi_Full_gradient_chromatograms_will_take_longer_to_import__consume_more_disk_space__and_may_make_peak_picking_less_effective_" xml:space="preserve">
@@ -1531,9 +1531,9 @@ Needs Review:New resource</comment>
   <data name="FullScanSettingsControl_GetRetentionTimeFilterWarning_EncourageFullGradient" xml:space="preserve">
     <value>Методы {0} обычно задают диапазон времени, в котором масс-спектрометр собирает спектры.
 
-Применение фильтрации по времени удерживания в Skyline, как правило, не требуется и может привести к усечению хроматограмм выделенных ионов.
+Применение фильтрации по времени удерживания в Skyline, как правило, не требуется и может привести к усечению экстрагированных ионных хроматограмм.
 
-Используйте этот параметр, только если ваш метод сбора данных включает несколько мишеней с одинаковым m/z.</value>
+Используйте этот параметр, только если ваш метод сбора данных включает несколько целевых объектов с одинаковым значением m/z.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditPeakScoringModel_ExplictPeakBoundsWarning" xml:space="preserve">
@@ -1575,7 +1575,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="BuildLibraryDlg_ValidatePage_Choose_the_protein_FASTA_file_to_predict_the_library_for_" xml:space="preserve">
-    <value>Выберите файл FASTA белков, для которого прогнозируется библиотека.</value>
+    <value>Выберите файл FASTA белков, для которого предсказывается библиотека.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="BuildLibraryDlg_ValidatePage_The_FASTA_file__0__does_not_exist_" xml:space="preserve">
@@ -1591,7 +1591,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="BuildLibraryDlg_CreateCarafeBuilder_Add_peptide_precursors_to_the_document_to_build_a_library_from_Carafe_predictions_" xml:space="preserve">
-    <value>Добавьте в документ прекурсоры пептидов, чтобы построить библиотеку по прогнозам Carafe.</value>
+    <value>Добавьте в документ прекурсоры пептидов, чтобы построить библиотеку по предсказаниям Carafe.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditCarafeModelDlg_ValidateModelPath_The_file__0__does_not_exist_" xml:space="preserve">
@@ -1615,7 +1615,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="BuildLibraryDlg_InstallCudaRuntime_Predicting_on_the_GPU_needs_the_NVIDIA_CUDA_runtime" xml:space="preserve">
-    <value>Для прогнозирования на GPU требуется среда выполнения NVIDIA CUDA: скачивание {0} ГБ с nuget.org, на диске она займет примерно вдвое больше.</value>
+    <value>Для предсказания на GPU требуется среда выполнения NVIDIA CUDA: скачивание {0} ГБ с nuget.org, на диске она займет примерно вдвое больше.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="BuildLibraryDlg_InstallCudaRuntime_Download" xml:space="preserve">
@@ -1644,11 +1644,11 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="BuildLibraryDlg_BuildLibraryDlg_Peptides_not_expected_in_the_sample__flagged_as_entrapment_in_the_library_to_measure_the_false_discovery_rate" xml:space="preserve">
-    <value>Пептиды, которых не ожидается в образце, помеченные в библиотеке как ловушки, для измерения доли ложных обнаружений (FDR) поиска.</value>
+    <value>Пептиды, которых не ожидается в образце, помеченные в библиотеке как ловушки, для измерения доли ложноположительных идентификаций (FDR) поиска.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EntrapmentPercentControls_SetToolTips_Shuffled_peptides_on_entrapment_proteins_of_their_own__as_a_percentage_of_the_targets__to_measure_the_true_false_discovery_rate_of_a_search_" xml:space="preserve">
-    <value>Перемешанные пептиды на собственных белках-ловушках, в процентах от целевых, для измерения истинной доли ложных обнаружений поиска.</value>
+    <value>Перемешанные пептиды на собственных белках-ловушках, в процентах от целевых, для измерения истинной доли ложноположительных идентификаций поиска.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EntrapmentPercentControls_SetToolTips_Shuffled_peptides_placed_on_real_target_proteins__as_a_percentage_of_the_targets__so_protein_aware_scoring_is_audited_too__With_the_entrapment_percentage__the_total_entrapment_added_" xml:space="preserve">

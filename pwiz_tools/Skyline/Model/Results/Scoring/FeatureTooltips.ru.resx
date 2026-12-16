@@ -121,7 +121,7 @@
   </data>
   <data name="pwiz.Skyline.Model.Results.Scoring.MQuestDefaultIntensityCorrelationCalc" xml:space="preserve">
     <value>Нормализованный контрастный угол площадей переходов MS2 относительно библиотечных интенсивностей, если они есть.
-В противном случае скалярное произведение площадей переходов MS1 и прогнозируемого изотопного распределения.
+В противном случае скалярное произведение площадей переходов MS1 и предсказанного изотопного распределения.
 Рассчитывается по прекурсорам внутреннего стандарта, если они есть, иначе по прекурсорам аналита.</value>
     <comment>Needs Review:New resource</comment>
   </data>
@@ -149,11 +149,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="pwiz.Skyline.Model.Results.Scoring.MQuestRetentionTimePredictionCalc" xml:space="preserve">
-    <value>Разница между прогнозируемым временем удерживания и временем вершины пика.</value>
+    <value>Разница между предсказанным временем удерживания и временем вершины пика.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="pwiz.Skyline.Model.Results.Scoring.MQuestRetentionTimeSquaredPredictionCalc" xml:space="preserve">
-    <value>Квадрат разницы между прогнозируемым временем удерживания и временем вершины пика.</value>
+    <value>Квадрат разницы между предсказанным временем удерживания и временем вершины пика.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="pwiz.Skyline.Model.Results.Scoring.MQuestStandardIntensityCalc" xml:space="preserve">
@@ -198,7 +198,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="pwiz.Skyline.Model.Results.Scoring.NextGenIsotopeDotProductCalc" xml:space="preserve">
-    <value>Нормализованный контрастный угол площадей переходов MS1 относительно прогнозируемого изотопного распределения.
+    <value>Нормализованный контрастный угол площадей переходов MS1 относительно предсказанного изотопного распределения.
 Рассчитывается по прекурсору аналита с наивысшей оценкой.</value>
     <comment>Needs Review:New resource</comment>
   </data>

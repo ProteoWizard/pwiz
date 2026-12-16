@@ -162,8 +162,8 @@
   <data name="koinaDescrLabel.Text" xml:space="preserve">
     <value>Koina - платформа глубокого обучения, позволяющая бесплатно и просто
 создавать пользовательские спектральные библиотеки с очень качественными
-прогнозируемыми спектрами HCD MS2 для любого организма и протеазы,
-а также прогнозировать iRT.</value>
+предсказанными спектрами HCD MS2 для любого организма и протеазы,
+а также предсказывать iRT.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelDisplayLanguage.Text" xml:space="preserve">

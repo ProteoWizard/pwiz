@@ -243,7 +243,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_Retention_time_prediction_calculator_is_unable_to_score" xml:space="preserve">
-    <value>Калькулятору прогнозирования времени удерживания не удается выполнить оценку.</value>
+    <value>Калькулятору предсказания времени удерживания не удается выполнить оценку.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_Retention_time_predictor_is_unable_to_auto_calculate_a_regression" xml:space="preserve">
@@ -255,7 +255,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_To_export_a_scheduled_list_you_must_first_choose_a_retention_time_predictor_in_Peptide_Settings_Prediction" xml:space="preserve">
-    <value>Чтобы экспортировать метод с расписанием, сначала выберите предиктор времени удерживания в разделе "Настройки пептидов / Прогнозирование".</value>
+    <value>Чтобы экспортировать метод с расписанием, сначала выберите предиктор времени удерживания в разделе "Настройки пептидов / Предсказание".</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_To_export_a_scheduled_list_you_must_first_import_results_for_all_peptides_in_the_document" xml:space="preserve">
@@ -271,7 +271,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_DWELL_TIME_TXT" xml:space="preserve">
-    <value>&amp;Время регистрации (ms):</value>
+    <value>&amp;Время накопления сигнала (ms):</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_ExportMethodDlg_Export_Isolation_List" xml:space="preserve">
@@ -351,7 +351,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_OkDialog_The_transition_prediction_settings_for_this_document_are_set_to_use_optimized_values_by_transition_" xml:space="preserve">
-    <value>Настройки прогнозирования переходов в этом документе предусматривают использование оптимизированных значений для каждого перехода.</value>
+    <value>Настройки предсказания переходов в этом документе предусматривают использование оптимизированных значений для каждого перехода.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_OkDialog_Transition_List" xml:space="preserve">
@@ -367,27 +367,27 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_OkDialog_You_are_missing_any_optimized_compensation_voltages_for_the_following_" xml:space="preserve">
-    <value>Отсутствуют оптимизированные компенсационные напряжения для следующих элементов:</value>
+    <value>Отсутствуют оптимизированные компенсирующие напряжения для следующих элементов:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_OkDialog_You_are_missing_compensation_voltages_for_the_following_" xml:space="preserve">
-    <value>Отсутствуют компенсационные напряжения для следующих элементов:</value>
+    <value>Отсутствуют компенсирующие напряжения для следующих элементов:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_OkDialog_You_are_missing_medium_tune_optimized_compensation_voltages_for_the_following_" xml:space="preserve">
-    <value>Отсутствуют компенсационные напряжения, оптимизированные средней настройкой, для следующих элементов:</value>
+    <value>Отсутствуют компенсирующие напряжения, оптимизированные средней настройкой, для следующих элементов:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_OkDialog_You_can_set_explicit_compensation_voltages_for_these__or_add_their_values_to_a_document_optimization_library_in_Transition_Settings_under_the_Prediction_tab_" xml:space="preserve">
-    <value>Для них можно задать явные компенсационные напряжения или добавить их значения в библиотеку оптимизации документа в окне "Настройки переходов" на вкладке "Прогнозирование".</value>
+    <value>Для них можно задать явные компенсирующие напряжения или добавить их значения в библиотеку оптимизации документа в окне "Настройки переходов" на вкладке "Предсказание".</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_OkDialog_You_will_not_be_able_to_use_retention_time_prediction_with_acquired_results" xml:space="preserve">
-    <value>Невозможно будет использовать прогнозирование времени удерживания с полученными результатами.</value>
+    <value>Невозможно будет использовать предсказание времени удерживания с полученными результатами.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_PREC_PER_SAMPLE_INJ_TXT" xml:space="preserve">
-    <value>&amp;Макс. число прекурсоров на инъекцию образца:</value>
+    <value>&amp;Макс. число прекурсоров на ввод пробы:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_RUN_DURATION_TXT" xml:space="preserve">
@@ -411,7 +411,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_TRANS_PER_SAMPLE_INJ_TXT" xml:space="preserve">
-    <value>Ма&amp;кс. число переходов на ввод образца:</value>
+    <value>Ма&amp;кс. число переходов на ввод пробы:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodDlg_UpdateThermoSureQuantControls_Absolute_relative_intensity_threshold_value_" xml:space="preserve">
@@ -439,7 +439,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ImportResultsDlg_CanCreateMultiInjectionMethods_The_current_document_does_not_appear_to_have_enough_transitions_to_require_multiple_injections" xml:space="preserve">
-    <value>Похоже, в текущем документе недостаточно переходов, чтобы требовались множественные инъекции.
+    <value>Похоже, в текущем документе недостаточно переходов, чтобы требовалось несколько вводов проб.
 Вы действительно хотите продолжить?</value>
     <comment>Needs Review:New resource</comment>
   </data>

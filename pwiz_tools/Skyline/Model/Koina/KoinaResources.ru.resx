@@ -114,7 +114,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="KoinaModel_BatchPredict_Requesting_predictions_from_Koina" xml:space="preserve">
-    <value>Запрос прогнозов от Koina</value>
+    <value>Запрос предсказаний от Koina</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="KoinaIntensityModel_KoinaIntensityModel_Intensity_model__0__does_not_exist" xml:space="preserve">
@@ -158,7 +158,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="KoinaPredictingException_KoinaPredictingException_Making_predictions___" xml:space="preserve">
-    <value>Выполнение прогнозов...</value>
+    <value>Выполнение предсказаний...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ToolOptionsUI_UpdateServerStatus_Querying_server___" xml:space="preserve">

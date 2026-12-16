@@ -84,11 +84,11 @@
   </data>
   <data name="lblFasta.Text" xml:space="preserve">
     <value>Выберите белковую базу данных FASTA для поиска.
-Osprey прогнозирует спектральную библиотеку для ее пептидов с помощью Carafe, а затем выполняет поиск по этой библиотеке в файлах данных.</value>
+Osprey предсказывает спектральную библиотеку для ее пептидов с помощью Carafe, а затем выполняет поиск по этой библиотеке в файлах данных.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="cbAddEntrapment.Text" xml:space="preserve">
-    <value>Добавить пептиды-&amp;ловушки в прогнозируемую библиотеку</value>
+    <value>Добавить пептиды-&amp;ловушки в предсказанную библиотеку</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelEntrapmentPercent.Text" xml:space="preserve">
@@ -100,7 +100,7 @@ Osprey прогнозирует спектральную библиотеку д
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="cbUseExistingLibrary.Text" xml:space="preserve">
-    <value>Искать по существующей спектральной &amp;библиотеке вместо ее прогнозирования из FASTA:</value>
+    <value>Искать по существующей спектральной &amp;библиотеке вместо ее предсказания из FASTA:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="btnBrowseLibrary.Text" xml:space="preserve">
@@ -112,8 +112,8 @@ Osprey прогнозирует спектральную библиотеку д
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="lblLibraryModel.Text" xml:space="preserve">
-    <value>Выберите модель, с помощью которой Osprey прогнозирует спектральную библиотеку.
-Модель, дообученная на подобных прогонах, прогнозирует их лучше; модель, дообученная в ходе этого поиска, сохраняется для последующих поисков.</value>
+    <value>Выберите модель, с помощью которой Osprey предсказывает спектральную библиотеку.
+Модель, дообученная на подобных прогонах, предсказывает их лучше; модель, дообученная в ходе этого поиска, сохраняется для последующих поисков.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="modificationsPage.Text" xml:space="preserve">
@@ -121,7 +121,7 @@ Osprey прогнозирует спектральную библиотеку д
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="lblModifications.Text" xml:space="preserve">
-    <value>Фиксированные и вариабельные модификации прогнозируемой библиотеки.
+    <value>Фиксированные и вариабельные модификации предсказанной библиотеки.
 Изначально это модификации документа; модификации, используемые в поиске, добавляются в документ.</value>
     <comment>Needs Review:New resource</comment>
   </data>

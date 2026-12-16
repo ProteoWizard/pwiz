@@ -183,7 +183,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="WatersConnectUrl_ResolveInjection_Could_not_find_the_injection___0___under_the_waters_connect_path___1__" xml:space="preserve">
-    <value>Не удалось найти инъекцию '{0}' по пути waters_connect '{1}'.</value>
+    <value>Не удалось найти ввод пробы '{0}' по пути waters_connect '{1}'.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="WatersConnectUrl_ResolveInjection_No_waters_connect_account_was_found_with_the_alias_or_server___0__" xml:space="preserve">

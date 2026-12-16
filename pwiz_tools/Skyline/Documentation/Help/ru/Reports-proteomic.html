@@ -83,8 +83,8 @@ FASTA доступна полная последовательность бел�
       Стандарт (внешний стандарт с известным количеством аналита для калибровочной кривой)
       Контроль качества (с известным количеством аналита для проверки калибровки)
       Растворитель
-      Бланк
-      Двойной бланк</td><td class="ColumnType">Тип образца</td></tr>
+      Холостой
+      Двойной холостой</td><td class="ColumnType">Тип образца</td></tr>
 <tr><td class="ColumnCaption">Концентрация аналита</td><td class="ColumnDescription">Известное количество аналита, добавленного во внешний стандарт или стандарт контроля качества.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Коэффициент разбавления образца</td><td class="ColumnDescription">Степень разбавления образца перед анализом. 
 Внешние стандарты обычно имеют коэффициент разбавления 1, а неизвестные образцы могут быть разбавлены с коэффициентом больше 1, чтобы попасть в диапазон количественного определения прибора.</td><td class="ColumnType">Double</td></tr>
@@ -121,16 +121,16 @@ FASTA доступна полная последовательность бел�
 последовательности содержащего его белка или #N/A, если последовательность белка недоступна.</td><td class="ColumnType">Int32</td></tr>
 <tr><td class="ColumnCaption">Последняя позиция</td><td class="ColumnDescription">Позиция последней (C-концевой) аминокислоты пептида в
 последовательности содержащего его белка или #N/A, если последовательность белка недоступна</td><td class="ColumnType">Int32</td></tr>
-<tr><td class="ColumnCaption">Пропущенные расщепления</td><td class="ColumnDescription">Число сайтов пропущенного расщепления в последовательности пептида</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Пропущенные расщепления</td><td class="ColumnDescription">Число пропущенных сайтов расщепления в последовательности пептида</td><td class="ColumnType">Int32</td></tr>
 <tr><td class="ColumnCaption">Оценка калькулятора времени удерживания</td><td class="ColumnDescription">Исходная оценка пептида, полученная текущим
 калькулятором времени удерживания, если он используется (например, SSRCalc или оценка iRT)
     </td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Прогнозируемое время удерживания</td><td class="ColumnDescription">Время удерживания, прогнозируемое регрессией времени удерживания
+<tr><td class="ColumnCaption">Предсказанное время удерживания</td><td class="ColumnDescription">Время удерживания, предсказанное регрессией времени удерживания
 между набором измеренных результатов и калькулятором времени удерживания (в настоящее время доступен только
 SSRCalc 3.0), или #N/A, если регрессия времени удерживания не назначена.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Среднее измеренное время удерживания</td><td class="ColumnDescription">Среднее время удерживания пептида по всем повторам</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Явное время удерживания</td><td class="ColumnDescription">Точное прогнозируемое время удерживания (в минутах) для мишени; переопределяет все остальные методы прогнозирования.</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Явное окно времени удерживания</td><td class="ColumnDescription">Точное требуемое окно времени удерживания (в минутах) для мишени; переопределяет все остальные настройки, используемые для вычисления этого значения.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явное время удерживания</td><td class="ColumnDescription">Точное предсказанное время удерживания (в минутах) для целевого объекта; переопределяет все остальные методы предсказания.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явное окно времени удерживания</td><td class="ColumnDescription">Точное требуемое окно времени удерживания (в минутах) для целевого объекта; переопределяет все остальные настройки, используемые для вычисления этого значения.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Метод нормализации</td><td class="ColumnDescription">Переопределение метода нормализации, используемого для данной молекулы при абсолютном количественном определении и сравнении групп.</td><td class="ColumnType">Метод нормализации</td></tr>
 <tr><td class="ColumnCaption">Суррогатный внешний стандарт</td><td class="ColumnDescription">Имя другого пептида или молекулы, аппроксимированная калибровочная кривая которого будет использоваться для количественного определения этого пептида или молекулы</td><td class="ColumnType">String</td></tr>
 <tr><td class="ColumnCaption">Примечание к пептиду</td><td class="ColumnDescription">Произвольное текстовое примечание к пептиду, добавленное командой &quot;Изменить примечание&quot; в меню
@@ -240,23 +240,23 @@ SSRCalc 3.0), или #N/A, если регрессия времени удерж
 </table>
 
 </td></tr>
-<tr><td class="ColumnCaption">Явная энергия соударений прекурсора</td><td class="ColumnDescription">Точная требуемая энергия соударений для мишени в методах SRM или списках переходов; переопределяет все значения модели и библиотеки оптимизации. В свою очередь может быть переопределена явной энергией соударений для отдельного перехода.</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Явное компенсационное напряжение</td><td class="ColumnDescription">Точное требуемое компенсационное напряжение (фильтр ионной подвижности) для мишени в методах SRM или списках переходов; переопределяет все значения модели и библиотеки оптимизации.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явная энергия соударений прекурсора</td><td class="ColumnDescription">Точная требуемая энергия соударений для целевого объекта в методах SRM или списках переходов; переопределяет все значения модели и библиотеки оптимизации. В свою очередь может быть переопределена явной энергией соударений для отдельного перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явное компенсирующее напряжение</td><td class="ColumnDescription">Точное требуемое компенсирующее напряжение (фильтр ионной подвижности) для целевого объекта в методах SRM или списках переходов; переопределяет все значения модели и библиотеки оптимизации.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Явная ионная подвижность</td><td class="ColumnDescription">Значение ионной подвижности в центре окна фильтра, используемого при извлечении хроматограмм</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Явные единицы ионной подвижности</td><td class="ColumnDescription">Единицы явных значений ионной подвижности.</td><td class="ColumnType">String</td></tr>
-<tr><td class="ColumnCaption">Явное сечение столкновений</td><td class="ColumnDescription">Точное требуемое сечение столкновений (в квадратных ангстремах), которое преобразуется в ионную подвижность и используется для извлечения хроматограмм из масс-спектров с ионной подвижностью; переопределяет все значения модели. </td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явное сечение столкновения</td><td class="ColumnDescription">Точное требуемое сечение столкновения (в квадратных ангстремах), которое преобразуется в ионную подвижность и используется для извлечения хроматограмм из масс-спектров с ионной подвижностью; переопределяет все значения модели. </td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Концентрация прекурсора</td><td class="ColumnDescription">Концентрация, в которой этот прекурсор был добавлен в образец. Используется для построения кривых отклика изотопологов.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Библиотечная ионная подвижность</td><td class="ColumnDescription">Сведения об ионной подвижности прекурсора из библиотеки ионной подвижности</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.IonMobilityObject">IonMobilityObject</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">Библиотечное значение ионной подвижности</td><td class="ColumnDescription">Ионная подвижность прекурсора из библиотеки ионной подвижности</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Библиотечные единицы ионной подвижности</td><td class="ColumnDescription">Единицы значения ионной подвижности из библиотеки</td><td class="ColumnType">String</td></tr>
-<tr><td class="ColumnCaption">Библиотечное сечение столкновений</td><td class="ColumnDescription">Сечение столкновений прекурсора из библиотеки ионной подвижности</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Библиотечное сечение столкновения</td><td class="ColumnDescription">Сечение столкновения прекурсора из библиотеки ионной подвижности</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Библиотечное смещение ионной подвижности при высокой энергии</td><td class="ColumnDescription">Высокоэнергетическое смещение для прекурсора из библиотеки ионной подвижности</td><td class="ColumnType">Double</td></tr>
 </table>
 
 </td></tr>
-<tr><td class="ColumnCaption">Фильтр спектров</td><td class="ColumnDescription">Дополнительные критерии, которым должны удовлетворять спектры для включения в хроматограмму выделенного иона</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Фильтр спектров</td><td class="ColumnDescription">Дополнительные критерии, которым должны удовлетворять спектры для включения в экстрагированную ионную хроматограмму</td><td class="ColumnType">String</td></tr>
 <tr><td class="ColumnCaption">Примечание к прекурсору</td><td class="ColumnDescription">Произвольное текстовое примечание к прекурсору, добавленное командой &quot;Изменить примечание&quot; в
 меню &quot;Правка&quot;</td><td class="ColumnType">String</td></tr>
 <tr><td class="ColumnCaption">Имя библиотеки</td><td class="ColumnDescription">Имя спектральной библиотеки MS/MS, если с ионом-прекурсором
@@ -311,17 +311,17 @@ BestRetentionTime прекурсора.</td><td class="ColumnType">Double</td></
 </table>
 
 </td></tr>
-<tr><td class="ColumnCaption">q-значение обнаружения</td><td class="ColumnDescription">Оценка частоты ложных обнаружений (FDR), присваиваемая каждому выбранному пику мишени после применения модели mProphet.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.DetectionQValueSummary">DetectionQValueSummary</a></td></tr>
+<tr><td class="ColumnCaption">q-значение обнаружения</td><td class="ColumnDescription">Оценка доли ложноположительных идентификаций (FDR), присваиваемая каждому выбранному пику целевого объекта после применения модели mProphet.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.DetectionQValueSummary">DetectionQValueSummary</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
-<tr><td class="ColumnCaption">Мин. q-значение обнаружения</td><td class="ColumnDescription">Минимум оценки частоты ложных обнаружений (FDR), присвоенной каждому выбранному пику мишени после применения модели mProphet.</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Макс. q-значение обнаружения</td><td class="ColumnDescription">Максимум оценки частоты ложных обнаружений (FDR), присвоенной каждому выбранному пику мишени после применения
+<tr><td class="ColumnCaption">Мин. q-значение обнаружения</td><td class="ColumnDescription">Минимум оценки доли ложноположительных идентификаций (FDR), присвоенной каждому выбранному пику целевого объекта после применения модели mProphet.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Макс. q-значение обнаружения</td><td class="ColumnDescription">Максимум оценки доли ложноположительных идентификаций (FDR), присвоенной каждому выбранному пику целевого объекта после применения
 модели mProphet.</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Медиана q-значения обнаружения</td><td class="ColumnDescription">Медиана оценки частоты ложных обнаружений (FDR), присвоенной каждому выбранному пику мишени после применения модели mProphet.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Медиана q-значения обнаружения</td><td class="ColumnDescription">Медиана оценки доли ложноположительных идентификаций (FDR), присвоенной каждому выбранному пику целевого объекта после применения модели mProphet.</td><td class="ColumnType">Double</td></tr>
 </table>
 
 </td></tr>
-<tr><td class="ColumnCaption">Макс. FWHM</td><td class="ColumnDescription">Максимальная полная ширина на половине высоты (FWHM) среди переходов
+<tr><td class="ColumnCaption">Макс. FWHM</td><td class="ColumnDescription">Максимальная ширина пика на половине высоты (FWHM) среди переходов
 прекурсора.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.FwhmSummary">FwhmSummary</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
@@ -380,7 +380,7 @@ BestRetentionTime прекурсора.</td><td class="ColumnType">Double</td></
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">Доля найденных пиков пептида</td><td class="ColumnDescription">Доля найденных пиков пептида</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Время удерживания пептида</td><td class="ColumnDescription">Время удерживания пептида в каждом повторе.</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Прогнозируемое время удерживания для результата</td><td class="ColumnDescription">Время удерживания пептида в каждом повторе.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Предсказанное время удерживания для результата</td><td class="ColumnDescription">Время удерживания пептида в каждом повторе.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Отношение к стандарту</td><td class="ColumnDescription">Отношение площадей пептида легкий/тяжелый</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Лучший повтор</td><td class="ColumnDescription">Истинно, если у этого повтора наибольшая общая оценка пика пептида.</td><td class="ColumnType">Boolean</td></tr>
 <tr><td class="ColumnCaption">Доля модифицированной площади</td><td class="ColumnDescription">Нормализованная площадь результата этого пептида, деленная на сумму результатов всех пептидов этого белка и повтора с той же немодифицированной последовательностью.</td><td class="ColumnType">Double</td></tr>
@@ -453,10 +453,10 @@ BestRetentionTime прекурсора.</td><td class="ColumnType">Double</td></
 <tr><td class="ColumnCaption">Потери</td><td class="ColumnDescription">Список всех нейтральных потерь этого фрагмента через запятую</td><td class="ColumnType">String</td></tr>
 <tr><td class="ColumnCaption">Формулы потерь</td><td class="ColumnDescription">Список химических формул всех нейтральных потерь этого фрагмента через запятую или пусто, если не для всех потерь есть формулы</td><td class="ColumnType">String</td></tr>
 <tr><td class="ColumnCaption">Количественный</td><td class="ColumnDescription">Следует ли учитывать площадь пика перехода при количественном определении пептидов.</td><td class="ColumnType">Boolean</td></tr>
-<tr><td class="ColumnCaption">Явная энергия соударений</td><td class="ColumnDescription">Точная требуемая энергия соударений для мишени в методах SRM или списках переходов; переопределяет все значения модели, библиотеки оптимизации или явные значения для прекурсора.</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Явное значение S-Lens</td><td class="ColumnDescription">Точное требуемое значение S-линзы (только для приборов Thermo) для мишени в методах SRM или списках переходов.</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Явное напряжение на конусе</td><td class="ColumnDescription">Точное требуемое напряжение на конусе (только для приборов Waters) для мишени в методах SRM или списках переходов.</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Явный потенциал декластеризации</td><td class="ColumnDescription">Точный требуемый потенциал декластеризации (только для приборов SCIEX) для мишени в методах SRM или списках переходов; переопределяет все значения модели.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явная энергия соударений</td><td class="ColumnDescription">Точная требуемая энергия соударений для целевого объекта в методах SRM или списках переходов; переопределяет все значения модели, библиотеки оптимизации или явные значения для прекурсора.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явное значение S-Lens</td><td class="ColumnDescription">Точное требуемое значение S-линзы (только для приборов Thermo) для целевого объекта в методах SRM или списках переходов.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явное напряжение на конусе</td><td class="ColumnDescription">Точное требуемое напряжение на конусе (только для приборов Waters) для целевого объекта в методах SRM или списках переходов.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Явный потенциал декластеризации</td><td class="ColumnDescription">Точный требуемый потенциал декластеризации (только для приборов SCIEX) для целевого объекта в методах SRM или списках переходов; переопределяет все значения модели.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Явное смещение ионной подвижности при высокой энергии</td><td class="ColumnDescription">Высокоэнергетическое смещение ионной подвижности, используемое при извлечении хроматограмм</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Примечание к переходу</td><td class="ColumnDescription">Произвольное текстовое примечание к переходу, добавленное командой &quot;Изменить примечание&quot; в
 меню &quot;Правка&quot;</td><td class="ColumnType">String</td></tr>
@@ -466,10 +466,10 @@ BestRetentionTime прекурсора.</td><td class="ColumnType">Double</td></
 в соответствующем библиотечном спектре.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Индекс изотопного распределения</td><td class="ColumnDescription">Ноль для моноизотопного пика, 1 для M+1, 2 для M+2 и т. д. </td><td class="ColumnType">Int32</td></tr>
 <tr><td class="ColumnCaption">Ранг в изотопном распределении</td><td class="ColumnDescription">Ранг на основе IsotopeDistProportion среди всех изотопных
-пиков прогнозируемого изотопного распределения; в интерфейсе отображается как “(irank #)”.
+пиков предсказанного изотопного распределения; в интерфейсе отображается как “(irank #)”.
 В настоящее время доступен только для переходов прекурсоров, отфильтрованных из сканов MS1
 высокого разрешения.</td><td class="ColumnType">Int32</td></tr>
-<tr><td class="ColumnCaption">Доля в изотопном распределении</td><td class="ColumnDescription">Доля всего изотопного распределения, прогнозируемая для
+<tr><td class="ColumnCaption">Доля в изотопном распределении</td><td class="ColumnDescription">Доля всего изотопного распределения, предсказанная для
 этого изотопного пика. В настоящее время доступна только для переходов прекурсоров, отфильтрованных из сканов MS1
 высокого разрешения.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Ширина фильтра полного сканирования</td><td class="ColumnDescription">Ширина фильтра полного сканирования</td><td class="ColumnType">Double</td></tr>
@@ -496,7 +496,7 @@ MinRetentionTime, позволяющая оценить разброс изме�
 </table>
 
 </td></tr>
-<tr><td class="ColumnCaption">FWHM</td><td class="ColumnDescription">Полная ширина на половине высоты (FWHM) пика перехода.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.FwhmSummary">FwhmSummary</a></td></tr>
+<tr><td class="ColumnCaption">FWHM</td><td class="ColumnDescription">Ширина пика перехода на половине высоты (FWHM).</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.FwhmSummary">FwhmSummary</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">Средняя FWHM</td><td class="ColumnDescription">Среднее значений Fwhm (ширина пика) перехода.</td><td class="ColumnType">Double</td></tr>
@@ -542,14 +542,14 @@ MinRetentionTime, позволяющая оценить разброс изме�
 </div>
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">Прекурсор</td><td class="ColumnDescription">Прекурсор</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Precursor">Прекурсор</a></td></tr>
-<tr><td class="ColumnCaption">q-значение обнаружения</td><td class="ColumnDescription">Оценка частоты ложных обнаружений (FDR), присваиваемая каждому выбранному пику мишени после применения модели mProphet.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">q-значение обнаружения</td><td class="ColumnDescription">Оценка доли ложноположительных идентификаций (FDR), присваиваемая каждому выбранному пику целевого объекта после применения модели mProphet.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Z-оценка обнаружения</td><td class="ColumnDescription">Нормализованная оценка mProphet, присваиваемая каждому выбранному пику (целевому и ложному) после применения модели mProphet, выраженная числом стандартных отклонений (SD) от средней оценки ложных пиков.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Доля найденных пиков прекурсора</td><td class="ColumnDescription">Отношение числа переходов, для которых измерен пик, к
 общему числу переходов пептида. Индикаторы пиков в дереве пептидов
 соответствуют: зеленый = 1.0 (все переходы интегрированы), оранжевый &gt;= 0.5, красный &lt; 0.5.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Лучшее время удерживания</td><td class="ColumnDescription">Значение RetentionTime перехода с наибольшей
 максимальной интенсивностью для прекурсора.</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Макс. FWHM</td><td class="ColumnDescription">Максимальная полная ширина на половине высоты (FWHM) среди переходов
+<tr><td class="ColumnCaption">Макс. FWHM</td><td class="ColumnDescription">Максимальная ширина пика на половине высоты (FWHM) среди переходов
 прекурсора.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Мин. время начала</td><td class="ColumnDescription">Минимальное значение StartTime среди всех переходов прекурсора. Если границы не изменены
 вручную, все переходы прекурсора используют одинаковые границы интегрирования</td><td class="ColumnType">Double</td></tr>
@@ -566,7 +566,7 @@ MinRetentionTime, позволяющая оценить разброс изме�
 <tr><td class="ColumnCaption">Отношение общих площадей</td><td class="ColumnDescription">Отношение TotalArea этого прекурсора к первому типу метки
 внутреннего стандарта; до версии 0.7 это всегда было отношение легкий/тяжелый и отображалось для
 тяжелого прекурсора.</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Скалярное произведение отношений</td><td class="ColumnDescription">Соответствует значению &quot;rdotp&quot;, отображаемому в интерфейсе. Вычисление скалярного произведения, описанное для столбца &quot;Библиотечное скалярное произведение&quot;, но между площадями пиков прекурсора (например, легкого) и площадями пиков прекурсора стандартного типа (например, тяжелого), или #N/A, если стандартного типа нет или прекурсор сам относится к стандартному типу.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Скалярное произведение отношений</td><td class="ColumnDescription">Соответствует значению &quot;rdotp&quot;, отображаемому в интерфейсе. Вычисление скалярного произведения, описанное для столбца &quot;Скалярное произведение с библиотекой&quot;, но между площадями пиков прекурсора (например, легкого) и площадями пиков прекурсора стандартного типа (например, тяжелого), или #N/A, если стандартного типа нет или прекурсор сам относится к стандартному типу.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Нормализованная общая площадь</td><td class="ColumnDescription">Значение TotalArea, нормализованное на сумму значений TotalArea
 всех пептидных прекурсоров в документе</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Макс. высота</td><td class="ColumnDescription">Макс. высота</td><td class="ColumnType">Double</td></tr>
@@ -579,7 +579,7 @@ MinRetentionTime, позволяющая оценить разброс изме�
 превышает другой край более чем на 25% высоты пика за вычетом фона.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Идентифицирован</td><td class="ColumnDescription">Истинно, если для файла результатов существует идентификация пептида по MS/MS в момент времени
 между границами интегрирования пика.</td><td class="ColumnType">PeakIdentification</td></tr>
-<tr><td class="ColumnCaption">Библиотечное скалярное произведение</td><td class="ColumnDescription">Соответствует значению &quot;dotp&quot;, отображаемому в интерфейсе. Скалярное произведение площадей пиков отдельных переходов
+<tr><td class="ColumnCaption">Скалярное произведение с библиотекой</td><td class="ColumnDescription">Соответствует значению &quot;dotp&quot;, отображаемому в интерфейсе. Скалярное произведение площадей пиков отдельных переходов
 прекурсора и интенсивностей соответствующих ионных пиков в сопоставленном спектре спектральной библиотеки MS/MS
 (Примечание: начиная с версии 1.4 это 1 – Arcos(dotp)/(Pi/2), где dotp
 - описанное выше значение; также называется нормализованным спектральным контрастным углом) или #N/A, если у
@@ -588,7 +588,7 @@ MinRetentionTime, позволяющая оценить разброс изме�
 переходов.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Изотопное скалярное произведение</td><td class="ColumnDescription">Вычисление скалярного произведения, описанное выше, но между
 отдельными площадями пиков прекурсора (M, M+1, M+2 и т. д.) и интенсивностями
-прогнозируемого изотопного распределения или #N/A, если переход не является изотопом прекурсора
+предсказанного изотопного распределения или #N/A, если переход не является изотопом прекурсора
 или хроматограмма не извлечена из данных MS1 высокого разрешения.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Сумма, заданная пользователем</td><td class="ColumnDescription">True, если выбранный по умолчанию пик или его границы были изменены вручную.</td><td class="ColumnType">UserSet</td></tr>
 <tr><td class="ColumnCaption">Шаг оптимизации</td><td class="ColumnDescription">Значение шага оптимизации, указывающее отклонение от значения по умолчанию для
@@ -598,8 +598,8 @@ MinRetentionTime, позволяющая оценить разброс изме�
 выполняется оптимизация энергии соударений</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Опт. потенциал декластеризации</td><td class="ColumnDescription">Значение потенциала декластеризации, соответствующее
 OptStep, если выполняется оптимизация потенциала декластеризации</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Опт. компенсационное напряжение</td><td class="ColumnDescription">Значение компенсационного напряжения (для фильтрации по ионной подвижности), соответствующее OptStep, если выполняется оптимизация компенсационного напряжения</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Сечение столкновений</td><td class="ColumnDescription">Мера ионной подвижности в квадратных ангстремах, которая обычно преобразуется в соответствующие единицы (например, время дрейфа, inverseK0) и используется для извлечения хроматограмм из масс-спектров с ионной подвижностью.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Опт. компенсирующее напряжение</td><td class="ColumnDescription">Значение компенсирующего напряжения (для фильтрации по ионной подвижности), соответствующее OptStep, если выполняется оптимизация компенсирующего напряжения</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Сечение столкновения</td><td class="ColumnDescription">Мера ионной подвижности в квадратных ангстремах, которая обычно преобразуется в соответствующие единицы (например, время дрейфа, inverseK0) и используется для извлечения хроматограмм из масс-спектров с ионной подвижностью.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Ионная подвижность (MS1)</td><td class="ColumnDescription">Центр окна фильтра ионной подвижности, используемого при извлечении хроматограмм для иона-прекурсора.</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Ионная подвижность (фрагменты)</td><td class="ColumnDescription">Центр окна фильтра ионной подвижности, используемого при извлечении хроматограмм для фрагментного иона. Это значение может отличаться от значения для ионов-прекурсоров , так как фрагментные ионы могут двигаться быстрее из-за более энергичных соударений,</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Окно ионной подвижности</td><td class="ColumnDescription">Ширина окна фильтра ионной подвижности, используемого при извлечении хроматограмм.</td><td class="ColumnType">Double</td></tr>
@@ -707,7 +707,7 @@ OptStep, если выполняется оптимизация потенциа
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">Переход</td><td class="ColumnDescription">Переход</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Transition">Переход</a></td></tr>
 <tr><td class="ColumnCaption">Время удерживания</td><td class="ColumnDescription">Время удерживания в точке максимальной интенсивности пика перехода.</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">FWHM</td><td class="ColumnDescription">Полная ширина на половине высоты (FWHM) пика перехода.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">FWHM</td><td class="ColumnDescription">Ширина пика перехода на половине высоты (FWHM).</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">FWHM вырожденная</td><td class="ColumnDescription">FWHM вырожденная</td><td class="ColumnType">Boolean</td></tr>
 <tr><td class="ColumnCaption">Время начала</td><td class="ColumnDescription">Время удерживания на начальной границе интегрирования для пика перехода</td><td class="ColumnType">Double</td></tr>
 <tr><td class="ColumnCaption">Время окончания</td><td class="ColumnDescription">Время удерживания на конечной границе интегрирования пика перехода.</td><td class="ColumnType">Double</td></tr>
@@ -767,7 +767,7 @@ OptStep, если выполняется оптимизация потенциа
 Равна общей площади результата прекурсора, нормализованной согласно методу нормализации пептида.
 Если метод нормализации пептида - &quot;Нет&quot; или отношение к метке, нормализованная площадь прекурсора равна общей площади прекурсора.
 Недоступно, если отсутствующие данные влияют на сравнение между повторами.</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">Нормализованная площадь прекурсора (сообщение)</td><td class="ColumnDescription">Предупреждение, если отсутствующие значения влияют на сравнение значения &quot;Нормализованная площадь прекурсора&quot; между повторами</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Нормализованная площадь прекурсора (сообщение)</td><td class="ColumnDescription">Предупреждение, если пропущенные значения влияют на сравнение значения &quot;Нормализованная площадь прекурсора&quot; между повторами</td><td class="ColumnType">String</td></tr>
 </table>
 
 </td></tr>

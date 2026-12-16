@@ -130,7 +130,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="detectionsTargetToolStripMenuItem.Text" xml:space="preserve">
-    <value>Мишень</value>
+    <value>Целевой объект</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="detectionsGraphTypeReplicateToolStripMenuItem.Text" xml:space="preserve">

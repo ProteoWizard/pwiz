@@ -407,7 +407,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelFoldChange.Text" xml:space="preserve">
-    <value>Порог &amp;кратности изменения:</value>
+    <value>Порог &amp;кратного изменения:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelPValue.Text" xml:space="preserve">

@@ -155,7 +155,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ProteinAssociation_CreateDocTree_Creating_protein_targets_and_assigning_their_peptides" xml:space="preserve">
-    <value>Создание белковых мишеней и назначение им пептидов</value>
+    <value>Создание целевых белков и назначение им пептидов</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ProteinAssociation_Finding_minimal_protein_list" xml:space="preserve">

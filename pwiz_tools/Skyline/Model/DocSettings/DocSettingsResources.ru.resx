@@ -239,7 +239,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="IonMobilityFilter_IonMobilityUnitsString_Compensation_Voltage__V_" xml:space="preserve">
-    <value>Компенсационное напряжение (V)</value>
+    <value>Компенсирующее напряжение (V)</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="IsolationScheme_DoValidate_Isolation_scheme_can_specify_multiplexed_windows_only_for_prespecified_isolation_windows" xml:space="preserve">
@@ -527,7 +527,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_ImportResults_A_regression_for_declustering_potention_must_be_selected_in_the_Prediction_tab_of_the_Transition_Settings_in_order_to_import_optimization_data_for_decluserting_potential" xml:space="preserve">
-    <value>Чтобы импортировать данные оптимизации потенциала декластеризации, на вкладке "Прогнозирование" в настройках переходов необходимо выбрать регрессию для потенциала декластеризации.</value>
+    <value>Чтобы импортировать данные оптимизации потенциала декластеризации, на вкладке "Предсказание" в настройках переходов необходимо выбрать регрессию для потенциала декластеризации.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SpecialHandlingType_Validate___0___is_not_a_valid_setting_for_full_scan_special_handling" xml:space="preserve">
@@ -549,6 +549,11 @@
   <data name="SrmSettings_UpdateDefaultModifications_The_modification__0__already_exists_with_a_different_definition" xml:space="preserve">
     <value>Модификация '{0}' уже существует с другим определением.</value>
     <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_FormatFormulaOrMass___0__Da_" xml:space="preserve">
+    <value>({0} Да)</value>
+    <comment>"Da" stands for "Daltons". Example: (+57.2 Da)
+Needs Review:New resource</comment>
   </data>
   <data name="StaticMod_FormatMass_Mass" xml:space="preserve">
     <value>Масса</value>
@@ -835,11 +840,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="TransitionPrediction_DoValidate_Transition_prediction_requires_a_collision_energy_regression_function" xml:space="preserve">
-    <value>Для прогнозирования переходов требуется функция регрессии энергии соударений.</value>
+    <value>Для предсказания переходов требуется функция регрессии энергии соударений.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="TransitionPrediction_GetOptimizeFunction_Compensation_voltage_parameters_must_be_selected_in_the_Prediction_tab_of_the_Transition_Settings_in_order_to_import_optimization_data_for_compensation_voltage" xml:space="preserve">
-    <value>Чтобы импортировать данные оптимизации компенсационного напряжения, на вкладке "Прогнозирование" в настройках переходов необходимо выбрать параметры компенсационного напряжения</value>
+    <value>Чтобы импортировать данные оптимизации компенсирующего напряжения, на вкладке "Предсказание" в настройках переходов необходимо выбрать параметры компенсирующего напряжения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="TransitionSettings_DoValidate_High_resolution_MS1_filtering_requires_use_of_monoisotopic_precursor_masses" xml:space="preserve">

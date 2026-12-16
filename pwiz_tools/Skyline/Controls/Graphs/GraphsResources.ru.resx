@@ -284,7 +284,7 @@
 Needs Review:New resource</comment>
   </data>
   <data name="ChromGraphItem_AddAnnotations_Predicted" xml:space="preserve">
-    <value>Прогнозируемое</value>
+    <value>Предсказанное</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ChromGraphItem_Title__0____base_peak" xml:space="preserve">
@@ -420,15 +420,15 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodScheduleGraph_ExportMethodScheduleGraph_Redundancy_of_targets" xml:space="preserve">
-    <value>Избыточность мишеней</value>
+    <value>Избыточность целевых объектов</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodScheduleGraph_ExportMethodScheduleGraph_Target_table" xml:space="preserve">
-    <value>Таблица мишеней</value>
+    <value>Таблица целевых объектов</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ExportMethodScheduleGraph_ExportMethodScheduleGraph_Targets_per_frame" xml:space="preserve">
-    <value>Мишеней на кадр</value>
+    <value>Целевых объектов на кадр</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Extensions_CustomToString__2D_Histogram" xml:space="preserve">
@@ -618,7 +618,7 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="GraphData_GraphResiduals_Time_from_Prediction" xml:space="preserve">
-    <value>Отклонение от прогноза</value>
+    <value>Отклонение от предсказания</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="GraphData_ResidualsLabel_Time_from_Regression___0__" xml:space="preserve">
@@ -839,15 +839,15 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="RTScheduleGraphPane_UpdateGraph_Redundancy_of_targets" xml:space="preserve">
-    <value>Избыточность мишеней</value>
+    <value>Избыточность целевых объектов</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="RTScheduleGraphPane_UpdateGraph_Target" xml:space="preserve">
-    <value>Ранг мишени</value>
+    <value>Ранг целевого объекта</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="RTScheduleGraphPane_UpdateGraph_Targets_per_frame" xml:space="preserve">
-    <value>Мишеней на кадр</value>
+    <value>Целевых объектов на кадр</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_CreateGraphDetections_Counts" xml:space="preserve">

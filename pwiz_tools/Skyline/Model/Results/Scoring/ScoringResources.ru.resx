@@ -123,7 +123,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="AutoTrainManager_LoadBackground_None_of_the_targets_in_the_document_have_any_chromatograms_" xml:space="preserve">
-    <value>Ни у одной мишени в документе нет хроматограмм.</value>
+    <value>Ни у одного целевого объекта в документе нет хроматограмм.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ImportPeptideSearchManager_LoadBackground_An_error_occurred_while_training_the_peak_scoring_model___0_" xml:space="preserve">

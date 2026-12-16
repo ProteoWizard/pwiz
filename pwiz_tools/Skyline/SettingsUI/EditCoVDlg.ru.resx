@@ -152,7 +152,7 @@
     <value>True</value>
   </metadata>
   <data name="$this.Text" xml:space="preserve">
-    <value>Изменение параметров компенсационного напряжения</value>
+    <value>Изменение параметров компенсирующего напряжения</value>
     <comment>Needs Review:New resource</comment>
   </data>
 </root>

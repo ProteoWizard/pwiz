@@ -256,7 +256,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="tabPredictFor.Text" xml:space="preserve">
-    <value>Прогнозировать для</value>
+    <value>Предсказать для</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="tabLibraryModel.Text" xml:space="preserve">
@@ -304,7 +304,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelCarafePredictFor.Text" xml:space="preserve">
-    <value>&amp;Прогнозировать для:</value>
+    <value>&amp;Предсказывать для:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="cbCarafeFineTune.Text" xml:space="preserve">
@@ -320,11 +320,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelKoinaPredictFor.Text" xml:space="preserve">
-    <value>&amp;Прогнозировать для:</value>
+    <value>&amp;Предсказывать для:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelPredictFor.Text" xml:space="preserve">
-    <value>Файл FASTA, расщепляемый с настройками документа для получения прекурсоров пептидов, для которых прогнозируется библиотека.</value>
+    <value>Файл FASTA, расщепляемый с настройками документа для получения прекурсоров пептидов, для которых предсказывается библиотека.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelFastaPath.Text" xml:space="preserve">

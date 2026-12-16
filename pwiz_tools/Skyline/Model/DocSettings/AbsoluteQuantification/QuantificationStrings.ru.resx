@@ -142,7 +142,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="Weighting" xml:space="preserve">
-    <value>Взвешивание</value>
+    <value>Весовой фактор</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SampleType_UNKNOWN_Unknown" xml:space="preserve">
@@ -162,11 +162,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SampleType_BLANK_Blank" xml:space="preserve">
-    <value>Бланк</value>
+    <value>Холостой</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SampleType_DOUBLE_BLANK_Double_Blank" xml:space="preserve">
-    <value>Двойной бланк</value>
+    <value>Двойной холостой</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="RegressionFit_LINEAR_Linear" xml:space="preserve">
@@ -286,12 +286,12 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LodCalculation_BLANK_PLUS_2SD_Blank_plus_2___SD" xml:space="preserve">
-    <value>Бланк плюс 2 * SD</value>
+    <value>Холостой образец плюс 2 * SD</value>
     <comment>This says "median value of the blank replicates plus 2 times their standard deviation"
 Needs Review:New resource</comment>
   </data>
   <data name="LodCalculation_BLANK_PLUS_3SD_Blank_plus_3___SD" xml:space="preserve">
-    <value>Бланк плюс 3 * SD</value>
+    <value>Холостой образец плюс 3 * SD</value>
     <comment>This says "median value of the blank replicates plus 3 times their standard deviation"
 Needs Review:New resource</comment>
   </data>

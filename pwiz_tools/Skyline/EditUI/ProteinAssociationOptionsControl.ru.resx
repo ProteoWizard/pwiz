@@ -125,7 +125,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="lblGroupProteins.ToolTip" xml:space="preserve">
-    <value>Белки, соответствующие одному и тому же набору пептидов, будут объединены в одну мишень документа.</value>
+    <value>Белки, соответствующие одному и тому же набору пептидов, будут объединены в один целевой объект документа.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="lblGroupAtGeneLevel.Text" xml:space="preserve">

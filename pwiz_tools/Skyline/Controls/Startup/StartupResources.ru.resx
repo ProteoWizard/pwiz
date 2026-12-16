@@ -164,7 +164,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineStartup_SkylineStartup_Start_a_new_Skyline_document_with_targets_specified_as_a_list_of_peptide_sequences_in_a_tabular_list_you_can_paste_into_a_grid_" xml:space="preserve">
-    <value>Создание нового документа Skyline с мишенями, заданными как список последовательностей пептидов в табличном списке, который можно вставить в таблицу.</value>
+    <value>Создание нового документа Skyline с целевыми объектами, заданными как список последовательностей пептидов в табличном списке, который можно вставить в таблицу.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineStartup_SkylineStartup_Use_the_Skyline_Import_Peptide_Search_wizard_to_build_a_spectral_library_from_peptide_search_results_on_DDA_data__and_then_import_the_raw_data_to_quantify_peptides_using_Skyline_MS1_Filtering_" xml:space="preserve">

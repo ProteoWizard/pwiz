@@ -147,7 +147,7 @@
     <value>155, 17</value>
   </metadata>
   <data name="btnImportFromLibrary.ToolTip" xml:space="preserve">
-    <value>Импортировать данные о сечениях столкновений из внешних файлов</value>
+    <value>Импортировать данные о сечении столкновения из внешних файлов</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="labelNumPrecursorIons.Text" xml:space="preserve">
@@ -201,7 +201,7 @@
     <value>True</value>
   </metadata>
   <data name="columnCollisionalCrossSection.HeaderText" xml:space="preserve">
-    <value>Сечение столкновений (sqA)</value>
+    <value>Сечение столкновения (sqA)</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <metadata name="columnIonMobility.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">

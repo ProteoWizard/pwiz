@@ -168,7 +168,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="comboMissedCleavages.ToolTip" xml:space="preserve">
-    <value>Максимальное число пропущенных расщеплений, допустимое в пептиде
+    <value>Максимальное число пропущенных сайтов расщепления, допустимое в пептиде
 при расщеплении белка.</value>
     <comment>Needs Review:New resource</comment>
   </data>
@@ -195,11 +195,11 @@
   </data>
   <data name="cbUseMeasuredRT.ToolTip" xml:space="preserve">
     <value>Если флажок установлен, ранее измеренные времена удерживания будут использоваться
-для прогнозирования времен удерживания при составлении расписания последующих измерений пептидов.</value>
+для предсказания времен удерживания при составлении расписания последующих измерений пептидов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="comboRetentionTime.ToolTip" xml:space="preserve">
-    <value>Задает линейное уравнение, по которому можно прогнозировать времена
+    <value>Задает линейное уравнение, по которому можно предсказывать времена
 удерживания на основе специфичной для пептида оценки гидрофобности.</value>
     <comment>Needs Review:New resource</comment>
   </data>
@@ -263,7 +263,7 @@
   </data>
   <data name="btnBuildLibrary.ToolTip" xml:space="preserve">
     <value>Создать спектральную библиотеку MS/MS по результатам поиска пептидов
-различных поисковых программ.</value>
+различных поисковых систем.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="comboRank.ToolTip" xml:space="preserve">
@@ -333,7 +333,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="comboPeakScoringModel.ToolTip" xml:space="preserve">
-    <value>Задает линейное уравнение, по которому можно прогнозировать времена
+    <value>Задает линейное уравнение, по которому можно предсказывать времена
 удерживания на основе специфичной для пептида оценки гидрофобности.</value>
     <comment>Needs Review:New resource</comment>
   </data>
@@ -463,7 +463,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="label2.Text" xml:space="preserve">
-    <value>&amp;Макс. число пропущенных расщеплений:</value>
+    <value>&amp;Макс. число пропущенных сайтов расщепления:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="label1.Text" xml:space="preserve">
@@ -487,7 +487,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="tabPrediction.Text" xml:space="preserve">
-    <value>Прогнозирование</value>
+    <value>Предсказание</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="label3.Text" xml:space="preserve">
@@ -623,7 +623,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="lblRegressionWeighting.Text" xml:space="preserve">
-    <value>&amp;Взвешивание регрессии:</value>
+    <value>&amp;Весовой фактор регрессии:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="tabQuantification.Text" xml:space="preserve">

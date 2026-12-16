@@ -234,7 +234,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="deleted_targets" xml:space="preserve">
-    <value>Удалено мишеней: {0}</value>
+    <value>Удалено целевых объектов: {0}</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="picked_children" xml:space="preserve">
@@ -262,7 +262,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SkylineWindow_EditNote__0__targets" xml:space="preserve">
-    <value>Мишени ({0})</value>
+    <value>Целевые объекты ({0})</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="modified" xml:space="preserve">
@@ -274,7 +274,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="pasted_targets" xml:space="preserve">
-    <value>Вставлены мишени</value>
+    <value>Вставлены целевые объекты</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="set_to_in_document_grid" xml:space="preserve">
@@ -334,7 +334,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="refined_targets" xml:space="preserve">
-    <value>Мишени уточнены</value>
+    <value>Целевые объекты уточнены</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="removed_missing_results" xml:space="preserve">
@@ -458,19 +458,19 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="renamed_node" xml:space="preserve">
-    <value>Узел {0} переименован в {1} в окне "Мишени"</value>
+    <value>Узел {0} переименован в {1} в окне "Целевые объекты"</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="added_empty_peptide_group" xml:space="preserve">
-    <value>Добавлена пустая группа пептидов {0} в окне "Мишени"</value>
+    <value>Добавлена пустая группа пептидов {0} в окне "Целевые объекты"</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="added_new_peptide_group" xml:space="preserve">
-    <value>Добавлена группа пептидов {0} в окне "Мишени"</value>
+    <value>Добавлена группа пептидов {0} в окне "Целевые объекты"</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="added_peptides_to_peptide_group" xml:space="preserve">
-    <value>Добавлены пептиды в группу пептидов {0} в окне "Мишени"</value>
+    <value>Добавлены пептиды в группу пептидов {0} в окне "Целевые объекты"</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="drag_and_dropped_nodes" xml:space="preserve">
@@ -574,11 +574,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="added_new_peptide_group_from_background_proteome" xml:space="preserve">
-    <value>Добавлена группа пептидов {0} из фонового протеома в окне "Мишени"</value>
+    <value>Добавлена группа пептидов {0} из фонового протеома в окне "Целевые объекты"</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="added_peptides_to_peptide_group_from_background_proteome" xml:space="preserve">
-    <value>Добавлены пептиды в группу пептидов {0} из фонового протеома в окне "Мишени"</value>
+    <value>Добавлены пептиды в группу пептидов {0} из фонового протеома в окне "Целевые объекты"</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="imported_assay_library" xml:space="preserve">
@@ -598,7 +598,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="deleted_target" xml:space="preserve">
-    <value>Удалена мишень {0}</value>
+    <value>Удален целевой объект {0}</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="imported_docs" xml:space="preserve">
