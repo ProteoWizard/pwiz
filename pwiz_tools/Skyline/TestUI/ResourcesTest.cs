@@ -33,7 +33,7 @@ using pwiz.Skyline;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
-namespace pwiz.SkylineTestData
+namespace pwiz.SkylineTest
 {
     [TestClass]
     public class ResourcesTest : AbstractUnitTest
