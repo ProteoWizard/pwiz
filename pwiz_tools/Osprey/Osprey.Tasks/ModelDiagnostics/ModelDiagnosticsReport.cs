@@ -772,10 +772,51 @@ namespace pwiz.Osprey.Tasks.ModelDiagnostics
                 placement = onTargetProtein;
             if (nPTargetOnTargetProtein > 0)
             {
+                RecordHostProteins(libraryById, classByBaseId, onTargetProtein);
                 log.LogInfo(LogTag.ENTRAPMENT, string.Format(
                     OspreyTasksResources.ModelDiagnosticsReport_BuildClassificationFromLibrary__0__of__1__entrapment_peptides_sit_on_a_target_protein__the_model_diagnostics_report_splits_the_entrapment_FDP_by_protein_placement_,
                     nPTargetOnTargetProtein, nPTarget));
             }
+        }
+
+        /// <summary>
+        /// Records in <paramref name="placement"/> the host protein of every classified target
+        /// and of every entrapment precursor on a target protein, with each protein's count of
+        /// library target precursors: what the coverage-weighted FDP estimate reads. Only for a
+        /// library that carries entrapment on target proteins. A precursor listing several
+        /// proteins is held by the first, in the target count and the reported count alike.
+        /// </summary>
+        private static void RecordHostProteins(IReadOnlyDictionary<uint, LibraryEntry> libraryById,
+            Dictionary<uint, EntrapmentClass> classByBaseId, EntrapmentPlacement placement)
+        {
+            var indexByAccession = new Dictionary<string, int>(StringComparer.Ordinal);
+            var targetCounts = new List<int>();
+            foreach (var kv in libraryById)
+            {
+                var lib = kv.Value;
+                uint baseId = kv.Key & BASE_ID_MASK;
+                if (lib == null || EntrapmentLibraryClassifier.IsDecoySide(lib) ||
+                    lib.ProteinIds == null || lib.ProteinIds.Count == 0 || lib.ProteinIds[0] == null ||
+                    !classByBaseId.TryGetValue(baseId, out var cls))
+                {
+                    continue;
+                }
+                bool isTarget = cls == EntrapmentClass.Target;
+                if (!isTarget && !placement.IsOnTargetProtein(baseId))
+                    continue;
+                if (placement.HostProteinByBaseId.ContainsKey(baseId))
+                    continue;
+                if (!indexByAccession.TryGetValue(lib.ProteinIds[0], out int protein))
+                {
+                    protein = targetCounts.Count;
+                    indexByAccession.Add(lib.ProteinIds[0], protein);
+                    targetCounts.Add(0);
+                }
+                placement.HostProteinByBaseId.Add(baseId, protein);
+                if (isTarget)
+                    targetCounts[protein]++;
+            }
+            placement.TargetPrecursorsByProtein = targetCounts.ToArray();
         }
 
         /// <summary>

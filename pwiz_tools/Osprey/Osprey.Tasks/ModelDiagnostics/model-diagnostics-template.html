@@ -388,13 +388,17 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--grid);pa
   </div>
   <div class="card" id="placementCard">
     <h2>Entrapment FDP by protein placement</h2>
-    <p class="desc">The same combined estimate, split by where the entrapment sits: on <b>target proteins</b> (an
-      entrapment peptide that can receive the protein evidence a false target would) against on <b>entrapment
-      proteins of its own</b> (the standard design, which no protein-aware step can boost). Each half is scaled by
-      its own entrapment-to-target ratio. A step that uses no protein information gives the same curve for both;
-      a protein-aware step that is not calibrated shows as the target-protein half rising above the other.
-      The expected count is what a calibrated q would let through at that threshold, with a Poisson
-      interval, so a thin entrapment arm's noise reads as noise.</p>
+    <p class="desc">The FDP of the whole list, estimated from each half of the entrapment on its own: the half on
+      <b>entrapment proteins of its own</b> (the standard design, which no protein-aware step can boost, so the
+      <b>lower reading</b> and what a standard entrapment library sees) and the half on <b>target proteins</b>
+      (entrapment that can receive the protein evidence a false target would, so the <b>upper reading</b>). Each
+      half is scaled to the whole list with the other half left in it, so a random half of any size gives the
+      combined value on average. A step that uses no protein information gives the same curve for both; a
+      protein-aware step shows as the target-protein half rising above the other. The <b>coverage-weighted</b>
+      estimate lies between them: a hit on a target protein stands for false targets only in proportion to the
+      share of that protein's library precursors the search did not report. The expected count is what a
+      calibrated q would let through at that threshold, with a Poisson interval, so a thin entrapment arm's
+      noise reads as noise.</p>
     <div class="kpis" id="placementKpis"></div>
     <div class="legend" id="placementLegend"></div>
     <div class="chartbox" id="placementChart"></div>
@@ -814,11 +818,11 @@ const HAS_FEATHIST = !!(D.featureHistEdges && D.featureHistEdges.length>1);
 function passBundle(p){
   if(p===1)return {pass:1,label:"1st pass",desc:"pre-compaction first-pass training set",
     hasStructural:true,treeModel:!!D.modelIsTreeEnsemble,
+    runs:(D.modelRuns&&D.modelRuns.length)?D.modelRuns:null,
     features:D.model||[],modelDegenerate:D.modelDegenerate,scores:D.scores,trainingSet:D.trainingSet||null,
     densityRatio:D.densityRatio,winFraction:D.winFraction,
     fdpViews:D.fdpViews,idYield:D.idYield,crossRun:D.crossRun,perFile:D.perFile,
     coAssignment:D.coAssignment,equalChance:D.equalChance?D.equalChance.pass1:null,
-    runs:(D.modelRuns&&D.modelRuns.length)?D.modelRuns:null,
     proteinEntrapment:null};
   const m=D.pass2.model;   // null under confidence-transfer mode
   return {pass:2,label:"2nd pass",desc:"post-reconciliation reported pool",
@@ -977,10 +981,6 @@ function buildTreeFeatureTable(host,rows,onRowClick,training){
   });
 }
 
-// ---------- training-set columns (#4550 / #4467) ----------
-// The columns right of Contribution are measured on the final training set, not the scored
-// population the contribution decomposes; each heading's tooltip says what it is.
-const TRAINING_HEADS=[
 // ---------- per-run first-pass models ----------
 // Each run trains its own first-pass model, so the pass-1 Model card has a run selector over
 // D.modelRuns: MODEL_RUN is a run's index, or -1 for the summary over every run. A run's arrays
@@ -1110,6 +1110,10 @@ function buildRunModelTable(host,b,rowClick){
   }
 }
 
+// ---------- training-set columns (#4550 / #4467) ----------
+// The columns right of Contribution are measured on the final training set, not the scored
+// population the contribution decomposes; each heading's tooltip says what it is.
+const TRAINING_HEADS=[
   ["weights","Fold weights","Standardized weight of each cross-validation fold, smallest .. largest (the Coefficient is "+
     "their mean). \"flip\" marks a weight whose sign differs between folds: the collinearity tell, a correlated partner "+
     "trading weight with this feature (see the correlation card)."],
@@ -1157,12 +1161,6 @@ function renderModelTab(b){
   }
   na.style.display="none";wrap.style.display="";
   const rows=b.features||[];const host=document.getElementById("modelTable");host.innerHTML="";
-  const rowClick=r=>(HAS_FEATHIST&&r.targetHist)?(tr=>selectFeature(r,tr)):null;
-  const training=!!b.trainingSet;
-  if(perRun){
-    buildRunModelTable(host,b,rowClick);
-  }else if(b.treeModel){
-    buildTreeFeatureTable(host,rows,rowClick,training);
   const perRun=!!(b.runs&&rows.length);
   const pick=document.getElementById("modelRunPick");
   pick.style.display=perRun?"":"none";
@@ -1170,6 +1168,12 @@ function renderModelTab(b){
   document.getElementById("modelDesc").innerHTML=perRun?runModelsDesc(!!b.runs[0].isTreeEnsemble)
     :(b.treeModel?TREE_MODEL_DESC:(rows.length?LINEAR_MODEL_DESC:""));
   const trainDesc=document.getElementById("modelTrainDesc");if(trainDesc)trainDesc.style.display=b.trainingSet?"":"none";
+  const rowClick=r=>(HAS_FEATHIST&&r.targetHist)?(tr=>selectFeature(r,tr)):null;
+  const training=!!b.trainingSet;
+  if(perRun){
+    buildRunModelTable(host,b,rowClick);
+  }else if(b.treeModel){
+    buildTreeFeatureTable(host,rows,rowClick,training);
     H(host,"p",{class:"note"},"Contribution table unavailable for gradient-boosted trees: a tree ensemble has no "+
       "coefficients to decompose. The model was trained on this run; the per-feature distributions are shown.");
   }else{
@@ -1317,15 +1321,15 @@ function featureHist(hostId,legId,r){
 // feature rows. Absent when the model on disk predates the analysis, and for a pass-2 model.
 const TRAINING_NA="Training-set analysis n/a &mdash; the first-pass model this report read was written by a build that "+
   "did not record its training sets. Re-running the first-pass FDR with this build adds it.";
-const PASS2_NA_TRAINING="Pass-2 training-set analysis n/a &mdash; the 2nd pass trained no model of its own. "+
-  "Switch to <b>Pass 1</b> for the model's training set.";
-function renderTrainingCards(b){drawRoc(b);drawCorr(b);}
-function drawRoc(b){
 const TRAINING_NA_RUNS="Training-set analysis n/a &mdash; each run trains its own first-pass model, and the analysis "+
   "(fold ROC curves, permutation importance, feature correlation) is not run for them: it costs minutes a run.";
+const PASS2_NA_TRAINING="Pass-2 training-set analysis n/a &mdash; the 2nd pass trained no model of its own. "+
+  "Switch to <b>Pass 1</b> for the model's training set.";
+function trainingNa(b){return b.pass!==1?PASS2_NA_TRAINING:(b.runs?TRAINING_NA_RUNS:TRAINING_NA);}
+function renderTrainingCards(b){drawRoc(b);drawCorr(b);}
+function drawRoc(b){
   const T=b.hasStructural?b.trainingSet:null;
   const kp=document.getElementById("rocKpis");kp.innerHTML="";
-function trainingNa(b){return b.pass!==1?PASS2_NA_TRAINING:(b.runs?TRAINING_NA_RUNS:TRAINING_NA);}
   const note=document.getElementById("rocNote");note.innerHTML="";
   if(!T){naChart("rocChart","rocLegend",trainingNa(b));return;}
   const fpr=T.rocFpr,n=fpr.length,lx=v=>Math.log10(v);
@@ -1647,8 +1651,9 @@ function renderFdrTab(b){
 // the library carries entrapment on target proteins (the protein-aware audit design).
 const PLACEMENT_SERIES=[{k:"combined",name:"combined FDP (all entrapment)",color:COL.target,key:"combined"},
                         {k:"onTargets",name:"on target proteins",color:COL.ptarget,key:"combinedOnTargetProteins"},
-                        {k:"own",name:"on entrapment proteins",color:COL.pdecoy,key:"combinedOnEntrapmentProteins"}];
-const placementOff={combined:false,onTargets:false,own:false};
+                        {k:"own",name:"on entrapment proteins",color:COL.pdecoy,key:"combinedOnEntrapmentProteins"},
+                        {k:"weighted",name:"coverage-weighted",color:COL.accent,key:"coverageWeighted"}];
+const placementOff={combined:false,onTargets:false,own:false,weighted:false};
 function expectedText(n,e){
   const half=1.96*Math.sqrt(Math.max(e,0));
   return fmt(n,0)+" (expected "+fmt(e,1)+" &plusmn; "+fmt(half,1)+")";
@@ -1669,15 +1674,22 @@ function drawPlacementCard(b){
   const kpE=H(kp,"div",{class:"kpi"});
   H(kpE,"div",{class:"v",html:expectedText(f.nEntrapmentAccepted[i1],f.expectedEntrapment[i1])});
   H(kpE,"div",{class:"k"},"entrapment @1% q, all");
-  kpi(kp,"on target proteins @1% q",fmt(f.nEntrapmentOnTargetProteins[i1],0)+" / FDP "+pct(f.combinedOnTargetProteins[i1],2),cls(f.combinedOnTargetProteins[i1],0.01));
-  kpi(kp,"on entrapment proteins @1% q",fmt(f.nEntrapmentOnEntrapmentProteins[i1],0)+" / FDP "+pct(f.combinedOnEntrapmentProteins[i1],2),cls(f.combinedOnEntrapmentProteins[i1],0.01));
+  kpi(kp,"on entrapment proteins @1% q (lower reading)",fmt(f.nEntrapmentOnEntrapmentProteins[i1],0)+" / FDP "+pct(f.combinedOnEntrapmentProteins[i1],2),cls(f.combinedOnEntrapmentProteins[i1],0.01));
+  kpi(kp,"on target proteins @1% q (upper reading)",fmt(f.nEntrapmentOnTargetProteins[i1],0)+" / FDP "+pct(f.combinedOnTargetProteins[i1],2),cls(f.combinedOnTargetProteins[i1],0.01));
+  if(f.coverageWeighted)
+    kpi(kp,"coverage-weighted FDP @1% q (best estimate)",pct(f.coverageWeighted[i1],2),cls(f.coverageWeighted[i1],0.01));
   const ratio=(f.combinedOnEntrapmentProteins[i1]>0)?f.combinedOnTargetProteins[i1]/f.combinedOnEntrapmentProteins[i1]:NaN;
   kpi(kp,"target-protein / own-protein FDP @1% q",isNaN(ratio)?"-":fmt(ratio,2)+"x",isNaN(ratio)?"":(ratio<=1.25?"good":ratio<=2?"warn":"bad"));
+  const over=f.combinedOnTargetProteins[i1]>0.01*1.15;
   document.getElementById("placementNote").innerHTML=
+    (over?"<b>The target-protein half reads above 1% at q 1%.</b> ":"")+
     "Library ratios: on target proteins r = "+fmt(f.ratioOnTargetProteins,3)+", on entrapment proteins r = "+fmt(f.ratioOnEntrapmentProteins,3)+
     " (total r = "+fmt(f.entrapmentRatio,3)+"). "+
-    "Inside detected proteins the entrapment shares the protein with every absent target peptide, so the target-protein half is read as a lower bound there; "+
-    "the two halves diverging is the signal, not either value alone (<a href='https://github.com/ProteoWizard/pwiz/blob/master/pwiz_tools/Osprey/docs/protein-shuffled-entrapment.md' target='_blank' rel='noopener'>the audit design</a>).";
+    "The target-protein half treats every one of its hits as standing for a false target, though a false target on a protein can only be one of the precursors not truly there, so it reads high; "+
+    "the own-protein half cannot see what protein evidence adds, so it reads low. "+
+    (f.coverageWeighted?"The coverage-weighted estimate counts a protein's precursors reported at q 1% as present; that undercounts the ones truly present, so its correction is if anything too small. "+
+      "Mean weight of the accepted target-protein hits at q 1%: "+(f.nEntrapmentOnTargetProteins[i1]>0?fmt(f.coverageWeightOnTargetProteins[i1]/f.nEntrapmentOnTargetProteins[i1],2):"-")+". ":"")+
+    "(<a href='https://github.com/ProteoWizard/pwiz/blob/master/pwiz_tools/Osprey/docs/protein-shuffled-entrapment.md' target='_blank' rel='noopener'>the audit design</a>)";
   legend(document.getElementById("placementLegend"),PLACEMENT_SERIES.filter(se=>f[se.key]).map(se=>({name:se.name,color:se.color,toggle:o=>{placementOff[se.k]=o;drawPlacementCard(B());}})));
 }
 
@@ -1713,11 +1725,19 @@ function drawProteinEntrapmentCard(b){
 // when the pass carries no entrapment views (a plain target+decoy run, or a pass whose
 // reported pool has no entrapment). Its scope card also hides when neither card has an
 // entrapment view AND there is a yield curve -- the scope selector still drives yield.
+const FDP_NONE_NO_ENTRAPMENT="No calibration plot: this search's library has no entrapment peptides, so there is "+
+  "no measured false-discovery proportion to plot against Osprey's q-value. Search with a library that carries "+
+  "entrapment (with <code>--decoy-pairing-manifest</code> for the paired estimate) to get the plot FDRBench "+
+  "would draw. The yield curve below does not need entrapment.";
+const FDP_NONE_THIS_PASS="No calibration plot for this pass and scope: its reported results carry no entrapment view.";
 function drawFdpCard(b){
   const card=document.getElementById("fdpCard");
   const views=b.fdpViews||[];
   const f=views.find(v=>v.scope===fdrScopeKey())||null;
   const scopeCard=document.getElementById("fdrScopeCard");
+  const noneCard=document.getElementById("fdpNoneCard");
+  if(noneCard){noneCard.style.display=f?"none":"";
+    if(!f)document.getElementById("fdpNoneText").innerHTML=D.hasEntrapment?FDP_NONE_THIS_PASS:FDP_NONE_NO_ENTRAPMENT;}
   if(!f){card.style.display="none";
     // With no entrapment the exp/run scope no longer changes the FDP card, but it
     // still switches the yield curve, so keep the selector card visible. Clear the
@@ -1725,19 +1745,11 @@ function drawFdpCard(b){
     const pall0=document.getElementById("fdpPrintAll");if(pall0)pall0.innerHTML="";
     if(scopeCard)scopeCard.style.display="";
     return;}
-const FDP_NONE_NO_ENTRAPMENT="No calibration plot: this search's library has no entrapment peptides, so there is "+
-  "no measured false-discovery proportion to plot against Osprey's q-value. Search with a library that carries "+
-  "entrapment (with <code>--decoy-pairing-manifest</code> for the paired estimate) to get the plot FDRBench "+
-  "would draw. The yield curve below does not need entrapment.";
-const FDP_NONE_THIS_PASS="No calibration plot for this pass and scope: its reported results carry no entrapment view.";
   card.style.display="";if(scopeCard)scopeCard.style.display="";
   const host=document.getElementById("fdpChart");host.innerHTML="";
   const series=FDP_SERIES, off=fdpOff;
   // Draw the two panels (zoom + full) for the scope-selected view f.
   const wrap=H(host,"div",{style:"display:flex;gap:14px;flex-wrap:wrap"});
-  const noneCard=document.getElementById("fdpNoneCard");
-  if(noneCard){noneCard.style.display=f?"none":"";
-    if(!f)document.getElementById("fdpNoneText").innerHTML=D.hasEntrapment?FDP_NONE_THIS_PASS:FDP_NONE_NO_ENTRAPMENT;}
   const maxq=f.q[f.q.length-1]||1;
   drawFdpPanel(H(wrap,"div",{}),f,0.02,"zoom  q in [0, 2%]",series,off);
   drawFdpPanel(H(wrap,"div",{}),f,Math.max(0.02,maxq),"full extent",series,off);

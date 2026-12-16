@@ -794,6 +794,21 @@ namespace pwiz.Osprey.Test
                 Assert.IsTrue(onOwn.Last() > 0, label + @": no entrapment on its own protein accepted");
                 Assert.IsTrue((double)Token(view, @"ratioOnTargetProteins") > 0, label);
                 Assert.IsTrue((double)Token(view, @"ratioOnEntrapmentProteins") > 0, label);
+                // The library's host proteins were recorded, so the coverage-weighted estimate is
+                // there: at every threshold no lower than the fraction of the list that is
+                // accepted entrapment, and no higher than the target-protein half read plainly
+                // plus the accepted entrapment of the other half.
+                var weighted = Token(view, @"coverageWeighted").Select(n => (double)n).ToArray();
+                var weightSum = Token(view, @"coverageWeightOnTargetProteins").Select(n => (double)n).ToArray();
+                var targets = Token(view, @"nTargetAccepted").Select(n => (int)n).ToArray();
+                Assert.AreEqual(accepted.Length, weighted.Length, label);
+                for (int i = 0; i < accepted.Length; i++)
+                {
+                    Assert.IsTrue(weightSum[i] >= 0 && weightSum[i] <= onTarget[i] + 1e-9, label);
+                    Assert.IsTrue(weighted[i] >= (double)accepted[i] / (targets[i] + accepted[i]) - 1e-12, label);
+                }
+                Assert.IsTrue(weightSum.Last() < onTarget.Last(),
+                    label + @": no accepted target on any host protein of an accepted entrapment hit");
             }
         }
 
