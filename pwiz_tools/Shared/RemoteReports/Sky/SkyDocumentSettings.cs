@@ -24,7 +24,7 @@ using System.Linq;
 using System.Xml;
 using System.Xml.Linq;
 
-namespace pwiz.SkylineAlgorithms.Formats.Sky
+namespace pwiz.Skyline.RemoteReports.Sky
 {
     /// <summary>
     /// The parts of a .sky document's &lt;settings_summary&gt; that its peptides' results refer

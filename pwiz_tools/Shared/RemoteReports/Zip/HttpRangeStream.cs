@@ -25,7 +25,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
 
-namespace pwiz.SkylineAlgorithms.Formats.Zip
+namespace pwiz.Skyline.RemoteReports.Zip
 {
     /// <summary>
     /// A read-only, seekable stream over a file on a web server, read with HTTP Range requests, so

@@ -25,7 +25,7 @@ using System.Linq;
 using System.Xml;
 using System.Xml.Linq;
 
-namespace pwiz.SkylineAlgorithms.Formats.Sky
+namespace pwiz.Skyline.RemoteReports.Sky
 {
     /// <summary>
     /// Reads a Skyline document (.sky) one peptide at a time, so that a document of any size can

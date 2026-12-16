@@ -22,13 +22,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
-using pwiz.SkylineAlgorithms.Formats.Sky.Proto;
-using ProtoIonType = pwiz.SkylineAlgorithms.Formats.Sky.Proto.SkylineDocumentProto.Types.IonType;
-using ProtoOptionalBool = pwiz.SkylineAlgorithms.Formats.Sky.Proto.SkylineDocumentProto.Types.OptionalBool;
-using ProtoTransition = pwiz.SkylineAlgorithms.Formats.Sky.Proto.SkylineDocumentProto.Types.Transition;
-using ProtoTransitionPeak = pwiz.SkylineAlgorithms.Formats.Sky.Proto.SkylineDocumentProto.Types.TransitionPeak;
+using pwiz.Skyline.RemoteReports.Sky.Proto;
+using ProtoIonType = pwiz.Skyline.RemoteReports.Sky.Proto.SkylineDocumentProto.Types.IonType;
+using ProtoOptionalBool = pwiz.Skyline.RemoteReports.Sky.Proto.SkylineDocumentProto.Types.OptionalBool;
+using ProtoTransition = pwiz.Skyline.RemoteReports.Sky.Proto.SkylineDocumentProto.Types.Transition;
+using ProtoTransitionPeak = pwiz.Skyline.RemoteReports.Sky.Proto.SkylineDocumentProto.Types.TransitionPeak;
 
-namespace pwiz.SkylineAlgorithms.Formats.Sky
+namespace pwiz.Skyline.RemoteReports.Sky
 {
     /// <summary>
     /// Turns one &lt;peptide&gt; element into a <see cref="SkyPeptide"/>. Walks the element with

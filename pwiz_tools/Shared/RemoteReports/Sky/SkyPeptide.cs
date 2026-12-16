@@ -23,7 +23,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 
-namespace pwiz.SkylineAlgorithms.Formats.Sky
+namespace pwiz.Skyline.RemoteReports.Sky
 {
     /// <summary>
     /// The element of a .sky document that holds peptides: a &lt;protein&gt;, a

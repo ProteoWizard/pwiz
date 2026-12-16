@@ -26,7 +26,7 @@ using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using pwiz.SkylineAlgorithms.Formats.Zip;
+using pwiz.Skyline.RemoteReports.Zip;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest

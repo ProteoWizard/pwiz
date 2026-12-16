@@ -19,7 +19,7 @@
  */
 using System;
 
-namespace pwiz.SkylineAlgorithms.Formats.Zip
+namespace pwiz.Skyline.RemoteReports.Zip
 {
     /// <summary>
     /// A part of a file to read: <see cref="Length"/> bytes starting at <see cref="Offset"/>.

@@ -2,8 +2,8 @@ syntax = "proto3";
 import "google/protobuf/wrappers.proto";
 // A copy of pwiz_tools/Skyline/SkylineCore/ProtocolBuffers/SkylineDocument.proto, to read the
 // <transition_data> in .sky files. Its C# namespace differs, and it is generated internal, so
-// that SkylineCore, which has its own copy and references this assembly, sees no duplicate types.
-option csharp_namespace = "pwiz.SkylineAlgorithms.Formats.Sky.Proto";
+// that a project referencing both this assembly and SkylineCore sees no duplicate types.
+option csharp_namespace = "pwiz.Skyline.RemoteReports.Sky.Proto";
 option java_package = "org.labkey.targetedms.parser.proto";
 message SkylineDocumentProto {
 	enum UserSet {

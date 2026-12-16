@@ -8,7 +8,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace pwiz.SkylineAlgorithms.Formats.Sky {
+namespace pwiz.Skyline.RemoteReports {
     using System;
 
 
@@ -22,14 +22,14 @@ namespace pwiz.SkylineAlgorithms.Formats.Sky {
     [global::System.CodeDom.Compiler.GeneratedCodeAttribute("System.Resources.Tools.StronglyTypedResourceBuilder", "18.0.0.0")]
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
     [global::System.Runtime.CompilerServices.CompilerGeneratedAttribute()]
-    public class SkyResources {
+    public class RemoteReportsResources {
 
         private static global::System.Resources.ResourceManager resourceMan;
 
         private static global::System.Globalization.CultureInfo resourceCulture;
 
         [global::System.Diagnostics.CodeAnalysis.SuppressMessageAttribute("Microsoft.Performance", "CA1811:AvoidUncalledPrivateCode")]
-        internal SkyResources() {
+        internal RemoteReportsResources() {
         }
 
         /// <summary>
@@ -39,7 +39,7 @@ namespace pwiz.SkylineAlgorithms.Formats.Sky {
         public static global::System.Resources.ResourceManager ResourceManager {
             get {
                 if (object.ReferenceEquals(resourceMan, null)) {
-                    global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("pwiz.SkylineAlgorithms.Formats.Sky.SkyResources", typeof(SkyResources).Assembly);
+                    global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("pwiz.Skyline.RemoteReports.RemoteReportsResources", typeof(RemoteReportsResources).Assembly);
                     resourceMan = temp;
                 }
                 return resourceMan;
@@ -61,11 +61,29 @@ namespace pwiz.SkylineAlgorithms.Formats.Sky {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to The file is not a Skyline document..
+        ///   Looks up a localized string similar to {0} does not contain a Skyline document (.sky)..
         /// </summary>
-        public static string SkyDocumentReader_The_file_is_not_a_Skyline_document {
+        public static string SkyArchive__0__does_not_contain_a_Skyline_document {
             get {
-                return ResourceManager.GetString("SkyDocumentReader_The_file_is_not_a_Skyline_document", resourceCulture);
+                return ResourceManager.GetString("SkyArchive__0__does_not_contain_a_Skyline_document", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} does not contain the address of a Skyline document..
+        /// </summary>
+        public static string SkypFile__0__does_not_contain_the_address_of_a_Skyline_document {
+            get {
+                return ResourceManager.GetString("SkypFile__0__does_not_contain_the_address_of_a_Skyline_document", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} should start with the http or https address of a Skyline document, but starts with '{1}'..
+        /// </summary>
+        public static string SkypFile__0__should_start_with_the_http_address_of_a_Skyline_document__but_starts_with___1__ {
+            get {
+                return ResourceManager.GetString("SkypFile__0__should_start_with_the_http_address_of_a_Skyline_document__but_starts_with___1__", resourceCulture);
             }
         }
     }

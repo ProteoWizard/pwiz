@@ -24,7 +24,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 
-namespace pwiz.SkylineAlgorithms.Formats.Zip
+namespace pwiz.Skyline.RemoteReports.Zip
 {
     /// <summary>
     /// Reads the directory of a zip file from the parts of the file it asks for, so that a caller

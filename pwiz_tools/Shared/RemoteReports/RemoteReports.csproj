@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- RemoteReports - writes a subset of Skyline's reports from a .sky file without Skyline's
+       document model, reading the document as a stream, so that a .sky.zip on a web server need
+       not be downloaded. Published as the ProteoWizard.Skyline.RemoteReports package; Skyline
+       itself does not use it, and the Test project checks that it agrees with Skyline.
+
+       It references nothing else in this repository, and leaves out what its callers do
+       differently: signing in to a server, and writing the rows to a file. -->
+  <PropertyGroup>
+    <ProjectGuid>{3C69385A-064B-4975-8FF0-04F98BCF952F}</ProjectGuid>
+    <TargetFramework>net10.0</TargetFramework>
+    <Platforms>AnyCPU;x64;x86</Platforms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>pwiz.Skyline.RemoteReports</RootNamespace>
+    <AssemblyName>ProteoWizard.Skyline.RemoteReports</AssemblyName>
+    <AssemblyTitle>ProteoWizard.Skyline.RemoteReports</AssemblyTitle>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PackageId>ProteoWizard.Skyline.RemoteReports</PackageId>
+    <Description>Reads report rows from a Skyline (skyline.ms) document without Skyline: streams the .sky, including out of a .sky.zip on a web server such as Panorama without downloading the rest of the zip. Supports a subset of Skyline's report columns.</Description>
+    <PackageTags>Skyline;Panorama;proteomics;mass-spectrometry;report</PackageTags>
+  </PropertyGroup>
+
+  <Import Project="..\..\Skyline\Executables\NuGet\ProteoWizardNuGet.props" />
+
+  <ItemGroup>
+    <!-- The same versions as SkylineAlgorithms -->
+    <PackageReference Include="Google.Protobuf" Version="3.27.3" />
+    <PackageReference Include="Grpc.Tools" Version="2.65.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Protobuf Include="Sky\SkylineDocument.proto" GrpcServices="None" Access="Internal" />
+  </ItemGroup>
+
+</Project>

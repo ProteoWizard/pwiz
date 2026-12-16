@@ -8,7 +8,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace pwiz.SkylineAlgorithms.Formats.Zip {
+namespace pwiz.Skyline.RemoteReports.Zip {
     using System;
 
 
@@ -39,7 +39,7 @@ namespace pwiz.SkylineAlgorithms.Formats.Zip {
         public static global::System.Resources.ResourceManager ResourceManager {
             get {
                 if (object.ReferenceEquals(resourceMan, null)) {
-                    global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("pwiz.SkylineAlgorithms.Formats.Zip.ZipResources", typeof(ZipResources).Assembly);
+                    global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("pwiz.Skyline.RemoteReports.Zip.ZipResources", typeof(ZipResources).Assembly);
                     resourceMan = temp;
                 }
                 return resourceMan;

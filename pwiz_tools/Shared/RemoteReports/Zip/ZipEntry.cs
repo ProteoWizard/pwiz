@@ -24,7 +24,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 
-namespace pwiz.SkylineAlgorithms.Formats.Zip
+namespace pwiz.Skyline.RemoteReports.Zip
 {
     /// <summary>
     /// A file in a zip, as its directory describes it: where its bytes are and how they are
