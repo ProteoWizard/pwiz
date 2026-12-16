@@ -127,17 +127,21 @@ namespace pwiz.Skyline.Model.Tools
         }
 
         /// <summary>
-        /// The runtimeconfig.json of an installed tool's program, or null if it has none, or it
-        /// is not a program in the tool's folder.
+        /// The runtimeconfig.json of a tool's program, in the tool's folder or, for a tool added
+        /// by hand, at a full path, or null if it has none.
         /// </summary>
         public static DotNetRuntimeConfig GetRuntimeConfig(ToolDescription tool)
         {
-            if (string.IsNullOrEmpty(tool.ToolDirPath) || tool.Command == null ||
-                !tool.Command.StartsWith(ToolMacros.TOOL_DIR))
-            {
+            if (tool.Command == null)
                 return null;
+            if (tool.Command.StartsWith(ToolMacros.TOOL_DIR))
+            {
+                if (string.IsNullOrEmpty(tool.ToolDirPath))
+                    return null;
+                return DotNetRuntimeConfig.ForProgram(tool.Command.Replace(ToolMacros.TOOL_DIR, tool.ToolDirPath));
             }
-            return DotNetRuntimeConfig.ForProgram(tool.Command.Replace(ToolMacros.TOOL_DIR, tool.ToolDirPath));
+            // ForProgram takes only a full path, so not a web address or another macro
+            return DotNetRuntimeConfig.ForProgram(tool.Command);
         }
 
         /// <summary>
@@ -224,7 +228,7 @@ namespace pwiz.Skyline.Model.Tools
         }
 
         /// <summary>
-        /// Downloads the latest patch of the runtime the program accepts from Microsoft into
+        /// Downloads the newest release of the runtime the program accepts from Microsoft into
         /// <see cref="Folder"/>, checking each file against the hash Microsoft publishes for it.
         /// </summary>
         public void Download(DotNetRuntimeConfig config, IProgressMonitor progressMonitor)
@@ -237,16 +241,15 @@ namespace pwiz.Skyline.Model.Tools
             progressMonitor.UpdateProgress(status);
             using var httpClient = new HttpClientWithProgress(progressMonitor, status);
             var releases = JObject.Parse(httpClient.DownloadString(new Uri(ReleaseMetadataUri, channel + @"/releases.json")));
-            string latestRelease = (string) releases[@"latest-release"];
-            var release = (releases[@"releases"] as JArray)?.OfType<JObject>()
-                .FirstOrDefault(r => (string) r[@"release-version"] == latestRelease);
 
             // The host and Microsoft.NETCore.App come in the runtime, which every program needs
-            var frameworkNames = config.Frameworks.Select(f => f.Name).Append(DotNetRuntimeConfig.FRAMEWORK_NETCORE).Distinct();
-            foreach (string frameworkName in frameworkNames)
+            var frameworks = config.Frameworks.Select(f => f.Name).Append(DotNetRuntimeConfig.FRAMEWORK_NETCORE).Distinct()
+                .Select(name => config.Frameworks.FirstOrDefault(f => f.Name == name) ?? new DotNetFramework(name, coreFramework.Version))
+                .ToList();
+            var release = FindRelease(releases, config, frameworks);
+            foreach (var framework in frameworks)
             {
-                var framework = config.Frameworks.FirstOrDefault(f => f.Name == frameworkName)
-                                ?? new DotNetFramework(frameworkName, coreFramework.Version);
+                string frameworkName = framework.Name;
                 bool hasHost = DotNetRuntimeConfig.GetVersionFolders(DotNetRuntimeConfig.GetHostFxrFolder(Folder)).Count > 0;
                 if (config.GetBestVersion(Folder, framework) != null &&
                     (frameworkName != DotNetRuntimeConfig.FRAMEWORK_NETCORE || hasHost))
@@ -273,21 +276,52 @@ namespace pwiz.Skyline.Model.Tools
             progressMonitor.UpdateProgress(status.Complete());
         }
 
-        private JObject FindFile(JObject release, string frameworkName)
+        /// <summary>
+        /// The newest release of the channel whose versions of every framework the program needs,
+        /// and of the runtime, are ones it runs on: the latest patch, unless its roll forward policy
+        /// asks for an exact version. Null if there is none.
+        /// </summary>
+        private static JObject FindRelease(JObject releases, DotNetRuntimeConfig config, IList<DotNetFramework> frameworks)
         {
-            string product, filePrefix;
+            return (releases[@"releases"] as JArray)?.OfType<JObject>()
+                .OrderByDescending(release => (string) release[@"release-date"], StringComparer.Ordinal)
+                .FirstOrDefault(release => frameworks.All(framework =>
+                {
+                    string product = GetProduct(framework.Name);
+                    return product != null &&
+                           Version.TryParse((string) release[product]?[@"version"], out var version) &&
+                           config.Accepts(framework.Version, version);
+                }));
+        }
+
+        private static string GetProduct(string frameworkName)
+        {
             switch (frameworkName)
             {
                 case DotNetRuntimeConfig.FRAMEWORK_NETCORE:
-                    product = @"runtime";
+                    return @"runtime";
+                case DotNetRuntimeConfig.FRAMEWORK_WINDOWS_DESKTOP:
+                    return @"windowsdesktop";
+                case DotNetRuntimeConfig.FRAMEWORK_ASPNETCORE:
+                    return @"aspnetcore-runtime";
+                default:
+                    return null;
+            }
+        }
+
+        private JObject FindFile(JObject release, string frameworkName)
+        {
+            string product = GetProduct(frameworkName);
+            string filePrefix;
+            switch (frameworkName)
+            {
+                case DotNetRuntimeConfig.FRAMEWORK_NETCORE:
                     filePrefix = @"dotnet-runtime-";
                     break;
                 case DotNetRuntimeConfig.FRAMEWORK_WINDOWS_DESKTOP:
-                    product = @"windowsdesktop";
                     filePrefix = @"windowsdesktop-runtime-";
                     break;
                 case DotNetRuntimeConfig.FRAMEWORK_ASPNETCORE:
-                    product = @"aspnetcore-runtime";
                     filePrefix = @"aspnetcore-runtime-";
                     break;
                 default:
@@ -393,7 +427,9 @@ namespace pwiz.Skyline.Model.Tools
         private static string GetRuntimeIdentifier()
         {
             string os = OperatingSystem.IsWindows() ? @"win" : OperatingSystem.IsMacOS() ? @"osx" : @"linux";
-            return os + @"-" + RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant();
+            // The architecture Skyline runs as, which is not the machine's when it is emulated, as
+            // x64 Skyline is on Windows on Arm, and which the tools it installs are built for
+            return os + @"-" + RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
         }
     }
 }

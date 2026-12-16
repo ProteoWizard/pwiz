@@ -147,8 +147,9 @@ namespace pwiz.Skyline.ToolBuild
                     Error(@"SKYTOOL007", @"A menu item in tool.json has no ""title"" or no ""command"", and Skyline would leave it out");
                     continue;
                 }
-                // $(ProgramPath(...)) runs a program Skyline installs, such as R or Python
-                if (!command.StartsWith(@"$("))
+                // $(ProgramPath(...)) runs a program Skyline installs, such as R or Python, and a
+                // web address opens in the browser
+                if (!command.StartsWith(@"$(") && !IsWebAddress(command))
                 {
                     var item = new TaskItem(command.Replace('\\', Path.DirectorySeparatorChar));
                     item.SetMetadata(@"Title", title);
@@ -158,9 +159,18 @@ namespace pwiz.Skyline.ToolBuild
             return commands.ToArray();
         }
 
+        private static bool IsWebAddress(string command)
+        {
+            return command.StartsWith(@"http://", StringComparison.OrdinalIgnoreCase) ||
+                   command.StartsWith(@"https://", StringComparison.OrdinalIgnoreCase);
+        }
+
         private void CheckLogo(string icon)
         {
+            // Only an image beside tool.json can be the logo; those in subfolders, such as
+            // pictures for documentation, are not
             var images = (ToolInfFiles ?? new ITaskItem[0])
+                .Where(file => string.IsNullOrEmpty(file.GetMetadata(@"RecursiveDir")))
                 .Select(file => Path.GetFileName(file.ItemSpec))
                 .Where(fileName => IMAGE_EXTENSIONS.Contains(Path.GetExtension(fileName).ToLowerInvariant()))
                 .ToList();

@@ -49,6 +49,8 @@ namespace pwiz.SkylineTestFunctional
         private const string RUNTIME_VERSION = "99.0.1";
         private const string RUNTIME_CHANNEL = "99.0";
         private const string BAD_HASH_CHANNEL = "98.0";
+        private const string EXACT_VERSION_CHANNEL = "97.0";
+        private const string EXACT_VERSION = "97.0.1";
 
         private readonly Dictionary<Uri, byte[]> _responses = new Dictionary<Uri, byte[]>();
         private int _toolCountBefore;
@@ -63,8 +65,9 @@ namespace pwiz.SkylineTestFunctional
         protected override void DoTest()
         {
             var runtimes = new ToolDotNetRuntimes();
-            AddRelease(runtimes, RUNTIME_CHANNEL, RUNTIME_VERSION, null);
-            AddRelease(runtimes, BAD_HASH_CHANNEL, "98.0.1", new string('0', 128));
+            AddRelease(runtimes, RUNTIME_CHANNEL, null, RUNTIME_VERSION);
+            AddRelease(runtimes, BAD_HASH_CHANNEL, new string('0', 128), "98.0.1");
+            AddRelease(runtimes, EXACT_VERSION_CHANNEL, null, "97.0.2", EXACT_VERSION);
             using var helper = new HttpClientTestHelper(new HttpClientTestBehavior
             {
                 ResponseFactory = uri => _responses.TryGetValue(uri, out var bytes) ? new MemoryStream(bytes) : null
@@ -74,6 +77,7 @@ namespace pwiz.SkylineTestFunctional
             VerifySharedDownload(runtimes);
             VerifyToolsStartOnTheirRuntime(runtimes);
             VerifyMismatchedHashRejected(runtimes);
+            VerifyExactVersionDownloaded(runtimes);
             VerifyRemovedWithLastTool(runtimes);
         }
 
@@ -137,11 +141,24 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
+        /// A tool that runs only on the version it was built for gets that release, not the
+        /// channel's latest patch.
+        /// </summary>
+        private void VerifyExactVersionDownloaded(ToolDotNetRuntimes runtimes)
+        {
+            InstallTool(MakeToolZip(@"NetToolD", EXACT_VERSION, DotNetRuntimeConfig.ROLL_FORWARD_DISABLE));
+            Assert.IsTrue(Directory.Exists(GetCoreFolder(runtimes, EXACT_VERSION)));
+            Assert.IsFalse(Directory.Exists(GetCoreFolder(runtimes, @"97.0.2")));
+        }
+
+        /// <summary>
         /// Uninstalling one of the two tools that need .NET 99 leaves it; uninstalling the other
         /// removes it, and with no runtime left, the whole dotnet folder.
         /// </summary>
         private void VerifyRemovedWithLastTool(ToolDotNetRuntimes runtimes)
         {
+            RemoveTool(@"NetToolD");
+            Assert.IsFalse(Directory.Exists(GetCoreFolder(runtimes, EXACT_VERSION)));
             RemoveTool(@"NetToolC");
             RemoveTool(@"NetToolA");
             Assert.IsTrue(Directory.Exists(GetCoreFolder(runtimes, RUNTIME_VERSION)));
@@ -172,7 +189,7 @@ namespace pwiz.SkylineTestFunctional
         /// A tool zip whose one menu item is a framework-dependent .NET program built for
         /// <paramref name="netCoreVersion"/>.
         /// </summary>
-        private string MakeToolZip(string name, string netCoreVersion)
+        private string MakeToolZip(string name, string netCoreVersion, string rollForward = null)
         {
             string folder = TestFilesDir.GetTestPath(name);
             string toolInf = Path.Combine(folder, ToolManifest.TOOL_INF);
@@ -188,70 +205,78 @@ namespace pwiz.SkylineTestFunctional
                 @"Title = " + name,
                 @"Command = $(ToolDir)\\" + name + @".exe" // .properties escapes a backslash
             });
-            WriteProgram(folder, name, netCoreVersion);
+            WriteProgram(folder, name, netCoreVersion, rollForward);
             string zipPath = folder + @".zip";
             ZipFile.CreateFromDirectory(folder, zipPath);
             return zipPath;
         }
 
-        private static string WriteProgram(string folder, string name, string netCoreVersion)
+        private static string WriteProgram(string folder, string name, string netCoreVersion, string rollForward = null)
         {
             Directory.CreateDirectory(folder);
             string exePath = Path.Combine(folder, name + @".exe");
             File.WriteAllText(exePath, string.Empty);
-            var runtimeConfig = new JObject
+            var runtimeOptions = new JObject
             {
-                [@"runtimeOptions"] = new JObject
+                [@"framework"] = new JObject
                 {
-                    [@"framework"] = new JObject
-                    {
-                        [@"name"] = DotNetRuntimeConfig.FRAMEWORK_NETCORE,
-                        [@"version"] = netCoreVersion
-                    }
+                    [@"name"] = DotNetRuntimeConfig.FRAMEWORK_NETCORE,
+                    [@"version"] = netCoreVersion
                 }
             };
+            if (rollForward != null)
+                runtimeOptions[@"rollForward"] = rollForward;
+            var runtimeConfig = new JObject { [@"runtimeOptions"] = runtimeOptions };
             File.WriteAllText(Path.ChangeExtension(exePath, @".runtimeconfig.json"), runtimeConfig.ToString());
             return exePath;
         }
 
         /// <summary>
-        /// Serves a releases.json for <paramref name="channel"/> and its runtime archive, a host and
-        /// a Microsoft.NETCore.App folder of <paramref name="version"/>, under the hash given, or
-        /// the archive's own when none is.
+        /// Serves a releases.json for <paramref name="channel"/> listing <paramref name="versions"/>,
+        /// newest first as Microsoft lists them, and a runtime archive for each, a host and a
+        /// Microsoft.NETCore.App folder of its version, under the hash given, or the archive's own
+        /// when none is.
         /// </summary>
-        private void AddRelease(ToolDotNetRuntimes runtimes, string channel, string version, string hash)
+        private void AddRelease(ToolDotNetRuntimes runtimes, string channel, string hash, params string[] versions)
         {
-            byte[] archive;
-            using (var stream = new MemoryStream())
+            var releaseArray = new JArray();
+            for (int i = 0; i < versions.Length; i++)
             {
-                using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, true))
+                string version = versions[i];
+                byte[] archive;
+                using (var stream = new MemoryStream())
                 {
-                    AddEntry(zip, @"host/fxr/" + version + @"/hostfxr.dll");
-                    AddEntry(zip, @"shared/" + DotNetRuntimeConfig.FRAMEWORK_NETCORE + @"/" + version + @"/System.Private.CoreLib.dll");
+                    using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, true))
+                    {
+                        AddEntry(zip, @"host/fxr/" + version + @"/hostfxr.dll");
+                        AddEntry(zip, @"shared/" + DotNetRuntimeConfig.FRAMEWORK_NETCORE + @"/" + version + @"/System.Private.CoreLib.dll");
+                    }
+                    archive = stream.ToArray();
                 }
-                archive = stream.ToArray();
-            }
-            hash ??= string.Concat(SHA512.HashData(archive).Select(b => b.ToString(@"x2", CultureInfo.InvariantCulture)));
-            var runtimeUri = GetRuntimeUri(version, runtimes);
-            _responses[runtimeUri] = archive;
-
-            var releases = new JObject
-            {
-                [@"latest-release"] = version,
-                [@"releases"] = new JArray(new JObject
+                var runtimeUri = GetRuntimeUri(version, runtimes);
+                _responses[runtimeUri] = archive;
+                releaseArray.Add(new JObject
                 {
+                    [@"release-date"] = new DateTime(2026, 1, versions.Length - i).ToString(@"yyyy-MM-dd", CultureInfo.InvariantCulture),
                     [@"release-version"] = version,
                     [@"runtime"] = new JObject
                     {
+                        [@"version"] = version,
                         [@"files"] = new JArray(new JObject
                         {
                             [@"name"] = @"dotnet-runtime-" + runtimes.RuntimeIdentifier + @".zip",
                             [@"rid"] = runtimes.RuntimeIdentifier,
                             [@"url"] = runtimeUri.AbsoluteUri,
-                            [@"hash"] = hash
+                            [@"hash"] = hash ?? string.Concat(SHA512.HashData(archive).Select(b => b.ToString(@"x2", CultureInfo.InvariantCulture)))
                         })
                     }
-                })
+                });
+            }
+
+            var releases = new JObject
+            {
+                [@"latest-release"] = versions[0],
+                [@"releases"] = releaseArray
             };
             _responses[new Uri(runtimes.ReleaseMetadataUri, channel + @"/releases.json")] =
                 System.Text.Encoding.UTF8.GetBytes(releases.ToString());

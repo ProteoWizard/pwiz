@@ -121,6 +121,9 @@
   <data name="PartialZipReader_ReadEntry_The_file__0__in_the_zip_is_larger_than_the__1__bytes_allowed_" xml:space="preserve">
     <value>The file {0} in the zip is larger than the {1} bytes allowed.</value>
   </data>
+  <data name="PartialZipReader_ReadDirectory_The_directory_of_the_zip_is_larger_than_the__0__bytes_allowed_" xml:space="preserve">
+    <value>The directory of the zip is larger than the {0} bytes allowed.</value>
+  </data>
   <data name="ZipDirectoryReader_The_zip_file_is_damaged" xml:space="preserve">
     <value>The zip file is damaged.</value>
   </data>

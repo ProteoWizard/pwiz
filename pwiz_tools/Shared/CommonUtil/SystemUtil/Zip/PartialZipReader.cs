@@ -57,6 +57,13 @@ namespace pwiz.Common.SystemUtil.Zip
         /// <summary>The length of the whole zip file.</summary>
         public abstract long FileLength { get; }
 
+        /// <summary>
+        /// The longest central directory read, or null for no limit. The zip gives the length of
+        /// its directory itself, so a zip from elsewhere could otherwise have the whole file read
+        /// into memory for it. A longer one throws <see cref="InvalidDataException"/>.
+        /// </summary>
+        public long? MaxDirectoryLength { get; set; }
+
         /// <summary>The bytes of a range of the zip file, which lies within the file.</summary>
         protected abstract byte[] ReadRange(LongRange range);
 
@@ -185,6 +192,12 @@ namespace pwiz.Common.SystemUtil.Zip
                     (long)BinaryPrimitives.ReadUInt64LittleEndian(zip64Record.AsSpan(40)));
             }
 
+            if (centralDirectory.Length > MaxDirectoryLength)
+            {
+                throw new InvalidDataException(string.Format(CultureInfo.CurrentCulture,
+                    ZipResources.PartialZipReader_ReadDirectory_The_directory_of_the_zip_is_larger_than_the__0__bytes_allowed_,
+                    MaxDirectoryLength));
+            }
             return ParseCentralDirectory(ReadDirectoryRange(centralDirectory, fileLength), entryCount, fileLength);
         }
 

@@ -56,6 +56,12 @@ namespace pwiz.Skyline.Model.Tools
         /// </summary>
         public const int MAX_FILE_LENGTH = 1024 * 1024;
 
+        /// <summary>
+        /// The longest directory read from a tool zip that has not been downloaded, for the same
+        /// reason: room for tens of thousands of files.
+        /// </summary>
+        public const int MAX_DIRECTORY_LENGTH = 4 * 1024 * 1024;
+
         private static readonly JsonSerializerSettings SERIALIZER_SETTINGS = new JsonSerializerSettings
         {
             ContractResolver = new DefaultContractResolver { NamingStrategy = new CamelCaseNamingStrategy() },
@@ -144,6 +150,7 @@ namespace pwiz.Skyline.Model.Tools
         public static ToolManifest ReadFromZip(PartialZipReader zipReader)
         {
             string entryName = TOOL_INF + @"/" + FILE_NAME;
+            zipReader.MaxDirectoryLength ??= MAX_DIRECTORY_LENGTH;
             var entry = zipReader.Entries.FirstOrDefault(e =>
                 string.Equals(e.Name.Replace('\\', '/'), entryName, StringComparison.OrdinalIgnoreCase));
             if (entry == null)

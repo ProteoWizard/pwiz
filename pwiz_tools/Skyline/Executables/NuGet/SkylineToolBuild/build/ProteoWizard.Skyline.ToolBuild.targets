@@ -19,9 +19,9 @@
     <_SkylineToolInfFile Include="$(SkylineToolInfDir)**\*" Exclude="$(SkylineToolInfDir)tool.json;$(SkylineToolInfDir)info.properties" />
   </ItemGroup>
 
-  <Target Name="WriteSkylineToolManifest"
-          Inputs="$(SkylineToolManifestFile);@(_SkylineToolInfFile);$(MSBuildProjectFullPath)"
-          Outputs="$(_SkylineToolInfOutputDir)tool.json;$(_SkylineToolInfOutputDir)info.properties">
+  <!-- Runs on every build: the version properties can come from the command line or an imported
+       file, which no Inputs would see, and the task rewrites a file only when its text changes -->
+  <Target Name="WriteSkylineToolManifest">
     <Error Code="SKYTOOL000" Condition="!Exists('$(SkylineToolManifestFile)')"
            Text="$(SkylineToolManifestFile) is missing. A Skyline tool describes itself and its menu items in tool-inf\tool.json." />
     <Warning Code="SKYTOOL011" Condition="Exists('$(SkylineToolInfDir)info.properties')"
