@@ -121,8 +121,10 @@ namespace pwiz.SkylineTestData
 
         /// <summary>
         /// The same pipeline from DIA-NN's results, which SkylineCmd has BlibBuild make into the
-        /// document library. DIA-NN is not run here: its results on the full runs these data files
-        /// were cut from are in the test's own zip file, with the commands that made them.
+        /// document library. DIA-NN is not run here, and could not search data this small: it searched
+        /// the full runs these data files were cut from, and its results, cut down to the precursors
+        /// and retention times the data files hold, are in the test's own zip file with the commands
+        /// that made them.
         /// </summary>
         [TestMethod]
         public void TestDiannCommandLine()
