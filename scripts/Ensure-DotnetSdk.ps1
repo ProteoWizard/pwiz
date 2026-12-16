@@ -40,24 +40,54 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 # Runs `dotnet --version` from the global.json directory and returns the resolved SDK version,
-# or $null when no installed SDK satisfies global.json. The native error text is kept so it can
-# be shown if the check still fails after an install.
+# or $null when it fails. On failure dotnet's own message is left in $script:DotnetError, because
+# not every failure is a missing SDK (an x86 dotnet earlier on PATH, a malformed global.json), and
+# the banners show it so the real cause is not hidden.
 function Get-ResolvedSdk {
     Push-Location $GlobalJsonDir
     try {
-        $output = & dotnet --version 2>&1
-        if ($LASTEXITCODE -eq 0) {
-            return ($output | Select-Object -Last 1).ToString().Trim()
-        }
-        return $null
+        $output = @(& dotnet --version 2>&1)
+        $exitCode = $LASTEXITCODE
     }
     finally {
         Pop-Location
     }
+    # stdout arrives as strings, stderr as ErrorRecords; only stdout carries the version.
+    $stdout = @($output | Where-Object { $_ -is [string] } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    if ($exitCode -eq 0) {
+        $version = $stdout | Where-Object { $_ -match '^\d+\.\d+\.\d+' } | Select-Object -Last 1
+        if ($version) { return $version }
+    }
+    # Drop the parts of dotnet's message the banner already covers or contradicts: the installed
+    # SDK list, its "update global.json" advice, and the preamble about `--version` not being an
+    # application. Matching English text only means a localized message is shown in full.
+    $noise = @(
+        '^\d+\.\d+\.\d+\S* \['
+        '^The command could not be loaded'
+        '^\* You intended to execute'
+        "^The application '--version'"
+        '^Installed SDKs:$'
+        '^Install the \['
+        '^Learn about SDK resolution'
+        '^https://aka\.ms/dotnet/sdk-not-found'
+    )
+    $script:DotnetError = @($output | ForEach-Object { $_.ToString().Trim() } | Where-Object {
+        $line = $_
+        $line -and -not ($noise | Where-Object { $line -match $_ })
+    })
+    return $null
 }
 
 function Get-InstalledSdks {
-    return @(& dotnet --list-sdks 2>$null | ForEach-Object { ($_ -split '\s+')[0] })
+    $sdks = (@(& dotnet --list-sdks 2>$null | ForEach-Object { ($_ -split '\s+')[0] })) -join ', '
+    if (-not $sdks) { return 'none' }
+    return $sdks
+}
+
+# dotnet's failure message, indented under a heading, for a banner.
+function Get-DotnetErrorLines {
+    if (-not $script:DotnetError) { return @() }
+    return @('', 'dotnet reported:') + @($script:DotnetError | ForEach-Object { "    $_" })
 }
 
 function Test-Elevated {
@@ -68,9 +98,11 @@ function Test-Elevated {
 # True when a person can see this build's console and so can answer a UAC prompt. A console
 # started with CREATE_NO_WINDOW, as SkylineTester starts build.bat, has no visible window.
 # Windows Terminal hosts consoles through a pseudo-console whose window is never visible, so its
-# session variable counts as attended too.
+# session variable counts as attended too. WT_SESSION is inherited, so SkylineTester started from
+# a Windows Terminal tab also counts; the UAC prompt then shows on the desktop of the person who
+# started it, not in the hidden console. The TeamCity check is made by the caller, before the
+# elevation shortcut.
 function Test-Attended {
-    if ($env:TEAMCITY_VERSION) { return $false }
     if ($env:WT_SESSION) { return $true }
     Add-Type -Namespace PwizBuild -Name ConsoleWindow -MemberDefinition @'
 [DllImport("kernel32.dll")] public static extern System.IntPtr GetConsoleWindow();
@@ -80,11 +112,16 @@ function Test-Attended {
     return ($hwnd -ne [IntPtr]::Zero) -and [PwizBuild.ConsoleWindow]::IsWindowVisible($hwnd)
 }
 
-function Get-SdkHelp([string] $wingetCommand) {
-    return @(
-        ''
-        'To fix, run:'
-        "    $wingetCommand"
+# How to get a matching SDK. winget installs only the newest SDK of a major version, so when
+# global.json would not accept that one, name the exact version to download instead.
+function Get-SdkHelp {
+    $fix = if ($wingetMatches) {
+        @('To fix, run:', "    $wingetCommand")
+    } else {
+        @("To fix, install .NET SDK $requested (winget's newest .NET $major SDK does not satisfy rollForward '$rollForward'):",
+          "    https://dotnet.microsoft.com/download/dotnet/$major.0")
+    }
+    return @('') + $fix + @(
         "or use the download link in Visual Studio's Setup assistant."
         "Do not edit global.json to match a newer SDK: the projects target .NET $major."
     )
@@ -108,18 +145,27 @@ if (-not (Test-Path $globalJson)) {
     Write-Banner @("BUILD STOPPED: no global.json in $GlobalJsonDir") Red
     exit 1
 }
-$sdkSpec = (Get-Content $globalJson -Raw | ConvertFrom-Json).sdk
+$json = Get-Content $globalJson -Raw | ConvertFrom-Json
+$sdkSpec = if ($json.PSObject.Properties['sdk']) { $json.sdk } else { $null }
+if (-not $sdkSpec -or -not $sdkSpec.PSObject.Properties['version']) {
+    Write-Banner @("BUILD STOPPED: $globalJson has no sdk.version") Red
+    exit 1
+}
 $requested = $sdkSpec.version
 $rollForward = if ($sdkSpec.PSObject.Properties['rollForward']) { $sdkSpec.rollForward } else { 'latestPatch' }
 $major = ($requested -split '\.')[0]
 $wingetId = "Microsoft.DotNet.SDK.$major"
 $wingetCommand = "winget install --id $wingetId --exact --source winget"
+# winget installs the newest release SDK of the major version, which satisfies global.json only
+# when rollForward accepts a higher feature band and the requested version is not a preview.
+$wingetMatches = ($rollForward -in @('feature', 'latestFeature', 'minor', 'latestMinor', 'major', 'latestMajor')) -and
+    ($requested -notmatch '-')
 
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
     Write-Banner (@(
         "BUILD STOPPED: dotnet IS NOT ON PATH"
         "This build needs the .NET $major SDK (global.json: $requested)."
-    ) + (Get-SdkHelp $wingetCommand) + @(
+    ) + (Get-SdkHelp) + @(
         'After installing, open a new console window so PATH includes dotnet.'
     )) Red
     exit 1
@@ -131,26 +177,27 @@ if ($resolved) {
     exit 0
 }
 
-$installed = (Get-InstalledSdks) -join ', '
-if (-not $installed) { $installed = 'none' }
 $diagnosis = @(
     "global.json asks for $requested (rollForward $rollForward)."
-    "Installed SDKs: $installed"
+    "Installed SDKs: $(Get-InstalledSdks)"
     'A Visual Studio update can remove a separately installed .NET SDK.'
-)
+) + (Get-DotnetErrorLines)
 
 $elevated = Test-Elevated
-$attended = $elevated -or (Test-Attended)
 $reason = $null
 if ($NoInstall) {
     $reason = 'Not installing: -NoInstall was given.'
-} elseif (-not $attended) {
-    $reason = 'Not installing: no one is present to approve an install (TeamCity, nightly, or no visible console).'
+} elseif ($env:TEAMCITY_VERSION) {
+    $reason = 'Not installing: TeamCity agents never install software from the build.'
+} elseif (-not $wingetMatches) {
+    $reason = "Not installing: winget's newest .NET $major SDK would not satisfy global.json."
+} elseif (-not ($elevated -or (Test-Attended))) {
+    $reason = 'Not installing: no one is present to approve an install (nightly, or no visible console).'
 } elseif (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
     $reason = 'Cannot install automatically: winget is not available.'
 }
 if ($reason) {
-    Write-Banner (@("BUILD STOPPED: .NET $major SDK MISSING") + $diagnosis + @($reason) + (Get-SdkHelp $wingetCommand)) Red
+    Write-Banner (@("BUILD STOPPED: .NET $major SDK MISSING") + $diagnosis + @('', $reason) + (Get-SdkHelp)) Red
     exit 1
 }
 
@@ -171,9 +218,8 @@ if ($resolved) {
     exit 0
 }
 
-$installed = (Get-InstalledSdks) -join ', '
 Write-Banner (@(
     "BUILD STOPPED: .NET $major SDK STILL MISSING after winget (exit code $wingetExit)"
-    "Installed SDKs: $installed"
-) + (Get-SdkHelp $wingetCommand)) Red
+    "Installed SDKs: $(Get-InstalledSdks)"
+) + (Get-DotnetErrorLines) + (Get-SdkHelp)) Red
 exit 1

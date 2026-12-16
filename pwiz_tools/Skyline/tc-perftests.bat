@@ -122,7 +122,7 @@ REM # an agent; a missing SDK fails here with the command to run.
 echo ##teamcity[progressMessage 'Ensure-DotnetSdk.ps1']
 pwsh -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\..\..\scripts\Ensure-DotnetSdk.ps1" -NoInstall
 set EXIT=%ERRORLEVEL%
-if %EXIT% NEQ 0 (set ERROR_TEXT=No .NET SDK matching global.json - see the message above & goto error)
+if %EXIT% NEQ 0 (set ERROR_TEXT=.NET SDK check failed - see the message above & goto error)
 
 REM # Native Hardklor.exe (C++): the feature-detection perf tests shell out to it.
 REM # Same VS-MSBuild-via-vswhere build as build.bat, but BEST EFFORT here -- if the

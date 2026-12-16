@@ -48,7 +48,7 @@ REM # an agent; a missing SDK fails here with the command to run.
 echo ##teamcity[progressMessage 'Ensure-DotnetSdk.ps1 (resolves via global.json)']
 pwsh -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\scripts\Ensure-DotnetSdk.ps1" -NoInstall
 set EXIT=%ERRORLEVEL%
-if %EXIT% NEQ 0 (set ERROR_TEXT=No .NET SDK matching global.json - see the message above & goto error)
+if %EXIT% NEQ 0 (set ERROR_TEXT=.NET SDK check failed - see the message above & goto error)
 
 REM # Bootstrap Inno Setup on the agent so build.bat can produce Setup.exe and
 REM # Installer.Tests can drive it end-to-end. Ensure-InnoSetup.ps1 is

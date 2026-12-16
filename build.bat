@@ -127,7 +127,7 @@ REM # to approve the install. A Visual Studio update can remove a separately ins
 echo ##teamcity[progressMessage 'Ensure-DotnetSdk.ps1']
 pwsh -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\scripts\Ensure-DotnetSdk.ps1"
 set EXIT=%ERRORLEVEL%
-if %EXIT% NEQ 0 (set ERROR_TEXT=No .NET SDK matching global.json - see the message above & goto error)
+if %EXIT% NEQ 0 (set ERROR_TEXT=.NET SDK check failed - see the message above & goto error)
 
 echo ##teamcity[progressMessage 'dotnet restore (%CONFIG%, vendor=%IAGREE%)']
 dotnet restore %BUILD_TARGET% %MSBUILD_PROPS%
