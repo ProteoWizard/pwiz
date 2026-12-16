@@ -77,7 +77,8 @@ namespace pwiz.SkylineTestFunctional
             CEOptimizationTest();
             OptLibNeutralLossTest();
 
-            CovOptimizationTest();
+            if (ExtensionTestContext.CanImportAbWiff) // The data is SCIEX's, with no mzML copy of it
+                CovOptimizationTest();
             Assert.IsFalse(IsCovRecordMode);    // Make sure no commits with this set to true
         }
 
