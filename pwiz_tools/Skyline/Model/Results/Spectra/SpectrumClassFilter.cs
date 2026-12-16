@@ -300,14 +300,6 @@ namespace pwiz.Skyline.Model.Results.Spectra
         }
 
         /// <summary>
-        /// The operand type for a CV/user-parameter comparison, chosen by the operator (there is no stored
-        /// type for these terms): the ordered comparisons are numeric (and hard-fail on a non-numeric
-        /// value); everything else - "contains"/"starts with" and equality - compares as text. Numeric-
-        /// operand equality is still handled per value in <see cref="CompileCvSpec"/>. The filter editor
-        /// calls this so its operand validation matches how the filter is actually evaluated, rather than
-        /// typing by the column's discovered ValueType (which would reject an operand extraction accepts).
-        /// </summary>
-        /// <summary>
         /// The operand text to store for a CV/user-parameter comparison, given the culture it was typed in.
         ///
         /// Equality is typed as text (see <see cref="GetCvOperandType"/>) so a string operator stays usable
@@ -332,6 +324,14 @@ namespace pwiz.Skyline.Model.Results.Spectra
                 : operandText;
         }
 
+        /// <summary>
+        /// The operand type for a CV/user-parameter comparison, chosen by the operator (there is no stored
+        /// type for these terms): the ordered comparisons are numeric (and hard-fail on a non-numeric
+        /// value); everything else - "contains"/"starts with" and equality - compares as text. Numeric-
+        /// operand equality is still handled per value in <see cref="CompileCvSpec"/>. The filter editor
+        /// calls this so its operand validation matches how the filter is actually evaluated, rather than
+        /// typing by the column's discovered ValueType (which would reject an operand extraction accepts).
+        /// </summary>
         public static Type GetCvOperandType(IFilterOperation operation)
         {
             if (Equals(operation, FilterOperations.OP_IS_GREATER_THAN) || Equals(operation, FilterOperations.OP_IS_LESS_THAN) ||
@@ -644,7 +644,9 @@ namespace pwiz.Skyline.Model.Results.Spectra
             {
                 try
                 {
-                    return new SpectrumClassFilter(CreateSerializer(localizer).ParseFilterString(normalized));
+                    var clauses = CreateSerializer(localizer).ParseFilterString(normalized);
+                    return new SpectrumClassFilter(clauses.Select(clause =>
+                        ToInvariantCvOperands(clause, localizer.FormatProvider)).ToList());
                 }
                 catch (FilterOperandException)
                 {
@@ -667,6 +669,61 @@ namespace pwiz.Skyline.Model.Results.Spectra
                 string.Format(SpectraResources.SpectrumClassFilter_ParseFilterString_Available_operators__0_,
                     OPERATOR_VOCABULARY));
             throw new FormatException(message, firstError);
+        }
+
+        /// <summary>
+        /// Stores the operand of each CV/user-parameter comparison that may be numeric (ordered comparisons
+        /// and equality) in invariant form. The serializer cannot resolve a CV column to a typed property,
+        /// so it keeps such an operand as the raw text of its tokens, and the culture retry in
+        /// <see cref="ParseFilterString"/> would otherwise never apply to it.
+        ///
+        /// Throws <see cref="FormatException"/> when this culture split a number into a list (the
+        /// invariant parse reads "1,5" as the two values 1 and 5), so the next culture is tried. A list
+        /// operand has no meaning for a CV term, whose value is a single number or string.
+        /// </summary>
+        private static FilterClause ToInvariantCvOperands(FilterClause clause, CultureInfo cultureInfo)
+        {
+            if (!clause.FilterSpecs.Any(IsCvNumericIntentSpec))
+            {
+                return clause;
+            }
+            return new FilterClause(clause.FilterSpecs.Select(spec =>
+            {
+                if (!IsCvNumericIntentSpec(spec))
+                {
+                    return spec;
+                }
+                var operandText = spec.Predicate.InvariantOperandText;
+                var parts = operandText.Split(new[] { @", " }, StringSplitOptions.None);
+                if (parts.Length > 1 && parts.All(part =>
+                        double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out _)))
+                {
+                    throw new FormatException(operandText);
+                }
+                return new FilterSpec(spec.ColumnId, spec.Operation, ToInvariantCvOperand(operandText, cultureInfo));
+            }).ToList());
+        }
+
+        private static bool IsCvNumericIntentSpec(FilterSpec spec)
+        {
+            if (spec.Predicate.InvariantOperandText == null)
+            {
+                return false;
+            }
+            var column = SpectrumClassColumn.FindColumn(spec.ColumnId);
+            return column != null && SpectrumClassColumn.IsCvParamColumn(column) &&
+                   IsCvNumericIntentOperation(spec.Operation);
+        }
+
+        /// <summary>
+        /// True for the operators whose CV operand may be a number: the ordered comparisons, and equality
+        /// (numeric when its operand is, see <see cref="CompileCvSpec"/>). The text operators ("contains",
+        /// "starts with") always compare text, so their operand is never rewritten as a number.
+        /// </summary>
+        public static bool IsCvNumericIntentOperation(IFilterOperation operation)
+        {
+            return GetCvOperandType(operation) == typeof(double) ||
+                   Equals(operation, FilterOperations.OP_EQUALS) || Equals(operation, FilterOperations.OP_NOT_EQUALS);
         }
 
         // A controlled-vocabulary accession: a letter prefix, a colon, then digits (e.g. "MS:1000505").

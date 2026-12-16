@@ -875,11 +875,13 @@ namespace pwiz.Skyline.EditUI
                 FilterPredicate filterPredicate;
                 try
                 {
-                    // A CV operand is stored as the user typed it, so a number is converted to its
-                    // invariant form here - the filter is evaluated invariantly wherever it ends up.
-                    var operandText = propertyColumnDescriptor.SpectrumColumn == null
-                        ? row.Value
-                        : SpectrumClassFilter.ToInvariantCvOperand(row.Value, CultureInfo.CurrentCulture);
+                    // A CV equality operand is typed as text, so it is stored as the user typed it; a number
+                    // is converted to its invariant form here, since the filter is evaluated invariantly
+                    // wherever it ends up. An ordered comparison is typed as a number, which the parse below
+                    // already reads in the current culture, and a text operator's operand is never a number.
+                    var operandText = IsCvEqualityOperand(propertyColumnDescriptor, filterOperation)
+                        ? SpectrumClassFilter.ToInvariantCvOperand(row.Value, CultureInfo.CurrentCulture)
+                        : row.Value;
                     filterPredicate =
                         FilterPredicate.Parse(_rootColumn.DataSchema,
                             GetOperandType(propertyColumnDescriptor, filterOperation), filterOperation,
@@ -896,6 +898,14 @@ namespace pwiz.Skyline.EditUI
                 filterSpecs.Add(filterSpec);
             }
             return new FilterClause(filterSpecs);
+        }
+
+        private static bool IsCvEqualityOperand(FilterColumn filterColumn, IFilterOperation operation)
+        {
+            return filterColumn.SpectrumColumn != null &&
+                   SpectrumClassColumn.IsCvParamColumn(filterColumn.SpectrumColumn) &&
+                   SpectrumClassFilter.IsCvNumericIntentOperation(operation) &&
+                   SpectrumClassFilter.GetCvOperandType(operation) == typeof(string);
         }
 
         private ColumnDescriptor GetColumnDescriptor(PropertyPath propertyPath)

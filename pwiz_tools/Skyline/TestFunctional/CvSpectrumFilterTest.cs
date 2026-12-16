@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -30,6 +31,7 @@ using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results.Spectra;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -377,6 +379,19 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(SpectrumColumnScanner.Standing.unanswerable, Standing(SpectrumClassColumn.CollisionEnergy),
                 @"collision energy is absent from data that records none");
 
+            // Captured terms are known to be present, but a scan canceled before the files were read has not
+            // established that any other term is absent: the unread files may be the ones that carry it.
+            SpectrumColumnScanner.ResetCacheForTest();
+            var canceledAvailability = new SpectrumColumnScanner(
+                    SkylineWindow.Document.Settings.MeasuredResults, SkylineWindow.DocumentFilePath)
+                .GetAvailability(candidates, new CanceledBroker());
+            Assert.AreEqual(SpectrumColumnScanner.Standing.answerable,
+                canceledAvailability.GetStanding(bpiColumn.PropertyPath, true),
+                @"base peak intensity was captured at import, so it is answerable without reading the file");
+            Assert.AreEqual(SpectrumColumnScanner.Standing.undetermined,
+                canceledAvailability.GetStanding(zoomScanColumn.PropertyPath, true),
+                @"a canceled scan has not established that zoom scan is absent");
+
             // A document with no results establishes nothing, which is neither of the other two states: the
             // columns are not known to be absent, they were never examined. Conflating this with absence
             // would style an entire filter written before importing anything.
@@ -520,15 +535,54 @@ namespace pwiz.SkylineTestFunctional
                 row.Property = discovered.GetLocalizedColumnName(CultureInfo.CurrentCulture);
                 row.SetOperation(FilterOperations.OP_CONTAINS);
                 row.SetValue(@"e05");
+                // A number typed in the current culture is stored in invariant form for an ordered
+                // comparison and for equality, while a text operator's operand is stored as typed even
+                // when it reads as a number. Run under a comma-decimal language, this checks that the
+                // ordered comparison is not converted before the culture-aware parse reads it.
+                AddCvRow(dlg, discovered, FilterOperations.OP_IS_GREATER_THAN, LocalizedDecimal);
+                AddCvRow(dlg, discovered, FilterOperations.OP_EQUALS, LocalizedDecimal);
+                AddCvRow(dlg, discovered, FilterOperations.OP_STARTS_WITH, LocalizedDecimal);
                 // A string operator on a numeric-discovered CV column is accepted (typed by the operator),
                 // so OkDialog closes rather than blocking with a "not a number" error.
                 dlg.OkDialog();
             });
 
             var expected = new SpectrumClassFilter(new FilterClause(new[]
-                { new FilterSpec(discovered.PropertyPath, FilterOperations.OP_CONTAINS, @"e05") }));
+            {
+                new FilterSpec(discovered.PropertyPath, FilterOperations.OP_CONTAINS, @"e05"),
+                new FilterSpec(discovered.PropertyPath, FilterOperations.OP_IS_GREATER_THAN, @"1.5"),
+                new FilterSpec(discovered.PropertyPath, FilterOperations.OP_EQUALS, @"1.5"),
+                new FilterSpec(discovered.PropertyPath, FilterOperations.OP_STARTS_WITH, LocalizedDecimal)
+            }));
             Assert.IsTrue(SkylineWindow.Document.MoleculeTransitionGroups.Any(tg => Equals(tg.SpectrumClassFilter, expected)),
-                @"a Contains filter on a numeric-discovered CV column was not accepted by the editor");
+                @"the editor did not store the expected CV operands");
+        }
+
+        private static string LocalizedDecimal => 1.5.ToString(CultureInfo.CurrentCulture);
+
+        private class CanceledBroker : ILongWaitBroker
+        {
+            public bool IsCanceled => true;
+            public int ProgressValue { get; set; }
+            public string Message { get; set; }
+            public bool IsDocumentChanged(SrmDocument docOrig) => false;
+
+            public void SetProgressCheckCancel(int step, int totalSteps)
+            {
+                throw new OperationCanceledException();
+            }
+
+            public CancellationToken CancellationToken => new CancellationToken(true);
+        }
+
+        private static void AddCvRow(EditSpectrumFilterDlg dlg, SpectrumClassColumn column, IFilterOperation operation,
+            string value)
+        {
+            var row = dlg.RowBindingList.AddNew();
+            Assert.IsNotNull(row);
+            row.Property = column.GetLocalizedColumnName(CultureInfo.CurrentCulture);
+            row.SetOperation(operation);
+            row.SetValue(value);
         }
 
         /// <summary>

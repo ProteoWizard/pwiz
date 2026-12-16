@@ -51,6 +51,18 @@ namespace pwiz.SkylineTest
             Assert.IsFalse(periodDecimal.IsEmpty);
             Assert.IsFalse(commaDecimal.IsEmpty);
             AssertEx.AreEqual(periodDecimal, commaDecimal);
+
+            // The same holds for a CV term, which the serializer cannot resolve to a typed column, for both
+            // the ordered comparisons and equality.
+            foreach (var op in new[] { @">", @"=" })
+            {
+                var cvPeriodDecimal = SpectrumClassFilter.ParseFilterString(@"MS:1000505 " + op + @" 1.5");
+                var cvCommaDecimal = SpectrumClassFilter.ParseFilterString(@"MS:1000505 " + op + @" 1,5");
+                AssertEx.AreEqual(cvPeriodDecimal, cvCommaDecimal);
+            }
+            // A text operator's operand is never read as a number.
+            var cvContains = SpectrumClassFilter.ParseFilterString(@"MS:1000512 contains '1,5'");
+            AssertEx.Contains(cvContains.ToFilterString(), @"1,5");
         }
 
         [TestMethod]

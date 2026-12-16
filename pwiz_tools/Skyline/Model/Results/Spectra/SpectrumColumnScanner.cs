@@ -59,6 +59,8 @@ namespace pwiz.Skyline.Model.Results.Spectra
         private readonly string _documentFilePath;
         private IList<SpectrumMetadata> _sampledSpectra;
         private IList<ChromFileInfo> _filesToScan;
+        // Set when a distinct signature was left out of _filesToScan by MAX_FILES_SCANNED.
+        private bool _filesCapped;
 
         /// <summary>
         /// Scans one document's results. Built around them rather than taking them per call, so the work
@@ -97,14 +99,6 @@ namespace pwiz.Skyline.Model.Results.Spectra
             new Dictionary<string, ValuesByAccession>();
 
         /// <summary>
-        /// What a scan established about a document's columns. The editor marks a column as unanswerable,
-        /// so it matters which columns were actually determined: saying nothing about a column we never
-        /// learned anything about is right, while marking it would assert an absence we did not observe.
-        /// The two kinds are tracked apart because they are learned from different places and one can
-        /// succeed while the other fails - a document shared without its raw files still answers every
-        /// interpreted property from the .skyd, and answers nothing about CV terms it never captured.
-        /// </summary>
-        /// <summary>
         /// What a scan was able to say about one column.
         /// </summary>
         public enum Standing
@@ -117,6 +111,14 @@ namespace pwiz.Skyline.Model.Results.Spectra
             unanswerable
         }
 
+        /// <summary>
+        /// What a scan established about a document's columns. The editor marks a column as unanswerable,
+        /// so it matters which columns were actually determined: saying nothing about a column we never
+        /// learned anything about is right, while marking it would assert an absence we did not observe.
+        /// The two kinds are tracked apart because they are learned from different places and one can
+        /// succeed while the other fails - a document shared without its raw files still answers every
+        /// interpreted property from the .skyd, and answers nothing about CV terms it never captured.
+        /// </summary>
         public class Availability
         {
             public static readonly Availability UNKNOWN =
@@ -283,12 +285,14 @@ namespace pwiz.Skyline.Model.Results.Spectra
             }
 
             bool anyFileRead = false;
+            bool anyFileMissed = _filesCapped;
             for (int i = 0; i < representatives.Count; i++)
             {
                 if (broker != null)
                 {
                     if (broker.IsCanceled)
                     {
+                        anyFileMissed = true;
                         break;
                     }
                     broker.ProgressValue = i * 100 / representatives.Count;
@@ -298,8 +302,14 @@ namespace pwiz.Skyline.Model.Results.Spectra
                     anyFileRead = true;
                     observed.UnionWith(fileTerms);
                 }
+                else
+                {
+                    anyFileMissed = true;
+                }
             }
-            determined = anyCaptured || anyFileRead;
+            // A term is only known to be absent if every kind of file was examined: one that was offline,
+            // canceled or past the cap may be the only kind that carries it.
+            determined = (anyCaptured || anyFileRead) && !anyFileMissed;
             return observed;
         }
 
@@ -311,15 +321,21 @@ namespace pwiz.Skyline.Model.Results.Spectra
             var bySignature = new Dictionary<string, ChromFileInfo>();
             foreach (var fileInfo in _measuredResults.MSDataFileInfos)
             {
-                if (fileInfo.FilePath == null || bySignature.Count >= MAX_FILES_SCANNED)
+                if (fileInfo.FilePath == null)
                 {
                     continue;
                 }
                 var signature = FileSignature(fileInfo);
-                if (!bySignature.ContainsKey(signature))
+                if (bySignature.ContainsKey(signature))
                 {
-                    bySignature.Add(signature, fileInfo);
+                    continue;
                 }
+                if (bySignature.Count >= MAX_FILES_SCANNED)
+                {
+                    _filesCapped = true;
+                    continue;
+                }
+                bySignature.Add(signature, fileInfo);
             }
             return bySignature.Values.ToList();
         }

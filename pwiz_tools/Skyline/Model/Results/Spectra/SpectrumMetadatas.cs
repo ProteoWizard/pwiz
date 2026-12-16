@@ -180,6 +180,17 @@ namespace pwiz.Skyline.Model.Results.Spectra
             get { return _retentionTimes.Count; }
         }
 
+        /// <summary>
+        /// The distinct uninterpreted CV/user parameters carried by these spectra, read from the stored
+        /// distinct sets rather than by building a <see cref="SpectrumMetadata"/> for every spectrum.
+        /// </summary>
+        public IEnumerable<SpectrumMetadataTerm> GetDistinctOtherParams()
+        {
+            var termSets = (_otherParams as Factor<ImmutableList<SpectrumMetadataTerm>>)?.Levels ??
+                           _otherParams.Distinct();
+            return termSets.Where(terms => terms != null).SelectMany(terms => terms).Distinct();
+        }
+
         public ResultFileMetaDataProto ToProto()
         {
             var proto = new ResultFileMetaDataProto();

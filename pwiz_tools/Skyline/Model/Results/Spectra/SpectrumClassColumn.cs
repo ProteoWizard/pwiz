@@ -249,18 +249,20 @@ namespace pwiz.Skyline.Model.Results.Spectra
         /// </summary>
         public static IList<SpectrumClassColumn> DiscoverCvColumns(IEnumerable<SpectrumMetadata> spectra)
         {
+            return DiscoverCvColumns(spectra.SelectMany(spectrum => spectrum.OtherParams));
+        }
+
+        private static IList<SpectrumClassColumn> DiscoverCvColumns(IEnumerable<SpectrumMetadataTerm> terms)
+        {
             var discovered = new Dictionary<string, CvColumnDiscovery>();
-            foreach (var spectrum in spectra)
+            foreach (var term in terms)
             {
-                foreach (var term in spectrum.OtherParams)
+                if (!discovered.TryGetValue(term.Accession, out var info))
                 {
-                    if (!discovered.TryGetValue(term.Accession, out var info))
-                    {
-                        info = new CvColumnDiscovery(term.Accession);
-                        discovered.Add(term.Accession, info);
-                    }
-                    info.Add(term);
+                    info = new CvColumnDiscovery(term.Accession);
+                    discovered.Add(term.Accession, info);
                 }
+                info.Add(term);
             }
 
             return discovered.Values
@@ -280,9 +282,11 @@ namespace pwiz.Skyline.Model.Results.Spectra
                 return Array.Empty<SpectrumClassColumn>();
             }
 
-            var spectra = measuredResults.GetResultFileMetadatas().Values
-                .SelectMany(metadata => metadata.SpectrumMetadatas);
-            return DiscoverCvColumns(spectra);
+            // Read from each file's distinct term sets: this runs on the UI thread as an editor opens, and
+            // a document can hold millions of spectra.
+            var terms = measuredResults.GetResultFileMetadatas().Values
+                .SelectMany(metadata => metadata.SpectrumMetadatas.GetDistinctOtherParams());
+            return DiscoverCvColumns(terms);
         }
 
         /// <summary>
