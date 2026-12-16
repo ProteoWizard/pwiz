@@ -48,6 +48,7 @@ namespace pwiz.SkylineTest
             TestSpectrumPrecursorFilterOperand();
             TestCollisionEnergyFilter();
             TestCollisionEnergyComparisonLengthMismatch();
+            TestScanWindowLimitFilter();
             TestSpectrumClassFilterSerialization();
             TestTransitionGroupSpectrumClassFilter();
             TestRoundTripSpectrumFilters();
@@ -155,6 +156,36 @@ namespace pwiz.SkylineTest
                     string.Format(
                         MessageResources.ListFilterHandler_MatchesComparison_Cannot_compare_a_list_of__0__values_with_a_list_of__1__values_,
                         3, 2)));
+        }
+
+        private void TestScanWindowLimitFilter()
+        {
+            // The scan window limits are filterable on their own, not only through their difference
+            // (ScanWindowWidth): two windows of the same width but different position must be told apart.
+            Predicate<SpectrumMetadata> Predicate(string filterString) =>
+                SpectrumClassFilter.ParseFilterString(filterString).MakePredicate();
+
+            var lowWindow = new SpectrumMetadata(@"low", 1.0).ChangeScanWindow(350, 1250);
+            var highWindow = new SpectrumMetadata(@"high", 1.0).ChangeScanWindow(500, 1400);
+            var noWindow = new SpectrumMetadata(@"none", 1.0);
+
+            var lowerIs350 = Predicate(nameof(SpectrumClass.ScanWindowLowerLimit) + @" = 350");
+            Assert.IsTrue(lowerIs350(lowWindow));
+            Assert.IsFalse(lowerIs350(highWindow));
+            Assert.IsFalse(lowerIs350(noWindow));
+
+            var upperAbove1300 = Predicate(nameof(SpectrumClass.ScanWindowUpperLimit) + @" > 1300");
+            Assert.IsFalse(upperAbove1300(lowWindow));
+            Assert.IsTrue(upperAbove1300(highWindow));
+            Assert.IsFalse(upperAbove1300(noWindow));
+
+            var sameWidth = Predicate(nameof(SpectrumClass.ScanWindowWidth) + @" = 900");
+            Assert.IsTrue(sameWidth(lowWindow));
+            Assert.IsTrue(sameWidth(highWindow));
+
+            // Both are MS1-applicable, like ScanWindowWidth.
+            Assert.IsTrue(SpectrumClassColumn.MS1.Contains(SpectrumClassColumn.ScanWindowLowerLimit));
+            Assert.IsTrue(SpectrumClassColumn.MS1.Contains(SpectrumClassColumn.ScanWindowUpperLimit));
         }
 
         private static SpectrumMetadata CvSpectrum(string id, string accession, string name, string value, string unit)

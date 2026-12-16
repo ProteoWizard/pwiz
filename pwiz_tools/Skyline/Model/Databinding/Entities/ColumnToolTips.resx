@@ -1570,6 +1570,12 @@ file, or the file name again for other file types.</value>
   <data name="ScanDescription">
     <value>Text description that was added to the spectrum by the instrument method</value>
   </data>
+  <data name="ScanWindowLowerLimit">
+    <value>Lowest m/z value that the spectrum might have intensity values for</value>
+  </data>
+  <data name="ScanWindowUpperLimit">
+    <value>Highest m/z value that the spectrum might have intensity values for</value>
+  </data>
   <data name="ScanWindowWidth">
     <value>Difference between the upper and lower m/z values that the spectrum might have intensity values for</value>
   </data>

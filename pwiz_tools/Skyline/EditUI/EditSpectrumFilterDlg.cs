@@ -67,6 +67,7 @@ namespace pwiz.Skyline.EditUI
             @"MS:1000512", // filter string
             @"MS:1000527", // highest observed m/z
             @"MS:1000528", // lowest observed m/z
+            @"MS:1000800", // mass resolving power
         };
 
         private IList<SpectrumClassColumn> _extraColumns;

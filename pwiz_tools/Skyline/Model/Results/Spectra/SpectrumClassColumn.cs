@@ -59,6 +59,12 @@ namespace pwiz.Skyline.Model.Results.Spectra
             MakeColumn(nameof(SpectrumClass.ScanWindowWidth),
                 spectrum => spectrum.ScanWindowUpperLimit - spectrum.ScanWindowLowerLimit);
 
+        public static readonly SpectrumClassColumn ScanWindowLowerLimit =
+            MakeColumn(nameof(SpectrumClass.ScanWindowLowerLimit), spectrum => spectrum.ScanWindowLowerLimit);
+
+        public static readonly SpectrumClassColumn ScanWindowUpperLimit =
+            MakeColumn(nameof(SpectrumClass.ScanWindowUpperLimit), spectrum => spectrum.ScanWindowUpperLimit);
+
         public static readonly SpectrumClassColumn CompensationVoltage =
             MakeColumn(nameof(SpectrumClass.CompensationVoltage),
                 spectrum => spectrum.CompensationVoltage);
@@ -88,13 +94,15 @@ namespace pwiz.Skyline.Model.Results.Spectra
 
         public static readonly ImmutableList<SpectrumClassColumn> ALL = ImmutableList.ValueOf(new[]
         {
-            Ms1Precursors, Ms2Precursors, ScanDescription, CollisionEnergy, ScanWindowWidth, CompensationVoltage,
-            PresetScanConfiguration, MsLevel, Analyzer, IsolationWindowWidth, DissociationMethod, ConstantNeutralLoss, SourceOffsetVoltage
+            Ms1Precursors, Ms2Precursors, ScanDescription, CollisionEnergy, ScanWindowWidth, ScanWindowLowerLimit,
+            ScanWindowUpperLimit, CompensationVoltage, PresetScanConfiguration, MsLevel, Analyzer, IsolationWindowWidth,
+            DissociationMethod, ConstantNeutralLoss, SourceOffsetVoltage
         });
 
         public static readonly ImmutableList<SpectrumClassColumn> MS1 = ImmutableList.ValueOf(new[]
         {
-            ScanDescription, ScanWindowWidth, CompensationVoltage, PresetScanConfiguration, Analyzer, SourceOffsetVoltage
+            ScanDescription, ScanWindowWidth, ScanWindowLowerLimit, ScanWindowUpperLimit, CompensationVoltage,
+            PresetScanConfiguration, Analyzer, SourceOffsetVoltage
         });
 
         /// <summary>
