@@ -39,6 +39,7 @@ namespace pwiz.SkylineTestData.Results
         [TestMethod]
         public void TestAgilentCEOpt()
         {
+            RequireWindows(@"Reading Agilent data needs the vendor libraries, which are for Windows only");
             DoTestAgilentCEOpt();
         }
 

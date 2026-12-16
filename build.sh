@@ -109,7 +109,7 @@ dotnet --version || { echo "##teamcity[message text='dotnet --version failed' st
 
 # Build targets. Without vendor support, msconvert alone covers the core
 # stack. With it, MsConvert plus the vendor readers whose SDKs exist off-Windows
-# (Thermo, Waters, Bruker) â€” deliberately NOT Pwiz.sln, which pulls in the
+# (Thermo, Waters, Bruker) — deliberately NOT Pwiz.sln, which pulls in the
 # Windows-only vendors.
 if [ "$IAGREE" = 1 ]; then
     BUILD_TARGET=(
@@ -134,10 +134,11 @@ TEST_TARGET=(
     "pwiz/analysis/test/Analysis.Tests.csproj"
     "pwiz_tools/Commandline/MsConvert/test/MsConvert.Tests.csproj"
 )
-# Skyline's unit tests of SkylineCore, the library SkylineCmd runs. Its tests of the Windows UI
-# are in TestUI, which does not build here.
-SKYLINE_TEST="pwiz_tools/Skyline/Test/Test.csproj"
-TEST_TARGET+=("$SKYLINE_TEST")
+# Skyline's tests of SkylineCore, the library SkylineCmd runs: Test has the unit tests, and
+# TestData the tests that read mass spec data through ProteoWizard and run the command line.
+# Its tests of the Windows UI are in TestUI, which does not build here.
+SKYLINE_TESTS=("pwiz_tools/Skyline/Test/Test.csproj" "pwiz_tools/Skyline/TestData/TestData.csproj")
+TEST_TARGET+=("${SKYLINE_TESTS[@]}")
 [ "$IAGREE" = 1 ] && TEST_TARGET+=("pwiz/data/vendor_readers/Thermo/test/Thermo.Tests.csproj")
 # Waters is the other vendor that builds off-Windows: MassLynx 5.0.0 ships
 # libMassLynxRaw.so. NOTE it needs a reasonably modern distro -- the .so requires
@@ -221,7 +222,7 @@ for proj in "${TEST_TARGET[@]}"; do
     TEST_ARGS=(test "$proj" --no-build -nologo "${MSBUILD_PROPS[@]}"
                "--results-directory:$TC_TEST_RESULTS" "--logger:trx;LogFileName=$TRX_NAME")
     TEST_ENV=()
-    if [ "$proj" = "$SKYLINE_TEST" ]; then
+    if [[ " ${SKYLINE_TESTS[*]} " == *" $proj "* ]]; then
         # Skyline keeps settings, installed tools and downloaded test data in the user's own
         # folders. Point those into the test results, which the next build deletes, so nothing
         # collects in the agent's home folder. And end a hung test host rather than holding the

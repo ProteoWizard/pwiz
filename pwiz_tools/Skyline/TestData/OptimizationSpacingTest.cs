@@ -66,6 +66,7 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void TestVerifyOptimizationSpacingInFile()
         {
+            RequireWindows(@"Reading Sciex data needs the vendor libraries, which are for Windows only");
             TestFilesDir = new TestFilesDir(TestContext, TEST_FILES_ZIP_PATH);
             var msDataFileUri = new MsDataFilePath(TestFilesDir.GetTestPath(WIFF_FILE_NAME));
             foreach (var chromKeyGroup in ReadChromatogramKeys(msDataFileUri)
@@ -101,6 +102,7 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void TestImportOptimizationChromatograms()
         {
+            RequireWindows(@"Reading Sciex data needs the vendor libraries, which are for Windows only");
             TestFilesDir = new TestFilesDir(TestContext, TEST_FILES_ZIP_PATH);
             var docPath = TestFilesDir.GetTestPath("OptimizationSpacingTest.sky");
             using var docContainer = new ResultsTestDocumentContainer(ResultsUtil.DeserializeDocument(docPath), docPath);

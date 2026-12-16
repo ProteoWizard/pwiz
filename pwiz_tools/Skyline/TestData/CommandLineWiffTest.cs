@@ -46,6 +46,7 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void TestWiffCommandLineImport()
         {
+            RequireWindows(@"Reading Sciex data needs the vendor libraries, which are for Windows only");
             TestFilesDir = new TestFilesDir(TestContext, ZIP_PATH);
             string docPath = TestFilesDir.GetTestPath(DOC_NAME);
             string rawPath = TestFilesDir.GetTestPath(WIFF_NAME);
@@ -109,6 +110,7 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void TestWiffCommandLineImportSingleReplicate()
         {
+            RequireWindows(@"Reading Sciex data needs the vendor libraries, which are for Windows only");
             TestFilesDir = new TestFilesDir(TestContext, ZIP_PATH);
             string docPath = TestFilesDir.GetTestPath(DOC_NAME);
             string rawPath = TestFilesDir.GetTestPath(WIFF_NAME);

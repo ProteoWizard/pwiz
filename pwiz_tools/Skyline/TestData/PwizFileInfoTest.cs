@@ -109,11 +109,15 @@ namespace pwiz.SkylineTestData
             if (Skyline.ProgramContext.NoVendorReaders)
                 return;
 
-            VerifyTicChromatogram(TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Sciex, "PressureTrace1.wiff"), 0, 0);
-            VerifyTicChromatogram(TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Agilent, "ImsSynthAllIons.d"), 49, 369032);
-            VerifyTicChromatogram(TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Agilent, "GFb_4Scan_TimeSegs_1530_100ng.d"), 63, 56163792);
+            // The Sciex, Agilent and Mobilion readers need vendor libraries that are for Windows only
+            if (OperatingSystem.IsWindows())
+            {
+                VerifyTicChromatogram(TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Sciex, "PressureTrace1.wiff"), 0, 0);
+                VerifyTicChromatogram(TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Agilent, "ImsSynthAllIons.d"), 49, 369032);
+                VerifyTicChromatogram(TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Agilent, "GFb_4Scan_TimeSegs_1530_100ng.d"), 63, 56163792);
+                VerifyTicChromatogram(TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Mobilion, "ExampleTuneMix_binned5" + ExtensionTestContext.ExtMobilionRaw), 29, 60899367);
+            }
             VerifyTicChromatogram(TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Bruker, "Hela_QC_PASEF_Slot1-first-6-frames.d"), 1, 23340182);
-            VerifyTicChromatogram(TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Mobilion, "ExampleTuneMix_binned5" + ExtensionTestContext.ExtMobilionRaw), 29, 60899367);
             VerifyTicChromatogram(TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Thermo, "090701-LTQVelos-unittest-01.raw"), 30, 32992246);
             // Was 2 points peaking at 3286253, which was the lockspray scan's own TIC - the global
             // chromatogram summed the lockmass function even though ignoreCalibrationScans keeps its
@@ -419,6 +423,7 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void TestAgilentSourceType()
         {
+            RequireWindows(@"Reading Agilent data needs the vendor libraries, which are for Windows only");
             if (Skyline.ProgramContext.NoVendorReaders)
                 return;
 
@@ -483,6 +488,7 @@ namespace pwiz.SkylineTestData
         [TestMethod, NoParallelTesting(TestExclusionReason.VENDOR_FILE_LOCKING)]
         public void TestNonMsSpectraKeepMetadataDetailLevels()
         {
+            RequireWindows(@"Reading Agilent data needs the vendor libraries, which are for Windows only");
             if (Skyline.ProgramContext.NoVendorReaders)
                 return;
 

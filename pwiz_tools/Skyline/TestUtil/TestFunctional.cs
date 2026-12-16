@@ -852,7 +852,7 @@ namespace pwiz.SkylineTestUtil
                 // Wait a little longer for debug build.
                 waitMultiplier = 4;
             }
-            else if (Program.StressTest)
+            else if (ProgramContext.StressTest)
             {
                 // Wait a little longer for stress test.
                 waitMultiplier = 2;

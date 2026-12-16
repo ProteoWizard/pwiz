@@ -37,28 +37,36 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void TestCmdLineAssociateProteins()
         {
-            if (!OperatingSystem.IsWindows())
-            {
-                Assert.Inconclusive(@"Runs a Windows batch file");
-                return;
-            }
             TestFilesDir = new TestFilesDir(TestContext, @"Test\CmdLineAssociateProteinsTest.data");
             var skylineExeFolder = Path.GetDirectoryName(typeof(CommandLine).Assembly.Location);
             Assert.IsNotNull(skylineExeFolder);
-            var skylineCmdExePath = Path.Combine(skylineExeFolder, "SkylineCmd.exe");
+            // SkylineCmd.exe on Windows, and elsewhere the executable .NET names without an extension
+            bool isWindows = OperatingSystem.IsWindows();
+            var skylineCmdExePath = Path.Combine(skylineExeFolder, isWindows ? "SkylineCmd.exe" : "SkylineCmd");
             AssertFileExists(skylineCmdExePath);
 
-            // Run the batch file "AssociateProteinsScript.bat". Its first argument is the
-            // path to SkylineCmd.exe
-            var batchFileName = TestFilesDir.GetTestPath("AssociateProteinsScript.bat");
-            AssertFileExists(batchFileName);
-            var workingDirectory = Path.GetDirectoryName(batchFileName);
+            // Run the script "AssociateProteinsScript", a batch file on Windows and a shell script
+            // elsewhere. Its first argument is the path to SkylineCmd
+            var scriptFileName = TestFilesDir.GetTestPath(isWindows ? "AssociateProteinsScript.bat" : "AssociateProteinsScript.sh");
+            AssertFileExists(scriptFileName);
+            var workingDirectory = Path.GetDirectoryName(scriptFileName);
             Assert.IsNotNull(workingDirectory);
-            var processStartInfo = new ProcessStartInfo(batchFileName, skylineCmdExePath)
+            var processStartInfo = new ProcessStartInfo
             {
                 WorkingDirectory = workingDirectory,
                 UseShellExecute = false
             };
+            if (isWindows)
+            {
+                processStartInfo.FileName = scriptFileName;
+            }
+            else
+            {
+                // Through the shell, because the copy of the script in the test folder is not marked executable
+                processStartInfo.FileName = "/bin/sh";
+                processStartInfo.ArgumentList.Add(scriptFileName);
+            }
+            processStartInfo.ArgumentList.Add(skylineCmdExePath);
             var outputWriter = new StringWriter();
             var processRunner = new ProcessRunner();
             IProgressStatus status = new ProgressStatus(string.Empty);
@@ -75,8 +83,9 @@ namespace pwiz.SkylineTest
             }
             catch (Exception)
             {
-                // If the test fails, dump the output from running the .bat file
-                Console.Out.WriteLine("Test has failed. Output from executing {0} {1}: {2}", processStartInfo.FileName, processStartInfo.Arguments, outputWriter);
+                // If the test fails, dump the output from running the script
+                Console.Out.WriteLine("Test has failed. Output from executing {0} {1}: {2}", processStartInfo.FileName,
+                    string.Join(" ", processStartInfo.ArgumentList), outputWriter);
                 throw;
             }
         }

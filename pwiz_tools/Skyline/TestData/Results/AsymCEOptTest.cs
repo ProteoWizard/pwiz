@@ -23,6 +23,7 @@ namespace pwiz.SkylineTestData.Results
         [TestMethod]
         public void TestAsymCEOpt()
         {
+            RequireWindows(@"Reading Sciex data needs the vendor libraries, which are for Windows only");
             DoTestAgilentCEOpt();
         }
 

@@ -43,6 +43,15 @@ namespace pwiz.SkylineTestUtil
             }
         }
 
+        /// <summary>
+        /// For the vendors whose reader needs libraries that exist only for Windows (Agilent, Mobilion, Sciex
+        /// and Shimadzu). Elsewhere a test reads the mzML it keeps for when vendor readers are off.
+        /// </summary>
+        private static bool AllowWindowsVendorReaders
+        {
+            get { return AllowVendorReaders && OperatingSystem.IsWindows(); }
+        }
+
         public static bool GetBoolValue(this TestContext testContext, string property, bool defaultValue)
         {
             var value = testContext.Properties[property];
@@ -253,7 +262,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return AllowVendorReaders;
+                return AllowWindowsVendorReaders;
             }
         }
 
@@ -267,7 +276,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return AllowVendorReaders;
+                return AllowWindowsVendorReaders;
             }
         }
 
@@ -281,7 +290,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return AllowVendorReaders;
+                return AllowWindowsVendorReaders;
             }
         }
 
@@ -295,7 +304,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return Environment.Is64BitProcess && AllowVendorReaders;
+                return Environment.Is64BitProcess && AllowWindowsVendorReaders;
             }
         }
 
@@ -309,7 +318,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return !CommonApplicationSettings.Offscreen;    // currently leaks to process heap, so avoid it during nightly tests when offscreen
+                return OperatingSystem.IsWindows() && !CommonApplicationSettings.Offscreen;    // currently leaks to process heap, so avoid it during nightly tests when offscreen
             }
         }
 

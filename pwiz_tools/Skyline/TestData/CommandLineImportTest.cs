@@ -44,6 +44,7 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void ConsoleImportPeptideSearchTest()
         {
+            RequireWindows(@"Building a spectral library runs BlibBuild, which is built only for Windows");
             TestFilesDir = new TestFilesDir(TestContext, ZIP_FILE);
             var docPath = TestFilesDir.GetTestPath("blank.sky");
             var outPath = TestFilesDir.GetTestPath("import-search.sky");
