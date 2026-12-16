@@ -27,10 +27,9 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
     private readonly bool _ignoreZeroIntensityPoints;
     private readonly bool _acceptZeroLengthSpectra;
     private readonly bool _verifyNonEmptySpectra;
-    private readonly bool _reportSonarBins;
     private readonly List<IndexEntry> _index = new();
 
-    // ZT Scan bins in sweep order when combined mode is on, else empty. See CombinedZtScan.
+    // ZT Scan bins in sweep order when they are presented as bin spectra, else empty. See ZtScanBinSpectra.
     private readonly List<ZtBin> _ztBins = new();
     private readonly object _cycleLock = new();
 
@@ -56,9 +55,8 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
     /// probing each cycle for content, so empty cycles survive into the output.
     /// <paramref name="verifyNonEmptySpectra"/> is
     /// <c>ReaderConfig.VerifyNonEmptySpectraAtIndex</c> - cpp's per-cycle read, which is optional
-    /// here because of its cost. <paramref name="combineIonMobilitySpectra"/> turns on
-    /// <see cref="CombinedZtScan"/>, and <paramref name="reportSonarBins"/> picks what its third
-    /// array holds.</summary>
+    /// here because of its cost. <paramref name="combineIonMobilitySpectra"/> with
+    /// <paramref name="reportSonarBins"/> (Skyline) turns on <see cref="ZtScanBinSpectra"/>.</summary>
     public SpectrumList_Sciex(AbstractWiffFile wiff, bool ownsWiff,
         InstrumentConfiguration? defaultInstrumentConfiguration,
         bool simAsSpectra, bool srmAsSpectra, bool ignoreZeroIntensityPoints = false,
@@ -74,21 +72,16 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
         _ignoreZeroIntensityPoints = ignoreZeroIntensityPoints;
         _acceptZeroLengthSpectra = acceptZeroLengthSpectra;
         _verifyNonEmptySpectra = verifyNonEmptySpectra;
-        _reportSonarBins = reportSonarBins;
-        if (combineIonMobilitySpectra)
-        {
+        // reportSonarBins is Skyline asking for SONAR-style bin numbers, which it filters on by
+        // binary search over a cycle's bin spectra.
+        if (combineIonMobilitySpectra && reportSonarBins)
             FindZtScanBins();
-            // reportSonarBins is Skyline asking for SONAR-style bin numbers, which it can filter on
-            // by binary search over separate bin spectra; anyone else gets the combined spectra.
-            _ztBinSpectra = _ztBins.Count > 0 && reportSonarBins;
-        }
         CreateIndex();
     }
 
     private enum EntryKind
     {
         Spectrum,       // one experiment's spectrum in one cycle
-        CombinedSweep,  // a whole ZT Scan sweep; ExperimentIndex is its first bin's
         SweepBin,       // one bin of a ZT Scan sweep, presented as SONAR-style IM data
     }
 
@@ -101,24 +94,19 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
         public EntryKind Kind;
     }
 
-    // True when a ZT Scan sweep's bins stay separate spectra, but grouped like uncombined Waters
-    // SONAR: each at its cycle's time, with the whole sweep as its precursor and its bin number as
-    // its ion mobility, so a caller can binary-search a cycle's bins by bin number. Peaks are read a
-    // whole cycle at a time and served from _cycleCache.
-    private readonly bool _ztBinSpectra;
+    // A cycle's bin peaks, read together and served from here until the next cycle.
     private (int Cycle, bool AddZeros, bool Centroid, Dictionary<int, BinPeaks> Bins)? _cycleCache;
 
     /// <summary>
-    /// True when each cycle's ZT Scan sweep is one spectrum: every Q1 bin's peaks concatenated, in
-    /// sweep order, with a third and fourth array giving each peak's quadrupole position - the
-    /// bin's isolation window as <c>scanning quadrupole position lower/upper bound m/z</c> arrays,
-    /// or, with reportSonarBins, the bin number in the lower-bound array as Waters SONAR reports
-    /// it. Callers map a precursor m/z to the bins that transmit it with
-    /// <see cref="SonarMzToBinRange"/>, which is how Skyline extracts from SONAR data. Needs a
-    /// method-level isolation window on every bin (wiff2 only); otherwise the bins stay separate
-    /// spectra. A cycle's bins are read together, several SDK requests at once.
+    /// True when a ZT Scan sweep's bins are presented like uncombined Waters SONAR data: each bin's
+    /// spectrum at its cycle's first-bin time, with the whole sweep as its precursor and its bin
+    /// number as its ion mobility (a <c>scanning quadrupole bin</c> scan userParam). A caller maps a
+    /// precursor m/z to the bins that transmit it with <see cref="SonarMzToBinRange"/> and
+    /// binary-searches a cycle's bins for them, which is how Skyline extracts from SONAR data.
+    /// Needs a method-level isolation window on every bin (wiff2 only); otherwise the bins stay
+    /// ordinary spectra. A cycle's bins are read together, several SDK requests at once.
     /// </summary>
-    public bool CombinedZtScan => _ztBins.Count > 0 && !_ztBinSpectra;
+    public bool ZtScanBinSpectra => _ztBins.Count > 0;
 
     private void FindZtScanBins()
     {
@@ -216,7 +204,7 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
         // TIC cycle regardless of intensity, but still drops zero-intensity cycles on wiff2.
         bool isWiff2 = _wiff.WiffPath.EndsWith(".wiff2", StringComparison.OrdinalIgnoreCase);
 
-        var combinedBins = _ztBins.Select(b => b.ExperimentIndex).ToHashSet();
+        var sweepBins = _ztBins.Select(b => b.ExperimentIndex).ToHashSet();
 
         // On wiff2 each experiment's index data is a few independent SDK requests, the first of
         // which loads that experiment's scan records unless they were preloaded (~240 ms apiece on
@@ -228,14 +216,14 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
         {
             Parallel.For(0, _wiff.ExperimentCount, new ParallelOptions { MaxDegreeOfParallelism = PublicReadParallelism }, e =>
             {
-                if (!combinedBins.Contains(e))
+                if (!sweepBins.Contains(e))
                     prefetched[e] = GetExperimentIndexData(e);
             });
         }
 
         for (int e = 0; e < _wiff.ExperimentCount; e++)
         {
-            if (combinedBins.Contains(e))
+            if (sweepBins.Contains(e))
                 continue;
             if ((parallel ? prefetched[e] : GetExperimentIndexData(e)) is not var (exp, expType, msLevel, times, intensities, hasPrecursorInfo))
                 continue;
@@ -314,10 +302,7 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
                 _index.Add(new IndexEntry
                 {
                     Index = _index.Count,
-                    // "merged=" marks a combined spectrum, as for Waters IMS blocks; Skyline looks for it.
-                    Id = kind == EntryKind.CombinedSweep
-                        ? $"merged={_ztBins.Count} sample={_wiff.SampleNumber} period=1 cycle={c} experiment={e + 1}"
-                        : $"sample={_wiff.SampleNumber} period=1 cycle={c} experiment={e + 1}",
+                    Id = $"sample={_wiff.SampleNumber} period=1 cycle={c} experiment={e + 1}",
                     ExperimentIndex = e,
                     Cycle = c,
                     ExperimentType = expType,
@@ -331,8 +316,8 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
     /// <summary>
     /// The ZT Scan sweeps, at each cycle's first-bin time, from the bins' TICs alone: no spectrum
     /// is read and no per-cycle precursor check is needed, since every bin has its isolation window
-    /// from the method. Combined, one entry per cycle in which any bin has signal; as bin spectra,
-    /// one entry per bin with signal, in sweep order.
+    /// from the method: in each cycle in which any bin has signal, one entry per bin with signal,
+    /// in sweep order.
     /// </summary>
     private void AddZtScanSweeps(
         SortedDictionary<double, List<(int Experiment, int Cycle, WiffExperimentType Type, int MsLevel, EntryKind Kind)>> sortedByTime)
@@ -358,11 +343,6 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
             {
                 list = new();
                 sortedByTime[times[i]] = list;
-            }
-            if (!_ztBinSpectra)
-            {
-                list.Add((_ztBins[0].ExperimentIndex, i + 1, WiffExperimentType.Product, msLevel, EntryKind.CombinedSweep));
-                continue;
             }
             for (int b = 0; b < _ztBins.Count; b++)
             {
@@ -401,8 +381,6 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
         if (index < 0 || index >= _index.Count)
             throw new ArgumentOutOfRangeException(nameof(index));
         var ie = _index[index];
-        if (ie.Kind == EntryKind.CombinedSweep)
-            return GetCombinedSpectrum(ie, detailLevel, msLevelsToCentroid);
         if (ie.Kind == EntryKind.SweepBin)
             return GetSweepBinSpectrum(ie, detailLevel, msLevelsToCentroid);
         var exp = _wiff.GetExperiment(ie.ExperimentIndex);
@@ -636,12 +614,7 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
     }
 
     /// <summary>
-    /// A cycle's whole ZT Scan sweep as one MS2 spectrum (see <see cref="CombinedZtScan"/>). Its
-    /// precursor is the sweep's whole Q1 range; each peak's own Q1 position is in the third and
-    /// fourth arrays. The bins' collision energies differ, so none is reported.
-    /// </summary>
-    /// <summary>
-    /// One bin of a cycle's ZT Scan sweep, as uncombined SONAR-style data (see _ztBinSpectra): the
+    /// One bin of a cycle's ZT Scan sweep, as uncombined SONAR-style data (see <see cref="ZtScanBinSpectra"/>): the
     /// cycle's first-bin time, the whole sweep as precursor, and the bin number in a
     /// <c>scanning quadrupole bin</c> scan userParam beside the bin's own quadrupole bounds.
     /// Metadata needs no read; the peaks come from one read of the whole cycle, kept until the next.
@@ -706,191 +679,6 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
         return spec;
     }
 
-    private Spectrum GetCombinedSpectrum(IndexEntry ie, DetailLevel detailLevel, IntegerSet? msLevelsToCentroid)
-    {
-        var first = _wiff.GetExperiment(_ztBins[0].ExperimentIndex);
-        int msLevel = first.GetMsLevelForCycle(ie.Cycle);
-        bool centroid = msLevelsToCentroid?.Contains(msLevel) ?? false;
-
-        var spec = new Spectrum { Index = ie.Index, Id = ie.Id };
-        spec.Params.Set(CVID.MS_ms_level, msLevel);
-        spec.Params.Set(CVID.MS_MSn_spectrum);
-        if (first.Polarity == WiffPolarity.Positive) spec.Params.Set(CVID.MS_positive_scan);
-        else if (first.Polarity == WiffPolarity.Negative) spec.Params.Set(CVID.MS_negative_scan);
-        spec.Params.Set(centroid ? CVID.MS_centroid_spectrum : CVID.MS_profile_spectrum);
-
-        spec.ScanList.Set(CVID.MS_no_combination);
-        var scan = new Scan { InstrumentConfiguration = _defaultIc };
-        spec.ScanList.Scans.Add(scan);
-        double rtMin = first.GetRetentionTime(ie.Cycle);
-        if (rtMin > 0) scan.Set(CVID.MS_scan_start_time, rtMin, CVID.UO_minute);
-        scan.Set(CVID.MS_preset_scan_configuration, ie.ExperimentIndex + 1);
-        scan.ScanWindows.Add(new ScanWindow(first.StartMass, first.EndMass, CVID.MS_m_z));
-
-        double low = _ztBins[0].Low, high = _ztBins[^1].High, target = (low + high) / 2;
-        var precursor = new Precursor();
-        precursor.IsolationWindow.Set(CVID.MS_isolation_window_target_m_z, target, CVID.MS_m_z);
-        precursor.IsolationWindow.Set(CVID.MS_isolation_window_lower_offset, target - low, CVID.MS_m_z);
-        precursor.IsolationWindow.Set(CVID.MS_isolation_window_upper_offset, high - target, CVID.MS_m_z);
-        precursor.SelectedIons.Add(new SelectedIon(target));
-        precursor.Activation.Set(CVID.MS_beam_type_collision_induced_dissociation);
-        spec.Precursors.Add(precursor);
-
-        if (detailLevel < DetailLevel.FullMetadata)
-            return spec;
-
-        // The lock also covers the merge below, whose working arrays are shared between spectra.
-        Monitor.Enter(_cycleLock);
-        try
-        {
-            return AddCombinedPeaks(spec, ie, detailLevel, centroid);
-        }
-        finally
-        {
-            Monitor.Exit(_cycleLock);
-        }
-    }
-
-    private Spectrum AddCombinedPeaks(Spectrum spec, IndexEntry ie, DetailLevel detailLevel, bool centroid)
-    {
-        var bins = ReadCycleBins(ie.Cycle, addZeros: !_ignoreZeroIntensityPoints, centroid);
-        int peakCount = bins.Sum(b => b.XValues.Length);
-        double tic = 0;
-        foreach (var bin in _ztBins)
-            tic += _wiff.GetExperiment(bin.ExperimentIndex).GetCycleTic(ie.Cycle);
-        spec.Params.Set(CVID.MS_total_ion_current, tic, CVID.MS_number_of_detector_counts);
-        spec.DefaultArrayLength = peakCount;
-        if (detailLevel < DetailLevel.FullData)
-            return spec;
-
-        var binByExperiment = _ztBins.ToDictionary(b => b.ExperimentIndex);
-        // As Waters SONAR: with reportSonarBins the lower bound carries the bin number, which
-        // SonarMzToBinRange speaks, and the upper bound is 0; otherwise both are m/z bounds.
-        var lowValues = bins.Select(b => _reportSonarBins ? binByExperiment[b.ExperimentIndex].BinIndex : binByExperiment[b.ExperimentIndex].Low).ToArray();
-        var highValues = bins.Select(b => _reportSonarBins ? 0 : binByExperiment[b.ExperimentIndex].High).ToArray();
-        MergeByMz(bins, peakCount, out var mzs, out var intensities, out var binOfPoint);
-        var qLows = new double[peakCount];
-        var qHighs = new double[peakCount];
-        for (int p = 0; p < peakCount; p++)
-        {
-            qLows[p] = lowValues[binOfPoint[p]];
-            qHighs[p] = highValues[binOfPoint[p]];
-        }
-        AddBinaryDataArray(spec, CVID.MS_m_z_array, CVID.MS_m_z, 0).Attach(mzs, peakCount);
-        AddBinaryDataArray(spec, CVID.MS_intensity_array, CVID.MS_number_of_detector_counts, 0).Attach(intensities, peakCount);
-        AddBinaryDataArray(spec, CVID.MS_scanning_quadrupole_position_lower_bound_m_z_array, CVID.MS_m_z, 0).Attach(qLows, peakCount);
-        AddBinaryDataArray(spec, CVID.MS_scanning_quadrupole_position_upper_bound_m_z_array, CVID.MS_m_z, 0).Attach(qHighs, peakCount);
-        return spec;
-    }
-
-    // MergeByMz's working arrays, kept between spectra (a combined spectrum runs to millions of
-    // points, and allocating these afresh each time kept the garbage collector busy). Grown as
-    // needed; used under _cycleLock.
-    private double[] _mergeMzA = Array.Empty<double>(), _mergeMzB = Array.Empty<double>();
-    private double[] _mergeInA = Array.Empty<double>(), _mergeInB = Array.Empty<double>();
-    private ushort[] _mergeBinA = Array.Empty<ushort>(), _mergeBinB = Array.Empty<ushort>();
-
-    private static void EnsureLength<T>(ref T[] array, int length)
-    {
-        if (array.Length < length)
-            array = new T[Math.Max(length, array.Length + array.Length / 4)];
-    }
-
-    /// <summary>
-    /// The points of <paramref name="bins"/> - each already in m/z order - in m/z order across all
-    /// of them, with each point's intensity and the index of its bin: a bottom-up merge of the
-    /// runs, about log2(bins) linear passes with each pass's pairs merged in parallel, instead of
-    /// sorting the whole combined spectrum. Callers that need m/z order (Skyline sorts any spectrum
-    /// with an ion mobility array that is not) then get it for free. <paramref name="mzs"/> and
-    /// <paramref name="intensities"/> are new arrays of exactly <paramref name="peakCount"/>;
-    /// <paramref name="binOfPoint"/> is a working array, valid until the next merge.
-    /// </summary>
-    private void MergeByMz(IReadOnlyList<BinPeaks> bins, int peakCount,
-        out double[] mzs, out double[] intensities, out ushort[] binOfPoint)
-    {
-        if (bins.Count > ushort.MaxValue)
-            throw new NotSupportedException($"{bins.Count} bins in one sweep");
-        EnsureLength(ref _mergeMzA, peakCount);
-        EnsureLength(ref _mergeMzB, peakCount);
-        EnsureLength(ref _mergeInA, peakCount);
-        EnsureLength(ref _mergeInB, peakCount);
-        EnsureLength(ref _mergeBinA, peakCount);
-        EnsureLength(ref _mergeBinB, peakCount);
-        var (mzA, inA, binA) = (_mergeMzA, _mergeInA, _mergeBinA);
-        var runs = new int[bins.Count + 1];
-        for (int b = 0; b < bins.Count; b++)
-        {
-            int start = runs[b], length = bins[b].XValues.Length;
-            bins[b].XValues.CopyTo(mzA, start);
-            bins[b].YValues.AsSpan(0, length).CopyTo(inA.AsSpan(start));
-            binA.AsSpan(start, length).Fill((ushort)b);
-            runs[b + 1] = start + length;
-        }
-        var (mzB, inB, binB) = (_mergeMzB, _mergeInB, _mergeBinB);
-        if (runs.Length <= 2)
-        {
-            // Nothing to merge: one run (or none) is already in order.
-            mzs = mzA.AsSpan(0, peakCount).ToArray();
-            intensities = inA.AsSpan(0, peakCount).ToArray();
-            binOfPoint = binA;
-            return;
-        }
-        while (runs.Length > 2)
-        {
-            int last = runs.Length - 1;
-            var merged = new int[(last + 1) / 2 + 1];
-            // The last pass writes the m/z and intensity arrays the spectrum will own.
-            if (merged.Length == 2)
-            {
-                mzB = new double[peakCount];
-                inB = new double[peakCount];
-            }
-            var (srcMz, srcIn, srcBin, dstMz, dstIn, dstBin, bounds) = (mzA, inA, binA, mzB, inB, binB, runs);
-            Parallel.For(0, merged.Length - 1, r =>
-            {
-                int left = bounds[2 * r], mid = bounds[Math.Min(2 * r + 1, last)], right = bounds[Math.Min(2 * r + 2, last)];
-                int i = left, j = mid, k = left;
-                while (i < mid && j < right)
-                {
-                    if (srcMz[j] < srcMz[i])
-                    {
-                        dstMz[k] = srcMz[j]; dstIn[k] = srcIn[j]; dstBin[k++] = srcBin[j++];
-                    }
-                    else
-                    {
-                        dstMz[k] = srcMz[i]; dstIn[k] = srcIn[i]; dstBin[k++] = srcBin[i++];
-                    }
-                }
-                int n = mid - i;
-                Array.Copy(srcMz, i, dstMz, k, n);
-                Array.Copy(srcIn, i, dstIn, k, n);
-                Array.Copy(srcBin, i, dstBin, k, n);
-                k += n;
-                n = right - j;
-                Array.Copy(srcMz, j, dstMz, k, n);
-                Array.Copy(srcIn, j, dstIn, k, n);
-                Array.Copy(srcBin, j, dstBin, k, n);
-                merged[r + 1] = right;
-            });
-            (mzA, mzB) = (mzB, mzA);
-            (inA, inB) = (inB, inA);
-            (binA, binB) = (binB, binA);
-            runs = merged;
-        }
-        mzs = mzA;
-        intensities = inA;
-        binOfPoint = binA;
-    }
-
-    private static DetachableList<double> AddBinaryDataArray(Spectrum spec, CVID arrayType, CVID units, int capacity)
-    {
-        var array = new BinaryDataArray();
-        array.Set(arrayType, "", units);
-        array.Data.Capacity = capacity;
-        spec.BinaryDataArrays.Add(array);
-        return array.Data;
-    }
-
     // ZT Scan's quadrupole transmits about ten bins' width (FWHM ~11.8 Da for 1.18 Da bins,
     // measured on 250814_ZTScan_100spd_A_3_G1), so a precursor shows up in the bins within half
     // that of their centres.
@@ -900,15 +688,15 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
     public IonMobilityUnits IonMobilityUnits => _ztBins.Count > 0 ? IonMobilityUnits.WatersSonar : IonMobilityUnits.None;
 
     /// <inheritdoc/>
-    public bool HasCombinedIonMobility => CombinedZtScan;
+    public bool HasCombinedIonMobility => false;
 
     /// <inheritdoc/>
-    /// <remarks>True for combined ZT Scan, which is the same kind of data: m/z filtered by a
-    /// scanning quadrupole, reported per peak by quadrupole position.</remarks>
+    /// <remarks>True for ZT Scan bin spectra, which are the same kind of data: m/z filtered by a
+    /// scanning quadrupole, reported by quadrupole bin.</remarks>
     public bool IsWatersSonar => _ztBins.Count > 0;
 
     /// <inheritdoc/>
-    /// <remarks>For combined ZT Scan: the bins whose transmission window covers
+    /// <remarks>For ZT Scan bin spectra: the bins whose transmission window covers
     /// <paramref name="precursorMz"/> ± <paramref name="tolerance"/>.</remarks>
     public (int Start, int End) SonarMzToBinRange(double precursorMz, double tolerance)
     {
