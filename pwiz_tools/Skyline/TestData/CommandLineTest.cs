@@ -2760,7 +2760,10 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void ConsoleSampleNameRegexImportTest()
         {
-            RequireWindows(@"Reading Sciex data needs the vendor libraries, which are for Windows only");
+            // Several samples in one file is something only the .wiff format has, so there is nothing
+            // to test when the Sciex reader is not available (test pass 0, or not on Windows)
+            if (!ExtensionTestContext.CanImportAbWiff)
+                return;
             TestFilesDir = new TestFilesDir(TestContext, @"TestData\CommandLineWiffTest.zip");
             var docPath = TestFilesDir.GetTestPath("wiffcmdtest.sky");
             var outPath = TestFilesDir.GetTestPath("out.sky");
