@@ -84,6 +84,8 @@ namespace pwiz.SkylineTestFunctional
             VerifyStringLocalization("SEttings", "{0:SEttings}");
 
             VerifyLanguageNeutralTokens();
+            VerifyNamesWithBraces();
+            VerifyResolutionNameWithoutMassAnalyzer();
 
             var unlocalizedMessageTypes = GetUnlocalizedMessageTypes();
             if (unlocalizedMessageTypes.Any())
@@ -124,6 +126,34 @@ namespace pwiz.SkylineTestFunctional
 
             // A resource a later version may have added displays as its name
             VerifyStringLocalization(@"NoSuchKey", @"{8:Skyline.Model.ModelResources:NoSuchKey}");
+        }
+
+        /// <summary>
+        /// A named object whose name contains braces, either typed by the user or from a language
+        /// neutral token, is logged with its name and properties.
+        /// </summary>
+        private void VerifyNamesWithBraces()
+        {
+            foreach (var schemeName in new[]
+                     {
+                         PropertiesResources.IsolationSchemeList_GetDefaults_Results_only, @"Scheme {1} {x"
+                     })
+            {
+                var isolationScheme = new IsolationScheme(schemeName);
+                var fullScan = new TransitionFullScan().ChangeAcquisitionMethod(FullScanAcquisitionMethod.DIA, isolationScheme);
+                AssertEx.Contains(Reflector<TransitionFullScan>.ToString(fullScan),
+                    LogMessage.Quote(isolationScheme.AuditLogText) + @": ");
+            }
+        }
+
+        /// <summary>
+        /// The resolution has a name even when there is no mass analyzer to choose one.
+        /// </summary>
+        private void VerifyResolutionNameWithoutMassAnalyzer()
+        {
+            var text = LogMessage.ParseLogString(Reflector<TransitionFullScan>.ToString(new TransitionFullScan()),
+                LogLevel.all_info, SrmDocument.DOCUMENT_TYPE.none);
+            AssertEx.Contains(text, PropertyNames.TransitionFullScan_Resolution + @" = ");
         }
 
         private class EnumNameSuggestionPair
