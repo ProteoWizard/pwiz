@@ -1415,6 +1415,88 @@ public class BuildTests
             referenceCheckName: "diann2-parquet.check");
     }
 
+    /// <summary>
+    /// Spectronaut's "Skyline" parquet export: DIA-NN's report-lib.parquet / report.parquet
+    /// column set spelled with underscores (plus <c>File_Name</c>, <c>RT_End</c>, no
+    /// <c>Fragment_Charge</c>, string <c>Proteotypic</c>/<c>Q_Value</c>, NaN <c>IM</c>),
+    /// mods written as Unimod titles (<c>[Carbamidomethyl (C)]</c>), and a footer written by
+    /// current Arrow, which stock Parquet.Net 4.25 cannot read. The subset covers charges 1-4,
+    /// N-terminal Acetyl merged with Oxidation/Carbamidomethyl on residue 1, a non-proteotypic
+    /// precursor, three runs and two report-only precursors.
+    /// </summary>
+    [TestMethod]
+    public void Spectronaut_Parquet()
+    {
+        TestRunner.RunBlibTest(
+            testName: nameof(Spectronaut_Parquet),
+            tool: BlibTool.BlibBuild,
+            args: new[] { "-o", "-c", "0" },
+            inputFilenames: new[] { "spectronaut-parquet/sgs-sample1_Skyline.lib.parquet" },
+            outputBlibName: "spectronaut-parquet.blib",
+            referenceCheckName: "spectronaut-parquet.check");
+    }
+
+    /// <summary>
+    /// The same export delivered as Spectronaut ships it: a <c>.sn-report.zip</c> holding both
+    /// parquet files stored uncompressed, read through seekable windows rather than extracted.
+    /// It asserts against the same reference as the loose pair above, so any difference between
+    /// reading the parquet from a file and from inside the container shows up as a library
+    /// difference.
+    /// </summary>
+    [TestMethod]
+    public void Spectronaut_SnReport()
+    {
+        TestRunner.RunBlibTest(
+            testName: nameof(Spectronaut_SnReport),
+            tool: BlibTool.BlibBuild,
+            args: new[] { "-o", "-c", "0" },
+            inputFilenames: new[] { "spectronaut-parquet/sgs-sample1.sn-report.zip" },
+            outputBlibName: "spectronaut-sn-report.blib",
+            referenceCheckName: "spectronaut-sn-report.check");
+    }
+
+    /// <summary>
+    /// A Spectronaut SILAC export. Its precursor ids spell the labels with Spectronaut's own
+    /// aliases - <c>[Lys8]</c>, <c>[Arg10]</c> - which are not Unimod titles and resolve to
+    /// nothing, so the mods must come from Modified_Sequence, which spells them as bracketed
+    /// Unimod ids (<c>[UniMod:259]</c>). The precursor id is only the key matching a library
+    /// entry to its report rows. Also covers charges 1-6, ion mobility, 28 precursors modified
+    /// on their last residue, 4 absent from the search file, and q-values written with a comma
+    /// decimal separator by an exporter in a comma locale.
+    /// </summary>
+    [TestMethod]
+    public void Spectronaut_SnReport_Silac()
+    {
+        TestRunner.RunBlibTest(
+            testName: nameof(Spectronaut_SnReport_Silac),
+            tool: BlibTool.BlibBuild,
+            args: new[] { "-o", "-c", "0" },
+            inputFilenames: new[] { "spectronaut-parquet/silac-edge600.sn-report.zip" },
+            outputBlibName: "spectronaut-silac.blib",
+            referenceCheckName: "spectronaut-silac.check");
+    }
+
+    /// <summary>
+    /// A Spectronaut timsTOF export whose precursor ids carry Spectronaut's own id after the
+    /// charge - <c>_PEPTIDE_.2 [1869359426]</c>. Being all digits, that id read as a delta mass
+    /// on the last residue of every precursor, and merged with any real modification there. The
+    /// sgs-sample1 fixtures cannot cover it: they came from an export that writes no id.
+    /// The subset also carries measured ion mobility, charges 1-6, N-terminal Acetyl merged with
+    /// Oxidation and with Carbamidomethyl on residue 1, 12 precursors modified on their last
+    /// residue, and 3 precursors absent from the search file.
+    /// </summary>
+    [TestMethod]
+    public void Spectronaut_SnReport_PrecursorIds()
+    {
+        TestRunner.RunBlibTest(
+            testName: nameof(Spectronaut_SnReport_PrecursorIds),
+            tool: BlibTool.BlibBuild,
+            args: new[] { "-o", "-c", "0" },
+            inputFilenames: new[] { "spectronaut-parquet/hela-ttultra.sn-report.zip" },
+            outputBlibName: "spectronaut-ttultra.blib",
+            referenceCheckName: "spectronaut-ttultra.check");
+    }
+
     /// <summary>Jamfile.jam:344 — <c>paser-hela-dia</c>.</summary>
     [TestMethod]
     public void Paser_HelaDia()
