@@ -1178,9 +1178,22 @@ namespace pwiz.Skyline.Model.Results
             {
                 var spectrum = spectrumInfo.DataSpectrum;
                 // The buffers, not the Mzs/Intensities/IonMobilities properties, which would trim
-                // them to length with a copy of each
-                ArrayUtil.Sort(spectrum.MzBuffer, spectrum.PeakCount, spectrum.IntensityBuffer, spectrum.IonMobilityBuffer);
+                // them to length with a copy of each. A reader may already deliver m/z order (the
+                // Sciex reader merges a ZT Scan sweep's sorted bins), and a linear check is far
+                // cheaper than sorting millions of points.
+                if (!IsSortedByMz(spectrum.MzBuffer, spectrum.PeakCount))
+                    ArrayUtil.Sort(spectrum.MzBuffer, spectrum.PeakCount, spectrum.IntensityBuffer, spectrum.IonMobilityBuffer);
                 spectrumInfo.SortEvent.Set();
+            }
+
+            private static bool IsSortedByMz(double[] mzs, int count)
+            {
+                for (int i = 1; i < count; i++)
+                {
+                    if (mzs[i] < mzs[i - 1])
+                        return false;
+                }
+                return true;
             }
 
             private SpectrumInfo ReadSpectrum(ref int i)

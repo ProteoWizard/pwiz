@@ -257,7 +257,8 @@ public sealed class Reader_Sciex : IReader, IMultiSampleReader
         // SpectrumList owns the underlying wiff handle; ChromatogramList shares the same
         // reference so we can iterate both lists during conversion. cpp uses the same pattern
         // (one shared WiffFilePtr).
-        result.Run.SpectrumList = new SpectrumList_Sciex(wiff, ownsWiff: true, ic, simAsSpectra, srmAsSpectra, ignoreZeroIntensityPoints, acceptZeroLengthSpectra, verifyNonEmptySpectra)
+        result.Run.SpectrumList = new SpectrumList_Sciex(wiff, ownsWiff: true, ic, simAsSpectra, srmAsSpectra, ignoreZeroIntensityPoints, acceptZeroLengthSpectra, verifyNonEmptySpectra,
+            combineIonMobilitySpectra: config?.CombineIonMobilitySpectra ?? false, reportSonarBins: config?.ReportSonarBins ?? false)
         {
             Dp = dpReader,
         };

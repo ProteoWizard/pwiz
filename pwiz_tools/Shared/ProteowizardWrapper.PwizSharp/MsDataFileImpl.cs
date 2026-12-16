@@ -2198,6 +2198,17 @@ namespace pwiz.ProteowizardWrapper
                     return IonMobilityValue.GetIonMobilityValue(value, expectedUnits);
                 }
 
+                case eIonMobilityUnits.waters_sonar:
+                {
+                    // Uncombined scanning-quadrupole bins (Sciex ZT Scan): the bin number, which
+                    // SonarMzToBinRange maps a precursor m/z onto.
+                    var bin = scan.UserParam(@"scanning quadrupole bin");
+                    if (bin.IsEmpty)
+                        return IonMobilityValue.EMPTY;
+                    value = bin;
+                    return IonMobilityValue.GetIonMobilityValue(value, expectedUnits);
+                }
+
                 case eIonMobilityUnits.compensation_V:
                 {
                     var faims = spectrum.CvParam(CVID.MS_FAIMS_compensation_voltage);

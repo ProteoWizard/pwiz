@@ -245,6 +245,12 @@ public abstract class AbstractWiffExperiment
     /// </summary>
     public virtual bool[]? GetHasPrecursorInfoByCycle() => null;
 
+    /// <summary>
+    /// The experiment's Q1 isolation window from the method (absolute m/z bounds), the same in
+    /// every cycle; null when the reader has no method-level window.
+    /// </summary>
+    public virtual (double Low, double High)? IsolationBounds => null;
+
     /// <summary>BPC (times, intensities) for this experiment, or empty if the SDK doesn't
     /// expose one (cpp <c>WiffFile2</c> always returns empty for wiff2).</summary>
     public abstract (double[] Times, double[] Intensities) GetBpc();

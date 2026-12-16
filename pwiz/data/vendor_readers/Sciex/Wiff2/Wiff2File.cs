@@ -546,6 +546,12 @@ internal sealed class Wiff2Experiment : AbstractWiffExperiment
 
     public override WiffPolarity Polarity => _exp.IsPositivePolarityScan ? WiffPolarity.Positive : WiffPolarity.Negative;
 
+    /// <inheritdoc/>
+    public override (double Low, double High)? IsolationBounds =>
+        _exp.MassRanges is { Length: > 0 } ranges && ranges[0]?.IsolationWindow is IScanWindow iw && iw.End > iw.Start
+            ? (iw.Start, iw.End)
+            : null;
+
     public override double StartMass => ScanRange?.Start ?? 0;
 
     public override double EndMass => ScanRange?.End ?? 0;
