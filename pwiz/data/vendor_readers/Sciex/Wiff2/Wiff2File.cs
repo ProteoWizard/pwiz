@@ -701,6 +701,7 @@ internal sealed class Wiff2Experiment : AbstractWiffExperiment
             req.Range.Start = c.RetentionTimes[0];
             req.Range.End = c.RetentionTimes[^1];
             var result = new bool[c.Cycles.Length];
+            var answered = new bool[c.Cycles.Length];
             var reader = _api.GetSpectraInfo(req);
             while (reader.MoveNext())
             {
@@ -709,8 +710,11 @@ internal sealed class Wiff2Experiment : AbstractWiffExperiment
                     || !positions.TryGetValue(cycle, out int index))
                     continue;
                 result[index] = info.Precursor?.IsolationWindow is { } iso && iso.IsolationWindowTarget != 0;
+                answered[index] = true;
             }
-            return result;
+            // Every cycle must have its own answer; otherwise the caller reads the spectra, rather
+            // than dropping the cycles this request left out.
+            return Array.TrueForAll(answered, a => a) ? result : null;
         }
         catch (Exception e)
         {

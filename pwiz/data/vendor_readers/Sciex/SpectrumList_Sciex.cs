@@ -216,8 +216,6 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
         // TIC cycle regardless of intensity, but still drops zero-intensity cycles on wiff2.
         bool isWiff2 = _wiff.WiffPath.EndsWith(".wiff2", StringComparison.OrdinalIgnoreCase);
 
-        if (_ztBins.Count > 0)
-            AddZtScanSweeps(sortedByTime);
         var combinedBins = _ztBins.Select(b => b.ExperimentIndex).ToHashSet();
 
         // On wiff2 each experiment's index data is a few independent SDK requests, the first of
@@ -303,6 +301,12 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
             }
         }
 
+        // After the other experiments, so that where a sweep shares its time with a cycle's MS1
+        // the MS1 still comes first: a caller grouping a cycle's bins by that time (Skyline) reads
+        // on from the first bin and would step over a spectrum that follows the bins.
+        if (_ztBins.Count > 0)
+            AddZtScanSweeps(sortedByTime);
+
         foreach (var (_, entries) in sortedByTime)
         {
             foreach (var (e, c, expType, msLevel, kind) in entries)
@@ -334,12 +338,15 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
         SortedDictionary<double, List<(int Experiment, int Cycle, WiffExperimentType Type, int MsLevel, EntryKind Kind)>> sortedByTime)
     {
         var first = _wiff.GetExperiment(_ztBins[0].ExperimentIndex);
-        var (times, _) = first.GetTic();
         // Several at once: without the scan-record preload, each bin's first request has the SDK
         // load that experiment's scan records, ~240 ms apiece on a 430-experiment ZT Scan file.
-        var binIntensities = new double[_ztBins.Count][];
+        var binTics = new (double[] Times, double[] Intensities)[_ztBins.Count];
         Parallel.For(0, _ztBins.Count, new ParallelOptions { MaxDegreeOfParallelism = PublicReadParallelism },
-            b => binIntensities[b] = _wiff.GetExperiment(_ztBins[b].ExperimentIndex).GetTic().Intensities);
+            b => binTics[b] = _wiff.GetExperiment(_ztBins[b].ExperimentIndex).GetTic());
+        var binIntensities = binTics.Select(t => t.Intensities).ToArray();
+        // The bins share their cycles; the cycle times come from the longest TIC, as GetTic
+        // returns empty arrays rather than throwing when a read fails.
+        var times = binTics.MaxBy(t => t.Times.Length).Times;
         int msLevel = first.GetMsLevelForCycle(1);
         for (int i = 0; i < times.Length; i++)
         {
