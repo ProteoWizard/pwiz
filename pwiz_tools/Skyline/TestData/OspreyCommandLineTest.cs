@@ -43,6 +43,8 @@ namespace pwiz.SkylineTestData
     /// not exist yet, and SkylineCmd makes that document, adds the library's peptides under the
     /// FASTA's proteins, imports the runs and exports a report. It reaches the document
     /// TestFunctional's OspreySearchTest reaches through the Osprey Search wizard, on the same data.
+    /// A second test takes the SkylineCmd half from DIA-NN's results on that data, which BlibBuild
+    /// makes into the document library.
     /// </summary>
     [TestClass]
     public class OspreyCommandLineTest : AbstractUnitTestEx
@@ -55,6 +57,8 @@ namespace pwiz.SkylineTestData
 
         private const string DOCUMENT_NAME = "OspreyCommandLineTest.sky";
         private const string REPORT_NAME = "OspreyCommandLineTest.csv";
+        private const string DIANN_DOCUMENT_NAME = "DiannCommandLineTest.sky";
+        private const string DIANN_REPORT_NAME = "DiannCommandLineTest.csv";
         private const string FASTA_NAME = "stellar-subset-proteins.fasta";
         private const int RUN_COUNT = 3;
 
@@ -104,13 +108,51 @@ namespace pwiz.SkylineTestData
             // The collision energy the wizard's test sets among its additional settings: at Osprey's
             // default too few of this small subset's precursors pass the FDR for a search to go on
             string ospreyArgs = OspreyHelpers.BuildCommandLine(config) + @" --nce " + OSPREY_NCE;
-            string ospreyOutput = RunProcess(ospreyPath, ospreyArgs);
+            string ospreyOutput = RunProcess(ospreyPath, ospreyArgs, TestFilesDir.FullPath);
             AssertEx.FileExists(docLibPath, ospreyOutput);
 
-            // SkylineCmd: a new document for the DIA runs, with Osprey's results as its document
-            // library, the library's peptides under the FASTA's proteins, the runs the library
-            // names imported, and a report
-            string skylineCmdPath = GetSkylineCmdPath();
+            // SkylineCmd: Osprey's results are the document library as they are, with nothing to build
+            string skylineOutput = RunSkylineCmd(docPath, docLibPath, fastaPath, reportPath);
+            AssertEx.Contains(skylineOutput, string.Format(
+                SkylineResources.CommandLine_ImportSearchInternal_Using_the_search_results__0__as_the_document_library_,
+                Path.GetFileName(docLibPath)));
+            VerifyDocument(docPath, reportPath, dataPaths, skylineOutput);
+        }
+
+        /// <summary>
+        /// The same pipeline from DIA-NN's results, which SkylineCmd has BlibBuild make into the
+        /// document library. DIA-NN is not run here: its results on the full runs these data files
+        /// were cut from are in the test's own zip file, with the commands that made them.
+        /// </summary>
+        [TestMethod]
+        public void TestDiannCommandLine()
+        {
+            var searchFilesDir = new TestFilesDir(TestContext, @"TestFunctional\OspreySearchTest.zip");
+            var diannFilesDir = new TestFilesDir(TestContext, @"TestData\OspreyCommandLineTestDiann.zip");
+            TestFilesDirs = new[] { searchFilesDir, diannFilesDir };
+            string docPath = searchFilesDir.GetTestPath(DIANN_DOCUMENT_NAME);
+            string docLibPath = BiblioSpecLiteSpec.GetLibraryFileName(docPath);
+            string fastaPath = searchFilesDir.GetTestPath(FASTA_NAME);
+            string reportPath = searchFilesDir.GetTestPath(DIANN_REPORT_NAME);
+            string[] dataPaths = Directory.GetFiles(searchFilesDir.FullPath, "*.mzML").OrderBy(p => p).ToArray();
+            AssertEx.AreEqual(RUN_COUNT, dataPaths.Length);
+
+            // The library DIA-NN wrote, with its report beside it, where BlibBuild looks for it
+            string searchFilePath = diannFilesDir.GetTestPath(DiannHelpers.OUTPUT_LIB_NAME);
+            AssertEx.FileExists(diannFilesDir.GetTestPath(DiannHelpers.OUTPUT_REPORT_NAME));
+
+            string skylineOutput = RunSkylineCmd(docPath, searchFilePath, fastaPath, reportPath);
+            AssertEx.FileExists(docLibPath, skylineOutput);
+            VerifyDocument(docPath, reportPath, dataPaths, skylineOutput);
+        }
+
+        /// <summary>
+        /// Runs SkylineCmd as a workflow manager would: a new document for the DIA runs with the
+        /// search results as its document library, the library's peptides under the FASTA's
+        /// proteins, the runs the library names imported, and a report.
+        /// </summary>
+        private string RunSkylineCmd(string docPath, string searchFilePath, string fastaPath, string reportPath)
+        {
             var skylineArgs = new List<string>
             {
                 "--new=" + docPath.Quote(),
@@ -122,17 +164,22 @@ namespace pwiz.SkylineTestData
                 "--tran-precursor-ion-charges=" + "2,3".Quote(),
                 "--tran-product-ion-charges=" + "1,2".Quote(),
                 "--tran-product-ion-types=" + "y,b".Quote(),
-                "--import-search-file=" + docLibPath.Quote(),
+                "--import-search-file=" + searchFilePath.Quote(),
                 "--import-fasta=" + fastaPath.Quote(),
                 "--report-name=" + "Peptide Quantification".Quote(),
                 "--report-file=" + reportPath.Quote(),
                 "--report-invariant"
             };
-            string skylineOutput = RunProcess(skylineCmdPath, string.Join(" ", skylineArgs));
-            AssertEx.Contains(skylineOutput, string.Format(
-                SkylineResources.CommandLine_ImportSearchInternal_Using_the_search_results__0__as_the_document_library_,
-                Path.GetFileName(docLibPath)));
+            return RunProcess(GetSkylineCmdPath(), string.Join(" ", skylineArgs), Path.GetDirectoryName(docPath));
+        }
 
+        /// <summary>
+        /// Checks the document SkylineCmd saved: a DIA document with a document library, the library's
+        /// peptides under the FASTA's proteins, the data files as its replicates with peaks for most
+        /// precursors, and a report row for each peptide.
+        /// </summary>
+        private static void VerifyDocument(string docPath, string reportPath, string[] dataPaths, string skylineOutput)
+        {
             AssertEx.FileExists(docPath, skylineOutput);
             var doc = ResultsUtil.DeserializeDocument(docPath);
             // The saved document names no library file: its document library is the .blib beside it
@@ -140,13 +187,13 @@ namespace pwiz.SkylineTestData
             AssertEx.AreEqual(FullScanAcquisitionMethod.DIA, doc.Settings.TransitionSettings.FullScan.AcquisitionMethod);
 
             // Every peptide is one of the library's, under a protein of the FASTA
-            AssertEx.IsTrue(doc.PeptideCount > 0, @"no peptides matched the Osprey library");
+            AssertEx.IsTrue(doc.PeptideCount > 0, @"no peptides matched the library");
             AssertEx.IsTrue(doc.PeptideGroups.All(nodeGroup => nodeGroup.IsProtein));
             AssertEx.IsTrue(doc.PeptideTransitionGroups.All(nodeGroup => nodeGroup.HasLibInfo));
 
-            // The runs Osprey searched are the document's replicates, and Osprey's peptides have peaks in them
+            // The runs searched are the document's replicates, and the library's peptides have peaks in them
             AssertEx.IsTrue(doc.Settings.HasResults, skylineOutput);
-            AssertEx.AreEqual(RUN_COUNT, doc.Settings.MeasuredResults.Chromatograms.Count);
+            AssertEx.AreEqual(dataPaths.Length, doc.Settings.MeasuredResults.Chromatograms.Count);
             var dataNames = dataPaths.Select(Path.GetFileName).ToHashSet();
             foreach (var chromatogramSet in doc.Settings.MeasuredResults.Chromatograms)
                 AssertEx.IsTrue(dataNames.Contains(chromatogramSet.MSDataFilePaths.Single().GetFileName()));
@@ -225,14 +272,14 @@ namespace pwiz.SkylineTestData
         }
 
         /// <summary>
-        /// Runs a program to its end in the test's folder and returns what it wrote. A program that
+        /// Runs a program to its end in a working folder and returns what it wrote. A program that
         /// exits with an error fails the test with its output.
         /// </summary>
-        private string RunProcess(string programPath, string arguments)
+        private static string RunProcess(string programPath, string arguments, string workingDirectory)
         {
             var processStartInfo = new ProcessStartInfo(programPath, arguments)
             {
-                WorkingDirectory = TestFilesDir.FullPath,
+                WorkingDirectory = workingDirectory,
                 UseShellExecute = false
             };
             var outputWriter = new StringWriter();
