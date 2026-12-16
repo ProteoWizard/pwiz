@@ -3,6 +3,7 @@
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5) <noreply .at. anthropic.com>
  *                Claude Code (Claude Fable 5.1) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -147,10 +148,8 @@ namespace pwiz.Osprey.Tasks
                 yield return ReconciliationFile.PathForInput(input);
             }
 
-            // NOT the per-run .calibration.json. PerFileScoring's rehydrate reads it behind a
-            // File.Exists on every node that starts after Stage 4, but only into the RT
-            // calibrations and isolation windows that FirstPassFDR's consensus and
-            // PerFileRescoring's planner consume - nothing this task runs. A SecondPassFDR node
+            // NOT the per-run .calibration.json. FirstPassFDR's consensus and PerFileRescoring's
+            // planner consume its RT calibration and isolation windows. A SecondPassFDR node
             // given none produces the same blib and sidecars, which mode 3 of regression.ps1
             // proves by withholding it.
 

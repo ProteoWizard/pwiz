@@ -162,6 +162,19 @@ namespace TestPerf
             else
                 RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
 
+            // We're on the "Select FASTA" page.
+            RunUI(() =>
+            {
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
+                Assert.IsFalse(importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled);
+                importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages = 0;
+                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(GetTestPath("DdaSearchMs1Filtering\\2014_01_HUMAN_UPS.fasta"));
+                importPeptideSearchDlg.ImportFastaControl.ScrollFastaTextToEnd();   // So that the FASTA file name is visible
+                //importPeptideSearchDlg.ImportFastaControl.SetFastaContent(@"D:\test\Skyline\downloads\Tutorials\DdaSearchMs1Filtering\DdaSearchMS1Filtering\2021-11-09-decoys-2014_01_HUMAN_UPS.fasta");
+            });
+            PauseForScreenShot<PeptideSearchWizardDlg.FastaPage>("Import Peptide Search - Import FASTA page");
+            RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
+
             // We're on the "Match Modifications" page. Add SILAC mods and M+16
             WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.match_modifications_page);
             PauseForScreenShot<PeptideSearchWizardDlg.MatchModsPage>("Import Peptide Search - Add Modifications page");
@@ -196,21 +209,6 @@ namespace TestPerf
 
             RunUI(() => importPeptideSearchDlg.MatchModificationsControl.ChangeAll(true));
             PauseForScreenShot<PeptideSearchWizardDlg.MatchModsPage>("Import Peptide Search - After adding modifications page");
-            RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
-
-            // We're on the "Import FASTA" page.
-            RunUI(() =>
-            {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
-                Assert.IsFalse(importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled);
-                importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages = 0;
-                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(GetTestPath("DdaSearchMs1Filtering\\2014_01_HUMAN_UPS.fasta"));
-                importPeptideSearchDlg.ImportFastaControl.ScrollFastaTextToEnd();   // So that the FASTA file name is visible
-                //importPeptideSearchDlg.ImportFastaControl.SetFastaContent(@"D:\test\Skyline\downloads\Tutorials\DdaSearchMs1Filtering\DdaSearchMS1Filtering\2021-11-09-decoys-2014_01_HUMAN_UPS.fasta");
-                importPeptideSearchDlg.ImportFastaControl.ProteinAssociationOptions.SelectedSharedPeptides =
-                    ProteinAssociation.SharedPeptides.AssignedToFirstProtein;
-            });
-            PauseForScreenShot<PeptideSearchWizardDlg.FastaPage>("Import Peptide Search - Import FASTA page");
             RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
 
             // We're on the "Adjust Search Settings" page
@@ -280,6 +278,15 @@ namespace TestPerf
                     WaitForClosedForm(waitDlg);
                 }
             }
+
+            // We're on the protein import settings page
+            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.protein_import_page);
+            RunUI(() =>
+            {
+                importPeptideSearchDlg.ImportFastaControl.ProteinAssociationOptions.SelectedSharedPeptides =
+                    ProteinAssociation.SharedPeptides.AssignedToFirstProtein;
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
+            });
 
             // We're on the MS1 full scan settings page, the last page before the run. Set tolerance to 20ppm
             WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.full_scan_settings_page);
@@ -474,20 +481,6 @@ namespace TestPerf
                     Assert.IsTrue(dlg.ClickNextButton());
                 });
 
-                // Match modifications page
-                WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.match_modifications_page);
-
-                // Verify preset mods are checked
-                RunUI(() =>
-                {
-                    var checkedMods = dlg.MatchModificationsControl.CheckedModificationNames.ToList();
-                    foreach (var mod in preset.StructuralModifications)
-                        Assert.IsTrue(checkedMods.Contains(mod.Name), $"Structural mod '{mod.Name}' should be checked from preset");
-                    foreach (var mod in preset.HeavyModifications)
-                        Assert.IsTrue(checkedMods.Contains(mod.Name), $"Heavy mod '{mod.Name}' should be checked from preset");
-                    Assert.IsTrue(dlg.ClickNextButton());
-                });
-
                 // FASTA page - verify settings
                 WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
                 RunUI(() =>
@@ -500,6 +493,20 @@ namespace TestPerf
                     if (!string.IsNullOrEmpty(preset.FastaFilePath))
                         Assert.AreEqual(preset.FastaFilePath, dlg.ImportFastaControl.FastaFile,
                             "FASTA file should be restored from preset");
+                    Assert.IsTrue(dlg.ClickNextButton());
+                });
+
+                // Match modifications page
+                WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.match_modifications_page);
+
+                // Verify preset mods are checked
+                RunUI(() =>
+                {
+                    var checkedMods = dlg.MatchModificationsControl.CheckedModificationNames.ToList();
+                    foreach (var mod in preset.StructuralModifications)
+                        Assert.IsTrue(checkedMods.Contains(mod.Name), $"Structural mod '{mod.Name}' should be checked from preset");
+                    foreach (var mod in preset.HeavyModifications)
+                        Assert.IsTrue(checkedMods.Contains(mod.Name), $"Heavy mod '{mod.Name}' should be checked from preset");
                     Assert.IsTrue(dlg.ClickNextButton());
                 });
 

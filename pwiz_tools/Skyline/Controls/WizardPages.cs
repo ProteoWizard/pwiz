@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using pwiz.Common.SystemUtil.PInvoke;
@@ -29,6 +30,38 @@ namespace pwiz.Skyline.Controls
         public WizardPages()
         {
             TabStop = false;    // Make sure the TabControl is not a tab stop
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            // The hidden tabs need no names, which would only make them want more room than there is and
+            // show the tab strip's scroll arrows
+            if (!DesignMode)
+            {
+                foreach (TabPage tabPage in TabPages)
+                {
+                    if (!string.IsNullOrEmpty(tabPage.Text))
+                        _pageTitles[tabPage] = tabPage.Text;
+                    tabPage.Text = string.Empty;
+                }
+            }
+        }
+
+        private readonly Dictionary<TabPage, string> _pageTitles = new Dictionary<TabPage, string>();
+
+        /// <summary>
+        /// The name the selected page was given in the designer, for a wizard that shows it as a title.
+        /// </summary>
+        public string SelectedPageTitle
+        {
+            get
+            {
+                var tabPage = SelectedTab;
+                if (tabPage == null)
+                    return null;
+                return _pageTitles.TryGetValue(tabPage, out var title) ? title : tabPage.Text;
+            }
         }
 
         /// <summary>

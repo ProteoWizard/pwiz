@@ -153,7 +153,7 @@ namespace pwiz.Osprey.IO
         /// <summary>An ion in the notation libraries use: <c>y6</c>, <c>b3^2</c>, <c>y7-H2O</c>.</summary>
         public static string FormatIon(FragmentAnnotation annotation)
         {
-            string name = char.ToLowerInvariant(annotation.IonType.ToString()[0]) +
+            string name = annotation.IonType.Label() +
                           annotation.Ordinal.ToString(CultureInfo.InvariantCulture);
             if (annotation.Charge > 1)
                 name += @"^" + annotation.Charge.ToString(CultureInfo.InvariantCulture);

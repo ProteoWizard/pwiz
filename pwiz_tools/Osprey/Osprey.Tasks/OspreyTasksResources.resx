@@ -793,9 +793,6 @@
   <data name="PerFileScoringTask_LoadCalibrationAndIsolation___Failed_to_load_calibration_for__0____1_" xml:space="preserve">
     <value>Failed to load calibration for {0}: {1}</value>
   </data>
-  <data name="PerFileScoringTask_LoadJoinOnlyCalibration___Failed_to_load_calibration_for__0____1_" xml:space="preserve">
-    <value>Failed to load calibration for {0}: {1}</value>
-  </data>
   <data name="PerFileScoringTask_LoadJoinOnlyPerRunNames__1__loads_one_file_at_a_time___0__files__" xml:space="preserve">
     <value>{1} loads one file at a time ({0:N0} files).</value>
   </data>
