@@ -2703,7 +2703,9 @@ namespace pwiz.SkylineTestUtil
             if (AreEquivalentAuditLogs(expected, actual))
                 return;
 
-            if (ForceMzml)
+            // The logs were recorded with the vendors' files, and a test reads mzML instead when told to
+            // or when vendor readers are not available (as in a ProteoWizard built without them)
+            if (ForceMzml || !UseRawFiles)
             {
                 // If the only difference is in the mention of a raw file extension, ignore that
                 var extMzml = @".mzml";

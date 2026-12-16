@@ -26,6 +26,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
+using pwiz.ProteowizardWrapper;
 using pwiz.Skyline;
 using pwiz.Skyline.Util;
 
@@ -50,6 +51,33 @@ namespace pwiz.SkylineTestUtil
         private static bool AllowWindowsVendorReaders
         {
             get { return AllowVendorReaders && OperatingSystem.IsWindows(); }
+        }
+
+        // The types of ProteoWizard's vendor readers, as MsDataFileImpl.GetFileExtensionsByType names them
+        private const string READER_AGILENT = @"Agilent MassHunter";
+        private const string READER_MOBILION = @"Mobilion MBI";
+        private const string READER_SCIEX = @"Sciex";
+        private const string READER_SHIMADZU = @"Shimadzu LCD";
+        private const string READER_THERMO = @"Thermo RAW";
+        private const string READER_WATERS = @"Waters RAW";
+
+        /// <summary>
+        /// True when this build of ProteoWizard can read Thermo raw files at all. Unlike
+        /// <see cref="CanImportThermoRaw"/>, which also says whether a test should use them now (not in
+        /// pass 0, not when profiling), this is only about what the build can do: it is false when
+        /// ProteoWizard was built without the vendor's libraries.
+        /// </summary>
+        public static bool CanReadThermoRaw
+        {
+            get { return MsDataFileImpl.IsReadSupported(READER_THERMO); }
+        }
+
+        /// <summary>
+        /// True when this build of ProteoWizard can read SCIEX wiff files at all (see <see cref="CanReadThermoRaw"/>)
+        /// </summary>
+        public static bool CanReadAbWiff
+        {
+            get { return MsDataFileImpl.IsReadSupported(READER_SCIEX); }
         }
 
         public static bool GetBoolValue(this TestContext testContext, string property, bool defaultValue)
@@ -248,7 +276,7 @@ namespace pwiz.SkylineTestUtil
         {
             get
             {
-                return AllowVendorReaders;
+                return AllowVendorReaders && CanReadThermoRaw;
             }
         }
 
@@ -262,7 +290,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return AllowWindowsVendorReaders;
+                return AllowWindowsVendorReaders && MsDataFileImpl.IsReadSupported(READER_AGILENT);
             }
         }
 
@@ -276,7 +304,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return AllowWindowsVendorReaders;
+                return AllowWindowsVendorReaders && CanReadAbWiff;
             }
         }
 
@@ -290,7 +318,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return AllowWindowsVendorReaders;
+                return AllowWindowsVendorReaders && CanReadAbWiff;
             }
         }
 
@@ -304,7 +332,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return Environment.Is64BitProcess && AllowWindowsVendorReaders;
+                return Environment.Is64BitProcess && AllowWindowsVendorReaders && MsDataFileImpl.IsReadSupported(READER_MOBILION);
             }
         }
 
@@ -318,7 +346,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return OperatingSystem.IsWindows() && !CommonApplicationSettings.Offscreen;    // currently leaks to process heap, so avoid it during nightly tests when offscreen
+                return OperatingSystem.IsWindows() && MsDataFileImpl.IsReadSupported(READER_SHIMADZU) && !CommonApplicationSettings.Offscreen;    // currently leaks to process heap, so avoid it during nightly tests when offscreen
             }
         }
 
@@ -332,7 +360,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return AllowVendorReaders;
+                return AllowVendorReaders && MsDataFileImpl.IsReadSupported(READER_WATERS);
             }
         }
 
