@@ -8,8 +8,8 @@ REM # Mirrors pwiz-sharp\tcbuild.bat's shape: one Command Line step for the
 REM # whole restore/build/test flow, plus TC-specific pre/post hygiene.
 REM #
 REM # Sequence:
-REM #   1. dotnet --version (logs which SDK got picked, after global.json
-REM #      pinning).
+REM #   1. Ensure-DotnetSdk.ps1 (fails if no SDK matches global.json; logs
+REM #      which SDK got picked).
 REM #   2. build.bat: dotnet restore + build + test. The test phase runs the
 REM #      standard TeamCity per-commit check -- the full English suite PLUS the
 REM #      three extra modes the old net472 SkylineWindows config ran (French pass0
@@ -61,10 +61,12 @@ pushd "%SCRIPT_DIR%"
 set EXIT=0
 set ERROR_TEXT=
 
-echo ##teamcity[progressMessage 'dotnet --version (resolves via global.json)']
-dotnet --version
+REM # Checks for an SDK matching global.json and logs which one resolved. Never installs on
+REM # an agent; a missing SDK fails here with the command to run.
+echo ##teamcity[progressMessage 'Ensure-DotnetSdk.ps1 (resolves via global.json)']
+pwsh -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\..\..\scripts\Ensure-DotnetSdk.ps1" -NoInstall
 set EXIT=%ERRORLEVEL%
-if %EXIT% NEQ 0 (set ERROR_TEXT=dotnet not on PATH & goto error)
+if %EXIT% NEQ 0 (set ERROR_TEXT=No .NET SDK matching global.json - see the message above & goto error)
 
 REM # Directories the tree used to have tracked files in (pwiz-sharp/ before the C++
 REM # retirement, installer/ and pwiz/src|test before the relayout, the removed

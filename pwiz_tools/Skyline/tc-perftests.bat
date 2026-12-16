@@ -117,10 +117,12 @@ REM # SkylineBuild.proj builds them in one MSBuild session, the way build.bat bu
 REM # the full set; its Perf set is this list.
 set BUILD_TARGET=SkylineBuild.proj
 
-echo ##teamcity[progressMessage 'dotnet --version']
-dotnet --version
+REM # Checks for an SDK matching global.json and logs which one resolved. Never installs on
+REM # an agent; a missing SDK fails here with the command to run.
+echo ##teamcity[progressMessage 'Ensure-DotnetSdk.ps1']
+pwsh -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\..\..\scripts\Ensure-DotnetSdk.ps1" -NoInstall
 set EXIT=%ERRORLEVEL%
-if %EXIT% NEQ 0 (set ERROR_TEXT=dotnet not on PATH & goto error)
+if %EXIT% NEQ 0 (set ERROR_TEXT=No .NET SDK matching global.json - see the message above & goto error)
 
 REM # Native Hardklor.exe (C++): the feature-detection perf tests shell out to it.
 REM # Same VS-MSBuild-via-vswhere build as build.bat, but BEST EFFORT here -- if the

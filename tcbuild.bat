@@ -10,8 +10,8 @@ REM # (which does restore + build + test against Pwiz.sln with TC progress
 REM # markers + TRX logger output) and adds TC-specific post-build hygiene
 REM # checks mirroring scripts/misc/tcbuild.bat:
 REM #
-REM #   1. dotnet --version (logs which SDK got picked, after global.json
-REM #      pinning).
+REM #   1. Ensure-DotnetSdk.ps1 (fails if no SDK matches global.json; logs
+REM #      which SDK got picked).
 REM #   2. build.bat (dotnet restore + build + test).
 REM #   3. git ls-files --deleted: catches builds that delete tracked files
 REM #      (e.g. a misbehaving clean target).
@@ -43,10 +43,12 @@ pushd "%SCRIPT_DIR%"
 set EXIT=0
 set ERROR_TEXT=
 
-echo ##teamcity[progressMessage 'dotnet --version (resolves via global.json)']
-dotnet --version
+REM # Checks for an SDK matching global.json and logs which one resolved. Never installs on
+REM # an agent; a missing SDK fails here with the command to run.
+echo ##teamcity[progressMessage 'Ensure-DotnetSdk.ps1 (resolves via global.json)']
+pwsh -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\scripts\Ensure-DotnetSdk.ps1" -NoInstall
 set EXIT=%ERRORLEVEL%
-if %EXIT% NEQ 0 (set ERROR_TEXT=dotnet not on PATH & goto error)
+if %EXIT% NEQ 0 (set ERROR_TEXT=No .NET SDK matching global.json - see the message above & goto error)
 
 REM # Bootstrap Inno Setup on the agent so build.bat can produce Setup.exe and
 REM # Installer.Tests can drive it end-to-end. Ensure-InnoSetup.ps1 is
