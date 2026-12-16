@@ -849,6 +849,28 @@ namespace pwiz.Skyline.Controls.SeqNode
     }
 
     /// <summary>
+    /// Optional capability a child picker may implement to offer the "localizing ions" toggle
+    /// in the <see cref="PopupPickList"/>, for peptides that carry an ambiguously placed
+    /// modification. With the toggle on the list shows only the ions that narrow the placement,
+    /// the most specific first.
+    /// </summary>
+    public interface ISiteDeterminingIonPicker
+    {
+        /// <summary>
+        /// True when the picker's peptide is localizable, so the toggle should be offered.
+        /// </summary>
+        bool CanShowSiteDeterminingIons { get; }
+
+        /// <summary>
+        /// The number of positional isomers that produce the given choice when that narrows the
+        /// placement (1 for an ion unique to it), or 0 when the choice narrows nothing. Choices
+        /// with a non-zero size are the ones drawn with a badge; the toggle lists them in
+        /// ascending order of this size.
+        /// </summary>
+        long GetLocalizingSetSize(DocNode choice);
+    }
+
+    /// <summary>
     /// Implement to support the <see cref="PopupPickList"/> user interface for
     /// picking children of a <see cref="SrmTreeNode"/>.
     /// </summary>

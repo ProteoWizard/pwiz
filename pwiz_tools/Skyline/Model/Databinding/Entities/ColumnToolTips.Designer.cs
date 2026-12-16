@@ -1978,6 +1978,24 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The number of positional isomers arising from ambiguously localized modifications on the peptide..
+        /// </summary>
+        public static string LocalizationIsomerCount {
+            get {
+                return ResourceManager.GetString("LocalizationIsomerCount", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to One divided by the number of the peptide&apos;s positional isomers that produce this product ion, as drawn by the badge on the transition icon: 1 when the ion is unique to the current modification placement, down to 1 divided by the isomer count when every isomer produces it..
+        /// </summary>
+        public static string LocalizationSpecificity {
+            get {
+                return ResourceManager.GetString("LocalizationSpecificity", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The logarithm base 2 of the fold change value..
         /// </summary>
         public static string Log2FoldChange {
@@ -2335,6 +2353,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to A key identifying peptides that share the same unmodified sequence and the same set of ambiguously localized modifications..
+        /// </summary>
+        public static string ModificationLocalizationGroup {
+            get {
+                return ResourceManager.GetString("ModificationLocalizationGroup", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to The normalized area of this peptide result divided by the sum of all peptide results in this protein and replicate that have the same unmodified sequence..
         /// </summary>
@@ -4738,7 +4765,16 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
                 return ResourceManager.GetString("UnimodIds", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to True when this product ion is produced only by the current modification placement, uniquely localizing the modification..
+        /// </summary>
+        public static string UniquelyLocalizing {
+            get {
+                return ResourceManager.GetString("UniquelyLocalizing", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to User who made the change.
         /// </summary>

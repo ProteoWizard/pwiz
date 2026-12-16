@@ -1,6 +1,7 @@
 /*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Fable 5.1) <noreply .at. anthropic.com>
  *
  * Copyright 2009 University of Washington - Seattle, WA
  * 
@@ -45,6 +46,7 @@ namespace pwiz.Skyline.Controls
         private bool _closing;
         private bool _autoManageChildren;
         private bool _selectalInternalChange;
+        private bool _siteDeterminingOnly;
 
         private int _leftText;
 
@@ -111,6 +113,19 @@ namespace pwiz.Skyline.Controls
             _autoManageChildren = _picker.AutoManageChildren;
             UpdateAutoManageUI();
 
+            // Offer the localizing ions toggle only for peptides with an ambiguously placed
+            // modification. Its icon is the fragment icon with the full bar of a unique ion.
+            tbbSiteDetermining.Visible = SiteDeterminingPicker != null;
+            tbbSiteDetermining.Image = SequenceTree.AddLocalizingBadge(Resources.Fragment, 1.0);
+            tbbSiteDetermining.ToolTipText = ControlsResources.PopupPickList_SiteDetermining_ToolTip;
+
+            // Overlay the empty-state hint on the choices list, shown only when the localizing
+            // ions toggle is on but no ion narrows the placement of the modification.
+            lblSiteDeterminingEmpty.Text = ControlsResources.PopupPickList_SiteDetermining_NoneFound;
+            lblSiteDeterminingEmpty.Bounds = pickListMulti.Bounds;
+            lblSiteDeterminingEmpty.Anchor = pickListMulti.Anchor;
+            lblSiteDeterminingEmpty.BringToFront();
+
             // Hide the synchronize checkbox, or set its label correctly
             string synchLabelText = _picker.SynchSiblingsLabel;
             if (string.IsNullOrEmpty(synchLabelText))
@@ -137,6 +152,67 @@ namespace pwiz.Skyline.Controls
                 for (int i = 0; i < pickListMulti.Items.Count; i++)
                     yield return GetVisibleChoice(i).Label;
             }
+        }
+
+        /// <summary>
+        /// The picker as a localizing ion source, or null when it is not one or its peptide
+        /// carries no ambiguously placed modification.
+        /// </summary>
+        private ISiteDeterminingIonPicker SiteDeterminingPicker
+        {
+            get
+            {
+                return _picker is ISiteDeterminingIonPicker picker && picker.CanShowSiteDeterminingIons
+                    ? picker
+                    : null;
+            }
+        }
+
+        /// <summary>
+        /// Test support: the <see cref="DocNode"/> behind each currently visible choice, in
+        /// display order, so a test can map a visible pick to its identity (e.g. a
+        /// <see cref="Transition"/>) rather than relying on the localized label.
+        /// </summary>
+        public IEnumerable<DocNode> VisibleChoices
+        {
+            get
+            {
+                for (int i = 0; i < pickListMulti.Items.Count; i++)
+                    yield return GetVisibleChoice(i).Choice;
+            }
+        }
+
+        /// <summary>
+        /// Test support: toggles the localizing ions filter the same way the
+        /// <see cref="tbbSiteDetermining"/> toolbar button does.
+        /// </summary>
+        public bool SiteDeterminingFilter
+        {
+            get { return _siteDeterminingOnly; }
+            set
+            {
+                _siteDeterminingOnly = value;
+                tbbSiteDetermining.Checked = value;
+                ShowChoices();
+            }
+        }
+
+        /// <summary>
+        /// Test support: whether the localizing ions toggle button is showing (only for
+        /// localizable peptides).
+        /// </summary>
+        public bool SiteDeterminingButtonVisible
+        {
+            get { return tbbSiteDetermining.Visible; }
+        }
+
+        /// <summary>
+        /// Test support: whether the empty-state hint (shown when no choice narrows the
+        /// modification placement) is currently displayed.
+        /// </summary>
+        public bool SiteDeterminingEmptyHintVisible
+        {
+            get { return lblSiteDeterminingEmpty.Visible; }
         }
 
         public Rectangle GetItemTextRectangle(int i)
@@ -255,15 +331,26 @@ namespace pwiz.Skyline.Controls
             string[] searches = (string.IsNullOrEmpty(searchString) ?
                 null : searchString.Split(new[] {' '}));
 
-            for (int i = 0; i < _choices.Count; i++)
+            bool noneLocalizing = false;
+            IEnumerable<PickListChoice> choices = _choices;
+            var pickerSd = SiteDeterminingPicker;
+            if (_siteDeterminingOnly && pickerSd != null)
             {
-                var choice = _choices[i];
+                // Only the ions that narrow the placement, the most specific (unique) first. The
+                // sort is stable, so ions narrowing to the same number of isomers keep list order.
+                var sizes = _choices.ToDictionary(choice => choice, choice => pickerSd.GetLocalizingSetSize(choice.Choice));
+                choices = _choices.Where(choice => sizes[choice] > 0).OrderBy(choice => sizes[choice]).ToArray();
+                noneLocalizing = !choices.Any();
+            }
+            foreach (var choice in choices)
+            {
                 if (!textSearch.Visible || AcceptChoice(choice, searches))
                 {
                     pickListMulti.Items.Add(choice);
                 }
             }
             pickListMulti.EndUpdate();
+            lblSiteDeterminingEmpty.Visible = noneLocalizing;
             UpdateSelectAll();
         }
 
@@ -372,6 +459,12 @@ namespace pwiz.Skyline.Controls
         private void tbbAutoManageChildren_Click(object sender, EventArgs e)
         {
             ToggleAutoManageChildren();
+        }
+
+        private void tbbSiteDetermining_Click(object sender, EventArgs e)
+        {
+            _siteDeterminingOnly = tbbSiteDetermining.Checked;
+            ShowChoices();
         }
 
         public void ToggleAutoManageChildren()
