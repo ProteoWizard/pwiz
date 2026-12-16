@@ -827,6 +827,12 @@ If your transition list format combines formulas and adducts in a single column 
   <data name="DiannLogo" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\diann_logo.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>
+  <data name="OspreyLogo" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\osprey_logo.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="EncyclopediaIcon" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\encyclopedia_icon.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
   <data name="MSFraggerLogo" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\msfragger_logo.png;System.Drawing.Bitmap, System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>

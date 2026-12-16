@@ -903,7 +903,7 @@ namespace pwiz.SkylineTestFunctional
                 AssertEx.AreEqualDeep(new[]
                     {
                         SearchEngine.MSAmanda, SearchEngine.MSGFPlus, SearchEngine.MSFragger, SearchEngine.Comet,
-                        SearchEngine.Tide, SearchEngine.DIANN
+                        SearchEngine.Tide, SearchEngine.DIANN, SearchEngine.Osprey
                     },
                     searchSettingsControl.SearchEngineChoices.ToArray());
 

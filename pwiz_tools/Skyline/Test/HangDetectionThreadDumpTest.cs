@@ -1,7 +1,7 @@
 /*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
- * AI assistance: Claude Code (Claude Opus 5) <noreply .at. anthropic.com>
+ * AI assistance: Claude Code (Claude Opus 5, Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2026 University of Washington - Seattle, WA
  *
@@ -20,8 +20,11 @@
 
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
@@ -93,6 +96,64 @@ namespace pwiz.SkylineTest
             }
 
             AssertDumpNamesFrames(dump);
+            AssertDumpNamesChildProcessFrames();
+        }
+
+        /// <summary>
+        /// A hang in work Skyline runs out of process shows up in its own dump only as a thread
+        /// reading a pipe, so the dump has to walk the child too. BlibBuild with -s waits on stdin
+        /// for its input files, which stands in for a child that has stopped reporting.
+        /// </summary>
+        private static void AssertDumpNamesChildProcessFrames()
+        {
+            var blibBuildPath = Path.Combine(AppContext.BaseDirectory, @"BlibBuild.exe");
+            AssertEx.FileExists(blibBuildPath);
+            var libraryPath = Path.Combine(Path.GetTempPath(), @"ChildProcessDump.blib");
+            var psi = new ProcessStartInfo(blibBuildPath)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true
+            };
+            psi.ArgumentList.Add(@"-s");
+            psi.ArgumentList.Add(libraryPath);
+            using var child = Process.Start(psi);
+            Assert.IsNotNull(child);
+            try
+            {
+                var childHeader = string.Format(@"*** Child process BlibBuild.exe (PID {0}) thread dump:", child.Id);
+                const string waitingFrame = @"BlibBuilder.ParseCommandArgs";
+
+                // The child needs a moment to load its runtime and reach the read, and until then
+                // its section says it has no .NET runtime or shows only startup frames.
+                string childSection = null;
+                var timer = Stopwatch.StartNew();
+                while (timer.Elapsed < MAX_DUMP_DURATION)
+                {
+                    childSection = GetSection(HangDetection.TryGetThreadDump(), childHeader,
+                        @"*** End of child process thread dump");
+                    if (childSection != null && childSection.Contains(waitingFrame))
+                        break;
+                    Thread.Sleep(200);
+                }
+                Assert.IsNotNull(childSection, @"Thread dump had no section for the child process.");
+                AssertEx.Contains(childSection, waitingFrame);
+            }
+            finally
+            {
+                child.Kill(true);
+                child.WaitForExit();
+                FileEx.SafeDelete(libraryPath, true);
+            }
+        }
+
+        private static string GetSection(string dump, string header, string footer)
+        {
+            int start = dump.IndexOf(header, StringComparison.Ordinal);
+            if (start < 0)
+                return null;
+            int end = dump.IndexOf(footer, start, StringComparison.Ordinal);
+            return end < 0 ? dump.Substring(start) : dump.Substring(start, end - start);
         }
 
         private static void AssertDumpNamesFrames(string dump)

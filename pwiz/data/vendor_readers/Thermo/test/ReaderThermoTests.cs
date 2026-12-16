@@ -1,3 +1,4 @@
+// AI assistance: Codex (GPT-6) <noreply .at. openai.com>
 using Pwiz.Data.Common.Cv;
 using Pwiz.Data.MsData;
 using Pwiz.TestHarness;
@@ -82,6 +83,36 @@ public class ReaderThermoTests
         ctx.Run(new ReaderTestConfig { PeakPicking = true });
 
         ctx.Check();
+    }
+
+    [TestMethod]
+    public void Reader_Thermo_SymbolicLinkPreservesRunName()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        const string fixture = "FT-HCD-MSX.raw";
+        string? root = FindTestDataRoot();
+        if (root is null || !File.Exists(Path.Combine(root, fixture)))
+        {
+            Assert.Inconclusive(fixture);
+            return;
+        }
+        // A worker can supply just the staged file name, with a relative link target.
+        string link = Path.GetRandomFileName() + ".raw";
+        string target = Path.GetRelativePath(Environment.CurrentDirectory, Path.Combine(root, fixture));
+        File.CreateSymbolicLink(link, target);
+        try
+        {
+            using var data = new MSData();
+            new Reader_Thermo().Read(link, data);
+            Assert.AreEqual(Path.GetFileNameWithoutExtension(link), data.Run.Id);
+            Assert.AreEqual(Path.GetFileName(link), data.FileDescription.SourceFiles[0].Name);
+            Assert.AreEqual(1, data.Run.SpectrumList!.Count);
+        }
+        finally
+        {
+            File.Delete(link);
+        }
     }
 
     [TestMethod]
