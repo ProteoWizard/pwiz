@@ -1,4 +1,4 @@
-# ProteoWizard.SkylineAlgorithms
+# ProteoWizard.Skyline.Algorithms
 
 Algorithms from [Skyline](https://skyline.ms), in a library with no UI and no document model,
 for programs that need the same numbers Skyline gives:

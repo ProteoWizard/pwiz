@@ -11,7 +11,7 @@
        files translated with Skyline's (English, Japanese, Chinese); errors also carry a code
        for callers that act on them.
 
-       Also published as the ProteoWizard.SkylineAlgorithms package for .NET programs. -->
+       Also published as the ProteoWizard.Skyline.Algorithms package for .NET programs. -->
   <PropertyGroup>
     <ProjectGuid>{0CD5E9B0-16C3-45AC-A65D-6C30B78801CB}</ProjectGuid>
     <TargetFramework>net10.0</TargetFramework>
@@ -24,7 +24,7 @@
     <AssemblyTitle>SkylineAlgorithms</AssemblyTitle>
     <IsAotCompatible>true</IsAotCompatible>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <PackageId>ProteoWizard.SkylineAlgorithms</PackageId>
+    <PackageId>ProteoWizard.Skyline.Algorithms</PackageId>
     <Description>Skyline's (skyline.ms) calibration curves, limits of detection, and .skyd chromatogram reading, without UI or document model, for programs that need the same numbers Skyline gives.</Description>
     <PackageTags>Skyline;proteomics;mass-spectrometry;calibration-curve;quantification;chromatogram</PackageTags>
   </PropertyGroup>
