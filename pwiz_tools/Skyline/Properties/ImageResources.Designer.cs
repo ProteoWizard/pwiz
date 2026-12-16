@@ -843,6 +843,26 @@ namespace pwiz.Skyline.Properties {
         /// <summary>
         ///   Looks up a localized resource of type System.Drawing.Bitmap.
         /// </summary>
+        public static System.Drawing.Bitmap EncyclopediaIcon {
+            get {
+                object obj = ResourceManager.GetObject("EncyclopediaIcon", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap OspreyLogo {
+            get {
+                object obj = ResourceManager.GetObject("OspreyLogo", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
         public static System.Drawing.Bitmap MSFraggerLogo {
             get {
                 object obj = ResourceManager.GetObject("MSFraggerLogo", resourceCulture);

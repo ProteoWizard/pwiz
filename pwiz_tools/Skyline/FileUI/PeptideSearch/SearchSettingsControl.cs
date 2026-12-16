@@ -64,11 +64,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         /// <summary>
         /// The engines that search DIA spectra: the DDA engines through the pseudo-DDA spectra DIA-Umpire makes
-        /// (MSFragger also directly), and DIA-NN directly. The DIA Workflow page after this one shows the
-        /// settings of how the engine chosen searches them.
+        /// (MSFragger also directly), and DIA-NN and Osprey directly. The DIA Workflow page after this one
+        /// shows the settings of how the engine chosen searches them.
         /// </summary>
         private static readonly SearchEngine[] DIA_SEARCH_ENGINES =
-            DDA_SEARCH_ENGINES.Concat(new[] { SearchEngine.DIANN }).ToArray();
+            DDA_SEARCH_ENGINES.Concat(new[] { SearchEngine.DIANN, SearchEngine.Osprey }).ToArray();
 
         public SearchSettingsControl(RunPeptideSearchDlg documentContainer, ImportPeptideSearch importPeptideSearch)
         {
@@ -81,6 +81,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             for (int i = 0; i < searchEngineComboBox.Items.Count; i++)
                 _engineNames[(SearchEngine) i] = (string) searchEngineComboBox.Items[i];
             _engineNames[SearchEngine.DIANN] = @"DIA-NN";
+            _engineNames[SearchEngine.Osprey] = @"Osprey";
 
             if (ImportPeptideSearch.IsFeatureDetection)
             {
@@ -139,13 +140,25 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         }
 
         /// <summary>
+        /// The engines a workflow offers in this build. Osprey is unreleased: offered only where its
+        /// menu item is.
+        /// </summary>
+        public static List<SearchEngine> GetOfferedEngines(bool diaWorkflow)
+        {
+            var choices = (diaWorkflow ? DIA_SEARCH_ENGINES : DDA_SEARCH_ENGINES).ToList();
+            if (!Install.ShowUnreleasedFeatures)
+                choices.Remove(SearchEngine.Osprey);
+            return choices;
+        }
+
+        /// <summary>
         /// Offers the engines of the workflow chosen on the first page: for DIA, every engine, which the DIA
         /// Workflow page then sets up; otherwise the DDA engines. Makes the engine again when what it
         /// searches has changed, since engines are made for it.
         /// </summary>
         private void LoadEngineChoices()
         {
-            var choices = (IsDiaWorkflow ? DIA_SEARCH_ENGINES : DDA_SEARCH_ENGINES).ToList();
+            var choices = GetOfferedEngines(IsDiaWorkflow);
             // DIA spectra are searched directly by MSFragger unless the user chooses otherwise
             var defaultEngine = IsDiaWorkflow ? SearchEngine.MSFragger : choices[0];
             SearchEngine engine;
@@ -402,6 +415,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     return EnsureRequiredFilesDownloaded(MSAmandaSearchWrapper.FilesToDownload);
                 case SearchEngine.DIANN:
                     return DiannDownloadDlg.EnsureDiannInstalled(TopLevelControl, ShowSearchToolsDlg);
+                case SearchEngine.Osprey:
+                    return OspreyInstaller.EnsureInstalled(TopLevelControl);
                 case SearchEngine.Hardklor:
                     return true;
                 default:
@@ -427,6 +442,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     return TideSearchEngine.FilesToDownload;
                 case SearchEngine.DIANN:
                     return DiannHelpers.FilesToDownload;
+                case SearchEngine.Osprey:
+                    return Array.Empty<FileDownloadInfo>(); // OspreyInstaller installs it
                 default:
                     throw new ArgumentOutOfRangeException();
             }
@@ -456,6 +473,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     return new HardklorSearchEngine(ImportPeptideSearch);
                 case SearchEngine.DIANN:
                     return new DiannSearchEngine(Path.GetDirectoryName(_documentContainer.DocumentFilePath));
+                case SearchEngine.Osprey:
+                    return new OspreySearchEngine(_documentContainer.DocumentFilePath);
                 default:
                     throw new NotImplementedException();
             }
@@ -582,6 +601,53 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 txtMS2Tolerance.Text = string.Empty;
 
             ImportPeptideSearch.RemainingStepsInSearch = ImportPeptideSearch.IsFeatureDetection ? 2 : 1; // Hardklor is followed by one or more BullseyeSharp calls
+            UpdateEngineSettingsControls();
+        }
+
+        private OspreySearchSettingsControl _ospreySettingsControl;
+
+        /// <summary>
+        /// Osprey's own settings, which the page shows in place of the other engines' settings while
+        /// Osprey is chosen: the control Build Library's Osprey route shows, without its presets, since
+        /// this wizard's presets carry them. Null until Osprey is first chosen.
+        /// </summary>
+        public OspreySearchSettingsControl OspreySettingsControl => _ospreySettingsControl;
+
+        /// <summary>The settings of every engine but Osprey, which has its own control.</summary>
+        private IEnumerable<Control> EngineSettingsControls => new Control[]
+        {
+            lblMs1Tolerance, txtMS1Tolerance, cbMS1TolUnit, label1,
+            lblMs2Tolerance, txtMS2Tolerance, cbMS2TolUnit, label3,
+            lblFragmentIons, cbFragmentIons, lblMs2Analyzer, cbMs2Analyzer,
+            lblMaxVariableMods, cbMaxVariableMods, labelCutoff, textCutoff, btnAdditionalSettings
+        };
+
+        private void UpdateEngineSettingsControls()
+        {
+            if (ImportPeptideSearch.IsFeatureDetection)
+                return;
+            bool isOsprey = SelectedSearchEngine == SearchEngine.Osprey;
+            if (isOsprey && _ospreySettingsControl == null)
+            {
+                _ospreySettingsControl = new OspreySearchSettingsControl
+                {
+                    // The grid shows the settings of the search the pages before it set up
+                    GetScopes = () => OspreyAdditionalSettings.ScopesFor(_documentContainer.GetOspreyConfig()),
+                    // This page chooses the engine, so Osprey may not be installed when its settings are first asked for
+                    EnsureInstalled = () => OspreyInstaller.EnsureInstalled(TopLevelControl)
+                };
+                _ospreySettingsControl.HidePresets();
+                _ospreySettingsControl.Location = new Point(lblMs1Tolerance.Left, lblMs1Tolerance.Top);
+                _ospreySettingsControl.Width = Width - _ospreySettingsControl.Left;
+                _ospreySettingsControl.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+                Controls.Add(_ospreySettingsControl);
+            }
+            foreach (var control in EngineSettingsControls)
+                control.Visible = !isOsprey;
+            if (isOsprey)
+                btnImportSettings.Visible = false;
+            if (_ospreySettingsControl != null)
+                _ospreySettingsControl.Visible = isOsprey;
         }
 
         private static Image GetSearchEngineLogo(AbstractDdaSearchEngine searchEngine)
@@ -600,6 +666,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     return ImageResources.CruxLogo; // Tide is part of Crux
                 case DiannSearchEngine _:
                     return ImageResources.DiannLogo;
+                case OspreySearchEngine _:
+                    return ImageResources.OspreyLogo;
                 default:
                     return null;
             }
@@ -729,7 +797,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             var allMods = ImportPeptideSearch.SearchEngine.SearchesIsotopeLabels
                 ? modSettings.StaticModifications.Union(modSettings.AllHeavyModifications)
                 : modSettings.StaticModifications;
-            ImportPeptideSearch.SearchEngine.SetModifications(allMods, Convert.ToInt32(cbMaxVariableMods.SelectedItem));
+            // Osprey's page has no variable modification limit of its own: its library is for the document's peptides
+            int maxVariableMods = SelectedSearchEngine == SearchEngine.Osprey
+                ? modSettings.MaxVariableMods
+                : Convert.ToInt32(cbMaxVariableMods.SelectedItem);
+            ImportPeptideSearch.SearchEngine.SetModifications(allMods, maxVariableMods);
 
             if (ImportPeptideSearch.IsFeatureDetection)
             {
@@ -773,6 +845,15 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     HardklorMinIntensityPPM,
                     _documentContainer.FullScanSettingsControl.FullScan.RetentionTimeFilterLength);
                 CutoffScore = minIdotP;
+                return true;
+            }
+
+            if (SelectedSearchEngine == SearchEngine.Osprey)
+            {
+                // The page asks the installed Osprey for the settings it takes
+                if (!OspreyInstaller.EnsureInstalled(TopLevelControl) || !_ospreySettingsControl.ValidatePage())
+                    return false;
+                CutoffScore = _ospreySettingsControl.RunFdr;
                 return true;
             }
 
@@ -1051,6 +1132,13 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// </summary>
         private void ApplyPresetSettings(SearchSettingsPreset preset)
         {
+            if (preset.SearchEngine == SearchEngine.Osprey)
+            {
+                if (preset.OspreySettings != null)
+                    _ospreySettingsControl?.ApplyPreset(preset.OspreySettings);
+                return;
+            }
+
             if (!_presetTolerancesSet)
             {
                 // Zero means clear the fields (use engine defaults), except for DIA-NN, which chooses
