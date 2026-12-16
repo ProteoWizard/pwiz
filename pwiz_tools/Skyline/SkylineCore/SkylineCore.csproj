@@ -80,6 +80,18 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Shared\BiblioSpec\BiblioSpec.IO\BiblioSpec.IO.csproj" />
     <ProjectReference Include="..\..\Shared\BiblioSpec\BiblioSpecUtil\BiblioSpecUtil.csproj" />
+    <!-- BiblioSpec CLI tools (BlibBuild, BlibFilter). SkylineCore shells out to these via
+         ProcessStartInfo expecting them to sit next to it in the bin dir, on Linux as on Windows. Reference
+         the projects so they build first; the _DeployBundledToolOutputs target (BundledTools.targets) deploys
+         their outputs. -->
+    <ProjectReference Include="..\..\BiblioSpec\src\BlibBuild\BlibBuild.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false"
+                      DeployOutput="true" />
+    <ProjectReference Include="..\..\BiblioSpec\src\BlibFilter\BlibFilter.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false"
+                      DeployOutput="true" />
     <ProjectReference Include="..\..\Shared\CommonMsData\CommonMsData.csproj" />
     <ProjectReference Include="..\..\Shared\Common\Common.csproj" />
     <ProjectReference Include="..\..\Shared\CommonUtil\CommonUtil.csproj" />
@@ -127,5 +139,6 @@
 
   <!-- Same version as Skyline(-daily): Install reads it from this assembly. -->
   <Import Project="..\SkylineAssemblyVersion.targets" />
+  <Import Project="..\BundledTools.targets" />
 
 </Project>
