@@ -234,6 +234,17 @@ namespace pwiz.Skyline.Model.DocSettings
             return DictStructuralModNames.ContainsKey(modName) || DictHiddenStructuralModNames.ContainsKey(modName);
         }
 
+        /// <summary>
+        /// True for a modification in the hidden half of the UniMod table, the uncommon sites of
+        /// a modification: Acetyl (T) is hidden where Acetyl (N-term) is not. Matching a mass
+        /// prefers a site that is not hidden, see <see cref="MatchModificationMass"/>.
+        /// </summary>
+        public static bool IsHiddenModification(string modName)
+        {
+            return DictHiddenStructuralModNames.ContainsKey(modName) ||
+                   DictHiddenIsotopeModNames.ContainsKey(modName);
+        }
+
         public static bool IsValidUnimodId(int id)
         {
             return SetUniModIds.Contains(id);

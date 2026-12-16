@@ -85,6 +85,7 @@ namespace pwiz.BiblioSpec.IO
         // change, and the by-id reads ask per spectrum.
         private readonly Dictionary<string, bool> _tables = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         private BlibLibraryInfo _info;
+        private bool? _hasModificationUnimodId;
         private SpectrumColumns _spectrumColumns;
         private RetentionTimeColumns _retentionTimeColumns;
         // The lowest and highest RefSpectra id, read once for the partitioned scans; (1, 0) for
@@ -245,6 +246,28 @@ namespace pwiz.BiblioSpec.IO
             using (var command = new SQLiteCommand(@"SELECT 1 FROM " + table + @" WHERE " + column + @" IS NOT NULL LIMIT 1", _connection))
             using (var reader = command.ExecuteReader())
                 return reader.Read();
+        }
+
+        /// <summary>
+        /// The distinct Unimod ids the library's modifications carry, empty when it records none.
+        /// A modification's mass alone is ambiguous - 8.014199 on K is both Label:13C(6)15N(2)
+        /// and mTRAQ:13C(6)15N(2) - so a library that was told which one it is says so here.
+        /// </summary>
+        public IList<int> ReadModificationUnimodIds()
+        {
+            if (!HasValues(TABLE_MODIFICATIONS, BlibSchema.ModificationUnimodId.Name))
+                return Array.Empty<int>();
+            var ids = new List<int>();
+            using (var command = new SQLiteCommand(
+                       @"SELECT DISTINCT " + BlibSchema.ModificationUnimodId.Name + @" FROM " +
+                       TABLE_MODIFICATIONS + @" WHERE " + BlibSchema.ModificationUnimodId.Name +
+                       @" IS NOT NULL", _connection))
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                    ids.Add(reader.GetInt32(0));
+            }
+            return ids;
         }
 
         /// <summary>
@@ -600,16 +623,30 @@ namespace pwiz.BiblioSpec.IO
             var modifications = new List<BlibModification>();
             if (!HasTable(TABLE_MODIFICATIONS))
                 return modifications;
-            using (var command = new SQLiteCommand(@"SELECT position, mass FROM Modifications WHERE RefSpectraID = @id ORDER BY id", _connection))
+            bool hasUnimodId = HasModificationUnimodId();
+            using (var command = new SQLiteCommand(hasUnimodId
+                       ? @"SELECT position, mass, UnimodId FROM Modifications WHERE RefSpectraID = @id ORDER BY id"
+                       : @"SELECT position, mass FROM Modifications WHERE RefSpectraID = @id ORDER BY id", _connection))
             {
                 command.Parameters.AddWithValue(@"@id", refId);
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
-                        modifications.Add(new BlibModification(reader.GetInt32(0), reader.GetDouble(1)));
+                        modifications.Add(new BlibModification(reader.GetInt32(0), reader.GetDouble(1),
+                            hasUnimodId && !reader.IsDBNull(2) ? reader.GetInt32(2) : (int?) null));
                 }
             }
             return modifications;
+        }
+
+        /// <summary>
+        /// Whether the library records <see cref="BlibSchema.ModificationUnimodId"/>. Cached: the
+        /// test costs a PRAGMA and a set, and BlibCopier reads modifications once per spectrum.
+        /// </summary>
+        private bool HasModificationUnimodId()
+        {
+            _hasModificationUnimodId ??= HasColumn(TABLE_MODIFICATIONS, BlibSchema.ModificationUnimodId.Name);
+            return _hasModificationUnimodId.Value;
         }
 
         /// <summary>The <c>RefSpectraPeakAnnotations</c> rows of spectrum <paramref name="refId"/>, in the order written; empty without the table.</summary>

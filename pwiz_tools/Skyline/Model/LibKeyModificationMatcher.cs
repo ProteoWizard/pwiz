@@ -18,6 +18,7 @@
  */
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Lib;
@@ -34,6 +35,134 @@ namespace pwiz.Skyline.Model
         private readonly bool?[] _aasConflictingMods = new bool?[128];
 
         public PeptideModifications MatcherPepMods { get; set; }
+
+        /// <summary>
+        /// The Unimod ids of the library being matched, from
+        /// <see cref="Library.ModificationUnimodIds"/>. A library that names which modification
+        /// it means removes the guesswork from an ambiguous mass; empty leaves matching entirely
+        /// to the mass, as it was before libraries recorded ids.
+        /// </summary>
+        public IList<int> LibraryUnimodIds { get; set; }
+
+        /// <summary>A label modification has no formula, only its labelled atoms, so its mass
+        /// is of the residue it is on. UniMod indexes its own table with the same calculator.</summary>
+        private static readonly SequenceMassCalc MOD_MASS_CALC = new SequenceMassCalc(MassType.Monoisotopic);
+
+        /// <summary>
+        /// The Unimod modification of <paramref name="aa"/> that the library named and whose mass
+        /// is <paramref name="massModification"/>, or null. An id does not say which site of the
+        /// modification is meant, id 4 reaching Carbamidomethyl (C) and Carbamidomethyl (N-term)
+        /// alike, so the sites it reaches are ranked the way
+        /// <see cref="UniMod.MatchModificationMass"/> ranks them by mass: a site UniMod does not
+        /// hide before one it hides, and a site of one residue before one of a terminus before
+        /// one of every residue. The first separates Acetyl (N-term) from Acetyl (T), of which
+        /// UniMod hides only the second; the second separates Carbamidomethyl (C) from
+        /// Carbamidomethyl (N-term), of which it hides neither. Null when no id of the library
+        /// fits, or when two of one rank do, leaving the uncertain case to match by mass exactly
+        /// as it did before libraries named anything.
+        /// </summary>
+        /// <param name="specific">False when every residue of the sequence is modified, where
+        /// matching prefers the modification of every residue instead, and the single label
+        /// covering the whole sequence is unambiguous by mass anyway</param>
+        private StaticMod LibraryNamedMod(char aa, ModTerminus? terminus,
+                                          MassModification massModification, bool specific)
+        {
+            if (!specific || LibraryUnimodIds == null || LibraryUnimodIds.Count == 0)
+                return null;
+            // The key shapes of UniMod.DictUniModIds, grouped as AAMassLookup groups its lists.
+            var residue = new[] { (false, (ModTerminus?) null) };
+            var terminal = terminus.HasValue
+                ? new[] { (false, terminus), (true, terminus) }
+                : Array.Empty<(bool, ModTerminus?)>();
+            var everyResidue = new[] { (true, (ModTerminus?) null) };
+            var ranks = new[]
+            {
+                (Sites: residue, Hidden: false), (Sites: terminal, Hidden: false),
+                (Sites: residue, Hidden: true), (Sites: terminal, Hidden: true),
+                (Sites: everyResidue, Hidden: false), (Sites: everyResidue, Hidden: true),
+            };
+            foreach (var rank in ranks)
+            {
+                if (!NamedModOfLibrary(aa, rank.Sites, rank.Hidden, massModification, out var found))
+                    return null;    // two of one rank: no lower rank can settle it
+                if (found != null)
+                    return found;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Sets <paramref name="found"/> to the one modification of <paramref name="aa"/> that the
+        /// library named at one of <paramref name="sites"/>, hidden or not as
+        /// <paramref name="hidden"/> asks, and whose mass fits, or to null when none does.
+        /// Returns false instead when two of different name do: the ids have been spent and no
+        /// rank below this one is better informed, so the caller gives up rather than letting a
+        /// lesser site answer a question the better sites could not.
+        /// </summary>
+        private bool NamedModOfLibrary(char aa, IList<(bool AllAas, ModTerminus? Terminus)> sites,
+                                       bool hidden, MassModification massModification,
+                                       out StaticMod found)
+        {
+            found = null;
+            foreach (int id in LibraryUnimodIds)
+            {
+                foreach (var site in sites)
+                {
+                    var key = new UniMod.UniModIdKey
+                        { Id = id, Aa = aa, AllAas = site.AllAas, Terminus = site.Terminus };
+                    if (!UniMod.DictUniModIds.TryGetValue(key, out var mod))
+                        continue;
+                    if (UniMod.IsHiddenModification(mod.Name) != hidden)
+                        continue;
+                    if (!massModification.Matches(MassModification.FromMass(MOD_MASS_CALC.GetModMass(aa, mod))))
+                        continue;
+                    if (found != null && !Equals(found.Name, mod.Name))
+                    {
+                        found = null;
+                        return false;   // ambiguous even with the ids
+                    }
+                    found = mod;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The modification the document or the user's lists already define as
+        /// <paramref name="mod"/>, or <paramref name="mod"/> itself, or null for null. Matching by
+        /// mass prefers a definition already in hand over UniMod's own - see the order
+        /// AbstractModificationMatcher.SearchPartialModMatches searches - and naming a
+        /// modification by its id must not lose that: a label the user defined under their own
+        /// name is the one to reuse, not a second copy of it under UniMod's name. An exact
+        /// definition is taken first; failing that, one of the right mass that applies here, which
+        /// is the test the mass path used (AAModKey.IsMassMatch) and is looser than
+        /// <see cref="StaticMod.Equivalent"/>, since that wants the residue lists to be equal and
+        /// a document's Phospho (STY) is not UniMod's Phospho (ST). Two of one mass here are the
+        /// ambiguity the ids exist to settle, so neither is preferred.
+        /// </summary>
+        private StaticMod DefinedEquivalent(StaticMod mod, char aa, ModTerminus? terminus,
+                                            MassModification massModification)
+        {
+            if (mod == null)
+                return null;
+            var defined = UserDefinedTypedMods.Keys;
+            var exact = defined.FirstOrDefault(other => other.Equivalent(mod));
+            if (exact != null)
+                return exact;
+            var byMass = defined.Where(other => AppliesAt(other, aa, terminus) &&
+                                                massModification.Matches(MassModification.FromMass(
+                                                    MOD_MASS_CALC.GetModMass(aa, other))))
+                                .Take(2).ToArray();
+            return byMass.Length == 1 ? byMass[0] : mod;
+        }
+
+        /// <summary>Whether <paramref name="mod"/> is defined for this residue and position.</summary>
+        private static bool AppliesAt(StaticMod mod, char aa, ModTerminus? terminus)
+        {
+            return (string.IsNullOrEmpty(mod.AAs) ||
+                    mod.AminoAcids.ContainsAA(aa.ToString(CultureInfo.InvariantCulture)))
+                   && (mod.Terminus == null || Equals(mod.Terminus, terminus));
+        }
 
         public void CreateMatches(SrmSettings settings, IEnumerable<LibKey> libKeys,
             MappedList<string, StaticMod> defSetStatic, MappedList<string, StaticMod> defSetHeavy,
@@ -183,11 +312,18 @@ namespace pwiz.Skyline.Model
                             var massModification = MassModification.Parse(massString);
                             if (massModification != null) 
                             {
+                                // When the library named the modification, match by that name:
+                                // the mass alone cannot tell Label:13C(6)15N(2) from mTRAQ.
+                                var namedMod = LibraryNamedMod(prevAA.Value, terminus, massModification,
+                                    isSpecificHeavy);
                                 yield return new AAModInfo
                                     {
                                         IndexAA = indexAA,
                                         ModKey = new AAModKey
                                             {
+                                                Name = DefinedEquivalent(namedMod, prevAA.Value,
+                                                    terminus, massModification)?.Name,
+                                                UniModId = namedMod?.UnimodId,
                                                 AA = prevAA.Value,
                                                 Terminus = terminus,
                                                 AppearsToBeSpecificMod = isSpecificHeavy,

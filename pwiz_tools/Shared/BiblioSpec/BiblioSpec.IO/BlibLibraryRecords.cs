@@ -193,28 +193,55 @@ namespace pwiz.BiblioSpec.IO
     }
 
     /// <summary>
+    /// What an optional column's values are measured against, which decides whether a build may
+    /// keep them.
+    /// </summary>
+    public enum BlibOptionalColumnKind
+    {
+        /// <summary>
+        /// A value of the experiment as a whole, a q-value or a PEP, computed from the target and
+        /// decoy distribution of one search. The same number from two searches does not mean the
+        /// same thing and the two cannot be recombined, so a build from several inputs, or an
+        /// append onto another experiment's library, must not hold them.
+        /// </summary>
+        ExperimentWide,
+
+        /// <summary>
+        /// A value of the row itself, such as which Unimod modification it is. It stays true
+        /// however many experiments the library holds, so any build may keep it, and a row left
+        /// without one costs only the fallback its consumer would have used anyway.
+        /// </summary>
+        PerRow,
+    }
+
+    /// <summary>
     /// A column a library has only when its writer had values for it, so a library without
     /// them pays no size or read cost: the experiment-wide (global) q-values and PEPs of
     /// <see cref="BlibSchema.OptionalRefSpectraColumns"/> and
-    /// <see cref="BlibSchema.OptionalProteinsColumns"/>. Added with <c>ALTER TABLE</c> by
+    /// <see cref="BlibSchema.OptionalProteinsColumns"/>, and the per-row values of
+    /// <see cref="BlibSchema.OptionalModificationsColumns"/>. Added with <c>ALTER TABLE</c> by
     /// <see cref="BlibWriter.AddOptionalColumn"/>; a reader tests for the column, never for a
     /// schema version, and BlibFilter carries it from the redundant library to the non-redundant
-    /// one while a BlibBuild merge drops it, since a global value from one experiment means
-    /// nothing next to one from another.
+    /// one. A BlibBuild merge drops only the experiment-wide ones - see
+    /// <see cref="BlibOptionalColumnKind"/> for which is which.
     /// </summary>
     public sealed class BlibOptionalColumn
     {
-        public BlibOptionalColumn(string table, string name, string type)
+        public BlibOptionalColumn(string table, string name, string type,
+                                  BlibOptionalColumnKind kind = BlibOptionalColumnKind.ExperimentWide)
         {
             Table = table;
             Name = name;
             Type = type;
+            Kind = kind;
         }
 
         public string Table { get; }
         public string Name { get; }
         /// <summary>The SQLite type the column is added with.</summary>
         public string Type { get; }
+        /// <summary>Whether the column's values belong to the experiment or to the row.</summary>
+        public BlibOptionalColumnKind Kind { get; }
 
         public override string ToString()
         {

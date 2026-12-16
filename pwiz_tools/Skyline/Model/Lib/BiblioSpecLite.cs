@@ -190,6 +190,13 @@ namespace pwiz.Skyline.Model.Lib
             get { return TextUtil.FileDialogFilterAll(LibResources.BiblioSpecLiteLibrary_SpecFilter_BiblioSpec_Library, BiblioSpecLiteSpec.EXT); }
         }
 
+        private ImmutableList<int> _modificationUnimodIds = ImmutableList<int>.EMPTY;
+
+        public override IList<int> ModificationUnimodIds
+        {
+            get { return _modificationUnimodIds; }
+        }
+
         public override IList<RetentionTimeSource> ListRetentionTimeSources()
         {
             if (SchemaVersion < 1)
@@ -445,6 +452,7 @@ namespace pwiz.Skyline.Model.Lib
                 hasRetentionTimesTable = reader.HasTable(BlibReader.TABLE_RETENTION_TIMES);
                 proteinGroupsBySpectraId = ProteinGroupsBySpectraId(reader);
                 _globalQValueLevels = ImmutableList.ValueOf(ReadGlobalQValueLevels(reader));
+                _modificationUnimodIds = ImmutableList.ValueOf(reader.ReadModificationUnimodIds());
                 scoreTypesById = reader.ReadScoreTypes();
                 foreach (var file in reader.ReadSourceFiles())
                 {

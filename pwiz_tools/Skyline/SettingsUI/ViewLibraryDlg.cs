@@ -676,7 +676,8 @@ namespace pwiz.Skyline.SettingsUI
             if (_selectedLibrary == null)
                 return false;
 
-            var matcher = new LibKeyModificationMatcher();
+            var matcher = new LibKeyModificationMatcher
+                { LibraryUnimodIds = _selectedLibrary.ModificationUnimodIds };
             matcher.CreateMatches(Document.Settings, _selectedLibrary.Keys, Settings.Default.StaticModList, Settings.Default.HeavyModList, _selectedLibrary.Name);
             if (string.IsNullOrEmpty(matcher.FoundMatches) && !matcher.UnmatchedSequences.Any())
             {

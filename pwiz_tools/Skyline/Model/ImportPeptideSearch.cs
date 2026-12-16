@@ -534,6 +534,9 @@ namespace pwiz.Skyline.Model
         public void UpdateModificationMatches(SrmDocument document)
         {
             _matcher.ClearMatches();
+            // The library may name which modification each mass is; where it does, that settles
+            // an ambiguity the mass cannot.
+            _matcher.LibraryUnimodIds = DocLib.ModificationUnimodIds;
             _matcher.CreateMatches(document.Settings, DocLib.Keys, Settings.Default.StaticModList, Settings.Default.HeavyModList, DocLib.Name);
         }
 

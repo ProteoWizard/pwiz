@@ -406,6 +406,21 @@ namespace pwiz.BiblioSpec.IO
         /// <summary>Global protein-group posterior error probability.</summary>
         public static readonly BlibOptionalColumn ProteinPep = new BlibOptionalColumn(TABLE_PROTEINS, "Pep", "REAL");
 
+        /// <summary>
+        /// Which Unimod modification a <c>Modifications</c> row is, when the reader knew. A mass
+        /// alone is ambiguous - 8.014199 on K is both Label:13C(6)15N(2) and mTRAQ:13C(6)15N(2) -
+        /// so a reader that was told the id records it rather than leaving the consumer to guess.
+        /// </summary>
+        public static readonly BlibOptionalColumn ModificationUnimodId =
+            new BlibOptionalColumn(TABLE_MODIFICATIONS, "UnimodId", "INTEGER",
+                BlibOptionalColumnKind.PerRow);
+
+        /// <summary>The optional <c>Modifications</c> columns, in the order they are written.</summary>
+        public static IReadOnlyList<BlibOptionalColumn> OptionalModificationsColumns { get; } = new[]
+        {
+            ModificationUnimodId,
+        };
+
         /// <summary>The optional <c>RefSpectra</c> columns, in the order they are written.</summary>
         public static IReadOnlyList<BlibOptionalColumn> OptionalRefSpectraColumns { get; } = new[]
         {

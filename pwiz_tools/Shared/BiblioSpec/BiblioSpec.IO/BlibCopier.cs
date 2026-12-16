@@ -77,6 +77,11 @@ namespace pwiz.BiblioSpec.IO
                 if (_source.HasColumn(BlibReader.TABLE_PROTEINS, column.Name))
                     _target.AddOptionalColumn(column);
             }
+            foreach (var column in BlibSchema.OptionalModificationsColumns)
+            {
+                if (_source.HasColumn(BlibReader.TABLE_MODIFICATIONS, column.Name))
+                    _target.AddOptionalColumn(column);
+            }
             foreach (var file in _source.ReadSourceFiles())
             {
                 // As BiblioSpec has always copied a source file: one without an identification

@@ -56,7 +56,7 @@ namespace pwiz.Skyline.SettingsUI
         {
             InitializeComponent();
 
-            Matcher = new LibKeyModificationMatcher();
+            Matcher = new LibKeyModificationMatcher { LibraryUnimodIds = library.ModificationUnimodIds };
             _libKeys = library.Keys.ToArray();
             _libraryName = library.Name;
             _userDefinedTypedMods = new HashSet<StaticMod>();

@@ -406,6 +406,11 @@ public sealed class DiaNNSpecLibReader : BuildParser
         EnableOptionalColumn(BlibSchema.PrecursorQValue);
         if (hasProteinQValues)
             EnableOptionalColumn(BlibSchema.ProteinQValue);
+        // Record which Unimod modification each mod is, where the library named one rather than
+        // giving a bare delta mass. A mass alone is ambiguous - 8.014199 on K is both
+        // Label:13C(6)15N(2) and mTRAQ:13C(6)15N(2) - so a consumer otherwise has to guess.
+        if (Psms.Any(psm => psm != null && psm.Mods.Any(mod => mod.UnimodId.HasValue)))
+            EnableOptionalColumn(BlibSchema.ModificationUnimodId);
 
         Verbosity.Status($"Reading {Psms.Count.ToString(CultureInfo.InvariantCulture)} spectra from speclib.");
         SetSpecFileName(firstRun, checkFile: false);
@@ -1309,6 +1314,9 @@ public sealed class DiaNNSpecLibReader : BuildParser
                 int position = Math.Max(1, j);
                 string modText = name.Substring(i + 1, end - i - 1);
                 double modMass;
+                // Which Unimod modification this is, when the sequence named one. A bare delta
+                // mass leaves it null: the mass alone does not identify a modification.
+                int? modUnimodId = null;
 
                 // cpp parity: DiaNNSpecLibReader.cpp:206 - a UniMod id. DIA-NN parenthesises it,
                 // (UniMod:4); Spectronaut brackets it, [UniMod:4].
@@ -1317,19 +1325,20 @@ public sealed class DiaNNSpecLibReader : BuildParser
                            CultureInfo.InvariantCulture, out int unimodId))
                 {
                     modMass = GetUnimodDeltaMass(unimodId);
+                    modUnimodId = unimodId;
                 }
                 // cpp parity: DiaNNSpecLibReader.cpp:208 - a delta mass. Spectronaut signs it and
                 // may write it in the exporting machine's locale, so "+57", "+57.0215", "+57,0215".
                 else if (DiannLibraryParquetReader.TryParseNumber(modText, out modMass))
                 {
                 }
-                else if (!TryGetUnimodDeltaMassByTitle(modText, out modMass))
+                else if (!TryGetUnimodDeltaMassByTitle(modText, out modMass, out modUnimodId))
                 {
                     throw new BlibException(false,
                         $"unable to handle mod in library entry as a UniMod id, a Unimod title or " +
                         $"a delta mass: {modText} in {name}");
                 }
-                AddOrMergeMod(mods, position, modMass);
+                AddOrMergeMod(mods, position, modMass, modUnimodId);
 
                 i = end + 1;
                 continue;
@@ -1342,9 +1351,9 @@ public sealed class DiaNNSpecLibReader : BuildParser
         return result.ToString();
     }
 
-    /// <summary>Delta mass of each Unimod title already looked up. Unimod.Modification(string)
-    /// scans the whole table, and this runs once per modified residue of every entry.</summary>
-    private static readonly Dictionary<string, double?> _unimodTitleCache = new(StringComparer.Ordinal);
+    /// <summary>Unimod id of each title already looked up. Unimod.Modification(string) scans
+    /// the whole table, and this runs once per modified residue of every entry.</summary>
+    private static readonly Dictionary<string, int?> _unimodTitleCache = new(StringComparer.Ordinal);
 
 
     // Cache of UniMod id → monoisotopic delta mass computed from the composition string.
@@ -1362,7 +1371,7 @@ public sealed class DiaNNSpecLibReader : BuildParser
     /// delta mass the <c>(UniMod:N)</c> path produces. Titles can contain parentheses of their
     /// own (<c>Label:13C(6)15N(2) (K)</c>), so only the final " (...)" group is the site.
     /// </summary>
-    private static bool TryGetUnimodDeltaMassByTitle(string modText, out double mass)
+    private static bool TryGetUnimodDeltaMassByTitle(string modText, out double mass, out int? unimodId)
     {
         string title = modText.Trim();
         if (title.EndsWith(')'))
@@ -1373,12 +1382,11 @@ public sealed class DiaNNSpecLibReader : BuildParser
         if (!_unimodTitleCache.TryGetValue(title, out var cached))
         {
             var mod = Unimod.Modification(title);
-            cached = mod is null
-                ? null
-                : GetUnimodDeltaMass((int)mod.Cvid - (int)CVID.UNIMOD_unimod_root_node);
+            cached = mod is null ? null : (int)mod.Cvid - (int)CVID.UNIMOD_unimod_root_node;
             _unimodTitleCache[title] = cached;
         }
-        mass = cached ?? 0;
+        unimodId = cached;
+        mass = cached.HasValue ? GetUnimodDeltaMass(cached.Value) : 0;
         return cached.HasValue;
     }
 
@@ -1489,12 +1497,18 @@ public sealed class DiaNNSpecLibReader : BuildParser
         ["15N"] = "_15N1",
     };
 
-    private static void AddOrMergeMod(List<SeqMod> mods, int position, double deltaMass)
+    /// <summary>
+    /// Records a modification, merging it with the previous one when both are on the same
+    /// residue. A merged row keeps the summed mass and no Unimod id: two modifications on one
+    /// residue have no single identity.
+    /// </summary>
+    private static void AddOrMergeMod(List<SeqMod> mods, int position, double deltaMass,
+                                      int? unimodId = null)
     {
         if (mods.Count > 0 && mods[mods.Count - 1].Position == position)
             mods[mods.Count - 1] = new SeqMod(position, mods[mods.Count - 1].DeltaMass + deltaMass);
         else
-            mods.Add(new SeqMod(position, deltaMass));
+            mods.Add(new SeqMod(position, deltaMass, unimodId));
     }
 
     private static int ClosingBracket(string name, char symbol, int pos)

@@ -105,14 +105,19 @@ namespace pwiz.BiblioSpec.IO
     /// <summary>One <c>Modifications</c> row: the modified residue, 1-based, and its mass shift.</summary>
     public sealed class BlibModification
     {
-        public BlibModification(int position, double mass)
+        public BlibModification(int position, double mass, int? unimodId = null)
         {
             Position = position;
             Mass = mass;
+            UnimodId = unimodId;
         }
 
         public int Position { get; }
         public double Mass { get; }
+
+        /// <summary>Which Unimod modification this is, when the reader knew; null when it had
+        /// only a delta mass. Written to the optional <c>Modifications.UnimodId</c> column.</summary>
+        public int? UnimodId { get; }
     }
 
     /// <summary>

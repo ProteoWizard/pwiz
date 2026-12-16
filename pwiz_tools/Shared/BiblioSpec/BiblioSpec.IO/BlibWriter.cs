@@ -158,6 +158,7 @@ namespace pwiz.BiblioSpec.IO
         // The spectrum and protein inserts list them after the standard columns.
         private readonly List<BlibOptionalColumn> _optionalSpectrumColumns = new List<BlibOptionalColumn>();
         private readonly List<BlibOptionalColumn> _optionalProteinColumns = new List<BlibOptionalColumn>();
+        private readonly List<BlibOptionalColumn> _optionalModificationColumns = new List<BlibOptionalColumn>();
         // Prepared, with its table created, by EnsureRetentionTimes: a redundant library has none.
         private PreparedInsert _insertRetentionTime;
         // Prepared, with its table created, on the first AddMetadata.
@@ -627,6 +628,7 @@ namespace pwiz.BiblioSpec.IO
             _proteinIdsWithValues.Clear();
             _optionalSpectrumColumns.Clear();
             _optionalProteinColumns.Clear();
+            _optionalModificationColumns.Clear();
             _unknownSourceFileId = null;
         }
 
@@ -787,7 +789,7 @@ namespace pwiz.BiblioSpec.IO
                 _insertPeaks.Execute(refId, spectrum.MzBlob, spectrum.IntensityBlob);
             InsertAnnotations(refId, spectrum.Annotations);
             foreach (var modification in spectrum.Modifications)
-                _insertModification.Execute(refId, modification.Position, modification.Mass);
+                _insertModification.Execute(ModificationValues(refId, modification));
             foreach (string accession in spectrum.Proteins)
             {
                 if (string.IsNullOrEmpty(accession))
@@ -840,7 +842,8 @@ namespace pwiz.BiblioSpec.IO
         /// <summary>Whether the library has <paramref name="column"/>, one of <see cref="BlibSchema.OptionalRefSpectraColumns"/> or <see cref="BlibSchema.OptionalProteinsColumns"/>.</summary>
         public bool HasOptionalColumn(BlibOptionalColumn column)
         {
-            return _optionalSpectrumColumns.Contains(column) || _optionalProteinColumns.Contains(column);
+            return _optionalSpectrumColumns.Contains(column) || _optionalProteinColumns.Contains(column)
+                   || _optionalModificationColumns.Contains(column);
         }
 
         /// <summary>
@@ -869,10 +872,16 @@ namespace pwiz.BiblioSpec.IO
         /// </summary>
         public void RemoveOptionalColumns()
         {
-            foreach (var column in _optionalSpectrumColumns.Concat(_optionalProteinColumns).ToList())
+            // Only the experiment-wide values. A per-row value means the same thing however many
+            // experiments the library ends up holding, so a merge or an append keeps it.
+            foreach (var column in _optionalSpectrumColumns.Concat(_optionalProteinColumns)
+                         .Concat(_optionalModificationColumns)
+                         .Where(column => column.Kind == BlibOptionalColumnKind.ExperimentWide)
+                         .ToList())
+            {
                 Execute(@"ALTER TABLE " + column.Table + @" DROP COLUMN " + column.Name);
-            _optionalSpectrumColumns.Clear();
-            _optionalProteinColumns.Clear();
+                OptionalColumnsOf(column.Table).Remove(column);
+            }
             ResetPrepared();
         }
 
@@ -1101,8 +1110,10 @@ namespace pwiz.BiblioSpec.IO
                 _optionalSpectrumColumns);
             _insertPeaks = Prepare(@"INSERT INTO RefSpectraPeaks (RefSpectraID, peakMZ, peakIntensity) VALUES (@id, @mz, @intensity)",
                 new[] { @"@id", @"@mz", @"@intensity" }, new[] { DbType.Int64, DbType.Binary, DbType.Binary });
-            _insertModification = Prepare(@"INSERT INTO Modifications (RefSpectraID, position, mass) VALUES (@id, @position, @mass)",
-                new[] { @"@id", @"@position", @"@mass" }, new[] { DbType.Int64, DbType.Int32, DbType.Double });
+            _insertModification = PrepareInsert(BlibSchema.TABLE_MODIFICATIONS,
+                new List<string> { @"RefSpectraID", @"position", @"mass" },
+                new List<DbType> { DbType.Int64, DbType.Int32, DbType.Double },
+                _optionalModificationColumns);
             _insertProtein = PrepareInsert(BlibSchema.TABLE_PROTEINS, new List<string> { @"accession" }, new List<DbType> { DbType.String },
                 _optionalProteinColumns);
             if (_optionalProteinColumns.Count > 0)
@@ -1128,11 +1139,19 @@ namespace pwiz.BiblioSpec.IO
             foreach (var column in optionalColumns)
             {
                 columns.Add(column.Name);
-                types.Add(DbType.Double);
+                types.Add(DbTypeOf(column));
             }
             var names = columns.Select(column => @"@" + column).ToArray();
             string sql = @"INSERT INTO " + table + @" (" + string.Join(@", ", columns) + @") VALUES (" + string.Join(@", ", names) + @")";
             return Prepare(sql, names, types.ToArray());
+        }
+
+        /// <summary>The bound type of an optional column, from the SQLite type it was added with.</summary>
+        private static DbType DbTypeOf(BlibOptionalColumn column)
+        {
+            return string.Equals(column.Type, @"INTEGER", StringComparison.OrdinalIgnoreCase)
+                ? DbType.Int64
+                : DbType.Double;
         }
 
         /// <summary>Disposes the standard inserts, so the next row prepares them again with the library's current columns.</summary>
@@ -1179,6 +1198,20 @@ namespace pwiz.BiblioSpec.IO
             });
             foreach (var column in _optionalSpectrumColumns)
                 values.Add(Nullable(OptionalValue(spectrum, column)));
+            return values.ToArray();
+        }
+
+        /// <summary>A <c>Modifications</c> row's values, the library's optional columns last.</summary>
+        private object[] ModificationValues(long refId, BlibModification modification)
+        {
+            var values = new List<object>(3 + _optionalModificationColumns.Count)
+                { refId, modification.Position, modification.Mass };
+            foreach (var column in _optionalModificationColumns)
+            {
+                if (column != BlibSchema.ModificationUnimodId)
+                    throw new ArgumentOutOfRangeException(nameof(column), column.ToString(), null);
+                values.Add(modification.UnimodId);
+            }
             return values.ToArray();
         }
 
@@ -1230,6 +1263,8 @@ namespace pwiz.BiblioSpec.IO
                 return _optionalSpectrumColumns;
             if (string.Equals(table, BlibSchema.TABLE_PROTEINS, StringComparison.OrdinalIgnoreCase))
                 return _optionalProteinColumns;
+            if (string.Equals(table, BlibSchema.TABLE_MODIFICATIONS, StringComparison.OrdinalIgnoreCase))
+                return _optionalModificationColumns;
             throw new ArgumentOutOfRangeException(nameof(table), table, null);
         }
 
@@ -1238,6 +1273,7 @@ namespace pwiz.BiblioSpec.IO
         {
             _optionalSpectrumColumns.Clear();
             _optionalProteinColumns.Clear();
+            _optionalModificationColumns.Clear();
             var spectrumColumns = BlibSqlite.ColumnNames(_connection, BlibSchema.TABLE_REF_SPECTRA);
             foreach (var column in BlibSchema.OptionalRefSpectraColumns)
             {
@@ -1249,6 +1285,12 @@ namespace pwiz.BiblioSpec.IO
             {
                 if (proteinColumns.Contains(column.Name))
                     _optionalProteinColumns.Add(column);
+            }
+            var modificationColumns = BlibSqlite.ColumnNames(_connection, BlibSchema.TABLE_MODIFICATIONS);
+            foreach (var column in BlibSchema.OptionalModificationsColumns)
+            {
+                if (modificationColumns.Contains(column.Name))
+                    _optionalModificationColumns.Add(column);
             }
         }
 

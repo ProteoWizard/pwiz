@@ -212,15 +212,20 @@ public abstract class BuildParser : IDisposable
     protected internal string GetPsmFilePath() => _filepath;
 
     /// <summary>
-    /// Adds one of the optional columns of experiment-wide values (<see cref="BlibSchema.PrecursorQValue"/>
-    /// and the others) to the library, so the values this reader sets on its <see cref="PSM"/>s and
-    /// <see cref="Protein"/>s are written. Call it only when the input has values for the column,
-    /// before the spectra are inserted. Does nothing when the library cannot hold experiment-wide
-    /// values (see <see cref="BlibBuilder.AllowsOptionalColumns"/>).
+    /// Adds one of the optional columns (<see cref="BlibSchema.PrecursorQValue"/> and the others)
+    /// to the library, so the values this reader sets on its <see cref="PSM"/>s,
+    /// <see cref="Protein"/>s and modifications are written. Call it only when the input has
+    /// values for the column, before the spectra are inserted. A
+    /// <see cref="BlibOptionalColumnKind.ExperimentWide"/> column does nothing when the library
+    /// cannot hold experiment-wide values (see <see cref="BlibBuilder.AllowsOptionalColumns"/>);
+    /// a <see cref="BlibOptionalColumnKind.PerRow"/> column is not measured against the
+    /// experiment, so that rule does not reach it.
     /// </summary>
     protected internal void EnableOptionalColumn(BlibOptionalColumn column)
     {
-        if (BlibMaker.IsDbOpen && BlibMaker.AllowsOptionalColumns)
+        if (!BlibMaker.IsDbOpen)
+            return;
+        if (column.Kind == BlibOptionalColumnKind.PerRow || BlibMaker.AllowsOptionalColumns)
             BlibMaker.AddOptionalColumn(column);
     }
 
@@ -1071,7 +1076,8 @@ public abstract class BuildParser : IDisposable
         foreach (var mod in psm.Mods)
         {
             if (mod.DeltaMass == 0) continue;
-            modifications.Add(new BlibModification(mod.Position, MassAsCppWrote(mod.DeltaMass)));
+            modifications.Add(new BlibModification(mod.Position, MassAsCppWrote(mod.DeltaMass),
+                mod.UnimodId));
         }
         record.Modifications = modifications;
 

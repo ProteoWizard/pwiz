@@ -275,6 +275,137 @@ namespace pwiz.SkylineTest
             }
         }
 
+        /// <summary>
+        /// A library that records the UniMod id of each modification settles a mass two
+        /// modifications share: 8.014199 on K is Label:13C(6)15N(2) and mTRAQ:13C(6)15N(2) alike,
+        /// and the mass alone picks mTRAQ, the one UniMod does not hide. Where an id reaches more
+        /// than one site - 4 is Carbamidomethyl (C) and Carbamidomethyl (N-term), 1 is
+        /// Acetyl (N-term) and Acetyl (T) - the site is chosen as matching a mass chooses it, so
+        /// recording ids names the site the mass already named.
+        /// </summary>
+        [TestMethod]
+        public void TestLibraryUnimodIdsNameTheModification()
+        {
+            var settings = SrmSettingsList.GetDefault();
+            var defSetStatic = new MappedList<string, StaticMod>();
+            defSetStatic.AddRange(StaticModList.GetDefaultsOn());
+            var defSetHeavy = new MappedList<string, StaticMod>();
+            defSetHeavy.AddRange(HeavyModList.GetDefaultsOn());
+
+            var noIds = new int[0];
+            var cases = new[]
+            {
+                // The id is what separates a SILAC label from mTRAQ of the same mass
+                new { Seq = "LIQEAPK[+8.014199]", Ids = new[] { 259 }, Expected = "Label:13C(6)15N(2) (K)" },
+                new { Seq = "AAALAHLDR[+10.008269]", Ids = new[] { 267 }, Expected = "Label:13C(6)15N(4) (R)" },
+                // Without ids the mass alone still picks mTRAQ, as it did before libraries
+                // named anything. The feature adds a name, it does not change matching by mass.
+                new { Seq = "LIQEAPK[+8.014199]", Ids = noIds, Expected = "mTRAQ:13C(6)15N(2) (K)" },
+                // An id reaching both a residue and a terminal site names the residue, which is
+                // the site mass matching names, both being sites UniMod shows
+                new { Seq = "C[+57.021464]PEPTIDEK", Ids = new[] { 4 }, Expected = "Carbamidomethyl (C)" },
+                new { Seq = "C[+57.021464]PEPTIDEK", Ids = noIds, Expected = "Carbamidomethyl (C)" },
+                // Where UniMod hides the residue site and shows the terminal one, the terminal
+                // one wins, again as it does by mass
+                new { Seq = "T[+42.010565]PEPTIDEK", Ids = new[] { 1 }, Expected = "Acetyl (N-term)" },
+                new { Seq = "T[+42.010565]PEPTIDEK", Ids = noIds, Expected = "Acetyl (N-term)" },
+            };
+
+            foreach (var testCase in cases)
+            {
+                var matcher = MatcherFor(settings, defSetStatic, defSetHeavy, testCase.Seq, testCase.Ids);
+                var matched = MatchedNames(matcher);
+                var describe = string.Format("{0} with {1}", testCase.Seq,
+                    testCase.Ids.Length == 0 ? "no ids" : "id " + string.Join(", ", testCase.Ids));
+                Assert.AreEqual(1, matched.Length,
+                    string.Format("{0} matched {1}", describe, string.Join(", ", matched)));
+                Assert.AreEqual(testCase.Expected, matched[0], describe);
+            }
+
+            // A label the user defined under their own name is reused, not added a second time
+            // under UniMod's: matching by mass always preferred a definition already in hand, and
+            // naming the modification by its id must not lose that.
+            var lys8 = new StaticMod("Lys8", "K", null, LabelAtoms.C13 | LabelAtoms.N15);
+            var defSetOwnName = new MappedList<string, StaticMod>();
+            defSetOwnName.AddRange(HeavyModList.GetDefaultsOn());
+            defSetOwnName.Add(lys8);
+            var reuse = MatcherFor(settings, defSetStatic, defSetOwnName,
+                "LIQEAPK[+8.014199]", new[] { 259 });
+            var reused = MatchedNames(reuse);
+            Assert.AreEqual(1, reused.Length, string.Join(", ", reused));
+            Assert.AreEqual(lys8.Name, reused[0]);
+
+            // The same, where the document's modification covers more residues than UniMod's, so
+            // the residue lists differ and only mass and site can tell they are the one thing:
+            // UniMod 21 is Phospho (S, T) and a document routinely defines Phospho (S, T, Y).
+            var phosphoSty = new StaticMod("Phospho (STY)", "S, T, Y", null, "HO3P");
+            var defSetWider = new MappedList<string, StaticMod>();
+            defSetWider.AddRange(StaticModList.GetDefaultsOn());
+            defSetWider.Add(phosphoSty);
+            var wider = MatcherFor(settings, defSetWider, defSetHeavy,
+                "PEPS[+79.96633]TIDEK", new[] { 21 });
+            var widerNames = MatchedNames(wider);
+            Assert.AreEqual(1, widerNames.Length, string.Join(", ", widerNames));
+            Assert.AreEqual(phosphoSty.Name, widerNames[0]);
+        }
+
+        /// <summary>
+        /// CleanUpMatches folds a terminal match into the identical internal one so one
+        /// modification is not proposed twice. Ids make the two sites genuinely different where
+        /// UniMod hides one of them - Acetyl (T) against Acetyl (N-term) - and the fold must not
+        /// happen then, which is deliberate: before libraries named anything, an N-terminal
+        /// acetylation was rewritten as acetyl-threonine whenever some other peptide in the
+        /// library happened to carry one. A library that names neither still folds, as it did.
+        /// </summary>
+        [TestMethod]
+        public void TestLibraryUnimodIdsSeparateTerminalFromResidue()
+        {
+            var settings = SrmSettingsList.GetDefault();
+            var defSetStatic = new MappedList<string, StaticMod>();
+            defSetStatic.AddRange(StaticModList.GetDefaultsOn());
+            var defSetHeavy = new MappedList<string, StaticMod>();
+            defSetHeavy.AddRange(HeavyModList.GetDefaultsOn());
+
+            // One acetyl on an N-terminal T, one on a T inside another peptide
+            var keys = new[]
+            {
+                new LibKey("T[+42.010565]PEPTIDEK", 2),
+                new LibKey("PEPT[+42.010565]IDEK", 2),
+            };
+
+            var withIds = new LibKeyModificationMatcher { LibraryUnimodIds = new[] { 1 } };
+            withIds.CreateMatches(settings, keys, defSetStatic, defSetHeavy, "TestLib");
+            var named = MatchedNames(withIds);
+            Array.Sort(named, StringComparer.Ordinal);
+            CollectionAssert.AreEqual(new[] { "Acetyl (N-term)", "Acetyl (T)" }, named,
+                string.Join(", ", named));
+
+            // Without ids the two keys differ only by terminus, so the fold still collapses them
+            var noIds = new LibKeyModificationMatcher();
+            noIds.CreateMatches(settings, keys, defSetStatic, defSetHeavy, "TestLib");
+            var folded = MatchedNames(noIds);
+            Assert.AreEqual(1, folded.Length, string.Join(", ", folded));
+        }
+
+        private static LibKeyModificationMatcher MatcherFor(SrmSettings settings,
+            MappedList<string, StaticMod> defSetStatic, MappedList<string, StaticMod> defSetHeavy,
+            string modifiedSequence, IList<int> libraryUnimodIds = null)
+        {
+            var matcher = new LibKeyModificationMatcher { LibraryUnimodIds = libraryUnimodIds };
+            matcher.CreateMatches(settings, new[] { new LibKey(modifiedSequence, 2) },
+                defSetStatic, defSetHeavy, "TestLib");
+            return matcher;
+        }
+
+        private static string[] MatchedNames(LibKeyModificationMatcher matcher)
+        {
+            return matcher.Matches.Values
+                .Select(match => (match.StructuralMod ?? match.HeavyMod)?.Name)
+                .Where(name => name != null)
+                .Distinct()
+                .ToArray();
+        }
+
         [TestMethod]
         public void TestNeutralLossModificationMatcher()
         {

@@ -994,6 +994,18 @@ namespace pwiz.Skyline.Model.Lib
             return new RetentionTimeSource[0];
         }
 
+        /// <summary>
+        /// The Unimod ids of the modifications this library records, where it knows them. A
+        /// modification's mass alone is ambiguous - 8.014199 on K is both Label:13C(6)15N(2) and
+        /// mTRAQ:13C(6)15N(2) - so matching a library modification prefers an id the library
+        /// names over whatever the mass alone would resolve to. Empty when the library records
+        /// none, which is every library built before they were written.
+        /// </summary>
+        public virtual IList<int> ModificationUnimodIds
+        {
+            get { return Array.Empty<int>(); }
+        }
+
         public IEnumerable<IRetentionTimeProvider> RetentionTimeProvidersIrt
         {
             get

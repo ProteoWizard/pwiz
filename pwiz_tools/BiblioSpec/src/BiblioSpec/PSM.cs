@@ -9,7 +9,7 @@ namespace Pwiz.Tools.BiblioSpec;
 /// </summary>
 /// <remarks>Port of <c>BiblioSpec::SeqMod</c> (PSM.h:43). cpp default ctor sets
 /// position=-1, deltaMass=0; we mirror that with the explicit no-arg use site.</remarks>
-public readonly record struct SeqMod(int Position, double DeltaMass)
+public readonly record struct SeqMod(int Position, double DeltaMass, int? UnimodId = null)
 {
     /// <summary>cpp parity: PSM.h:47 default ctor sets position=-1, deltaMass=0.</summary>
     public SeqMod() : this(-1, 0) { }
