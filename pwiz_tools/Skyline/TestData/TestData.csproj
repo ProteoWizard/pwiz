@@ -60,7 +60,7 @@
     <ProjectReference Include="..\..\Shared\ProteomeDb\ProteomeDb.csproj" />
     <ProjectReference Include="..\..\Shared\ProteowizardWrapper\ProteowizardWrapper.csproj" />
     <ProjectReference Include="..\SkylineCore\SkylineCore.csproj" />
-    <!-- Built first, for the tests that run SkylineCmd -->
+    <!-- Built first for _DeploySkylineCmd below; not referenced as an assembly -->
     <ProjectReference Include="..\SkylineCmd\SkylineCmd.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\SkylineTool\SkylineTool.csproj" />
     <ProjectReference Include="..\TestUtilCore\TestUtilCore.csproj" />
@@ -112,5 +112,24 @@
     </VendorTestArchives>
   </ItemGroup>
   <Import Project="$(MSBuildThisFileDirectory)..\..\..\build\ExtractTestData.targets" />
+
+  <!-- OspreyCommandLineTest runs SkylineCmd as a program, which it locates next to SkylineCore.dll
+       in this project's output. SkylineCmd is built via the ProjectReference above; copy its
+       output into this project's output after Build, as Test.csproj does. -->
+  <Target Name="_DeploySkylineCmd"
+          Condition="'$(TargetFramework)' == 'net10.0'"
+          AfterTargets="Build">
+    <PropertyGroup>
+      <_SkylineCmdBin Condition="'$(PlatformName)' == 'AnyCPU'">..\SkylineCmd\bin\$(Configuration)\net10.0\</_SkylineCmdBin>
+      <_SkylineCmdBin Condition="'$(PlatformName)' != 'AnyCPU'">..\SkylineCmd\bin\$(PlatformName)\$(Configuration)\net10.0\</_SkylineCmdBin>
+    </PropertyGroup>
+    <ItemGroup>
+      <_SkylineCmdOutput Include="$(_SkylineCmdBin)SkylineCmd.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_SkylineCmdOutput)"
+          DestinationFolder="$(OutDir)"
+          SkipUnchangedFiles="true"
+          Condition="'@(_SkylineCmdOutput)' != ''" />
+  </Target>
 
 </Project>

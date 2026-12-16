@@ -120,6 +120,10 @@ if [ "$IAGREE" = 1 ]; then
 else
     BUILD_TARGET=("pwiz_tools/Commandline/MsConvert/src/MsConvert.csproj")
 fi
+# Osprey, for Skyline's OspreyCommandLineTest (TestData), which runs Osprey and then SkylineCmd
+# as a workflow manager would and finds the Osprey build beside the Skyline source. Osprey's own
+# tests run from pwiz_tools/Osprey/tcbuild.sh, not here.
+BUILD_TARGET+=("pwiz_tools/Osprey/Osprey/Osprey.csproj")
 
 # Test projects: the platform-agnostic suites, plus the vendors whose SDKs ship
 # an off-Windows build (Thermo/Waters/Bruker), plus the native-Windows vendors in

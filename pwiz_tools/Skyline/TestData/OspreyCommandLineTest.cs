@@ -1,0 +1,252 @@
+/*
+ * Original author: Brendan MacLean <brendanx .at. uw.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Fable 5.2) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.SystemUtil;
+using pwiz.Skyline;
+using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Properties;
+using pwiz.Skyline.Util;
+using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineTestUtil;
+
+namespace pwiz.SkylineTestData
+{
+    /// <summary>
+    /// The pipeline a workflow manager runs on a computer with no display, as two programs started
+    /// from a command line: Osprey predicts a library from a protein FASTA and searches three DIA
+    /// runs with it, writing its results as the document library of a Skyline document that does
+    /// not exist yet, and SkylineCmd makes that document, adds the library's peptides under the
+    /// FASTA's proteins, imports the runs and exports a report. It reaches the document
+    /// TestFunctional's OspreySearchTest reaches through the Osprey Search wizard, on the same data.
+    /// </summary>
+    [TestClass]
+    public class OspreyCommandLineTest : AbstractUnitTestEx
+    {
+        /// <summary>
+        /// Names a local Osprey to test against. Without it the test looks for an Osprey build beside
+        /// the Skyline source, and on Windows then downloads a build from TeamCity.
+        /// </summary>
+        public const string ENV_OSPREY_EXE = @"SKYLINE_TEST_OSPREY_EXE";
+
+        private const string DOCUMENT_NAME = "OspreyCommandLineTest.sky";
+        private const string REPORT_NAME = "OspreyCommandLineTest.csv";
+        private const string FASTA_NAME = "stellar-subset-proteins.fasta";
+        private const int RUN_COUNT = 3;
+
+        // Carafe's numbers for trypsin and for Carbamidomethyl (C), as the wizard gives them for a default document
+        private const int CARAFE_ENZYME_TRYPSIN = 1;
+        private const int CARAFE_MOD_CARBAMIDOMETHYL_C = 1;
+        private const int OSPREY_NCE = 30;
+
+        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)]
+        public void TestOspreyCommandLine()
+        {
+            string ospreyPath = FindOsprey();
+            if (ospreyPath == null)
+                return;
+
+            TestFilesDir = new TestFilesDir(TestContext, @"TestFunctional\OspreySearchTest.zip");
+            string docPath = TestFilesDir.GetTestPath(DOCUMENT_NAME);
+            string docLibPath = BiblioSpecLiteSpec.GetLibraryFileName(docPath);
+            string fastaPath = TestFilesDir.GetTestPath(FASTA_NAME);
+            string reportPath = TestFilesDir.GetTestPath(REPORT_NAME);
+            string[] dataPaths = Directory.GetFiles(TestFilesDir.FullPath, "*.mzML").OrderBy(p => p).ToArray();
+            AssertEx.AreEqual(RUN_COUNT, dataPaths.Length);
+
+            // Osprey: predict the library from the FASTA, search the runs, and write the results
+            // where the document library of the document to come belongs
+            var config = new OspreyConfig
+            {
+                DataFiles = dataPaths,
+                FastaPath = fastaPath,
+                OutputPath = docLibPath,
+                WorkDirectory = OspreyHelpers.GetWorkDirectory(docPath),
+                Device = OspreyHelpers.DEVICE_CPU,
+                Resolution = OspreyHelpers.RESOLUTION_UNIT,
+                FragmentTolerance = 0.5,
+                FragmentUnit = OspreyHelpers.FRAGMENT_UNIT_MZ,
+                EntrapmentRatio = 0.1,
+                EntrapmentInTargetsRatio = 0.1,
+                EnzymeIndex = CARAFE_ENZYME_TRYPSIN,
+                MaxMissedCleavages = 0,
+                MinPeptideLength = 8,
+                MaxPeptideLength = 25,
+                MinCharge = 2,
+                MaxCharge = 3,
+                MaxVariableMods = 3,
+                FixedModificationIds = new[] { CARAFE_MOD_CARBAMIDOMETHYL_C }
+            };
+            // The collision energy the wizard's test sets among its additional settings: at Osprey's
+            // default too few of this small subset's precursors pass the FDR for a search to go on
+            string ospreyArgs = OspreyHelpers.BuildCommandLine(config) + @" --nce " + OSPREY_NCE;
+            string ospreyOutput = RunProcess(ospreyPath, ospreyArgs);
+            AssertEx.FileExists(docLibPath, ospreyOutput);
+
+            // SkylineCmd: a new document for the DIA runs, with Osprey's results as its document
+            // library, the library's peptides under the FASTA's proteins, the runs the library
+            // names imported, and a report
+            string skylineCmdPath = GetSkylineCmdPath();
+            var skylineArgs = new List<string>
+            {
+                "--new=" + docPath.Quote(),
+                "--overwrite",
+                "--full-scan-acquisition-method=DIA",
+                "--full-scan-isolation-scheme=" + PropertiesResources.IsolationSchemeList_GetDefaults_Results_only.Quote(),
+                "--full-scan-product-analyzer=qit",
+                "--full-scan-product-res=0.7",
+                "--tran-precursor-ion-charges=" + "2,3".Quote(),
+                "--tran-product-ion-charges=" + "1,2".Quote(),
+                "--tran-product-ion-types=" + "y,b".Quote(),
+                "--import-search-file=" + docLibPath.Quote(),
+                "--import-fasta=" + fastaPath.Quote(),
+                "--report-name=" + "Peptide Quantification".Quote(),
+                "--report-file=" + reportPath.Quote(),
+                "--report-invariant"
+            };
+            string skylineOutput = RunProcess(skylineCmdPath, string.Join(" ", skylineArgs));
+            AssertEx.Contains(skylineOutput, string.Format(
+                SkylineResources.CommandLine_ImportSearchInternal_Using_the_search_results__0__as_the_document_library_,
+                Path.GetFileName(docLibPath)));
+
+            AssertEx.FileExists(docPath, skylineOutput);
+            var doc = ResultsUtil.DeserializeDocument(docPath);
+            // The saved document names no library file: its document library is the .blib beside it
+            AssertEx.IsTrue(doc.Settings.PeptideSettings.Libraries.HasDocumentLibrary, skylineOutput);
+            AssertEx.AreEqual(FullScanAcquisitionMethod.DIA, doc.Settings.TransitionSettings.FullScan.AcquisitionMethod);
+
+            // Every peptide is one of the library's, under a protein of the FASTA
+            AssertEx.IsTrue(doc.PeptideCount > 0, @"no peptides matched the Osprey library");
+            AssertEx.IsTrue(doc.PeptideGroups.All(nodeGroup => nodeGroup.IsProtein));
+            AssertEx.IsTrue(doc.PeptideTransitionGroups.All(nodeGroup => nodeGroup.HasLibInfo));
+
+            // The runs Osprey searched are the document's replicates, and Osprey's peptides have peaks in them
+            AssertEx.IsTrue(doc.Settings.HasResults, skylineOutput);
+            AssertEx.AreEqual(RUN_COUNT, doc.Settings.MeasuredResults.Chromatograms.Count);
+            var dataNames = dataPaths.Select(Path.GetFileName).ToHashSet();
+            foreach (var chromatogramSet in doc.Settings.MeasuredResults.Chromatograms)
+                AssertEx.IsTrue(dataNames.Contains(chromatogramSet.MSDataFilePaths.Single().GetFileName()));
+            int groupsWithPeaks = doc.PeptideTransitionGroups.Count(nodeGroup =>
+                nodeGroup.Results.Any(chromInfos => chromInfos.Any(chromInfo => chromInfo.Area > 0)));
+            AssertEx.IsTrue(groupsWithPeaks * 2 > doc.PeptideTransitionGroupCount,
+                string.Format(@"only {0} of {1} precursors have a peak", groupsWithPeaks, doc.PeptideTransitionGroupCount));
+
+            // One row of the report for each peptide, under the header
+            AssertEx.FileExists(reportPath, skylineOutput);
+            AssertEx.AreEqual(doc.PeptideCount + 1, File.ReadAllLines(reportPath).Length);
+        }
+
+        /// <summary>
+        /// The Osprey to run: the one <see cref="ENV_OSPREY_EXE"/> names, else a build in the Osprey
+        /// project beside the Skyline source, else on Windows a build downloaded from TeamCity, as
+        /// TestFunctional's Osprey tests use. Null when there is none to be had: a test pass that
+        /// keeps off the internet, or, where TeamCity builds no Osprey package (anywhere but
+        /// Windows), a source tree in which Osprey has not been built.
+        /// </summary>
+        private string FindOsprey()
+        {
+            string fromEnvironment = Environment.GetEnvironmentVariable(ENV_OSPREY_EXE);
+            if (!string.IsNullOrEmpty(fromEnvironment))
+            {
+                AssertEx.FileExists(fromEnvironment, ENV_OSPREY_EXE + @" names a file that does not exist");
+                return fromEnvironment;
+            }
+
+            string exeName = OperatingSystem.IsWindows() ? OspreyHelpers.OSPREY_EXE : Path.GetFileNameWithoutExtension(OspreyHelpers.OSPREY_EXE);
+            string ospreyBin = Path.Combine(ExtensionTestContext.GetProjectDirectory(), @"..", @"Osprey", @"Osprey", @"bin");
+            // The platform folder is there when the build names a platform, as the Windows build scripts do
+            foreach (var platformDir in new[] { @"x64", string.Empty })
+            {
+                foreach (var configuration in new[] { @"Debug", @"Release" })
+                {
+                    string sibling = Path.GetFullPath(Path.Combine(ospreyBin, platformDir, configuration, @"net10.0", exeName));
+                    if (File.Exists(sibling))
+                        return sibling;
+                }
+            }
+
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive(@"No Osprey build found under {0}. Build pwiz_tools/Osprey/Osprey/Osprey.csproj, or name an Osprey with {1}.",
+                    Path.GetFullPath(ospreyBin), ENV_OSPREY_EXE);
+            }
+            if (!AllowInternetAccess)
+                return null;
+
+            var downloadInfo = OspreyHelpers.GetLatestBuildDownloadInfo();
+            Console.WriteLine(@"# Osprey for this test: {0}", downloadInfo.DownloadUrl);
+            bool savedUseOriginalUrls = ProgramContext.UseOriginalURLs;
+            try
+            {
+                ProgramContext.UseOriginalURLs = true;
+                AssertEx.IsTrue(SimpleFileDownloader.DownloadRequiredFiles(new[] { downloadInfo }, new SilentProgressMonitor()),
+                    @"failed to download Osprey from " + downloadInfo.DownloadUrl);
+            }
+            finally
+            {
+                ProgramContext.UseOriginalURLs = savedUseOriginalUrls;
+            }
+            AssertEx.FileExists(downloadInfo.ToolPath);
+            return downloadInfo.ToolPath;
+        }
+
+        /// <summary>SkylineCmd beside SkylineCore: SkylineCmd.exe on Windows, and elsewhere the executable .NET names without an extension.</summary>
+        private static string GetSkylineCmdPath()
+        {
+            string skylineFolder = Path.GetDirectoryName(typeof(CommandLine).Assembly.Location);
+            Assert.IsNotNull(skylineFolder);
+            string skylineCmdPath = Path.Combine(skylineFolder, OperatingSystem.IsWindows() ? @"SkylineCmd.exe" : @"SkylineCmd");
+            AssertEx.FileExists(skylineCmdPath);
+            return skylineCmdPath;
+        }
+
+        /// <summary>
+        /// Runs a program to its end in the test's folder and returns what it wrote. A program that
+        /// exits with an error fails the test with its output.
+        /// </summary>
+        private string RunProcess(string programPath, string arguments)
+        {
+            var processStartInfo = new ProcessStartInfo(programPath, arguments)
+            {
+                WorkingDirectory = TestFilesDir.FullPath,
+                UseShellExecute = false
+            };
+            var outputWriter = new StringWriter();
+            IProgressStatus status = new ProgressStatus(string.Empty);
+            try
+            {
+                new ProcessRunner().Run(processStartInfo, null, null, ref status, outputWriter);
+            }
+            catch (Exception)
+            {
+                Console.Out.WriteLine(@"Output from {0} {1}: {2}", programPath, arguments, outputWriter);
+                throw;
+            }
+            return outputWriter.ToString();
+        }
+    }
+}
