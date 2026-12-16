@@ -1446,6 +1446,12 @@
   <data name="ScanDescription">
     <value>Scan Description</value>
   </data>
+  <data name="ScanWindowLowerLimit">
+    <value>Scan Window Lower Limit</value>
+  </data>
+  <data name="ScanWindowUpperLimit">
+    <value>Scan Window Upper Limit</value>
+  </data>
   <data name="ScanWindowWidth">
     <value>Scan Window Width</value>
   </data>

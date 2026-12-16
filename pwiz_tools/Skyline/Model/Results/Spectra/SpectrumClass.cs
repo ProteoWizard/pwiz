@@ -75,6 +75,12 @@ namespace pwiz.Skyline.Model.Results.Spectra
         [Format(Formats.Mz)]
         public double? ScanWindowWidth { get; private set; }
 
+        [Format(Formats.Mz)]
+        public double? ScanWindowLowerLimit { get; private set; }
+
+        [Format(Formats.Mz)]
+        public double? ScanWindowUpperLimit { get; private set; }
+
         public int PresetScanConfiguration { get; private set; }
 
         public int MsLevel { get; private set; }

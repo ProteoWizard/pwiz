@@ -4048,6 +4048,24 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Scan Window Lower Limit.
+        /// </summary>
+        public static string ScanWindowLowerLimit {
+            get {
+                return ResourceManager.GetString("ScanWindowLowerLimit", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Scan Window Upper Limit.
+        /// </summary>
+        public static string ScanWindowUpperLimit {
+            get {
+                return ResourceManager.GetString("ScanWindowUpperLimit", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Scan Window Width.
         /// </summary>
         public static string ScanWindowWidth {

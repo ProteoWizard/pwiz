@@ -3824,5 +3824,17 @@ namespace pwiz.Skyline.Properties {
                 this["CheckedForSettingsToImport"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool SpectrumFilterPropertiesShowAll {
+            get {
+                return ((bool)(this["SpectrumFilterPropertiesShowAll"]));
+            }
+            set {
+                this["SpectrumFilterPropertiesShowAll"] = value;
+            }
+        }
     }
 }

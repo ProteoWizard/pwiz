@@ -4180,6 +4180,24 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Lowest m/z value that the spectrum might have intensity values for.
+        /// </summary>
+        public static string ScanWindowLowerLimit {
+            get {
+                return ResourceManager.GetString("ScanWindowLowerLimit", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Highest m/z value that the spectrum might have intensity values for.
+        /// </summary>
+        public static string ScanWindowUpperLimit {
+            get {
+                return ResourceManager.GetString("ScanWindowUpperLimit", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Difference between the upper and lower m/z values that the spectrum might have intensity values for.
         /// </summary>
         public static string ScanWindowWidth {
