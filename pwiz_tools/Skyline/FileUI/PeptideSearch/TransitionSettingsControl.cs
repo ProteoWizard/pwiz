@@ -110,10 +110,18 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             public int MinIonCount { get; private set; }
             [Track]
             public int IonCount { get; private set; }
-            [Track]
+            [Track(logValueProperty: nameof(IonRangeFromLogText))]
             public string IonRangeFrom { get; private set; }
-            [Track]
+            public string IonRangeFromLogText
+            {
+                get { return TransitionFilter.GetAllStartFragmentFinders().FirstOrDefault(f => Equals(f.Label, IonRangeFrom))?.AuditLogText ?? IonRangeFrom; }
+            }
+            [Track(logValueProperty: nameof(IonRangeToLogText))]
             public string IonRangeTo { get; private set; }
+            public string IonRangeToLogText
+            {
+                get { return TransitionFilter.GetAllEndFragmentFinders().FirstOrDefault(f => Equals(f.Label, IonRangeTo))?.AuditLogText ?? IonRangeTo; }
+            }
             [Track]
             public double MinIonMz { get; private set; }
             [Track]
@@ -122,7 +130,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             [Track(defaultValues: typeof(DefaultValuesStringNullOrEmpty))]
             public string SpectrumFilter
             {
-                get { return SpectrumClassFilter.ToString(); }
+                get { return SpectrumClassFilter.AuditLogText; }
             }
         }
 

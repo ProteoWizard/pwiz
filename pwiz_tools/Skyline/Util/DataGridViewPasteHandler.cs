@@ -19,8 +19,10 @@
 using pwiz.Common.DataBinding.Controls;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
+using pwiz.Skyline.Controls.Databinding;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
+using pwiz.Skyline.Util.Extensions;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -85,20 +87,31 @@ namespace pwiz.Skyline.Util
 
         public class BatchModifyInfo : AuditLogOperationSettings<BatchModifyInfo> // TODO: this is a little lazy, consider rewriting
         {
+            private readonly Func<string> _getExtraInfo;
+
             public BatchModifyInfo(BatchModifyAction batchModifyAction, string viewName, RowFilter rowFilter, string extraInfo = null)
+                : this(batchModifyAction, viewName, rowFilter, () => extraInfo)
+            {
+            }
+
+            /// <summary>
+            /// Takes a function for the extra info, which may be known only once the operation is done.
+            /// </summary>
+            public BatchModifyInfo(BatchModifyAction batchModifyAction, string viewName, RowFilter rowFilter, Func<string> getExtraInfo)
             {
                 BatchModifyAction = batchModifyAction;
                 ViewName = viewName;
                 Filter = rowFilter;
-                ExtraInfo = extraInfo;
+                _getExtraInfo = getExtraInfo;
             }
 
             public BatchModifyAction BatchModifyAction { get; private set; }
-            [Track(defaultValues: typeof(DefaultValuesNull))]
+            [Track(defaultValues: typeof(DefaultValuesNull), logValueProperty: nameof(ViewNameLogText))]
             public string ViewName { get; private set; }
+            public string ViewNameLogText { get { return ViewName == null ? null : SkylineViewContext.GetViewNameLogText(ViewName); } }
             [TrackChildren]
             public RowFilter Filter { get; private set; }
-            public string ExtraInfo { get; private set; }
+            public string ExtraInfo { get { return _getExtraInfo(); } }
         }
 
         protected void DataGridViewOnKeyDown(object sender, KeyEventArgs e)
@@ -122,10 +135,7 @@ namespace pwiz.Skyline.Util
                 var clipboardText = ClipboardHelper.GetClipboardText(DataGridView);
                 if (null != clipboardText)
                 {
-                    using var reader = new StringReader(clipboardText);
-                    return PerformUndoableOperation(UtilResources.DataGridViewPasteHandler_DataGridViewOnKeyDown_Paste,
-                        monitor => Paste(monitor, reader),
-                        new BatchModifyInfo(BatchModifyAction.Paste, ViewName, RowFilter, clipboardText));
+                    return PasteText(clipboardText);
                 }
             }
 
@@ -145,9 +155,11 @@ namespace pwiz.Skyline.Util
             }
             using (var reader = new StringReader(text))
             {
+                // Log the values as the grid read them, so that the log reads correctly in any language
+                var logLines = new List<string>();
                 return PerformUndoableOperation(UtilResources.DataGridViewPasteHandler_DataGridViewOnKeyDown_Paste,
-                    monitor => Paste(monitor, reader),
-                    new BatchModifyInfo(BatchModifyAction.Paste, ViewName, RowFilter, text));
+                    monitor => Paste(monitor, reader, logLines),
+                    new BatchModifyInfo(BatchModifyAction.Paste, ViewName, RowFilter, () => TextUtil.LineSeparate(logLines)));
             }
         }
 
@@ -206,7 +218,7 @@ namespace pwiz.Skyline.Util
         /// and the focus is left in the cell which had an error.
         /// Returns true if any cells were changed, false if there were no changes.
         /// </summary>
-        private bool Paste(ILongWaitBroker longWaitBroker, TextReader reader)
+        private bool Paste(ILongWaitBroker longWaitBroker, TextReader reader, List<string> logLines)
         {
             bool anyChanges = false;
             var columnsByDisplayIndex =
@@ -238,28 +250,51 @@ namespace pwiz.Skyline.Util
                     return anyChanges;
                 }
                 var row = DataGridView.Rows[iRow];
-                using (var values = SplitLine(line).GetEnumerator())
+                var values = SplitLine(line).ToArray();
+                var logFields = values.ToArray();
+                logLines.Add(string.Join(COLUMN_SEPARATORS[0].ToString(), logFields));
+                for (int iValue = 0, iCol = iFirstCol; iValue < values.Length && iCol < columnsByDisplayIndex.Length; iValue++, iCol++)
                 {
-                    for (int iCol = iFirstCol; iCol < columnsByDisplayIndex.Length; iCol++)
+                    var column = columnsByDisplayIndex[iCol];
+                    if (column.ReadOnly)
                     {
-                        if (!values.MoveNext())
-                        {
-                            break;
-                        }
-                        var column = columnsByDisplayIndex[iCol];
-                        if (column.ReadOnly)
-                        {
-                            continue;
-                        }
-                        if (!TrySetValue(row.Cells[column.Index], values.Current))
-                        {
-                            return anyChanges;
-                        }
-                        anyChanges = true;
+                        continue;
                     }
+                    var cell = row.Cells[column.Index];
+                    if (!TrySetValue(cell, values[iValue]))
+                    {
+                        return anyChanges;
+                    }
+                    logFields[iValue] = GetCellLogText(cell.Value, values[iValue]);
+                    logLines[logLines.Count - 1] = string.Join(COLUMN_SEPARATORS[0].ToString(), logFields);
+                    anyChanges = true;
                 }
             }
             return anyChanges;
+        }
+
+        /// <summary>
+        /// Audit log text for a value pasted into a cell, from the value the cell got rather than
+        /// the text, so that numbers and choices read correctly in any language. Text the value
+        /// cannot represent independent of language is logged as pasted.
+        /// </summary>
+        private static string GetCellLogText(object value, string pastedText)
+        {
+            switch (value)
+            {
+                case double _:
+                case float _:
+                    return AuditLogFormat.ToLogText(value);
+                case Enum enumValue:
+                    var enumKey = enumValue.GetType().Name + '_' + enumValue;
+                    return EnumNames.ResourceManager.GetString(enumKey) != null
+                        ? AuditLogParseHelper.GetParseString(ParseStringType.enum_fn, enumKey)
+                        : pastedText;
+                case IAuditLogObject auditLogObject:
+                    return auditLogObject.AuditLogText;
+                default:
+                    return pastedText;
+            }
         }
 
         protected bool TrySetValue(DataGridViewCell cell, string strValue)

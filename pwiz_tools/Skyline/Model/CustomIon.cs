@@ -173,7 +173,10 @@ namespace pwiz.Skyline.Model
             return new CustomIon(mol, adduct);
         }
 
-        public override string DisplayNameDetail { get { return Resources.CustomIon_DisplayName_Ion; } }
+        protected override string GetDisplayNameDetail(LabelFormat labelFormat)
+        {
+            return labelFormat.Resource(Resources.ResourceManager, nameof(Resources.CustomIon_DisplayName_Ion));
+        }
 
         public override string InvariantNameDetail { get { return @"Ion"; } }
         public object GetDefaultObject(ObjectInfo<object> info)

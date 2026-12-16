@@ -258,6 +258,13 @@ namespace pwiz.Skyline.Model
                 : GetChargeIndicator(adduct.AdductCharge, cultureInfo);
         }
 
+        public static string GetChargeIndicator(Adduct adduct, LabelFormat labelFormat)
+        {
+            return !adduct.IsProteomic && !adduct.IsChargeOnly
+                ? adduct.AsFormulaOrSignedInt()
+                : GetChargeIndicator(adduct.AdductCharge, labelFormat.ListSeparator);
+        }
+
         public static string GetChargeIndicator(int charge)
         {
             return GetChargeIndicator(charge, LocalizationHelper.CurrentCulture);
@@ -265,12 +272,17 @@ namespace pwiz.Skyline.Model
 
         public static string GetChargeIndicator(int charge, CultureInfo cultureInfo)
         {
+            return GetChargeIndicator(charge, GetChargeSeparator(cultureInfo));
+        }
+
+        private static string GetChargeIndicator(int charge, string chargeSeparator)
+        {
             if (charge >= 0)
             {
                 const string pluses = "++++";
                 return charge <= pluses.Length
                     ? pluses.Substring(0, Math.Min(charge, pluses.Length))
-                    : string.Format(@"{0} +{1}", GetChargeSeparator(cultureInfo), charge);
+                    : string.Format(@"{0} +{1}", chargeSeparator, charge);
             }
             else
             {
@@ -278,7 +290,7 @@ namespace pwiz.Skyline.Model
                 charge = -charge;
                 return charge <= minuses.Length
                     ? minuses.Substring(0, Math.Min(charge, minuses.Length))
-                    : string.Format(@"{0} -{1}", GetChargeSeparator(cultureInfo), charge);
+                    : string.Format(@"{0} -{1}", chargeSeparator, charge);
             }
         }
 

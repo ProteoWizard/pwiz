@@ -605,17 +605,21 @@ namespace pwiz.Skyline.Model
         /// </summary>
         public static string GetLabel(TransitionGroup tranGroup, double precursorMz, string resultsText)
         {
-            return string.Format(@"{0}{1}{2}{3}", GetMzLabel(tranGroup, precursorMz),
-                                 Transition.GetChargeIndicator(tranGroup.PrecursorAdduct),
+            return GetLabel(tranGroup, precursorMz, resultsText, LabelFormat.DISPLAY);
+        }
+
+        public static string GetLabel(TransitionGroup tranGroup, double precursorMz, string resultsText, LabelFormat labelFormat)
+        {
+            return string.Format(@"{0}{1}{2}{3}", GetMzLabel(tranGroup, precursorMz, labelFormat),
+                                 Transition.GetChargeIndicator(tranGroup.PrecursorAdduct, labelFormat),
                                  tranGroup.LabelTypeText, resultsText);
         }
 
-        private static string GetMzLabel(TransitionGroup tranGroup, double precursorMz)
+        private static string GetMzLabel(TransitionGroup tranGroup, double precursorMz, LabelFormat labelFormat)
         {
             int? massShift = tranGroup.DecoyMassShift;
             double shift = SequenceMassCalc.GetPeptideInterval(massShift);
-            return string.Format(@"{0:F04}{1}", precursorMz - shift,
-                Transition.GetDecoyText(massShift));
+            return labelFormat.Number(precursorMz - shift, @"F04") + Transition.GetDecoyText(massShift);
         }
 
         /// <summary>
@@ -3431,7 +3435,7 @@ namespace pwiz.Skyline.Model
 
         public override string AuditLogText
         {
-            get { return GetLabel(TransitionGroup, PrecursorMz, string.Empty); }
+            get { return GetLabel(TransitionGroup, PrecursorMz, string.Empty, LabelFormat.AUDIT_LOG); }
         }
 
         public bool SameScoredPeaks(TransitionGroupDocNode other)

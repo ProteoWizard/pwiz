@@ -133,7 +133,7 @@ namespace pwiz.Skyline.Model.AuditLog
             var property = node.Property;
             var auditLogObj = AuditLogObject.GetAuditLogObject(obj, property.DecimalPlaces, out _);
 
-            var result = @"{0}";
+            var prefix = string.Empty;
             string format;
 
             // If the parent has ignore name set to true but it's a list, we still want to show
@@ -143,7 +143,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 var name = LogMessage.Quote(auditLogObj.AuditLogText);
                 var indent = state.FormatWhitespace && (node.Property.IgnoreName || parentNode is CollectionPropertyDiffNode);
                 if (node.Nodes.Count != 0)
-                    result = Indent(indent, string.Format(@"{0}: {{0}}", name), state.IndentLevel - 1);
+                    prefix = Indent(indent, name + @": ", state.IndentLevel - 1);
                 else
                     return name;
             }
@@ -208,7 +208,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 return string.Empty;
 
             var separator = string.Format(@",{0}", state.FormatWhitespace ? Environment.NewLine : @" ");
-            return string.Format(result, string.Format(format, string.Join(separator, strings)));
+            return prefix + string.Format(format, string.Join(separator, strings));
         }
 
         #region Wrapper functions

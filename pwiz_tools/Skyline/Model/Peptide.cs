@@ -18,6 +18,7 @@
  */
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using pwiz.Common.SystemUtil;
@@ -417,23 +418,41 @@ namespace pwiz.Skyline.Model
 
         public override string ToString()
         {
-            if (IsCustomMolecule)
-                return CustomMolecule.DisplayName;
+            return GetLabel(LabelFormat.DISPLAY);
+        }
 
+        /// <summary>
+        /// The text <see cref="ToString"/> shows, written for an audit log independent of language.
+        /// </summary>
+        public string AuditLogText
+        {
+            get { return GetLabel(LabelFormat.AUDIT_LOG); }
+        }
+
+        private string GetLabel(LabelFormat labelFormat)
+        {
+            if (IsCustomMolecule)
+                return CustomMolecule.GetDisplayName(labelFormat);
+
+            var missedCleavages = MissedCleavages.ToString(CultureInfo.InvariantCulture);
             if (!Begin.HasValue || !End.HasValue)
             {
                 if (MissedCleavages == 0)
                     return Target.Sequence;
-                else
-                    return string.Format(TextUtil.SpaceSeparate(Target.Sequence, ModelResources.Peptide_ToString_missed__0__), MissedCleavages);
+                return TextUtil.SpaceSeparate(Target.Sequence,
+                    labelFormat.Resource(ModelResources.ResourceManager, nameof(ModelResources.Peptide_ToString_missed__0__), missedCleavages));
             }
-            else
+
+            var args = new[]
             {
-                string format = @"{0}.{1}.{2} [{3}, {4}]";
-                if (MissedCleavages > 0)
-                    format = TextUtil.SpaceSeparate(format, Resources.Peptide_ToString__missed__5__);
-                return string.Format(format, PrevAA, Target, NextAA, (Begin + 1).Value, End.Value, MissedCleavages);
-            }
+                PrevAA.ToString(), Target.ToString(), NextAA.ToString(),
+                (Begin.Value + 1).ToString(CultureInfo.InvariantCulture), End.Value.ToString(CultureInfo.InvariantCulture),
+                missedCleavages
+            };
+            var label = string.Format(@"{0}.{1}.{2} [{3}, {4}]", args.Cast<object>().ToArray());
+            if (MissedCleavages > 0)
+                label = TextUtil.SpaceSeparate(label, labelFormat.Resource(Resources.ResourceManager, nameof(Resources.Peptide_ToString__missed__5__), args));
+            return label;
         }
 
         #endregion

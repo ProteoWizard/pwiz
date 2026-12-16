@@ -107,8 +107,10 @@ namespace pwiz.Skyline.Model
         {
             get
             {
-                // Match legacy SequenceTree label semantics exactly
-                var label = GetSequenceTreeLabel(string.Empty);
+                // Match legacy SequenceTree label semantics exactly, but independent of language
+                var label = Rank.HasValue
+                    ? AuditLogFormat.Format(ModelResources.ResourceManager, nameof(ModelResources.PeptideDocNodeToString__0__rank__1__), Peptide.AuditLogText, Rank.Value)
+                    : Peptide.AuditLogText;
                 return (CustomMolecule != null && !CustomMolecule.ParsedMolecule.IsMassOnly) ? string.Format(@"{0} ({1})", label, CustomMolecule.ParsedMolecule) : label;
             }
         }

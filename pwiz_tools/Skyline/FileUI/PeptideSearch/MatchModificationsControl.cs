@@ -47,24 +47,37 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
             public override string ToString()
             {
+                return GetText(LabelFormat.DISPLAY);
+            }
+
+            public string AuditLogText
+            {
+                get { return GetText(LabelFormat.AUDIT_LOG); }
+            }
+
+            private string GetText(LabelFormat labelFormat)
+            {
                 char aa = (Mod.AAs != null) ? Mod.AAs.FirstOrDefault() : '\0';
                 double modMass = AbstractModificationMatcher.GetDefaultModMass(aa, Mod);
                 var sb = new StringBuilder();
                 sb.Append(Mod.AAs);
                 sb.Append('[');
-                sb.Append(Math.Round(modMass, 1));
+                sb.Append(labelFormat.Number(Math.Round(modMass, 1)));
                 sb.Append(']');
                 if (ModificationType.HasValue)
                 {
                     sb.Append(' ');
+                    string typeKey;
                     if (ModificationType == ModType.heavy)
-                        sb.Append(PeptideSearchResources.ListBoxModification_ToString__isotopic_label_);
+                        typeKey = nameof(PeptideSearchResources.ListBoxModification_ToString__isotopic_label_);
                     else if (Mod.IsVariable)
-                        sb.Append(PeptideSearchResources.ListBoxModification_ToString__variable_);
+                        typeKey = nameof(PeptideSearchResources.ListBoxModification_ToString__variable_);
                     else
-                        sb.Append(PeptideSearchResources.ListBoxModification_ToString__fixed_);
+                        typeKey = nameof(PeptideSearchResources.ListBoxModification_ToString__fixed_);
+                    sb.Append(labelFormat.Resource(PeptideSearchResources.ResourceManager, typeKey));
                 }
-                return string.Format(Resources.AbstractModificationMatcherFoundMatches__0__equals__1__, Mod.Name, sb);
+                return labelFormat.Resource(Resources.ResourceManager,
+                    nameof(Resources.AbstractModificationMatcherFoundMatches__0__equals__1__), Mod.Name, sb.ToString());
             }
 
             public bool Equals(ListBoxModification other)
@@ -88,7 +101,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         public MatchModificationsSettings ModificationSettings
         {
-            get { return new MatchModificationsSettings(CheckedModifications.ToList()); }
+            get
+            {
+                return new MatchModificationsSettings(modificationsListBox.CheckedItems.Cast<ListBoxModification>()
+                    .Select(item => item.AuditLogText).ToList());
+            }
         }
 
         public class MatchModificationsSettings

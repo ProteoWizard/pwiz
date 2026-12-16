@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -35,6 +36,7 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
+using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineTestUtil;
 using LogEntryMessages = pwiz.SkylineTestUtil.AuditLogUtil.LogEntryMessages;
 
@@ -78,8 +80,12 @@ namespace pwiz.SkylineTestFunctional
                 Assume.AreEqual("Added peptide group foo from background proteome in the Targets window", entry.AllInfo.First().EnExpanded);
             }
 
-            // Non existent resource name
-            VerifyStringLocalization("{0:SEttings}", "{0:SEttings}");
+            // Non existent resource name, e.g. written by a later version, shows as the name
+            VerifyStringLocalization("SEttings", "{0:SEttings}");
+
+            VerifyLanguageNeutralTokens();
+            VerifyNamesWithBraces();
+            VerifyResolutionNameWithoutMassAnalyzer();
 
             var unlocalizedMessageTypes = GetUnlocalizedMessageTypes();
             if (unlocalizedMessageTypes.Any())
@@ -96,6 +102,58 @@ namespace pwiz.SkylineTestFunctional
         private void VerifyStringLocalization(string expected, string unlocalized, SrmDocument.DOCUMENT_TYPE modeUI = SrmDocument.DOCUMENT_TYPE.none)
         {
             Assert.AreEqual(expected, LogMessage.ParseLogString(unlocalized, LogLevel.all_info, modeUI));
+        }
+
+        /// <summary>
+        /// Text built with <see cref="AuditLogFormat"/> displays in the current language and number
+        /// format, whatever text it holds.
+        /// </summary>
+        private void VerifyLanguageNeutralTokens()
+        {
+            const double number = -1234.5;
+            var numberText = number.ToString(CultureInfo.CurrentCulture);
+            VerifyStringLocalization(numberText, AuditLogFormat.Number(number));
+
+            // Arguments may hold the characters that delimit tokens, and tokens of their own
+            const string proteinName = @"sp|P02769|ALBU_{BOVIN}\x";
+            VerifyStringLocalization(string.Format(ModelResources.PeptideDocNodeToString__0__rank__1__, proteinName, numberText),
+                AuditLogFormat.Format(ModelResources.ResourceManager, nameof(ModelResources.PeptideDocNodeToString__0__rank__1__),
+                    proteinName, number));
+
+            var separator = TextUtil.GetCsvSeparator(CultureInfo.CurrentCulture).ToString();
+            VerifyStringLocalization(string.Join(separator, proteinName, numberText, string.Empty),
+                AuditLogFormat.List(new object[] { proteinName, number, string.Empty }));
+
+            // A resource a later version may have added displays as its name
+            VerifyStringLocalization(@"NoSuchKey", @"{8:Skyline.Model.ModelResources:NoSuchKey}");
+        }
+
+        /// <summary>
+        /// A named object whose name contains braces, either typed by the user or from a language
+        /// neutral token, is logged with its name and properties.
+        /// </summary>
+        private void VerifyNamesWithBraces()
+        {
+            foreach (var schemeName in new[]
+                     {
+                         PropertiesResources.IsolationSchemeList_GetDefaults_Results_only, @"Scheme {1} {x"
+                     })
+            {
+                var isolationScheme = new IsolationScheme(schemeName);
+                var fullScan = new TransitionFullScan().ChangeAcquisitionMethod(FullScanAcquisitionMethod.DIA, isolationScheme);
+                AssertEx.Contains(Reflector<TransitionFullScan>.ToString(fullScan),
+                    LogMessage.Quote(isolationScheme.AuditLogText) + @": ");
+            }
+        }
+
+        /// <summary>
+        /// The resolution has a name even when there is no mass analyzer to choose one.
+        /// </summary>
+        private void VerifyResolutionNameWithoutMassAnalyzer()
+        {
+            var text = LogMessage.ParseLogString(Reflector<TransitionFullScan>.ToString(new TransitionFullScan()),
+                LogLevel.all_info, SrmDocument.DOCUMENT_TYPE.none);
+            AssertEx.Contains(text, PropertyNames.TransitionFullScan_Resolution + @" = ");
         }
 
         private class EnumNameSuggestionPair

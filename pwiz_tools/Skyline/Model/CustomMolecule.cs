@@ -565,7 +565,6 @@ namespace pwiz.Skyline.Model
 
         protected const int DEFAULT_ION_MASS_PRECISION = BioMassCalc.MassPrecision;
         protected static readonly string massFormat = @"{0} [{1:F0"+DEFAULT_ION_MASS_PRECISION+@"}/{2:F0"+DEFAULT_ION_MASS_PRECISION+@"}]";
-        protected static readonly string massFormatSameMass = @"{0} [{1:F0" + DEFAULT_ION_MASS_PRECISION + @"}]";
         protected const string massFormatRegex = @"(?:[a-z][a-z]+)\s+\[([+-]?\d*\.\d+)(?![-+0-9\.])\/([+-]?\d*\.\d+)(?![-+0-9\.])\]";
 
         public SmallMoleculeLibraryAttributes GetSmallMoleculeLibraryAttributes()
@@ -661,6 +660,19 @@ namespace pwiz.Skyline.Model
 
         public string GetDisplayName(MzTolerance tolerance = null)
         {
+            return GetDisplayName(LabelFormat.DISPLAY, tolerance);
+        }
+
+        /// <summary>
+        /// The display name written for an audit log, independent of language and number format.
+        /// </summary>
+        public string AuditLogText
+        {
+            get { return GetDisplayName(LabelFormat.AUDIT_LOG); }
+        }
+
+        public string GetDisplayName(LabelFormat labelFormat, MzTolerance tolerance = null)
+        {
             string key;
             if (!string.IsNullOrEmpty(Name))
                 return Name;
@@ -668,18 +680,22 @@ namespace pwiz.Skyline.Model
                 return key;
             else if (!ParsedMolecule.IsMassOnly)
                 return ParsedMolecule.ToString();
-            else if (tolerance != null)
+
+            var detail = GetDisplayNameDetail(labelFormat);
+            if (tolerance != null)
             {
                 // Display mass at same precision as the tolerance value. Also do not repeat mass if mono and average are the same.
-                var format = MonoisotopicMass.Value.Equals(AverageMass.Value) ? massFormatSameMass : massFormat;
                 var tol = tolerance.Value.ToString(CultureInfo.InvariantCulture);
                 var precision = tol.Length - tol.IndexOf(@".", StringComparison.Ordinal) - 1;
-                format = format.Replace(@"F0" + DEFAULT_ION_MASS_PRECISION, @"F0" + precision);
-                return String.Format(format, DisplayNameDetail, MonoisotopicMass, AverageMass);
+                var massFormatPrecision = @"F0" + precision;
+                var monoText = labelFormat.Number(MonoisotopicMass.Value, massFormatPrecision);
+                return MonoisotopicMass.Value.Equals(AverageMass.Value)
+                    ? string.Format(@"{0} [{1}]", detail, monoText)
+                    : string.Format(@"{0} [{1}/{2}]", detail, monoText, labelFormat.Number(AverageMass.Value, massFormatPrecision));
             }
-            else
-                return String.Format(massFormat, DisplayNameDetail, MonoisotopicMass, AverageMass);  
-           
+            var massFormatDefault = @"F0" + DEFAULT_ION_MASS_PRECISION;
+            return string.Format(@"{0} [{1}/{2}]", detail,
+                labelFormat.Number(MonoisotopicMass.Value, massFormatDefault), labelFormat.Number(AverageMass.Value, massFormatDefault));
         }
 
         public virtual string InvariantName
@@ -700,7 +716,10 @@ namespace pwiz.Skyline.Model
         private const int SERIALIZATION_DIGITS = 9; // Number of digits to use when serializing masses
         private const double SERIALIZATION_TOLERANCE = 5E-10; // Tolerance for comparing serializing masses
         public virtual string InvariantNameDetail { get { return INVARIANT_NAME_DETAIL; } } 
-        public virtual string DisplayNameDetail { get { return Resources.CustomMolecule_DisplayName_Molecule; } }
+        protected virtual string GetDisplayNameDetail(LabelFormat labelFormat)
+        {
+            return labelFormat.Resource(Resources.ResourceManager, nameof(Resources.CustomMolecule_DisplayName_Molecule));
+        }
 
         public TypedMass GetMass(MassType massType)
         {

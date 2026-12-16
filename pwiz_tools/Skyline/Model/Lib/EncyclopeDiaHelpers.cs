@@ -658,7 +658,7 @@ namespace pwiz.Skyline.Model.Lib
                         if (kvp.Value.ValidValues?.Any() ?? false)
                             result.Add(new KeyValuePair<string, string>(kvp.Key, (string) kvp.Value.Value));
                         else if (!string.IsNullOrWhiteSpace(kvp.Value.Value.ToString()))
-                            result.Add(new KeyValuePair<string, string>(kvp.Key, kvp.Value.Value.ToString()));
+                            result.Add(new KeyValuePair<string, string>(kvp.Key, AuditLogFormat.ToLogText(kvp.Value.Value)));
                     }
 
                     return result;
