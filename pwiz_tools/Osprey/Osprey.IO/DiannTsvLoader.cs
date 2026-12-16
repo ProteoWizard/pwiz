@@ -236,7 +236,7 @@ namespace pwiz.Osprey.IO
                     // into the library at all cannot fail the run.
                     LibraryValidation.ValidatePeptideLength(data.Sequence);
 
-                    var modifications = BuildInternedModifications(data.Modifications, interner);
+                    var modifications = interner.InternModifications(data.Modifications);
 
                     // The modified sequence in the one text every loader gives it, built from the
                     // modification masses as the blib writer builds it (C[+57.0215], not
@@ -303,26 +303,6 @@ namespace pwiz.Osprey.IO
                 }
                 fragments[i].Annotation = ospreyChoice[i] ?? new FragmentAnnotation { IonType = IonType.Unknown };
             }
-        }
-
-        /// <summary>
-        /// Intern each modification's <see cref="Modification.Name"/> and return
-        /// the mods as an array (empty -> shared empty array). Values other than
-        /// string identity are unchanged.
-        /// </summary>
-        private static Modification[] BuildInternedModifications(
-            List<Modification> mods, LibraryStringInterner interner)
-        {
-            if (mods == null || mods.Count == 0)
-                return Array.Empty<Modification>();
-            var result = new Modification[mods.Count];
-            for (int i = 0; i < mods.Count; i++)
-            {
-                var m = mods[i];
-                m.Name = interner.Intern(m.Name);
-                result[i] = m;
-            }
-            return result;
         }
 
         /// <summary>
@@ -815,13 +795,13 @@ namespace pwiz.Osprey.IO
                 return value;
             }
 
-            /// <summary>One of the ion-type letters b, y, a, c, x or z.</summary>
+            /// <summary>An ion type name: b, y, a, c, x, z or one of the heavier z ions.</summary>
             public IonType FragmentIonType(int index, string name)
             {
                 string s = Text(index, name);
                 if (s == null)
                     return IonType.Unknown;
-                var ionType = s.Length == 1 ? IonTypeExtensions.FromChar(s[0]) : IonType.Unknown;
+                var ionType = IonTypeExtensions.FromName(s);
                 if (ionType == IonType.Unknown)
                     AddInvalid(index, name, s);
                 return ionType;

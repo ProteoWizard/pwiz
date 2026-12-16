@@ -48,7 +48,8 @@ it looks for, in order:
    passed over.
 3. **The source.** `SpectrumFileReader.LoadAllSpectra` opens it with the demultiplex settings.
    A multiplexed run is read demultiplexed and written to `<stem>.demux.spectra.bin`; any other
-   run is read as acquired and written to `<stem>.spectra.bin`, exactly as without `--demux`.
+   run is read as acquired and, with `--spectra-cache on`, written to `<stem>.spectra.bin`,
+   exactly as without `--demux`.
 
 The log line for a demultiplexed read gives the scheme and the result, for example
 `Demultiplexed EV13.raw: 101 isolation windows per cycle into 102 narrower windows,

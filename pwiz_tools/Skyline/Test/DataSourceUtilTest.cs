@@ -18,22 +18,193 @@
  * limitations under the License.
  */
 
+using System;
 using System.IO;
+using System.Linq;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.CommonMsData;
+using pwiz.Skyline.Model.Results;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest
 {
     /// <summary>
-    /// Tests the directory recognition behind the file open dialogs. Bruker FID is the
-    /// case that matters here: a directory tree with no distinguishing extension on any
-    /// of its levels, which the dialogs offered no way to select (issue #4510). Skeleton
-    /// trees are enough, since only the names and locations of the files decide this.
+    /// Tests the recognition of vendor data sources from the names and locations of their files: the
+    /// directory recognition behind the file open dialogs, and the files the raw file prefetch reads.
+    /// Bruker FID is the case that matters for the dialogs: a directory tree with no distinguishing
+    /// extension on any of its levels, which the dialogs offered no way to select (issue #4510).
+    /// Skeleton trees are enough, since only the names, locations and sizes of the files decide these.
     /// </summary>
     [TestClass]
     public class DataSourceUtilTest : AbstractUnitTest
     {
+        /// <summary>
+        /// The prefetch reads only the files a vendor format keeps its spectra in, and never anything
+        /// else that happens to sit beside or inside the data, however large or however named.
+        /// </summary>
+        [TestMethod]
+        public void TestRawFilePrefetchFiles()
+        {
+            TestContext.EnsureTestResultsDir();
+            var root = Path.Combine(TestContext.GetTestResultsPath(), @"Prefetch");
+            Directory.CreateDirectory(root);
+
+            var sharesPageCache = Kernel32.SharesPageCache(root);
+            if (!sharesPageCache)
+            {
+                // If "SharesPageCache" is false for the test folder, make sure it's because we are on a network drive
+                Assert.AreEqual(DriveType.Network, GetDriveType(root), @"{0} should be a network drive because it does not share page cache", root);
+                // Make sure that SharesPageCache is true for at least some folder on the computer
+                Assert.IsTrue(Kernel32.SharesPageCache(Environment.SystemDirectory), @"The system folder {0} should share page cache", Environment.SystemDirectory);
+            }
+
+            // A single file, beside a partial cache and an archive named for it and larger than it,
+            // as when the document is saved in the same folder as the data
+            var thermoRaw = CreateSizedFile(Path.Combine(root, @"Thermo", @"Run.raw"), 4000);
+            CreateSizedFile(thermoRaw + @".skyd", 8000);
+            CreateSizedFile(thermoRaw + @".zip", 8000);
+            AssertPrefetchFiles(thermoRaw, thermoRaw);
+
+            // A Sciex .wiff keeps its spectra in the .wiff.scan beside it
+            var wiff = CreateSizedFile(Path.Combine(root, @"Sciex", @"Sample.wiff"), 2000);
+            var wiffScan = CreateSizedFile(Path.Combine(root, @"Sciex", @"Sample.wiff.scan"), 4000);
+            CreateSizedFile(wiff + @".skyd", 8000);
+            AssertPrefetchFiles(wiff, wiffScan, wiff);
+
+            // Formats read through their library's own index (HDF5 and SQLite) get no prefetch
+            foreach (var indexedName in new[] { @"Run.mbi", @"Run.mz5", @"Run.mzMLb", @"Run.uimf" })
+                AssertPrefetchFiles(CreateSizedFile(Path.Combine(root, @"Indexed", indexedName), 4000));
+
+            // A .wiff2 keeps its own, even with a .wiff.scan of the same name beside it
+            var wiff2 = CreateSizedFile(Path.Combine(root, @"Sciex2", @"Sample.wiff2"), 2000);
+            CreateSizedFile(Path.Combine(root, @"Sciex2", @"Sample.wiff.scan"), 4000);
+            AssertPrefetchFiles(wiff2, wiff2);
+
+            // A Waters .raw: the functions large enough to hold the spectra, not the small lockmass
+            // function, not an index, and nothing in a subdirectory or with another name
+            var watersRaw = Path.Combine(root, @"Waters.raw");
+            var func1 = CreateSizedFile(Path.Combine(watersRaw, @"_FUNC001.DAT"), 4000);
+            var func2 = CreateSizedFile(Path.Combine(watersRaw, @"_FUNC002.DAT"), 3000);
+            CreateSizedFile(Path.Combine(watersRaw, @"_FUNC003.DAT"), 100);
+            CreateSizedFile(Path.Combine(watersRaw, @"_FUNC001.IDX"), 3000);
+            CreateSizedFile(Path.Combine(watersRaw, @"Waters.zip"), 100000);
+            CreateSizedFile(Path.Combine(watersRaw, @"Copy", @"_FUNC001.DAT"), 100000);
+            AssertPrefetchFiles(watersRaw, func1, func2);
+
+            // However many functions hold spectra, all of them are read
+            var watersManyRaw = Path.Combine(root, @"WatersMany.raw");
+            var manyFunctions = Enumerable.Range(1, 6)
+                .Select(n => CreateSizedFile(Path.Combine(watersManyRaw, $@"_FUNC00{n}.DAT"), 4000 - n * 100))
+                .ToArray();
+            AssertPrefetchFiles(watersManyRaw, manyFunctions);
+
+            // With ion mobility, a function is read from its .cdt file, never from its .DAT file
+            var watersImsRaw = Path.Combine(root, @"WatersIms.raw");
+            CreateSizedFile(Path.Combine(watersImsRaw, @"_FUNC001.DAT"), 3500);
+            CreateSizedFile(Path.Combine(watersImsRaw, @"_FUNC002.DAT"), 3500);
+            var cdt1 = CreateSizedFile(Path.Combine(watersImsRaw, @"_func001.cdt"), 4000);
+            var cdt2 = CreateSizedFile(Path.Combine(watersImsRaw, @"_func002.cdt"), 3000);
+            AssertPrefetchFiles(watersImsRaw, cdt1, cdt2);
+
+            // A Bruker .d: the spectrum data, not its metadata or anything else put there
+            var brukerD = Path.Combine(root, @"Bruker.d");
+            var tdfBin = CreateSizedFile(Path.Combine(brukerD, @"analysis.tdf_bin"), 4000);
+            CreateSizedFile(Path.Combine(brukerD, @"analysis.tdf"), 3000);
+            CreateSizedFile(Path.Combine(brukerD, @"Bruker.zip"), 100000);
+            AssertPrefetchFiles(brukerD, tdfBin);
+
+            // An Agilent .d keeps profile and centroided spectra in separate files in AcqData, so which
+            // one is read depends on whether centroided spectra were requested, as it does for the reader.
+            // The much smaller peak file is read alone when both MS levels are centroided.
+            var agilentD = Path.Combine(root, @"Agilent.d");
+            var profile = CreateSizedFile(Path.Combine(agilentD, @"AcqData", @"MSProfile.bin"), 4000);
+            var peak = CreateSizedFile(Path.Combine(agilentD, @"AcqData", @"MSPeak.bin"), 500);
+            CreateSizedFile(Path.Combine(agilentD, @"AcqData", @"Backup", @"MSProfile.bin"), 100000);
+            CreateSizedFile(Path.Combine(agilentD, @"Agilent.zip"), 100000);
+            AssertPrefetchFiles(agilentD, profile);
+            AssertPrefetchFiles(agilentD, true, true, peak);
+
+            // Centroided MS1 with profile MS/MS reads from both, however much smaller the peak file, but when
+            // MS/MS is not read at all, as when only MS1 is extracted, its profile spectra are not needed
+            var agilentMixedD = Path.Combine(root, @"AgilentMixed.d");
+            var mixedProfile = CreateSizedFile(Path.Combine(agilentMixedD, @"AcqData", @"MSProfile.bin"), 4000);
+            var mixedPeak = CreateSizedFile(Path.Combine(agilentMixedD, @"AcqData", @"MSPeak.bin"), 500);
+            AssertPrefetchFiles(agilentMixedD, true, false, mixedProfile, mixedPeak);
+            AssertPrefetchFiles(agilentMixedD, true, null, mixedPeak);
+            AssertPrefetchFiles(agilentMixedD, null, false, mixedProfile);
+
+            // Without a profile file, the peak file is read whatever was requested
+            var agilentPeakD = Path.Combine(root, @"AgilentPeak.d");
+            var peakOnly = CreateSizedFile(Path.Combine(agilentPeakD, @"AcqData", @"MSPeak.bin"), 2000);
+            AssertPrefetchFiles(agilentPeakD, peakOnly);
+
+            // A directory of no known format, or a path that is not there, gets no prefetch
+            var folder = Path.Combine(root, @"Folder.d2");
+            CreateSizedFile(Path.Combine(folder, @"analysis.tdf_bin"), 4000);
+            AssertPrefetchFiles(folder);
+            AssertPrefetchFiles(Path.Combine(root, @"Missing.raw"));
+
+            // Once stopped, the prefetch holds no file open. A file larger than the window keeps the prefetch
+            // waiting with the file open, since the reader never moves, until it is stopped. Extending the
+            // file's length writes nothing, and reading past what was written returns zeros without disk reads.
+            var largeRaw = Path.Combine(root, @"Large.raw");
+            using (var stream = File.Create(largeRaw))
+            {
+                stream.SetLength(RawFilePrefetcher.WINDOW_BYTES + 1024 * 1024);
+            }
+            using (var prefetcher = RawFilePrefetcher.Create(largeRaw, 10, false, false))
+            {
+                Assert.IsNotNull(prefetcher);
+                var waitStart = DateTime.UtcNow;
+                while (sharesPageCache && prefetcher.BytesRead == 0)
+                {
+                    Assert.IsTrue(DateTime.UtcNow - waitStart < TimeSpan.FromSeconds(10),
+                        @"The prefetch read nothing");
+                    Thread.Sleep(10);
+                }
+                if (!sharesPageCache)
+                    Assert.AreEqual(0, prefetcher.BytesRead, @"The prefetcher should read zero bytes because the page cache is not shared");
+            }
+            // Any handle still open, whatever it shares, makes an exclusive open fail
+            using (new FileStream(largeRaw, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+            }
+            File.Delete(largeRaw);
+        }
+
+        private static void AssertPrefetchFiles(string dataPath, params string[] expectedPaths)
+        {
+            AssertPrefetchFiles(dataPath, false, false, expectedPaths);
+        }
+
+        private static void AssertPrefetchFiles(string dataPath, bool? centroidedMs1, bool? centroidedMs2,
+            params string[] expectedPaths)
+        {
+            AssertEx.AreEqualDeep(expectedPaths.Select(Path.GetFullPath).ToArray(),
+                RawFilePrefetcher.GetPrefetchFilePaths(dataPath, centroidedMs1, centroidedMs2), dataPath);
+        }
+
+        private static DriveType GetDriveType(string path)
+        {
+            var fullPath = Path.GetFullPath(path);
+            // A UNC path is a network share with no drive letter, and DriveInfo cannot be created for it
+            if (new Uri(fullPath).IsUnc)
+                return DriveType.Network;
+            return new DriveInfo(Path.GetPathRoot(fullPath)).DriveType;
+        }
+
+        private static string CreateSizedFile(string path, long length)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? string.Empty);
+            using (var stream = File.Create(path))
+            {
+                stream.SetLength(length);
+            }
+            return path;
+        }
+
         [TestMethod]
         public void TestGetSourceType()
         {

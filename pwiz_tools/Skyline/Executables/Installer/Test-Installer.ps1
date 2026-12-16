@@ -20,7 +20,9 @@ not matter (a CI agent) to have them installed and checked as well.
 
 .PARAMETER SetupPath
 The Setup.exe to test. Default: the newest <channel>-Setup-*.exe under ..\..\bin\installer
-(the NoNetRuntime variant is excluded; it is the same payload without the runtime).
+(the NoNetRuntime variant is excluded; it is the same payload without the private runtime
+and needs the .NET 10 Desktop Runtime installed). When the install has a private runtime,
+its SkylineCmd must run on it.
 
 .PARAMETER AllUsers
 Test a per-machine install. Requires an elevated shell; without one Setup would raise a
@@ -173,11 +175,26 @@ try {
     }
 
     # ----- smoke: the installed SkylineCmd runs on the installed runtime and reports its version -----
+    #        An install with a private runtime must use it, which the host's trace reports.
     $cmd = Join-Path $installDir 'SkylineCmd.exe'
-    $output = & $cmd --version 2>&1 | Out-String
+    $privateRuntime = Test-Path (Join-Path $installDir 'dotnet\host\fxr')
+    $traceFile = Join-Path ([System.IO.Path]::GetTempPath()) "$appName-$version-hosttrace.txt"
+    if ($privateRuntime) {
+        $env:COREHOST_TRACE = '1'
+        $env:COREHOST_TRACEFILE = $traceFile
+    }
+    try { $output = & $cmd --version 2>&1 | Out-String }
+    finally { Remove-Item Env:COREHOST_TRACE, Env:COREHOST_TRACEFILE -ErrorAction SilentlyContinue }
     if ($LASTEXITCODE -ne 0) { throw "SkylineCmd --version exited with ${LASTEXITCODE}: $output" }
     if ($output -notlike "*$version*") { throw "SkylineCmd --version did not report ${version}: $output" }
     Write-Host "    SkylineCmd: $($output.Trim())"
+    if ($privateRuntime) {
+        if (-not (Select-String -Path $traceFile -Pattern 'app-relative location' -SimpleMatch -Quiet)) {
+            throw "SkylineCmd did not run on the runtime in $installDir\dotnet; see $traceFile."
+        }
+        Remove-Item $traceFile
+        Write-Host "    SkylineCmd ran on the private runtime in $installDir\dotnet"
+    }
 
     # What a per-user Skyline writes beside itself: its settings, and downloads in Tools\.
     # The uninstall must remove them for the install directory check below to pass.

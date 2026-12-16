@@ -58,6 +58,22 @@ public class FillInCommonMetadataTests
         finally { try { File.Delete(tmp); } catch { } }
     }
 
+    /// <summary>
+    /// The pwiz version written into softwareList must be the major.minor.{YY}{DDD} the build
+    /// stamps on the assembly (Directory.Build.targets), which msconvert also prints as
+    /// "ProteoWizard release:". A literal goes stale: msconvert 4.0.26327 wrote 3.0.26056 (#5072).
+    /// </summary>
+    [TestMethod]
+    public void PwizVersion_IsStampedAssemblyVersion()
+    {
+        var assemblyVersion = typeof(MSData).Assembly.GetName().Version;
+        Assert.IsNotNull(assemblyVersion);
+        Assert.AreEqual(assemblyVersion.ToString(3), MSData.PwizVersion);
+        Assert.AreEqual(MSData.PwizVersion, ProteoWizardVersion.ToString());
+        // An unstamped build falls back to the Directory.Build.props placeholder "4.0.0".
+        StringAssert.Matches(MSData.PwizVersion, new System.Text.RegularExpressions.Regex(@"^\d+\.\d+\.\d{5}$"));
+    }
+
     [TestMethod]
     public void Helper_AddsPwizReaderConversionDp_WithMS_Conversion_to_mzML()
     {

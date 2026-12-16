@@ -613,6 +613,7 @@ public static class VendorReaderTestHarness
 
         // 2. Mangle paths + checksums + pwiz software to match how the reference mzML was written.
         CalculateSourceFileChecksums(msd.FileDescription.SourceFiles);
+        VerifyPwizSoftwareVersion(msd);
 
         // GENERATE MODE writes the reference instead of comparing against it — see
         // GenerateReferences.
@@ -1188,7 +1189,9 @@ public static class VendorReaderTestHarness
     /// Normalizes the pwiz software entry in <paramref name="msd"/> to a stable id so a
     /// pwiz version change doesn't require regenerating every reference mzML. Port of
     /// <c>manglePwizSoftware</c> — we pick the first pwiz entry, rename to <c>current pwiz</c>,
-    /// remove the rest, and re-point ProcessingMethod refs. Version text is kept as-is.
+    /// remove the rest, and re-point ProcessingMethod refs. The version is set to
+    /// <see cref="MSData.PwizVersion"/>; <see cref="VerifyPwizSoftwareVersion"/> checks the
+    /// reader's own output before this hides it.
     /// </summary>
     public static void ManglePwizSoftware(MSData msd)
     {
@@ -1216,6 +1219,24 @@ public static class VendorReaderTestHarness
         // Remove other pwiz software entries (reverse order so indices stay valid).
         for (int k = pwizIndices.Count - 1; k >= 1; k--)
             msd.Software.RemoveAt(pwizIndices[k]);
+    }
+
+    /// <summary>
+    /// Throws unless every pwiz software entry a reader produced carries
+    /// <see cref="MSData.PwizVersion"/>, as cpp readers stamped <c>msdata::Version::str()</c>.
+    /// Must run before <see cref="ManglePwizSoftware"/>, which overwrites the version.
+    /// </summary>
+    public static void VerifyPwizSoftwareVersion(MSData msd)
+    {
+        ArgumentNullException.ThrowIfNull(msd);
+        foreach (var sw in msd.Software)
+        {
+            if (sw.HasCVParam(CVID.MS_pwiz) && sw.Version != MSData.PwizVersion)
+            {
+                throw new InvalidOperationException(
+                    $"pwiz software '{sw.Id}' has version '{sw.Version}', expected '{MSData.PwizVersion}'");
+            }
+        }
     }
 
     /// <summary>

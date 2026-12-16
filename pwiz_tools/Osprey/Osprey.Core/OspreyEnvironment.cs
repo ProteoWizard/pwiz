@@ -242,6 +242,41 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public static readonly bool LogMemory = IsSetAndNotZero(ENV_LOG_MEMORY);
 
+        private static readonly EnvVar ENV_HEAP_REPORT_EXE = new EnvVar(@"OSPREY_HEAP_REPORT_EXE", EnvVarGroup.diagnostic,
+            @"Path of HeapReport.exe (pwiz_tools/Skyline/Executables/DevTools/HeapReport). Each memory probe " +
+            @"boundary then writes what the managed heap holds, by type and by holding field, as a text file.");
+
+        private static readonly EnvVar ENV_HEAP_REPORT_DIR = new EnvVar(@"OSPREY_HEAP_REPORT_DIR", EnvVarGroup.diagnostic,
+            @"Folder for the OSPREY_HEAP_REPORT_EXE reports. Default: the current directory.");
+
+        private static readonly EnvVar ENV_HEAP_REPORT_AT = new EnvVar(@"OSPREY_HEAP_REPORT_AT", EnvVarGroup.diagnostic,
+            @"Comma-separated text: only boundaries whose label contains one of them write a heap report.");
+
+        private static readonly EnvVar ENV_HEAP_REPORT_DELAY = new EnvVar(@"OSPREY_HEAP_REPORT_DELAY", EnvVarGroup.diagnostic,
+            @"Seconds into a memory phase (OSPREY_LOG_MEMORY) at which to write a heap report of what the " +
+            @"phase holds while it works. Unset: phases write none.");
+
+        /// <summary>
+        /// DIAGNOSTIC. The path of the HeapReport developer tool. When set, every boundary that would
+        /// take a dotMemory snapshot (<c>ProfilerHooks.CaptureRetentionSnapshot</c>) collects and then
+        /// runs the tool on this process, which writes the heap by type and by holding field as text:
+        /// the held-memory breakdown of a dotMemory workspace without its GUI. Each report walks the
+        /// whole heap, so it takes as long as a snapshot does.
+        /// </summary>
+        public static string HeapReportExe => ENV_HEAP_REPORT_EXE.Value;
+
+        /// <summary>The folder <see cref="HeapReportExe"/>'s reports are written to; null for the current directory.</summary>
+        public static string HeapReportDir => ENV_HEAP_REPORT_DIR.Value;
+
+        /// <summary>Limits <see cref="HeapReportExe"/>'s reports to boundaries whose label contains one of these, comma-separated.</summary>
+        public static string HeapReportAt => ENV_HEAP_REPORT_AT.Value;
+
+        /// <summary>
+        /// Seconds into a memory phase at which <see cref="HeapReportExe"/> reports what the phase
+        /// holds while it works, which a report at a boundary cannot show; null for none.
+        /// </summary>
+        public static int? HeapReportDelay => ParseIntOrNull(ENV_HEAP_REPORT_DELAY);
+
         /// <summary>
         /// The name of <see cref="Diagnostics"/>, for a test that turns it on.
         /// </summary>
@@ -459,15 +494,62 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public static double ReadAhead { get; set; } = ParseDoubleOrNull(ENV_READ_AHEAD) ?? 0;
 
+        private static readonly EnvVar ENV_READ_DEFER = new EnvVar(@"OSPREY_READ_DEFER", EnvVarGroup.performance,
+            @"When the reader of input files without a .spectra.bin starts a file: 0 as soon as there is room " +
+            @"for one spectrum, 1 once fewer files hold spectra than it may keep resident, 2 only when no " +
+            @"lane is working on a file.")
+            { Values = new[] { @"0", @"1", @"2" }, DefaultValue = @"0" };
+
+        /// <summary>
+        /// DIAGNOSTIC. When <c>SpectraPrefetcher</c> starts a file. <c>OSPREY_READ_DEFER=1</c> starts it
+        /// only once fewer files hold spectra than its budget counts (lanes + <see cref="ReadAhead"/>),
+        /// so with one lane the next file's read starts when the current file's scoring ends and runs
+        /// while its model trains. <c>2</c> starts it only when no lane is working on a file, which
+        /// with one lane is no reading ahead at all: the lane waits for the whole read. The default
+        /// of 0 lets the next file fill the budget as scoring frees it, which keeps a whole file's
+        /// spectra resident to the end of scoring. The A/B arms for memory and time.
+        /// </summary>
+        public static int ReadDeferMode { get; set; } = ParseIntOrNull(ENV_READ_DEFER) ?? 0;
+
+        private static readonly EnvVar ENV_RESCORE_READ_AHEAD = new EnvVar(@"OSPREY_RESCORE_READ_AHEAD", EnvVarGroup.performance,
+            @"OSPREY_READ_AHEAD for the second-pass re-score, when larger: how many files' spectra its reader of " +
+            @"input files without a .spectra.bin may hold beyond one per file lane.")
+            { DefaultValue = @"1" };
+
+        /// <summary>
+        /// <see cref="ReadAhead"/> for the second-pass re-score, when larger. The re-score takes a file's
+        /// windows more than once, so it gives a file's spectra back only when its lane is done with the
+        /// file; with one file per lane the next file's decode would not start until then, and the lane
+        /// would wait for all of it. The re-score holds far less than scoring does (about 25 GB against
+        /// 52 GB at 12 CHS files), so one more file's spectra there does not move a run's peak.
+        /// </summary>
+        public static double RescoreReadAhead { get; set; } = ParseDoubleOrNull(ENV_RESCORE_READ_AHEAD) ?? 1;
+
         private static readonly EnvVar ENV_READ_THREADS = new EnvVar(@"OSPREY_READ_THREADS", EnvVarGroup.performance,
-            @"How many input files without a .spectra.bin are read at once.")
-            { DefaultValue = @"2" };
+            @"How many input files without a .spectra.bin are read at once. Unset, 1: two vendor files read " +
+            @"at once from one spinning disk each took about three times as long as one.")
+            { DefaultValue = @"1" };
 
         /// <summary>
         /// How many input files the reader of files with no <c>.spectra.bin</c> reads at once, each on
-        /// its own thread.
+        /// its own thread; null for the default (<see cref="READ_THREADS_DEFAULT"/>).
         /// </summary>
-        public static int ReadThreads { get; set; } = ParseIntOrNull(ENV_READ_THREADS) ?? 2;
+        public static int? ReadThreads { get; set; } = ParseIntOrNull(ENV_READ_THREADS);
+
+        /// <summary>
+        /// Default for <see cref="ReadThreads"/>, for every format. Two Thermo files read at once from
+        /// one spinning disk each took about 90 s against about 27 s for one read alone, so the second
+        /// thread lost more than it gained (8 SEA-AD files, one lane: 42.5 min with one reader, 45.7
+        /// with two). An mzML read has threads of its own (<see cref="MzmlDecodeThreads"/>) and is
+        /// likewise bound by the disk: about 18 s for a 3.85 GiB file from a spinning disk.
+        /// </summary>
+        public const int READ_THREADS_DEFAULT = 1;
+
+        /// <summary><see cref="ReadThreads"/>, or its default when unset.</summary>
+        public static int ReadThreadsInEffect
+        {
+            get { return Math.Max(1, ReadThreads ?? READ_THREADS_DEFAULT); }
+        }
 
         /// <summary>
         /// The log line naming the window-read switches when either is set, so a timing run records
@@ -475,10 +557,12 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public static string DescribeWindowReads()
         {
-            string readAhead = ReadAhead != 1 || ReadThreads != 2
+            string readAhead = ReadAhead != 0 || RescoreReadAhead != 1 || ReadThreads.HasValue
                 ? string.Format(CultureInfo.InvariantCulture,
-                    @"; uncached inputs read {0} file(s) ahead of the lanes on {1} thread(s) (OSPREY_READ_AHEAD, OSPREY_READ_THREADS)",
-                    ReadAhead, ReadThreads)
+                    @"; uncached inputs read {0} file(s) ahead of the lanes ({2} in the re-score) on {1} thread(s) " +
+                    @"(OSPREY_READ_AHEAD, OSPREY_RESCORE_READ_AHEAD, OSPREY_READ_THREADS)",
+                    ReadAhead, ReadThreads.HasValue ? ReadThreads.Value.ToString(CultureInfo.InvariantCulture) : @"default",
+                    Math.Max(ReadAhead, RescoreReadAhead))
                 : string.Empty;
             if (SerialWindowReads && !SerialReadsProcessWide && readAhead.Length == 0)
                 return null;
@@ -879,7 +963,8 @@ namespace pwiz.Osprey.Core
             foreach (var envVar in new[]
                      {
                          ENV_FDR_MODEL, ENV_XIC_FRAGMENTS, ENV_CORR_FRAGMENT_TOLERANCE, ENV_REF_XIC, ENV_LOCAL_RT_TOLERANCE,
-                         ENV_TC_HALF_WINDOW, ENV_GBT_OOF, ENV_MIN_RT_TOLERANCE, ENV_LOESS_BANDWIDTH, ENV_PASS2_QVALUE, ENV_RECON_REFIT, ENV_PEP_FORMULA
+                         ENV_TC_HALF_WINDOW, ENV_GBT_OOF, ENV_MIN_RT_TOLERANCE, ENV_LOESS_BANDWIDTH, ENV_PASS2_QVALUE, ENV_RECON_REFIT, ENV_PEP_FORMULA,
+                         ENV_PROTEIN_BONUS_WEIGHT, ENV_PROTEIN_BONUS_SET_Q
                      })
             {
                 if (envVar.IsSet)
@@ -887,6 +972,8 @@ namespace pwiz.Osprey.Core
             }
             if (config.ProteinBoostGiven)
                 given.Add(OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST));
+            if (config.ProteinBonusLevelGiven)
+                given.Add(OspreyArgNames.Text(OspreyArgNames.PROTEIN_BONUS));
             var ic = CultureInfo.InvariantCulture;
             return string.Format(ic,
                 @"Search settings: classifier {0}, protein boost {1}, XIC fragments {2}, correlation tolerance {3}, " +
@@ -1371,6 +1458,115 @@ namespace pwiz.Osprey.Core
         /// <summary>OSPREY_PROTEIN_BEST_SHUFFLE=1: the negative control, accessions permuted among peptides.</summary>
         public static bool ProteinBestShuffle => ParseIntOrNull(ENV_PROTEIN_BEST_SHUFFLE) == 1;
 
+        /// <summary>The default <see cref="ProteinBonusSetQ"/>: a run's targets at run q 5% are its evidence.</summary>
+        public const double PROTEIN_BONUS_DEFAULT_SET_Q = 0.05;
+
+        private static readonly EnvVar ENV_PROTEIN_BONUS_WEIGHT = new EnvVar(@"OSPREY_PROTEIN_BONUS_WEIGHT", EnvVarGroup.behavior,
+            @"With " + OspreyArgNames.PREFIX + OspreyArgNames.PROTEIN_BOOST + @" bonus, the bonus per unit of ln(1 + evidence) " +
+            @"added to a run's calibrated scores, where the evidence is the number of the protein's other peptides " +
+            @"in the run's confident set. A positive number, which overrides the weight " + OspreyArgNames.PREFIX +
+            OspreyArgNames.PROTEIN_BONUS + @" maps to (0.005 per step). Changes the validity key.")
+            { ValueExample = @"<w>" };
+
+        private static readonly EnvVar ENV_PROTEIN_BONUS_SET_Q = new EnvVar(@"OSPREY_PROTEIN_BONUS_SET_Q", EnvVarGroup.behavior,
+            @"With " + OspreyArgNames.PREFIX + OspreyArgNames.PROTEIN_BOOST + @" bonus, the run precursor q at or below which a " +
+            @"target is evidence for its protein, and whose lowest score is where the bonus starts to apply. A number in " +
+            @"(0, 1). Changes the validity key.")
+            { ValueExample = @"<q>", DefaultValue = @"0.05" };
+
+        /// <summary>
+        /// The bonus per unit of ln(1 + evidence): OSPREY_PROTEIN_BONUS_WEIGHT when it is set (NaN when it
+        /// does not parse), else the configuration's <see cref="OspreyConfig.ProteinBonusLevel"/> times
+        /// <see cref="OspreyConfig.PROTEIN_BONUS_WEIGHT_PER_LEVEL"/>.
+        /// </summary>
+        public static double ProteinBonusWeight(OspreyConfig config)
+        {
+            if (ENV_PROTEIN_BONUS_WEIGHT.IsSet)
+                return ParseDoubleOrNull(ENV_PROTEIN_BONUS_WEIGHT) ?? double.NaN;
+            // Rounded to the decimal the level names, so level 6 keys and records as 0.03, not 0.030000000000000002.
+            return Math.Round(config.ProteinBonusLevel * OspreyConfig.PROTEIN_BONUS_WEIGHT_PER_LEVEL, 6);
+        }
+
+        /// <summary>OSPREY_PROTEIN_BONUS_SET_Q, or <see cref="PROTEIN_BONUS_DEFAULT_SET_Q"/>; NaN when it does not parse.</summary>
+        public static double ProteinBonusSetQ => ENV_PROTEIN_BONUS_SET_Q.IsSet
+            ? ParseDoubleOrNull(ENV_PROTEIN_BONUS_SET_Q) ?? double.NaN
+            : PROTEIN_BONUS_DEFAULT_SET_Q;
+
+        /// <summary>
+        /// The FDR validity-key term for the post-classifier protein bonus: EMPTY when off, so no
+        /// directory written without it is invalidated. Its scores and q-values differ with the weight
+        /// and the set q, so both are keyed.
+        /// </summary>
+        public static string ProteinBonusValidityKeySuffix(OspreyConfig config)
+        {
+            if (config == null || !config.ProteinBonus)
+                return string.Empty;
+            return string.Format(CultureInfo.InvariantCulture, @";proteinbonus={0:R};proteinbonussetq={1:R}",
+                ProteinBonusWeight(config), ProteinBonusSetQ);
+        }
+
+        /// <summary>
+        /// The search output's record of the protein bonus settings (<c>OspreyBlibWriter.KEY_PROTEIN_BONUS</c>),
+        /// so a library says how it was boosted without its command line or environment. The level is
+        /// absent when OSPREY_PROTEIN_BONUS_WEIGHT gave the weight directly.
+        /// </summary>
+        public static string ProteinBonusMetadata(OspreyConfig config)
+        {
+            string level = ENV_PROTEIN_BONUS_WEIGHT.IsSet
+                ? string.Empty
+                : string.Format(CultureInfo.InvariantCulture, @"level={0};", config.ProteinBonusLevel);
+            return level + string.Format(CultureInfo.InvariantCulture,
+                @"weight={0:R};set_q={1:R}", ProteinBonusWeight(config), ProteinBonusSetQ);
+        }
+
+        /// <summary>The run-log line for the post-classifier protein bonus, when it is on; null otherwise.</summary>
+        public static string DescribeProteinBonus(OspreyConfig config)
+        {
+            if (!config.ProteinBonus)
+                return null;
+            return string.Format(CultureInfo.InvariantCulture,
+                @"Protein bonus ({0}) after each run's protein-blind model: {1:R} x ln(1 + other peptides of the protein at run q {2:R})",
+                ENV_PROTEIN_BONUS_WEIGHT.IsSet
+                    ? ENV_PROTEIN_BONUS_WEIGHT.Name + @"=" + ENV_PROTEIN_BONUS_WEIGHT.Value.Trim()
+                    : @"level " + config.ProteinBonusLevel.ToString(CultureInfo.InvariantCulture),
+                ProteinBonusWeight(config), ProteinBonusSetQ);
+        }
+
+        /// <summary>
+        /// The startup refusal for this run's protein bonus settings, or null when they hold. Off, the
+        /// developer switches must be unset: they would do nothing while the run kept the baseline's key.
+        /// </summary>
+        public static string ValidateProteinBonusSettings(OspreyConfig config)
+        {
+            string argText = OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, ProteinBoost.bonus.ToString());
+            if (!config.ProteinBonus)
+            {
+                // Given alone, --protein-bonus implies bonus, so this is an explicit --protein-boost best or off.
+                if (config.ProteinBonusLevelGiven)
+                {
+                    return string.Format(@"{0} is valid only with {1}, not {2}.",
+                        OspreyArgNames.Text(OspreyArgNames.PROTEIN_BONUS), argText,
+                        OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, config.ProteinBoost.ToString()));
+                }
+                var setVar = ENV_PROTEIN_BONUS_WEIGHT.IsSet ? ENV_PROTEIN_BONUS_WEIGHT
+                    : ENV_PROTEIN_BONUS_SET_Q.IsSet ? ENV_PROTEIN_BONUS_SET_Q : null;
+                return setVar != null
+                    ? string.Format(@"{0} shapes the bonus {1} adds and can be set only with {1}.", setVar.Name, argText)
+                    : null;
+            }
+            if (config.ProteinBonusLevelGiven && ENV_PROTEIN_BONUS_WEIGHT.IsSet)
+            {
+                return string.Format(@"{0} and OSPREY_PROTEIN_BONUS_WEIGHT both set the bonus weight; give one.",
+                    OspreyArgNames.Text(OspreyArgNames.PROTEIN_BONUS));
+            }
+            double weight = ProteinBonusWeight(config);
+            if (!(weight > 0) || double.IsInfinity(weight))
+                return string.Format(@"OSPREY_PROTEIN_BONUS_WEIGHT must be a positive number, not '{0}'.", ENV_PROTEIN_BONUS_WEIGHT.Value);
+            if (!(ProteinBonusSetQ > 0 && ProteinBonusSetQ < 1))
+                return string.Format(@"OSPREY_PROTEIN_BONUS_SET_Q must be a number between 0 and 1, not '{0}'.", ENV_PROTEIN_BONUS_SET_Q.Value);
+            return null;
+        }
+
         /// <summary>
         /// The round-2 row count of the two-round first-pass training: OSPREY_GBT_PREFILTER_SIZE when it
         /// is set (0 then trains one round), else <see cref="PROTEIN_BEST_PREFILTER_SIZE"/> with the
@@ -1564,19 +1760,18 @@ namespace pwiz.Osprey.Core
             ParseIntOrNull(ENV_GBT_PATIENCE) is { } patience && patience > 0 ? patience : GBT_PATIENCE_DEFAULT;
 
         private static readonly EnvVar ENV_MZML_DECODE_THREADS = new EnvVar(@"OSPREY_MZML_DECODE_THREADS", EnvVarGroup.performance,
-            @"Threads that decode mzML binary arrays. 1 is the serial decode, the A/B arm.")
+            @"Threads that read and parse an mzML ahead of the read loop. 1 parses on the read thread, the A/B arm.")
             { ValueExample = @"<N>", DefaultValue = @"8" };
 
-        /// <summary>Threads pwiz-sharp uses to decode mzML binary arrays
-        /// (OSPREY_MZML_DECODE_THREADS, default 8). The library ships this OFF (1, decode
-        /// inline on the read thread) because a host processing several FILES at once should
-        /// not also go wide underneath its own parallelism. Osprey is the other shape: it
-        /// funnels reads through a one-permit gate, so the read phase has the machine to
-        /// itself. Measured on a 5.99 GB Astral mzML, 1 thread takes 83.4s and 8 takes 54.6s,
-        /// after which the curve is flat -- 16, 24 and 32 all land within a second of 8,
-        /// because the floor is the XML parse, which stays serial. Past the knee extra threads
-        /// only add memory pressure, so this does NOT scale off core count or --threads.
-        /// Set to 1 to A/B against the serial decode without a rebuild.</summary>
+        /// <summary>Threads pwiz-sharp uses to read and parse an mzML ahead of the read loop
+        /// (OSPREY_MZML_DECODE_THREADS, default 8): each reads a run of spectra and parses
+        /// it - XML and binary arrays both - while the next reads the run after. Left alone,
+        /// the library chooses a count from the processor count, up to 8; Osprey passes its
+        /// own so that it is the same on every machine. Measured on a 3.85 GiB Astral mzML
+        /// held in memory, the read alone takes 15 s at 1 thread, 8.4 s at 2, 5.5 s at 4 and
+        /// 4.2 s at 8, and no less at 16; from a spinning disk it takes about 18 s at any
+        /// count, the disk being the limit. So this does NOT scale off core count or
+        /// --threads. Set to 1 to A/B against the one-thread read without a rebuild.</summary>
         public static readonly int MzmlDecodeThreads = ParseIntOrNull(ENV_MZML_DECODE_THREADS) ?? 8;
 
         /// <summary>The <see cref="OspreyConfig.Pass2QValue"/> confidence-transfer mode: do NOT retrain

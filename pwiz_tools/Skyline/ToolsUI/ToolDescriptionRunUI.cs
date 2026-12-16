@@ -276,6 +276,7 @@ namespace pwiz.Skyline.ToolsUI
                     try
                     {
                         p.StartInfo.UseShellExecute = false;
+                        new PrivateDotNetRuntime().ShareWith(p.StartInfo);
                         p.Start();
                         if (toolDesc.OutputToImmediateWindow)
                         {

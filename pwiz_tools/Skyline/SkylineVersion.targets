@@ -9,7 +9,8 @@
 
     Depend on ComputeSkylineVersion and read:
       $(SkylineNumericVersion)        e.g. 26.1.1.203  (also the AssemblyVersion)
-      $(SkylineInformationalVersion)  e.g. 26.1.1.203-b4bf6df10d (developer build)
+      $(SkylineInformationalVersion)  e.g. 26.1.1.203-b4bf6df10d (developer build),
+                                      or 26.1.1.203-b4bf6df10d for a release (OfficialBuild=true)
     Override either with -p:SkylineNumericVersion=... / -p:SkylineInformationalVersion=... .
 
     This file is target-framework-agnostic. A consumer that also builds net472
@@ -27,8 +28,11 @@
          in Jamfile.jam). This is the .Build component, which TestDocumentFormatCurrent
          keys off (skips the version/format sync check on feature-complete builds only). -->
     <SkylineVersionBranch>2</SkylineVersionBranch>
-    <_SkylineBuildKindSuffix Condition="'$(AutomatedBuild)' == 'true'">automated build</_SkylineBuildKindSuffix>
-    <_SkylineBuildKindSuffix Condition="'$(AutomatedBuild)' != 'true'">developer build</_SkylineBuildKindSuffix>
+    <!-- A release (OfficialBuild=true) has no suffix: Install treats a version without one as
+         a release or daily build. -->
+    <_SkylineBuildKindSuffix Condition="'$(AutomatedBuild)' == 'true'"> (automated build)</_SkylineBuildKindSuffix>
+    <_SkylineBuildKindSuffix Condition="'$(AutomatedBuild)' != 'true'"> (developer build)</_SkylineBuildKindSuffix>
+    <_SkylineBuildKindSuffix Condition="'$(OfficialBuild)' == 'true'"></_SkylineBuildKindSuffix>
   </PropertyGroup>
 
   <Target Name="ComputeSkylineVersion" DependsOnTargets="ComputePwizBuildVersion">
@@ -38,7 +42,7 @@
       <_SkylineDoy>$([System.Math]::Max(0, $([MSBuild]::Add($([MSBuild]::Multiply($([MSBuild]::Subtract($(PwizVersionYear2), $(SkylineVersionYear))), 365)), $(PwizVersionDayOfYearRaw)))))</_SkylineDoy>
       <!-- Plain numeric version YEAR.ORDINAL.BRANCH.DOY, e.g. 26.1.1.203 -->
       <SkylineNumericVersion Condition="'$(SkylineNumericVersion)' == ''">$(SkylineVersionYear).$(SkylineVersionOrdinal).$(SkylineVersionBranch).$(_SkylineDoy)</SkylineNumericVersion>
-      <SkylineInformationalVersion Condition="'$(SkylineInformationalVersion)' == ''">$(SkylineNumericVersion)-$(PwizVersionGitHash) ($(_SkylineBuildKindSuffix))</SkylineInformationalVersion>
+      <SkylineInformationalVersion Condition="'$(SkylineInformationalVersion)' == ''">$(SkylineNumericVersion)-$(PwizVersionGitHash)$(_SkylineBuildKindSuffix)</SkylineInformationalVersion>
     </PropertyGroup>
   </Target>
 

@@ -3,7 +3,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>Pwiz.Tools.MsBenchmark</RootNamespace>
-    <AssemblyName>msbenchmark-sharp</AssemblyName>
+    <AssemblyName>msbenchmark</AssemblyName>
     <Description>Read-only benchmark: enumerates an MSData file's spectra and reports timing + peak memory, without writing output. Port of pwiz_tools/examples/msbenchmark.cpp. Useful for measuring reader speed under filter chains (e.g. an index-range filter that lazy readers can satisfy without touching most of the file).</Description>
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
