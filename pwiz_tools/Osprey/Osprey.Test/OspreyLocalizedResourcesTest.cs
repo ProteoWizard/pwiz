@@ -57,7 +57,7 @@ namespace pwiz.Osprey.Test
     [TestClass]
     public class OspreyLocalizedResourcesTest
     {
-        private static readonly string[] LANGUAGES = { @"ja", @"zh-Hans", @"ru" };
+        private static readonly string[] LANGUAGES = { @"ja", @"zh-Hans", @"ru", @"de", @"fr", @"es" };
 
         // A format item: {0}, {1:N0}, {2,5:F1}. Doubled braces are literal text, not items.
         private static readonly Regex FORMAT_ITEM = new Regex(@"(?<!\{)\{\d+(?:,-?\d+)?(?::[^{}]*)?\}(?!\})");

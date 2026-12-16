@@ -34,7 +34,7 @@
 
   <!-- Skyline's command-arg usage strings (pwiz.Skyline.CommandArgUsage), linked from the main
        Skyline project so RefineInputLocalization can localize refine-setting help without
-       referencing all of Skyline. Localized resx are inferred as ja / zh-Hans / ru satellites. The
+       referencing all of Skyline. Localized resx are inferred as ja / zh-Hans / ru / de / fr / es satellites. The
        classic project still referenced the pre-rename CommandArgUsage.zh-CHS.resx (now zh-Hans). -->
   <ItemGroup>
     <Compile Include="..\..\..\CommandArgUsage.Designer.cs">
@@ -57,6 +57,18 @@
     </EmbeddedResource>
     <EmbeddedResource Include="..\..\..\CommandArgUsage.ru.resx">
       <Link>CommandArgUsage.ru.resx</Link>
+      <LogicalName>pwiz.Skyline.CommandArgUsage.resources</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\..\CommandArgUsage.de.resx">
+      <Link>CommandArgUsage.de.resx</Link>
+      <LogicalName>pwiz.Skyline.CommandArgUsage.resources</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\..\CommandArgUsage.fr.resx">
+      <Link>CommandArgUsage.fr.resx</Link>
+      <LogicalName>pwiz.Skyline.CommandArgUsage.resources</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\..\CommandArgUsage.es.resx">
+      <Link>CommandArgUsage.es.resx</Link>
       <LogicalName>pwiz.Skyline.CommandArgUsage.resources</LogicalName>
     </EmbeddedResource>
   </ItemGroup>

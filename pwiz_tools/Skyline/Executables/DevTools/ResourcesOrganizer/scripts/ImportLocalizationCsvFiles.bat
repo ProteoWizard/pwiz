@@ -37,6 +37,30 @@ if exist localization.ru.csv (
     echo localization.ru.csv not found, skipping Russian
 )
 
+REM Import German translations
+if exist localization.de.csv (
+    echo Importing German translations from localization.de.csv
+    %RESORGANIZER% importLocalizationCsv --db ForImportLocalizationCsv.db --input localization.de.csv --language de || goto error
+) else (
+    echo localization.de.csv not found, skipping German
+)
+
+REM Import French translations
+if exist localization.fr.csv (
+    echo Importing French translations from localization.fr.csv
+    %RESORGANIZER% importLocalizationCsv --db ForImportLocalizationCsv.db --input localization.fr.csv --language fr || goto error
+) else (
+    echo localization.fr.csv not found, skipping French
+)
+
+REM Import Spanish translations
+if exist localization.es.csv (
+    echo Importing Spanish translations from localization.es.csv
+    %RESORGANIZER% importLocalizationCsv --db ForImportLocalizationCsv.db --input localization.es.csv --language es || goto error
+) else (
+    echo localization.es.csv not found, skipping Spanish
+)
+
 REM Export updated resx files
 echo Exporting updated resx files
 %RESORGANIZER% exportResx --db ForImportLocalizationCsv.db ImportedResxFiles.zip

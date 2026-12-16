@@ -855,7 +855,7 @@ namespace pwiz.Osprey.Test
             // Japanese and Chinese: a CJK character fills two console columns, so every line must fit
             // the table width in display columns, and a flag inside CJK text (which has no spaces to
             // break at) must never be split across lines, where a user copying it gets a broken one.
-            foreach (var language in new[] { @"ja", @"zh-Hans", @"ru" })
+            foreach (var language in new[] { @"ja", @"zh-Hans", @"ru", @"de", @"fr", @"es" })
             {
                 string localized;
                 using (new CultureScope(CultureInfo.GetCultureInfo(language)))
@@ -891,7 +891,7 @@ namespace pwiz.Osprey.Test
         {
             // Each page is generated in its own language, whatever culture the suite runs in.
             var rewritten = new List<string>();
-            foreach (var language in new[] { @"en", @"ja", @"zh-Hans", @"ru" })
+            foreach (var language in new[] { @"en", @"ja", @"zh-Hans", @"ru", @"de", @"fr", @"es" })
             {
                 string path = UpdateHelpPage(language);
                 if (path != null)

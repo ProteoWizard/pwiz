@@ -127,6 +127,8 @@ namespace SkylineTester
             this.groupBox15 = new System.Windows.Forms.GroupBox();
             this.testsTurkish = new System.Windows.Forms.CheckBox();
             this.testsRussian = new System.Windows.Forms.CheckBox();
+            this.testsGerman = new System.Windows.Forms.CheckBox();
+            this.testsSpanish = new System.Windows.Forms.CheckBox();
             this.testsFrench = new System.Windows.Forms.CheckBox();
             this.testsJapanese = new System.Windows.Forms.CheckBox();
             this.testsChinese = new System.Windows.Forms.CheckBox();
@@ -1047,6 +1049,8 @@ namespace SkylineTester
             this.groupBox15.BackColor = System.Drawing.Color.Transparent;
             this.groupBox15.Controls.Add(this.testsTurkish);
             this.groupBox15.Controls.Add(this.testsRussian);
+            this.groupBox15.Controls.Add(this.testsGerman);
+            this.groupBox15.Controls.Add(this.testsSpanish);
             this.groupBox15.Controls.Add(this.testsFrench);
             this.groupBox15.Controls.Add(this.testsJapanese);
             this.groupBox15.Controls.Add(this.testsChinese);
@@ -1081,6 +1085,28 @@ namespace SkylineTester
             this.testsRussian.TabIndex = 4;
             this.testsRussian.Text = "Russian";
             this.testsRussian.UseVisualStyleBackColor = true;
+            //
+            // testsGerman
+            //
+            this.testsGerman.AutoSize = true;
+            this.testsGerman.Location = new System.Drawing.Point(8, 107);
+            this.testsGerman.Margin = new System.Windows.Forms.Padding(4);
+            this.testsGerman.Name = "testsGerman";
+            this.testsGerman.Size = new System.Drawing.Size(63, 17);
+            this.testsGerman.TabIndex = 6;
+            this.testsGerman.Text = "German";
+            this.testsGerman.UseVisualStyleBackColor = true;
+            //
+            // testsSpanish
+            //
+            this.testsSpanish.AutoSize = true;
+            this.testsSpanish.Location = new System.Drawing.Point(140, 107);
+            this.testsSpanish.Margin = new System.Windows.Forms.Padding(4);
+            this.testsSpanish.Name = "testsSpanish";
+            this.testsSpanish.Size = new System.Drawing.Size(64, 17);
+            this.testsSpanish.TabIndex = 7;
+            this.testsSpanish.Text = "Spanish";
+            this.testsSpanish.UseVisualStyleBackColor = true;
             // 
             // testsFrench
             // 
@@ -3550,6 +3576,8 @@ namespace SkylineTester
         private CheckBox showFormNamesTutorial;
         private CheckBox testsTurkish;
         private CheckBox testsRussian;
+        private CheckBox testsGerman;
+        private CheckBox testsSpanish;
         private SafeDataGridView formsGrid;
         private ToolStrip toolStrip1;
         private ToolStripLabel labelSelectedFormsCount;

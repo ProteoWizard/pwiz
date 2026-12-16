@@ -1,0 +1,432 @@
+# Spanish (es) term base for Skyline, SkylineCmd, Osprey and CarafeSharp. One rendering per term: use the `es` cell; `alternatives` are for recognition only.
+# Register: neutral international Spanish, natural in Spain and Latin America. Prefer the neutral word: análisis (run), archivo (not fichero), equipo (not ordenador), instrumento for the mass spectrometer.
+# Follow Microsoft Spanish UI style. Address: formal and impersonal (infinitive or "se"); never "tú" or "vos"; drop "please" ("Please select a file" = "Seleccione un archivo").
+# Commands on menus and buttons are infinitives: Abrir, Guardar, Guardar como..., Examinar..., Cancelar, Aceptar (OK), Aplicar, Cerrar, Agregar, Quitar, Eliminar, Editar...
+# Menu names: Archivo, Edición, Ver, Configuración (Settings), Refinar, Herramientas, Ayuda. Options = Opciones.
+# Sentence case, not English title case: "Document Grid" = "Cuadrícula de documento", "Peak Areas" = "Áreas de pico". Capitalize only the first word and proper names.
+# Punctuation: opening ¿ and ¡ are mandatory; keep the ellipsis "..." and the trailing colon of labels; keep {0} placeholders, & accelerators, \n and \t exactly; no space before ":" and write "1%" without a space.
+# Numbers: do not change decimal separators inside format strings or examples that the program parses.
+# Error prefix is exactly "Error:" and warning prefix exactly "Advertencia:" (code matches them). Do not write "ERROR:", "Aviso:" or "Atención:".
+# Never translate acronyms, product names, file extensions, command-line arguments or UniMod names: SRM, MRM, PRM, DIA, DDA, FDR, PEP, XIC, TIC, CCS, CV, QC, LOD, LOQ, FWHM, NCE, m/z, ppm, iRT, FASTA, Skyline, SkylineCmd, Osprey, CarafeSharp, Panorama, Koina, mProphet, Percolator, DIA-NN, Carbamidomethyl (C).
+# Units stay as written: Da, kDa, Th, ppm, min, s, ms, V, eV. "minutes" in prose = "minutos".
+# Acronym gender follows the Spanish head noun: la FDR (tasa), el CV (coeficiente), la CCS (sección), el XIC (cromatograma), el iRT (tiempo), la DIA / la DDA (adquisición).
+# "ion" is written without accent (RAE 2010): ion, iones; adjective iónico. Appositions stay invariable in the plural: iones producto, iones fragmento, iones precursores, péptidos señuelo, proteínas diana, muestras blanco.
+# DECISION: "estándar" (not "patrón") for standard: estándar interno, estándar sustituto, estándar global, curva de calibración con estándares. "patrón" is Spain-only metrology usage; never use it, and never use "patrón" for pattern either (use "distribución" for isotope pattern).
+# DECISION: target = diana, decoy = señuelo; never "objetivo" or "blanco" for target ("blanco" is the blank sample).
+# DECISION: Blank (sample type) = "muestra cero" and Double blank = "muestra blanco" (the regulatory meaning; see TrickyTerminology.md). Do not swap them.
+# DECISION: run (one LC-MS acquisition) = análisis; data analysis is also "análisis", so write "análisis de datos" when that is meant. An Osprey/tool invocation = ejecución; to run a program = ejecutar.
+# DECISION: FDR expansion = "tasa de falsos descubrimientos", never "tasa de falsos positivos".
+# DECISION: ratio = relación; range = intervalo; rank = rango; library = biblioteca (never librería); file = archivo; folder = carpeta; directory = directorio; path = ruta.
+# DECISION: score = puntuación, cutoff = valor de corte, threshold = umbral, tolerance = tolerancia, settings = configuración, report = informe, grid = cuadrícula, graph/plot/chart = gráfico.
+# Gender is in the note column (masc./fem.). "área" is feminine but takes "el": el área del pico, las áreas, área normalizada.
+# Compounds use "de" + noun, article only when it reads naturally in a label: "tiempo de retención", "área del pico", "m/z del precursor", "lista de transiciones".
+# If a term is not here, use the form found in Spanish-language proteomics theses (UAM, CNIC) or SCIEX / Thermo Spanish notes, and keep it consistent within the file.
+en	es	status	evidence	alternatives	confidence	note
+precursor	precursor	new	TrickyTerminology.md	ion precursor; ion padre (old)	high	masc.; pl. precursores. Tree level and column name; do not write "ion padre".
+transition	transición	new	TrickyTerminology.md	transición SRM/MRM	high	fem.; pl. transiciones. Bare "transición" in the UI.
+run (MS acquisition)	análisis	new	TrickyTerminology.md	carrera (Spain); corrida (Latin America); inyección	medium	masc.; invariable pl. One LC-MS acquisition of one sample. Write "análisis de datos" for data analysis. A program invocation is "ejecución".
+m/z	m/z	new		relación masa/carga (prose)	high	Never translated. Treat as masc. noun or use "valor de m/z"; "m/z del precursor".
+ion mobility	movilidad iónica	new		movilidad de iones	high	fem.
+method; export method	método; exportar método	new		método de adquisición	high	masc. The instrument acquisition method file. Do not use "metodología".
+charge; charge state	carga; estado de carga	new		estado de carga del ion	high	carga fem.; estado masc. "Precursor charges" = "Cargas del precursor".
+DIA	DIA	new		adquisición independiente de datos (expansion)	high	fem. (la DIA). Not translated; "datos DIA", "en modo DIA".
+instrument	instrumento	new		equipo; espectrómetro de masas	high	masc. Use "instrumento" for the mass spectrometer; "equipo" is the computer.
+scan	barrido	new		escaneo; scan; espectro (one scan)	medium	masc. Both the single spectrum and the mode: "barrido MS1", "barridos MS/MS". Not "escaneo".
+transition list	lista de transiciones	new			high	fem.
+tolerance	tolerancia	new		tolerancia de masa; tolerancia de m/z	high	fem. "Ion match tolerance" = "Tolerancia de coincidencia de iones".
+MS/MS	MS/MS	new		EM/EM (rare); MS2	high	Never translated; "espectro MS/MS". Keep MS1 / MS2 as written.
+product ion	ion producto	new	TrickyTerminology.md	ion fragmento; ion hijo (old)	high	masc.; pl. iones producto (invariable apposition). Use for English "product"; "fragment" has its own row.
+precursor m/z	m/z del precursor	new			high	"Product m/z" = "m/z del producto".
+acquisition	adquisición	new		adquisición de datos	high	fem. "Acquisition method" = "método de adquisición".
+collision energy	energía de colisión	new	TrickyTerminology.md	CE	high	fem. Abbreviation CE stays.
+injection	inyección	new	TrickyTerminology.md		high	fem. One sample introduction. "Injection time" (ion accumulation) is "tiempo de inyección".
+resolution	resolución	new			high	fem. Distinct from "poder de resolución" (resolving power).
+DDA	DDA	new		adquisición dependiente de datos (expansion)	high	fem. Not translated.
+isolation window; isolation scheme	ventana de aislamiento; esquema de aislamiento	new	TrickyTerminology.md		high	ventana fem.; esquema masc.
+adduct	aducto	new	TrickyTerminology.md		high	masc.; pl. aductos.
+declustering potential	potencial de desagrupamiento	new	TrickyTerminology.md	declustering potential; potencial de declustering	medium	masc. Add (DP) where the English has it.
+monoisotopic	monoisotópico	new			high	adj.; "masa monoisotópica".
+ppm	ppm	new			high	Not translated.
+mass error; mass accuracy	error de masa; exactitud de masa	new	TrickyTerminology.md	precisión de masa (wrong: precision is another concept)	high	error masc.; exactitud fem. Never "precisión" for accuracy.
+compensation voltage	voltaje de compensación	new	TrickyTerminology.md	tensión de compensación; CoV	high	masc. Abbreviation CV or CoV as in the English; do not confuse with CV = coeficiente de variación.
+scheduled	programado	new	TrickyTerminology.md	con programación	medium	adj., agrees: "método programado", "adquisición programada". Retention-time scheduled SRM/PRM.
+resolving power	poder de resolución	new	TrickyTerminology.md	poder resolutivo	high	masc.
+precursor ion	ion precursor	new		ion padre (old)	high	masc.; pl. iones precursores.
+full-scan	barrido completo	new		full scan	medium	masc. Settings tab "Full-Scan" = "Barrido completo".
+positive	positivo	new		modo positivo	high	adj. Polarity value; "modo de iones positivos" in prose.
+negative	negativo	new		modo negativo	high	adj. Polarity value.
+collisional cross section	sección eficaz de colisión	new	TrickyTerminology.md	sección transversal de colisión	high	fem. Add (CCS) where the English has it.
+drift time	tiempo de deriva	new			high	masc.
+PRM	PRM	new		monitorización de reacciones en paralelo (expansion)	high	Not translated.
+mass analyzer	analizador de masas	new			high	masc.
+total ion current	corriente iónica total	new		corriente total de iones	high	fem. Abbreviation TIC stays.
+scheduling	programación	new		planificación	medium	fem. Graph and setting name for retention-time scheduling.
+neutral loss	pérdida neutra	new		pérdida de neutro	high	fem.; pl. pérdidas neutras.
+MS1 filtering	filtrado de MS1	new	TrickyTerminology.md		low	masc. Skyline-specific: extraction of precursor chromatograms from MS1 scans.
+SRM	SRM	new		monitorización de reacciones seleccionadas (expansion)	high	Not translated.
+retention time window	ventana de tiempo de retención	new			high	fem.
+centroided; profile	centroide; perfil	new	TrickyTerminology.md	centroidado; modo perfil	medium	"datos en modo centroide", "datos en modo perfil".
+CCS	CCS	new			high	fem. (la CCS). Not translated.
+fragmentation	fragmentación	new			high	fem.
+Orbitrap	Orbitrap	new			high	Trademark; not translated.
+SWATH	SWATH	new			high	Trademark; not translated.
+high resolution	alta resolución	new			high	fem.; "de alta resolución" as modifier.
+base peak	pico base	new		pico de base	high	masc. "Base peak chromatogram" = "cromatograma de pico base"; BPC stays.
+fragment ion	ion fragmento	new	TrickyTerminology.md	fragmento	high	masc.; pl. iones fragmento. Use where English says fragment; "ion producto" where English says product.
+polarity	polaridad	new			high	fem.
+deconvolution	deconvolución	new		desconvolución	medium	fem.
+average mass	masa promedio	new		masa media	medium	fem. Average-isotope mass, opposed to "masa monoisotópica". Not a statistical mean.
+neutral mass	masa neutra	new	TrickyTerminology.md		high	fem.
+mass shift	desplazamiento de masa	new		cambio de masa	medium	masc.
+TIC	TIC	new			high	Not translated.
+isolation width	ancho de aislamiento	new		anchura de aislamiento	medium	masc. Use "ancho" for width everywhere (ancho del pico, ancho de ventana).
+parallel reaction monitoring	monitorización de reacciones en paralelo	new		monitoreo de reacciones en paralelo (Latin America)	medium	fem. Prefer the acronym PRM in labels.
+mass-to-charge	relación masa/carga	new		relación masa-carga	high	fem. Prefer m/z in labels.
+dwell time	tiempo de permanencia	new	TrickyTerminology.md	dwell time	medium	masc. Time per transition on a triple quadrupole; not "tiempo de inyección".
+ion type	tipo de ion	new			high	masc.; pl. tipos de ion.
+reporter ion	ion reportero	new		ion indicador	medium	masc.; pl. iones reporteros (TMT/iTRAQ).
+demultiplex	desmultiplexar	new	TrickyTerminology.md	demultiplexar	low	verb; noun "desmultiplexación" (fem.).
+centroid	centroide	new			high	masc.
+FAIMS	FAIMS	new			high	Not translated.
+MRM	MRM	new		monitorización de reacciones múltiples (expansion)	high	Not translated.
+Da	Da; kDa	new			high	Unit; not translated, no plural.
+low resolution	baja resolución	new			high	fem.
+cycle time	tiempo de ciclo	new			high	masc.
+ion trap	trampa de iones	new		trampa iónica	high	fem.
+MSX	MSX	new			high	Not translated.
+ion mobility spectrometry	espectrometría de movilidad iónica	new		IMS	high	fem.
+high-energy	de alta energía	new			medium	modifier: "espectros de alta energía" (Waters MSE).
+drift tube	tubo de deriva	new			high	masc.
+y ion	ion y	new		ion tipo y	high	masc.; "iones y", "iones b". Letter stays lowercase.
+peak	pico	new			high	masc.; pl. picos.
+retention time	tiempo de retención	new		TR	high	masc.; pl. tiempos de retención. Abbreviation RT stays RT in the UI.
+replicate	réplica	new	TrickyTerminology.md	replicado	high	fem.; pl. réplicas. Skyline's unit of results.
+iRT	iRT	new		tiempo de retención normalizado (gloss)	high	masc. Not translated; "valor de iRT", "base de datos de iRT".
+chromatogram	cromatograma	new			high	masc. (el cromatograma).
+regression	regresión	new			high	fem. slope = pendiente; intercept = ordenada en el origen.
+intensity	intensidad	new			high	fem.
+background	fondo	new		ruido de fondo	high	masc.; modifier "de fondo". Signal background.
+mean / average; median	media; mediana	new		promedio	high	both fem. "average" as modifier = "medio/a" or "promedio".
+peak boundaries	límites del pico	new		límites de integración	medium	masc. pl. "Imputar límites de pico".
+threshold; cutoff	umbral; valor de corte	new		punto de corte; límite	high	both masc. Keep them distinct as in the English.
+concentration	concentración	new			high	fem.
+peak area	área del pico	new		área de pico	high	fem. but "el área"; pl. "áreas de pico". Graph title "Peak Areas" = "Áreas de pico".
+abundance	abundancia	new			high	fem.
+analyte	analito	new			high	masc.
+sample; sample type	muestra; tipo de muestra	new			high	muestra fem.; tipo masc.
+quantification	cuantificación	new			high	fem. Verb "cuantificar"; "quantitative" = "cuantitativo".
+rank	rango	new		posición; orden	medium	masc. Intensity rank of a transition or peak. "range" is "intervalo", never "rango".
+blank	muestra cero	new	TrickyTerminology.md	blanco	high	fem. Sample type: matrix with internal standard, no analyte. Do not write "blanco" (that is Double blank).
+internal standard; surrogate standard	estándar interno; estándar sustituto	new	TrickyTerminology.md	patrón interno (Spain); EI; estándar subrogado	high	masc.; pl. estándares internos. Use "estándar", never "patrón".
+fold change	fold change	new	TrickyTerminology.md	veces de cambio; factor de cambio; cambio (veces)	medium	masc. (el fold change). Kept in English; "log2 fold change".
+calibration curve	curva de calibración	new	TrickyTerminology.md	curva de calibrado (Spain)	high	fem.
+normalization; normalize	normalización; normalizar	new			high	normalización fem. "Normalization method" = "método de normalización".
+batch	lote	new		serie analítica	medium	masc. Group of samples acquired together.
+FWHM	FWHM	new		ancho a media altura (expansion)	high	Keep FWHM in labels; expansion "ancho a media altura".
+group comparison	comparación de grupos	new			high	fem.; pl. comparaciones de grupos.
+gradient	gradiente	new			high	masc. LC gradient; "duración del gradiente".
+peak picking	selección de picos	new	TrickyTerminology.md	detección de picos	medium	fem. Choosing among candidate peaks. Vendor "peak picking" (centroiding) is also "selección de picos".
+coefficient of variation (CV)	coeficiente de variación (CV)	new			high	masc. CV stays; context separates it from compensation voltage.
+integrate / integration	integrar / integración	new			high	integración fem.
+extracted	extraído	new			high	adj., agrees. Chromatograms and files alike.
+standard deviation	desviación estándar	new		desviación típica (Spain)	high	fem.
+retention time alignment	alineación de tiempos de retención	new		alineamiento	medium	fem. Verb "alinear".
+peak width	ancho del pico	new		anchura de pico	medium	masc.
+retention time prediction	predicción del tiempo de retención	new	TrickyTerminology.md		high	fem.
+predicted retention time	tiempo de retención predicho	new	TrickyTerminology.md	tiempo de retención esperado	medium	masc. "predicho" for model output; "esperado" only where English says expected.
+noise	ruido	new			high	masc.
+limit of detection / quantification	límite de detección / límite de cuantificación	new	TrickyTerminology.md	LD / LC	high	masc. Abbreviations LOD / LOQ / LLOQ stay.
+relative abundance	abundancia relativa	new			high	fem.
+imputation	imputación	new	TrickyTerminology.md		medium	fem.; verb "imputar".
+p-value	valor p	new		p-valor	high	masc.; pl. valores p.
+matrix	matriz	new		efecto matriz (matrix effect)	high	fem.; pl. matrices.
+confidence interval	intervalo de confianza	new			high	masc.
+interference	interferencia	new			high	fem.
+coelution	coelución	new		co-elución	high	fem.; verb "coeluir".
+fold change cutoff	valor de corte de fold change	new			medium	masc.
+quality control	control de calidad	new	TrickyTerminology.md	QC; CC	high	masc. Sample-type value "Control de calidad"; abbreviation QC stays.
+hydrophobicity	hidrofobicidad	new			high	fem.
+volcano plot	gráfico de volcán	new	TrickyTerminology.md	volcano plot	medium	masc.
+weighting	ponderación	new	TrickyTerminology.md	peso	high	fem. "Regression weighting" = "Ponderación de la regresión".
+ratio to standard	relación con el estándar	new		cociente; razón; ratio	medium	fem. ratio = "relación" everywhere: "relación ligero/pesado", "relación de áreas".
+adjusted p-value	valor p ajustado	new			high	masc.
+Savitzky-Golay	Savitzky-Golay	new			high	Proper name; "suavizado de Savitzky-Golay".
+smoothing	suavizado	new			high	masc.
+dilution	dilución	new			high	fem. "Dilution factor" = "factor de dilución".
+solvent	disolvente	new		solvente	medium	masc.
+ranked	ordenado por rango	new		clasificado	medium	adj. phrase, agrees.
+extracted ion chromatogram (XIC)	cromatograma de iones extraídos (XIC)	new	TrickyTerminology.md	cromatograma de ion extraído	high	masc. XIC stays.
+biological replicate	réplica biológica	new			high	fem.; "réplica técnica" for technical replicate.
+signal-to-noise	relación señal/ruido	new		S/N	high	fem.
+chromatography	cromatografía	new			high	fem.
+missing value	valor faltante	new	TrickyTerminology.md	valor ausente; valor perdido	medium	masc. For a missing file or peak use "que falta" or "no encontrado".
+peak shape	forma del pico	new			high	fem.
+label-free	sin marcaje	new		label-free; libre de marcaje	medium	"cuantificación sin marcaje".
+baseline	línea base	new		línea de base	high	fem. Chromatographic baseline.
+outlier	valor atípico	new			high	masc.; pl. valores atípicos.
+peptide / peptides	péptido / péptidos	new			high	masc.
+protein	proteína	new			high	fem.
+search (peptide search)	búsqueda (búsqueda de péptidos); búsqueda en base de datos	new			high	fem. "Import Peptide Search" = "Importar búsqueda de péptidos".
+spectrum / spectra	espectro / espectros	new		espectro de masas	high	masc.
+target (vs decoy)	diana	new	TrickyTerminology.md	objetivo; real (in real/señuelo)	medium	fem.; pl. dianas; invariable as apposition (péptidos diana).
+sequence; modified sequence	secuencia; secuencia modificada	new			high	fem.
+score (noun / verb)	puntuación / puntuar	new	TrickyTerminology.md	score; puntaje (Latin America)	medium	puntuación fem. "scoring" = "puntuación"; "scored" = "puntuado".
+spectral library; library	biblioteca espectral; biblioteca	new		biblioteca de espectros; librería (wrong)	high	fem. Never "librería".
+match	coincidencia; coincidir	new		correspondencia; emparejar	medium	coincidencia fem. "Library Match" = "Coincidencia con la biblioteca"; "matching" adj. = "coincidente".
+FDR	FDR	new	TrickyTerminology.md		high	fem. (la FDR). Not translated; expansion in the false discovery rate row.
+decoy (adj / noun)	señuelo	new	TrickyTerminology.md	decoy	high	masc.; pl. señuelos; invariable as apposition (péptidos señuelo).
+isotope; isotope label; label type	isótopo; marcaje isotópico; tipo de marcaje	new		etiqueta isotópica; marca isotópica	medium	all masc. "Isotope label type" = "Tipo de marcaje isotópico"; "labeled" = "marcado".
+modification	modificación	new		fija / variable	high	fem. "static/fixed" = "fija"; "variable" = "variable"; "Max variable mods" = "Máx. de modificaciones variables".
+feature	característica	new		rasgo; feature	medium	fem. Both model input features and LC-MS features.
+background proteome	proteoma de fondo	new	TrickyTerminology.md		low	masc. Skyline-specific.
+q-value	valor q	new	TrickyTerminology.md	q-valor	medium	masc.; pl. valores q. Keep the letter q.
+FASTA file	archivo FASTA	new		archivo en formato FASTA	high	masc.
+mProphet	mProphet	new			high	Not translated.
+peak scoring model	modelo de puntuación de picos	new			medium	masc.
+q value	valor q	new	TrickyTerminology.md	q-valor	medium	Same as q-value.
+gene; species	gen; especie	new			high	gen masc. (pl. genes); especie fem.
+library spectrum	espectro de la biblioteca	new			high	masc.
+dot product (dotp)	producto escalar (dotp)	new	TrickyTerminology.md	producto punto	medium	masc. dotp / idotp / rdotp stay.
+N-terminal	N-terminal	new			high	adj., invariable gender: "péptido N-terminal", "modificación N-terminal".
+heavy / light	pesado / ligero	new	TrickyTerminology.md	liviano (Latin America)	high	adj., agree: "péptido pesado", "forma ligera". Isotope label types.
+accession	número de acceso	new		identificador; código de acceso	medium	masc. Protein database accession.
+peptide list	lista de péptidos	new			high	fem.
+Percolator	Percolator	new			high	Not translated.
+enzyme; digestion; cleavage	enzima; digestión; corte	new	TrickyTerminology.md	escisión (cleavage)	high	all fem. except corte (masc.). "Cleavage site" = "sitio de corte".
+redundant library	biblioteca redundante	new			medium	fem.
+cosine	coseno	new		similitud del coseno	high	masc.
+isotope distribution	distribución isotópica	new		patrón isotópico (do not use)	high	fem.
+C-terminal	C-terminal	new			high	adj., invariable gender.
+protein group	grupo de proteínas	new	TrickyTerminology.md		high	masc.; pl. grupos de proteínas. Proteins indistinguishable by their peptides.
+terminus	extremo	new		terminal	high	masc.: "extremo N", "extremo C".
+false discovery rate	tasa de falsos descubrimientos	new	TrickyTerminology.md	tasa de descubrimiento falso; tasa de falsos positivos (wrong)	high	fem. With the acronym: "tasa de falsos descubrimientos (FDR)".
+crosslink	entrecruzamiento; agente entrecruzante (crosslinker)	new		cross-link; enlace cruzado	low	entrecruzamiento masc.; verb "entrecruzar".
+search engine	motor de búsqueda	new	TrickyTerminology.md		high	masc.; pl. motores de búsqueda.
+posterior error probability	probabilidad de error posterior	new		probabilidad posterior de error	medium	fem. Acronym PEP stays.
+targeted proteomics	proteómica dirigida	new		proteómica dirigida a dianas	high	fem. "targeted" as method adjective = "dirigido/a".
+isotope dot product	producto escalar isotópico (idotp)	new	TrickyTerminology.md		low	masc.
+carbamidomethyl	Carbamidomethyl	new		carbamidometilación (prose)	high	UniMod name stays English inside modification names.
+parsimony	parsimonia	new			medium	fem. "protein parsimony" = "parsimonia de proteínas".
+protein inference	inferencia de proteínas	new			medium	fem.
+stable isotope	isótopo estable	new			high	masc.
+non-redundant	no redundante	new			high	adj.
+oxidation	oxidación	new			high	fem. UniMod name "Oxidation (M)" stays English.
+structural modification	modificación estructural	new			medium	fem. Opposed to "modificación isotópica".
+crosslinked peptides	péptidos entrecruzados	new			low	masc. pl.
+library dot product	producto escalar con la biblioteca (dotp)	new	TrickyTerminology.md		low	masc.
+unique peptide	péptido único	new	TrickyTerminology.md		high	masc.; pl. péptidos únicos. "proteotypic" = "proteotípico".
+cut-off score	puntuación de corte	new	TrickyTerminology.md	umbral de puntuación	medium	fem.
+protein-level	a nivel de proteína	new			medium	modifier phrase: "FDR a nivel de proteína".
+missed cleavage	corte omitido	new	TrickyTerminology.md	corte perdido; sitio de corte no digerido	low	masc.; pl. cortes omitidos. "Max missed cleavages" = "Máx. de cortes omitidos".
+semi-supervised	semisupervisado	new			high	adj.; "aprendizaje semisupervisado".
+peptide-level	a nivel de péptido	new			medium	modifier phrase.
+document	documento	new			high	masc. The Skyline document.
+settings; Peptide Settings; Transition Settings	configuración; Configuración de péptidos; Configuración de transiciones	new	Microsoft Spanish UI	ajustes; parámetros	high	fem. Menu "Settings" = "Configuración". "Options" = "Opciones".
+results / result file	resultados / archivo de resultados	new			high	masc.
+import (verb / noun)	importar / importación	new	Microsoft Spanish UI		high	Buttons and menus use the infinitive "Importar".
+default	predeterminado	new	Microsoft Spanish UI	por defecto	high	adj., agrees: "valor predeterminado". "Default ({0})" = "Predeterminado ({0})".
+target(s) (Skyline tree items)	diana / dianas	new	TrickyTerminology.md	objetivos	medium	fem. Pane title "Dianas". Covers proteins, peptides, molecules, precursors and transitions in the tree.
+tool; external tool	herramienta; herramienta externa	new	Microsoft Spanish UI		high	fem. Menu "Tools" = "Herramientas".
+report	informe	new	Microsoft Spanish UI	reporte (Latin America)	high	masc.; pl. informes.
+molecule; small molecule	molécula; molécula pequeña	new		compuesto de bajo peso molecular	high	fem.; pl. moléculas pequeñas.
+filter	filtro / filtrar	new	Microsoft Spanish UI		high	filtro masc.
+export	exportar / exportación	new	Microsoft Spanish UI		high	Buttons and menus use the infinitive "Exportar".
+formula	fórmula	new			high	fem.
+explicit (value)	explícito	new	TrickyTerminology.md	definido explícitamente	medium	adj., agrees: "tiempo de retención explícito". User-entered value that overrides the computed one.
+annotation	anotación	new			high	fem.; pl. anotaciones.
+grid; Document Grid	cuadrícula; Cuadrícula de documento	new	Microsoft Spanish UI	tabla; rejilla	medium	fem. "Results Grid" = "Cuadrícula de resultados".
+graph; plot; chart	gráfico	new	Microsoft Spanish UI	gráfica	high	masc. One word for all three.
+molecule list	lista de moléculas	new			high	fem.
+custom	personalizado	new	Microsoft Spanish UI		high	adj., agrees: "informe personalizado", "molécula personalizada".
+upload; download	cargar; descargar	new	Microsoft Spanish UI	subir	medium	"cargar en Panorama". Also "load" = "cargar"; context makes it clear.
+node (tree)	nodo	new	Microsoft Spanish UI		high	masc.
+layout	diseño	new	Microsoft Spanish UI	disposición	medium	masc. Window layout: "diseño de ventanas".
+chemical formula	fórmula química	new			high	fem. "Molecular formula" = "fórmula molecular".
+audit log	registro de auditoría	new	Microsoft Spanish UI		high	masc.
+axis; legend; zoom	eje; leyenda; zoom	new	Microsoft Spanish UI	ampliar / reducir (zoom in / out)	high	eje masc.; leyenda fem.; zoom masc. "Zoom In" = "Acercar"; "Zoom Out" = "Alejar".
+Refine	Refinar	new		Depurar	medium	Menu name and command "Refinar"; noun "refinamiento" (masc.).
+small molecule	molécula pequeña	new			high	Same as the molecule row.
+HMDB	HMDB	new			high	Not translated.
+raw file	archivo de datos sin procesar	new	Microsoft Spanish UI	archivo raw; archivo de datos brutos	medium	masc. Vendor instrument data file. Keep ".raw" extensions and "RAW" format names as written.
+InChI	InChI	new			high	Not translated.
+SMILES	SMILES	new			high	Not translated.
+double blank	muestra blanco	new	TrickyTerminology.md	doble blanco; blanco de matriz	medium	fem.; pl. muestras blanco. Sample type with neither analyte nor internal standard.
+normalized area	área normalizada	new	TrickyTerminology.md		high	fem. (el área normalizada).
+prediction	predicción	new	TrickyTerminology.md		high	fem. Settings tab "Prediction" = "Predicción"; adj. "predicho".
+proteotypic	proteotípico	new	TrickyTerminology.md		high	adj. Not a synonym of "único".
+standard	estándar	new		patrón (Spain; do not use)	high	masc.; pl. estándares. Also adj. invariable in gender: "curva estándar".
+global standard	estándar global	new			medium	masc. Standard-type value.
+standard type	tipo de estándar	new			high	masc. "Internal standard type" = "Tipo de estándar interno".
+calibration	calibración	new		calibrado (Spain)	high	fem. Verb "calibrar".
+calibrator	calibrador	new			medium	masc.
+optimization; optimization library	optimización; biblioteca de optimización	new			high	fem. CE / DP / CoV optimization.
+calculator	calculadora	new		calculador	medium	fem. "iRT calculator" = "calculadora de iRT"; "retention time calculator" = "calculadora de tiempos de retención".
+iRT database	base de datos de iRT	new			high	fem.
+isolation list	lista de aislamiento	new			high	fem. Exported inclusion list for PRM / DIA.
+normalization method	método de normalización	new			high	masc.
+candidate peak	pico candidato	new			high	masc.; pl. picos candidatos.
+precursor candidate	candidato de precursor	new			low	masc. A candidate peak for a precursor, not a candidate precursor (Osprey).
+precursor candidate peak	pico candidato del precursor	new			low	masc. (Osprey).
+candidate	candidato	new			high	masc.
+apex	ápice	new		máximo del pico	medium	masc. Peak apex.
+best peak	mejor pico	new			high	masc.
+missing peak	pico ausente	new		pico faltante	medium	masc.
+re-pick (a peak)	volver a seleccionar (un pico)	new			medium	"peaks re-picked" = "picos seleccionados de nuevo".
+impute (peak boundaries)	imputar (límites de pico)	new			medium	verb.
+synchronize integration	sincronizar integración	new			medium	Command name.
+fragment	fragmento	new		ion fragmento	high	masc.
+ion	ion	new			high	masc.; pl. iones; no accent.
+ion series	serie de iones	new			high	fem.
+special ions	iones especiales	new			medium	masc. pl. Reporter and custom ions in Transition Settings.
+NCE	NCE	new		energía de colisión normalizada (expansion)	high	fem. Not translated in labels.
+MS level	nivel de MS	new		nivel MS	medium	masc.
+gas phase fractionation	fraccionamiento en fase gaseosa	new		GPF	high	masc.
+amino acid	aminoácido	new			high	masc.; pl. aminoácidos.
+residue	residuo	new			high	masc. Amino-acid residue. Statistical "residual" is also "residuo"; context decides.
+proteome	proteoma	new			high	masc. (el proteoma).
+proteomics	proteómica	new			high	fem. UI mode value "Proteómica".
+associate proteins	asociar proteínas	new			medium	Command; noun "asociación de proteínas".
+subset proteins	proteínas subconjunto	new		proteínas subsumidas	low	fem. pl. Proteins whose peptides are all contained in another protein.
+ambiguous match	coincidencia ambigua	new			medium	fem.
+entrapment	entrapment	new		atrapamiento	low	masc. Kept in English: "péptidos de entrapment", "FDR por entrapment" (Osprey).
+target-decoy competition	competición diana-señuelo	new		competencia diana-señuelo (Latin America)	medium	fem.
+PEP	PEP	new			high	fem. Not translated.
+protein parsimony	parsimonia de proteínas	new			medium	fem.
+detection(s)	detección / detecciones	new			medium	fem. Precursors passing the current cutoff (Osprey).
+first pass	primera pasada	new		primer paso	medium	fem. Osprey two-pass FDR; "first-pass FDR" = "FDR de primera pasada".
+second pass	segunda pasada	new			medium	fem.
+reconciliation (cross-run)	reconciliación (entre análisis)	new		conciliación	low	fem. Aligning integration boundaries of a peptide across runs (Osprey).
+peak co-assignment	asignación duplicada de pico	new		coasignación de picos	low	fem. One peak claimed by more than one precursor.
+per-run	por análisis	new			medium	modifier phrase.
+cross-run	entre análisis	new			medium	modifier phrase.
+run (Osprey invocation)	ejecución	new			high	fem. One invocation of a program; verb "ejecutar". Never "análisis" or "corrida".
+experiment	experimento	new			high	masc.
+experiment-level	a nivel de experimento	new			medium	modifier phrase.
+model	modelo	new			high	masc.
+feature (model input)	característica	new			medium	fem. Same word as the feature row.
+training	entrenamiento	new			high	masc.; verb "entrenar"; "Train Model" = "Entrenar modelo".
+iteration	iteración	new			high	fem.
+cross-validation	validación cruzada	new			high	fem.
+fold (cross-validation)	partición	new		pliegue; fold	medium	fem. Not related to "fold change".
+learning rate	tasa de aprendizaje	new			high	fem.
+regularization	regularización	new			high	fem.
+coefficient	coeficiente	new			high	masc.
+linear model	modelo lineal	new			high	masc.
+correlation	correlación	new			high	fem.
+residual	residuo	new		residual	high	masc. Statistical residual; pl. residuos.
+consensus	consenso	new			high	masc.
+kernel density	densidad kernel	new		densidad de núcleo	medium	fem. "kernel density estimate" = "estimación de densidad kernel".
+LOESS	LOESS	new			high	Algorithm name; not translated.
+sharpness	nitidez	new		agudeza	low	fem. Peak-shape score (Osprey).
+estimate	estimación / estimar	new			high	estimación fem.
+aggregation	agregación	new			high	fem.
+slope; intercept	pendiente; ordenada en el origen	new		intersección	medium	pendiente fem.; ordenada fem.
+equation	ecuación	new			high	fem.
+offset	desplazamiento	new			medium	masc.
+range	intervalo	new		rango (do not use)	medium	masc. "m/z range" = "intervalo de m/z". "rango" is reserved for rank.
+width	ancho	new		anchura	medium	masc.
+window	ventana	new			high	fem. Both time / m/z windows and UI windows. "Time window" = "Ventana de tiempo".
+time window	ventana de tiempo	new			high	fem.
+data point	punto de datos	new		punto	medium	masc.; pl. puntos de datos. "points across the peak" = "puntos a lo largo del pico".
+histogram	histograma	new			high	masc.
+ratio	relación	new		cociente; razón; ratio	medium	fem.
+quantitative	cuantitativo	new			high	adj. "Only Quantitative" = "Solo cuantitativas" (transiciones).
+measured; calculated; expected	medido; calculado; esperado	new			high	adj., agree.
+mass spectrometry	espectrometría de masas	new			high	fem.
+vendor	fabricante	new		proveedor	high	masc. Instrument vendor.
+file	archivo	new	Microsoft Spanish UI	fichero (Spain; do not use)	high	masc.
+input file	archivo de entrada	new			high	masc.
+output file	archivo de salida	new			high	masc.
+intermediate file	archivo intermedio	new			high	masc. Osprey per-stage files.
+temporary file	archivo temporal	new			high	masc.
+scores file	archivo de puntuaciones	new			medium	masc. Osprey .scores.parquet.
+spectra cache	caché de espectros	new			medium	fem. (la caché).
+cache	caché	new			high	fem. (la caché).
+folder	carpeta	new	Microsoft Spanish UI		high	fem.
+directory	directorio	new			high	masc. Only where English says directory (command line); otherwise "carpeta".
+path	ruta	new	Microsoft Spanish UI		high	fem.
+database	base de datos	new			high	fem.; pl. bases de datos.
+template	plantilla	new			high	fem.
+server	servidor	new			high	masc.
+account	cuenta	new			high	fem.
+command line; command	línea de comandos; comando	new	Microsoft Spanish UI		high	línea fem.; comando masc.
+argument	argumento	new			high	masc. Argument names (--in, --out) are never translated.
+option	opción	new	Microsoft Spanish UI		high	fem.
+value	valor	new			high	masc.
+column	columna	new			high	fem.
+row	fila	new	Microsoft Spanish UI		high	fem.
+row group	grupo de filas	new			medium	masc. Parquet row group.
+header	encabezado	new	Microsoft Spanish UI	cabecera	medium	masc.
+line	línea	new			high	fem. "On line {0}" = "En la línea {0}".
+index	índice	new			high	masc.
+version	versión	new			high	fem.
+format	formato	new			high	masc.
+memory	memoria	new			high	fem.
+parallel	en paralelo	new		paralelo	high	adverbial; adj. "paralelo".
+cores (CPU)	núcleos	new			high	masc. pl.
+task	tarea	new			high	fem. Task names (PerFileScoring ...) are never translated.
+diagnostics	diagnóstico	new			medium	masc. sing. in Spanish.
+model diagnostics	diagnóstico del modelo	new			medium	masc.
+search settings	configuración de búsqueda	new			high	fem.
+log	registro	new	Microsoft Spanish UI	log	high	masc. "log file" = "archivo de registro". Math log (log2, log10) is not translated.
+unique	único	new			high	adj.
+duplicate	duplicado	new			high	adj. and noun; verb "duplicar".
+damaged / corrupt	dañado	new	Microsoft Spanish UI	corrupto	high	adj.
+missing	faltante; falta	new		ausente	medium	Choose per sentence: "Falta el archivo {0}"; "valores faltantes".
+not found	no encontrado	new		no se encontró	high	In sentences: "No se encontró el archivo {0}."
+invalid	no válido	new	Microsoft Spanish UI	inválido	high	adj. phrase: "valor no válido".
+unsupported	no compatible	new	Microsoft Spanish UI	no admitido	medium	"formato no compatible"; "no se admite" in sentences.
+failed	error; no se pudo	new		falló	medium	"Failed to read {0}" = "No se pudo leer {0}". "failed" as status = "con error".
+permission	permiso	new			high	masc.
+Error:	Error:	new			high	Exact prefix; code matches it. Do not change case or punctuation.
+Warning:	Advertencia:	new	Microsoft Spanish UI		high	Exact prefix; code matches it. Never "Aviso:" or "Atención:".
+elapsed	transcurrido	new		tiempo transcurrido	high	adj.
+OK	Aceptar	new	Microsoft Spanish UI		high	Button.
+Cancel	Cancelar	new	Microsoft Spanish UI		high	Button.
+Browse...	Examinar...	new	Microsoft Spanish UI		high	Button.
+Apply	Aplicar	new	Microsoft Spanish UI		high	Button.
+Close	Cerrar	new	Microsoft Spanish UI		high	Button.
+Open; Save; Save As...	Abrir; Guardar; Guardar como...	new	Microsoft Spanish UI		high	Commands.
+Add; Remove; Delete	Agregar; Quitar; Eliminar	new	Microsoft Spanish UI	Añadir; Borrar	high	"Remove" (from a list or document) = "Quitar"; "Delete" (destroys) = "Eliminar". "Remove All" = "Quitar todo".
+Edit; Edit List...	Editar; Editar lista...	new	Microsoft Spanish UI		high	Command "Editar"; the Edit menu is "Edición".
+Rename	Cambiar nombre	new	Microsoft Spanish UI	Renombrar	high	Command.
+Copy; Cut; Paste	Copiar; Cortar; Pegar	new	Microsoft Spanish UI		high	Commands.
+Undo; Redo	Deshacer; Rehacer	new	Microsoft Spanish UI		high	Commands.
+Insert	Insertar	new	Microsoft Spanish UI		high	Command.
+Select; selection	Seleccionar; selección	new	Microsoft Spanish UI		high	"Choose" = "Elegir".
+Find	Buscar	new	Microsoft Spanish UI		high	Command.
+Next; Back; Finish	Siguiente; Atrás; Finalizar	new	Microsoft Spanish UI		high	Wizard buttons; keep the > and < marks.
+Yes; No	Sí; No	new	Microsoft Spanish UI		high	Buttons.
+Retry; Skip; Ignore; Abort	Reintentar; Omitir; Ignorar; Anular	new	Microsoft Spanish UI		high	Buttons.
+Continue	Continuar	new	Microsoft Spanish UI		high	Button.
+Overwrite	Sobrescribir	new	Microsoft Spanish UI		high	Command.
+Install; Update; Upgrade	Instalar; Actualizar; Actualizar	new	Microsoft Spanish UI		high	Commands; noun "instalación".
+Share	Compartir	new	Microsoft Spanish UI		high	Command (Share document).
+Preview	Vista previa	new	Microsoft Spanish UI		high	fem.
+Advanced	Avanzadas	new	Microsoft Spanish UI	Avanzado	medium	"Advanced..." (options) = "Avanzadas..."; "Show Advanced >>" = "Mostrar opciones avanzadas >>".
+Options	Opciones	new	Microsoft Spanish UI		high	fem. pl.
+Properties	Propiedades	new	Microsoft Spanish UI		high	fem. pl.
+View	Ver	new	Microsoft Spanish UI	vista	high	Menu "View" = "Ver"; a saved view (noun) = "vista" (fem.).
+Help	Ayuda	new	Microsoft Spanish UI		high	Menu.
+Show; Hide	Mostrar; Ocultar	new	Microsoft Spanish UI		high	Commands.
+Name; Description; Note	Nombre; Descripción; Nota	new	Microsoft Spanish UI		high	Labels.
+Message; Details	Mensaje; Detalles	new	Microsoft Spanish UI		high	Labels.
+None; All	Ninguno; Todo	new	Microsoft Spanish UI	Todos	high	Agree with the noun when it is known (Ninguna, Todas).
+Unit; Units	Unidad; Unidades	new			high	fem.
+Up; Down	Arriba; Abajo	new	Microsoft Spanish UI	Subir; Bajar	medium	List-reorder buttons.
+Test	Probar	new	Microsoft Spanish UI		medium	Button that tests a setting.
+tutorial	tutorial	new			high	masc.; pl. tutoriales.
+keyboard shortcuts	métodos abreviados de teclado	new	Microsoft Spanish UI	atajos de teclado	medium	masc. pl.
+font size	tamaño de fuente	new	Microsoft Spanish UI		high	masc.
+Immediate Window	Ventana Inmediato	new	Visual Studio ES		medium	fem. Skyline's command console window.
+Live Reports	Informes dinámicos	new		Informes en vivo	low	masc. pl.
+Results Grid	Cuadrícula de resultados	new			medium	fem.
+Spectrum Grid	Cuadrícula de espectros	new			medium	fem.
+Library Match	Coincidencia con la biblioteca	new			medium	fem. Spectrum view title.
+Replicate Comparison; Peptide Comparison	Comparación de réplicas; Comparación de péptidos	new			high	fem. Graph types.
+Split Graph	Dividir gráfico	new			medium	Command.
+Transform	Transformación	new		Transformar	medium	fem. Chromatogram display transform submenu.
+interpolated	interpolado	new			high	adj.
+second derivative	segunda derivada	new			high	fem.
+UI mode: Proteomics; Molecule; Mixed	Proteómica; Molécula; Mixto	new			medium	Values of the user-interface mode selector.
+Panorama	Panorama	new			high	Product name; not translated.

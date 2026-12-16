@@ -181,7 +181,8 @@ namespace pwiz.Common.SystemUtil
 
         /// <summary>
         /// The error prefix in each language Skyline and Osprey are translated into: English,
-        /// Japanese and Chinese (full-width colon), and Russian. Literals rather than resources because
+        /// Japanese and Chinese (full-width colon), Russian, German and French (Spanish writes
+        /// "Error:" as English does). Literals rather than resources because
         /// PortableUtil carries no .resx, and because a reader of a log - SkylineRunner, a
         /// regression gate - must recognize an error from ANY language, not only the current
         /// UI culture's. Mirrors SkylineRunner's ErrorChecker, which cannot reference this
@@ -194,7 +195,9 @@ namespace pwiz.Common.SystemUtil
             // ReSharper disable LocalizableElement
             "\u30A8\u30E9\u30FC\uFF1A", // ja
             "\u9519\u8BEF\uFF1A",       // zh-CHS
-            "\u041E\u0448\u0438\u0431\u043A\u0430:" // ru
+            "\u041E\u0448\u0438\u0431\u043A\u0430:", // ru
+            "Fehler:",                              // de
+            "Erreur :"                              // fr
             // ReSharper restore LocalizableElement
         };
 

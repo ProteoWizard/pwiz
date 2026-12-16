@@ -93,6 +93,8 @@ namespace SkylineTester
             {"tr-TR", "Turkish"},
             {"ja", "Japanese"},
             {"ru", "Russian"},
+            {"de", "German"},
+            {"es", "Spanish"},
             {"zh-Hans", "Chinese"}   // Was zh-CHS before the branch-wide zh-CHS -> zh-Hans resx rename
         };
 
@@ -1702,8 +1704,10 @@ namespace SkylineTester
                 testsEnglish,
                 testsChinese,
                 testsFrench,
+                testsGerman,
                 testsJapanese,
                 testsRussian,
+                testsSpanish,
                 testsTurkish,
                 // testsTree,  // Don't save testsTree to settings - prefer "SkylineTester test list.txt" file
                                 // to avoid confusion between two sources of truth for checked tests
@@ -2297,6 +2301,8 @@ namespace SkylineTester
         public CheckBox         TestsFrench                 { get { return testsFrench; } }
         public CheckBox         TestsJapanese               { get { return testsJapanese; } }
         public CheckBox         TestsRussian                { get { return testsRussian; } }
+        public CheckBox         TestsGerman                 { get { return testsGerman; } }
+        public CheckBox         TestsSpanish                { get { return testsSpanish; } }
         public CheckBox         TestsTurkish                { get { return testsTurkish; } }
         public RadioButton      TutorialsDemoMode           { get { return tutorialsDemoMode; } }
         public ComboBox         TutorialsLanguage           { get { return tutorialsLanguage; } }
@@ -2563,6 +2569,12 @@ namespace SkylineTester
                 return formName + ".ja.resx";
             if (Equals(languageName, "Russian"))
                 return formName + ".ru.resx";
+            if (Equals(languageName, "German"))
+                return formName + ".de.resx";
+            if (Equals(languageName, "French"))
+                return formName + ".fr.resx";
+            if (Equals(languageName, "Spanish"))
+                return formName + ".es.resx";
             return null;
         }
 
@@ -2582,7 +2594,7 @@ namespace SkylineTester
 
         private void PopulateFormsLanguageDiff(string language)
         {
-            var listLanguages = new List<string> { "English", "Chinese", "Japanese", "Russian" };
+            var listLanguages = new List<string> { "English", "Chinese", "Japanese", "Russian", "German", "French", "Spanish" };
             listLanguages.Remove(language);
             if (Equals(language, "English"))
                 listLanguages.Insert(0, string.Empty);

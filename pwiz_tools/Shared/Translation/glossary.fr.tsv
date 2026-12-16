@@ -1,0 +1,399 @@
+# French (France) term base for Skyline, SkylineCmd, Osprey and CarafeSharp. Drafters: use the `fr` cell exactly; `note` gives gender, plural and traps.
+# Lines starting with # are comments; the header line follows them. status=new everywhere: nothing here has been reviewed by a native-speaking scientist yet.
+# STYLE: Microsoft French (France) UI style. Address the user as "vous". Never "tu", never "on" for the user.
+# COMMANDS: menu items and buttons are infinitives: Ouvrir, Enregistrer sous..., Parcourir..., Annuler, OK, Appliquer, Fermer, Ajouter, Supprimer, Modifier, Importer, Exporter.
+# MENUS: Fichier, Édition, Affichage, Paramètres, Outils, Aide. Accented capitals are required (Édition, Échec, État, À propos).
+# CASE: sentence case, not English title case: "Paramètres des peptides", "Temps de rétention", "Grille du document". Only the first word and proper names are capitalized.
+# TYPOGRAPHY: put one ordinary space before : ; ! ? and inside « » (it is converted to a no-break space mechanically later). "&Nom :" not "&Nom:".
+# TYPOGRAPHY: quotes are « » ; keep "..." as three dots where English has them; do not change decimal examples, numbers, format items {0}, or accelerators (&).
+# MESSAGES: statements are full sentences ending with a period; questions "Voulez-vous ... ?"; instructions "Cliquez sur ...", "Sélectionnez ...", "Veuillez ..." only where English says please.
+# PREFIXES: the error prefix is exactly "Erreur :" and the warning prefix exactly "Avertissement :" (code matches them). Never "Attention :" or "Erreur:".
+# NEVER TRANSLATED: SRM, MRM, PRM, DIA, DDA, FDR, PEP, XIC, TIC, CCS, CE, DP, CV, NCE, FWHM, LOD, LOQ, QC, m/z, ppm, iRT, dotp, idotp, MS1, MS/MS, FASTA, UniMod names, file extensions,
+# NEVER TRANSLATED (cont.): command-line argument names, task names, product names (Skyline, SkylineCmd, Panorama, Osprey, CarafeSharp, mProphet, Percolator, Koina, DIA-NN, Orbitrap, SWATH). Units: Da, Th, min, ms, ppm.
+# STAY ENGLISH by decision: fold change, volcano plot, dwell time, entrapment (French scientists write them in English).
+# STANDARD: a quantification standard is "étalon" (étalon interne, étalon externe, étalon global, étalon de substitution, sample type "Étalon", courbe d'étalonnage, étalonnage).
+# STANDARD (cont.): the only exception is iRT: "standards iRT", "peptides standards iRT" (retention-time references, not calibrants). "standard" as "ordinary" stays "standard".
+# TRAPS: bibliothèque (never librairie); exactitude de masse (never précision de masse); taux de fausses découvertes (never taux de faux positifs); isolement (never isolation).
+# TRAPS: leurre for decoy, cible for target (pane "Cibles"); Blank = "Blanc" (matrix + internal standard), Double blank = "Blanc sans étalon interne" (never "Double blanc").
+# TRAPS: run (LC-MS acquisition) = analyse; run (program invocation) = exécution; replicate = réplicat; Save = Enregistrer (never Sauvegarder); Edit (verb) = Modifier (never Éditer).
+# TRAPS: product = ion produit, fragment = ion fragment; label (isotope) = marquage, label (axis) = étiquette; model = modèle and template = modèle (qualify if ambiguous).
+# GRAMMAR: adjectives agree (méthode programmée, peptides lourds, valeurs explicites). Appositions take the plural: peptides cibles, séquences leurres, ions produits.
+# GRAMMAR: use "de" compounds rather than noun stacks: "m/z du précurseur", "temps de rétention prédit", "type d'échantillon", "liste de transitions".
+# ONE WORD PER CONCEPT: where `fr` gives a single form for two English words (threshold/cutoff = seuil; graph/plot/chart = graphique; ratio = rapport), do not vary it.
+# confidence: high = settled; medium = competing forms exist; low = formed from attested parts, reviewer should confirm. evidence "TrickyTerminology.md" = decided there.
+en	fr	status	evidence	alternatives	confidence	note
+precursor	précurseur	new	TrickyTerminology.md	ion précurseur; ion parent (ancien)	high	masc.; pl. précurseurs. Forme courte pour l'arbre et les colonnes; jamais « parent ».
+transition	transition	new	TrickyTerminology.md	transition MRM	high	fém.; pl. transitions. Paire m/z précurseur - m/z produit.
+run (MS acquisition)	analyse	new	TrickyTerminology.md	run; acquisition; injection	medium	fém.; une acquisition LC-MS d'un échantillon. Si ambigu avec l'analyse de données, écrire « analyse LC-MS ». Ne pas écrire « run » ni « exécution » (réservé au lancement d'un programme).
+m/z	m/z	new	TrickyTerminology.md	rapport m/z; rapport masse sur charge	high	Jamais traduit; masc. (« le m/z du précurseur »); invariable.
+ion mobility	mobilité ionique	new		mobilité des ions	high	fém.
+method; export method	méthode ; exporter la méthode	new		méthode d'acquisition	high	fém.; méthode d'instrument (fichier). Commande de menu à l'infinitif : « Exporter la méthode ».
+charge; charge state	charge ; état de charge	new			high	fém. / masc.; pl. états de charge.
+DIA	DIA	new	TrickyTerminology.md	acquisition indépendante des données (DIA)	high	Sigle jamais traduit; « en mode DIA », « données DIA ». Développement seulement en texte explicatif.
+instrument	instrument	new		spectromètre de masse; appareil	high	masc.
+scan	scan	new		balayage (le processus); spectre	medium	masc.; pl. scans. Un spectre acquis (numéro de scan). Pour le processus ou le mode : balayage.
+transition list	liste de transitions	new			high	fém.
+tolerance	tolérance	new			high	fém.; « tolérance de m/z », « tolérance de masse ».
+MS/MS	MS/MS	new		MS2; SM/SM (rare)	high	Jamais traduit; « spectre MS/MS ». Ne pas écrire SM/SM.
+product ion	ion produit	new	TrickyTerminology.md	ion fragment; ion fils (ancien)	high	masc.; pl. ions produits. Rend « product » (colonnes Product m/z, Product Charge : « m/z du produit », « Charge du produit »). « fragment » se rend par ion fragment.
+precursor m/z	m/z du précurseur	new			high	masc.
+acquisition	acquisition	new			high	fém.; « méthode d'acquisition », « heure d'acquisition » (Acquired Time).
+collision energy	énergie de collision	new	TrickyTerminology.md	CE	high	fém.; sigle CE conservé.
+injection	injection	new	TrickyTerminology.md		high	fém.; une injection = un fichier acquis. « injection time » (accumulation des ions) = temps d'injection.
+resolution	résolution	new			high	fém.; ne pas confondre avec pouvoir de résolution (resolving power).
+DDA	DDA	new	TrickyTerminology.md	acquisition dépendante des données (DDA)	high	Sigle jamais traduit.
+isolation window; isolation scheme	fenêtre d'isolement ; schéma d'isolement	new	TrickyTerminology.md	fenêtre d'isolation (anglicisme)	medium	fém. / masc.; toujours « isolement », jamais « isolation ».
+adduct	adduit	new	TrickyTerminology.md		high	masc.; pl. adduits.
+declustering potential	potentiel de déclusterisation	new	TrickyTerminology.md	Declustering Potential (DP); potentiel de désolvatation	medium	masc.; sigle DP conservé : « Potentiel de déclusterisation (DP) » quand la place le permet.
+monoisotopic	monoisotopique	new			high	« masse monoisotopique ».
+ppm	ppm	new	TrickyTerminology.md		high	Unité, jamais traduite.
+mass error; mass accuracy	erreur de masse ; exactitude de masse	new	TrickyTerminology.md	précision de masse (usuel mais impropre)	medium	fém.; ne pas écrire « précision de masse » (précision = precision).
+compensation voltage	tension de compensation	new	TrickyTerminology.md	CV; CoV	medium	fém.; sigle CV conservé; ne pas confondre avec CV = coefficient de variation.
+scheduled	programmé	new	TrickyTerminology.md	scheduled; planifié	medium	S'accorde : méthode programmée, acquisition programmée, SRM programmé.
+resolving power	pouvoir de résolution	new	TrickyTerminology.md	pouvoir résolutif	high	masc.
+precursor ion	ion précurseur	new	TrickyTerminology.md	ion parent	high	masc.; pl. ions précurseurs.
+full-scan	balayage complet	new		full scan; MS en mode full scan	medium	masc.; onglet Full-Scan des paramètres de transition : « Balayage complet ».
+positive	positif	new		mode positif	high	Polarité : « mode positif », « ions positifs »; s'accorde.
+negative	négatif	new		mode négatif	high	Polarité; s'accorde.
+collisional cross section	section efficace de collision	new	TrickyTerminology.md	CCS	high	fém.; sigle CCS conservé.
+drift time	temps de dérive	new			high	masc.
+PRM	PRM	new	TrickyTerminology.md		high	Sigle jamais traduit.
+mass analyzer	analyseur de masse	new		analyseur	high	masc.
+total ion current	courant ionique total	new		TIC	high	masc.; « chromatogramme du courant ionique total ».
+scheduling	programmation	new	TrickyTerminology.md	planification	medium	fém.; programmation par temps de rétention. Voir scheduled.
+neutral loss	perte de neutre	new		perte neutre	high	fém.; pl. pertes de neutre.
+MS1 filtering	filtrage MS1	new	TrickyTerminology.md		low	masc.; terme propre à Skyline.
+SRM	SRM	new	TrickyTerminology.md		high	Sigle jamais traduit.
+retention time window	fenêtre de temps de rétention	new			high	fém.
+centroided; profile	centroïde ; profil	new	TrickyTerminology.md	en mode centroïde; en mode profil	medium	Pas d'adjectif « centroïdé » : « spectres en mode centroïde », « données en mode profil ».
+CCS	CCS	new	TrickyTerminology.md	section efficace de collision (CCS)	high	Sigle jamais traduit; fém. (la CCS).
+fragmentation	fragmentation	new			high	fém.
+Orbitrap	Orbitrap	new			high	Marque, jamais traduite.
+SWATH	SWATH	new			high	Marque, jamais traduite.
+high resolution	haute résolution	new			high	fém.; « spectromètre à haute résolution ».
+base peak	pic de base	new			high	masc.; « chromatogramme du pic de base ».
+fragment ion	ion fragment	new	TrickyTerminology.md	ion produit; ion fils	high	masc.; pl. ions fragments. Rend « fragment »; « product » = ion produit.
+polarity	polarité	new			high	fém.
+deconvolution	déconvolution	new			high	fém.
+average mass	masse moyenne	new			high	fém.; masse isotopique moyenne, à distinguer de « moyenne » statistique.
+neutral mass	masse neutre	new	TrickyTerminology.md	masse de la molécule neutre	medium	fém.; ne pas confondre avec perte de neutre.
+mass shift	décalage de masse	new		écart de masse; incrément de masse	medium	masc.
+TIC	TIC	new		courant ionique total	high	Sigle conservé; masc. (le TIC).
+isolation width	largeur d'isolement	new			medium	fém.; « isolement », pas « isolation ».
+parallel reaction monitoring	parallel reaction monitoring (PRM)	new		suivi de réactions parallèles	medium	Préférer le sigle PRM seul; le nom complet reste en anglais.
+mass-to-charge	rapport masse sur charge	new		rapport masse/charge; m/z	high	masc.; dans les libellés préférer m/z.
+dwell time	dwell time	new	TrickyTerminology.md	temps de séjour; temps d'acquisition par transition	medium	masc.; reste en anglais.
+ion type	type d'ion	new			high	masc.; pl. types d'ions.
+reporter ion	ion rapporteur	new		ion reporter	medium	masc.; pl. ions rapporteurs (TMT, iTRAQ).
+demultiplex	démultiplexer	new	TrickyTerminology.md	démultiplexage (nom)	medium	Verbe; nom masc. démultiplexage.
+centroid	centroïde	new	TrickyTerminology.md		medium	masc.
+FAIMS	FAIMS	new			high	Sigle jamais traduit.
+MRM	MRM	new	TrickyTerminology.md		high	Sigle jamais traduit.
+Da	Da	new		dalton; kDa	high	Unité inchangée; espace avant l'unité : « 0,5 Da » dans le texte, sans modifier les exemples décimaux.
+low resolution	basse résolution	new		faible résolution	high	fém.
+cycle time	temps de cycle	new			high	masc.
+ion trap	piège à ions	new		trappe ionique; piège ionique	high	masc.
+MSX	MSX	new			high	Nom de marque Thermo, jamais traduit.
+ion mobility spectrometry	spectrométrie de mobilité ionique	new		IMS	high	fém.
+high-energy	haute énergie	new		à haute énergie	medium	« spectres à haute énergie » (Waters MSE); invariable en apposition.
+drift tube	tube de dérive	new			high	masc.
+y ion	ion y	new			high	masc.; pl. ions y; de même ion b, ion a.
+peak	pic	new			high	masc.; pl. pics.
+retention time	temps de rétention	new		TR; RT	high	masc.; invariable au pluriel (les temps de rétention). Abréviation RT conservée dans les en-têtes.
+replicate	réplicat	new	TrickyTerminology.md	réplica; répétition	medium	masc.; pl. réplicats. Unité de résultats de Skyline.
+iRT	iRT	new	TrickyTerminology.md	temps de rétention normalisé (iRT)	high	Jamais traduit; masc. (l'iRT, les valeurs iRT).
+chromatogram	chromatogramme	new			high	masc.
+regression	régression	new			high	fém.; pente = slope, ordonnée à l'origine = intercept.
+intensity	intensité	new			high	fém.
+background	bruit de fond	new		fond; arrière-plan (informatique seulement)	medium	masc.; signal de fond. Pour « background proteome » voir protéome de fond. « arrière-plan » seulement pour une tâche ou une couleur.
+mean / average; median	moyenne ; médiane	new			high	fém.
+peak boundaries	limites du pic	new		bornes du pic; bornes d'intégration	medium	fém. pl.; « limites des pics » au pluriel général.
+threshold; cutoff	seuil	new		valeur seuil; valeur de coupure	high	masc.; un seul mot pour threshold et cutoff.
+concentration	concentration	new			high	fém.
+peak area	aire du pic	new		aire de pic; surface du pic	high	fém.; pl. aires des pics. Jamais « surface ».
+abundance	abondance	new			high	fém.
+analyte	analyte	new			high	masc.
+sample; sample type	échantillon ; type d'échantillon	new			high	masc.
+quantification	quantification	new		dosage	high	fém.; « quantitation » est à éviter.
+rank	rang	new		classement	high	masc.
+blank	blanc	new	TrickyTerminology.md	blanc matrice; échantillon zéro	medium	masc.; valeur de type d'échantillon : « Blanc » (matrice avec étalon interne, sans analyte). Ne pas confondre avec Double blank = « Blanc sans étalon interne ».
+internal standard; surrogate standard	étalon interne ; étalon de substitution	new	TrickyTerminology.md	standard interne; EI	high	masc.; pl. étalons internes. « étalon de substitution » : confiance faible.
+fold change	fold change	new	TrickyTerminology.md	facteur de variation; rapport d'abondance	medium	masc.; reste en anglais; « log2 fold change ».
+calibration curve	courbe d'étalonnage	new	TrickyTerminology.md	courbe de calibration	high	fém.
+normalization; normalize	normalisation ; normaliser	new			high	fém.; « normaliser par rapport à ».
+batch	lot	new		série; batch	medium	masc.; lot d'analyses (série analytique). Pour un traitement groupé de fichiers : « par lot ».
+FWHM	FWHM	new		largeur à mi-hauteur	high	Sigle conservé dans les en-têtes; en clair : « largeur à mi-hauteur (FWHM) », fém.
+group comparison	comparaison de groupes	new			high	fém.; pl. comparaisons de groupes.
+gradient	gradient	new			high	masc.; « durée du gradient » (pas « longueur »).
+peak picking	sélection des pics	new	TrickyTerminology.md	détection des pics; peak picking	low	fém.; choix du pic et de ses limites.
+coefficient of variation (CV)	coefficient de variation (CV)	new		CV	high	masc.; sigle CV conservé.
+integrate / integration	intégrer / intégration	new			high	fém. (intégration).
+extracted	extrait	new			high	S'accorde : chromatogramme extrait, données extraites.
+standard deviation	écart type	new	Microsoft French UI	écart-type	high	masc.; pl. écarts types.
+retention time alignment	alignement des temps de rétention	new			high	masc.
+peak width	largeur du pic	new			high	fém.
+retention time prediction	prédiction du temps de rétention	new	TrickyTerminology.md		high	fém.
+predicted retention time	temps de rétention prédit	new	TrickyTerminology.md	temps de rétention attendu	medium	masc.
+noise	bruit	new			high	masc.
+limit of detection / quantification	limite de détection / limite de quantification	new	TrickyTerminology.md	LOD; LOQ; LLOQ	high	fém.; sigles LOD, LOQ, LLOQ conservés.
+relative abundance	abondance relative	new		intensité relative (pics d'un spectre)	high	fém.
+imputation	imputation	new	TrickyTerminology.md		high	fém.; verbe imputer.
+p-value	valeur p	new		p-value; p-valeur	medium	fém.; même forme que « valeur q ».
+matrix	matrice	new			high	fém.; matrix effect = effet de matrice.
+confidence interval	intervalle de confiance	new			high	masc.
+interference	interférence	new			high	fém.
+coelution	coélution	new		co-élution	medium	fém.; verbe coéluer.
+fold change cutoff	seuil de fold change	new			medium	masc.
+quality control	contrôle qualité	new	TrickyTerminology.md	QC; contrôle de la qualité	high	masc.; valeur de type d'échantillon : « Contrôle qualité »; sigle QC conservé (pas CQ).
+hydrophobicity	hydrophobicité	new		hydrophobie	high	fém.
+volcano plot	volcano plot	new	TrickyTerminology.md	graphique en volcan	high	masc.; reste en anglais.
+weighting	pondération	new	TrickyTerminology.md	pondération de la régression	high	fém.; valeurs 1/x, 1/x^2 inchangées.
+ratio to standard	rapport à l'étalon	new		ratio à l'étalon	medium	masc.; ratio = rapport partout.
+adjusted p-value	valeur p ajustée	new			high	fém.
+Savitzky-Golay	Savitzky-Golay	new			high	Nom propre : « lissage de Savitzky-Golay ».
+smoothing	lissage	new			high	masc.
+dilution	dilution	new			high	fém.; « facteur de dilution ».
+solvent	solvant	new			high	masc.; valeur de type d'échantillon : « Solvant ».
+ranked	classé	new			medium	S'accorde; « classé par rang ».
+extracted ion chromatogram (XIC)	chromatogramme d'ion extrait (XIC)	new	TrickyTerminology.md	chromatogramme d'ions extraits	high	masc.; sigle XIC conservé.
+biological replicate	réplicat biologique	new			high	masc.; de même réplicat technique.
+signal-to-noise	rapport signal sur bruit	new		rapport signal/bruit; S/N	high	masc.
+chromatography	chromatographie	new			high	fém.
+missing value	valeur manquante	new	TrickyTerminology.md		high	fém.
+peak shape	forme du pic	new			high	fém.
+label-free	sans marquage	new		label-free	high	« quantification sans marquage ».
+baseline	ligne de base	new			high	fém.
+outlier	valeur aberrante	new			high	fém.; pl. valeurs aberrantes.
+peptide / peptides	peptide / peptides	new			high	masc.
+protein	protéine	new			high	fém.
+search (peptide search)	recherche (recherche de peptides)	new		recherche dans une banque de données	high	fém.; « Importer une recherche de peptides ».
+spectrum / spectra	spectre / spectres	new		spectre de masse	high	masc.
+target (vs decoy)	cible	new	TrickyTerminology.md		high	fém.; apposé : peptides cibles, séquences cibles. Paire cible / leurre.
+sequence; modified sequence	séquence ; séquence modifiée	new			high	fém.
+score (noun / verb)	score / calculer le score	new	TrickyTerminology.md	évaluer; noter	medium	masc.; pas de verbe « scorer » : « calculer le score de », nom d'action « calcul des scores » (scoring).
+spectral library; library	bibliothèque spectrale ; bibliothèque	new	TrickyTerminology.md	bibliothèque de spectres; librairie (impropre)	high	fém.; jamais « librairie ».
+match	correspondance	new		appariement	medium	fém.; verbe correspondre à / faire correspondre.
+FDR	FDR	new	TrickyTerminology.md	taux de fausses découvertes (FDR)	high	Sigle jamais traduit; masc. (le FDR); « à 1 % de FDR ».
+decoy (adj / noun)	leurre	new	TrickyTerminology.md	decoy	high	masc.; pl. leurres; apposé : séquences leurres, peptides leurres.
+isotope; isotope label; label type	isotope ; marquage isotopique ; type de marquage	new		marqueur isotopique; étiquette isotopique	medium	masc.; « Isotope label type » = « Type de marquage isotopique ». Ne pas rendre label par « étiquette » ici (étiquette = libellé d'un axe).
+modification	modification	new			high	fém.; modification fixe / variable.
+feature	caractéristique	new		variable; descripteur; feature	low	fém.; grandeur d'entrée d'un modèle de score (mProphet, Osprey). Pour une nouveauté du logiciel : fonctionnalité.
+background proteome	protéome de fond	new	TrickyTerminology.md		low	masc.; terme propre à Skyline.
+q-value	valeur q	new	TrickyTerminology.md	q-value; q-valeur	medium	fém.; pl. valeurs q.
+FASTA file	fichier FASTA	new			high	masc.
+mProphet	mProphet	new			high	Nom de produit, jamais traduit.
+peak scoring model	modèle de score des pics	new		modèle d'évaluation des pics	low	masc.
+q value	valeur q	new	TrickyTerminology.md	q-value	medium	fém.; même forme que q-value.
+gene; species	gène ; espèce	new			high	masc. / fém.
+library spectrum	spectre de la bibliothèque	new		spectre de bibliothèque	medium	masc.
+dot product (dotp)	produit scalaire (dotp)	new	TrickyTerminology.md	dot product	medium	masc.; sigles dotp, idotp, rdotp conservés.
+N-terminal	N-terminal	new		en N-terminal	high	S'accorde : extrémité N-terminale; « en N-terminal ».
+heavy / light	lourd / léger	new	TrickyTerminology.md		high	S'accorde : forme lourde / légère, peptide lourd / léger. Noms de types de marquage affichés : « lourd », « léger ».
+accession	numéro d'accession	new		identifiant; accession	medium	masc.; identifiant d'entrée UniProt.
+peptide list	liste de peptides	new			high	fém.
+Percolator	Percolator	new			high	Nom de produit, jamais traduit.
+enzyme; digestion; cleavage	enzyme ; digestion ; clivage	new	TrickyTerminology.md	coupure (cleavage)	high	fém. (enzyme, digestion) / masc. (clivage); « site de clivage ».
+redundant library	bibliothèque redondante	new			medium	fém.
+cosine	cosinus	new		similarité cosinus	medium	masc.; pour un score : « similarité cosinus ».
+isotope distribution	distribution isotopique	new		profil isotopique; massif isotopique	high	fém.
+C-terminal	C-terminal	new		en C-terminal	high	S'accorde : extrémité C-terminale.
+protein group	groupe de protéines	new	TrickyTerminology.md	groupe protéique	high	masc.; pl. groupes de protéines.
+terminus	extrémité	new		terminaison	high	fém.; extrémité N-terminale / C-terminale.
+false discovery rate	taux de fausses découvertes	new	TrickyTerminology.md	taux de faux positifs (impropre)	medium	masc.; jamais « taux de faux positifs ».
+crosslink	pontage	new		réticulation; cross-link	medium	masc.; crosslinker = agent de pontage; verbe ponter.
+search engine	moteur de recherche	new	TrickyTerminology.md		high	masc.; logiciel d'identification (Mascot, MSFragger).
+posterior error probability	probabilité d'erreur a posteriori	new		PEP	medium	fém.; sigle PEP conservé.
+targeted proteomics	protéomique ciblée	new			high	fém.
+isotope dot product	produit scalaire isotopique (idotp)	new	TrickyTerminology.md		low	masc.; sigle idotp conservé.
+carbamidomethyl	carbamidométhylation	new		carbamidométhyle	medium	fém.; les noms UniMod dans la syntaxe (C[Carbamidomethyl (C)]) restent en anglais.
+parsimony	parcimonie	new			medium	fém.; principe de parcimonie.
+protein inference	inférence des protéines	new		inférence protéique	medium	fém.
+stable isotope	isotope stable	new			high	masc.; « marquage aux isotopes stables ».
+non-redundant	non redondant	new			high	Sans trait d'union; s'accorde : bibliothèque non redondante.
+oxidation	oxydation	new			high	fém.; le nom UniMod « Oxidation (M) » reste en anglais.
+structural modification	modification structurale	new		modification de structure	medium	fém.; par opposition à modification isotopique.
+crosslinked peptides	peptides pontés	new		peptides réticulés	medium	masc. pl.
+library dot product	produit scalaire avec la bibliothèque (dotp)	new	TrickyTerminology.md	dotp	low	masc.; en-tête trop étroit : « dotp ».
+unique peptide	peptide unique	new	TrickyTerminology.md	peptide protéotypique	high	masc.; « protéotypique » seulement pour proteotypic.
+cut-off score	score seuil	new	TrickyTerminology.md	seuil de score	medium	masc.
+protein-level	au niveau des protéines	new		au niveau protéique	medium	« FDR au niveau des protéines ».
+missed cleavage	clivage manqué	new	TrickyTerminology.md	coupure manquée; clivage incomplet	high	masc.; pl. clivages manqués; libellé « Nb max. de clivages manqués ».
+semi-supervised	semi-supervisé	new			high	« apprentissage semi-supervisé ».
+peptide-level	au niveau des peptides	new		au niveau peptidique	medium	
+document	document	new	Microsoft French UI		high	masc.; « document Skyline ».
+settings; Peptide Settings; Transition Settings	paramètres ; Paramètres des peptides ; Paramètres des transitions	new	Microsoft French UI	réglages	high	masc. pl.; menu « Paramètres ». Options reste « Options ».
+results / result file	résultats / fichier de résultats	new			high	masc.
+import (verb / noun)	importer / importation	new	Microsoft French UI	import	high	Commande : « Importer »; nom fém. importation.
+default	par défaut	new	Microsoft French UI	valeur par défaut	high	« paramètres par défaut »; bouton Default = « Par défaut ».
+target(s) (Skyline tree items)	cible / cibles	new	TrickyTerminology.md		high	fém.; volet « Cibles ». Ni « objectif » ni « destination » (destination = dossier cible d'une copie).
+tool; external tool	outil ; outil externe	new	Microsoft French UI		high	masc.; menu « Outils ».
+report	rapport	new	Microsoft French UI		high	masc.; « Exporter un rapport ». Verbe report (an error) = signaler.
+molecule; small molecule	molécule ; petite molécule	new			high	fém.
+filter	filtre / filtrer	new	Microsoft French UI		high	masc.
+export	exporter / exportation	new	Microsoft French UI	export	high	Commande : « Exporter »; nom fém. exportation.
+formula	formule	new			high	fém.
+explicit (value)	explicite	new	TrickyTerminology.md	valeur explicite	low	S'accorde : temps de rétention explicite, valeurs explicites.
+annotation	annotation	new			high	fém.
+grid; Document Grid	grille ; Grille du document	new		tableau	medium	fém.
+graph; plot; chart	graphique	new	Microsoft French UI	graphe; tracé	high	masc.; un seul mot pour graph, plot et chart.
+molecule list	liste de molécules	new			high	fém.
+custom	personnalisé	new	Microsoft French UI		high	S'accorde : rapport personnalisé, molécule personnalisée.
+upload; download	charger ; télécharger	new	Microsoft French UI	téléverser (upload); envoyer	medium	upload = charger (nom : chargement); download = télécharger (téléchargement). Ne pas employer télécharger pour upload.
+node (tree)	nœud	new	Microsoft French UI		high	masc.; pl. nœuds.
+layout	disposition	new	Microsoft French UI	mise en page (impression)	high	fém.; disposition des fenêtres ou des colonnes.
+chemical formula	formule chimique	new		formule brute	high	fém.
+audit log	journal d'audit	new	Microsoft French UI		high	masc.
+axis; legend; zoom	axe ; légende ; zoom	new	Microsoft French UI		high	masc. / fém. / masc.; « Zoom avant », « Zoom arrière ».
+Refine	Affiner	new		Filtrer; Épurer	medium	Menu et commande (infinitif); nom : affinage.
+small molecule	petite molécule	new			high	fém.; pl. petites molécules.
+HMDB	HMDB	new			high	Sigle jamais traduit.
+raw file	fichier brut	new		fichier raw	high	masc.; pl. fichiers bruts; l'extension .raw reste telle quelle.
+InChI	InChI	new			high	Jamais traduit.
+SMILES	SMILES	new			high	Jamais traduit.
+Double blank	blanc sans étalon interne	new	TrickyTerminology.md	double blanc; blanc sans EI	low	masc.; valeur de type d'échantillon : « Blanc sans étalon interne » (ni analyte ni étalon interne). Ne pas écrire « Double blanc ».
+standard (sample type; quantification)	étalon	new		standard	high	masc.; pl. étalons. Tout étalon de quantification : type d'échantillon « Étalon », étalon interne, étalon externe, « Type d'étalon » (Standard Type).
+global standard	étalon global	new		standard global	medium	masc.; « Rapport aux étalons globaux » (Ratio to Global Standards).
+iRT standard	standard iRT	new		étalon iRT; peptide iRT	medium	masc.; pl. standards iRT; « peptides standards iRT ». Seule exception à « étalon » : ce sont des repères de temps de rétention, pas des étalons de quantification.
+standard peptides	peptides standards	new		peptides étalons	medium	masc. pl.; peptides de référence (iRT, QC). Pour la quantification écrire étalon.
+standard (ordinary)	standard	new		par défaut; normal	high	Adjectif invariable au sens « habituel »; ne pas confondre avec étalon.
+unknown (sample type)	inconnu	new			high	Valeur de type d'échantillon : « Inconnu »; s'accorde ailleurs.
+iRT calculator	calculateur iRT	new			medium	masc.; calculator = calculateur partout (calculateur de temps de rétention).
+optimization	optimisation	new			high	fém.; « bibliothèque d'optimisation ».
+results grid	grille des résultats	new			medium	fém.; titre « Grille des résultats ».
+spectral library explorer	explorateur de bibliothèques spectrales	new			medium	masc.
+isolation list	liste d'isolement	new			medium	fém.; « Exporter une liste d'isolement ».
+replicate comparison	comparaison des réplicats	new			medium	fém.; de même « Comparaison des peptides » (Peptide Comparison).
+normalization method	méthode de normalisation	new			high	fém.
+normalized area	aire normalisée	new	TrickyTerminology.md		high	fém.
+ratio	rapport	new		ratio	high	masc.; un seul mot : rapport.
+slope; intercept	pente ; ordonnée à l'origine	new			high	fém.
+products (tree level)	produits	new		ions produits	medium	masc. pl.; forme courte de ions produits dans les titres et colonnes.
+proteotypic	protéotypique	new	TrickyTerminology.md		high	« peptides protéotypiques »; ne pas confondre avec unique.
+prediction; predicted	prédiction ; prédit	new	TrickyTerminology.md		high	fém.; onglet « Prédiction »; prédit s'accorde.
+manage results	gérer les résultats	new			high	Commande à l'infinitif; « Importer des résultats ».
+special ions	ions spéciaux	new			medium	masc. pl.
+gas phase fractionation	fractionnement en phase gazeuse	new		GPF	medium	masc.; sigle GPF conservé.
+NCE	NCE	new		énergie de collision normalisée	high	Sigle jamais traduit; fém. en clair.
+height	hauteur	new			high	fém.; « Hauteur max. ».
+remote account	compte distant	new			medium	masc.; pl. comptes distants.
+UI mode: proteomics; molecule; mixed	protéomique ; molécule ; mixte	new			medium	Modes de l'interface : « Interface protéomique », « Interface molécule », « Interface mixte ».
+list (Lists feature)	liste	new			high	fém.; « Listes ».
+note	note	new		remarque	high	fém.; « Modifier la note ».
+crosslinker	agent de pontage	new		agent pontant; agent réticulant	medium	masc.
+amino acid	acide aminé	new			high	masc.; pl. acides aminés.
+residue	résidu	new			high	masc.
+ion	ion	new			high	masc.
+ion series	série d'ions	new			high	fém.
+fragment	fragment	new			high	masc.
+apex	apex	new		sommet du pic	medium	masc.; « apex du pic ».
+window	fenêtre	new			high	fém.; fenêtre de m/z, de temps, ou fenêtre de l'application.
+calibration	étalonnage	new		calibration; calibrage	medium	masc.; aussi pour l'étalonnage de masse ou de temps de rétention; verbe étalonner.
+calibrator	calibrant	new		étalon	low	masc.; point d'étalonnage. Si le texte désigne l'échantillon étalon, écrire étalon.
+mass spectrometry	spectrométrie de masse	new		MS	high	fém.; jamais « spectroscopie de masse ».
+vendor	constructeur	new		fabricant; fournisseur	medium	masc.; « format constructeur ».
+experiment	expérience	new			high	fém.
+experiment-level	au niveau de l'expérience	new			medium	
+precursor candidate	candidat précurseur	new			low	masc.; un pic candidat pour un précurseur, pas un précurseur candidat.
+precursor candidate peak	pic candidat du précurseur	new			low	masc.
+candidate	candidat	new			high	masc.; « pic candidat ».
+protein parsimony	parcimonie des protéines	new			medium	fém.
+target-decoy competition	compétition cible-leurre	new			medium	fém.
+PEP	PEP	new		probabilité d'erreur a posteriori	high	Sigle jamais traduit; fém. (la PEP).
+entrapment	entrapment	new		piégeage; séquences pièges	low	masc.; reste en anglais : « FDR par entrapment », « protéines d'entrapment ».
+run (Osprey invocation)	exécution	new			medium	fém.; un lancement d'Osprey ou de SkylineCmd. Ne pas confondre avec analyse (acquisition LC-MS).
+per-run	par analyse	new			medium	« FDR par analyse ».
+cross-run	inter-analyses	new		entre analyses	low	Adjectif invariable : « réconciliation inter-analyses ».
+reconciliation (cross-run)	réconciliation	new		harmonisation	low	fém.; alignement des limites d'intégration d'un peptide entre analyses.
+peak co-assignment	co-attribution de pic	new		attribution en double	low	fém.; un même pic revendiqué par plusieurs précurseurs.
+first pass	première passe	new			medium	fém.; « FDR de première passe ».
+second pass	seconde passe	new		deuxième passe	medium	fém.
+detection(s)	détection(s)	new			medium	fém.; précurseur passant le seuil en cours.
+impute (peak boundaries)	imputer (les limites des pics)	new			medium	Reprendre les limites d'autres analyses.
+missing peak	pic manquant	new			high	masc.
+re-pick (a peak)	resélectionner (un pic)	new		sélectionner à nouveau	low	« pics resélectionnés ».
+consensus	consensus	new			high	masc.; « spectre consensus ».
+sharpness	finesse	new		netteté	low	fém.; finesse du pic (score Osprey).
+LOESS	LOESS	new			high	Jamais traduit; « régression LOESS ».
+kernel density	densité par noyau	new		estimation par noyau; KDE	medium	fém.; « estimation de densité par noyau ».
+correlation	corrélation	new			high	fém.
+residual	résidu	new			medium	masc.; pl. résidus (d'une régression); contexte distinct de résidu d'acide aminé.
+coefficient	coefficient	new			high	masc.
+model	modèle	new			high	masc.
+linear model	modèle linéaire	new			high	masc.
+training	entraînement	new		apprentissage	high	masc.; « entraîner le modèle ».
+iteration	itération	new			high	fém.
+cross-validation	validation croisée	new			high	fém.
+fold (cross-validation)	pli	new		fold; bloc	low	masc.; « validation croisée à 3 plis ». Ne pas confondre avec fold change.
+learning rate	taux d'apprentissage	new			high	masc.
+regularization	régularisation	new			high	fém.
+estimate	estimation / estimer	new			high	fém.
+aggregation	agrégation	new			high	fém.
+spectra cache	cache de spectres	new			medium	masc.; fichier .spectra.bin.
+scores file	fichier de scores	new			medium	masc.; fichier .scores.parquet.
+cache	cache	new			high	masc.; « fichier cache ».
+task	tâche	new			high	fém.; les NOMS de tâches (PerFileScoring, FirstPassFDR...) ne sont jamais traduits.
+diagnostics	diagnostics	new			high	masc. pl.; « diagnostics du modèle ».
+search settings	paramètres de recherche	new			high	masc. pl.
+file	fichier	new	Microsoft French UI		high	masc.; menu « Fichier ».
+input file; output file	fichier d'entrée ; fichier de sortie	new			high	masc.
+intermediate file; temporary file	fichier intermédiaire ; fichier temporaire	new			high	masc.
+folder; directory	dossier ; répertoire	new	Microsoft French UI		high	masc.; folder = dossier (interface); directory = répertoire (ligne de commande).
+path	chemin	new	Microsoft French UI	chemin d'accès	high	masc.; « chemin du fichier ».
+option; argument	option ; argument	new		paramètre	high	fém. / masc.; les noms d'arguments (--in, --report-name) ne sont jamais traduits.
+command line	ligne de commande	new			high	fém.
+value	valeur	new			high	fém.
+column; row	colonne ; ligne	new	Microsoft French UI	rangée	high	fém.
+row group	groupe de lignes	new			medium	masc.; terme Parquet.
+header	en-tête	new	Microsoft French UI		high	masc.; pl. en-têtes.
+index	index	new		indice	medium	masc.; indice pour une position numérique.
+version; format	version ; format	new			high	fém. / masc.
+memory	mémoire	new			high	fém.
+parallel	parallèle	new		en parallèle	high	« en parallèle ».
+cores (CPU)	cœurs	new			high	masc. pl.; « cœurs de processeur ».
+unique	unique	new			high	Invariable en genre.
+duplicate	doublon	new		en double; dupliquer (verbe)	medium	masc.; « peptides en double », « Supprimer les doublons ».
+damaged / corrupt	endommagé	new	Microsoft French UI	corrompu	medium	S'accorde : fichier endommagé.
+missing	manquant	new		absent	high	S'accorde.
+not found	introuvable	new	Microsoft French UI	non trouvé	high	« Fichier introuvable ».
+invalid	non valide	new	Microsoft French UI	invalide	high	« valeur non valide ».
+unsupported	non pris en charge	new	Microsoft French UI	non supporté	high	S'accorde : format non pris en charge; supported = pris en charge.
+failed	échec	new	Microsoft French UI	a échoué	high	« Échec de l'importation »; « L'importation a échoué ».
+permission	autorisation	new	Microsoft French UI	droit d'accès	high	fém.
+Error:	Erreur :	new			high	Préfixe exact « Erreur : » (le code le compare); ne jamais le varier.
+Warning:	Avertissement :	new			high	Préfixe exact « Avertissement : » (le code le compare); jamais « Attention : ».
+elapsed	écoulé	new			high	« temps écoulé ».
+OK; Cancel	OK ; Annuler	new	Microsoft French UI		high	Boutons.
+Yes; No	Oui ; Non	new	Microsoft French UI		high	Boutons.
+Browse...	Parcourir...	new	Microsoft French UI		high	Conserver les trois points.
+Open; Save; Save As	Ouvrir ; Enregistrer ; Enregistrer sous	new	Microsoft French UI	Sauvegarder (à éviter)	high	Save = Enregistrer, jamais « Sauver » ni « Sauvegarder ».
+Close; Exit	Fermer ; Quitter	new	Microsoft French UI		high	
+Apply	Appliquer	new	Microsoft French UI		high	
+Add; Remove; Delete	Ajouter ; Supprimer ; Supprimer	new	Microsoft French UI	Retirer; Enlever	medium	Remove et Delete = Supprimer. Si les deux figurent dans la même boîte : Remove = Retirer.
+Edit (verb); Edit list...	Modifier ; Modifier la liste...	new	Microsoft French UI	Éditer	high	Le menu Edit est « Édition »; le verbe est Modifier, jamais « Éditer ».
+Copy; Paste; Cut; Insert	Copier ; Coller ; Couper ; Insérer	new	Microsoft French UI		high	
+Undo; Redo	Annuler ; Rétablir	new	Microsoft French UI		high	Undo = Annuler (comme Cancel).
+Find; Replace	Rechercher ; Remplacer	new	Microsoft French UI		high	
+Select all	Sélectionner tout	new	Microsoft French UI	Tout sélectionner	high	« Sélectionner / désélectionner tout ».
+Next; Back; Finish	Suivant ; Précédent ; Terminer	new	Microsoft French UI		high	Boutons d'assistant : « Suivant > », « < Précédent ».
+Retry; Overwrite	Réessayer ; Remplacer	new	Microsoft French UI	Écraser	high	
+Install; Download; Share	Installer ; Télécharger ; Partager	new	Microsoft French UI		high	
+Up; Down	Monter ; Descendre	new	Microsoft French UI	Haut; Bas	medium	Boutons d'ordre d'une liste.
+None; All	Aucun ; Tout	new	Microsoft French UI	Aucune; Tous; Toutes	medium	S'accordent avec le nom sous-entendu (Aucune pour une pondération, Tous pour des réplicats).
+Name; Description; Type; Value	Nom ; Description ; Type ; Valeur	new	Microsoft French UI		high	Libellé « &Name: » = « &Nom : » (espace avant les deux-points).
+Properties; Options	Propriétés ; Options	new	Microsoft French UI		high	fém. pl.
+File; Edit; View; Tools; Help (menus)	Fichier ; Édition ; Affichage ; Outils ; Aide	new	Microsoft French UI		high	Capitales accentuées (Édition). View comme vue d'un rapport = vue.
+view (report view)	vue	new	Microsoft French UI	affichage	medium	fém.; « Gérer les vues ».
+tab; dialog; button; menu	onglet ; boîte de dialogue ; bouton ; menu	new	Microsoft French UI		high	masc. sauf boîte de dialogue (fém.); form = formulaire.
+toolbar; status bar	barre d'outils ; barre d'état	new	Microsoft French UI		high	fém.
+click; check; select	cliquer sur ; cocher ; sélectionner	new	Microsoft French UI		high	« Cliquez sur OK »; check box = case à cocher; clear (a check box) = décocher.
+font size; line width	taille de police ; épaisseur de trait	new	Microsoft French UI	largeur de ligne	medium	fém.
+histogram	histogramme	new			high	masc.
+count; total; sum; min; max	nombre ; total ; somme ; min ; max	new		nb	high	Count = « Nombre » (« Nombre de réplicats »); abréviation « Nb » dans les en-têtes étroits.
+selection	sélection	new	Microsoft French UI		high	fém.
+template	modèle	new	Microsoft French UI	gabarit	medium	masc.; modèle de méthode ou de document. Même mot que model : préciser « modèle de méthode » ou « modèle de score » si ambigu.
+server; account; password	serveur ; compte ; mot de passe	new	Microsoft French UI		high	masc.
+log	journal	new	Microsoft French UI		high	masc.; pl. journaux; « fichier journal ».
+measured; calculated; observed; expected	mesuré ; calculé ; observé ; attendu	new			high	S'accordent.
+label (graph or axis)	étiquette	new	Microsoft French UI	libellé	medium	fém.; pour le marquage isotopique écrire marquage, pas étiquette.
+tutorial	tutoriel	new		didacticiel	medium	masc.
+sample name; file name; file path	nom de l'échantillon ; nom du fichier ; chemin du fichier	new			high	
