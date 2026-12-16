@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Copies the first N scans of a Thermo .raw into a new .raw (see ../README.md). Needs Thermo's
+       CommonCore DLLs: set ThermoSdkDir, or it takes them from a ProteoWizard vendor SDK cache
+       (%LOCALAPPDATA%\ProteoWizard\vendor\Thermo-*), which any pwiz-sharp build fills. A standalone
+       developer tool, so it takes nothing from the repo's Directory.Build.props/.targets. -->
+  <PropertyGroup>
+    <ImportDirectoryBuildProps>false</ImportDirectoryBuildProps>
+    <ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <AssemblyName>RawCut</AssemblyName>
+    <RootNamespace>RawCut</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <!-- CommonCore formats scan-type strings with en-US; invariant mode throws there. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <Target Name="FindThermoSdk" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup Condition="'$(ThermoSdkDir)' == ''">
+      <_ThermoSdkCandidate Include="$(LOCALAPPDATA)\ProteoWizard\vendor\Thermo-*\ThermoFisher.CommonCore.RawFileReader.dll" />
+    </ItemGroup>
+    <PropertyGroup Condition="'$(ThermoSdkDir)' == ''">
+      <ThermoSdkDir>%(_ThermoSdkCandidate.RootDir)%(_ThermoSdkCandidate.Directory)</ThermoSdkDir>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(ThermoSdkDir)\ThermoFisher.CommonCore.RawFileReader.dll')"
+           Text="No ThermoFisher.CommonCore.RawFileReader.dll in '$(ThermoSdkDir)'. Set -p:ThermoSdkDir=&lt;folder with the CommonCore DLLs&gt;." />
+    <ItemGroup>
+      <Reference Include="$(ThermoSdkDir)\ThermoFisher.CommonCore.Data.dll" Private="true" />
+      <Reference Include="$(ThermoSdkDir)\ThermoFisher.CommonCore.RawFileReader.dll" Private="true" />
+    </ItemGroup>
+  </Target>
+
+</Project>

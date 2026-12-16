@@ -165,6 +165,8 @@ matchPaths = [
     # generic scripts/ pattern: that one is targets['All'], so without this a shell-script edit
     # rebuilds everything to exercise one container step.
     ("scripts/container/.*", targets['Container']),
+    # Developer tools that cut vendor files down to test fixtures: no build or test uses them.
+    ("scripts/vendorcut/.*", {}),
     ("scripts/.*", targets['All']),
     ("Pwiz.sln", merge(targets['CoreNet'], targets['Container'])),
     ("Directory.Build.*", merge(targets['CoreNet'], targets['Container'])),
