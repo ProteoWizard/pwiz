@@ -128,7 +128,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="btnShare.Text" xml:space="preserve">
-    <value>&amp;Поделиться</value>
+    <value>Поде&amp;литься</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <metadata name="toolTip1.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">

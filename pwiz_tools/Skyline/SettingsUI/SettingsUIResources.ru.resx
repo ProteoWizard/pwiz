@@ -564,11 +564,11 @@ Needs Review:New resource</comment>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditListDlg_Share" xml:space="preserve">
-    <value>&amp;Поделиться...</value>
+    <value>Поде&amp;литься...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditListDlg_Import" xml:space="preserve">
-    <value>&amp;Импорт...</value>
+    <value>И&amp;мпорт...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="EditListDlg_Rename" xml:space="preserve">

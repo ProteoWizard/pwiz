@@ -204,7 +204,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="saveMenuItem.Text" xml:space="preserve">
-    <value>&amp;Сохранить</value>
+    <value>Со&amp;хранить</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="saveAsMenuItem.Text" xml:space="preserve">
@@ -212,7 +212,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="shareDocumentMenuItem.Text" xml:space="preserve">
-    <value>&amp;Поделиться...</value>
+    <value>Поде&amp;литься...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="publishMenuItem.Text" xml:space="preserve">
@@ -220,7 +220,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ardiaPublishMenuItem.Text" xml:space="preserve">
-    <value>Отправить &amp;в Ardia...</value>
+    <value>Отправить в &amp;Ardia...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="runPeptideSearchToolStripMenuItem.Text" xml:space="preserve">
@@ -280,7 +280,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="importToolStripMenuItem.Text" xml:space="preserve">
-    <value>&amp;Импорт</value>
+    <value>И&amp;мпорт</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="exportTransitionListMenuItem.Text" xml:space="preserve">
@@ -292,7 +292,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="exportMethodMenuItem.Text" xml:space="preserve">
-    <value>&amp;Метод...</value>
+    <value>М&amp;етод...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="exportReportMenuItem.Text" xml:space="preserve">
@@ -300,7 +300,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="exportSpectralLibraryMenuItem.Text" xml:space="preserve">
-    <value>&amp;Спектральная библиотека...</value>
+    <value>Спектральная &amp;библиотека...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="chromatogramsToolStripMenuItem.Text" xml:space="preserve">
@@ -356,7 +356,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="importSettingsMenuItem1.Text" xml:space="preserve">
-    <value>&amp;Импорт...</value>
+    <value>И&amp;мпорт...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="peptideSettingsMenuItem.Text" xml:space="preserve">
@@ -372,7 +372,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="integrateAllMenuItem.Text" xml:space="preserve">
-    <value>&amp;Интегрировать все</value>
+    <value>Интегрировать &amp;все</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="settingsToolStripMenuItem.Text" xml:space="preserve">
@@ -460,7 +460,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="checkForUpdatesMenuItem.Text" xml:space="preserve">
-    <value>Проверить обно&amp;вления</value>
+    <value>П&amp;роверить обновления</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="aboutMenuItem.Text" xml:space="preserve">
@@ -468,7 +468,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="helpToolStripMenuItem.Text" xml:space="preserve">
-    <value>&amp;Справка</value>
+    <value>Сп&amp;равка</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="eSPFeaturesMenuItem.Text" xml:space="preserve">

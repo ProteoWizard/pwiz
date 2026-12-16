@@ -146,11 +146,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="removeEmptyProteinsMenuItem.Text" xml:space="preserve">
-    <value>Удалить &amp;пустые белки</value>
+    <value>У&amp;далить пустые белки</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="associateFASTAMenuItem.Text" xml:space="preserve">
-    <value>&amp;Связать белки...</value>
+    <value>С&amp;вязать белки...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="renameProteinsMenuItem.Text" xml:space="preserve">
@@ -174,11 +174,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="sortProteinsMenuItem.Text" xml:space="preserve">
-    <value>&amp;Сортировать белки</value>
+    <value>Со&amp;ртировать белки</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="acceptPeptidesMenuItem.Text" xml:space="preserve">
-    <value>&amp;Принять пептиды...</value>
+    <value>При&amp;нять пептиды...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="removeEmptyPeptidesMenuItem.Text" xml:space="preserve">
@@ -186,7 +186,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="removeDuplicatePeptidesMenuItem.Text" xml:space="preserve">
-    <value>Удалить &amp;дублирующиеся пептиды</value>
+    <value>Уд&amp;алить дублирующиеся пептиды</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="removeDuplicatePeptidesMenuItem.ToolTipText" xml:space="preserve">
@@ -195,7 +195,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="removeRepeatedPeptidesMenuItem.Text" xml:space="preserve">
-    <value>Удалить повт&amp;оряющиеся пептиды</value>
+    <value>&amp;Удалить повторяющиеся пептиды</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="removeRepeatedPeptidesMenuItem.ToolTipText" xml:space="preserve">
@@ -208,7 +208,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="refineAdvancedMenuItem.Text" xml:space="preserve">
-    <value>&amp;Дополнительно...</value>
+    <value>Дополни&amp;тельно...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="refineToolStripMenuItem.Text" xml:space="preserve">

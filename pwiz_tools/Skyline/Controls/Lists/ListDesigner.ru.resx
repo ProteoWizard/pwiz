@@ -177,7 +177,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="btnSave.Text" xml:space="preserve">
-    <value>&amp;Сохранить</value>
+    <value>Со&amp;хранить</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="btnCancel.Text" xml:space="preserve">

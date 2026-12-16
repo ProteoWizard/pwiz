@@ -217,7 +217,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="btnImport.Text" xml:space="preserve">
-    <value>&amp;Импорт...</value>
+    <value>И&amp;мпорт...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">

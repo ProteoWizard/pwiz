@@ -151,7 +151,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="selectAllMenuItem.Text" xml:space="preserve">
-    <value>Выделить &amp;все</value>
+    <value>Выд&amp;елить все</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="findPeptideMenuItem.Text" xml:space="preserve">
@@ -191,11 +191,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="integrationToolStripMenuItem.Text" xml:space="preserve">
-    <value>&amp;Интегрирование</value>
+    <value>Инте&amp;грирование</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="insertToolStripMenuItem.Text" xml:space="preserve">
-    <value>&amp;Вставить</value>
+    <value>До&amp;бавить</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="expandAllToolStripMenuItem.Text" xml:space="preserve">
@@ -215,7 +215,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="manageUniquePeptidesMenuItem.Text" xml:space="preserve">
-    <value>&amp;Уникальные пептиды...</value>
+    <value>Уника&amp;льные пептиды...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="editSpectrumFilterMenuItem.Text" xml:space="preserve">
@@ -223,7 +223,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="manageResultsMenuItem.Text" xml:space="preserve">
-    <value>Управление &amp;результатами...</value>
+    <value>Управление ре&amp;зультатами...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="editToolStripMenuItem.Text" xml:space="preserve">

@@ -166,7 +166,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="textZoomToolStripMenuItem.Text" xml:space="preserve">
-    <value>&amp;Масштаб текста</value>
+    <value>Масштаб &amp;текста</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="proteomicsToolStripMenuItem.Text" xml:space="preserve">
@@ -223,11 +223,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="listsMenuItem.Text" xml:space="preserve">
-    <value>&amp;Списки</value>
+    <value>Сп&amp;иски</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="spectrumGridMenuItem.Text" xml:space="preserve">
-    <value>Таблица &amp;спектров</value>
+    <value>Т&amp;аблица спектров</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="liveReportsMenuItem.Text" xml:space="preserve">
@@ -251,7 +251,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="specialIonsMenuItem.Text" xml:space="preserve">
-    <value>&amp;Специальные ионы</value>
+    <value>Специальные &amp;ионы</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="precursorIonMenuItem.Text" xml:space="preserve">
@@ -267,7 +267,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="librariesMenuItem.Text" xml:space="preserve">
-    <value>&amp;Библиотеки</value>
+    <value>Биб&amp;лиотеки</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="arrangeTiledMenuItem.Text" xml:space="preserve">
@@ -287,7 +287,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="groupedMenuItem.Text" xml:space="preserve">
-    <value>&amp;Сгруппированные...</value>
+    <value>С&amp;группированные...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="arrangeGraphsToolStripMenuItem.Text" xml:space="preserve">
@@ -323,7 +323,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="productsTranMenuItem.Text" xml:space="preserve">
-    <value>&amp;Продукты</value>
+    <value>П&amp;родукты</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="singleTranMenuItem.Text" xml:space="preserve">
@@ -367,7 +367,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="transformChromMenuItem.Text" xml:space="preserve">
-    <value>&amp;Преобразование</value>
+    <value>П&amp;реобразование</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="autoZoomNoneMenuItem.Text" xml:space="preserve">
@@ -383,7 +383,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="autoZoomBothMenuItem.Text" xml:space="preserve">
-    <value>&amp;Оба</value>
+    <value>О&amp;ба</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="autoZoomMenuItem.Text" xml:space="preserve">
@@ -415,7 +415,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="schedulingMenuItem.Text" xml:space="preserve">
-    <value>&amp;Расписание</value>
+    <value>Р&amp;асписание</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="retentionTimesMenuItem.Text" xml:space="preserve">
@@ -447,7 +447,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="peakAreasMenuItem.Text" xml:space="preserve">
-    <value>&amp;Площади пиков</value>
+    <value>Пло&amp;щади пиков</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="detectionsReplicateComparisonMenuItem.Text" xml:space="preserve">
@@ -459,7 +459,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="detectionsPlotsMenuItem.Text" xml:space="preserve">
-    <value>&amp;Обнаружения</value>
+    <value>Об&amp;наружения</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="massErrorReplicateComparisonMenuItem.Text" xml:space="preserve">
@@ -479,7 +479,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="massErrorsMenuItem.Text" xml:space="preserve">
-    <value>&amp;Ошибки массы</value>
+    <value>О&amp;шибки массы</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="calibrationCurveMenuItem.Text" xml:space="preserve">
@@ -487,7 +487,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="toolBarToolStripMenuItem.Text" xml:space="preserve">
-    <value>Панель &amp;инструментов</value>
+    <value>Пан&amp;ель инструментов</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="statusToolStripMenuItem.Text" xml:space="preserve">

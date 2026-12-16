@@ -250,7 +250,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="cbAssociateProteins.Text" xml:space="preserve">
-    <value>&amp;Связать белки</value>
+    <value>С&amp;вязать белки</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="btnCancel.Text" xml:space="preserve">

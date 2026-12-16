@@ -129,7 +129,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="cbRemoveProteins.Text" xml:space="preserve">
-    <value>&amp;Удалить пустые белки</value>
+    <value>У&amp;далить пустые белки</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="cbMatchModified.Text" xml:space="preserve">

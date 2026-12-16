@@ -133,11 +133,11 @@
   </data>
   <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
   <data name="btnShare.Text" xml:space="preserve">
-    <value>&amp;Поделиться...</value>
+    <value>Поде&amp;литься...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="btnImport.Text" xml:space="preserve">
-    <value>&amp;Импорт...</value>
+    <value>И&amp;мпорт...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="copyToGroupContextMenuItem.Text" xml:space="preserve">

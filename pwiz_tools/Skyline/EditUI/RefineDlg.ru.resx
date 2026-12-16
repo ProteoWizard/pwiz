@@ -180,7 +180,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="cbRemoveDuplicatePeptides.Text" xml:space="preserve">
-    <value>Удалить &amp;дублирующиеся пептиды</value>
+    <value>Уд&amp;алить дублирующиеся пептиды</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="cbRemoveDuplicatePeptides.ToolTip" xml:space="preserve">

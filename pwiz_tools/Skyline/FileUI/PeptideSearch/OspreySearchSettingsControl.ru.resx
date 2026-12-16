@@ -20,7 +20,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="btnSavePreset.Text" xml:space="preserve">
-    <value>&amp;Сохранить...</value>
+    <value>Со&amp;хранить...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="lblResolution.Text" xml:space="preserve">

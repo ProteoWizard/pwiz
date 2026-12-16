@@ -140,7 +140,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="btnImportFromLibrary.Text" xml:space="preserve">
-    <value>&amp;Импорт...</value>
+    <value>И&amp;мпорт...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <metadata name="toolTipImportBtn.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
