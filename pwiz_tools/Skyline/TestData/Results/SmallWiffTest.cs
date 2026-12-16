@@ -111,6 +111,91 @@ namespace pwiz.SkylineTestData.Results
             }
         }
 
+        /// <summary>
+        /// A Sciex ZT Scan .wiff2 reaches Skyline as SONAR-style bin spectra: each cycle's
+        /// quadrupole bins at the cycle's time, with their bin number as ion mobility, so
+        /// extraction reads a cycle's bins as one group and binary-searches the bins that transmit
+        /// each precursor. Every chromatogram must therefore have one point per cycle, at the
+        /// cycle's time, and not one per bin. The fixture is cycles 0-2 of a 430-experiment ZT Scan
+        /// run, cut down by ai/scripts/VendorCut/WiffCut.
+        /// </summary>
+        [TestMethod, NoParallelTesting(TestExclusionReason.VENDOR_FILE_LOCKING)]
+        public void Wiff2ZtScanCycleTest()
+        {
+            if (SkipWiff2TestInTestExplorer(nameof(Wiff2ZtScanCycleTest)))
+                return;
+            if (!ExtensionTestContext.CanImportAbWiff2)
+                return;
+            TestFilesDir = new TestFilesDir(TestContext, ZIP_FILE);
+            string path = TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Sciex, "ZTScan_3cycles.wiff2");
+
+            // The file as Skyline opens it: three cycles of bins, each a run of spectra at one time
+            // with the bin numbers ascending, and a SONAR bin range for a precursor in the sweep.
+            var cycleTimes = new List<double>();
+            using (var msData = new MsDataFileImpl(path))
+            {
+                Assert.IsTrue(msData.IsWatersSonarData());
+                double lastBin = -1;
+                for (int i = 0; i < msData.SpectrumCount; i++)
+                {
+                    var spectrum = msData.GetSpectrum(i);
+                    if (spectrum.Level == 1)
+                        continue;
+                    double time = spectrum.RetentionTime ?? 0;
+                    double bin = spectrum.IonMobility.Mobility ?? -1;
+                    if (cycleTimes.Count == 0 || time != cycleTimes[^1])
+                    {
+                        cycleTimes.Add(time);
+                        lastBin = -1;
+                    }
+                    Assert.IsTrue(bin > lastBin, string.Format(CultureInfo.InvariantCulture, "{0}: bin {1} after {2}", spectrum.Id, bin, lastBin));
+                    lastBin = bin;
+                }
+                var binRange = msData.SonarMzToBinRange(600, 0.01);
+                Assert.IsTrue(binRange.Item1 >= 0 && binRange.Item2 > binRange.Item1);
+            }
+            Assert.AreEqual(3, cycleTimes.Count);
+
+            // Extraction: one point per cycle in every chromatogram of a precursor in the sweep.
+            var doc = new SrmDocument(SrmSettingsList.GetDefault());
+            doc = doc.ChangeSettings(doc.Settings.ChangeTransitionFullScan(fullScan => fullScan
+                .ChangeAcquisitionMethod(FullScanAcquisitionMethod.DIA, new IsolationScheme("Results only"))
+                .ChangeProductResolution(FullScanMassAnalyzerType.tof, 30000, null)));
+            doc = doc.ImportFasta(new System.IO.StringReader(ZT_SCAN_FASTA), false, IdentityPath.ROOT, out _);
+            string docPath = TestFilesDir.GetTestPath("ZtScanCycles.sky");
+            using var docContainer = new ResultsTestDocumentContainer(doc, docPath);
+            var chromSets = new[] { new ChromatogramSet("ZtScan", new[] { new MsDataFilePath(path) }) };
+            Assert.IsTrue(docContainer.SetDocument(doc.ChangeMeasuredResults(new MeasuredResults(chromSets)), doc, true));
+            docContainer.AssertComplete();
+            var docResults = docContainer.Document;
+            float tolerance = (float)docResults.Settings.TransitionSettings.Instrument.MzMatchTolerance;
+            int checkedPrecursors = 0;
+            foreach (var pair in docResults.MoleculePrecursorPairs)
+            {
+                double precursorMz = pair.NodeGroup.PrecursorMz;
+                if (precursorMz < 400 || precursorMz > 890)
+                    continue; // outside the sweep, or transmitted by only part of it
+                Assert.IsTrue(docResults.Settings.MeasuredResults.TryLoadChromatogram(0, pair.NodePep, pair.NodeGroup,
+                    tolerance, out var chromGroupInfos), pair.NodeGroup.ToString());
+                foreach (var chromInfo in chromGroupInfos[0].TransitionPointSets)
+                {
+                    // The times the points were extracted at, not the interpolated grid Times gives.
+                    var times = chromInfo.RawTimes;
+                    Assert.IsNotNull(times, pair.NodeGroup.ToString());
+                    Assert.AreEqual(cycleTimes.Count, times.Count, pair.NodeGroup + ": times " + string.Join(", ", times) + "; cycles " + string.Join(", ", cycleTimes));
+                    for (int i = 0; i < times.Count; i++)
+                        Assert.AreEqual(cycleTimes[i], times[i], 1e-4, pair.NodeGroup.ToString());
+                }
+                checkedPrecursors++;
+            }
+            Assert.IsTrue(checkedPrecursors > 5, string.Format(CultureInfo.InvariantCulture, "{0} precursors checked", checkedPrecursors));
+        }
+
+        // Bovine serum albumin, a fragment: tryptic peptides spread over the ZT Scan sweep.
+        private const string ZT_SCAN_FASTA =
+            ">sp|P02769|ALBU_BOVIN Albumin (fragment)\n" +
+            "DTHKSEIAHRFKDLGEEHFKGLVLIAFSQYLQQCPFDEHVKLVNELTEFAKTCVADESHAGCEKSLHTLFGDELCKVASLRETYGDMADCCEKQEPERNECFLSHKDDSPDLPKLKPDPNTLCDEFKADEKKFWGKYLYEIARRHPYFYAPELLYYANKYNGVFQECCQAEDKGACLLPKIETMREKVLASSARQRLRCASIQKFGERALKAWSVARLSQKFPKAEFVEVTKLVTDLTKVHKECCHGDLLECADDRADLAKYICDNQDTISSKLKECCDKPLLEKSHCIAEVEKDAIPENLPPLTADFAEDKDVCKNYQEAKDAFLGSFLYEYSRRHPEYAVSVLLRLAKEYEATLEECCAKDDPHACYSTVFDKLKHLVDEPQNLIKQNCDQFEKLGEYGFQNALIVRYTRKVPQVSTPTLVEVSRSLGKVGTRCCTKPESERMPCTEDYLSLILNRLCVLHEKTPVSEKVTKCCTESLVNRRPCFSALTPDETYVPKAFDEKLFTFHADICTLPDTEKQIKKQTALVELLKHKPKATEEQLKTVMENFVAFVDKCCAADDKEACFAVEGPKLVVSTQTALA\n";
+
         [TestMethod]
         public void MsDataFileUriEncodingTest()
         {
