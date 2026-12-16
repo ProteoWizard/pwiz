@@ -922,10 +922,6 @@
     <value>Для этого шаблона нет действительной учетной записи, поддерживающей разработку методов.</value>
     <comment>Needs Review:New resource</comment>
   </data>
-  <data name="ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter" xml:space="preserve">
-    <value>Фильтр спектров</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
   <data name="WatersConnectSaveMethodFileDialog_CreateNewFolder_Creating_folder" xml:space="preserve">
     <value>Создание папки</value>
     <comment>Needs Review:New resource</comment>
