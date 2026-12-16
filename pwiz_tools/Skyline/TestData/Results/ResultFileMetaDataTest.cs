@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Spectra;
@@ -108,6 +109,26 @@ namespace pwiz.SkylineTestData.Results
             for (int i = 0; i < fromOld.Count; i++)
             {
                 Assert.AreEqual(0, fromOld[i].OtherParams.Count);
+            }
+
+            // A term whose value differs in every spectrum (as base peak intensity does) stores its name,
+            // unit and definition once, not once per value.
+            const int spectrumCount = 50;
+            var varyingSpectra = Enumerable.Range(0, spectrumCount).Select(i =>
+                new SpectrumMetadata(@"scan=" + i, i).ChangeOtherParams(new[]
+                {
+                    new SpectrumMetadataTerm(basePeakIntensity.Accession, basePeakIntensity.Name,
+                        (1000.5 + i).ToString(CultureInfo.InvariantCulture), basePeakIntensity.Unit,
+                        basePeakIntensity.UnitAccession, basePeakIntensity.Definition),
+                    flag
+                })).ToList();
+            var proto = new SpectrumMetadatas(varyingSpectra).ToProto();
+            Assert.AreEqual(2, proto.OtherParamTerms.Count);
+            Assert.AreEqual(spectrumCount + 1, proto.OtherParams.Count);
+            var varyingRoundTripped = RoundTrip(varyingSpectra);
+            for (int i = 0; i < spectrumCount; i++)
+            {
+                AssertOtherParamsEqual(varyingSpectra[i].OtherParams, varyingRoundTripped[i].OtherParams);
             }
         }
 

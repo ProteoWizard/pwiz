@@ -53,13 +53,19 @@ message ResultFileMetaDataProto {
 		repeated int32 otherParamIndex = 17; // one-based indexes into "otherParams"
 	}
 
+	// One value of a term. Values vary from spectrum to spectrum (e.g. base peak m/z), so what is
+	// the same for every value of a term is stored once, in "otherParamTerms".
 	message OtherParam {
+		string value = 3;
+		int32 termIndex = 7; // one-based index into "otherParamTerms"
+	}
+
+	message OtherParamTerm {
 		string accession = 1;
 		string name = 2;
-		string value = 3;
-		string unit = 4;
-		string definition = 5;
-		string unitAccession = 6;
+		string unit = 3;
+		string definition = 4;
+		string unitAccession = 5;
 	}
 
 	message Precursor {
@@ -81,6 +87,7 @@ message ResultFileMetaDataProto {
 	repeated string analyzers = 4;
 	repeated ScanWindow scanWindows = 5;
 	repeated OtherParam otherParams = 6;
+	repeated OtherParamTerm otherParamTerms = 7;
 }
 message ChromatogramGroupIdsProto {
 	enum FilterOperation {

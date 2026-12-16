@@ -105,16 +105,17 @@ namespace pwiz.Skyline.Model.Results.Spectra
             var otherParamPool = new List<SpectrumMetadataTerm>();
             foreach (var protoOtherParam in proto.OtherParams)
             {
+                var term = proto.OtherParamTerms[protoOtherParam.TermIndex - 1];
                 otherParamPool.Add(new SpectrumMetadataTerm(
-                    valueCache.CacheValue(protoOtherParam.Accession),
-                    valueCache.CacheValue(protoOtherParam.Name),
+                    valueCache.CacheValue(term.Accession),
+                    valueCache.CacheValue(term.Name),
                     // A value-less flag term is captured with an empty (non-null) value; preserve that
                     // emptiness rather than folding it to null, since null is what marks a term absent
                     // (and so blank) when the filter is evaluated.
                     valueCache.CacheValue(protoOtherParam.Value),
-                    valueCache.CacheValue(NullForEmpty(protoOtherParam.Unit)),
-                    valueCache.CacheValue(NullForEmpty(protoOtherParam.UnitAccession)),
-                    valueCache.CacheValue(NullForEmpty(protoOtherParam.Definition))));
+                    valueCache.CacheValue(NullForEmpty(term.Unit)),
+                    valueCache.CacheValue(NullForEmpty(term.UnitAccession)),
+                    valueCache.CacheValue(NullForEmpty(term.Definition))));
             }
             _scanIds = proto.Spectra.Select(spectrum=>new ScanId(spectrum)).ToImmutable();
             _scanDescriptions = ToFactor(proto.ScanDescriptions, proto.Spectra.Select(s => s.ScanDescriptionIndex));
@@ -207,14 +208,19 @@ namespace pwiz.Skyline.Model.Results.Spectra
                 DissociationMethod = p.Precursor.DissociationMethod ?? string.Empty
             }));
             var otherParams = ToDistinctList(_otherParams.SelectMany(l => l));
-            proto.OtherParams.AddRange(otherParams.Select(t => new ResultFileMetaDataProto.Types.OtherParam
+            var otherParamTerms = ToDistinctList(otherParams.Select(OtherParamTermKey));
+            proto.OtherParamTerms.AddRange(otherParamTerms.Select(t => new ResultFileMetaDataProto.Types.OtherParamTerm
             {
                 Accession = t.Accession ?? string.Empty,
                 Name = t.Name ?? string.Empty,
-                Value = t.Value ?? string.Empty,
                 Unit = t.Unit ?? string.Empty,
                 Definition = t.Definition ?? string.Empty,
                 UnitAccession = t.UnitAccession ?? string.Empty
+            }));
+            proto.OtherParams.AddRange(otherParams.Select(t => new ResultFileMetaDataProto.Types.OtherParam
+            {
+                Value = t.Value ?? string.Empty,
+                TermIndex = otherParamTerms.IndexOf(OtherParamTermKey(t)) + 1
             }));
             var scanDescriptions = ToFactorWithNull(_scanDescriptions);
             proto.ScanDescriptions.AddRange(scanDescriptions.Levels.Skip(1));
@@ -283,6 +289,16 @@ namespace pwiz.Skyline.Model.Results.Spectra
         private static string NullForEmpty(string value)
         {
             return string.IsNullOrEmpty(value) ? null : value;
+        }
+
+        /// <summary>
+        /// What is the same for every value of a term, so it is written once however many values the
+        /// term takes across a file's spectra.
+        /// </summary>
+        private static (string Accession, string Name, string Unit, string UnitAccession, string Definition)
+            OtherParamTermKey(SpectrumMetadataTerm term)
+        {
+            return (term.Accession, term.Name, term.Unit, term.UnitAccession, term.Definition);
         }
 
         private DistinctList<T> ToDistinctList<T>(IEnumerable<T> items)
