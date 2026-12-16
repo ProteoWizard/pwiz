@@ -198,11 +198,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LodCalculation_blank_plus_2_sd" xml:space="preserve">
-    <value>Холостой образец плюс 2 * SD</value>
+    <value>Нулевой образец плюс 2 * SD</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LodCalculation_blank_plus_3_sd" xml:space="preserve">
-    <value>Холостой образец плюс 3 * SD</value>
+    <value>Нулевой образец плюс 3 * SD</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="LodCalculation_none" xml:space="preserve">
@@ -418,11 +418,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SampleType_blank" xml:space="preserve">
-    <value>Холостой</value>
+    <value>Нулевой образец</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SampleType_double_blank" xml:space="preserve">
-    <value>Двойной холостой</value>
+    <value>Холостой образец</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SampleType_qc" xml:space="preserve">
