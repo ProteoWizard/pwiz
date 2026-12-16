@@ -356,7 +356,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="refineToolStripMenuItem.Text" xml:space="preserve">
-    <value>&amp;Affiner</value>
+    <value>Affi&amp;ner</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="viewToolStripMenuItem.Text" xml:space="preserve">
@@ -488,7 +488,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="helpToolStripMenuItem.Text" xml:space="preserve">
-    <value>&amp;Aide</value>
+    <value>Aid&amp;e</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="menuMain.Text" xml:space="preserve">

@@ -592,10 +592,6 @@
 Проверьте настройки и повторите попытку.</value>
     <comment>Needs Review:New resource</comment>
   </data>
-  <data name="DiannSearchDlg_NextPage_Please_add_at_least_one_DIA_data_file_" xml:space="preserve">
-    <value>Добавьте хотя бы один файл данных DIA.</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
   <data name="DiannSearchDlg_ImportDiannLibrary_Overwrite" xml:space="preserve">
     <value>&amp;Перезаписать</value>
     <comment>Needs Review:New resource</comment>
@@ -604,20 +600,8 @@
     <value>&amp;Добавить</value>
     <comment>Needs Review:New resource</comment>
   </data>
-  <data name="OspreySearchControl_Search_Osprey_did_not_produce_a_spectral_library_" xml:space="preserve">
-    <value>Osprey не создал спектральную библиотеку.</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
   <data name="SearchControl_OpenLog_The_log_file__0__has_not_been_written_yet_" xml:space="preserve">
     <value>Файл журнала {0} еще не записан.</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
-  <data name="OspreySearchDlg_AddSearchModificationsToDocument_Added_the_modifications_of_an_Osprey_search" xml:space="preserve">
-    <value>Добавлены модификации поиска Osprey</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
-  <data name="OspreySearchDlg_ImportOspreyLibrary_Osprey_did_not_write_the_spectral_library__0__" xml:space="preserve">
-    <value>Osprey не записал спектральную библиотеку {0}.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="OspreySearchDlg_Resolution_High_resolution__Orbitrap__TOF_" xml:space="preserve">
@@ -648,20 +632,8 @@
     <value>Osprey выполняет поиск по библиотекам {0} и {1}, но не {2}.</value>
     <comment>Needs Review:New resource</comment>
   </data>
-  <data name="OspreySearchDlg_ValidateExistingLibraryPath_The_existing_library_cannot_be_the_document_library__0___which_the_search_writes_" xml:space="preserve">
-    <value>Существующая библиотека не может быть библиотекой документа {0}, в которую записывает поиск.</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
   <data name="OspreySearchDlg_BrowseTuningFiles_Browse_for_Runs_to_Fine_Tune_On" xml:space="preserve">
     <value>Выбор прогонов для дообучения</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
-  <data name="OspreySearchDlg_CopyTunedModel_Failed_copying_the_fine_tuned_model_to__0__" xml:space="preserve">
-    <value>Не удалось скопировать дообученную модель в {0}.</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
-  <data name="OspreySearchDlg_CopyTunedModel_Osprey_did_not_write_the_fine_tuned_model__0__" xml:space="preserve">
-    <value>Osprey не записал дообученную модель {0}.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="OspreySearchDlg_ValidateLibraryModelPage_The_document_s_fine_tuned_model__0__already_exists__Continuing_will_overwrite_it_with_the_model_this_search_fine_tunes_" xml:space="preserve">

@@ -212,7 +212,7 @@ la première occurrence de chaque peptide.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="refineToolStripMenuItem.Text" xml:space="preserve">
-    <value>&amp;Affiner</value>
+    <value>Affi&amp;ner</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="menuStrip1.Text" xml:space="preserve">

@@ -230,8 +230,32 @@
     <value>&amp;Ergebnisdateien:</value>
     <comment>Needs Review:New resource</comment>
   </data>
+  <data name="ConverterSettingsControl_ConverterSettingsControl_Browse" xml:space="preserve">
+    <value>&amp;Durchsuchen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
   <data name="ConverterSettingsControl_ConverterSettingsControl_Gas_phase_fractionation" xml:space="preserve">
     <value>&amp;Gasphasenfraktionierung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_ConverterSettingsControl_Add_entrapment_peptides_to_the_predicted_library" xml:space="preserve">
+    <value>&amp;Entrapment-Peptide zur vorhergesagten Bibliothek hinzufügen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_ConverterSettingsControl_Entrapment____of_targets__" xml:space="preserve">
+    <value>Entrapment (% der &amp;Targets):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_ConverterSettingsControl_In_target_proteins____of_targets__" xml:space="preserve">
+    <value>&amp;In Zielproteinen (% der Targets):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_ConverterSettingsControl_Predict_the_spectral_library_from_the_FASTA" xml:space="preserve">
+    <value>Spektralbibliothek aus der FASTA-Datei vorhersagen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_ConverterSettingsControl_Search_an_existing_spectral_library_" xml:space="preserve">
+    <value>Vorhandene Spektralbibliothek durchsuchen:</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="ConverterSettingsControl_UpdateEngineControls__0__searches_DDA_spectra__so_DIA_Umpire_converts_the_DIA_spectra_into_pseudo_DDA_spectra_for_it_" xml:space="preserve">
@@ -240,6 +264,10 @@
   </data>
   <data name="ConverterSettingsControl_UpdateEngineControls_MSFragger_searches_the_DIA_spectra_directly__or_the_pseudo_DDA_spectra_DIA_Umpire_converts_them_into_" xml:space="preserve">
     <value>MSFragger durchsucht die DIA-Spektren direkt oder die Pseudo-DDA-Spektren, in die DIA-Umpire sie umwandelt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_UpdateEngineControls_Osprey_searches_the_DIA_spectra_directly_with_a_spectral_library__one_it_predicts_from_the_FASTA__or_an_existing_library_" xml:space="preserve">
+    <value>Osprey durchsucht die DIA-Spektren direkt mit einer Spektralbibliothek: einer, die es aus der FASTA-Datei vorhersagt, oder einer vorhandenen Bibliothek.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="DdaSearch_SearchSettingsControl_Fragment_ions_must_be_selected" xml:space="preserve">
@@ -522,12 +550,20 @@ Möchten Sie sie überschreiben oder die neuen Suchergebnisse an sie anhängen?<
     <value>Einstellungen für den Proteinimport konfigurieren</value>
     <comment>Needs Review:New resource</comment>
   </data>
+  <data name="RunPeptideSearchDlg_RunPeptideSearchDlg_Library_Model" xml:space="preserve">
+    <value>Bibliotheksmodell</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
   <data name="RunPeptideSearchDlg_StartRun_The_search_settings_and_files_have_not_changed_since_the_last_search__using_its_results_" xml:space="preserve">
     <value>Die Sucheinstellungen und Dateien haben sich seit der letzten Suche nicht geändert; deren Ergebnisse werden verwendet.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="RunPeptideSearchDlg_UpdateButtons_Run" xml:space="preserve">
     <value>&amp;Ausführen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_ValidateExistingLibraryPath_The_library__0__cannot_be_searched__the_run_replaces_it_with_the_library_Osprey_writes_" xml:space="preserve">
+    <value>Die Bibliothek {0} kann nicht durchsucht werden: Die Suche ersetzt sie durch die Bibliothek, die Osprey schreibt.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="SearchSettingsControl_Additional_Settings" xml:space="preserve">
@@ -592,10 +628,6 @@ Klicken Sie auf 'Wiederholen', um die Erstellung erneut zu versuchen, nachdem Si
 Überprüfen Sie Ihre Einstellungen und versuchen Sie es erneut.</value>
     <comment>Needs Review:New resource</comment>
   </data>
-  <data name="DiannSearchDlg_NextPage_Please_add_at_least_one_DIA_data_file_" xml:space="preserve">
-    <value>Fügen Sie mindestens eine DIA-Datendatei hinzu.</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
   <data name="DiannSearchDlg_ImportDiannLibrary_Overwrite" xml:space="preserve">
     <value>Über&amp;schreiben</value>
     <comment>Needs Review:New resource</comment>
@@ -604,16 +636,8 @@ Klicken Sie auf 'Wiederholen', um die Erstellung erneut zu versuchen, nachdem Si
     <value>&amp;Anhängen</value>
     <comment>Needs Review:New resource</comment>
   </data>
-  <data name="OspreySearchControl_Search_Osprey_did_not_produce_a_spectral_library_" xml:space="preserve">
-    <value>Osprey hat keine Spektralbibliothek erzeugt.</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
   <data name="SearchControl_OpenLog_The_log_file__0__has_not_been_written_yet_" xml:space="preserve">
     <value>Die Protokolldatei {0} wurde noch nicht geschrieben.</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
-  <data name="OspreySearchDlg_AddSearchModificationsToDocument_Added_the_modifications_of_an_Osprey_search" xml:space="preserve">
-    <value>Modifikationen einer Osprey-Suche hinzugefügt</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="OspreySearchDlg_FragmentUnit_m_z" xml:space="preserve">
@@ -621,10 +645,6 @@ Klicken Sie auf 'Wiederholen', um die Erstellung erneut zu versuchen, nachdem Si
   </data>
   <data name="OspreySearchDlg_FragmentUnit_ppm" xml:space="preserve">
     <value>ppm</value>
-  </data>
-  <data name="OspreySearchDlg_ImportOspreyLibrary_Osprey_did_not_write_the_spectral_library__0__" xml:space="preserve">
-    <value>Osprey hat die Spektralbibliothek {0} nicht geschrieben.</value>
-    <comment>Needs Review:New resource</comment>
   </data>
   <data name="OspreySearchDlg_Resolution_High_resolution__Orbitrap__TOF_" xml:space="preserve">
     <value>Hohe Auflösung (Orbitrap, TOF)</value>
@@ -654,20 +674,8 @@ Klicken Sie auf 'Wiederholen', um die Erstellung erneut zu versuchen, nachdem Si
     <value>Osprey durchsucht {0}- und {1}-Bibliotheken, nicht {2}.</value>
     <comment>Needs Review:New resource</comment>
   </data>
-  <data name="OspreySearchDlg_ValidateExistingLibraryPath_The_existing_library_cannot_be_the_document_library__0___which_the_search_writes_" xml:space="preserve">
-    <value>Die vorhandene Bibliothek darf nicht die Dokumentbibliothek {0} sein, die von der Suche geschrieben wird.</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
   <data name="OspreySearchDlg_BrowseTuningFiles_Browse_for_Runs_to_Fine_Tune_On" xml:space="preserve">
     <value>Läufe für die Feinabstimmung auswählen</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
-  <data name="OspreySearchDlg_CopyTunedModel_Failed_copying_the_fine_tuned_model_to__0__" xml:space="preserve">
-    <value>Fehler beim Kopieren des feinabgestimmten Modells nach {0}.</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
-  <data name="OspreySearchDlg_CopyTunedModel_Osprey_did_not_write_the_fine_tuned_model__0__" xml:space="preserve">
-    <value>Osprey hat das feinabgestimmte Modell {0} nicht geschrieben.</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="OspreySearchDlg_ValidateLibraryModelPage_The_document_s_fine_tuned_model__0__already_exists__Continuing_will_overwrite_it_with_the_model_this_search_fine_tunes_" xml:space="preserve">

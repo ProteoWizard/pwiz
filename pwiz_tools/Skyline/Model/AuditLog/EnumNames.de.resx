@@ -262,6 +262,9 @@
     <value>Monoisotopisch</value>
     <comment>Needs Review:New resource</comment>
   </data>
+  <data name="SearchEngine_Osprey" xml:space="preserve">
+    <value>Osprey</value>
+  </data>
   <data name="SingletonNormalizationMethod_equalize_medians" xml:space="preserve">
     <value>Mediane angleichen</value>
     <comment>Needs Review:New resource</comment>

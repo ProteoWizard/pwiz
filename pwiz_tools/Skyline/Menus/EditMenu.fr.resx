@@ -131,7 +131,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="redoMenuItem.Text" xml:space="preserve">
-    <value>&amp;Rétablir</value>
+    <value>Réta&amp;blir</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="cutMenuItem.Text" xml:space="preserve">
@@ -159,7 +159,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="findNextMenuItem.Text" xml:space="preserve">
-    <value>Rechercher le &amp;suivant</value>
+    <value>Rec&amp;hercher le suivant</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="editNoteToolStripMenuItem.Text" xml:space="preserve">
@@ -226,7 +226,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="manageResultsMenuItem.Text" xml:space="preserve">
-    <value>Gérer les ré&amp;sultats...</value>
+    <value>Gér&amp;er les résultats...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="editToolStripMenuItem.Text" xml:space="preserve">

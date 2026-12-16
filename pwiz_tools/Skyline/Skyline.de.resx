@@ -229,7 +229,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="shareDocumentMenuItem.Text" xml:space="preserve">
-    <value>&amp;Freigeben...</value>
+    <value>Frei&amp;geben...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="publishMenuItem.Text" xml:space="preserve">

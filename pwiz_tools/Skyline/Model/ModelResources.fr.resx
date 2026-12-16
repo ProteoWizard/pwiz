@@ -616,6 +616,18 @@ Needs Review:New resource</comment>
     <value>Ajustement des limites des pics</value>
     <comment>Needs Review:New resource</comment>
   </data>
+  <data name="OspreySearchEngine_CopyTunedModel_Failed_copying_the_fine_tuned_model_to__0__" xml:space="preserve">
+    <value>Échec de la copie du modèle ajusté finement vers {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchEngine_CopyTunedModel_Osprey_did_not_write_the_fine_tuned_model__0__" xml:space="preserve">
+    <value>Osprey n'a pas écrit le modèle ajusté finement {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchEngine_Run_Osprey_did_not_produce_a_spectral_library_" xml:space="preserve">
+    <value>Osprey n'a pas produit de bibliothèque spectrale.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
   <data name="PasteDlg_GetMoleculeTransitionGroup_The_precursor_m_z__0__is_not_measureable_with_your_current_instrument_settings_" xml:space="preserve">
     <value>Le m/z du précurseur {0} n'est pas mesurable avec les paramètres actuels de l'instrument.</value>
     <comment>Needs Review:New resource</comment>

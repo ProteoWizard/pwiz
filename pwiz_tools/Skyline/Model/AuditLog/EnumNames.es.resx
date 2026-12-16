@@ -263,6 +263,9 @@
     <value>Monoisotópica</value>
     <comment>Needs Review:New resource</comment>
   </data>
+  <data name="SearchEngine_Osprey" xml:space="preserve">
+    <value>Osprey</value>
+  </data>
   <data name="SingletonNormalizationMethod_equalize_medians" xml:space="preserve">
     <value>Igualar medianas</value>
     <comment>Needs Review:New resource</comment>

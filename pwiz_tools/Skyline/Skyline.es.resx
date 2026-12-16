@@ -262,7 +262,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="searchStripMenuItem.Text" xml:space="preserve">
-    <value>&amp;Búsqueda</value>
+    <value>Bús&amp;queda</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="importResultsMenuItem.Text" xml:space="preserve">

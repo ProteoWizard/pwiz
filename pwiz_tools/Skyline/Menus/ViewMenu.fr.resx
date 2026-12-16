@@ -288,7 +288,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="arrangeGraphsToolStripMenuItem.Text" xml:space="preserve">
-    <value>Dis&amp;poser les graphiques</value>
+    <value>Disposer les &amp;graphiques</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="showChromMenuItem.Text" xml:space="preserve">
@@ -331,7 +331,8 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="totalTranMenuItem.Text" xml:space="preserve">
-    <value>&amp;Total</value>
+    <value>Tota&amp;l</value>
+    <comment>Needs Review:New resource</comment>
   </data>
   <data name="basePeakMenuItem.Text" xml:space="preserve">
     <value>Pic de &amp;base</value>
@@ -419,11 +420,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="schedulingMenuItem.Text" xml:space="preserve">
-    <value>&amp;Programmation</value>
+    <value>Progra&amp;mmation</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="retentionTimesMenuItem.Text" xml:space="preserve">
-    <value>Temps de réte&amp;ntion</value>
+    <value>Temp&amp;s de rétention</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="areaReplicateComparisonMenuItem.Text" xml:space="preserve">

@@ -612,6 +612,18 @@ Needs Review:New resource</comment>
     <value>Peakgrenzen werden angepasst</value>
     <comment>Needs Review:New resource</comment>
   </data>
+  <data name="OspreySearchEngine_CopyTunedModel_Failed_copying_the_fine_tuned_model_to__0__" xml:space="preserve">
+    <value>Fehler beim Kopieren des feinabgestimmten Modells nach {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchEngine_CopyTunedModel_Osprey_did_not_write_the_fine_tuned_model__0__" xml:space="preserve">
+    <value>Osprey hat das feinabgestimmte Modell {0} nicht geschrieben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchEngine_Run_Osprey_did_not_produce_a_spectral_library_" xml:space="preserve">
+    <value>Osprey hat keine Spektralbibliothek erzeugt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
   <data name="PasteDlg_GetMoleculeTransitionGroup_The_precursor_m_z__0__is_not_measureable_with_your_current_instrument_settings_" xml:space="preserve">
     <value>Das Vorläufer-m/z {0} ist mit den aktuellen Geräteeinstellungen nicht messbar.</value>
     <comment>Needs Review:New resource</comment>

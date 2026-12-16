@@ -131,7 +131,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="redoMenuItem.Text" xml:space="preserve">
-    <value>&amp;Rehacer</value>
+    <value>Re&amp;hacer</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="cutMenuItem.Text" xml:space="preserve">
@@ -163,7 +163,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="editNoteToolStripMenuItem.Text" xml:space="preserve">
-    <value>Editar &amp;nota</value>
+    <value>Edita&amp;r nota</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="applyPeakAllToolStripMenuItem.Text" xml:space="preserve">
@@ -210,7 +210,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="setStandardTypeMenuItem.Text" xml:space="preserve">
-    <value>Esta&amp;blecer tipo de estándar</value>
+    <value>Estab&amp;lecer tipo de estándar</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="modifyPeptideMenuItem.Text" xml:space="preserve">
@@ -222,11 +222,11 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="editSpectrumFilterMenuItem.Text" xml:space="preserve">
-    <value>Editar fi&amp;ltro de espectros...</value>
+    <value>Editar &amp;filtro de espectros...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="manageResultsMenuItem.Text" xml:space="preserve">
-    <value>Administrar re&amp;sultados...</value>
+    <value>Administrar res&amp;ultados...</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="editToolStripMenuItem.Text" xml:space="preserve">

@@ -131,7 +131,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="redoMenuItem.Text" xml:space="preserve">
-    <value>&amp;Wiederholen</value>
+    <value>Wieder&amp;holen</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="cutMenuItem.Text" xml:space="preserve">
@@ -197,7 +197,7 @@
     <value>Inte&amp;gration</value>
   </data>
   <data name="insertToolStripMenuItem.Text" xml:space="preserve">
-    <value>&amp;Einfügen</value>
+    <value>E&amp;infügen</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="expandAllToolStripMenuItem.Text" xml:space="preserve">
