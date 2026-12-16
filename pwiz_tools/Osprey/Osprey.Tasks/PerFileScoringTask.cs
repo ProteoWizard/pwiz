@@ -1750,8 +1750,9 @@ namespace pwiz.Osprey.Tasks
                 if (stubRow.EntryId != entry.EntryId)
                     throw RowMismatch(fileName, scoresPath, entries.Count);
                 scores[r] = stubRow.Score;
-                entry.Features = new double[featureMask.VectorLength];
-                entry.Features[0] = entry.CoelutionSum;
+                var features = new double[featureMask.VectorLength];
+                features[0] = entry.CoelutionSum;
+                entry.Features = features;
             }
             var ids = entries.Select(e => e.EntryId).ToArray();
             var labels = entries.Select(e => e.IsDecoy).ToArray();
@@ -1882,13 +1883,13 @@ namespace pwiz.Osprey.Tasks
                 byRow[entry.ParquetIndex.Value] = entry;
             }
             int[] fdrIndices = featureMask.FdrFeatureIndices;
-            var rows = new OwnModelRows { FeatureRows = new List<double[]>(n) };
+            var rows = new OwnModelRows { FeatureRows = new List<FeatureRow>(n) };
             foreach (var entry in byRow)
             {
                 // A row scored under this selection usually is the model's vector already (the
                 // recorded features are the ones the classifier uses), and the entry gives it up
                 // below, so the model takes the row itself and nothing is copied.
-                double[] features;
+                FeatureRow features;
                 int[] slots = featureMask.SlotsOf(entry.Features);
                 if (slots == null)
                 {
@@ -2008,7 +2009,7 @@ namespace pwiz.Osprey.Tasks
             public readonly List<bool> IsDecoys = new List<bool>();
             public readonly List<double> CoelutionSums = new List<double>();
             public readonly List<string> Peptides = new List<string>();
-            public List<double[]> FeatureRows;
+            public List<FeatureRow> FeatureRows;
 
             public void Add(uint entryId, byte charge, bool isDecoy, double coelutionSum, string peptide)
             {
