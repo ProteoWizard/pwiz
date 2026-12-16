@@ -3016,9 +3016,9 @@ namespace pwiz.Osprey.IO
         /// mask is applied. A masked column is not read at all, and a file lacking an unmasked one
         /// (scored under a narrower recorded set, <see cref="PinFeatureSelection.IsRecorded"/>) is refused.
         /// </summary>
-        public static List<double[]> LoadPinFeaturesFromParquet(string path, PinFeatureSelection selection)
+        public static List<FeatureRow> LoadPinFeaturesFromParquet(string path, PinFeatureSelection selection)
         {
-            var allFeatures = new List<double[]>();
+            var allFeatures = new List<FeatureRow>();
             int[] featureIndices = selection.FdrFeatureIndices;
             int nFeatures = featureIndices.Length;
 

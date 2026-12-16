@@ -1,6 +1,7 @@
 /*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2025 University of Washington - Seattle, WA
  *
@@ -24,6 +25,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Management;
 using System.Threading;
 using System.Windows.Forms;
 using pwiz.Common.SystemUtil;
@@ -275,17 +277,23 @@ namespace pwiz.SkylineTestUtil
         /// agent, where the walk legitimately takes longer than a wait-timeout diagnostic should.</param>
         public static string TryGetThreadDump(int timeoutMillis = THREAD_DUMP_TIMEOUT_MILLIS)
         {
+            var thisProcessDump = TryGetThisProcessThreadDump(timeoutMillis, out bool timedOut);
+            // A self-dump that timed out leaves its attach running on an abandoned thread. A second
+            // attach would spend the bound again and share the symbols cache with the first.
+            if (timedOut)
+                return thisProcessDump;
+            var childProcessDumps = TryGetChildProcessThreadDumps(timeoutMillis);
+            if (childProcessDumps == null)
+                return thisProcessDump;
+            return TextUtil.LineSeparate(thisProcessDump, childProcessDumps);
+        }
+
+        private static string TryGetThisProcessThreadDump(int timeoutMillis, out bool timedOut)
+        {
             string threadDump = null;
             string failureReason = null;
 
-            // Reading the call stacks attaches ClrMD to this very process, which can block on
-            // locating the DAC or on walking a live runtime, and ClrMD offers no way to cancel an
-            // attach that is going badly. Left unbounded it could turn a reported failure into a
-            // wedged test run, which costs a whole nightly pass - so it gets its own background
-            // thread and a deadline. Abandoning that thread leaves the rest of the work running,
-            // which is the cheaper mistake: the thread is a background one, so a wedged attach can
-            // never hold the process open.
-            var dumpThread = new Thread(() =>
+            timedOut = !RunBounded(() =>
             {
                 try
                 {
@@ -298,17 +306,12 @@ namespace pwiz.SkylineTestUtil
                 {
                     failureReason = ex.Message;
                 }
-            })
-            {
-                IsBackground = true,
-                Name = nameof(TryGetThreadDump)
-            };
-            dumpThread.Start();
+            }, timeoutMillis, nameof(TryGetThreadDump));
 
             // Not describing the runtime on this path. Doing so needs another attach, and the
             // attach is what just proved too slow to finish - so asking again would spend the
             // bound a second time, per timeout, which is the cost this bound exists to stop.
-            if (!dumpThread.Join(timeoutMillis))
+            if (timedOut)
             {
                 return TextUtil.LineSeparate(
                     string.Format(@"*** Thread dump unavailable: gave up after {0} ms", timeoutMillis),
@@ -324,6 +327,139 @@ namespace pwiz.SkylineTestUtil
                 string.Format(@"*** Thread dump unavailable: {0}", failureReason),
                 DescribeAttachEnvironment(),
                 GetCallingThreadStack());
+        }
+
+        /// <summary>
+        /// The managed call stacks of every process this one started, and the processes those
+        /// started, or null when there are none. Skyline does some long work out of process
+        /// (BlibBuild, for one), and when that work stops reporting, this process's own dump only
+        /// shows a thread waiting on a pipe - the stack that explains the hang is in the child.
+        /// <para>Bounded separately from the dump of this process, so a child that is slow to
+        /// attach cannot cost the dump that was already taken.</para>
+        /// </summary>
+        private static string TryGetChildProcessThreadDumps(int timeoutMillis)
+        {
+            var dumpLines = new List<string>();
+
+            bool finished = RunBounded(() =>
+            {
+                try
+                {
+                    var thisProcess = Process.GetCurrentProcess();
+                    foreach (var child in GetDescendantProcesses(thisProcess.Id, thisProcess.StartTime, new HashSet<int>()))
+                    {
+                        // Windows gives every console process a console host, which has no stacks worth reading
+                        if (string.Equals(child.Name, @"conhost.exe", StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        var section = new List<string>
+                        {
+                            string.Format(@"*** Child process {0} (PID {1}) thread dump:", child.Name, child.Id)
+                        };
+                        section.AddRange(TryGetOtherProcessCallstacks(child.Id));
+                        section.Add(@"*** End of child process thread dump");
+                        lock (dumpLines)
+                        {
+                            dumpLines.AddRange(section);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // Keep the sections already read: a failed query for one grandchild says
+                    // nothing about the stacks that came before it
+                    lock (dumpLines)
+                    {
+                        dumpLines.Add(string.Format(@"*** Child process thread dumps incomplete: {0}", ex.Message));
+                    }
+                }
+            }, timeoutMillis, nameof(TryGetChildProcessThreadDumps));
+
+            lock (dumpLines)
+            {
+                if (!finished)
+                {
+                    dumpLines.Add(string.Format(@"*** Child process thread dumps incomplete: gave up after {0} ms",
+                        timeoutMillis));
+                }
+                return dumpLines.Count == 0 ? null : TextUtil.LineSeparate(dumpLines);
+            }
+        }
+
+        /// <summary>
+        /// Runs <paramref name="action"/> on a background thread and waits at most
+        /// <paramref name="timeoutMillis"/> for it, returning false if it did not finish.
+        /// <para>Reading call stacks attaches ClrMD to a live process, which can block on
+        /// locating the DAC or on walking a live runtime, and ClrMD offers no way to cancel an
+        /// attach that is going badly. Left unbounded it could turn a reported failure into a
+        /// wedged test run, which costs a whole nightly pass - so it gets its own background
+        /// thread and a deadline. Abandoning that thread leaves the rest of the work running,
+        /// which is the cheaper mistake: the thread is a background one, so a wedged attach can
+        /// never hold the process open.</para>
+        /// </summary>
+        private static bool RunBounded(Action action, int timeoutMillis, string threadName)
+        {
+            var thread = new Thread(() => action())
+            {
+                IsBackground = true,
+                Name = threadName
+            };
+            thread.Start();
+            return thread.Join(timeoutMillis);
+        }
+
+        /// <summary>
+        /// Every process started by <paramref name="processId"/>, and by those, depth first.
+        /// <para>Windows records only the parent's PID, never re-parents an orphan, and reuses PIDs,
+        /// so a process whose parent exited can name a PID that now belongs to an unrelated process
+        /// - even one of its own descendants. A real child cannot have been created before its
+        /// parent, which rules those out, and the visited set stops any cycle that remains.</para>
+        /// </summary>
+        private static IEnumerable<(int Id, string Name)> GetDescendantProcesses(int processId,
+            DateTime processStartTime, HashSet<int> visited)
+        {
+            var children = new List<(int Id, string Name, DateTime StartTime)>();
+            using (var searcher = new ManagementObjectSearcher(
+                       @"SELECT ProcessId, Name, CreationDate FROM Win32_Process WHERE ParentProcessId=" + processId))
+            using (var results = searcher.Get())
+            {
+                foreach (var result in results)
+                {
+                    using (result)
+                    {
+                        var childId = Convert.ToInt32(result[@"ProcessId"]);
+                        var creationDate = Convert.ToString(result[@"CreationDate"]);
+                        if (string.IsNullOrEmpty(creationDate))
+                            continue;   // Exited mid-query, or not readable
+                        var startTime = ManagementDateTimeConverter.ToDateTime(creationDate);
+                        if (startTime < processStartTime || !visited.Add(childId))
+                            continue;
+                        children.Add((childId, Convert.ToString(result[@"Name"]), startTime));
+                    }
+                }
+            }
+
+            foreach (var child in children)
+            {
+                yield return (child.Id, child.Name);
+                foreach (var descendant in GetDescendantProcesses(child.Id, child.StartTime, visited))
+                    yield return descendant;
+            }
+        }
+
+        /// <summary>
+        /// The call stacks of another process, or a line saying why they could not be read. One
+        /// child that cannot be read (it exited, or is not a .NET process) must not cost the rest.
+        /// </summary>
+        private static IEnumerable<string> TryGetOtherProcessCallstacks(int processId)
+        {
+            try
+            {
+                return GetAllThreadsCallstacks(processId).ToList();
+            }
+            catch (Exception ex)
+            {
+                return new[] { string.Format(@"  Unable to read call stacks: {0}", ex.Message) };
+            }
         }
 
         /// <summary>
@@ -421,11 +557,16 @@ namespace pwiz.SkylineTestUtil
             {
                 using var dataTarget = DataTarget.CreateSnapshotAndAttach(processId);
                 dataTarget.FileLocator = null;   // Nothing here needs symbols
+                // Thrown, not reported as a line, so a dump of this process that finds no runtime
+                // still falls back to the degraded report rather than passing as a dump with no
+                // frames. A native child process is reported through the same exception.
+                var clrInfo = dataTarget.ClrVersions.FirstOrDefault()
+                              ?? throw new InvalidOperationException(@"No .NET runtime in this process");
                 // Disposed, not just left to the data target. ClrMD 3.x makes ClrRuntime
                 // IDisposable and it owns the DAC library loaded to answer these questions;
                 // dropping it on the floor holds that per call, which is a leak the pass-1
                 // check reports against whatever test happened to ask for a dump.
-                using var runtime = dataTarget.ClrVersions[0].CreateRuntime();
+                using var runtime = clrInfo.CreateRuntime();
 
                 foreach (var thread in runtime.Threads)
                 {

@@ -589,11 +589,11 @@ namespace pwiz.Osprey.Tasks
             // roundtrip is regression-exact. A file with no mapped
             // parquet path yields an empty row set, so its entries fall back to
             // basic features -- matching the pre-streaming builder's fallback.
-            Func<string, IReadOnlyList<double[]>> loadFileFeatures = fileName =>
+            Func<string, IReadOnlyList<FeatureRow>> loadFileFeatures = fileName =>
             {
                 if (perFileParquetPaths.TryGetValue(fileName, out string scoresPath))
                     return ParquetScoreCache.LoadPinFeaturesFromParquet(scoresPath, PinFeatureMask.For(ctx.Config));
-                return Array.Empty<double[]>();
+                return Array.Empty<FeatureRow>();
             };
 
             // Issue #4355 step (b) increment ii: route the first-pass FDR peak through the thin
@@ -1434,7 +1434,7 @@ namespace pwiz.Osprey.Tasks
             List<LibraryEntry> fullLibrary,
             OspreyConfig config,
             PipelineContext ctx,
-            Func<string, IReadOnlyList<double[]>> loadFileFeatures,
+            Func<string, IReadOnlyList<FeatureRow>> loadFileFeatures,
             FdrProjectionSet prebuiltProjections)
         {
             // The only path (issue #4397): PerFileScoring counted these rows from each
