@@ -150,7 +150,11 @@ namespace pwiz.Skyline.Util
             {
                 folderName += @"_" + AdlerChecksum.MakeForString(fullPath.ToUpperInvariant());
             }
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            // Create, because off Windows the folder (~/.local/share) is missing in a fresh
+            // container or service account, and GetFolderPath answers "" for a missing folder,
+            // which would put the settings under the current directory.
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
+                    Environment.SpecialFolderOption.Create),
                 @"Skyline", folderName);
         }
 
@@ -246,11 +250,8 @@ namespace pwiz.Skyline.Util
             var values = new SettingsPropertyValueCollection();
             if (applicationScoped.Count > 0)
             {
-                foreach (SettingsPropertyValue value in
-                         _applicationScopedProvider.GetPropertyValues(context, applicationScoped))
-                {
+                foreach (SettingsPropertyValue value in GetApplicationScopedValues(context, applicationScoped))
                     values.Add(value);
-                }
             }
             if (userScoped.Count > 0)
             {
@@ -259,6 +260,34 @@ namespace pwiz.Skyline.Util
                     values.Add(CreateUserScopedValue(property, storedValues));
             }
             return values;
+        }
+
+        /// <summary>
+        /// The application scoped settings, from the .config file beside the executable, or
+        /// their declared defaults when the configuration files cannot be read.
+        ///
+        /// <see cref="LocalFileSettingsProvider"/> reads through the whole configuration
+        /// hierarchy to get them, and that includes the user.config it would have used under
+        /// %LOCALAPPDATA%, which this class has replaced but an earlier version may have left
+        /// behind. A section declaration in that file naming a System.Configuration assembly
+        /// version this process cannot load, as a file written by a WinForms build does for
+        /// SkylineCmd, makes the whole read throw. Nothing in that file is wanted, so it must
+        /// not be able to stop the program from starting.
+        /// </summary>
+        private SettingsPropertyValueCollection GetApplicationScopedValues(SettingsContext context,
+            SettingsPropertyCollection applicationScoped)
+        {
+            try
+            {
+                return _applicationScopedProvider.GetPropertyValues(context, applicationScoped);
+            }
+            catch (ConfigurationException)
+            {
+                var defaultValues = new SettingsPropertyValueCollection();
+                foreach (SettingsProperty property in applicationScoped)
+                    defaultValues.Add(new SettingsPropertyValue(property));
+                return defaultValues;
+            }
         }
 
         public override void SetPropertyValues(SettingsContext context, SettingsPropertyValueCollection values)

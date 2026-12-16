@@ -101,6 +101,10 @@
          everything that runs without WinForms - Model, CommandLine, Settings, the string
          resources - so SkylineCmd can run on Linux. -->
     <Compile Remove="SkylineCore\**" />
+    <!-- Builds before the SkylineCore split wrote generated protobuf code into these folders,
+         and a checkout that was built then still has the untracked files. -->
+    <Compile Remove="ProtocolBuffers\tmp\**" />
+    <Compile Remove="ProtocolBuffers\GeneratedCode\**" />
     <EmbeddedResource Remove="SkylineCore\**" />
     <None Remove="SkylineCore\**" />
   </ItemGroup>
