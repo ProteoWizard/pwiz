@@ -43,6 +43,24 @@ namespace pwiz.Skyline.Util
             public static readonly PeptideToMoleculeTextMapper SMALL_MOLECULE_MAPPER = new PeptideToMoleculeTextMapper(SrmDocument.DOCUMENT_TYPE.small_molecules, null);
 
             private readonly List<KeyValuePair<string, string>> TRANSLATION_TABLE;
+            // Per culture, the translation table to use instead when that language spells a key like English
+            private readonly Dictionary<string, List<KeyValuePair<string, string>>> _sameKeyPairsByCulture =
+                new Dictionary<string, List<KeyValuePair<string, string>>>();
+
+            private List<KeyValuePair<string, string>> TranslationTable
+            {
+                get
+                {
+                    for (var culture = Thread.CurrentThread.CurrentUICulture;
+                         !Equals(culture, CultureInfo.InvariantCulture);
+                         culture = culture.Parent)
+                    {
+                        if (_sameKeyPairsByCulture.TryGetValue(culture.Name, out var table))
+                            return table;
+                    }
+                    return TRANSLATION_TABLE;
+                }
+            }
             private List<ToolTip> ToolTips; // Used when working on an entire form
             private readonly SrmDocument.DOCUMENT_TYPE ModeUI;
 
@@ -141,6 +159,15 @@ namespace pwiz.Skyline.Util
                         new KeyValuePair<string, string>(Resources.PeptideToMoleculeText_Ion_charges,
                             Resources.PeptideToMoleculeText_Ion_adducts)
                     };
+                    // A word spelled the same as in English, such as French "Peptide", maps to that
+                    // language's replacement only while it is the UI language
+                    var sameKeyPairs = setL10N.Where(kp =>
+                        dict.TryGetValue(kp.Key, out var englishValue) && englishValue != kp.Value).ToList();
+                    if (sameKeyPairs.Any())
+                    {
+                        _sameKeyPairsByCulture[cultureName] = sameKeyPairs.Concat(sameKeyPairs.Select(kp =>
+                            new KeyValuePair<string, string>(kp.Key.ToLower(), kp.Value.ToLower()))).ToList();
+                    }
                     foreach (var kvp in setL10N.Where(kp => !dict.ContainsKey(kp.Key))) // Avoids adding not-yet-translated keys
                     {
                         set.Add(kvp);
@@ -156,6 +183,14 @@ namespace pwiz.Skyline.Util
                 var list = set.ToList();
                 list.Sort((a, b) => b.Key.Length.CompareTo(a.Key.Length));
                 TRANSLATION_TABLE = new List<KeyValuePair<string, string>>(list);
+                foreach (var cultureTable in _sameKeyPairsByCulture.ToArray())
+                {
+                    var sameKeys = new HashSet<string>(cultureTable.Value.Select(kp => kp.Key));
+                    var cultureList = list.Where(kp => !sameKeys.Contains(kp.Key.Replace(@"&", string.Empty)))
+                        .Concat(cultureTable.Value).ToList();
+                    cultureList.Sort((a, b) => b.Key.Length.CompareTo(a.Key.Length));
+                    _sameKeyPairsByCulture[cultureTable.Key] = cultureList;
+                }
                 InUseKeyboardAccelerators = new HashSet<char>();
                 ToolTips = null;
                 HandledComponents = extender == null ? new Dictionary<IComponent, ModeUIExtender.MODE_UI_HANDLING_TYPE>() : extender.GetHandledComponents();
@@ -281,11 +316,11 @@ namespace pwiz.Skyline.Util
                 }
 
                 var noAmp = text.Replace(@"&", String.Empty);
-                if (TRANSLATION_TABLE.Any(kvp => noAmp.Contains(kvp.Value))) // Avoid "p&eptides are a kind of molecule" => "mol&ecules are a kind of molecule" 
+                if (TranslationTable.Any(kvp => noAmp.Contains(kvp.Value))) // Avoid "p&eptides are a kind of molecule" => "mol&ecules are a kind of molecule" 
                 {
                     return text;
                 }
-                foreach (var kvp in TRANSLATION_TABLE)
+                foreach (var kvp in TranslationTable)
                 {
                     // Replace each occurrence, but be careful not to change &Peptide to &Molecule
                     for (var i = 0; ; )
@@ -312,7 +347,7 @@ namespace pwiz.Skyline.Util
 
                 // Did we get tripped up by & keyboard accelerators?
                 noAmp = text.Replace(@"&", String.Empty);
-                if (InUseKeyboardAccelerators != null && TRANSLATION_TABLE.Any(kvp => noAmp.Contains(kvp.Key)))
+                if (InUseKeyboardAccelerators != null && TranslationTable.Any(kvp => noAmp.Contains(kvp.Key)))
                 {
                     // See if the proposed replacement has any letters that aren't in use as accelerators elsewhere
                     noAmp = TranslateString(noAmp);
@@ -326,7 +361,7 @@ namespace pwiz.Skyline.Util
                     }
                 }
                 // If no keyboard accelerator available, proceed without one
-                if (TRANSLATION_TABLE.Any(kvp => text.Contains(kvp.Key)))
+                if (TranslationTable.Any(kvp => text.Contains(kvp.Key)))
                 {
                     return noAmp;
                 }
@@ -406,7 +441,7 @@ namespace pwiz.Skyline.Util
                         foreach (var c in cgv.Columns)
                         {
                             var col = c as DataGridViewColumn;
-                            if (col != null && TRANSLATION_TABLE.Any(kvp => col.HeaderText.Contains(kvp.Value)))
+                            if (col != null && TranslationTable.Any(kvp => col.HeaderText.Contains(kvp.Value)))
                             {
                                 xlate = false;
                                 break;

@@ -65,9 +65,11 @@ namespace pwiz.SkylineTestFunctional
 
         private void TestInvalidFile(string fileName, string expectedMessage)
         {
-            // Replace print formats with regex and compile the testing regex.
-            expectedMessage = new Regex(@"\{[0-9]+\}").Replace(expectedMessage, @"[0-9]+");
-            expectedMessage = new Regex(@"\{[0-9]+:G\}").Replace(expectedMessage, ".*");
+            // Escape the message, since a translation may contain characters like parentheses, then
+            // replace print formats with regex and compile the testing regex.
+            expectedMessage = Regex.Escape(expectedMessage);
+            expectedMessage = new Regex(@"\\\{[0-9]+\}").Replace(expectedMessage, @"[0-9]+");
+            expectedMessage = new Regex(@"\\\{[0-9]+:G\}").Replace(expectedMessage, ".*");
             Regex reTest = new Regex(expectedMessage);
 
             var documentFile = TestFilesDir.GetTestPath(fileName);
