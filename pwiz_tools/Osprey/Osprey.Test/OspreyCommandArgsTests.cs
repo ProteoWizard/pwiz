@@ -884,7 +884,7 @@ namespace pwiz.Osprey.Test
         /// differ it overwrites the committed file with the freshly generated content and then
         /// fails, so the fix is simply to review and commit the regenerated file. (CI fails the same
         /// way, flagging an argument or generated-prose change that was not regenerated.) As in
-        /// Skyline's Documentation/Help, there is one page per shipped language: en, ja, zh-Hans.
+        /// Skyline's Documentation/Help, there is one page per shipped language.
         /// </summary>
         [TestMethod]
         public void TestCommandLineHelpDocumentation()

@@ -1,0 +1,849 @@
+<html><head>
+<meta charset="utf-8">
+<style>body {
+    font: .875em/1.35 'Segoe UI','Lucida Grande',Verdana,Arial,Helvetica,sans-serif;
+}
+.RowType {
+    font-size: 1.769em;
+    line-height: 1.3em;
+    font-family: 'Segoe UI Semibold','Segoe UI','Lucida Grande',Verdana,Arial,Helvetica,sans-serif;
+    color: #000;
+}
+table {
+border: 1px solid #bbb;
+border-collapse: collapse;
+    margin-bottom: 20px;
+    margin-top: 20px;
+}
+th {
+    background-color: #ededed;
+    color: #636363;
+    text-align: left;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    padding-right: 8px;
+    padding-left: 8px;
+    font-weight: bold;
+    border: 1px solid #bbb;
+}
+td {
+    color: #2a2a2a;
+    vertical-align: top;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    padding-right: 8px;
+    padding-left: 8px;
+    border: 1px solid #bbb;
+}
+.Hidden {
+    font-style: italic; 
+}
+.Obsolete {
+    text-decoration: line-through;
+}</style>
+</head><body>
+<div id="pwiz.Skyline.Model.Databinding.Entities.SkylineDocument"><span class="RowType">SkylineDocument</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Molek&#252;llisten</td><td class="ColumnDescription">Die oberste Gruppierungsebene aller Molek&#252;le in einem Skyline-Dokument.</td><td class="ColumnType">Liste von <a href="#pwiz.Skyline.Model.Databinding.Entities.Protein">Molek&#252;lliste</a></td></tr>
+<tr><td class="ColumnCaption">Replikate</td><td class="ColumnDescription">Replikate</td><td class="ColumnType">Liste von <a href="#pwiz.Skyline.Model.Databinding.Entities.Replicate">Replikat</a></td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.Protein"><span class="RowType">Molek&#252;lliste</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Molek&#252;le</td><td class="ColumnDescription">Die Molek&#252;le in einer Molek&#252;lliste.</td><td class="ColumnType">Liste von <a href="#pwiz.Skyline.Model.Databinding.Entities.Peptide">Molek&#252;l</a></td></tr>
+<tr><td class="ColumnCaption">Molek&#252;llisten-Ergebnisse</td><td class="ColumnDescription">Molek&#252;llisten-Ergebnisse</td><td class="ColumnType">Zuordnung von ResultKey zu <a href="#pwiz.Skyline.Model.Databinding.Entities.ProteinResult">Molek&#252;llisten-Ergebnis</a></td></tr>
+<tr><td class="ColumnCaption">Molek&#252;llistenname</td><td class="ColumnDescription">Der Name der Molek&#252;lliste.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Proteinbeschreibung</td><td class="ColumnDescription">Wenn Proteine &#252;ber &#246;ffentliche FASTA-Sequenzdateien
+in Skyline importiert werden, wird eine Proteinbeschreibung bereitgestellt. Die Proteinbeschreibung wird auch
+angezeigt, wenn Sie in der Peptid-Baumansicht mit dem Mauszeiger auf den Proteinnamen zeigen.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Protein-Accession</td><td class="ColumnDescription">Protein-Accession</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Bevorzugter Proteinname</td><td class="ColumnDescription">Bevorzugter Proteinname</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Proteingen</td><td class="ColumnDescription">Proteingen</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Proteinspezies</td><td class="ColumnDescription">Proteinspezies</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Proteinsequenz</td><td class="ColumnDescription">Wenn Proteine &#252;ber &#246;ffentliche FASTA-Sequenzdateien
+in Skyline importiert werden, ist die vollst&#228;ndige Proteinsequenz verf&#252;gbar. Die Proteinsequenz wird auch
+angezeigt, wenn Sie in der Peptid-Baumansicht mit dem Mauszeiger auf den Proteinnamen zeigen.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Molek&#252;le automatisch ausw&#228;hlen</td><td class="ColumnDescription">Bei True f&#252;gt Skyline anhand der aktuellen Einstellungen automatisch Molek&#252;le zur Molek&#252;lliste hinzu oder entfernt sie daraus.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Proteinsequenzabdeckung</td><td class="ColumnDescription">Der Anteil der Aminos&#228;uren in der Proteinsequenz, die Teil einer oder mehrerer Sequenzen der untergeordneten Peptide sein k&#246;nnten.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Molek&#252;llistennotiz</td><td class="ColumnDescription">Eine Freitextnotiz, die der Molek&#252;lliste zugeordnet ist.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Molek&#252;llisten-Locator</td><td class="ColumnDescription">Eindeutiger Bezeichner der Molek&#252;lliste im Dokument. Er beginnt mit &quot;MoleculeGroup:&quot;.</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.Replicate"><span class="RowType">Replikat</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Replikatname</td><td class="ColumnDescription">Der Replikatname, der den Daten beim Import zugewiesen wurde.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Dateien</td><td class="ColumnDescription">Dateien</td><td class="ColumnType">Liste von <a href="#pwiz.Skyline.Model.Databinding.Entities.ResultFile">Ergebnisdatei</a></td></tr>
+<tr><td class="ColumnCaption">Probentyp</td><td class="ColumnDescription">Typ der Probe.  Einer der folgenden: 
+      Unbekannt (zu messende Probe)
+      Standard (externer Standard mit bekannter Analytmenge f&#252;r die Kalibrierkurve)
+      QC-Probe (mit bekannter Analytmenge zur &#220;berpr&#252;fung der Kalibrierung)
+      L&#246;sungsmittel
+      Nullprobe
+      Leerprobe</td><td class="ColumnType">Probentyp</td></tr>
+<tr><td class="ColumnCaption">Analytkonzentration</td><td class="ColumnDescription">Bekannte Menge des Analyten, die dem externen Standard oder dem Qualit&#228;tskontrollstandard zugesetzt wurde.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Probenverd&#252;nnungsfaktor</td><td class="ColumnDescription">Der Faktor, um den die Probe vor der Analyse verd&#252;nnt wurde. 
+Externe Standards haben in der Regel den Verd&#252;nnungsfaktor 1; unbekannte Proben k&#246;nnen um einen Faktor gr&#246;&#223;er als 1 verd&#252;nnt worden sein, um sie in den quantifizierbaren Bereich des Ger&#228;ts zu bringen.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Batch-Name</td><td class="ColumnDescription">Name des Batches, zu dem dieses Replikat geh&#246;rt. Die Kalibrierkurve f&#252;r ein bestimmtes Replikat
+wird anhand der Teilmenge der externen Standards mit demselben Batch-Namen berechnet.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Replikat-Locator</td><td class="ColumnDescription">Eindeutiger Bezeichner des Replikats im Dokument. Er besteht immer aus &quot;Replicate:/&quot;, gefolgt vom Namen des Replikats.</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.Peptide"><span class="RowType">Molek&#252;l</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Vorl&#228;ufer</td><td class="ColumnDescription">Vorl&#228;ufer</td><td class="ColumnType">Liste von <a href="#pwiz.Skyline.Model.Databinding.Entities.Precursor">Vorl&#228;ufer</a></td></tr>
+<tr><td class="ColumnCaption">Molek&#252;lergebnisse</td><td class="ColumnDescription">Die dem Molek&#252;l zugeordneten Ergebnisse.</td><td class="ColumnType">Zuordnung von ResultKey zu <a href="#pwiz.Skyline.Model.Databinding.Entities.PeptideResult">Molek&#252;lergebnis</a></td></tr>
+<tr><td class="ColumnCaption">Molek&#252;lliste</td><td class="ColumnDescription">Eine Gruppierung von Molek&#252;len in einem Skyline-Dokument.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Protein">Molek&#252;lliste</a></td></tr>
+<tr><td class="ColumnCaption">Peptidsequenz</td><td class="ColumnDescription">Aminos&#228;uresequenz des Peptids.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Peptidsequenzl&#228;nge</td><td class="ColumnDescription">Anzahl der Aminos&#228;uren in der Sequenz des Peptids.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Modifizierte Peptidsequenz</td><td class="ColumnDescription">Aminos&#228;uresequenz, die nur mit den Massendifferenzen struktureller
+Modifikationen annotiert ist (z. B. AC[+57]GR).</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.ProteomicSequence">ProteomicSequence</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Modifizierte Peptidsequenz mit monoisotopischen Massen</td><td class="ColumnDescription">Die modifizierte Sequenz des Peptids, in der Modifikationen durch ihre monoisotopischen Massen angegeben werden, z. B. &quot;C[+57.021464]&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Modifizierte Peptidsequenz mit mittleren Massen</td><td class="ColumnDescription">Die modifizierte Sequenz des Peptids, in der Modifikationen durch ihre mittleren Massen angegeben werden, z. B. &quot;C[+57.05162]&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Modifizierte Peptidsequenz mit Dreibuchstabencodes</td><td class="ColumnDescription">Die modifizierte Sequenz des Peptids, in der Modifikationen durch ihre Dreibuchstabencodes angegeben werden, z. B. &quot;C[CAM]&quot;. Wenn die Modifikation keinen Dreibuchstabencode hat, wird stattdessen ihr vollst&#228;ndiger Name verwendet.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Modifizierte Peptidsequenz mit vollst&#228;ndigen Namen</td><td class="ColumnDescription">Die modifizierte Sequenz des Peptids, in der Modifikationen durch ihre vollst&#228;ndigen Namen angegeben werden, z. B. &quot;C[Carbamidomethyl (C)]&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Modifizierte Peptidsequenz mit Unimod-IDs</td><td class="ColumnDescription">Die modifizierte Sequenz des Peptids, in der Modifikationen durch ihre Unimod-ID angegeben werden, z. B. &quot;C(unimod:4)&quot;. Wenn die Modifikation keine Unimod-ID hat, wird stattdessen ihr vollst&#228;ndiger Name verwendet.</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Molek&#252;lname</td><td class="ColumnDescription">Ein allgemeiner Name, der einem Molek&#252;l in seiner neutralen, unmarkierten Form zugewiesen werden kann.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Molek&#252;lformel</td><td class="ColumnDescription">Eine atomare chemische Formel f&#252;r das neutrale, unmarkierte Molek&#252;l, das im Massenspektrometer gemessen werden soll.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Standardtyp</td><td class="ColumnDescription">Standardtyp</td><td class="ColumnType">Standardtyp</td></tr>
+<tr><td class="ColumnCaption">Vorherige Aminos&#228;ure</td><td class="ColumnDescription">Vorherige Aminos&#228;ure</td><td class="ColumnType">Char</td></tr>
+<tr><td class="ColumnCaption">N&#228;chste Aminos&#228;ure</td><td class="ColumnDescription">Der Aminos&#228;urerest, der in der Proteinsequenz unmittelbar auf das Peptid folgt.</td><td class="ColumnType">Char</td></tr>
+<tr><td class="ColumnCaption">Erste Position</td><td class="ColumnDescription">Die Position der ersten (N-terminalen) Aminos&#228;ure des Peptids in der
+Sequenz des enthaltenden Proteins oder #N/A, wenn keine Proteinsequenz verf&#252;gbar ist.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Letzte Position</td><td class="ColumnDescription">Die Position der letzten (C-terminalen) Aminos&#228;ure des Peptids in der
+Sequenz des enthaltenden Proteins oder #N/A, wenn keine Proteinsequenz verf&#252;gbar ist</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">&#220;berlesene Schnittstellen</td><td class="ColumnDescription">Die Anzahl der &#252;berlesenen Schnittstellen in der Peptidsequenz</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Retentionszeitrechner-Score</td><td class="ColumnDescription">Der Rohscore des Peptids aus dem aktuellen
+Retentionszeitrechner, sofern einer verwendet wird (z. B. SSRCalc- oder iRT-Score)
+    </td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Vorhergesagte Retentionszeit</td><td class="ColumnDescription">Die Retentionszeit, die durch eine Retentionszeitregression
+zwischen einem Satz gemessener Ergebnisse und einem Retentionszeitrechner (derzeit ist nur
+SSRCalc 3.0 verf&#252;gbar) vorhergesagt wird, oder #N/A, wenn keine Retentionszeitregression zugewiesen wurde.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Mittlere gemessene Retentionszeit</td><td class="ColumnDescription">Die mittlere Retentionszeit des Peptids &#252;ber alle Replikate</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Explizite Retentionszeit</td><td class="ColumnDescription">Die genaue vorhergesagte Retentionszeit (in Minuten), die f&#252;r ein Target verwendet wird; hat Vorrang vor allen anderen Vorhersagemethoden.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Explizites Retentionszeitfenster</td><td class="ColumnDescription">Das genaue gew&#252;nschte Retentionszeitfenster (in Minuten), das f&#252;r ein Target verwendet wird; hat Vorrang vor allen anderen Einstellungen, aus denen dieser Wert abgeleitet wird.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Normalisierungsmethode</td><td class="ColumnDescription">&#220;berschreibt die Normalisierungsmethode, die f&#252;r dieses Molek&#252;l bei der absoluten Quantifizierung und bei Gruppenvergleichen verwendet wird.</td><td class="ColumnType">Normalisierungsmethode</td></tr>
+<tr><td class="ColumnCaption">Externer Surrogatstandard</td><td class="ColumnDescription">Name eines anderen Peptids oder Molek&#252;ls, dessen angepasste Kalibrierkurve zur Quantifizierung dieses Peptids oder Molek&#252;ls verwendet wird</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Molek&#252;lnotiz</td><td class="ColumnDescription">Eine Freitextnotiz, die dem Molek&#252;l zugeordnet ist.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Molek&#252;l-Locator</td><td class="ColumnDescription">Eindeutiger Bezeichner des Molek&#252;ls im Dokument. Er beginnt mit &quot;Molecule:&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Konzentration des internen Standards</td><td class="ColumnDescription">Menge des internen Standards in der Probe.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Konzentrationsmultiplikator</td><td class="ColumnDescription">Wert, mit dem die &quot;Analytkonzentration&quot; des Replikats multipliziert wird, um die Konzentration des jeweiligen Peptids oder Molek&#252;ls zu erhalten.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Kalibrierkurve</td><td class="ColumnDescription">Kalibrierkurve, berechnet anhand der Replikate mit dem Probentyp &quot;Standard&quot;, f&#252;r die eine &quot;Analytkonzentration&quot; angegeben ist.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.CalibrationCurveMetrics">Kalibrierkurve</a></td></tr>
+<tr><td class="ColumnCaption">Leistungskenngr&#246;&#223;en</td><td class="ColumnDescription">Die Nachweis- und die Bestimmungsgrenze f&#252;r das Peptid oder Molek&#252;l. Die Methode zur Berechnung dieser Gr&#246;&#223;en kann auf der Registerkarte Quantifizierung der Peptideinstellungen gew&#228;hlt werden.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.FiguresOfMerit">Leistungskenngr&#246;&#223;en</a></td></tr>
+<tr><td class="ColumnCaption">InChiKey</td><td class="ColumnDescription">Standardisierte Molek&#252;lkennung</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">CAS</td><td class="ColumnDescription">Standardisierte Molek&#252;lkennung</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">HMDB</td><td class="ColumnDescription">Standardisierte Molek&#252;lkennung</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">InChI</td><td class="ColumnDescription">Standardisierte Molek&#252;lkennung</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">SMILES</td><td class="ColumnDescription">Standardisierte Molek&#252;lkennung</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">KEGG</td><td class="ColumnDescription">Standardisierte Molek&#252;lkennung</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Vorl&#228;ufer automatisch ausw&#228;hlen</td><td class="ColumnDescription">Bei True f&#252;gt Skyline anhand des Filters der &#220;bergangseinstellungen, der Spektralbibliothek usw. automatisch Vorl&#228;ufer hinzu oder entfernt sie.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Attributgruppen-ID</td><td class="ColumnDescription">Beeinflusst die Gruppierung von Peptiden oder Molek&#252;len bei der Berechnung des Attributfl&#228;chenanteils.</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.CalibrationCurveMetrics"><span class="RowType">Kalibrierkurve</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Steigung</td><td class="ColumnDescription">Koeffizient des linearen Terms der angepassten Kurve oder Geraden.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Achsenabschnitt</td><td class="ColumnDescription">y-Achsenabschnitt der angepassten Geraden oder Kurve</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Knickpunkt</td><td class="ColumnDescription">Bei bilinearen Regressionen die X-Koordinate, an der sich die beiden Geraden schneiden.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Punktanzahl</td><td class="ColumnDescription">Anzahl der Datenpunkte, die f&#252;r die Kurvenanpassung verwendet wurden.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Quadratischer Koeffizient</td><td class="ColumnDescription">Koeffizient des quadratischen Terms (x&#178;) in einer quadratischen Regression.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">R-Quadrat</td><td class="ColumnDescription">Bestimmtheitsma&#223;</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Fehlermeldung</td><td class="ColumnDescription">Text der Fehlermeldung, die gegebenenfalls beim Berechnen dieses Werts aufgetreten ist.</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.FiguresOfMerit"><span class="RowType">Leistungskenngr&#246;&#223;en</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Nachweisgrenze</td><td class="ColumnDescription"> Die untere Konzentrationsgrenze, bei der der Analyt zuverl&#228;ssig von einer Nullprobe unterschieden werden kann.
+      Die Optionen zur Berechnung der unteren Nachweisgrenze k&#246;nnen auf der Registerkarte Quantifizierung der Peptideinstellungen angegeben werden.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Bestimmungsgrenze</td><td class="ColumnDescription">Die untere Konzentrationsgrenze, ab der der Analyt als quantifizierbar gilt.
+Die Optionen zur Bestimmung dieses Werts k&#246;nnen auf der Registerkarte Quantifizierung der Peptideinstellungen angegeben werden.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.ProteinResult"><span class="RowType">Molek&#252;llisten-Ergebnis</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Replikat</td><td class="ColumnDescription">Replikat</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Replicate">Replikat</a></td></tr>
+<tr><td class="ColumnCaption">Abundanz der Molek&#252;lliste</td><td class="ColumnDescription">Eine Zahl, die die Abundanz der Molek&#252;lliste angibt.
+In der Regel die Summe der &#220;bergangspeakfl&#228;chen; sie kann jedoch je nach der in den Einstellungen f&#252;r die Molek&#252;lquantifizierung angegebenen Normalisierungsmethode abweichen.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Protein+AbundanceValue">AbundanceValue</a></td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Collections.ResultKey"><span class="RowType">ResultKey</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Replikatindex</td><td class="ColumnDescription">Replikatindex</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Replikatname</td><td class="ColumnDescription">Der Replikatname, der den Daten beim Import zugewiesen wurde.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Dateiindex</td><td class="ColumnDescription">Dateiindex</td><td class="ColumnType">Int32</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.ResultFile"><span class="RowType">Ergebnisdatei</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Replikat</td><td class="ColumnDescription">Replikat</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Replicate">Replikat</a></td></tr>
+<tr><td class="ColumnCaption">Dateiname</td><td class="ColumnDescription">Der Name der Datei, aus der die Daten importiert wurden</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Dateipfad</td><td class="ColumnDescription">Der vollst&#228;ndige Pfad und Dateiname der Datei, aus der die Daten importiert wurden.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Probenname</td><td class="ColumnDescription">Der Probenname, wenn die Daten aus einer WIFF-Datei mit mehreren Proben
+importiert wurden, bei anderen Dateitypen erneut der Dateiname.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">&#196;nderungszeit</td><td class="ColumnDescription">Datum und Uhrzeit, zu denen die urspr&#252;ngliche Datei des Massenspektrometers zuletzt
+auf dem Datentr&#228;ger ge&#228;ndert wurde</td><td class="ColumnType">DateTime</td></tr>
+<tr><td class="ColumnCaption">Aufnahmezeit</td><td class="ColumnDescription">Datum und Uhrzeit, zu denen das Massenspektrometer zuletzt mit der Aufnahme der Daten dieses
+Replikats begonnen hat. Oder #N/A, wenn die Datei mit einer &#228;lteren Version als 1.1 importiert wurde.</td><td class="ColumnType">DateTime</td></tr>
+<tr><td class="ColumnCaption">Explizite Fl&#228;che des globalen Standards</td><td class="ColumnDescription">Wert, der bei der Berechnung von &quot;Verh&#228;ltnis zu globalen Standards&quot; verwendet wird. 
+    Verwenden Sie ihn, wenn Sie die Peakfl&#228;chen in einem bestimmten Replikat normalisieren m&#246;chten, indem Sie durch einen au&#223;erhalb von Skyline berechneten Wert dividieren.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Totalionenstromfl&#228;che</td><td class="ColumnDescription">Integral des Totalionenstroms &#252;ber den gesamten Lauf.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Ionenmobilit&#228;tseinheiten</td><td class="ColumnDescription">Einheiten der Ionenmobilit&#228;t, die bei der Chromatogrammextraktion verwendet werden.</td><td class="ColumnType">eIonMobilityUnits</td></tr>
+<tr><td class="ColumnCaption">Ergebnisdatei-Locator</td><td class="ColumnDescription">Eindeutiger Bezeichner der Ergebnisdatei im Dokument. Er beginnt mit &quot;ResultFile:/&quot;, gefolgt vom Replikatnamen. 
+Er endet in der Regel mit dem Namen der Ergebnisdatei, kann aber zus&#228;tzliche Attribute wie den vollst&#228;ndigen Pfad enthalten, wenn der Dateiname im Replikat nicht eindeutig ist.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Proben-ID</td><td class="ColumnDescription">Ein Freitextbezeichner f&#252;r eine Probe (der von mehreren Dateien gemeinsam verwendet werden kann). Wird aus dem Attribut &quot;sample id&quot; einer importierten Ergebnisdatei gelesen</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Ger&#228;te-Seriennummer</td><td class="ColumnDescription">Die aus einer importierten Ergebnisdatei gelesene Seriennummer des Ger&#228;ts</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Median der Peakfl&#228;che</td><td class="ColumnDescription">Der Median der &#220;bergangspeakfl&#228;chen der &#220;bergangsergebnisse in der jeweiligen Ergebnisdatei.
+Dieser Median der Peakfl&#228;chen wird verwendet, wenn die Normalisierungsmethode &quot;Mediane angleichen&quot; ist.
+Gibt es einen Markierungstyp f&#252;r interne Standards, wird der Median der Peakfl&#228;chen nur aus den Peakfl&#228;chen der &#220;berg&#228;nge berechnet, deren Vorl&#228;ufer-Markierungstyp ein interner Standard ist.
+Gibt es keine Peakfl&#228;chen interner Standards, wird der Median der &#220;bergangspeakfl&#228;chen aus allen &#220;bergangspeakfl&#228;chen berechnet.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Normalisierungsdivisor</td><td class="ColumnDescription">Zahl, durch die beobachtete Werte bei Verwendung der Standard-Normalisierungsmethode dividiert werden.
+Die Standard-Normalisierungsmethode wird auf der Registerkarte „Quantifizierung“ des Dialogfelds f&#252;r Peptid- oder Molek&#252;leinstellungen festgelegt.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.Precursor"><span class="RowType">Vorl&#228;ufer</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Molek&#252;l</td><td class="ColumnDescription">Molek&#252;le geh&#246;ren zu Molek&#252;llisten und enthalten Vorl&#228;ufer.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Peptide">Molek&#252;l</a></td></tr>
+<tr><td class="ColumnCaption">&#220;berg&#228;nge</td><td class="ColumnDescription">&#220;berg&#228;nge</td><td class="ColumnType">Liste von <a href="#pwiz.Skyline.Model.Databinding.Entities.Transition">&#220;bergang</a></td></tr>
+<tr><td class="ColumnCaption">Vorl&#228;uferergebnisse</td><td class="ColumnDescription">Vorl&#228;uferergebnisse</td><td class="ColumnType">Zuordnung von ResultKey zu <a href="#pwiz.Skyline.Model.Databinding.Entities.PrecursorResult">Vorl&#228;uferergebnis</a></td></tr>
+<tr><td class="ColumnCaption">Zusammenfassung der Vorl&#228;uferergebnisse</td><td class="ColumnDescription">Zusammenfassung der Vorl&#228;uferergebnisse</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.PrecursorResultSummary">PrecursorResultSummary</a></td></tr>
+<tr><td class="ColumnCaption">Vorl&#228;uferladung</td><td class="ColumnDescription">Die Ladung des Vorl&#228;uferions.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Isotopenmarkierungstyp</td><td class="ColumnDescription">Ein mit dem Vorl&#228;uferion verkn&#252;pfter Name des Markierungstyps (leicht/schwer),
+der angibt, welche Isotopenmodifikationen angewendet werden</td><td class="ColumnType">Isotopenmarkierungstyp</td></tr>
+<tr><td class="ColumnCaption">Vorl&#228;ufer-Neutralmasse</td><td class="ColumnDescription">Neutralmasse des Vorl&#228;ufers in Dalton</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">&#220;bergangsanzahl</td><td class="ColumnDescription">Anzahl der &#220;berg&#228;nge unter diesem Vorl&#228;ufer.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Vorl&#228;uferionenname</td><td class="ColumnDescription">Der Name des Vorl&#228;ufers.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Vorl&#228;uferionenformel</td><td class="ColumnDescription">Die Formel des Vorl&#228;uferions.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Neutrale Vorl&#228;uferformel</td><td class="ColumnDescription">Die Formel des Vorl&#228;uferions. Diese Spalte ist veraltet; stattdessen sollte &quot;PrecursorIonFomula&quot; verwendet werden.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Vorl&#228;uferaddukt</td><td class="ColumnDescription">Das Addukt, das auf das Molek&#252;l angewendet wird, um den Vorl&#228;ufer zu bilden.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Vorl&#228;ufer-m/z</td><td class="ColumnDescription">Das Masse-zu-Ladung-Verh&#228;ltnis (m/z) des Vorl&#228;uferions.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Kollisionsenergie</td><td class="ColumnDescription">Kollisionsenergie f&#252;r das Vorl&#228;uferion gem&#228;&#223; der ger&#228;te-/herstellerspezifischen
+Standardgleichung f&#252;r die Kollisionsenergie in Skyline</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Declustering Potential</td><td class="ColumnDescription">Declustering Potential f&#252;r das Vorl&#228;uferion gem&#228;&#223; der
+ger&#228;te-/herstellerspezifischen Standardgleichung f&#252;r das Declustering Potential in Skyline</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Modifizierte Sequenz</td><td class="ColumnDescription">Peptidsequenz einschlie&#223;lich aller Aminos&#228;uremodifikationen wie der
+Cystein-Alkylierung. (Beispiel: AGLC[+57]QTFVYGGC[+57]R)</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.ProteomicSequence">ProteomicSequence</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Modifizierte Sequenz mit monoisotopischen Massen</td><td class="ColumnDescription">Die modifizierte Sequenz des Vorl&#228;ufers, in der Modifikationen mit ihren monoisotopischen Massen angegeben sind, z. B. &quot;C[+57.021464]&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Modifizierte Sequenz mit mittleren Massen</td><td class="ColumnDescription">Die modifizierte Sequenz des Vorl&#228;ufers, in der Modifikationen mit ihren mittleren Massen angegeben sind, z. B. &quot;C[+57.05162]&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Modifizierte Sequenz mit Dreibuchstabencodes</td><td class="ColumnDescription">Die modifizierte Sequenz des Vorl&#228;ufers, in der Modifikationen mit ihren Dreibuchstabencodes angegeben sind, z. B. &quot;C[CAM]&quot;. Hat die Modifikation keinen Dreibuchstabencode, wird stattdessen ihr vollst&#228;ndiger Name verwendet.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Modifizierte Sequenz mit vollst&#228;ndigen Namen</td><td class="ColumnDescription">Die modifizierte Sequenz des Vorl&#228;ufers, in der Modifikationen mit ihren vollst&#228;ndigen Namen angegeben sind, z. B. &quot;C[Carbamidomethyl (C)]&quot;.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Modifizierte Sequenz mit Unimod-IDs</td><td class="ColumnDescription">Die modifizierte Sequenz des Vorl&#228;ufers, in der Modifikationen mit ihrer Unimod-ID angegeben sind, z. B. &quot;C(unimod:4)&quot;. Hat die Modifikation keine Unimod-ID, wird stattdessen ihr vollst&#228;ndiger Name verwendet.</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Explizite Vorl&#228;ufer-Kollisionsenergie</td><td class="ColumnDescription">Die exakt gew&#252;nschte Kollisionsenergie, die in SRM-Methoden oder &#220;bergangslisten f&#252;r ein Target verwendet werden soll; sie hat Vorrang vor allen Werten aus Modellen oder Optimierungsbibliotheken. Sie kann ihrerseits durch die explizite Kollisionsenergie eines einzelnen &#220;bergangs &#252;berschrieben werden.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Explizite Kompensationsspannung</td><td class="ColumnDescription">Die genaue gew&#252;nschte Kompensationsspannung (Ionenmobilit&#228;tsfilter), die in SRM-Methoden oder &#220;bergangslisten f&#252;r ein Target verwendet wird; hat Vorrang vor allen Werten aus Modell oder Optimierungsbibliothek.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Explizite Ionenmobilit&#228;t</td><td class="ColumnDescription">Der Ionenmobilit&#228;tswert in der Mitte des Filterfensters, das beim Extrahieren von Chromatogrammen verwendet wird</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Explizite Ionenmobilit&#228;tseinheiten</td><td class="ColumnDescription">Die Einheiten der expliziten Ionenmobilit&#228;tswerte.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Expliziter Sto&#223;querschnitt</td><td class="ColumnDescription">Der genaue gew&#252;nschte Sto&#223;querschnitt (in Quadrat&#229;ngstr&#246;m), der in die Ionenmobilit&#228;t umgerechnet und beim Extrahieren von Chromatogrammen aus Ionenmobilit&#228;ts-Massenspektren verwendet wird; hat Vorrang vor allen Modellwerten. </td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Vorl&#228;uferkonzentration</td><td class="ColumnDescription">Die Konzentration, in der dieser Vorl&#228;ufer der Probe zugesetzt wurde. Sie wird zur Erstellung von Isotopolog-Responsekurven verwendet.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Bibliotheks-Ionenmobilit&#228;t</td><td class="ColumnDescription">Die Ionenmobilit&#228;tsinformationen f&#252;r den Vorl&#228;ufer aus der Ionenmobilit&#228;tsbibliothek</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.IonMobilityObject">IonMobilityObject</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Bibliotheks-Ionenmobilit&#228;tswert</td><td class="ColumnDescription">Die Ionenmobilit&#228;t des Vorl&#228;ufers aus der Ionenmobilit&#228;tsbibliothek</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Bibliotheks-Ionenmobilit&#228;tseinheiten</td><td class="ColumnDescription">Die Einheiten des Ionenmobilit&#228;tswerts aus der Bibliothek</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Bibliotheks-Sto&#223;querschnitt</td><td class="ColumnDescription">Der Sto&#223;querschnitt des Vorl&#228;ufers aus der Ionenmobilit&#228;tsbibliothek</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Hochenergie-Offset der Bibliotheks-Ionenmobilit&#228;t</td><td class="ColumnDescription">Der Hochenergie-Offset f&#252;r den Vorl&#228;ufer aus der Ionenmobilit&#228;tsbibliothek</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Spektrenfilter</td><td class="ColumnDescription">Zus&#228;tzliche Kriterien, die Spektren erf&#252;llen m&#252;ssen, um in das extrahierte Ionenchromatogramm aufgenommen zu werden</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Vorl&#228;ufernotiz</td><td class="ColumnDescription">Eine Freitextnotiz, die einem Vorl&#228;ufer &#252;ber „Notiz bearbeiten“ im
+Men&#252; „Bearbeiten“ zugeordnet wurde</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Bibliotheksname</td><td class="ColumnDescription">Der Name einer MS/MS-Spektralbibliothek, wenn dem Vorl&#228;uferion ein Spektrum einer
+MS/MS-Spektralbibliothek zugeordnet ist.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Bibliothekstyp</td><td class="ColumnDescription">Der Typ der MS/MS-Spektralbibliothek (BiblioSpec, GPM, NIST), wenn dem Vorl&#228;uferion ein Spektrum einer
+MS/MS-Spektralbibliothek zugeordnet ist.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Bibliotheks-Wahrscheinlichkeitsscore</td><td class="ColumnDescription">Der Wahrscheinlichkeits-Score, der dieser &#220;bereinstimmung in den Eingabedateien zugewiesen wurde, aus denen die Spektralbibliothek erstellt wurde.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Bibliotheksscore 1</td><td class="ColumnDescription">Roher Bibliotheks-Score des Peptids, der zur Rangfolge unter den
+Vorl&#228;ufern eines Proteins herangezogen werden kann, aber nicht muss.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Bibliotheksscore 2</td><td class="ColumnDescription">Roher Bibliotheks-Score des Peptids, der zur Rangfolge unter den
+Vorl&#228;ufern eines Proteins herangezogen werden kann, aber nicht muss.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Bibliotheksscore 3</td><td class="ColumnDescription">Roher Bibliotheks-Score des Peptids, der zur Rangfolge unter den
+Vorl&#228;ufern eines Proteins herangezogen werden kann, aber nicht muss.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Decoy</td><td class="ColumnDescription">True, wenn es sich um einen Decoy-Vorl&#228;ufer handelt.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Decoy-m/z-Verschiebung</td><td class="ColumnDescription">Verschiebung des m/z-Werts, die auf den Vorl&#228;ufer angewendet wird, um
+das Decoy-m/z zu erzeugen</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">&#220;berg&#228;nge automatisch ausw&#228;hlen</td><td class="ColumnDescription">Bei True f&#252;gt Skyline je nach Filter der &#220;bergangseinstellungen, Spektralbibliothek usw. automatisch &#220;berg&#228;nge zum Vorl&#228;ufer hinzu oder entfernt sie.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Qualitatives Ziel-Ionenverh&#228;ltnis</td><td class="ColumnDescription">Der Mittelwert der Werte des qualitativen Ionenverh&#228;ltnisses &#252;ber alle Replikate externer Standards, die nicht von der Kalibrierung ausgeschlossen wurden.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Referenzpeak</td><td class="ColumnDescription">Peak mit dem besten Score, entweder aus einem der Replikate im Dokument oder aus den expliziten Peakgrenzen einer Bibliothek</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.SourcedPeakValue">SourcedPeakValue</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Referenz-Retentionszeit</td><td class="ColumnDescription">Normalisierte Retentionszeit des Apex des Peaks mit dem besten Score</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Referenz-Startzeit</td><td class="ColumnDescription">Normalisierte Retentionszeit des Peakbeginns aus dem Replikat oder der Bibliotheksdatei mit dem besten Score</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Referenz-Endzeit</td><td class="ColumnDescription">Normalisierte Retentionszeit des Peakendes aus dem Replikat oder der Bibliotheksdatei mit dem besten Score</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Referenz-Score</td><td class="ColumnDescription">Score des Peaks mit dem besten Score in einem Replikat oder einer Bibliothek</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Referenz-Replikatname</td><td class="ColumnDescription">Name des Replikats mit dem Peak mit dem besten Score</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Referenz-Bibliotheksname</td><td class="ColumnDescription">Name der Bibliothek mit dem Peak mit dem besten Score</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Referenz-Dateipfad</td><td class="ColumnDescription">Dateipfad der Ergebnisdatei mit dem Peak mit dem besten Score</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Vorl&#228;ufer-Locator</td><td class="ColumnDescription">Eindeutiger Bezeichner des Vorl&#228;ufers im Dokument. Er beginnt mit &quot;Precursor:&quot; und endet in der Regel mit dem Markierungstyp des Vorl&#228;ufers, gefolgt von seinem Addukt.</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.PrecursorResultSummary"><span class="RowType">PrecursorResultSummary</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Beste Retentionszeit</td><td class="ColumnDescription">Der RetentionTime-Wert des &#220;bergangs mit der h&#246;chsten
+maximalen Intensit&#228;t f&#252;r den Vorl&#228;ufer.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.RetentionTimeSummary">RetentionTimeSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Min. beste Retentionszeit</td><td class="ColumnDescription">Minimum der BestRetentionTime-Werte des Vorl&#228;ufers</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Max. beste Retentionszeit</td><td class="ColumnDescription">Maximum der BestRetentionTime-Werte des Vorl&#228;ufers</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Spannweite beste Retentionszeit</td><td class="ColumnDescription">Die Differenz zwischen MaxBestRetentionTime und
+MinBestRetentionTime, mit der sich die Streuung der gemessenen Retentionszeiten
+absch&#228;tzen l&#228;sst.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Mittlere beste Retentionszeit</td><td class="ColumnDescription">Mittelwert der BestRetentionTime-Werte des Vorl&#228;ufers.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdabw. beste Retentionszeit</td><td class="ColumnDescription">Standardabweichung der BestRetentionTime-Werte
+      des Vorl&#228;ufers.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV der besten Retentionszeit</td><td class="ColumnDescription">Variationskoeffizient (CV) der BestRetentionTime-Werte
+des Vorl&#228;ufers.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Detektions-q-Wert</td><td class="ColumnDescription">Ein Score f&#252;r die Falscherkennungsrate (FDR), der jedem ausgew&#228;hlten Target-Peak nach Anwendung eines mProphet-Modells zugewiesen wird.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.DetectionQValueSummary">DetectionQValueSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Min. Detektions-q-Wert</td><td class="ColumnDescription">Minimum des Scores f&#252;r die Falscherkennungsrate (FDR), der jedem ausgew&#228;hlten Target-Peak nach Anwendung eines mProphet-Modells zugewiesen wird.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Max. Detektions-q-Wert</td><td class="ColumnDescription">Maximum des Scores f&#252;r die Falscherkennungsrate (FDR), der jedem ausgew&#228;hlten Target-Peak nach Anwendung eines
+mProphet-Modells zugewiesen wird.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Median des Detektions-q-Werts</td><td class="ColumnDescription">Median des Scores f&#252;r die Falscherkennungsrate (FDR), der jedem ausgew&#228;hlten Target-Peak nach Anwendung eines mProphet-Modells zugewiesen wird.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Max. FWHM</td><td class="ColumnDescription">Die maximale Halbwertsbreite (FWHM) der &#220;berg&#228;nge des
+Vorl&#228;ufers.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.FwhmSummary">FwhmSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Mittlere max. FWHM</td><td class="ColumnDescription">Mittelwert der MaxFwhm-Werte (Peakbreite) des Vorl&#228;ufers.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdabw. max. FWHM</td><td class="ColumnDescription">Standardabweichung der MaxFwhm-Werte (Peakbreite) des Vorl&#228;ufers.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV der max. FWHM</td><td class="ColumnDescription">Variationskoeffizient (CV) der MaxFwhm-Werte (Peakbreite)
+des Vorl&#228;ufers.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Gesamtfl&#228;che</td><td class="ColumnDescription">Die Summe der Area-Werte aller einzelnen &#220;berg&#228;nge des jeweiligen
+Vorl&#228;ufers.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.AreaSummary">AreaSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Mittlere Gesamtfl&#228;che</td><td class="ColumnDescription">Mittelwert der TotalArea-Werte des Vorl&#228;ufers.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdabw. Gesamtfl&#228;che</td><td class="ColumnDescription">Standardabweichung der TotalArea-Werte des Vorl&#228;ufers</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV der Gesamtfl&#228;che</td><td class="ColumnDescription">Variationskoeffizient (CV) der TotalArea-Werte des Vorl&#228;ufers</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Gesamtfl&#228;chenverh&#228;ltnis</td><td class="ColumnDescription">Das Verh&#228;ltnis der TotalArea dieses Vorl&#228;ufers zum ersten Markierungstyp des internen
+Standards; vor Version 0.7 war dies immer leicht/schwer und wurde beim
+schweren Vorl&#228;ufer angezeigt.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.AreaRatioSummary">AreaRatioSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Mittleres Gesamtfl&#228;chenverh&#228;ltnis</td><td class="ColumnDescription"> Mittelwert der TotalAreaRatio-Werte des Vorl&#228;ufers.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdabw. Gesamtfl&#228;chenverh&#228;ltnis</td><td class="ColumnDescription">Standardabweichung der TotalAreaNormalized-Werte
+des Vorl&#228;ufers.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV des Gesamtfl&#228;chenverh&#228;ltnisses</td><td class="ColumnDescription">Variationskoeffizient (CV) der TotalAreaRatio-Werte des Vorl&#228;ufers</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Normalisierte Gesamtfl&#228;che</td><td class="ColumnDescription">Die TotalArea, normalisiert auf die Summe der TotalArea-Werte
+aller Peptidvorl&#228;ufer im Dokument</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.AreaNormalizedSummary">AreaNormalizedSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Mittlere normalisierte Gesamtfl&#228;che</td><td class="ColumnDescription">Mittelwert der TotalAreaNormalized-Werte des Vorl&#228;ufers</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdabw. normalisierte Gesamtfl&#228;che</td><td class="ColumnDescription">Stdabw. normalisierte Gesamtfl&#228;che</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV der normalisierten Gesamtfl&#228;che</td><td class="ColumnDescription">Variationskoeffizient (CV) der TotalAreaNormalized-Werte des Vorl&#228;ufers.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Max. H&#246;he</td><td class="ColumnDescription">Max. H&#246;he</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.AreaSummary">AreaSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Mittlere max. H&#246;he</td><td class="ColumnDescription">Mittlere max. H&#246;he</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdabw. max. H&#246;he</td><td class="ColumnDescription">Stdabw. max. H&#246;he</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV der max. H&#246;he</td><td class="ColumnDescription">CV der max. H&#246;he</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.PeptideResult"><span class="RowType">Molek&#252;lergebnis</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Anteil gefundener Molek&#252;lpeaks</td><td class="ColumnDescription">Anteil gefundener Molek&#252;lpeaks</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Molek&#252;l-Retentionszeit</td><td class="ColumnDescription">Der Mittelwert der Werte f&#252;r die beste Retentionszeit der Vorl&#228;ufer in einem bestimmten Replikat.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Vorhergesagte Retentionszeit (Ergebnis)</td><td class="ColumnDescription">Retentionszeit des Peptids f&#252;r jeden Replikatlauf.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Verh&#228;ltnis zum Standard</td><td class="ColumnDescription">Fl&#228;chenverh&#228;ltnis des Peptids von leicht zu schwer</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Bestes Replikat</td><td class="ColumnDescription">True, wenn dieses Replikat den h&#246;chsten Gesamt-Score des Peptidpeaks hat.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Anteil modifizierter Fl&#228;che</td><td class="ColumnDescription">Die normalisierte Fl&#228;che dieses Peptidergebnisses, dividiert durch die Summe aller Peptidergebnisse in diesem Protein und Replikat mit derselben unmodifizierten Sequenz.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Attribut-Fl&#228;chenanteil</td><td class="ColumnDescription">Das Verh&#228;ltnis der normalisierten Fl&#228;che zur Summe der normalisierten Fl&#228;chen aller anderen Peptide oder Molek&#252;le im Dokument mit demselben Attributfl&#228;chenanteil.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Ergebnisdatei</td><td class="ColumnDescription">Ergebnisdatei</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.ResultFile">Ergebnisdatei</a></td></tr>
+<tr><td class="ColumnCaption">Molek&#252;llisten-Ergebnis</td><td class="ColumnDescription">Molek&#252;llisten-Ergebnis</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.ProteinResult">Molek&#252;llisten-Ergebnis</a></td></tr>
+<tr><td class="ColumnCaption">Von Kalibrierung ausschlie&#223;en</td><td class="ColumnDescription">Gibt an, ob die Ergebnisse des Replikats von der Berechnung der Kalibrierkurve des Peptids ausgeschlossen werden sollen.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Quantifizierung</td><td class="ColumnDescription">Werte im Zusammenhang mit der Quantifizierung des Analyten anhand der Kalibrierkurve oder der Normalisierungsmethode.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.QuantificationResult">QuantificationResult</a></td></tr>
+<tr><td class="ColumnCaption">Replikat-Kalibrierkurve</td><td class="ColumnDescription">Die Kalibrierkurve, die aus den Replikaten mit demselben Batch-Namen wie dieses Replikat erstellt wurde.
+Wenn f&#252;r einen der Vorl&#228;ufer dieses Peptids die Vorl&#228;uferkonzentration angegeben ist, ist die Kalibrierkurve eine Isotopolog-Responsekurve.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.CalibrationCurveMetrics">Kalibrierkurve</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Replikat-Steigung</td><td class="ColumnDescription">Die Steigung der Replikat-Kalibrierkurve</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Replikat-Achsenabschnitt</td><td class="ColumnDescription">Der Achsenabschnitt der Replikat-Kalibrierkurve</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Replikat-Knickpunkt</td><td class="ColumnDescription">Der bilineare Knickpunkt der Replikat-Kalibrierkurve</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Replikat-Punktanzahl</td><td class="ColumnDescription">Die Anzahl der Datenpunkte, an die die Replikat-Kalibrierkurve angepasst wurde</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Quadratischer Replikat-Koeffizient</td><td class="ColumnDescription">Der Koeffizient des quadratischen Terms (x&#178;) der Replikat-Kalibrierkurve</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Replikat-R-Quadrat</td><td class="ColumnDescription">Das Bestimmtheitsma&#223; der Replikat-Kalibrierkurve</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Replikat-Fehlermeldung</td><td class="ColumnDescription">Text der Fehlermeldung, falls beim Anpassen der Replikat-Kalibrierkurve ein Fehler aufgetreten ist</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Batch-Leistungskenngr&#246;&#223;en</td><td class="ColumnDescription">Leistungskenngr&#246;&#223;en, berechnet anhand der Teilmenge der Replikate externer Standards, die denselben Batch-Namen wie dieses Replikat haben.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.FiguresOfMerit">Leistungskenngr&#246;&#223;en</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Batch-Nachweisgrenze</td><td class="ColumnDescription">Untere Nachweisgrenze, berechnet anhand der Teilmenge der Replikate externer Standards, die denselben Batch-Namen wie dieses Replikat haben.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Batch-Bestimmungsgrenze</td><td class="ColumnDescription">Untere Bestimmungsgrenze, berechnet anhand der Teilmenge der Replikate externer Standards, die denselben Batch-Namen wie dieses Replikat haben.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Explizite Analytkonzentration</td><td class="ColumnDescription">Die Konzentration dieses bestimmten Molek&#252;ls oder Peptids in diesem bestimmten Replikat.
+Ist die explizite Analytkonzentration nicht angegeben, wird als Konzentration des Analyten 
+die Analytkonzentration des Replikats multipliziert mit dem Konzentrationsmultiplikator des Peptids oder Molek&#252;ls angenommen.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Anzahl Peptid-Spektrum-Matches</td><td class="ColumnDescription">Anzahl der Spektren in der Spektralbibliothek, die dem Peptid und der Ergebnisdatei entsprechen.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Molek&#252;lergebnis-Locator</td><td class="ColumnDescription">Eindeutiger Bezeichner des Molek&#252;lergebnisses im Dokument. Er beginnt mit &quot;MoleculeResult:&quot; und enth&#228;lt den Molek&#252;lnamen und den Replikatnamen.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">RatioLightToHeavy</td><td class="ColumnDescription"></td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">DotProductLightToHeavy</td><td class="ColumnDescription"></td><td class="ColumnType">Double</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.Protein+AbundanceValue"><span class="RowType">AbundanceValue</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Abundanz der Molek&#252;lliste (roh)</td><td class="ColumnDescription">Eine Zahl, die die Abundanz der Molek&#252;lliste angibt.
+&#220;blicherweise die Summe der Peakfl&#228;chen der &#220;berg&#228;nge, kann aber je nach der in den Einstellungen zur Molek&#252;lquantifizierung angegebenen Normalisierungsmethode abweichen.
+Auch verf&#252;gbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeintr&#228;chtigen.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Abundanz der Molek&#252;lliste (strikt)</td><td class="ColumnDescription">Eine Zahl, die die Abundanz der Molek&#252;lliste angibt.
+&#220;blicherweise die Summe der Peakfl&#228;chen der &#220;berg&#228;nge, kann aber je nach der in den Einstellungen zur Molek&#252;lquantifizierung angegebenen Normalisierungsmethode abweichen.
+Nicht verf&#252;gbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeintr&#228;chtigen.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Abundanz der Molek&#252;lliste (Meldung)</td><td class="ColumnDescription">Warnung, wenn fehlende Daten Vergleiche von &quot;Abundanz der Molek&#252;lliste&quot; zwischen Replikaten beeintr&#228;chtigen</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.Transition"><span class="RowType">&#220;bergang</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Vorl&#228;ufer</td><td class="ColumnDescription">Vorl&#228;ufer</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Precursor">Vorl&#228;ufer</a></td></tr>
+<tr><td class="ColumnCaption">&#220;bergangsergebnisse</td><td class="ColumnDescription">&#220;bergangsergebnisse</td><td class="ColumnType">Zuordnung von ResultKey zu <a href="#pwiz.Skyline.Model.Databinding.Entities.TransitionResult">&#220;bergangsergebnis</a></td></tr>
+<tr><td class="ColumnCaption">Zusammenfassung der &#220;bergangsergebnisse</td><td class="ColumnDescription">Zusammenfassung der &#220;bergangsergebnisse</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.TransitionResultSummary">TransitionResultSummary</a></td></tr>
+<tr><td class="ColumnCaption">Fragmentladung</td><td class="ColumnDescription">Ladung (z) des Fragmentions.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Fragment-Neutralmasse</td><td class="ColumnDescription">Neutralmasse des Peptidfragments des Fragmentions in Dalton.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Fragment-m/z</td><td class="ColumnDescription">Das Masse-zu-Ladung-Verh&#228;ltnis (m/z) des Fragmentions.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Fragmention</td><td class="ColumnDescription">Der Name des Fragmentions des Peptids (z. B. y8, y10, b7 usw.).</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Fragmentionenformel</td><td class="ColumnDescription">Die Formel des Fragmentions.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Neutrale Fragmentformel</td><td class="ColumnDescription">Die Formel des Fragmentions. Diese Spalte ist veraltet; stattdessen sollte &quot;ProductIonFormula&quot; verwendet werden.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Fragmentaddukt</td><td class="ColumnDescription">Das auf das Fragmention angewendete Addukt.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Fragmentionentyp</td><td class="ColumnDescription">Der Typ des Fragmentions (y, b, c, z, a, x, Vorl&#228;ufer)</td><td class="ColumnType">IonType</td></tr>
+<tr><td class="ColumnCaption">Ordnungszahl des Fragmentions</td><td class="ColumnDescription">Position der Aminos&#228;ure im Peptid, nach der (C-terminal von der)
+das Peptid bei der Fragmentierung gespalten wurde. (z. B. 8, 10, 7 usw.)</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Schnittstellen-Aminos&#228;ure</td><td class="ColumnDescription">Bestimmter Aminos&#228;urerest im Peptid, nach dem (C-terminal von dem) das
+Peptid bei der Fragmentierung gespalten wurde. (z. B. P, M, S, T usw.)</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Neutralmasse des Verlusts</td><td class="ColumnDescription">Die Gesamtmasse aller Neutralverluste dieses Fragments.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Verluste</td><td class="ColumnDescription">Eine durch Kommas getrennte Liste aller Neutralverluste dieses Fragments</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Verlustformeln</td><td class="ColumnDescription">Eine durch Kommas getrennte Liste der chemischen Formeln aller Neutralverluste dieses Fragments, oder leer, wenn nicht alle Verluste eine Formel haben</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Quantitativ</td><td class="ColumnDescription">Gibt an, ob die Peakfl&#228;che des &#220;bergangs bei der Quantifizierung von Peptiden ber&#252;cksichtigt werden soll.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Explizite Kollisionsenergie</td><td class="ColumnDescription">Die genaue gew&#252;nschte Kollisionsenergie, die in SRM-Methoden oder &#220;bergangslisten f&#252;r ein Target verwendet wird; hat Vorrang vor allen Werten aus Modell oder Optimierungsbibliothek sowie vor expliziten Werten pro Vorl&#228;ufer.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Explizites SLens</td><td class="ColumnDescription">Der genaue gew&#252;nschte SLens-Wert (nur Thermo-Ger&#228;te), der in SRM-Methoden oder &#220;bergangslisten f&#252;r ein Target verwendet wird.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Explizite Cone-Spannung</td><td class="ColumnDescription">Die genaue gew&#252;nschte Cone-Spannung (nur Waters-Ger&#228;te), die in SRM-Methoden oder &#220;bergangslisten f&#252;r ein Target verwendet wird.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Explizites Declustering Potential</td><td class="ColumnDescription">Das genaue gew&#252;nschte Declustering Potential (nur SCIEX-Ger&#228;te), das in SRM-Methoden oder &#220;bergangslisten f&#252;r ein Target verwendet wird; hat Vorrang vor allen Modellwerten.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Expliziter Ionenmobilit&#228;tsoffset (Hochenergie)</td><td class="ColumnDescription">Der Hochenergie-Offset der Ionenmobilit&#228;t, der beim Extrahieren von Chromatogrammen verwendet wird</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">&#220;bergangsnotiz</td><td class="ColumnDescription">Eine Freitextnotiz, die dem &#220;bergang &#252;ber „Notiz bearbeiten“ im
+Men&#252; „Bearbeiten“ zugeordnet wurde</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Bibliotheksrang</td><td class="ColumnDescription">Der auf LibraryIntensity beruhende Rang dieses &#220;bergangs unter allen &#220;berg&#228;ngen,
+die die Filtereinstellungen f&#252;r &#220;berg&#228;nge zulassen, in der Benutzeroberfl&#228;che als “(rank #)” angezeigt.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Bibliotheksintensit&#228;t</td><td class="ColumnDescription">Die MS/MS-Peakintensit&#228;t, die dem Fragmention des &#220;bergangs
+im zugeordneten Bibliotheksspektrum entspricht.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Isotopenverteilungsindex</td><td class="ColumnDescription">Null f&#252;r den monoisotopischen Peak, 1 f&#252;r M+1, 2 f&#252;r M+2 usw. </td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Rang in Isotopenverteilung</td><td class="ColumnDescription">Der Rang auf Grundlage von IsotopeDistProportion unter allen Isotopenpeaks
+der vorhergesagten Isotopenverteilung, in der Benutzeroberfl&#228;che als “(irank #)” angezeigt.
+Derzeit nur f&#252;r Vorl&#228;ufer&#252;berg&#228;nge verf&#252;gbar, die aus hochaufl&#246;senden MS1-Scans
+gefiltert wurden.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Anteil an Isotopenverteilung</td><td class="ColumnDescription">Der f&#252;r diesen Isotopenpeak vorhergesagte Anteil an der gesamten
+Isotopenverteilung. Derzeit nur f&#252;r Vorl&#228;ufer&#252;berg&#228;nge verf&#252;gbar, die aus hochaufl&#246;senden
+MS1-Scans gefiltert wurden.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Full-Scan-Filterbreite</td><td class="ColumnDescription">Full-Scan-Filterbreite</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">&#220;bergang ist Decoy</td><td class="ColumnDescription">True, wenn es sich um einen Decoy-&#220;bergang handelt</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Decoy-m/z-Verschiebung des Fragments</td><td class="ColumnDescription">m/z-Verschiebung, die auf das Fragmention angewendet wird, um
+das Decoy-m/z zu erzeugen.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">&#220;bergangs-Locator</td><td class="ColumnDescription">Eindeutiger Bezeichner des &#220;bergangs im Dokument. Er beginnt mit &quot;Transition:&quot;.</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.TransitionResultSummary"><span class="RowType">TransitionResultSummary</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Retentionszeit</td><td class="ColumnDescription">Retentionszeit bei maximaler Intensit&#228;t eines &#220;bergangspeaks.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.RetentionTimeSummary">RetentionTimeSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Min. Retentionszeit</td><td class="ColumnDescription">Minimum der RetentionTime-Werte des &#220;bergangs.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Max. Retentionszeit</td><td class="ColumnDescription">Maximum der RetentionTime-Werte des &#220;bergangs.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Spannweite Retentionszeit</td><td class="ColumnDescription">Die Differenz zwischen MaxRetentionTime und
+MinRetentionTime, mit der sich die Streuung der gemessenen Retentionszeiten
+absch&#228;tzen l&#228;sst.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Mittlere Retentionszeit</td><td class="ColumnDescription">Mittelwert der RetentionTime-Werte des &#220;bergangs.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdabw. Retentionszeit</td><td class="ColumnDescription">Standardabweichung der RetentionTime-Werte des &#220;bergangs.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV der Retentionszeit</td><td class="ColumnDescription">Variationskoeffizient (CV) der RetentionTime-Werte des &#220;bergangs.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">FWHM</td><td class="ColumnDescription">Halbwertsbreite (FWHM) des &#220;bergangspeaks.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.FwhmSummary">FwhmSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Mittlere FWHM</td><td class="ColumnDescription">Mittelwert der Fwhm-Werte (Peakbreite) des &#220;bergangs.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdabw. FWHM</td><td class="ColumnDescription">Standardabweichung der Fwhm-Werte (Peakbreite) des &#220;bergangs.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV der FWHM</td><td class="ColumnDescription">Variationskoeffizient (CV) der Fwhm-Werte (Peakbreite) des &#220;bergangs</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Fl&#228;che</td><td class="ColumnDescription">Fl&#228;che unter der Kurve (AUC) abz&#252;glich des Hintergrunds f&#252;r den &#220;bergangspeak.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.AreaSummary">AreaSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Mittlere Fl&#228;che</td><td class="ColumnDescription">Mittelwert der Area-Werte des &#220;bergangs.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdabw. Fl&#228;che</td><td class="ColumnDescription">Standardabweichung der Area-Werte des &#220;bergangs</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV der Fl&#228;che</td><td class="ColumnDescription">Variationskoeffizient (CV) der Area-Werte des &#220;bergangs.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Normalisierte Fl&#228;che</td><td class="ColumnDescription">Die Fl&#228;che, normalisiert auf die Summe der Fl&#228;chenwerte aller &#220;berg&#228;nge
+im Dokument.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.AreaNormalizedSummary">AreaNormalizedSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Mittlere normalisierte Fl&#228;che</td><td class="ColumnDescription">Mittelwert der AreaNormalized-Werte des &#220;bergangs</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdabw. normalisierte Fl&#228;che</td><td class="ColumnDescription">Standardabweichung der AreaNormalized-Werte des &#220;bergangs.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV der normalisierten Fl&#228;che</td><td class="ColumnDescription">Variationskoeffizient (CV) der AreaNormalized-Werte
+des &#220;bergangs.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Fl&#228;chenverh&#228;ltnis</td><td class="ColumnDescription">Das Verh&#228;ltnis der Fl&#228;che dieses &#220;bergangs zur Fl&#228;che des entsprechenden &#220;bergangs im
+ersten Markierungstyp des internen Standards; vor Version 0.7 war dies immer leicht/schwer und
+wurde bei den schweren &#220;berg&#228;ngen angezeigt.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.AreaRatioSummary">AreaRatioSummary</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Mittleres Fl&#228;chenverh&#228;ltnis</td><td class="ColumnDescription">Mittelwert der AreaRatio-Werte des &#220;bergangs.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Stdabw. Fl&#228;chenverh&#228;ltnis</td><td class="ColumnDescription">Standardabweichung der AreaRatio-Werte des &#220;bergangs.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">CV des Fl&#228;chenverh&#228;ltnisses</td><td class="ColumnDescription">Variationskoeffizient (CV) der AreaRatio-Werte des &#220;bergangs.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.PrecursorResult"><span class="RowType">Vorl&#228;uferergebnis</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Vorl&#228;ufer</td><td class="ColumnDescription">Vorl&#228;ufer</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Precursor">Vorl&#228;ufer</a></td></tr>
+<tr><td class="ColumnCaption">Detektions-q-Wert</td><td class="ColumnDescription">Ein Score f&#252;r die Falscherkennungsrate (FDR), der jedem ausgew&#228;hlten Target-Peak nach Anwendung eines mProphet-Modells zugewiesen wird.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Detektions-z-Score</td><td class="ColumnDescription">Ein normalisierter mProphet-Score, der jedem ausgew&#228;hlten Peak (Target und Decoy) nach Anwendung eines mProphet-Modells zugewiesen wird, angegeben als Anzahl der Standardabweichungen (SD) vom mittleren Decoy-Score.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Anteil gefundener Vorl&#228;uferpeaks</td><td class="ColumnDescription">Das Verh&#228;ltnis der &#220;berg&#228;nge, f&#252;r die ein Peak gemessen wurde, zur
+Gesamtzahl der &#220;berg&#228;nge des Peptids. Die Peakindikatoren in der Peptid-Baumansicht
+bedeuten: gr&#252;n = 1.0 (alle &#220;berg&#228;nge integriert), orange &gt;= 0.5, rot &lt; 0.5.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Beste Retentionszeit</td><td class="ColumnDescription">Der RetentionTime-Wert des &#220;bergangs mit der h&#246;chsten
+maximalen Intensit&#228;t f&#252;r den Vorl&#228;ufer.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Max. FWHM</td><td class="ColumnDescription">Die maximale Halbwertsbreite (FWHM) der &#220;berg&#228;nge des
+Vorl&#228;ufers.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Min. Startzeit</td><td class="ColumnDescription">Minimale StartTime aller &#220;berg&#228;nge eines Vorl&#228;ufers. Sofern nicht manuell
+bearbeitet, verwenden alle &#220;berg&#228;nge eines Vorl&#228;ufers dieselben Integrationsgrenzen</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Max. Endzeit</td><td class="ColumnDescription">Maximale EndTime aller &#220;berg&#228;nge eines Vorl&#228;ufers. Sofern nicht manuell
+bearbeitet, verwenden alle &#220;berg&#228;nge eines Vorl&#228;ufers dieselben Integrationsgrenzen.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Gesamtfl&#228;che</td><td class="ColumnDescription">Die Summe der Area-Werte aller einzelnen &#220;berg&#228;nge des jeweiligen
+Vorl&#228;ufers.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Gesamtfl&#228;che MS1</td><td class="ColumnDescription">Gesamtfl&#228;che MS1</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Gesamtfl&#228;che Fragment</td><td class="ColumnDescription">Gesamtfl&#228;che Fragment</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Gesamthintergrund</td><td class="ColumnDescription">Die Summe der Background-Werte aller einzelnen &#220;berg&#228;nge des
+jeweiligen Vorl&#228;ufers</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Gesamthintergrund MS1</td><td class="ColumnDescription">Gesamthintergrund MS1</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Gesamthintergrund Fragment</td><td class="ColumnDescription">Gesamthintergrund Fragment</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Gesamtfl&#228;chenverh&#228;ltnis</td><td class="ColumnDescription">Das Verh&#228;ltnis der TotalArea dieses Vorl&#228;ufers zum ersten Markierungstyp des internen
+Standards; vor Version 0.7 war dies immer leicht/schwer und wurde beim
+schweren Vorl&#228;ufer angezeigt.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Verh&#228;ltnis-Skalarprodukt</td><td class="ColumnDescription">Entspricht dem in der Benutzeroberfl&#228;che angezeigten &quot;rdotp&quot;. Die f&#252;r das Bibliotheks-Skalarprodukt beschriebene Skalarproduktberechnung, jedoch zwischen den Peakfl&#228;chen des Vorl&#228;ufers (z. B. leicht) und den Peakfl&#228;chen des Vorl&#228;ufers vom Standardtyp (z. B. schwer), oder #N/A, wenn es keinen Standardtyp gibt oder der Vorl&#228;ufer selbst der Standardtyp ist.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Normalisierte Gesamtfl&#228;che</td><td class="ColumnDescription">Die TotalArea, normalisiert auf die Summe der TotalArea-Werte
+aller Peptidvorl&#228;ufer im Dokument</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Max. H&#246;he</td><td class="ColumnDescription">Max. H&#246;he</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Mittlerer Massenfehler (ppm)</td><td class="ColumnDescription">Der fl&#228;chengewichtete Mittelwert der Differenz zwischen erwartetem und gemessenem m/z-Wert &#252;ber alle &#220;berg&#228;nge, angegeben in Teilen pro Million (ppm)</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Anzahl abgeschnitten</td><td class="ColumnDescription">Die Anzahl der &#220;berg&#228;nge eines Vorl&#228;ufers, deren integrierter Peak eine
+Grenze an einem Ende des Aufnahmezeitbereichs hat, wobei die Intensit&#228;t an diesem Ende um
+mehr als 25 % der hintergrundbereinigten Peakh&#246;he &#252;ber der an der anderen Grenze liegt.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Anteil abgeschnitten</td><td class="ColumnDescription">Der fl&#228;chengewichtete Mittelwert (0 bis 1.0) der &#220;berg&#228;nge eines Vorl&#228;ufers, deren integrierter Peak eine
+Grenze an einem der beiden Enden des Aufnahmezeitbereichs hat und bei denen die Intensit&#228;t an diesem Ende um
+mehr als 25% der hintergrundbereinigten Peakh&#246;he &#252;ber der am anderen Ende liegt.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Identifiziert</td><td class="ColumnDescription">True, wenn f&#252;r die Ergebnisdatei eine MS/MS-Peptididentifikation zu einem Zeitpunkt
+zwischen den Integrationsgrenzen des Peaks vorliegt.</td><td class="ColumnType">PeakIdentification</td></tr>
+<tr><td class="ColumnCaption">Bibliotheks-Skalarprodukt</td><td class="ColumnDescription">Entspricht dem in der Benutzeroberfl&#228;che angezeigten &quot;dotp&quot;. Das Skalarprodukt zwischen den Peakfl&#228;chen der einzelnen &#220;berg&#228;nge
+des Vorl&#228;ufers und den Intensit&#228;ten der entsprechenden Ionenpeaks im zugeordneten Spektrum der
+MS/MS-Spektralbibliothek (Hinweis: Seit v1.4 ist dies 1 – Arcos(dotp)/(Pi/2), wobei dotp
+der oben beschriebene Wert ist; auch als normalisierter spektraler Kontrastwinkel bezeichnet), oder #N/A, wenn der
+Vorl&#228;ufer kein passendes Bibliotheksspektrum oder weniger als 4 &#220;berg&#228;nge hat. Dies ist ein
+n&#252;tzlicher Wert f&#252;r die Methodenverfeinerung. Er funktioniert am besten, wenn 6 oder mehr &#220;berg&#228;nge
+vorhanden sind.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Isotopen-Skalarprodukt</td><td class="ColumnDescription">Die oben beschriebene Skalarproduktberechnung, jedoch zwischen den
+einzelnen Peakfl&#228;chen des Vorl&#228;ufers (M, M+1, M+2 usw.) und den Intensit&#228;ten
+der vorhergesagten Isotopenverteilung, oder #N/A, wenn der &#220;bergang kein Vorl&#228;uferisotop ist
+oder das Chromatogramm nicht aus hochaufl&#246;senden MS1-Daten extrahiert wurde.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Manuell festgelegt (gesamt)</td><td class="ColumnDescription">True, wenn die Standardauswahl des Peaks oder seiner Grenzen manuell ge&#228;ndert wurde.</td><td class="ColumnType">UserSet</td></tr>
+<tr><td class="ColumnCaption">Optimierungsschritt</td><td class="ColumnDescription">Wert des Optimierungsschritts, der den Abstand vom Standardwert des
+zu optimierenden Parameters angibt; 0 f&#252;r den Standardwert des Parameters oder wenn im Replikat
+keine Optimierung durchgef&#252;hrt wird.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Opt. Kollisionsenergie</td><td class="ColumnDescription">Der Wert der Kollisionsenergie, der dem OptStep entspricht, wenn
+eine Optimierung der Kollisionsenergie durchgef&#252;hrt wird</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Opt. Declustering Potential</td><td class="ColumnDescription">Der Wert des Declustering Potential, der dem
+OptStep entspricht, wenn eine Optimierung des Declustering Potential durchgef&#252;hrt wird</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Opt. Kompensationsspannung</td><td class="ColumnDescription">Der Wert der Kompensationsspannung (f&#252;r die Ionenmobilit&#228;tsfilterung), der dem OptStep entspricht, wenn eine Optimierung der Kompensationsspannung durchgef&#252;hrt wird</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Sto&#223;querschnitt</td><td class="ColumnDescription">Ein Ma&#223; f&#252;r die Ionenmobilit&#228;t in Quadrat&#229;ngstr&#246;m, das in der Regel in geeignete Einheiten (z. B. Driftzeit, inverseK0) umgerechnet und beim Extrahieren von Chromatogrammen aus Ionenmobilit&#228;ts-Massenspektren verwendet wird.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Ionenmobilit&#228;t (MS1)</td><td class="ColumnDescription">Mitte des Ionenmobilit&#228;ts-Filterfensters, das bei der Chromatogrammextraktion f&#252;r ein Vorl&#228;uferion verwendet wird.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Ionenmobilit&#228;t (Fragment)</td><td class="ColumnDescription">Mitte des Ionenmobilit&#228;ts-Filterfensters, das bei der Chromatogrammextraktion f&#252;r ein Fragmention verwendet wird. Sie kann vom Wert f&#252;r Vorl&#228;uferionen abweichen, da sich Fragmentionen aufgrund energiereicherer Kollisionen schneller bewegen k&#246;nnen,</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Ionenmobilit&#228;tsfenster</td><td class="ColumnDescription">Breite des Ionenmobilit&#228;ts-Filterfensters, das bei der Chromatogrammextraktion verwendet wird.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Ionenmobilit&#228;tseinheiten</td><td class="ColumnDescription">Einheiten der Ionenmobilit&#228;t, die bei der Chromatogrammextraktion verwendet werden.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Vorl&#228;uferquantifizierung</td><td class="ColumnDescription">Werte im Zusammenhang mit der Quantifizierung des Vorl&#228;uferergebnisses anhand der Isotopolog-Responsekurve.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.PrecursorQuantificationResult">PrecursorQuantificationResult</a></td></tr>
+<tr><td class="ColumnCaption">Ionenmetriken des LC-Peaks (MS1)</td><td class="ColumnDescription">Werte zur Anzahl der Ionen im Massenspektrometer w&#228;hrend der Aufnahme von MS1-Spektren zwischen den Integrationsgrenzen des Peaks</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Results.LcPeakIonMetrics">LcPeakIonMetrics</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Totalionenstromfl&#228;che des LC-Peaks (MS1)</td><td class="ColumnDescription">Integral des Totalionenstroms der MS1-Spektren zwischen den Integrationsgrenzen des Peaks</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Gesamtionenanzahl am Apex (MS1)</td><td class="ColumnDescription">Produkt aus der Gesamtintensit&#228;t der Vorl&#228;ufer und der Injektionszeit des MS1-Spektrums mit der h&#246;chsten Vorl&#228;uferintensit&#228;t</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Gesamtionenanzahl im LC-Peak (MS1)</td><td class="ColumnDescription">Summe der Produkte aus dem Totalionenstrom und der Injektionszeit der MS1-Spektren zwischen den Integrationsgrenzen des Peaks</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Analyt-Ionenanzahl am Apex (MS1)</td><td class="ColumnDescription">Produkt aus der Gesamtintensit&#228;t der Vorl&#228;ufer und der Injektionszeit des MS1-Spektrums mit der h&#246;chsten Vorl&#228;uferintensit&#228;t</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Analyt-Ionenanzahl im LC-Peak (MS1)</td><td class="ColumnDescription">Summe der Produkte aus der Gesamtintensit&#228;t der Vorl&#228;ufer und der Injektionszeit der MS1-Spektren zwischen den Integrationsgrenzen des Peaks</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Spektrum-ID am Apex (MS1)</td><td class="ColumnDescription">Kennung des MS1-Spektrums mit der h&#246;chsten Vorl&#228;uferintensit&#228;t</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Ionenmetriken des LC-Peaks (Fragment)</td><td class="ColumnDescription">Werte zur Anzahl der Ionen im Massenspektrometer w&#228;hrend der Aufnahme von MS2-Spektren zwischen den Integrationsgrenzen des Peaks</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Results.LcPeakIonMetrics">LcPeakIonMetrics</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Totalionenstromfl&#228;che des LC-Peaks (Fragment)</td><td class="ColumnDescription">Integral des Totalionenstroms der MS2-Spektren zwischen den Integrationsgrenzen des Peaks</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Gesamtionenanzahl am Apex (Fragment)</td><td class="ColumnDescription">Produkt aus dem Totalionenstrom und der Injektionszeit des MS2-Spektrums mit der h&#246;chsten &#220;bergangsintensit&#228;t</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Gesamtionenanzahl im LC-Peak (Fragment)</td><td class="ColumnDescription">Summe der Produkte aus dem Totalionenstrom und der Injektionszeit der MS2-Spektren zwischen den Integrationsgrenzen des Peaks</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Analyt-Ionenanzahl am Apex (Fragment)</td><td class="ColumnDescription">Produkt aus der Gesamtintensit&#228;t der &#220;berg&#228;nge und der Injektionszeit des MS2-Spektrums mit der h&#246;chsten &#220;bergangsintensit&#228;t</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Analyt-Ionenanzahl im LC-Peak (Fragment)</td><td class="ColumnDescription">Summe der Produkte aus den &#220;bergangsintensit&#228;ten und der Injektionszeit der MS2-Spektren zwischen den Integrationsgrenzen des Peaks</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Spektrum-ID am Apex (Fragment)</td><td class="ColumnDescription">Kennung des MS2-Spektrums mit der h&#246;chsten &#220;bergangsintensit&#228;t</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Urspr&#252;nglicher Peak</td><td class="ColumnDescription">Peakgrenzen, die Skyline bei der Chromatogrammextraktion ausgew&#228;hlt hat</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Urspr&#252;ngliche Retentionszeit</td><td class="ColumnDescription">Retentionszeit am Apex des Peaks, den Skyline bei der ersten Chromatogrammextraktion ausgew&#228;hlt hat</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Urspr&#252;ngliche Startzeit</td><td class="ColumnDescription">Retentionszeit am Anfang des Peaks, den Skyline bei der Chromatogrammextraktion ausgew&#228;hlt hat</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Urspr&#252;ngliche Endzeit</td><td class="ColumnDescription">Retentionszeit am Ende des Peaks, den Skyline bei der Chromatogrammextraktion ausgew&#228;hlt hat</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Urspr&#252;nglicher Score</td><td class="ColumnDescription">Peak-Score, den Skyline bei der Chromatogrammextraktion vergeben hat</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Peak nach Neuintegration</td><td class="ColumnDescription">Peakgrenzen des Peaks, der bei der Neuintegration mit einem trainierten Peak-Scoring-Modell ausgew&#228;hlt wurde</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Retentionszeit nach Neuintegration</td><td class="ColumnDescription">Retentionszeit am Apex des Peaks, der bei der Neuintegration mit einem trainierten Peak-Scoring-Modell ausgew&#228;hlt wurde</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Startzeit nach Neuintegration</td><td class="ColumnDescription">Retentionszeit am Anfang des Peaks, der bei der Neuintegration mit einem trainierten Peak-Scoring-Modell ausgew&#228;hlt wurde</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Endzeit nach Neuintegration</td><td class="ColumnDescription">Retentionszeit am Ende des Peaks, der bei der Neuintegration mit einem trainierten Peak-Scoring-Modell ausgew&#228;hlt wurde</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Score nach Neuintegration</td><td class="ColumnDescription">Score des Peaks, der bei der Neuintegration mit einem trainierten Peak-Scoring-Modell ausgew&#228;hlt wurde</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Replikatnotiz des Vorl&#228;ufers</td><td class="ColumnDescription">Eine Freitextnotiz, die einem Ergebnissatz des Vorl&#228;ufers
+&#252;ber die Ergebnistabelle zugeordnet wurde.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Molek&#252;lergebnis</td><td class="ColumnDescription">Molek&#252;lergebnis</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.PeptideResult">Molek&#252;lergebnis</a></td></tr>
+<tr><td class="ColumnCaption">Imputierter Peak</td><td class="ColumnDescription">Peakgrenzen des Replikats mit dem besten Score, per Retentionszeit-Alignment auf dieses Replikat &#252;bertragen</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.PrecursorResult+ImputedPeakBounds">ImputedPeakBounds</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Imputierte Startzeit</td><td class="ColumnDescription">Startzeit des Peaks aus dem Replikat mit dem besten Score, per Retentionszeit-Alignment auf dieses Replikat &#252;bertragen</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Imputierte Endzeit</td><td class="ColumnDescription">Endzeit des Peaks aus dem Replikat mit dem besten Score, per Retentionszeit-Alignment auf dieses Replikat &#252;bertragen</td><td class="ColumnType">Double</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Vorl&#228;uferergebnis-Locator</td><td class="ColumnDescription">Eindeutiger Bezeichner des Vorl&#228;uferergebnisses im Dokument. Er beginnt mit &quot;PrecursorResult:&quot; und endet in der Regel mit dem Replikatnamen, kann aber zus&#228;tzliche Attribute f&#252;r den Optimierungsschritt und die Ergebnisdatei enthalten.</td><td class="ColumnType">String</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.QuantificationResult"><span class="RowType">QuantificationResult</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Normalisierte Fl&#228;che</td><td class="ColumnDescription">Wert, der durch Normalisierung der Peptid-/Molek&#252;lintensit&#228;t entweder gem&#228;&#223;
+der expliziten &quot;Normalisierungsmethode&quot; des Peptids/Molek&#252;ls 
+oder gem&#228;&#223; der unter Einstellungen &gt; Peptideinstellungen &gt; Quantifizierung angegebenen Normalisierungsmethode ermittelt wird</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Normalisierte Fl&#228;che (roh)</td><td class="ColumnDescription">Wert, der durch Normalisierung der Peptid-/Molek&#252;lintensit&#228;t entweder gem&#228;&#223;
+der expliziten &quot;Normalisierungsmethode&quot; des Peptids/Molek&#252;ls
+oder gem&#228;&#223; der unter Einstellungen &gt; Peptideinstellungen &gt; Quantifizierung angegebenen Normalisierungsmethode ermittelt wird.
+Auch verf&#252;gbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeintr&#228;chtigen.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Normalisierte Fl&#228;che (strikt)</td><td class="ColumnDescription">Wert, der durch Normalisierung der Peptid-/Molek&#252;lintensit&#228;t entweder gem&#228;&#223;
+der expliziten &quot;Normalisierungsmethode&quot; des Peptids/Molek&#252;ls
+oder gem&#228;&#223; der unter Einstellungen &gt; Peptideinstellungen &gt; Quantifizierung angegebenen Normalisierungsmethode ermittelt wird.
+Nicht verf&#252;gbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeintr&#228;chtigen.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Normalisierte Fl&#228;che (Meldung)</td><td class="ColumnDescription">Warnung, wenn fehlende Daten den Wert &quot;Normalisierte Fl&#228;che&quot; beim Vergleich zwischen Replikaten beeintr&#228;chtigen</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Berechnete Konzentration</td><td class="ColumnDescription">Die Konzentration des Analyten, berechnet entweder:
+1. anhand der Kalibrierkurve (wenn unter Peptideinstellungen &gt; Quantifizierung eine Regressionsanpassung angegeben ist)
+2. anhand des Verh&#228;ltnisses zum internen Standard (oder Surrogatstandard), multipliziert mit der Konzentration des internen Standards</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Berechnete Konzentration (Rohwert)</td><td class="ColumnDescription">Wert der berechneten Konzentration, der auch dann verf&#252;gbar ist, wenn fehlende Daten Vergleiche zwischen Replikaten beeintr&#228;chtigen</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Berechnete Konzentration (strikt)</td><td class="ColumnDescription">Wert der berechneten Konzentration, der nicht verf&#252;gbar ist, wenn fehlende Daten Vergleiche zwischen Replikaten beeintr&#228;chtigen</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Berechnete Konzentration (Meldung)</td><td class="ColumnDescription">Warnung, wenn fehlende Daten Vergleiche des Werts &quot;Berechnete Konzentration&quot; zwischen Replikaten beeintr&#228;chtigen</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Richtigkeit</td><td class="ColumnDescription">Verh&#228;ltnis der berechneten Konzentration zur angegebenen Analytkonzentration</td><td class="ColumnType">Double</td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+</table>
+
+</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.TransitionResult"><span class="RowType">&#220;bergangsergebnis</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">&#220;bergang</td><td class="ColumnDescription">&#220;bergang</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Transition">&#220;bergang</a></td></tr>
+<tr><td class="ColumnCaption">Retentionszeit</td><td class="ColumnDescription">Retentionszeit bei maximaler Intensit&#228;t eines &#220;bergangspeaks.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">FWHM</td><td class="ColumnDescription">Halbwertsbreite (FWHM) des &#220;bergangspeaks.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">FWHM entartet</td><td class="ColumnDescription">FWHM entartet</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Startzeit</td><td class="ColumnDescription">Retentionszeit an der vorderen Integrationsgrenze des &#220;bergangspeaks</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Endzeit</td><td class="ColumnDescription">Retentionszeit an der hinteren Integrationsgrenze des &#220;bergangspeaks.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Fl&#228;che</td><td class="ColumnDescription">Fl&#228;che unter der Kurve (AUC) abz&#252;glich des Hintergrunds f&#252;r den &#220;bergangspeak.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Hintergrund</td><td class="ColumnDescription">Die Fl&#228;che des Rechtecks, das von den Integrationsgrenzen,
+der Basislinie und einer Linie auf H&#246;he der geringsten Intensit&#228;t an den Schnittpunkten
+der Integrationsgrenzen mit dem Chromatogramm des &#220;bergangspeaks gebildet wird.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Fl&#228;chenverh&#228;ltnis</td><td class="ColumnDescription">Das Verh&#228;ltnis der Fl&#228;che dieses &#220;bergangs zur Fl&#228;che des entsprechenden &#220;bergangs im
+ersten Markierungstyp des internen Standards; vor Version 0.7 war dies immer leicht/schwer und
+wurde bei den schweren &#220;berg&#228;ngen angezeigt.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Normalisierte Fl&#228;che</td><td class="ColumnDescription">Die Fl&#228;che, normalisiert auf die Summe der Fl&#228;chenwerte aller &#220;berg&#228;nge
+im Dokument.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">H&#246;he</td><td class="ColumnDescription">Die maximale Intensit&#228;t der Punkte zwischen den Integrationsgrenzen
+des &#220;bergangspeaks.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Massenfehler (ppm)</td><td class="ColumnDescription">Die Differenz zwischen erwartetem und gemessenem m/z-Wert, angegeben in Teilen pro Million (ppm)</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Abgeschnitten</td><td class="ColumnDescription">True, wenn der integrierte Peak eine Grenze an einem der beiden Enden des Aufnahmezeitbereichs
+hat und die Intensit&#228;t an diesem Ende um mehr als 25% der hintergrundbereinigten Peakh&#246;he
+&#252;ber der am anderen Ende liegt.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Peakrang</td><td class="ColumnDescription">Der Rang dieses &#220;bergangs nach Fl&#228;che unter allen anderen &#220;berg&#228;ngen
+desselben Vorl&#228;ufers.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Peakrang nach MS-Stufe</td><td class="ColumnDescription">Rang der Peakfl&#228;che in einem bestimmten Replikat nach MS-Stufe (d. h. MS1 und MS/MS werden getrennt eingestuft)</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Vom Benutzer festgelegter Peak</td><td class="ColumnDescription">True, wenn die Standardauswahl des Peaks oder seiner Grenzen manuell ge&#228;ndert wurde</td><td class="ColumnType">UserSet</td></tr>
+<tr><td class="ColumnCaption">Optimierungsschritt</td><td class="ColumnDescription">Wert des Optimierungsschritts, der den Abstand vom Standardwert des
+zu optimierenden Parameters angibt; 0 f&#252;r den Standardwert des Parameters oder wenn im Replikat
+keine Optimierung durchgef&#252;hrt wird.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Punkte &#252;ber den Peak</td><td class="ColumnDescription">Anzahl der Chromatogrammpunkte zwischen Start- und Endzeit des integrierten Peaks.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Zykluszeit &#252;ber den Peak</td><td class="ColumnDescription">Zykluszeit (in Sekunden) &#252;ber den integrierten Peak.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Schiefe</td><td class="ColumnDescription">Ein Ma&#223; f&#252;r die Asymmetrie des Chromatogrammpeaks.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Kurtosis</td><td class="ColumnDescription">Ein Ma&#223; f&#252;r die &quot;Tailedness&quot; (Auspr&#228;gung der Ausl&#228;ufer) des Chromatogrammpeaks.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Peak-Stdabw.</td><td class="ColumnDescription">Die Standardabweichung des chromatographischen Peaks.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Formkorrelation</td><td class="ColumnDescription">Die Pearson-Korrelation des chromatographischen Peaks dieses &#220;bergangs mit der medianen Peakform aller &#220;berg&#228;nge desselben Vorl&#228;ufers.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Koeluierend</td><td class="ColumnDescription">True, wenn der Peak dieses &#220;bergangs einen &#228;hnlichen Apex und eine &#228;hnliche Ausdehnung hat wie die anderen &#220;berg&#228;nge der Peakgruppe.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Ionenmobilit&#228;t (Fragment)</td><td class="ColumnDescription">Mitte des Ionenmobilit&#228;ts-Filterfensters, das bei der Chromatogrammextraktion f&#252;r ein Fragmention verwendet wird. Sie kann vom Wert f&#252;r Vorl&#228;uferionen abweichen, da sich Fragmentionen aufgrund energiereicherer Kollisionen schneller bewegen k&#246;nnen,</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Chromatogramm</td><td class="ColumnDescription">Chromatogramm f&#252;r den &#220;bergang und das Replikat.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Chromatogram">Chromatogramm</a></td></tr>
+<tr><td class="ColumnCaption">Replikatnotiz des &#220;bergangs</td><td class="ColumnDescription">Eine Freitextnotiz, die einem Ergebnissatz des &#220;bergangs
+&#252;ber die Ergebnistabelle zugeordnet wurde.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">&#220;bergangsergebnis ist quantitativ</td><td class="ColumnDescription">Gibt an, ob dieses Ergebnis als quantitativ behandelt wird; ma&#223;geblich sind die vom Benutzer &#228;nderbare Eigenschaft „Quantitativ“ des &#220;bergangs und die Frage, ob die MS/MS-Full-Scan-Aufnahmemethode DDA ist, bei der alle Fragmentionen als nicht quantitativ behandelt werden.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">&#220;bergangsergebnis ist MS1</td><td class="ColumnDescription">Gibt an, ob dieses Ergebnis aus einem MS1-Scan stammt.</td><td class="ColumnType">Boolean</td></tr>
+<tr><td class="ColumnCaption">Vorl&#228;uferergebnis</td><td class="ColumnDescription">Vorl&#228;uferergebnis</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.PrecursorResult">Vorl&#228;uferergebnis</a></td></tr>
+<tr><td class="ColumnCaption">&#220;bergangsergebnis-Locator</td><td class="ColumnDescription">Eindeutiger Bezeichner des &#220;bergangsergebnisses im Dokument. Er beginnt mit &quot;TransitionResult:&quot; und endet in der Regel mit dem Replikatnamen, kann aber zus&#228;tzliche Attribute f&#252;r den Optimierungsschritt und die Ergebnisdatei enthalten.</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Ionenmetriken des &#220;bergangs</td><td class="ColumnDescription">Werte im Zusammenhang mit der Anzahl der Ionen im Massenspektrometer</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Results.TransitionIonMetrics">Ionenmetriken des &#220;bergangs</a></td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.PrecursorQuantificationResult"><span class="RowType">PrecursorQuantificationResult</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Normalisierte Vorl&#228;uferfl&#228;che</td><td class="ColumnDescription">Normalisierte Fl&#228;che des Vorl&#228;uferergebnisses.
+Entspricht der Gesamtfl&#228;che des Vorl&#228;uferergebnisses, normalisiert gem&#228;&#223; der Normalisierungsmethode des Peptids.
+Wenn die Normalisierungsmethode des Peptids &quot;Keine&quot; oder ein Verh&#228;ltnis zu einer Markierung ist, entspricht die normalisierte Fl&#228;che des Vorl&#228;ufers der Gesamtfl&#228;che des Vorl&#228;ufers.</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Normalisierte Vorl&#228;uferfl&#228;che (roh)</td><td class="ColumnDescription">Normalisierte Fl&#228;che des Vorl&#228;uferergebnisses.
+Entspricht der Gesamtfl&#228;che des Vorl&#228;uferergebnisses, normalisiert gem&#228;&#223; der Normalisierungsmethode des Peptids.
+Wenn die Normalisierungsmethode des Peptids &quot;Keine&quot; oder ein Verh&#228;ltnis zu einer Markierung ist, entspricht die normalisierte Fl&#228;che des Vorl&#228;ufers der Gesamtfl&#228;che des Vorl&#228;ufers.
+Auch verf&#252;gbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeintr&#228;chtigen.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Normalisierte Vorl&#228;uferfl&#228;che (strikt)</td><td class="ColumnDescription">Normalisierte Fl&#228;che des Vorl&#228;uferergebnisses.
+Entspricht der Gesamtfl&#228;che des Vorl&#228;uferergebnisses, normalisiert gem&#228;&#223; der Normalisierungsmethode des Peptids.
+Wenn die Normalisierungsmethode des Peptids &quot;Keine&quot; oder ein Verh&#228;ltnis zu einer Markierung ist, entspricht die normalisierte Fl&#228;che des Vorl&#228;ufers der Gesamtfl&#228;che des Vorl&#228;ufers.
+Nicht verf&#252;gbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeintr&#228;chtigen.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Normalisierte Vorl&#228;uferfl&#228;che (Meldung)</td><td class="ColumnDescription">Warnung, wenn fehlende Werte Vergleiche des Werts &quot;Normalisierte Vorl&#228;uferfl&#228;che&quot; zwischen Replikaten beeintr&#228;chtigen</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Berechnete Vorl&#228;uferkonzentration</td><td class="ColumnDescription">Die Konzentration des Vorl&#228;uferergebnisses, berechnet anhand der Isotopolog-Responsekurve.</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Berechnete Vorl&#228;uferkonzentration (roh)</td><td class="ColumnDescription">Die Konzentration des Vorl&#228;uferergebnisses, berechnet anhand der Isotopolog-Responsekurve.
+Auch verf&#252;gbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeintr&#228;chtigen.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Berechnete Vorl&#228;uferkonzentration (strikt)</td><td class="ColumnDescription">Die Konzentration des Vorl&#228;uferergebnisses, berechnet anhand der Isotopolog-Responsekurve.
+Nicht verf&#252;gbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeintr&#228;chtigen.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Berechnete Vorl&#228;uferkonzentration (Meldung)</td><td class="ColumnDescription">Warnung, wenn fehlende Daten Vergleiche von &quot;Berechnete Vorl&#228;uferkonzentration&quot; zwischen Replikaten beeintr&#228;chtigen</td><td class="ColumnType">String</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Vorl&#228;ufergenauigkeit</td><td class="ColumnDescription">Verh&#228;ltnis der berechneten Vorl&#228;uferkonzentration zu der f&#252;r den Vorl&#228;ufer angegebenen Vorl&#228;uferkonzentration.</td><td class="ColumnType">Double</td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Qualitatives Ionenverh&#228;ltnis</td><td class="ColumnDescription">Verh&#228;ltnis der Summe der Peakfl&#228;chen der nicht quantitativen &#220;berg&#228;nge zur Summe der Peakfl&#228;chen der quantitativen &#220;berg&#228;nge dieses Molek&#252;ls oder Peptids.</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Status des qualitativen Ionenverh&#228;ltnisses</td><td class="ColumnDescription">Beschreibung, wie sich das qualitative Ionenverh&#228;ltnis zum qualitativen Soll-Ionenverh&#228;ltnis verh&#228;lt.
+Wenn in den Quantifizierungseinstellungen der Schwellenwert f&#252;r das qualitative Ionenverh&#228;ltnis angegeben wurde, lautet der Status des qualitativen Ionenverh&#228;ltnisses entweder &quot;pass&quot; oder &quot;fail&quot;.
+Wenn der Schwellenwert f&#252;r das qualitative Ionenverh&#228;ltnis nicht angegeben wurde, lautet der Status des qualitativen Ionenverh&#228;ltnisses je nach Vergleich mit dem qualitativen Soll-Ionenverh&#228;ltnis entweder &quot;equal&quot;, &quot;low&quot; oder &quot;high&quot;.</td><td class="ColumnType">ValueStatus</td></tr>
+<tr><td class="ColumnCaption">Batch-Zielwert qualitatives Ionenverh&#228;ltnis</td><td class="ColumnDescription">Zielverh&#228;ltnis der qualitativen Ionen, berechnet anhand der Teilmenge der Replikate externer Standards, die denselben Batch-Namen wie dieses Replikat haben.</td><td class="ColumnType">Double</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Databinding.Entities.Chromatogram"><span class="RowType">Chromatogramm</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Chromatogramm-Vorl&#228;ufer-m/z</td><td class="ColumnDescription">Vorl&#228;ufer-m/z des Chromatogramms</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Chromatogramm-Fragment-m/z</td><td class="ColumnDescription">Fragment-m/z des Chromatogramms</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Chromatogramm-Extraktionsbreite</td><td class="ColumnDescription">Gesamtbreite des Kanals, &#252;ber den die Spektrenintensit&#228;ten summiert wurden</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Chromatogramm-Startzeit</td><td class="ColumnDescription">Erste Retentionszeit im Chromatogramm</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Chromatogramm-Endzeit</td><td class="ColumnDescription">Letzte Retentionszeit im Chromatogramm</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Chromatogramm-Ionenmobilit&#228;t</td><td class="ColumnDescription">Mitte des Ionenmobilit&#228;tsfensters, mit dem die Spektren bei der Chromatogrammextraktion gefiltert wurden</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Chromatogramm-Ionenmobilit&#228;ts-Extraktionsbreite</td><td class="ColumnDescription">Gesamtbreite des Ionenmobilit&#228;tsfensters, mit dem die Spektren bei der Chromatogrammextraktion gefiltert wurden</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">Chromatogramm-Ionenmobilit&#228;tseinheiten</td><td class="ColumnDescription">Einheiten der Ionenmobilit&#228;t des Chromatogramms und der Ionenmobilit&#228;ts-Extraktionsbreite des Chromatogramms</td><td class="ColumnType">String</td></tr>
+<tr><td class="ColumnCaption">Chromatogrammquelle</td><td class="ColumnDescription">Typ der Scans, aus denen das Chromatogramm extrahiert wurde: &quot;fragment&quot; (Fragment), &quot;sim&quot; (Selected Ion Monitoring), &quot;ms1&quot; oder &quot;unknown&quot; (unbekannt)</td><td class="ColumnType">ChromSource</td></tr>
+<tr><td class="ColumnCaption">Rohdaten</td><td class="ColumnDescription">Die rohen (nicht interpolierten) Chromatogrammdaten. Die Chromatogramme haben ungleichm&#228;&#223;ig verteilte Zeitpunkte, und das Chromatogramm jedes &#220;bergangs kann eine andere Anzahl von Punkten haben.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Chromatogram+Data">Data</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Rohe Punktanzahl</td><td class="ColumnDescription">Die Anzahl der Punkte im rohen (nicht interpolierten) Chromatogramm.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Rohzeiten</td><td class="ColumnDescription">Die Retentionszeiten im rohen (nicht interpolierten) Chromatogramm.</td><td class="ColumnType">FormattableList`1</td></tr>
+<tr><td class="ColumnCaption">Rohintensit&#228;ten</td><td class="ColumnDescription">Die Intensit&#228;ten des rohen (nicht interpolierten) Chromatogramms.</td><td class="ColumnType">FormattableList`1</td></tr>
+<tr><td class="ColumnCaption">Rohe Massenfehler</td><td class="ColumnDescription">Die Massenfehler des rohen (nicht interpolierten) Chromatogramms.</td><td class="ColumnType">FormattableList`1</td></tr>
+<tr><td class="ColumnCaption">Rohe Spektrum-IDs</td><td class="ColumnDescription">Bezeichner der Spektren, die zu den Punkten im rohen (nicht interpolierten) Chromatogramm beigetragen haben.</td><td class="ColumnType">ListColumnValue`1</td></tr>
+</table>
+
+</td></tr>
+<tr><td class="ColumnCaption">Interpolierte Daten</td><td class="ColumnDescription">Chromatogrammdaten, die in der Zeitdimension interpoliert wurden, sodass die Retentionszeiten gleichm&#228;&#223;ige Abst&#228;nde haben und alle &#220;berg&#228;nge des Peptids oder Molek&#252;ls dieselbe Anzahl von Punkten aufweisen.</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Databinding.Entities.Chromatogram+Data">Data</a></td></tr>
+<tr><td>&nbsp;</td><td colspan="2">
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">Interpolierte Punktanzahl</td><td class="ColumnDescription">Die Anzahl der Punkte im interpolierten Chromatogramm.</td><td class="ColumnType">Int32</td></tr>
+<tr><td class="ColumnCaption">Interpolierte Zeiten</td><td class="ColumnDescription">Die Retentionszeiten im interpolierten Chromatogramm.</td><td class="ColumnType">FormattableList`1</td></tr>
+<tr><td class="ColumnCaption">Interpolierte Intensit&#228;ten</td><td class="ColumnDescription">Chromatogrammintensit&#228;ten aus den interpolierten Daten.</td><td class="ColumnType">FormattableList`1</td></tr>
+<tr><td class="ColumnCaption">Interpolierte Massenfehler</td><td class="ColumnDescription">Massenfehler des Chromatogramms aus den interpolierten Daten.</td><td class="ColumnType">FormattableList`1</td></tr>
+<tr><td class="ColumnCaption">Interpolierte Spektrum-IDs</td><td class="ColumnDescription">Kennungen der Spektren, die zu den Punkten im interpolierten Chromatogramm beigetragen haben.</td><td class="ColumnType">ListColumnValue`1</td></tr>
+</table>
+
+</td></tr>
+</table>
+
+<div id="pwiz.Skyline.Model.Results.TransitionIonMetrics"><span class="RowType">Ionenmetriken des &#220;bergangs</span>
+</div>
+<table><tr><th>Name</th><th>Description</th><th>Type</th>
+<tr><td class="ColumnCaption">&#220;bergangs-Ionenanzahl im LC-Peak</td><td class="ColumnDescription">Summe der Produkte aus den Intensit&#228;ten und den Injektionszeiten der MS2-Spektren zwischen den Integrationsgrenzen des Peaks</td><td class="ColumnType">Double</td></tr>
+<tr><td class="ColumnCaption">&#220;bergangs-Ionenanzahl am Apex</td><td class="ColumnDescription">Produkt aus der Intensit&#228;t und der Injektionszeit des Spektrums mit der h&#246;chsten extrahierten Ionenintensit&#228;t f&#252;r den &#220;bergang</td><td class="ColumnType">Double</td></tr>
+</table>
+
+
+</body></html>
