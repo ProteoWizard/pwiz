@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
+  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="lblModel.Text" xml:space="preserve">
+    <value>&amp;Modell:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbUseGpu.Text" xml:space="preserve">
+    <value>&amp;GPU verwenden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioUseExistingModel.Text" xml:space="preserve">
+    <value>Dieses Modell &amp;unverändert verwenden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioTuneModel.Text" xml:space="preserve">
+    <value>Neues Modell mit diesen Läufen &amp;feinabstimmen:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnBrowseTuningFiles.Text" xml:space="preserve">
+    <value>&amp;Durchsuchen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbChooseFromSearchedFiles.Text" xml:space="preserve">
+    <value>Aus den durchsuchten Dateien &amp;auswählen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+</root>

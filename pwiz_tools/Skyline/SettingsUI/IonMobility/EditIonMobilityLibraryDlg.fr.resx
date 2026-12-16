@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <metadata name="modeUIHandler.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>17, 17</value>
+  </metadata>
+  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
+  <data name="label1.Text" xml:space="preserve">
+    <value>&amp;Nom :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label2.Text" xml:space="preserve">
+    <value>&amp;Fichier de bibliothèque de mobilité ionique :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="btnBrowseDb.Text" xml:space="preserve">
+    <value>&amp;Ouvrir...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnOk.Text" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="btnCancel.Text" xml:space="preserve">
+    <value>Annuler</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnImportFromLibrary.Text" xml:space="preserve">
+    <value>&amp;Importer...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="toolTipImportBtn.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>155, 17</value>
+  </metadata>
+  <data name="btnImportFromLibrary.ToolTip" xml:space="preserve">
+    <value>Importer des données de section efficace de collision depuis des fichiers externes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelNumPrecursorIons.Text" xml:space="preserve">
+    <value>0 ion précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnCreateDb.Text" xml:space="preserve">
+    <value>&amp;Créer...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="bindingSourceLibrary.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>694, 17</value>
+  </metadata>
+  <metadata name="bindingSourceStandard.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>514, 17</value>
+  </metadata>
+  <metadata name="contextMenuAdd.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>862, 17</value>
+  </metadata>
+  <data name="addResultsContextMenuItem.Text" xml:space="preserve">
+    <value>Ajouter des &amp;résultats...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="addSpectralLibraryContextMenuItem.Text" xml:space="preserve">
+    <value>Ajouter une &amp;bibliothèque spectrale...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="addIonMobilityDatabaseContextMenuItem.Text" xml:space="preserve">
+    <value>Ajouter une base de &amp;données iRT...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label4.Text" xml:space="preserve">
+    <value>Peptides &amp;mesurés :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="columnTarget.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <data name="columnTarget.HeaderText" xml:space="preserve">
+    <value>Séquence modifiée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="columnAdduct.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <data name="columnAdduct.HeaderText" xml:space="preserve">
+    <value>Charge</value>
+  </data>
+  <metadata name="columnCollisionalCrossSection.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <data name="columnCollisionalCrossSection.HeaderText" xml:space="preserve">
+    <value>Section efficace de collision (sqA)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="columnIonMobility.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <data name="columnIonMobility.HeaderText" xml:space="preserve">
+    <value>Mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="columnIonMobilityUnits.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <data name="columnIonMobilityUnits.HeaderText" xml:space="preserve">
+    <value>Unités de mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="columnHighEnergyIonMobilityOffset.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <data name="columnHighEnergyIonMobilityOffset.HeaderText" xml:space="preserve">
+    <value>Décalage de mobilité ionique haute énergie</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="toolTipMeasuredPeptidesGrid.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>300, 17</value>
+  </metadata>
+  <data name="btnUseResults.Text" xml:space="preserve">
+    <value>&amp;Utiliser les résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnUseResults.ToolTip" xml:space="preserve">
+    <value>Examiner les résultats du document actuel pour y trouver les pics de mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbOffsetHighEnergySpectra.Text" xml:space="preserve">
+    <value>Décaler les valeurs de mobilité ionique pour les spectres à &amp;haute énergie</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbOffsetHighEnergySpectra.ToolTip" xml:space="preserve">
+    <value>Utile pour l'IMS Waters, où les ions à CE élevée se déplacent un peu plus vite après le tube de dérive</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <metadata name="$this.TrayHeight" type="System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>30</value>
+  </metadata>
+  <data name="$this.Text" xml:space="preserve">
+    <value>Modifier la bibliothèque de mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

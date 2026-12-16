@@ -1,0 +1,475 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+		Microsoft ResX Schema
+
+		Version 1.3
+
+		The primary goals of this format is to allow a simple XML format 
+		that is mostly human readable. The generation and parsing of the 
+		various data types are done through the TypeConverter classes 
+		associated with the data types.
+
+		Example:
+
+		... ado.net/XML headers & schema ...
+		<resheader name="resmimetype">text/microsoft-resx</resheader>
+		<resheader name="version">1.3</resheader>
+		<resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+		<resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+		<data name="Name1">this is my long string</data>
+		<data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+		<data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+			[base64 mime encoded serialized .NET Framework object]
+		</data>
+		<data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+			[base64 mime encoded string representing a byte array form of the .NET Framework object]
+		</data>
+
+		There are any number of "resheader" rows that contain simple 
+		name/value pairs.
+
+		Each data row contains a name, and value. The row also contains a 
+		type or mimetype. Type corresponds to a .NET class that support 
+		text/value conversion through the TypeConverter architecture. 
+		Classes that don't support this are serialized and stored with the 
+		mimetype set.
+
+		The mimetype is used for serialized objects, and tells the 
+		ResXResourceReader how to depersist the object. This is currently not 
+		extensible. For a given mimetype the value must be set accordingly:
+
+		Note - application/x-microsoft.net.object.binary.base64 is the format 
+		that the ResXResourceWriter will generate, however the reader can 
+		read any of the formats listed below.
+
+		mimetype: application/x-microsoft.net.object.binary.base64
+		value   : The object must be serialized with 
+			: System.Serialization.Formatters.Binary.BinaryFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.soap.base64
+		value   : The object must be serialized with 
+			: System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.bytearray.base64
+		value   : The object must be serialized into a byte array 
+			: using a System.ComponentModel.TypeConverter
+			: and then encoded with base64 encoding.
+	-->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="_cache_dir" xml:space="preserve">
+    <value>Ort, an dem Osprey die Dateien ablegt, die einmal erstellt und in späteren Suchen wiederverwendet werden: die {0}-Datei jedes Laufs (seine Spektren, schneller zu lesen als die Datendatei) und bei einer {2}-Bibliothek die {5}-Datei, in die sie konvertiert wird (z. B. hela{2}{5}). Standardmäßig liegt jede Datei neben ihrer Ausgangsdatei oder unter {4} bzw. {1}, wenn dieser Ordner schreibgeschützt ist. Geben Sie das Argument an, um sie an anderer Stelle abzulegen, etwa wenn Daten und Bibliothek auf einer schreibgeschützten Freigabe liegen, oder damit mehrere Analysen einen gemeinsamen Cache nutzen. Bei einer HPC-Ausführung ({3}), die in ein mit {4} angegebenes Verzeichnis abseits der Daten schreibt, sollte allen Knoten dasselbe Cache-Verzeichnis angegeben werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_decoy_pairing_manifest" xml:space="preserve">
+    <value>Mit {0} und einer {1}- oder {3}-Bibliothek: das FDRBench-Paarungsmanifest (eine TSV-Datei mit 5 Spalten), das jedes Decoy und jedes Entrapment-Peptid seinem Target zuordnet. Eine {2}-Bibliothek enthält die Paarung in einer eigenen Tabelle und benötigt keins.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_decoys_in_library" xml:space="preserve">
+    <value>Mit den in der Bibliothek enthaltenen Decoys suchen, statt für jedes Target ein umgekehrtes Decoy zu erzeugen. Ein Decoy wird an der eigenen Decoy-Tabelle der Bibliothek (in einer {2}), an seiner Spalte Decoy (in einer {0}) oder an einer Protein-Accession erkannt, die mit einem von {1} beginnt; wird keines erkannt, bricht die Suche mit einem Fehler ab.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_demux" xml:space="preserve">
+    <value>DIA mit überlappenden (versetzten) Fenstern vor der Suche in seine schmalen Bins demultiplexen (Standard: {0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_diskstamp" xml:space="preserve">
+    <value>Eine Zeile [{0}] mit der Änderung des belegten Speicherplatzes seit Beginn der Ausführung auf dem Volume mit den dateibezogenen Ausgaben der Ausführung (dem Ausgabeverzeichnis, sonst dem Ordner der ersten Eingabedatei) sowie dem freien Speicherplatz des Volumes schreiben: zu Beginn, alle {1} Minuten, an jeder Task-Grenze und am Ende, zur Überwachung der Datenträgernutzung bei langen Ausführungen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_experiment_fdr" xml:space="preserve">
+    <value>Der FDR-Schwellenwert auf Experimentebene (Standard: 0.01): Ein Vorläufer wird gemeldet, wenn sein q-Wert über alle Läufe höchstens diesem Wert entspricht. {0} legt fest, welcher q-Wert gilt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_export_library" xml:space="preserve">
+    <value>Die mit {0} angegebene Bibliothek unter diesem Pfad als {1} schreiben und ohne Suche beenden. Es ist die Datei, die eine Suche für eine {4}- oder {5}-Bibliothek in ihrem Cache ablegt (z. B. hela{4}{1}): die Bibliothek so, wie eine Suche sie lädt, mit ihren Decoys und deren Paarung in einer eigenen Tabelle (mit {2} sowie {3} für eine {4}- oder {5}-Bibliothek). Sie benötigt daher keine Paarungsdatei, liefert bei erneuter Suche genau dieselben Ergebnisse wie das Original und kann in Skyline importiert werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdr_level" xml:space="preserve">
+    <value>Auf welchen q-Wert auf Experimentebene {1} angewendet wird: {0} (Standard; der eigene q-Wert jedes Vorläufers), peptide (der seines Peptids über alle Ladungszustände) oder both (der größere der beiden).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdrbench" xml:space="preserve">
+    <value>Eine FDRBench-kompatible Eingabe-TSV-Datei unter diesem Pfad schreiben. Die Ebene wird aus {0} übernommen ({2}; {3} und {4} geben Vorläuferebene aus). Enthält jedes gemeldete Target, d. h. die tatsächlich in die Ausgabe geschriebenen Peptide, unabhängig vom q-Wert, mit der rohen SVM-Diskriminante als '{1}', sodass FDRBench die tatsächliche FDR per Entrapment-Zählung ohne Abschneiden am Schwellenwert von Osprey berechnen kann.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdrbench_pass" xml:space="preserve">
+    <value>Mit {0}: welcher FDR-Durchgang ausgegeben wird. 2 (Standard) = die Ergebnisse des zweiten Durchgangs, die in die blib geschrieben werden (die FDR dessen, was Osprey berichtet). 1 = der vollständige Pool des ersten Durchgangs, bevor er für den zweiten Durchgang gefiltert wird (jedes bewertete Target, unabhängig von q), mit q-Werten des ersten Durchgangs; dies entspricht der FDRBench-Eingabe des ursprünglichen Rust-Osprey (der Annahme, auf der die Ausgabe des zweiten Durchgangs beruht). {3} = beide in einer Ausführung ausgeben; dabei wird der Pfad aus {0} mit den Namenssuffixen {1} / {2} geschrieben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdrbench_per_run" xml:space="preserve">
+    <value>Mit {0}: eine Zeile pro (Vorläufer, Lauf) mit q-Werten auf Laufebene ausgeben (fügt eine Spalte '{1}' hinzu). Standardmäßig eine Zeile pro Vorläufer mit q-Werten auf Experimentebene.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_feature_set" xml:space="preserve">
+    <value>Die PIN-Features, mit denen der FDR-Klassifikator trainiert wird; jeder Satz ist im nächsten enthalten: {0} (die ursprünglichen 21 Kern-Features), {5} (die Kern-Features und weniger Familien-Features: weniger Feature-Spalten bei geringen Einbußen an Detektionen), {1} (am nächsten an {2} bei HRAM) oder {2} (jeder Score, für die Forschung). Standard ist {1}, für {3}-Daten wie bei {4}-Auflösung; bei {4}-Auflösung werden die Features, die nur HRAM-Daten nutzen können, unabhängig vom Satz weggelassen. Beim Scoring werden die Features des Satzes in den Score-Dateien gespeichert, sodass bei einer Suche mit einem anderen Satz neu bewertet wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fragment_tolerance" xml:space="preserve">
+    <value>Die Fragment-m/z-Toleranz in der Einheit, die {0} angibt (Standard: 10 ppm bzw. 0.5 m/z mit {1} {2}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fragment_unit" xml:space="preserve">
+    <value>Die Einheit von {0}: ppm oder mz (Standard: ppm bzw. mz mit {1} {2}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_help" xml:space="preserve">
+    <value>Diese Hilfe anzeigen ({0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_help_env" xml:space="preserve">
+    <value>Die Entwicklerschalter anzeigen, die Osprey aus Umgebungsvariablen liest, gruppiert nach ihrer Wirkung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_input" xml:space="preserve">
+    <value>Zu durchsuchende Massenspektrometrie-Datendateien: mzML oder jedes Format, das ProteoWizard liest, einschließlich Herstellerdateien (.raw, .d, .wiff, .lcd). Unter Linux können einige Herstellerformate nicht gelesen werden; konvertieren Sie diese zuerst in mzML.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_input_list" xml:space="preserve">
+    <value>Datei mit Eingabepfaden, einer pro Zeile (#-Kommentare werden ignoriert). Kompakte Alternative zu einer langen Liste für {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_install_cuda_runtime" xml:space="preserve">
+    <value>Die NVIDIA-CUDA-Laufzeitumgebung von nuget.org (mehrere GB; die Größe wird zuerst protokolliert, und jedes Paket wird anhand der Hashes geprüft, mit denen dieser Build getestet wurde) in den Ordner {0} herunterladen und beenden, damit {1} auf der GPU vorhersagen kann. Erfordert keine weiteren Angaben in der Befehlszeile.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_library" xml:space="preserve">
+    <value>Zu durchsuchende Spektralbibliothek: eine {0} (wie {4} und CarafeSharp sie schreiben, oder eine aus Skyline oder BiblioSpec) oder, zum Vergleich mit DIA-NN, eine Bibliothek im {1}-Format, das DIA-NN importiert, wie Java-Carafe sie dafür schreibt, oder eine DIA-NN-2.x-Bibliothek {5}: die report-lib{5} einer Suche oder eine vorhergesagte Bibliothek, die DIA-NN aus seiner {6} konvertiert hat (eine {6} wird abgelehnt, mit dem DIA-NN-Befehl, der sie konvertiert). Ohne {2} erzeugt Osprey für jedes Target ein umgekehrtes Decoy, und eine Bibliothek, die Decoys enthält, wird abgelehnt. Mit {2} werden die eigenen Decoys der Bibliothek verwendet: Eine {0} paart sie anhand ihrer eigenen Tabelle, und eine {1} oder {5} kennzeichnet sie über ihre Decoy-Spalte oder ein Decoy-Accession-Präfix und paart sie über {3} (ein FDRBench-Paarungsmanifest) oder nach Zusammensetzung.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_keep_scores_parquet" xml:space="preserve">
+    <value>Zusätzlich die Features jedes Laufs, jede Feature-Spalte, im ersten Durchgang in {0} und im zweiten in {1} schreiben, neben die {2}, die nur die Scores des Laufs enthält, sodass eine spätere Ausführung das Modell des Laufs neu trainieren kann, ohne den Lauf neu zu bewerten</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_log_file" xml:space="preserve">
+    <value>Die gesamte Ausgabe in diese Datei statt in die Konsole schreiben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_memstamp" xml:space="preserve">
+    <value>Jeder Ausgabezeile zwei Werte zur Speichernutzung voranstellen, verwaltete und private Prozessbytes in MB, um die Speichernutzung bei langen Ausführungen zu überwachen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_model_diagnostics" xml:space="preserve">
+    <value>Einen eigenständigen interaktiven HTML-Bericht über das trainierte Scoring-Modell, die FDR-Kalibrierung und die Mehrfachzuordnung mehrerer IDs zu einem einzelnen Peak schreiben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_no_prefilter" xml:space="preserve">
+    <value>Jeden Bibliotheksvorläufer in jedem Isolationsfenster bewerten, nicht nur diejenigen, deren Fragmente zuerst ein Koelutionssignal zeigen. Etwa 30 % langsamer; zur Prüfung, dass der Vorfilter keine Detektionen verliert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_output" xml:space="preserve">
+    <value>Das Suchergebnis für Skyline: eine {0}, die für jeden Vorläufer, der die FDR besteht, Folgendes enthält: das Bibliotheksspektrum, mit dem gesucht wurde (mit {1} das vorhergesagte), Retentionszeit und Peakgrenzen seines besten Laufs, seinen experimentweiten Vorläufer-q-Wert und PEP und seinen Peptid-q-Wert sowie für jeden Lauf, in dem er detektiert wurde, Retentionszeit, Peakgrenzen und q-Wert in diesem Lauf. Auch die Proteingruppen, zu denen seine Peptide gehören, sind mit ihren q-Werten enthalten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_output_dir" xml:space="preserve">
+    <value>Die Zwischendateien hierher schreiben - die Scores und die Kalibrierung jedes Laufs und die analyseweiten FDR-Dateien - und dabei {0} übersteuern. Die Ausgabe und ihre Berichte bleiben dort, wo {1} angibt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files" xml:space="preserve">
+    <value>Eingabedateien, die jede Pro-Datei-Stufe (OUTER) ohne eigenes Flag unten gleichzeitig verarbeitet. Fehlt: eine nach der anderen (Standard). Ohne Wert: automatisch nach freiem RAM und Kernen. &lt;N&gt;: genau N, unabhängig von RAM/Kernen. Nicht zu verwechseln mit {0}. Lohnt sich nur für hochauflösende Daten auf einem Server mit mehr Kernen, als die Suche einer Datei auslasten kann (eine Multi-Socket-NUMA-Maschine); auf einer Workstation nicht setzen und {0} die Kerne nutzen lassen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files_caching" xml:space="preserve">
+    <value>Dateien, die {1} gleichzeitig cacht; übersteuert {0} nur für diese Stufe, in denselben Formen (eine vollständige Ausführung cacht innerhalb des Scorings, mit dessen Anzahl). Eine Herstellerdekodierung läuft in einem Thread, daher kann dieser Wert die Scoring-Anzahl übersteigen; mzML-Dateien werden weiterhin einzeln geparst.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files_rescoring" xml:space="preserve">
+    <value>Gleichzeitig neu bewertete Dateien ({1} und die Pro-Datei-Phasen des zweiten Durchgangs); übersteuert {0} nur für diese Stufe, in denselben Formen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files_scoring" xml:space="preserve">
+    <value>Gleichzeitig bewertete Dateien ({1}); übersteuert {0} nur für diese Stufe, in denselben Formen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_perf_stats" xml:space="preserve">
+    <value>Die maschinenlesbaren {0}-Zeilen ausgeben, die Skripte und Performance-Tools lesen (standardmäßig aus)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_protein_boost" xml:space="preserve">
+    <value>Wie eine Detektion durch die anderen Detektionen ihres Proteins verstärkt wird: {0} trainiert den ersten Durchgang mit einer proteinbezogenen Spalte (für jeden Kandidaten der beste Score der ersten Runde unter den anderen Peptiden seines Proteins im selben Lauf; dies aktiviert das zweirundige Training des ersten Durchgangs); {1} lässt das Modell proteinblind und addiert dann zu den Scores jedes Laufs einen Bonus für die anderen sicheren Detektionen des Laufs auf dem Protein des Kandidaten, bevor die q-Werte des Laufs berechnet werden; {2} verstärkt nichts. Standard ist {0}, für {3}-Daten wie bei {4}-Auflösung.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_protein_bonus" xml:space="preserve">
+    <value>Wie stark {0} {1} verstärkt, von {2} bis {3} (Standard {4}). Jeder Schritt erhöht den Bonus, den eine Detektion aus den anderen sicheren Detektionen ihres Proteins im selben Lauf erhält. Höhere Werte berichten mehr Peptide von Proteinen mit weiterer Evidenz und belassen mehr der verbleibenden falschen Detektionen auf echten Proteinen, bis hin zu {5}; niedrigere Werte bleiben näher am proteinblinden Ergebnis. Der Standardwert gleicht beides aus. Allein angegeben, aktiviert es {0} {1}; mit jedem anderen Wert von {0} ist es ein Fehler.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_protein_fdr" xml:space="preserve">
+    <value>Protein-FDR-Schwellenwert (Standard: 0.01)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_reconciliation_compaction_fdr" xml:space="preserve">
+    <value>Peptid-q-Wert-Schwellenwert, bis zu dem Peptide des ersten Durchgangs für den laufübergreifenden Abgleich und den zweiten Durchgang behalten werden (Standard: 0.01 = {0}; z. B. auf 0.05 lockern, um den Pool für den Abgleich zu erweitern)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_resolution" xml:space="preserve">
+    <value>Wie Spektren bewertet werden: {0} (Orbitrap-, Astral- und TOF-Geräte) teilt sie in feine Bins ein, nutzt die MS1-Vorläufer-Features und gleicht Fragmente und Vorläufer innerhalb von 10 ppm ab; {1} (Ionenfallen wie Stellar) teilt sie in grobe Bins ein, ohne MS1-Features, und gleicht Fragmente innerhalb von 0.5 m/z und Vorläufer innerhalb von 1.0 m/z ab. Der Standard, {2}, wählt zwischen beiden, indem er misst, wie dicht die Peaks der MS2-Spektren der ersten Eingabe beieinanderliegen, und protokolliert die Messung; geben Sie {0} oder {1} an, um selbst zu wählen. Alle Eingaben einer Suche werden gleich bewertet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_run_fdr" xml:space="preserve">
+    <value>Der FDR-Schwellenwert auf Laufebene (Standard: 0.01). Ein berichteter Vorläufer erhält in Skyline eine Identifikation in jedem Lauf, in dem sein q-Wert höchstens diesen Wert erreicht, oder in seinem besten Lauf, wenn dies in keinem Lauf der Fall ist; das Scoring-Modell wird ebenfalls bei diesem Wert trainiert und getestet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_shared_peptides" xml:space="preserve">
+    <value>Wie ein Peptid, das mehreren Proteingruppen gemeinsam ist, bei der Proteininferenz zählt: {0} (Standard; für jede Gruppe, der es zugeordnet ist), razor (nur für die Gruppe mit den meisten eindeutigen Peptiden) oder unique (für keine).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_strip_entrapment" xml:space="preserve">
+    <value>Die Entrapment-Peptide und die nur aus ihnen bestehenden Proteingruppen aus dem Ergebnis weglassen (der {0} und den Berichten); der Bericht {1} misst sie weiterhin. Standard: Sie werden wie Targets berichtet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_task" xml:space="preserve">
+    <value>HPC: genau einen Task ausführen (ein Knoten = ein Task). Für die vollständige Pipeline weglassen. {0} legt die {1}-Caches an; {4} schreibt die {5}-Parquet-Dateien, bei einer abgeschlossenen (COMPLETED) Ausführung nur die fehlenden; {2} erzeugt für eine abgeschlossene (COMPLETED) Ausführung nur den Bericht {3} neu und schreibt keine weitere Ausgabe. Mit {6} führen {7}, {8} und {9} den Bibliotheksaufbau phasenweise aus, und die vier Suchstufen durchsuchen die davon vorhergesagte Bibliothek bzw. mit {10} die Tuning-Läufe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_threads" xml:space="preserve">
+    <value>Threads der Hauptsuche pro Datei (INNER; Standard: alle Kerne), aufgeteilt auf die Dateien, die eine Scoring- oder Neubewertungsstufe gleichzeitig verarbeitet ({0} oder seine stufenspezifischen Formen)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_timestamp" xml:space="preserve">
+    <value>Jeder Ausgabezeile {0} voranstellen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_torch_runtimes" xml:space="preserve">
+    <value>Der Ordner der installierten libtorch-Laufzeitumgebungen, in den {0} die NVIDIA-CUDA-Laufzeitumgebung installiert und in dem {1} sie sucht, jede Laufzeitumgebung in einem eigenen Ordner (Standard: Osprey\torch im lokalen Anwendungsdatenordner des Benutzers). Skyline übergibt seinen Ordner Tools, sodass ein Download für AlphaPeptDeep und Osprey genügt; ein Cluster-Job gibt einen freigegebenen Ordner an.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_training_export" xml:space="preserve">
+    <value>{0} pro Lauf schreiben: jeden Target-Vorläufer mit Lauf-q &lt;= {1} mit den beobachteten Intensitäten seiner vollständigen b/y-Leiter und Interferenzhinweisen pro Ion (zum Training von CarafeSharp). Wird dies einer abgeschlossenen Ausführung hinzugefügt, werden nur die Exporte geschrieben und nichts neu bewertet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_training_export_claimant_q" xml:space="preserve">
+    <value>Mit {0}: der Lauf-q-Wert, ab dem ein anderes Target als Anwärter auf einen gemeinsamen Fragmentpeak zählt (Standard: {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_training_export_max_q" xml:space="preserve">
+    <value>Mit {0}: der Vorläufer-q-Wert im Lauf, den ein Target erreichen muss, um exportiert zu werden (Standard: {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_training_export_xics" xml:space="preserve">
+    <value>Mit {0}: zusätzlich die XIC-Matrix pro Ion jedes Vorläufers über seine endgültigen Peakgrenzen schreiben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_verbose" xml:space="preserve">
+    <value>Mehr Details anzeigen, die standardmäßig ausgeblendet sind (z. B. Percolator-Iterationen pro Fold)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_version" xml:space="preserve">
+    <value>Version anzeigen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_work_dir" xml:space="preserve">
+    <value>Die Zwischendateien und die Caches hierher schreiben statt neben jede Eingabe, sodass der Datenordner schreibgeschützt sein kann. {0} und {1} leiten eines der beiden an einen anderen Ort um.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fasta" xml:space="preserve">
+    <value>Die Spektralbibliothek aus dieser Protein-FASTA mit den Modellen von CarafeSharp vorhersagen und anstelle von {0} durchsuchen. Die Bibliothek wird als {1} neben die Ausgabe geschrieben und kann beim nächsten Mal an {0} übergeben werden; ihre Arbeitsdateien kommen nach {2}. Es gelten die Optionen der Abschnitte Library Digest und Library Prediction und mit {3} die von Library Tuning.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_precursors" xml:space="preserve">
+    <value>Mit {0} und {1}: eine Spektralbibliothek für genau die Vorläufer dieser tabulatorgetrennten Tabelle vorhersagen (Spalten {2} in der Notation von alphabase, wie Skyline sie für seine Bibliothekserstellung schreibt) und sie direkt als Ausgabe {3} schreiben, jeden Vorläufer mit seinem CCS. Die vortrainierten Modelle oder {4} sagen vorher; die Optionen von Library Prediction gelten, die von Library Digest und das Entrapment nicht. Mit {5} und {6} ist die FASTA die Trainingsbibliothek, gegen die die Tuning-Läufe durchsucht werden; die Modelle werden zuerst daran feinabgestimmt, und die feinabgestimmten Modelle sagen die Tabelle vorher; {0} wird dann nicht benötigt, und die Optionen von Library Digest und Library Tuning gelten für die Trainingsbibliothek.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_model" xml:space="preserve">
+    <value>Mit {0}: die Bibliothek mit diesem gespeicherten feinabgestimmten Modell ({1}, aus dem Training von CarafeSharp) statt mit den vortrainierten Modellen vorhersagen. Mit {2} beginnt die Feinabstimmung bei diesem Modell.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_device" xml:space="preserve">
+    <value>Mit {0}: wo die Bibliothek vorhergesagt wird: {1} (Standard: die GPU, wenn dieser Computer eine NVIDIA-GPU hat, die die CUDA-Laufzeitumgebung nutzen kann, und die Laufzeitumgebung installiert ist, siehe {4}, sonst die CPU), {2} (die GPU; eine Ausführung, die sie nicht nutzen kann, schlägt vor dem Start mit Angabe des Grundes fehl) oder {3}. Das Protokoll nennt das Gerät, auf dem jede Bibliotheksphase lief.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_entrapment" xml:space="preserve">
+    <value>Mit {0}: jedem Target (oder diesem Anteil der Targets, {1} bis 1) ein Entrapment-Peptid hinzufügen, das aus dem Target durch Mischen erzeugt oder mit {2} aus einem fremden Proteom gezogen wird, jeweils mit einem eigenen Decoy. Zur Messung der tatsächlichen FDR mit FDRBench, dessen Paarungsmanifest als {3} geschrieben wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_entrapment_fasta" xml:space="preserve">
+    <value>Mit {0}: die Entrapment-Peptide massenangepasst aus dieser Protein-FASTA einer fremden Spezies ziehen, statt die Targets zu mischen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_entrapment_in_targets" xml:space="preserve">
+    <value>Mit {0}: zusätzlich für diesen Anteil der Targets (bis 1) ein Entrapment-Peptid hinzufügen, das einem zufälligen Target-Protein zugeordnet wird, sodass die Proteinevidenz, die ein proteinbezogener Schritt falschen Targets gibt, auch Entrapment erreicht; nur peptide_type im Paarungsmanifest kennzeichnet diese als Entrapment. Wird zum Entrapment von {0} addiert ({0} 0.1 {1} 0.1 ergibt 20 % Entrapment); zusammen höchstens 1 und mindestens {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_training_input" xml:space="preserve">
+    <value>Mit {0}: die Modelle an diesen Läufen feinabstimmen, bevor die Bibliothek vorhergesagt wird. Die Läufe werden mit einer Bibliothek durchsucht, die so vorhergesagt wird wie ohne diese Option; ihre Trainingsexporte stimmen die MS2- und RT-Modelle ab, und die Bibliothek, mit der für die Ausgabe gesucht wird, wird mit den feinabgestimmten Modellen vorhergesagt. Ein Lauf muss nicht zu {1} gehören: Ein Lauf, der nicht dazugehört, wird nur für die Feinabstimmung durchsucht und fehlt in der Ausgabe. Das feinabgestimmte Modell wird neben der Ausgabe als {2} gespeichert, das {3} beim nächsten Mal übernimmt. Es gelten die Optionen des Abschnitts Library Tuning.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_training_search" xml:space="preserve">
+    <value>Mit {0} und {1}: Die von {2} gewählte Stufe ist eine Stufe der Suche in den Läufen für die Feinabstimmung, nicht der Ausgabe: Sie durchsucht die {1}-Läufe mit der Bibliothek, die {3} vorhersagt, schreibt nach {4} und schreibt die Trainingsexporte, die {5} liest. Geben Sie es jedem Knoten dieser Suche an und den anderen dieselbe Befehlszeile ohne es. Dieselben vier Tasks für beliebig viele Tuning-Läufe, auch für einen einzigen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_training_input_list" xml:space="preserve">
+    <value>Mit {3}: eine Datei mit {0}-Läufen, ein Pfad pro Zeile (#-Kommentare werden ignoriert), so wie {1} für {2}: Eine lange Liste von Läufen in der Befehlszeile kann die Befehlszeilengrenze von Windows überschreiten und verdeckt die anderen Argumente.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_task_files" xml:space="preserve">
+    <value>Mit {0}: die Dateien, die der Task für diese Befehlszeile liest und schreibt, ausgeben, eine pro Zeile als Eingabe oder Ausgabe, mit Task und Pfad, und beenden, ohne ihn auszuführen: was einem Knoten übergeben werden muss und was er weitergibt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_cache_dir_property" xml:space="preserve">
+    <value>Ordner für den Spektren-Cache</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_spectra_cache" xml:space="preserve">
+    <value>Ob die {0} jeder Datendatei beim ersten Lesen geschrieben wird, sodass die Neubewertung im zweiten Durchgang und spätere Suchen sie statt der Datendatei lesen. Mit {2}, dem Standard, wird nichts geschrieben, und jede Datendatei wird erneut gelesen, wo ihre Spektren benötigt werden; die Spektren jeder Datei werden während ihres Scorings im Arbeitsspeicher gehalten, und es gibt keinen Cache auf der Festplatte, der bei Astral-Daten etwa 70 % der Größe der Datendateien ausmacht. Mit {1} wird der Cache jeder Datendatei geschrieben, was die erste Suche langsamer und spätere Suchen derselben Dateien mit mehreren parallelen Dateien etwas schneller macht. Ein bereits vorhandener Cache wird in jedem Fall gelesen. Siehe auch {3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_spectra_cache_property" xml:space="preserve">
+    <value>Spektren-Caches schreiben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_decoys_in_library_property" xml:space="preserve">
+    <value>Decoys der Bibliothek verwenden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_demux_property" xml:space="preserve">
+    <value>Versetzte Fenster demultiplexen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_device_property" xml:space="preserve">
+    <value>Gerät für die Vorhersage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_experiment_fdr_property" xml:space="preserve">
+    <value>Experiment-FDR</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdr_level_property" xml:space="preserve">
+    <value>FDR-Ebene des Experiments</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdrbench_property" xml:space="preserve">
+    <value>FDRBench-Ausgabedatei</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdrbench_pass_property" xml:space="preserve">
+    <value>FDRBench-Durchgang</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdrbench_per_run_property" xml:space="preserve">
+    <value>FDRBench-Zeile pro Lauf</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_feature_set_property" xml:space="preserve">
+    <value>FDR-Feature-Satz</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fragment_tolerance_property" xml:space="preserve">
+    <value>Fragmenttoleranz</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fragment_unit_property" xml:space="preserve">
+    <value>Einheit der Fragmenttoleranz</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_model_diagnostics_property" xml:space="preserve">
+    <value>Modelldiagnosebericht schreiben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_no_prefilter_property" xml:space="preserve">
+    <value>Ohne Vorfilter bewerten</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files_property" xml:space="preserve">
+    <value>Parallele Dateien</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files_caching_property" xml:space="preserve">
+    <value>Parallele Dateien (Caching)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files_rescoring_property" xml:space="preserve">
+    <value>Parallele Dateien (Neubewertung)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_parallel_files_scoring_property" xml:space="preserve">
+    <value>Parallele Dateien (Scoring)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_protein_boost_property" xml:space="preserve">
+    <value>Proteinverstärkung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_protein_bonus_property" xml:space="preserve">
+    <value>Proteinbonus</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_protein_fdr_property" xml:space="preserve">
+    <value>Protein-FDR</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_reconciliation_compaction_fdr_property" xml:space="preserve">
+    <value>Abgleich-FDR</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_resolution_property" xml:space="preserve">
+    <value>Auflösung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_run_fdr_property" xml:space="preserve">
+    <value>FDR pro Lauf</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_shared_peptides_property" xml:space="preserve">
+    <value>Gemeinsame Peptide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_strip_entrapment_property" xml:space="preserve">
+    <value>Entrapment aus dem Ergebnis weglassen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_threads_property" xml:space="preserve">
+    <value>Threads</value>
+  </data>
+  <data name="_training_export_max_q_property" xml:space="preserve">
+    <value>Max. q-Wert für Trainingsexport</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_verbose_property" xml:space="preserve">
+    <value>Ausführliche Ausgabe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_culture" xml:space="preserve">
+    <value>Die Meldungen in der angegebenen Sprache (en, ja, zh-Hans) statt in der des Betriebssystems ausgeben. Zahlen in den Argumenten werden unabhängig von der Sprache in der invarianten Kultur gelesen (Punkt als Dezimaltrennzeichen), und das Argument kann an beliebiger Stelle der Befehlszeile stehen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

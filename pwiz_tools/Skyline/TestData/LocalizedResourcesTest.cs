@@ -275,7 +275,7 @@ namespace pwiz.SkylineTestData
 
             if (cultureInfo.TwoLetterISOLanguageName == "fr")
             {
-                return "Erreur ";
+                return "Erreur";
             }
 
             if (cultureInfo.TwoLetterISOLanguageName == "es")

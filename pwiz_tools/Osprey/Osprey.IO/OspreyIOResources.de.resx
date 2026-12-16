@@ -1,0 +1,537 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+		Microsoft ResX Schema
+
+		Version 1.3
+
+		The primary goals of this format is to allow a simple XML format 
+		that is mostly human readable. The generation and parsing of the 
+		various data types are done through the TypeConverter classes 
+		associated with the data types.
+
+		Example:
+
+		... ado.net/XML headers & schema ...
+		<resheader name="resmimetype">text/microsoft-resx</resheader>
+		<resheader name="version">1.3</resheader>
+		<resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+		<resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+		<data name="Name1">this is my long string</data>
+		<data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+		<data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+			[base64 mime encoded serialized .NET Framework object]
+		</data>
+		<data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+			[base64 mime encoded string representing a byte array form of the .NET Framework object]
+		</data>
+
+		There are any number of "resheader" rows that contain simple 
+		name/value pairs.
+
+		Each data row contains a name, and value. The row also contains a 
+		type or mimetype. Type corresponds to a .NET class that support 
+		text/value conversion through the TypeConverter architecture. 
+		Classes that don't support this are serialized and stored with the 
+		mimetype set.
+
+		The mimetype is used for serialized objects, and tells the 
+		ResXResourceReader how to depersist the object. This is currently not 
+		extensible. For a given mimetype the value must be set accordingly:
+
+		Note - application/x-microsoft.net.object.binary.base64 is the format 
+		that the ResXResourceWriter will generate, however the reader can 
+		read any of the formats listed below.
+
+		mimetype: application/x-microsoft.net.object.binary.base64
+		value   : The object must be serialized with 
+			: System.Serialization.Formatters.Binary.BinaryFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.soap.base64
+		value   : The object must be serialized with 
+			: System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.bytearray.base64
+		value   : The object must be serialized into a byte array 
+			: using a System.ComponentModel.TypeConverter
+			: and then encoded with base64 encoding.
+	-->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="BlibLoader_Load_Typed__0_N0__of__1_N0__library_peaks_as_b_or_y_ions_within__2___3_" xml:space="preserve">
+    <value>{0:N0} von {1:N0} Bibliothekspeaks als b- oder y-Ionen innerhalb von {2} {3} typisiert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentTypeCheck_AddPeak__0___charge__1___peak_m_z__2_F4___the_library_says__3___Osprey_computes__4_" xml:space="preserve">
+    <value>{0}, Ladung {1}, Peak-m/z {2:F4}: laut Bibliothek {3}, laut Osprey-Berechnung {4}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentTypeCheck_AddPeak_no_ion" xml:space="preserve">
+    <value>kein Ion</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentTypeCheck_Summary_Fragment_types_in__0___Osprey_s_computed_types_agree_with__1_N0__of__2_N0__peaks" xml:space="preserve">
+    <value>Fragmenttypen in {0}: Von {2:N0} Peaks, die die Bibliothek als b- oder y-Ion typisiert, stimmt Ospreys eigene Typisierung bei {1:N0} überein, bei {5:N0} wählt die Bibliothek ein anderes Ion innerhalb der Toleranz des Peaks, und bei {3:N0} nennt sie kein Ion innerhalb der Toleranz; {4:N0} weitere Peaks sind außerhalb dessen typisiert, was Osprey berechnet (Neutralverluste, andere Ionentypen, Fragmentladung über 2 oder nicht lesbar)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BlibLoader_Load_Invalid_BiblioSpec_library__the_RefSpectra_table_was_not_found_" xml:space="preserve">
+    <value>Ungültige BiblioSpec-Bibliothek: Die Tabelle {0} wurde nicht gefunden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BlibLoader_LoadSpectra_Reading__0_N0__library_spectra" xml:space="preserve">
+    <value>{0:N0} Bibliotheksspektren werden gelesen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CarafeProteinIdNormalizer_Normalize_Library_protein_accessions_carry_the_per_peptide___pepNNNNN__suffix_that_Carafe_adds__e_g_" xml:space="preserve">
+    <value>Protein-Accessions der Bibliothek tragen das Suffix '{4}' pro Peptid, das Carafe anhängt (z. B. '{2}' -&gt; '{3}'); durch dessen Entfernung werden {0:N0} Accessions {1:N0} Proteinen zugeordnet. Ohne dies würde jedes Peptid als eigenes Protein zählen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ColumnIndices_RequireColumn_Missing_required_column___0_" xml:space="preserve">
+    <value>Erforderliche Spalte fehlt: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannParquetLoader_AddRow___row__0___Invalid__1____2__" xml:space="preserve">
+    <value>(Zeile {0}) Ungültiger Wert für {1}: '{2}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannParquetLoader_AddRow___row__0___Missing__1_" xml:space="preserve">
+    <value>(Zeile {0}) {1} fehlt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannParquetLoader_Load__0__library_rows_have_errors__Fix_the_library_and_load_it_again_" xml:space="preserve">
+    <value>{0:N0} Bibliothekszeilen enthalten Fehler. Korrigieren Sie die Bibliothek, und laden Sie sie erneut:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannParquetLoader_Load_The_DIA_NN_library__0__has_no_rows__DIA_NN_writes_an_empty_library_when_its_search_identifies_nothing_" xml:space="preserve">
+    <value>Die DIA-NN-Bibliothek {0} enthält keine Zeilen: DIA-NN schreibt eine leere Bibliothek, wenn seine Suche nichts identifiziert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannTsvLoader_LineReader___line__0___column__1___Missing__2_" xml:space="preserve">
+    <value>(Zeile {0}, Spalte {1}) {2} fehlt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannTsvLoader_Load_Parsing__0_" xml:space="preserve">
+    <value>{0} wird geparst</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannTsvLoader_ParseReader_Building_library_precursors" xml:space="preserve">
+    <value>Bibliotheksvorläufer werden aufgebaut</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannTsvLoader_ParseReader_The_library_file_is_empty__it_has_no_header_row_" xml:space="preserve">
+    <value>Die Bibliotheksdatei ist leer: Sie hat keine Kopfzeile.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannTsvLoader_LineReader___line__0___column__1___Invalid__2____3__" xml:space="preserve">
+    <value>(Zeile {0}, Spalte {1}) Ungültiger Wert für {2}: '{3}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannTsvLoader_ToException____and__0__more_errors" xml:space="preserve">
+    <value>... und {0:N0} weitere Fehler</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannTsvLoader_ToException__0__library_lines_have_errors__Fix_the_library_and_load_it_again_" xml:space="preserve">
+    <value>{0:N0} Bibliothekszeilen enthalten Fehler. Korrigieren Sie die Bibliothek, und laden Sie sie erneut:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryBlibWriter_Write_Writing__0__library_precursors_to__1_" xml:space="preserve">
+    <value>{0:N0} Bibliotheksvorläufer werden in {1} geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryDeduplicator_DeduplicateLibrary_Merging_duplicate_library_precursors" xml:space="preserve">
+    <value>Doppelte Bibliotheksvorläufer werden zusammengeführt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_DescribeDecoysListedAsTargets_The_library_and_its_decoy_pairing_manifest_disagree___0__library_precursors_are_" xml:space="preserve">
+    <value>Die Bibliothek und ihr Decoy-Paarungsmanifest widersprechen sich: {0:N0} Bibliotheksvorläufer sind laut ihren Protein-Accessions Decoys, aber das Manifest {1} führt ihre Sequenzen als Targets. Dies geschieht, wenn eine Bibliothek ein Decoy mit einem identischen echten Target zu einer Zeile zusammenführt. Erstellen Sie die Bibliothek neu, sodass jede Zeile das eine oder das andere ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_DescribeSharedDecoyIds_Library_decoy_pairing_gave__0__library_precursor_IDs_to_more_than_one_decoy__Each_decoy_" xml:space="preserve">
+    <value>Die Paarung der Bibliotheks-Decoys hat {0:N0} Bibliotheksvorläufer-IDs mehr als einem Decoy zugewiesen. Jedes Decoy muss mit einem anderen Target gepaart sein.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_DescribeSharedDecoyIds_Library_precursor_ID__0__" xml:space="preserve">
+    <value>Bibliotheksvorläufer-ID {0}:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_DeleteRetiredCache_Failed_to_remove_the_library_cache___0____1_" xml:space="preserve">
+    <value>Fehler beim Entfernen des Bibliotheks-Caches '{0}': {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_DeleteRetiredCache_Removed_the_library_cache___0____the_derived_library_replaces_it_" xml:space="preserve">
+    <value>Bibliotheks-Cache '{0}' entfernt: Die abgeleitete Bibliothek ersetzt ihn.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_Load_Failed_to_read_the_derived_library___0____1__Reading_the_library_file_instead_" xml:space="preserve">
+    <value>Fehler beim Lesen der abgeleiteten Bibliothek '{0}': {1} Stattdessen wird die Bibliotheksdatei gelesen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_Load_Failed_to_save_the_derived_library___0_" xml:space="preserve">
+    <value>Fehler beim Speichern der abgeleiteten Bibliothek: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_Load_Loaded__0__library_precursors" xml:space="preserve">
+    <value>{0:N0} Bibliotheksvorläufer geladen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_Load_Loaded__0__library_precursors_from_the_derived_library___1__" xml:space="preserve">
+    <value>{0:N0} Bibliotheksvorläufer aus der abgeleiteten Bibliothek '{1}' geladen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_Load_Loading_spectral_library_from__0____" xml:space="preserve">
+    <value>Spektralbibliothek wird aus {0} geladen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_Load_Saved_the_derived_library___0__precursors__to___1__" xml:space="preserve">
+    <value>Abgeleitete Bibliothek ({0:N0} Vorläufer) in '{1}' gespeichert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_Load_The_derived_library___0___was_built_from_a_different_version_or_configuration__rebuilding_it_from_the_source_library_" xml:space="preserve">
+    <value>Die abgeleitete Bibliothek '{0}' wurde mit einer anderen Version oder Konfiguration erstellt; sie wird aus der Quellbibliothek neu erstellt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_Load_Unsupported_library_format___0_" xml:space="preserve">
+    <value>Nicht unterstütztes Bibliotheksformat: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_LogPairingSummary_Paired__0__of__1__library_decoys_with_their_targets___2______3__from_the_pairing_manifest_" xml:space="preserve">
+    <value>{0:N0} von {1:N0} Bibliotheks-Decoys mit ihren Targets gepaart ({2:F1} %): {3:N0} aus dem Paarungsmanifest, {4:N0} nach Aminosäurezusammensetzung. {5:N0} Decoys und {6:N0} Targets haben keinen Partner.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_LogPairingSummary_Paired__0__of__1__library_decoys_with_their_targets___2____from_the_library_s_DecoyPairs_table___3__" xml:space="preserve">
+    <value>{0:N0} von {1:N0} Bibliotheks-Decoys anhand der DecoyPairs-Tabelle der Bibliothek mit ihren Targets gepaart ({2:F1} %). {3:N0} Decoys und {4:N0} Targets haben keinen Partner.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_Load_The_library__0__supplies_decoys_but_has_no_DecoyPairs_table_pairing_each_decoy_with_its_target_" xml:space="preserve">
+    <value>Die Bibliothek {0} liefert Decoys, hat aber keine DecoyPairs-Tabelle, die jedes Decoy mit seinem Target paart. Eine BiblioSpec-Bibliothek, die mit ihren eigenen Decoys durchsucht wird, muss diese Tabelle enthalten, wie CarafeSharp sie schreibt; lassen Sie andernfalls {1} weg, damit Osprey eigene Decoys erzeugt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_TryFinishSuppliedDecoys_Pairing_library_decoys_to_targets_from_the_library_s_DecoyPairs_table_" xml:space="preserve">
+    <value>Bibliotheks-Decoys werden anhand der DecoyPairs-Tabelle der Bibliothek mit Targets gepaart.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_Load_The_library__0__has_entrapment_peptides_but_nothing_pairs_them_with_their_targets__Give_the_pairing_manifest_with__1__or_search_a__blib_that_carries_a_DecoyPairs_table_" xml:space="preserve">
+    <value>Die Bibliothek {0} enthält Entrapment-Peptide (Protein-Accessions mit der Kennzeichnung _p_target), aber nichts paart sie mit ihren Targets. Geben Sie das Paarungsmanifest mit {1} an, oder durchsuchen Sie eine BiblioSpec-Bibliothek mit einer DecoyPairs-Tabelle.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_Load_The_library_s_DecoyPairs_table_carries_its_pairing_design__the_pairing_manifest__0__is_not_read_" xml:space="preserve">
+    <value>Die DecoyPairs-Tabelle der Bibliothek enthält ihr Paarungsschema; das Paarungsmanifest {0} wird nicht gelesen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_TryFinishSuppliedDecoys_Only__0___of_the_library_s_decoys_are_paired_with_a_target_in_its_DecoyPairs_table__at_least__1___is_needed___" xml:space="preserve">
+    <value>Nur {0:F1} % der Decoys der Bibliothek sind in ihrer DecoyPairs-Tabelle mit einem Target gepaart (mindestens {1:F0} % sind erforderlich), daher wären die FDR-Schätzungen unzuverlässig. Die Bibliothek muss jedes Decoy mit seinem Target bei einer Ladung paaren; lassen Sie andernfalls {2} weg, damit Osprey eigene Decoys erzeugt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BlibDecoyPairs_Read_The_library__0__has_a_DecoyPairs_table_Osprey_cannot_read___1_" xml:space="preserve">
+    <value>Die Bibliothek {0} hat eine DecoyPairs-Tabelle, die Osprey nicht lesen kann: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_PeaklessPrecursorException_Library_precursor__0____1___has_no_fragment_peaks_" xml:space="preserve">
+    <value>Der Bibliotheksvorläufer {0} ({1}) hat keine Fragmentpeaks. Vorläufer ohne Fragmente dienen der MS1-Feature-Erkennung in BiblioSpec und können nicht in einer DIA-Suche verwendet werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_TryFinishSuppliedDecoys_Failed_to_read_decoy_pairing_manifest__0____1_" xml:space="preserve">
+    <value>Fehler beim Lesen des Decoy-Paarungsmanifests {0}: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_TryFinishSuppliedDecoys_Library_decoys_are_recognized_by_the_protein_accession_prefixes__0_" xml:space="preserve">
+    <value>Bibliotheks-Decoys werden an den Protein-Accession-Präfixen {0} erkannt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_TryFinishSuppliedDecoys_Loading_decoy_pairing_manifest_from__0_" xml:space="preserve">
+    <value>Decoy-Paarungsmanifest wird aus {0} geladen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_TryFinishSuppliedDecoys_Only__0___of_the_library_decoys_could_be_paired_with_a_target__at_least__1___is_needed___" xml:space="preserve">
+    <value>Nur {0:F1} % der Bibliotheks-Decoys konnten mit einem Target gepaart werden (mindestens {1:F0} % sind erforderlich), daher wären die FDR-Schätzungen unzuverlässig. Geben Sie {2} an, geben Sie den Bibliotheks-Decoys die Protein-Accessions ihrer Targets mit einem der Präfixe {3}, oder lassen Sie {4} weg, damit Osprey eigene Decoys erzeugt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_TryFinishSuppliedDecoys_Pairing_library_decoys_to_targets_by_amino_acid_composition__no_manifest_provided__" xml:space="preserve">
+    <value>Bibliotheks-Decoys werden nach Aminosäurezusammensetzung mit Targets gepaart (kein Manifest angegeben).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_TryFinishSuppliedDecoys_Replaced_the_protein_accessions_of__0__library_precursors_with_the_source_protein_" xml:space="preserve">
+    <value>Protein-Accessions von {0:N0} Bibliotheksvorläufern durch die Accessions der Quellproteine im Paarungsmanifest ersetzt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_TryFinishSuppliedDecoys_The_pairing_manifest_marked__0__more_library_precursors_as_decoys__their_protein_" xml:space="preserve">
+    <value>Das Paarungsmanifest hat {0:N0} weitere Bibliotheksvorläufer als Decoys gekennzeichnet (ihre Protein-Accessions haben kein Decoy-Präfix)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_TryFinishSuppliedDecoys___decoys_in_library_was_given__but_no_library_precursor_has_a_protein_accession_starting_" xml:space="preserve">
+    <value>{1} wurde angegeben, aber kein Bibliotheksvorläufer hat eine Protein-Accession, die mit einem der Decoy-Präfixe {0} beginnt. Prüfen Sie, ob die Bibliothek Decoys mit einem dieser Präfixe enthält, oder lassen Sie {1} weg, damit Osprey eigene Decoys erzeugt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryValidation_ValidatePeptideLength_Library_peptide___0___has__1__residues__the_minimum_supported_length_is__2___Peptides_" xml:space="preserve">
+    <value>Das Bibliothekspeptid '{0}' hat {1} Aminosäurereste; die minimal unterstützte Länge ist {2}. So kurze Peptide sind für eine Identifikation nicht spezifisch genug und werden üblicherweise aus Spektralbibliotheken ausgeschlossen. Erstellen Sie die Bibliothek mit einer größeren Mindestlänge neu.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_CheckParquetMetadata__0__does_not_record_the_search_settings_it_was_scored_with__so_it_cannot_be_reused__Score_" xml:space="preserve">
+    <value>{0} enthält nicht die Sucheinstellungen, mit denen es bewertet wurde, und kann daher nicht wiederverwendet werden. Bewerten Sie die Datei neu ({1}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_CheckParquetMetadata__0__does_not_record_which_Osprey_build_wrote_it__so_it_cannot_be_reused__Score_the_file_" xml:space="preserve">
+    <value>{0} enthält nicht, welcher Osprey-Build es geschrieben hat, und kann daher nicht wiederverwendet werden. Bewerten Sie die Datei mit diesem Build neu ({1}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_CheckParquetMetadata__0__does_not_record_which_spectral_library_it_was_scored_against__so_it_cannot_be_reused__" xml:space="preserve">
+    <value>{0} enthält nicht, gegen welche Spektralbibliothek es bewertet wurde, und kann daher nicht wiederverwendet werden. Bewerten Sie die Datei neu ({1}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_CheckParquetMetadata__0__was_scored_against_a_different_spectral_library_than___library_names__Score_the_file_" xml:space="preserve">
+    <value>{0} wurde gegen eine andere Spektralbibliothek bewertet als die, die {3} angibt (Bibliotheks-Hash {1}; diese Ausführung {2}). Bewerten Sie die Datei mit dieser Bibliothek neu ({4}), oder übergeben Sie die Bibliothek, gegen die sie bewertet wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_CheckParquetMetadata__0__was_scored_by_Osprey__1___which_is_not_compatible_with_this_build___2____Score_the_" xml:space="preserve">
+    <value>{0} wurde von Osprey {1} bewertet, das mit diesem Build ({2}) nicht kompatibel ist. Bewerten Sie die Datei mit diesem Build neu ({3}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_CheckParquetMetadata__0__was_scored_by_a_different_daily_build_of_Osprey___1___this_is__2____Score_the_file_" xml:space="preserve">
+    <value>{0} wurde von einem anderen täglichen Build von Osprey bewertet ({1}; dieser ist {2}). Bewerten Sie die Datei mit diesem Build neu ({3}), oder führen Sie diesen Task mit dem Build aus, der sie bewertet hat.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_CheckParquetMetadata__0__was_scored_with_different_search_settings_than_this_run_uses__Score_the_file_again_" xml:space="preserve">
+    <value>{0} wurde mit anderen Sucheinstellungen bewertet, als diese Ausführung verwendet (Einstellungs-Hash {1}; diese Ausführung {2}). Bewerten Sie die Datei mit diesen Einstellungen neu ({3}), oder verwenden Sie die Einstellungen, mit denen sie bewertet wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_CheckParquetMetadata__0__was_written_by_an_Osprey_build_this_one_does_not_recognize___1___this_is__2____so_it_" xml:space="preserve">
+    <value>{0} wurde von einem Osprey-Build geschrieben, den dieser nicht erkennt ({1}; dieser ist {2}), und kann daher nicht wiederverwendet werden. Bewerten Sie die Datei mit diesem Build neu ({3}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_LoadTrainingExportRows__0__has_no_reference_XIC__which_the_training_export_reads__It_was_written_by_a_run_that_did_not_request_the_export__Run_the_analysis_again_with_the_export_requested_" xml:space="preserve">
+    <value>{0} enthält kein Referenz-XIC, das der Trainingsexport liest. Es wurde von einer Ausführung geschrieben, die den Export nicht angefordert hat. Führen Sie die Analyse mit angefordertem Export erneut aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_StreamReconciledScoresParquet__0__has_no_reference_XIC__which_the_training_export_needs__Score_the_runs_again_with_the_export_requested_" xml:space="preserve">
+    <value>{0} enthält kein Referenz-XIC, das der Trainingsexport benötigt: Es wurde ohne angeforderten Export bewertet. Bewerten Sie die Läufe mit angefordertem Export neu.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_RequireCharge__0__is_corrupt__row__1___entry_id__2___has_a_charge_of_0__which_is_not_a_possible_" xml:space="preserve">
+    <value>{0} ist beschädigt: Zeile {1} in Zeilengruppe {5} ({3} {2}) hat die Ladung 0, die als Vorläuferladung nicht möglich ist. Löschen Sie die Datei, und führen Sie {4} erneut aus, um sie neu zu schreiben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_RequireFeatureColumn__0__has_no__1__column" xml:space="preserve">
+    <value>{0} hat keine Spalte {1}: Die Ausführung, die es bewertet hat, hat dieses Feature nicht gespeichert, das diese Ausführung benötigt. Bewerten Sie die Datei mit {2} dieser Ausführung neu, oder setzen Sie beim Scoring {3}=1, um jedes Feature zu speichern.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_StreamReconciledScoresParquet__0___a_re_scored_precursor_candidate_peak_refers_to_row__1__past_the_end_of_the_scores_file___2__rows___and_was_not_written_" xml:space="preserve">
+    <value>{0}: Ein neu bewerteter Kandidatenpeak eines Vorläufers verweist auf Zeile {1:N0}, hinter dem Ende der Score-Datei ({2:N0} Zeilen), und wurde nicht geschrieben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_ValidateScoresParquetGroup__0__was_scored_with__1__XIC_fragments__but_this_run_uses__2____3__" xml:space="preserve">
+    <value>{0} wurde mit {1} XIC-Fragmenten bewertet, aber diese Ausführung verwendet {2} ({3}). Bewerten Sie die Dateien mit dieser Einstellung neu, oder setzen Sie {3} passend dazu.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_ValidateScoresParquetGroup_Could_not_read_the_scores_file__0____1_" xml:space="preserve">
+    <value>Die Score-Datei {0} konnte nicht gelesen werden: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_ValidateScoresParquetGroup__2__needs_the_reconciled_scores_files_that___task_PerFileRescoring_writes" xml:space="preserve">
+    <value>{2} benötigt die abgeglichenen Score-Dateien, die {3} schreibt, aber {0} ist keine solche ({4} = '{1}'). Führen Sie zuerst {3} aus. Wurde die Datei von einer neueren Osprey-Version geschrieben, verwenden Sie diese Version.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_WriteChunkedParquet_Writing__0__precursor_candidate_peaks" xml:space="preserve">
+    <value>{0:N0} Kandidatenpeaks von Vorläufern werden geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParquetScoreCache_static_Writing_precursor_candidate_peaks" xml:space="preserve">
+    <value>Kandidatenpeaks von Vorläufern werden geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass_ThrowPartialWalk_Reading_the_intermediate_file___0___failed_partway__after__1__records_were_read__The_run_" xml:space="preserve">
+    <value>Das Lesen der Zwischendatei '{0}' ist mittendrin fehlgeschlagen, nachdem {1:N0} Datensätze gelesen wurden. Die Ausführung stoppt hier, statt mit einem Teil der Werte der Datei fortzufahren.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReconciliationFile_Load_Reconciliation_file__0__has_unsupported_format_version__1___expected__2____Delete_this_" xml:space="preserve">
+    <value>Die Abgleichsdatei {0} hat einen nicht unterstützten Wert für {3}: {1} (erwartet {2}). Löschen Sie die {4}-Dateien dieser Analyse, und führen Sie die Analyse erneut aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReconciliationFile_Load_Reconciliation_file_not_found__" xml:space="preserve">
+    <value>Abgleichsdatei nicht gefunden: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReconciliationFile_Load_Reconciliation_file_parsed_as_null__" xml:space="preserve">
+    <value>Die Abgleichsdatei ist leer oder ungültig: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RoundtripDoubleConverter_ReadJson_A_number_in_the_JSON_file_has_no_value_" xml:space="preserve">
+    <value>Eine Zahl in der JSON-Datei hat keinen Wert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RoundtripDoubleConverter_ReadJson_Expected_a_number_in_the_JSON_file__but_found__0__" xml:space="preserve">
+    <value>In der JSON-Datei wurde eine Zahl erwartet, aber {0} gefunden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RoundtripDoubleConverter_WriteJson_Cannot_write__0__to_a_JSON_file__only_finite_numbers_can_be_stored_" xml:space="preserve">
+    <value>{0} kann nicht in eine JSON-Datei geschrieben werden: Nur endliche Zahlen können gespeichert werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheException_Describe_no_file_exists_at_that_path" xml:space="preserve">
+    <value>unter diesem Pfad ist keine Datei vorhanden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheException_Describe_the_cache_was_demultiplexed_with_different_settings__or_its_demultiplexing_state_does_not_match" xml:space="preserve">
+    <value>der Cache wurde mit anderen Einstellungen demultiplext, oder sein Demultiplexing-Zustand stimmt nicht mit der Demultiplexing-Option überein, daher muss er neu erstellt werden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheException_Describe_the_cache_was_refused_for_an_unrecorded_reason" xml:space="preserve">
+    <value>der Cache wurde aus einem nicht erfassten Grund abgelehnt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheException_Describe_the_cache_was_written_without_a_usable_source_fingerprint__so_it_can_never_be_validated_" xml:space="preserve">
+    <value>der Cache wurde ohne verwendbaren Quell-Fingerabdruck geschrieben und kann daher nie gegen seine Quelldatei validiert werden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheException_Describe_the_file_is_not_a_spectra_cache__wrong_magic_bytes_" xml:space="preserve">
+    <value>die Datei ist kein Spektren-Cache (falsche Magic Bytes)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheException_Describe_the_file_is_truncated___it_is_too_short_to_hold_a_cache_header" xml:space="preserve">
+    <value>die Datei ist abgeschnitten - sie ist zu kurz für einen Cache-Header</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheException_Describe_the_file_was_written_in_an_older_spectra_cache_format_and_must_be_rebuilt" xml:space="preserve">
+    <value>die Datei wurde in einem älteren Spektren-Cache-Format geschrieben und muss neu erstellt werden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheException_Describe_the_source_file_cannot_be_measured__so_the_cache_cannot_be_checked_for_staleness" xml:space="preserve">
+    <value>Größe und Zeitstempel der Quelldatei können nicht ermittelt werden, daher kann der Cache nicht auf Aktualität geprüft werden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheException_Describe_the_source_file_s_size_or_timestamp_has_changed_since_the_cache_was_written__so_the_cache_" xml:space="preserve">
+    <value>Größe oder Zeitstempel der Quelldatei haben sich seit dem Schreiben des Caches geändert, daher ist der Cache veraltet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCache_LoadSpectraCache_The_spectra_cache_is_damaged__a_record_is_not_where_its_index_says__expected_byte__0___" xml:space="preserve">
+    <value>Der Spektren-Cache ist beschädigt: Ein Datensatz befindet sich nicht dort, wo sein Index angibt (erwartet Byte {0}, gefunden {1}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCache_ReadDoubleArray_The_spectra_cache_is_damaged__it_ends_in_the_middle_of_a_record__Delete_the__spectra_bin_" xml:space="preserve">
+    <value>Der Spektren-Cache ist beschädigt: Er endet mitten in einem Datensatz.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCache_ReadFloatArray_The_spectra_cache_is_damaged__it_ends_in_the_middle_of_a_record__Delete_the__spectra_bin_" xml:space="preserve">
+    <value>Der Spektren-Cache ist beschädigt: Er endet mitten in einem Datensatz.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCache_ReadIndex_The_spectra_cache_is_damaged__it_is_too_small_to_hold_its_footer__Delete_the__spectra_bin_" xml:space="preserve">
+    <value>Der Spektren-Cache ist beschädigt: Er ist zu klein für seinen Footer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCache_SaveSpectraCache_Writing_spectra_cache" xml:space="preserve">
+    <value>Spektren-Cache wird geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraWindowIndex_LoadWindow_The_spectra_cache_is_damaged__a_record_is_not_where_its_index_says__expected_byte__0___" xml:space="preserve">
+    <value>Der Spektren-Cache ist beschädigt: Ein Datensatz befindet sich nicht dort, wo sein Index angibt (erwartet Byte {0}, gefunden {1}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraWindowIndex_LoadWindowSerialRead_The_spectra_cache_is_damaged__an_isolation_window_would_end_at_byte__0___outside_the_file_" xml:space="preserve">
+    <value>Der Spektren-Cache ist beschädigt: Ein Isolationsfenster würde bei Byte {0:N0} enden, außerhalb der Datei.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumBuilder_CreateMs2Spectrum_Spectrum_index__0__has_no_valid_isolation_window_lower_offset__cvParam_MS_1000828_is_" xml:space="preserve">
+    <value>Spektrumindex {0} hat keinen gültigen unteren Offset des Isolationsfensters (cvParam {1} fehlt oder ist nicht positiv). Osprey benötigt echte Isolationsfenster, um DIA-Daten zu verarbeiten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumBuilder_CreateMs2Spectrum_Spectrum_index__0__has_no_valid_isolation_window_upper_offset__cvParam_MS_1000829_is_" xml:space="preserve">
+    <value>Spektrumindex {0} hat keinen gültigen oberen Offset des Isolationsfensters (cvParam {1} fehlt oder ist nicht positiv). Osprey benötigt echte Isolationsfenster, um DIA-Daten zu verarbeiten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumBuilder_EnsureSorted_NaN_m_z_at_index__0__of_spectrum_index__1___n_peaks__2____cannot_sort_or_fragment_match_a_" xml:space="preserve">
+    <value>NaN-m/z an Index {0} von Spektrumindex {1} ({2:N0} Peaks); ein fehlerhaftes Centroid-Array kann weder sortiert noch für den Fragmentabgleich verwendet werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumFileReader_LoadAllSpectra_Cannot_read___0____ProteoWizard_has_no_vendor_peak_picking_for_this_format__and_Osprey_" xml:space="preserve">
+    <value>'{0}' kann nicht gelesen werden: ProteoWizard bietet für dieses Format kein Peak-Picking des Herstellers, und Osprey bewertet centroidierte Peaks. Konvertieren Sie die Datei mit {1} in mzML, und lesen Sie stattdessen diese Datei.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumFileReader_LoadAllSpectra_Cannot_read___0____this_copy_of_Osprey_has_no_reader_for_this_instrument_vendor_format_" xml:space="preserve">
+    <value>'{0}' kann nicht gelesen werden: Diese Osprey-Installation kann dieses Format des Geräteherstellers nicht lesen. Konvertieren Sie die Datei mit {1} in mzML, und durchsuchen Sie stattdessen diese Datei.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumFileReader_LoadAllSpectra_Reading__0_" xml:space="preserve">
+    <value>{0} wird gelesen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BlibLoader_ToException__0__library_spectra_have_modifications_Osprey_cannot_identify" xml:space="preserve">
+    <value>{0:N0} Bibliotheksspektren enthalten Modifikationen, die Osprey nicht identifizieren kann. Eine Modifikationsmasse, die mit weniger als {1} Nachkommastellen angegeben ist, muss einer bekannten UniMod-Modifikation entsprechen, die an ihrem Aminosäurerest zulässig ist, und eine UniMod-ID muss Osprey bekannt sein. Erstellen Sie die Bibliothek mit Modifikationsmassen in voller Genauigkeit, und laden Sie sie erneut:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BlibLoader_ToException__0__in__1__spectra__first__2_" xml:space="preserve">
+    <value>{0} in {1:N0} Spektren, erstes: {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BlibLoader_ToException____and__0__more_modifications" xml:space="preserve">
+    <value>... und {0:N0} weitere Modifikationen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_DescribeUnflaggedDecoys__0__library_precursors_have_protein_accessions_marking_them_as_decoys" xml:space="preserve">
+    <value>{0:N0} Bibliotheksvorläufer haben Protein-Accessions, die sie als Decoys kennzeichnen ({1}), der erste {2}, aber {3} wurde nicht angegeben, sodass sie als Targets durchsucht würden. Suchen Sie mit {3}, um die Decoys der Bibliothek zu verwenden, oder entfernen Sie sie aus der Bibliothek.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_CheckLibraryContract_The_library__0__claims_the_Osprey_library_contract_but_violates_it___1_" xml:space="preserve">
+    <value>Die Bibliothek {0} gibt an, den Osprey-Bibliotheksvertrag zu erfüllen, verletzt ihn aber:
+{1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryLoader_CheckLibraryContract_The_library_claims_the_Osprey_library_contract__checking_it_before_any_repair_" xml:space="preserve">
+    <value>Die Bibliothek gibt an, den Osprey-Bibliotheksvertrag zu erfüllen; er wird vor jeder Reparatur geprüft.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PairingIds_LogSummary_Excluded_1_entrapment_peptide_with_no_target_pair__an_N_terminal_Met_clip__from_the_" xml:space="preserve">
+    <value>1 Entrapment-Peptid ohne Target-Paar (eine N-terminale Met-Abspaltung) wurde aus der FDRBench-Eingabe und der Diagnose ausgeschlossen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PairingIds_LogSummary_Excluded_1_entrapment_peptide_with_no_target_pair_and_no_known_cause___1____Check_the_" xml:space="preserve">
+    <value>1 Entrapment-Peptid ohne Target-Paar und ohne bekannte Ursache ({1}) wurde ausgeschlossen. Überprüfen Sie die Bibliothek und ihr Paarungsmanifest.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PairingIds_LogSummary_Excluded__0__entrapment_peptides_with_no_target_pair__N_terminal_Met_clips__from_the_" xml:space="preserve">
+    <value>{0} Entrapment-Peptide ohne Target-Partner (Abspaltung des N-terminalen Met) wurden aus der FDRBench-Eingabe und der Diagnose ausgeschlossen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PairingIds_LogSummary_Excluded__0__entrapment_peptides_with_no_target_pair_and_no_known_cause__e_g___1____Check_" xml:space="preserve">
+    <value>{0} Entrapment-Peptide ohne Target-Partner und ohne bekannte Ursache (z. B. {1}) wurden ausgeschlossen. Überprüfen Sie die Bibliothek und ihr Paarungsmanifest.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

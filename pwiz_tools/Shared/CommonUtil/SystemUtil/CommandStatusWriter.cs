@@ -197,7 +197,7 @@ namespace pwiz.Common.SystemUtil
             "\u9519\u8BEF\uFF1A",       // zh-CHS
             "\u041E\u0448\u0438\u0431\u043A\u0430:", // ru
             "Fehler:",                              // de
-            "Erreur :"                              // fr
+            "Erreur\u00A0:"                         // fr (no-break space before the colon)
             // ReSharper restore LocalizableElement
         };
 

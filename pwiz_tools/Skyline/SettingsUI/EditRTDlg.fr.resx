@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
+  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <metadata name="helpTip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>17, 17</value>
+  </metadata>
+  <data name="textName.ToolTip" xml:space="preserve">
+    <value>Nom sous lequel cette équation figure dans la boîte de dialogue Paramètres des peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label4.Text" xml:space="preserve">
+    <value>&amp;Nom :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnCancel.Text" xml:space="preserve">
+    <value>Annuler</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnOk.Text" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="label1.Text" xml:space="preserve">
+    <value>&amp;Pente :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textSlope.ToolTip" xml:space="preserve">
+    <value>Pente utilisée pour calculer le temps de rétention prédit à partir
+d'un score de peptide calculé, avec une équation de la forme :
+
+RT = pente * score + ordonnée à l'origine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label2.Text" xml:space="preserve">
+    <value>&amp;Ordonnée à l'origine :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textIntercept.ToolTip" xml:space="preserve">
+    <value>Ordonnée à l'origine utilisée pour calculer le temps de rétention prédit à partir
+d'un score de peptide calculé, avec une équation de la forme :
+
+RT = pente * score + ordonnée à l'origine
+</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnCalculate.Text" xml:space="preserve">
+    <value>Calculer &gt;&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnCalculate.ToolTip" xml:space="preserve">
+    <value>Afficher/masquer les valeurs des peptides utilisées pour calculer l'équation par
+régression linéaire</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelPeptides.Text" xml:space="preserve">
+    <value>Peptides &amp;mesurés :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelRValue.Text" xml:space="preserve">
+    <value>(0 peptides, R = 0.0)</value>
+  </data>
+  <data name="labelRValue.ToolTip" xml:space="preserve">
+    <value>Nombre de peptides actuellement utilisés pour calculer l'équation par
+régression linéaire, et R de la régression</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label3.Text" xml:space="preserve">
+    <value>&amp;Fenêtre de temps :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textTimeWindow.ToolTip" xml:space="preserve">
+    <value>Fenêtre de temps, en minutes, autour du temps de rétention prédit,
+utilisée pour afficher la prédiction du temps de rétention et pour programmer
+les futures mesures de peptides. Pour les équations calculées par régression,
+cette valeur est par défaut le double de l'écart type des résidus,
+soit un intervalle contenant 95 % des valeurs de la régression.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label5.Text" xml:space="preserve">
+    <value>&amp;Calculateur :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboCalculator.ToolTip" xml:space="preserve">
+    <value>Algorithme de calcul à utiliser :
+SSRCalc - Sequence Specific Retention Calculator, un calculateur d'hydrophobicité (Krokhin, et al.)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label6.Text" xml:space="preserve">
+    <value>min</value>
+  </data>
+  <data name="btnUseCurrent.Text" xml:space="preserve">
+    <value>&amp;Utiliser les résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnUseCurrent.ToolTip" xml:space="preserve">
+    <value>Cliquez pour utiliser les données de résultats actuellement importées pour les peptides de ce
+document afin de calculer l'équation par régression linéaire</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnShowGraph.Text" xml:space="preserve">
+    <value>Afficher le &amp;graphique...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnShowGraph.ToolTip" xml:space="preserve">
+    <value>Afficher un graphique de régression linéaire des données de résultats d'optimisation actuellement importées
+pour les peptides de ce document</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="Sequence.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <data name="Sequence.HeaderText" xml:space="preserve">
+    <value>Séquence modifiée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="RetentionTime.UserAddedColumn" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <data name="RetentionTime.HeaderText" xml:space="preserve">
+    <value>Temps de rétention (min)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="bindingPeptides.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>109, 17</value>
+  </metadata>
+  <data name="gridPeptides.ToolTip" xml:space="preserve">
+    <value>Peptides et leurs temps de rétention mesurés, utilisés pour calculer l'équation
+par régression linéaire</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAutoCalc.Text" xml:space="preserve">
+    <value>Calculer aut&amp;omatiquement la régression</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAutoCalc.ToolTip" xml:space="preserve">
+    <value>Cochez pour que Skyline calcule la pente et l'ordonnée à l'origine
+du prédicteur à partir d'une régression distincte du
+temps de rétention en fonction du score pour chaque fichier importé</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <data name="$this.Text" xml:space="preserve">
+    <value>Modifier le prédicteur de temps de rétention</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

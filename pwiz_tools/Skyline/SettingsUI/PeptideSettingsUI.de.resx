@@ -1,0 +1,682 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <metadata name="modeUIHandler.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>17, 17</value>
+  </metadata>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
+  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="btnOk.Text" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="btnCancel.Text" xml:space="preserve">
+    <value>Abbrechen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="helpTip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>155, 17</value>
+  </metadata>
+  <data name="comboStandardType.ToolTip" xml:space="preserve">
+    <value>Der Typ, der als interner Standard bzw. als Nenner
+in Peakflächenverhältnissen verwendet wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboLabelType.ToolTip" xml:space="preserve">
+    <value>Der derzeit aktive Isotopenmarkierungstyp, für den
+Isotopenmodifikationen ausgewählt werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="listHeavyMods.ToolTip" xml:space="preserve">
+    <value>Modifikationen, die auf eine der schweren Formen der Peptide angewendet werden;
+dabei handelt es sich in der Regel um Änderungen der Isotopenzusammensetzung
+der Moleküle ohne Auswirkung auf die Struktur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="listStaticMods.ToolTip" xml:space="preserve">
+    <value>Modifikationen, die auf die leichte Form der Peptide angewendet werden
+und in der Regel auf Änderungen der Molekülstruktur
+des Peptids zurückgehen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="listStandardTypes.ToolTip" xml:space="preserve">
+    <value>Die Typen, die als interne Standards bzw. als Nenner
+in den für andere Typen berechneten Peakflächenverhältnissen verwendet werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMaxVariableMods.ToolTip" xml:space="preserve">
+    <value>Die maximale Anzahl variabler Modifikationen, die
+gemeinsam an einem Peptid auftreten dürfen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMaxNeutralLosses.ToolTip" xml:space="preserve">
+    <value>Die maximale Anzahl von Neutralverlusten, die
+gemeinsam an einem Fragment auftreten dürfen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboMissedCleavages.ToolTip" xml:space="preserve">
+    <value>Die maximale Anzahl überlesener Schnittstellen, die in einem Peptid
+beim Proteinverdau zulässig ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboEnzyme.ToolTip" xml:space="preserve">
+    <value>Die Protease, mit der Proteine vor der Injektion in das Massenspektrometer
+zu Peptiden verdaut werden
+</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboBackgroundProteome.ToolTip" xml:space="preserve">
+    <value>Aufbereitete FASTA-Sequenzinformationen, die den vollständigen
+Satz von Proteinen angeben, die in der Probenmatrix vorkommen können,
+die in das Massenspektrometer injiziert wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMeasureRTWindow.ToolTip" xml:space="preserve">
+    <value>Zeitfenster in Minuten um die gemessene Peakmitte (d. h. (Start + Ende)/2),
+das für die Zeitsteuerung künftiger Peptidmessungen verwendet wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbUseMeasuredRT.Text" xml:space="preserve">
+    <value>Gemessene Retentionszeiten verwenden, falls &amp;vorhanden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbUseMeasuredRT.ToolTip" xml:space="preserve">
+    <value>Wenn aktiviert, werden zuvor gemessene Retentionszeiten verwendet,
+um Retentionszeiten für die Zeitsteuerung künftiger Peptidmessungen vorherzusagen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboRetentionTime.ToolTip" xml:space="preserve">
+    <value>Gibt eine lineare Gleichung an, mit der Retentionszeiten aus einem
+peptidspezifischen Hydrophobizitäts-Score vorhergesagt werden können.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAutoSelect.Text" xml:space="preserve">
+    <value>&amp;Alle passenden Peptide automatisch auswählen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAutoSelect.ToolTip" xml:space="preserve">
+    <value>Wenn aktiviert, werden Peptide anhand der angegebenen Filter- und
+Bibliothekseinstellungen automatisch aus Proteinen ausgewählt. Andernfalls muss
+die gesamte Peptidauswahl durch manuelles Bearbeiten des Dokuments erfolgen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textExcludeAAs.ToolTip" xml:space="preserve">
+    <value>Alle Peptide ausschließen, die vor dieser Aminosäureposition
+im jeweiligen Protein beginnen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbRaggedEnds.Text" xml:space="preserve">
+    <value>Mögliche ausgef&amp;ranste Enden ausschließen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbRaggedEnds.ToolTip" xml:space="preserve">
+    <value>Peptide ausschließen, die aus Schnittstellen mit unmittelbar vorangehenden
+oder nachfolgenden Schnittstellen hervorgehen, z. B. RR, KK, RK, KR bei Trypsin</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnEditExlusions.Text" xml:space="preserve">
+    <value>Liste &amp;bearbeiten...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnEditExlusions.ToolTip" xml:space="preserve">
+    <value>Liste der verfügbaren Peptidausschlüsse bearbeiten</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="listboxExclusions.ToolTip" xml:space="preserve">
+    <value>Muster regulärer Ausdrücke, mit denen bestimmte Peptide ausgeschlossen werden können</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMaxLength.ToolTip" xml:space="preserve">
+    <value>Maximale Anzahl von Aminosäuren in Peptiden, die diesem Filter
+entsprechen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMinLength.ToolTip" xml:space="preserve">
+    <value>Minimale Anzahl von Aminosäuren in Peptiden, die diesem Filter
+entsprechen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnExplore.Text" xml:space="preserve">
+    <value>E&amp;xplorer...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnExplore.ToolTip" xml:space="preserve">
+    <value>Den Explorer für MS/MS-Spektralbibliotheken öffnen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnBuildLibrary.Text" xml:space="preserve">
+    <value>&amp;Erstellen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnBuildLibrary.ToolTip" xml:space="preserve">
+    <value>Eine MS/MS-Spektralbibliothek aus Peptidsuchergebnissen
+verschiedener Peptidsuchmaschinen erstellen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboRank.ToolTip" xml:space="preserve">
+    <value>Gibt einen Wert an, der jedem Spektrum in einer Bibliothek zugeordnet ist und
+zur Rangordnung passender Peptide verwendet werden kann. Nicht alle Bibliotheksformate
+stellen dieselben Werte für die Rangordnung bereit.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textPeptideCount.ToolTip" xml:space="preserve">
+    <value>Die Anzahl der Peptide mit dem höchsten Rang, die für jedes Protein ausgewählt werden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboMatching.Items" xml:space="preserve">
+    <value>Bibliothek</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboMatching.Items1" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="comboMatching.Items2" xml:space="preserve">
+    <value>Bibliothek und Filter</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboMatching.Items3" xml:space="preserve">
+    <value>Bibliothek oder Filter</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboMatching.ToolTip" xml:space="preserve">
+    <value>Gibt die Strategie für die Peptidauswahl an:
+Bibliothek - wählt nur Peptide aus, die mit einem Bibliotheksspektrum übereinstimmen
+Filter - ignoriert den Bibliotheksinhalt bei der Auswahl und verwendet stattdessen die Einstellungen auf der Registerkarte „Filter“
+Bibliothek und Filter - wählt Peptide aus, die sowohl mit einem Bibliotheksspektrum übereinstimmen als auch dem Filter entsprechen
+Bibliothek oder Filter - wählt Peptide aus, die entweder mit einem Bibliotheksspektrum übereinstimmen oder dem Filter entsprechen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbLimitPeptides.Text" xml:space="preserve">
+    <value>Peptide pro Protein &amp;begrenzen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbLimitPeptides.ToolTip" xml:space="preserve">
+    <value>Wenn aktiviert, wird für jedes Protein nur eine festgelegte Anzahl
+von Peptiden mit dem höchsten Rang ausgewählt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="editLibraries.Text" xml:space="preserve">
+    <value>Liste b&amp;earbeiten...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="editLibraries.ToolTip" xml:space="preserve">
+    <value>Liste der verfügbaren MS/MS-Spektralbibliotheken bearbeiten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="listLibraries.ToolTip" xml:space="preserve">
+    <value>Der Satz von MS/MS-Spektralbibliotheken, die den Peptiden und
+Übergängen im aktuellen Dokument zugeordnet werden. Diese Bibliotheken können
+zum Ordnen nach Rang und zum Auswählen von Peptiden und Übergängen im Dokument verwendet werden.
+
+Bibliotheksspektren werden automatisch in der Reihenfolge zugeordnet, in der sie
+in dieser Liste stehen: zuerst leichte Spektren, dann isotopenmarkierte
+Spektren in der Reihenfolge, in der die Markierungstypen auf der
+Registerkarte „Modifikationen“ aufgeführt sind.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnUpdateCalculator.ToolTip" xml:space="preserve">
+    <value>Retentionszeitrechner</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboPeakScoringModel.ToolTip" xml:space="preserve">
+    <value>Gibt eine lineare Gleichung an, mit der Retentionszeiten aus einem
+peptidspezifischen Hydrophobizitäts-Score vorhergesagt werden können.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboBoxPeptideUniquenessConstraint.Items" xml:space="preserve">
+    <value>Keine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboBoxPeptideUniquenessConstraint.Items1" xml:space="preserve">
+    <value>Proteine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboBoxPeptideUniquenessConstraint.Items2" xml:space="preserve">
+    <value>Gene</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboBoxPeptideUniquenessConstraint.Items3" xml:space="preserve">
+    <value>Spezies</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboBoxPeptideUniquenessConstraint.ToolTip" xml:space="preserve">
+    <value>"Protein" schließt jedes Peptid aus, das im Hintergrundproteom in mehr als einem Protein vorkommt.  
+"Gen" schließt jedes Peptid aus, das im Hintergrundproteom in Proteinen von mehr als einem Gen vorkommt.  
+"Spezies" schließt jedes Peptid aus, das im Hintergrundproteom in Proteinen von mehr als einer Spezies vorkommt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnFilter.Text" xml:space="preserve">
+    <value>&amp;Filtern...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnFilter.ToolTip" xml:space="preserve">
+    <value>Eine MS/MS-Spektralbibliothek aus einer MIDAS-Bibliothek filtern</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tbxMaxLoqBias.ToolTip" xml:space="preserve">
+    <value>Maximaler Bias, d. h. maximale Abweichung von der bekannten Konzentration, die für die Modellschätzung
+auf Grundlage der gemessenen Fläche der Konzentration zulässig ist, die als untere
+Bestimmungsgrenze (LOQ) festgelegt wird</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboLodMethod.ToolTip" xml:space="preserve">
+    <value>Methode zur Ermittlung der unteren Nachweisgrenze (LOD)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tbxMaxLoqCv.ToolTip" xml:space="preserve">
+    <value>Maximaler CV, der unter mehreren Messungen der Konzentration zulässig ist, die als
+untere Bestimmungsgrenze (LOQ) festgelegt wird</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tbxQuantUnits.ToolTip" xml:space="preserve">
+    <value>Einheiten, die für kalibrierte Mengen verwendet werden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboQuantMsLevel.Items" xml:space="preserve">
+    <value>Alle</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboQuantMsLevel.Items1" xml:space="preserve">
+    <value>1</value>
+  </data>
+  <data name="comboQuantMsLevel.Items2" xml:space="preserve">
+    <value>2</value>
+  </data>
+  <data name="comboQuantMsLevel.ToolTip" xml:space="preserve">
+    <value>MS-Stufe (1, 2 oder beide), die für die Quantifizierung verwendet wird</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboNormalizationMethod.ToolTip" xml:space="preserve">
+    <value>Methode zur Normalisierung der Peakflächen über Läufe hinweg</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboRegressionFit.ToolTip" xml:space="preserve">
+    <value>Regressionsmodell zur Schätzung der Beziehung zwischen Peakfläche und quantitativen Werten</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboWeighting.ToolTip" xml:space="preserve">
+    <value>Die Gleichung zur Gewichtung des Einflusses der Punkte bei der Berechnung der Regression</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tbxIonRatioThreshold.ToolTip" xml:space="preserve">
+    <value>Prozentuale Abweichung, die das beobachtete qualitative Ionenverhältnis vom qualitativen Ziel-Ionenverhältnis haben darf, um noch als "Bestanden" zu gelten.
+Das qualitative Ionenverhältnis ist die Summe der Peakflächen der nicht quantitativen Übergänge geteilt durch die Summe der Peakflächen der quantitativen Übergänge.
+Das qualitative Ziel-Ionenverhältnis ist der Mittelwert der qualitativen Ionenverhältnisse über die externen Standards, die nicht von der Kalibrierung ausgeschlossen wurden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbxSimpleRatios.Text" xml:space="preserve">
+    <value>Einfache Vorläuferverhältni&amp;sse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbxSimpleRatios.ToolTip" xml:space="preserve">
+    <value>Wenn aktiviert, werden Verhältnisse zwischen Vorläufern als Verhältnis der Summen der Übergangsflächen berechnet.
+Übergänge der beiden Vorläufer werden nicht einander zugeordnet, um fehlende Peaks zu behandeln oder Skalarprodukte der Verhältnisse zu berechnen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblPeakWidthVariationPercent.Text" xml:space="preserve">
+    <value>%</value>
+  </data>
+  <data name="tbxMaxPeakWidthVariation.ToolTip" xml:space="preserve">
+    <value>Bei Peaks, deren Breite um mehr als diesen Betrag vom Replikat mit dem besten Score abweicht, werden die Grenzen angepasst.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblMaxPeakWidthVariation.Text" xml:space="preserve">
+    <value>Breiten&amp;differenz größer als:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblRtDeltaMin.Text" xml:space="preserve">
+    <value>min</value>
+  </data>
+  <data name="tbxMaxRtShift.ToolTip" xml:space="preserve">
+    <value>Bei Peaks, deren Mittenzeit um mehr als diesen Abstand vom Replikat mit dem besten Score entfernt ist, werden die Grenzen angepasst.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblMaxRtShift.Text" xml:space="preserve">
+    <value>R&amp;T-Differenz größer als:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbxImputeMissingPeaks.Text" xml:space="preserve">
+    <value>Fehlende &amp;Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbxImputeMissingPeaks.ToolTip" xml:space="preserve">
+    <value>Wenn aktiviert, werden fehlende Peaks so verschoben, dass sie dem Replikat mit dem besten Score entsprechen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="groupBoxPeakImputation.Text" xml:space="preserve">
+    <value>Grenzen imputieren für</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="groupBoxPeakImputation.ToolTip" xml:space="preserve">
+    <value>Die Imputation von Peakgrenzen ist ein optionaler Vorgang, der beim Neuintegrieren von Peaks mit einem Peak-Scoring-Modell und bei Verwendung expliziter Peakgrenzen aus einer Spektralbibliothek erfolgen kann.
+</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblRunToRunAlignment.Text" xml:space="preserve">
+    <value>Lauf-zu-Lauf-&amp;Alignment:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelPeptideUniquenessConstraint.Text" xml:space="preserve">
+    <value>Peptideinde&amp;utigkeit erzwingen nach:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label2.Text" xml:space="preserve">
+    <value>&amp;Max. überlesene Schnittstellen:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label1.Text" xml:space="preserve">
+    <value>&amp;Enzym:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label15.Text" xml:space="preserve">
+    <value>&amp;Hintergrundproteom:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabDigestion.Text" xml:space="preserve">
+    <value>Verdau</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label14.Text" xml:space="preserve">
+    <value>min</value>
+  </data>
+  <data name="label13.Text" xml:space="preserve">
+    <value>Zeit&amp;fenster:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label9.Text" xml:space="preserve">
+    <value>&amp;Retentionszeit-Prädiktor:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabPrediction.Text" xml:space="preserve">
+    <value>Vorhersage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label3.Text" xml:space="preserve">
+    <value>&amp;N-terminale AS ausschließen:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label6.Text" xml:space="preserve">
+    <value>P&amp;eptide ausschließen mit:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label5.Text" xml:space="preserve">
+    <value>Ma&amp;x. Länge:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label4.Text" xml:space="preserve">
+    <value>&amp;Min. Länge:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabFilter.Text" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="labelPeptides.Text" xml:space="preserve">
+    <value>Peptide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label12.Text" xml:space="preserve">
+    <value>&amp;Peptide auswählen nach:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label7.Text" xml:space="preserve">
+    <value>Peptid&amp;rangfolge nach:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label11.Text" xml:space="preserve">
+    <value>Bib&amp;liotheken:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabLibrary.Text" xml:space="preserve">
+    <value>Bibliothek</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label18.Text" xml:space="preserve">
+    <value>Max. Ver&amp;luste:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label17.Text" xml:space="preserve">
+    <value>&amp;Max. variable Modifikationen:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelStandardType.Text" xml:space="preserve">
+    <value>I&amp;nterner Standardtyp:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label16.Text" xml:space="preserve">
+    <value>Isotopenmarkierungs&amp;typ:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnEditHeavyMods.Text" xml:space="preserve">
+    <value>Liste &amp;bearbeiten...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label10.Text" xml:space="preserve">
+    <value>&amp;Isotopenmodifikationen:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnEditStaticMods.Text" xml:space="preserve">
+    <value>Liste b&amp;earbeiten...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label8.Text" xml:space="preserve">
+    <value>&amp;Strukturelle Modifikationen:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabModifications.Text" xml:space="preserve">
+    <value>Modifikationen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="buttonEditListSmallMolInternalStandardTypes.Text" xml:space="preserve">
+    <value>Liste b&amp;earbeiten...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelSmallMolInternalStandardTypes.Text" xml:space="preserve">
+    <value>&amp;Interne Standardtypen:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabLabels.Text" xml:space="preserve">
+    <value>Beschriftungen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label36.Text" xml:space="preserve">
+    <value>&amp;Peak-Scoring-Modell:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabIntegration.Text" xml:space="preserve">
+    <value>Integration</value>
+  </data>
+  <data name="label20.Text" xml:space="preserve">
+    <value>%</value>
+  </data>
+  <data name="lblCaclulateLodBy.Text" xml:space="preserve">
+    <value>LOD bere&amp;chnen nach:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblMaxLoqBias.Text" xml:space="preserve">
+    <value>Max. LOQ-&amp;Bias:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblMaxLoqBiasPct.Text" xml:space="preserve">
+    <value>%</value>
+  </data>
+  <data name="lblMaxLoqCvPct.Text" xml:space="preserve">
+    <value>%</value>
+  </data>
+  <data name="lblMaxLoqCv.Text" xml:space="preserve">
+    <value>Max. LOQ-C&amp;V:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="groupBoxFiguresOfMerit.Text" xml:space="preserve">
+    <value>Leistungskenngrößen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblIonRatioThreshold.Text" xml:space="preserve">
+    <value>Schwellenwert für qu&amp;alitatives Ionenverhältnis:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblQuantUnits.Text" xml:space="preserve">
+    <value>&amp;Einheiten</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblMsLevel.Text" xml:space="preserve">
+    <value>&amp;MS-Stufe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblNormalizationMethod.Text" xml:space="preserve">
+    <value>&amp;Normalisierungsmethode:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblRegressionFit.Text" xml:space="preserve">
+    <value>&amp;Regressionsanpassung:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblRegressionWeighting.Text" xml:space="preserve">
+    <value>Regressionsge&amp;wichtung:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabQuantification.Text" xml:space="preserve">
+    <value>Quantifizierung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="contextMenuCalculator.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>248, 17</value>
+  </metadata>
+  <data name="addCalculatorContextMenuItem.Text" xml:space="preserve">
+    <value>Hinzufügen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="editCalculatorCurrentContextMenuItem.Text" xml:space="preserve">
+    <value>Aktuellen bearbeiten...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="editCalculatorListContextMenuItem.Text" xml:space="preserve">
+    <value>Liste bearbeiten...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <metadata name="$this.TrayHeight" type="System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>97</value>
+  </metadata>
+  <data name="$this.Text" xml:space="preserve">
+    <value>Peptideinstellungen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

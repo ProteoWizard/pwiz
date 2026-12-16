@@ -1,0 +1,929 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AuditLogForm_AuditLogForm_Undo_Redo" xml:space="preserve">
+    <value>Deshacer/rehacer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Summary" xml:space="preserve">
+    <value>Resumen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_All_Info" xml:space="preserve">
+    <value>Toda la información</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Clear_log" xml:space="preserve">
+    <value>Borrar registro</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm__clearLogButton_Click_Clear_audit_log" xml:space="preserve">
+    <value>Borrar registro de auditoría</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>Faltante</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed" xml:space="preserve">
+    <value>Se cambió {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_to" xml:space="preserve">
+    <value>{0} : se agregó {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_from" xml:space="preserve">
+    <value>{0} : se quitó {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_to" xml:space="preserve">
+    <value>{0} se cambió a {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TabSeparator" xml:space="preserve">
+    <value> -- </value>
+    <comment>Used in audit log to separate UI tabs</comment>
+  </data>
+  <data name="PropertySeparator" xml:space="preserve">
+    <value> &gt; </value>
+    <comment>Used in audit log to separate properties</comment>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Enable_audit_logging" xml:space="preserve">
+    <value>Habilitar registro de auditoría</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogRow_Reason_Changed_audit_log_reason" xml:space="preserve">
+    <value>Se cambió el motivo del registro de auditoría</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_unlogged_changes" xml:space="preserve">
+    <value>{0} cambios no registrados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_cleared" xml:space="preserve">
+    <value>{0} cambios borrados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_enabled" xml:space="preserve">
+    <value>Se habilitó el registro de auditoría</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_disabled" xml:space="preserve">
+    <value>Se deshabilitó el registro de auditoría</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="contains" xml:space="preserve">
+    <value>{0} : contiene {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_from_to" xml:space="preserve">
+    <value>{0} se cambió de {1} a {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="is_" xml:space="preserve">
+    <value>{0} es {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_MakeAuditLogForm_Undo_Redo" xml:space="preserve">
+    <value>Deshacer/rehacer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_MakeAuditLogForm_Summary" xml:space="preserve">
+    <value>Resumen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_MakeAuditLogForm_All_Info" xml:space="preserve">
+    <value>Toda la información</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LogMessage_LocalizeValue_True" xml:space="preserve">
+    <value>True</value>
+  </data>
+  <data name="LogMessage_LocalizeValue_False" xml:space="preserve">
+    <value>False</value>
+  </data>
+  <data name="removed_protein" xml:space="preserve">
+    <value>Se quitó la proteína {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_peptide_from_protein" xml:space="preserve">
+    <value>Se quitó el péptido {0} de la proteína {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_empty_peptides" xml:space="preserve">
+    <value>Se quitaron {0} péptidos vacíos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_duplicate_peptides" xml:space="preserve">
+    <value>Se quitaron {0} péptidos duplicados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_repeated_peptides" xml:space="preserve">
+    <value>Se quitaron {0} péptidos repetidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_transition_from_transition_group_from_peptide_from_protein" xml:space="preserve">
+    <value>Se quitó la transición {0} del grupo de transiciones {1} del péptido {2} de la proteína {3}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_transition_group_from_peptide_from_protein" xml:space="preserve">
+    <value>Se quitó el grupo de transiciones {0} del péptido {1} de la proteína {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="deleted_targets" xml:space="preserve">
+    <value>Se eliminaron {0} dianas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="picked_children" xml:space="preserve">
+    <value>Se seleccionaron {0} elementos secundarios para {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_data" xml:space="preserve">
+    <value>Péptidos/proteínas insertados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="edited_note" xml:space="preserve">
+    <value>Se editó la nota de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="set_standard_type" xml:space="preserve">
+    <value>Se estableció el tipo de estándar para {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Ninguno</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_SetStandardType__0__peptides" xml:space="preserve">
+    <value>{0} péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_EditNote__0__targets" xml:space="preserve">
+    <value>{0} dianas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="modified" xml:space="preserve">
+    <value>Se modificó {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitMod_AuditLogText__0__at_index__1_" xml:space="preserve">
+    <value>{0} en el índice {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pasted_targets" xml:space="preserve">
+    <value>Se pegaron dianas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="set_to_in_document_grid" xml:space="preserve">
+    <value>Se estableció {0} de {1} en {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pasted_document_grid" xml:space="preserve">
+    <value>Se pegaron {0} valores en la cuadrícula de documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="renamed_proteins" xml:space="preserve">
+    <value>Se cambió el nombre de {0} proteínas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_peptides" xml:space="preserve">
+    <value>Se insertaron {0} péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_proteins" xml:space="preserve">
+    <value>Se insertaron {0} proteínas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_transitions" xml:space="preserve">
+    <value>Se insertaron {0} transiciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="accepted_proteins" xml:space="preserve">
+    <value>Se aceptaron {0} proteínas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="accept_peptides" xml:space="preserve">
+    <value>Se aceptaron {0} péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="sort_protein_accession" xml:space="preserve">
+    <value>Ordenado por número de acceso de proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="sort_protein_gene" xml:space="preserve">
+    <value>Ordenado por gen de proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="sort_protein_name" xml:space="preserve">
+    <value>Ordenado por nombre de proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="sort_protein_preferred_name" xml:space="preserve">
+    <value>Ordenado por nombre preferido de proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="False" xml:space="preserve">
+    <value>False</value>
+  </data>
+  <data name="True" xml:space="preserve">
+    <value>True</value>
+  </data>
+  <data name="added_peptide_decoys" xml:space="preserve">
+    <value>Se agregaron {0} señuelos de péptidos con el método {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ran_command_line" xml:space="preserve">
+    <value>Se ejecutó el comando: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="refined_targets" xml:space="preserve">
+    <value>Dianas refinadas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_missing_results" xml:space="preserve">
+    <value>Se quitaron los resultados faltantes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="renamed_single_protein" xml:space="preserve">
+    <value>Se cambió el nombre de la proteína {0} a {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="set_standard_type_peptides" xml:space="preserve">
+    <value>Se estableció el tipo de estándar para {0} péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_results" xml:space="preserve">
+    <value>Se importaron resultados de {0} archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_peak_boundaries" xml:space="preserve">
+    <value>Se importaron límites de pico de "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_unrecognized_charge_state" xml:space="preserve">
+    <value>Se quitó el estado de carga no reconocido {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_unrecognized_file" xml:space="preserve">
+    <value>Se quitó el archivo no reconocido {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_unrecognized_peptide" xml:space="preserve">
+    <value>Se quitó el péptido no reconocido {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UnrecognizedChargeStates" xml:space="preserve">
+    <value>Estados de carga no reconocidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UnrecognizedFiles" xml:space="preserve">
+    <value>Archivos no reconocidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UnrecognizedPeptides" xml:space="preserve">
+    <value>Péptidos no reconocidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_fasta" xml:space="preserve">
+    <value>Se importó un archivo FASTA de "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="kept_empty_proteins" xml:space="preserve">
+    <value>Se conservaron {0} proteínas vacías</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_empty_proteins" xml:space="preserve">
+    <value>Se quitaron {0} proteínas vacías</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_assay_library_from_file" xml:space="preserve">
+    <value>Se importó una biblioteca de ensayos de "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_transition_list_from_file" xml:space="preserve">
+    <value>Se importó una lista de transiciones de "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_spectral_library_intensities" xml:space="preserve">
+    <value>Se importaron intensidades de biblioteca espectral</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_doc" xml:space="preserve">
+    <value>Se importó el documento "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_annotations" xml:space="preserve">
+    <value>Se importaron anotaciones de "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="set_excluded_standard" xml:space="preserve">
+    <value>Excluyendo el péptido {0} de la réplica {1} de la curva de calibración</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="set_included_standard" xml:space="preserve">
+    <value>Incluyendo el péptido {0} de la réplica {1} en la curva de calibración</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="canceled_import" xml:space="preserve">
+    <value>Importación cancelada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_below_cutoffs" xml:space="preserve">
+    <value>Se quitaron {0} nodos por debajo de los valores de corte en la comparación de grupos {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="excluded_peptides" xml:space="preserve">
+    <value>Se excluyeron {0} péptidos (Péptidos únicos...)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_spectral_library" xml:space="preserve">
+    <value>Se agregó la biblioteca espectral "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Vacío</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_small_molecule_precursor" xml:space="preserve">
+    <value>Se agregó el precursor de molécula {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_small_molecule" xml:space="preserve">
+    <value>Se agregó la molécula {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_small_molecule_transition" xml:space="preserve">
+    <value>Se agregó la transición de molécula {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_irt_standard_peptides" xml:space="preserve">
+    <value>Se agregaron péptidos estándar de iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="renamed_node" xml:space="preserve">
+    <value>Se cambió el nombre del nodo {0} a {1} en la ventana Dianas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_empty_peptide_group" xml:space="preserve">
+    <value>Se agregó el grupo de péptidos vacío {0} en la ventana Dianas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_new_peptide_group" xml:space="preserve">
+    <value>Se agregó el grupo de péptidos {0} en la ventana Dianas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_peptides_to_peptide_group" xml:space="preserve">
+    <value>Se agregaron péptidos al grupo de péptidos {0} en la ventana Dianas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="drag_and_dropped_nodes" xml:space="preserve">
+    <value>Se arrastraron y colocaron {0} nodos en {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pasted_small_molecule_transition_list" xml:space="preserve">
+    <value>Se pegaron {0} transiciones de moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="applied_peak_all" xml:space="preserve">
+    <value>Se aplicó el pico {0} a todas las réplicas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="applied_peak_subsequent" xml:space="preserve">
+    <value>Se aplicó el pico {0} a las réplicas siguientes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_peak_from" xml:space="preserve">
+    <value>Se quitó el pico de {0} en la réplica "{1}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_peaks" xml:space="preserve">
+    <value>Se quitaron {0} picos de {1} nodos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_all_peaks_from" xml:space="preserve">
+    <value>Se quitaron todos los picos de {0} en la réplica "{1}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="picked_peak" xml:space="preserve">
+    <value>Se seleccionó el pico {0} en "{1}" en {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_peak_end" xml:space="preserve">
+    <value>Se cambió el tiempo final del pico {0} en "{1}" de {2} a {3}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_peak_end_all" xml:space="preserve">
+    <value>Se cambió el tiempo final de todos los picos de {0} en "{1}" de {2} a {3}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_peak_start" xml:space="preserve">
+    <value>Se cambió el tiempo inicial del pico {0} en "{1}" de {2} a {3}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_peak_start_all" xml:space="preserve">
+    <value>Se cambió el tiempo inicial de todos los picos de {0} en "{1}" de {2} a {3}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_peak_bounds" xml:space="preserve">
+    <value>Se cambiaron los límites del pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_peptides_above_cutoff" xml:space="preserve">
+    <value>Se quitaron {0} péptidos por encima del valor de corte del {1}% de CV del área del pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_rt_outliers" xml:space="preserve">
+    <value>Se quitaron {0} valores atípicos de RT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_all_peptides_from_library" xml:space="preserve">
+    <value>Se agregaron todos los péptidos ({0}) de la biblioteca "{1}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_peptide_from_library" xml:space="preserve">
+    <value>Se agregó el péptido {0} de la biblioteca "{1}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="matched_modifications_of_library" xml:space="preserve">
+    <value>Se hicieron coincidir las modificaciones de la biblioteca "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="reintegrated_peaks" xml:space="preserve">
+    <value>Se reintegraron los picos con "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_peptide_search" xml:space="preserve">
+    <value>Se importó una búsqueda de péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="fill_down_document_grid" xml:space="preserve">
+    <value>Se rellenaron hacia abajo {0} valores en la cuadrícula de documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cleared_document_grid" xml:space="preserve">
+    <value>Se borraron {0} celdas en la cuadrícula de documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cleared_cell_in_document_grid" xml:space="preserve">
+    <value>Se borró {0} de {1} en la cuadrícula de documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="managed_results" xml:space="preserve">
+    <value>Se administraron los resultados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="upgraded_background_proteome" xml:space="preserve">
+    <value>Se actualizó el proteoma de fondo "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_new_peptide_group_from_background_proteome" xml:space="preserve">
+    <value>Se agregó el grupo de péptidos {0} del proteoma de fondo en la ventana Dianas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_peptides_to_peptide_group_from_background_proteome" xml:space="preserve">
+    <value>Se agregaron péptidos al grupo de péptidos {0} del proteoma de fondo en la ventana Dianas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_assay_library" xml:space="preserve">
+    <value>Se importó una biblioteca de ensayos del Portapapeles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_transition_list" xml:space="preserve">
+    <value>Se importó una lista de transiciones del Portapapeles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_error" xml:space="preserve">
+    <value>Se produjo una excepción de tipo {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_error_old_msg" xml:space="preserve">
+    <value>Se produjo una excepción de tipo {0} al realizar la acción "{1}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="empty_single_arg" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="deleted_target" xml:space="preserve">
+    <value>Se eliminó la diana {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_docs" xml:space="preserve">
+    <value>Se importaron {0} documentos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LogException_Message_An_error_occured_while_creating_a_log_entry__The_document_was_still_successfully_modified" xml:space="preserve">
+    <value>Se produjo un error al crear una entrada de registro. No obstante, el documento se modificó correctamente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LogException_Message_An_error_occured_while_creating_a_log_entry__Action___0___was_still_successfull" xml:space="preserve">
+    <value>Se produjo un error al crear una entrada de registro. No obstante, la acción "{0}" se realizó correctamente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_all" xml:space="preserve">
+    <value>{0}: se quitó todo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_all_libraries" xml:space="preserve">
+    <value>Se quitaron todos los análisis de bibliotecas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_all_replicates" xml:space="preserve">
+    <value>Se quitaron todas las réplicas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_library_run" xml:space="preserve">
+    <value>Se quitó el análisis de biblioteca "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_replicate" xml:space="preserve">
+    <value>Se quitó la réplica {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_library" xml:space="preserve">
+    <value>Se quitó la biblioteca {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="accepted_peptide" xml:space="preserve">
+    <value>Se aceptó el péptido {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="accepted_protein" xml:space="preserve">
+    <value>Se aceptó la proteína {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="associated_peptides_with_proteins" xml:space="preserve">
+    <value>Se asociaron péptidos con proteínas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="associated_peptides_with_protein_groups" xml:space="preserve">
+    <value>Se asociaron péptidos con grupos de proteínas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="drag_and_dropped_node" xml:space="preserve">
+    <value>Se arrastró y colocó {0} en {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_result" xml:space="preserve">
+    <value>Se importaron resultados de "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_peptide" xml:space="preserve">
+    <value>Se insertó el péptido {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_protein" xml:space="preserve">
+    <value>Se insertó la proteína {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_proteins_fasta" xml:space="preserve">
+    <value>Se insertaron {0} proteínas desde FASTA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="inserted_transition" xml:space="preserve">
+    <value>Se insertó una transición en {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="kept_empty_protein" xml:space="preserve">
+    <value>Se conservó {0} proteína vacía</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_empty_protein" xml:space="preserve">
+    <value>Se quitó {0} proteína vacía</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_cleared_single" xml:space="preserve">
+    <value>{0} cambio borrado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="log_unlogged_change" xml:space="preserve">
+    <value>{0} cambio no registrado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cleared_document_grid_single" xml:space="preserve">
+    <value>Se borró {0} valor en la cuadrícula de documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pasted_document_grid_single" xml:space="preserve">
+    <value>Se pegó {0} valor en la cuadrícula de documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="fill_down_document_grid_single" xml:space="preserve">
+    <value>Se rellenó hacia abajo {0} valor en la cuadrícula de documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_peptide_decoy" xml:space="preserve">
+    <value>Se agregó {0} señuelo de péptido con el método {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="picked_child" xml:space="preserve">
+    <value>Se seleccionó el elemento secundario {0} para {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_rt_outlier" xml:space="preserve">
+    <value>Se quitó {0} valor atípico de RT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogForm_AuditLogForm_Audit_Log" xml:space="preserve">
+    <value>Registro de auditoría</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_fasta_paste" xml:space="preserve">
+    <value>Se importaron datos FASTA desde el Portapapeles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pasted_single_small_molecule_transition" xml:space="preserve">
+    <value>Se pegó {0} transición de molécula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_empty_peptide" xml:space="preserve">
+    <value>Se quitó {0} péptido vacío</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_duplicate_peptide" xml:space="preserve">
+    <value>Se quitó {0} péptido duplicado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_repeated_peptide" xml:space="preserve">
+    <value>Se quitó {0} péptido repetido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_single_below_cutoffs" xml:space="preserve">
+    <value>Se quitó {0} nodo por debajo de los valores de corte en la comparación de grupos {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removed_peptide_above_cutoff" xml:space="preserve">
+    <value>Se quitó {0} péptido por encima del valor de corte de CV del área del pico del {1}%</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LoggableExplicitMod_AuditLogText__0__residue__1__at_position__2_" xml:space="preserve">
+    <value>{0}, residuo {1} en la posición {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imported_peptide_list" xml:space="preserve">
+    <value>Se importó una lista de péptidos desde el Portapapeles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="excluded_peptide" xml:space="preserve">
+    <value>Se excluyó {0} péptido (Péptidos únicos...)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="renamed_replicate" xml:space="preserve">
+    <value>Se cambió el nombre de la réplica {0} a {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_peak_bounds_of" xml:space="preserve">
+    <value>Se cambiaron los límites del pico de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="undocumented_change" xml:space="preserve">
+    <value>El documento se modificó fuera de Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_AskForLogEntry_The_audit_log_does_not_match_the_current_document__Would_you_like_to_add_a_log_entry_describing_the_changes_made_to_the_document_" xml:space="preserve">
+    <value>El registro de auditoría no coincide con el documento actual. ¿Desea agregar una entrada de registro que describa los cambios realizados en el documento?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="modified_outside_of_skyline" xml:space="preserve">
+    <value>El documento se modificó fuera de Skyline: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogList_Validate_Audit_log_is_corrupted__Audit_log_entry_time_stamps_and_indices_should_be_decreasing" xml:space="preserve">
+    <value>El registro de auditoría está dañado. Las marcas de tiempo y los índices de las entradas del registro de auditoría deben estar en orden. La entrada número {0}, con marca de tiempo {1:G}, aparece antes de la entrada número {2}, con marca de tiempo {3:G}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="test_only" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="AuditLogForm_EnableAuditLogging_This_will_clear_the_audit_log_and_delete_it_permanently_once_the_document_gets_saved__Do_you_want_to_proceed_" xml:space="preserve">
+    <value>Esto borrará el registro de auditoría y lo eliminará de forma permanente cuando se guarde el documento. ¿Desea continuar?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="start_log_existing_doc" xml:space="preserve">
+    <value>Inicio del registro de auditoría de un documento ya existente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="edited_ion_mobility_library" xml:space="preserve">
+    <value>Se editó la biblioteca de movilidad iónica {0} ({1})</value>
+    <comment>{0} is library name, {1} is library file location
+Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogList_ReadFromFile_The_following_audit_log_entries_were_modified" xml:space="preserve">
+    <value>Se modificaron las siguientes entradas del registro de auditoría:
+
+</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogList_ReadFromFile_An_exception_occured_while_reading_the_audit_log" xml:space="preserve">
+    <value>Se produjo una excepción al leer el registro de auditoría.
+
+Si elimina, mueve o cambia el nombre del archivo del registro de auditoría, este error dejará de producirse. También puede enviar el registro de auditoría al equipo de Skyline para que intente reparar el archivo manualmente.
+
+Como referencia, el registro de auditoría se encuentra aquí: "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogException_Error_when_loading_document_audit_log__0" xml:space="preserve">
+    <value>Error al cargar el registro de auditoría del documento: {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="changed_quantitative" xml:space="preserve">
+    <value>Se cambió la propiedad cuantitativa de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ChangeQuantitative_0_transitions" xml:space="preserve">
+    <value>{0} transiciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="permuted_isotope_label_simple" xml:space="preserve">
+    <value>Se agregaron permutaciones simples de la modificación isotópica '{0}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="permuted_isotope_label_complete" xml:space="preserve">
+    <value>Se agregaron permutaciones completas de la modificación isotópica '{0}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="added_spectrum_filter" xml:space="preserve">
+    <value>Se agregó un filtro de espectros</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imputed_boundaries" xml:space="preserve">
+    <value>Se imputaron los límites de '{0}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_node_renamed" xml:space="preserve">
+    <value>Se cambió el nombre del nodo {0} a {1} en la ventana Archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_node_drag_and_drop" xml:space="preserve">
+    <value>Se arrastró y colocó {0} nodo en {1} en la ventana Archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_nodes_drag_and_drop" xml:space="preserve">
+    <value>Se arrastraron y colocaron {0} nodos en {1} en la ventana Archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_replicates_remove_one" xml:space="preserve">
+    <value>Se quitó la réplica {0} en la ventana Archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_replicates_remove_several" xml:space="preserve">
+    <value>Se quitaron {0} réplicas en la ventana Archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_replicates_remove_all" xml:space="preserve">
+    <value>Se quitaron todas las réplicas en la ventana Archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_libraries_remove_one" xml:space="preserve">
+    <value>Se quitó la biblioteca espectral {0} en la ventana Archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_libraries_remove_several" xml:space="preserve">
+    <value>Se quitaron {0} bibliotecas espectrales en la ventana Archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_libraries_remove_all" xml:space="preserve">
+    <value>Se quitaron todas las bibliotecas espectrales en la ventana Archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_background_proteome_update" xml:space="preserve">
+    <value>Se editó el proteoma de fondo {0} desde la ventana Archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_rt_calculator_update" xml:space="preserve">
+    <value>Se editó la calculadora de tiempos de retención {0} desde la ventana Archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_optimization_library_update" xml:space="preserve">
+    <value>Se editó la biblioteca de optimización {0} desde la ventana Archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_ion_mobility_library_update" xml:space="preserve">
+    <value>Se editó la biblioteca de movilidad iónica {0} desde la ventana Archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="files_tree_spectral_library_update" xml:space="preserve">
+    <value>Se editó la biblioteca espectral {0} desde la ventana Archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="reordered_elements" xml:space="preserve">
+    <value>Se cambió el orden de los elementos del documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

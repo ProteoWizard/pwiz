@@ -1,0 +1,451 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <metadata name="modeUIHandler.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>17, 17</value>
+  </metadata>
+  <metadata name="helpTip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>155, 17</value>
+  </metadata>
+  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
+  <data name="cbRemovePeptidesMissingLibrary.Text" xml:space="preserve">
+    <value>Peptide ohne &amp;Bibliotheksübereinstimmung entfernen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbRemovePeptidesMissingLibrary.ToolTip" xml:space="preserve">
+    <value>Alle Peptide ohne Bibliotheksübereinstimmung werden entfernt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAutoTransitions.Text" xml:space="preserve">
+    <value>Übergä&amp;nge</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAutoTransitions.ToolTip" xml:space="preserve">
+    <value>Alle Vorläufer werden zurückgesetzt, sodass die enthaltenen Übergänge automatisch ausgewählt werden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAutoPrecursors.Text" xml:space="preserve">
+    <value>&amp;Vorläufer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAutoPrecursors.ToolTip" xml:space="preserve">
+    <value>Alle Peptide werden zurückgesetzt, sodass die enthaltenen Vorläufer automatisch ausgewählt werden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAutoPeptides.Text" xml:space="preserve">
+    <value>&amp;Peptide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAutoPeptides.ToolTip" xml:space="preserve">
+    <value>Alle Proteine werden zurückgesetzt, sodass die enthaltenen Peptide automatisch ausgewählt werden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAdd.Text" xml:space="preserve">
+    <value>&amp;Hinzufügen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAdd.ToolTip" xml:space="preserve">
+    <value>Aktivieren, um Vorläufer eines Isotopenmarkierungstyps wieder hinzuzufügen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboRefineLabelType.ToolTip" xml:space="preserve">
+    <value>Vorläufer des ausgewählten Isotopenmarkierungstyps werden entfernt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbRemoveRepeatedPeptides.Text" xml:space="preserve">
+    <value>&amp;Wiederholte Peptide entfernen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbRemoveRepeatedPeptides.ToolTip" xml:space="preserve">
+    <value>Alle wiederholten Peptide werden entfernt, sodass nur das
+erste Vorkommen jedes Peptids erhalten bleibt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbRemoveDuplicatePeptides.Text" xml:space="preserve">
+    <value>&amp;Doppelte Peptide entfernen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbRemoveDuplicatePeptides.ToolTip" xml:space="preserve">
+    <value>Alle Peptide, die im Dokument nicht eindeutig sind,
+werden entfernt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMinTransitions.ToolTip" xml:space="preserve">
+    <value>Vorläufer mit weniger Übergängen als dieser Anzahl werden
+aus dem Dokument entfernt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMinPeptides.ToolTip" xml:space="preserve">
+    <value>Proteine mit weniger Peptiden als dieser Anzahl werden
+aus dem Dokument entfernt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMaxPepPeakRank.ToolTip" xml:space="preserve">
+    <value>Alle Übergänge, deren mittlerer Peakflächenrang
+größer als diese Zahl ist, werden aus dem
+Dokument entfernt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboReplicateUse.Items" xml:space="preserve">
+    <value>Alle</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboReplicateUse.Items1" xml:space="preserve">
+    <value>Beste</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboReplicateUse.ToolTip" xml:space="preserve">
+    <value>Legt fest, wie Replikatergebnisse bei der Verfeinerung verwendet werden:
+Alle - Replikatwerte werden gemittelt, für technische Replikate
+Beste - nur das beste Replikat wird für jedes Peptid verwendet, für Fraktionierung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbPreferLarger.Text" xml:space="preserve">
+    <value>Größere &amp;Fragmentionen bevorzugen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbPreferLarger.ToolTip" xml:space="preserve">
+    <value>Bewirkt, dass bei der Verfeinerung größere Fragmentionen gewählt werden,
+wenn kleinere, weniger selektive Ionen nur eine geringfügig
+größere Peakfläche ergeben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMaxPeakRank.ToolTip" xml:space="preserve">
+    <value>Alle Übergänge, deren mittlerer Peakflächenrang
+größer als diese Zahl ist, werden aus dem
+Dokument entfernt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMaxPeakFoundRatio.ToolTip" xml:space="preserve">
+    <value>Alle Elemente mit einem Anteil gefundener Peaks über diesem Wert
+werden aus dem Dokument entfernt:
+
+Grün = 1.0
+Orange &gt;= 0.5
+Rot &lt; 0.5</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioRemoveMissing.Text" xml:space="preserve">
+    <value>Knoten &amp;ohne Ergebnisse entfernen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioRemoveMissing.ToolTip" xml:space="preserve">
+    <value>Alle Elemente ohne gemessene Ergebnisse werden
+aus dem Dokument entfernt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioIgnoreMissing.Text" xml:space="preserve">
+    <value>Knoten ohne Ergebnisse &amp;ignorieren</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioIgnoreMissing.ToolTip" xml:space="preserve">
+    <value>Für Elemente ohne gemessene Ergebnisse
+wird keine Aktion ausgeführt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMinPeakFoundRatio.ToolTip" xml:space="preserve">
+    <value>Alle Elemente mit einem Anteil gefundener Peaks unter diesem Wert
+werden aus dem Dokument entfernt:
+
+Grün = 1.0
+Orange &gt;= 0.5
+Rot &lt; 0.5</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMinIdotProduct.ToolTip" xml:space="preserve">
+    <value>Alle Vorläufer, deren Skalarprodukt aus MS1-Vorläuferpeakflächen und
+erwarteter Isotopenverteilung unter diesem Schwellenwert liegt, werden
+aus dem Dokument entfernt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMinDotProduct.ToolTip" xml:space="preserve">
+    <value>Alle Vorläufer, deren Skalarprodukt aus Fragmentionen-Peakflächen und
+Bibliotheksspektrum unter diesem Schwellenwert liegt, werden
+aus dem Dokument entfernt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textRTRegressionThreshold.ToolTip" xml:space="preserve">
+    <value>Vorläufer werden aus dem Dokument entfernt,
+bis der Korrelationskoeffizient einer linearen
+Regression mit dem optimalen Retentionszeitrechner
+diesen Schwellenwert überschreitet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnOK.Text" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="btnCancel.Text" xml:space="preserve">
+    <value>Abbrechen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label7.Text" xml:space="preserve">
+    <value>Alle automatisch au&amp;swählen:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelLabelType.Text" xml:space="preserve">
+    <value>Markierungstyp ent&amp;fernen:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label2.Text" xml:space="preserve">
+    <value>Min. &amp;Übergänge pro Vorläufer:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label1.Text" xml:space="preserve">
+    <value>&amp;Min. Peptide pro Protein:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabDocument.Text" xml:space="preserve">
+    <value>Dokument</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbMaxPrecursorOnly.Text" xml:space="preserve">
+    <value>Nur maximaler Vorläuferpeak</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label8.Text" xml:space="preserve">
+    <value>Max. Pea&amp;krang des Peptids:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label4.Text" xml:space="preserve">
+    <value>Replikat-Ein&amp;beziehung:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelMaxPeakRank.Text" xml:space="preserve">
+    <value>Max. Peakrang des Über&amp;gangs:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label6.Text" xml:space="preserve">
+    <value>Ma&amp;x. Anteil gefundener Peaks:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label5.Text" xml:space="preserve">
+    <value>&amp;Min. Anteil gefundener Peaks:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelMinIdotProduct.Text" xml:space="preserve">
+    <value>Min. idotp:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelMinDotProduct.Text" xml:space="preserve">
+    <value>Min. dotp:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="groupLibCorr.Text" xml:space="preserve">
+    <value>Korrelation der &amp;erwarteten relativen Intensität:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label3.Text" xml:space="preserve">
+    <value>Ziel-r-Wert für die lineare Regression:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="groupBox1.Text" xml:space="preserve">
+    <value>Retentionszeit-&amp;Ausreißer:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabResults.Text" xml:space="preserve">
+    <value>Ergebnisse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelTransType.Text" xml:space="preserve">
+    <value>Übergangs&amp;typ:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelTransitions.Text" xml:space="preserve">
+    <value>&amp;Summierte Übergänge:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelCV.Text" xml:space="preserve">
+    <value>C&amp;V-Schwellenwert:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelPercent.Text" xml:space="preserve">
+    <value>%</value>
+  </data>
+  <data name="labelNormalize.Text" xml:space="preserve">
+    <value>&amp;Normalisieren auf:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="groupPeakArea.Text" xml:space="preserve">
+    <value>Peakflächen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelReplicates.Text" xml:space="preserve">
+    <value>Replikaten</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelDetections.Text" xml:space="preserve">
+    <value>&amp;Detektiert in:
+</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelQVal.Text" xml:space="preserve">
+    <value>&amp;q-Wert-Schwellenwert:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="groupDetection.Text" xml:space="preserve">
+    <value>Detektion</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabConsistency.Text" xml:space="preserve">
+    <value>Konsistenz</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelFoldChangeUnit.Text" xml:space="preserve">
+    <value>-Log10</value>
+  </data>
+  <data name="labelPValueUnit.Text" xml:space="preserve">
+    <value>Log2</value>
+  </data>
+  <data name="checkBoxLog.Text" xml:space="preserve">
+    <value>&amp;Log</value>
+  </data>
+  <data name="labelFoldChange.Text" xml:space="preserve">
+    <value>Fold-&amp;Change-Schwellenwert:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelPValue.Text" xml:space="preserve">
+    <value>Schwellenwert für adjustierten &amp;p-Wert:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelMSLevel.Text" xml:space="preserve">
+    <value>&amp;MS-Stufe:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelGroupComparison.Text" xml:space="preserve">
+    <value>&amp;Gruppenvergleiche:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnEditGroupComparisons.Text" xml:space="preserve">
+    <value>Liste bearbeiten...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabGroupComparisons.Text" xml:space="preserve">
+    <value>Gruppenvergleich</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <data name="$this.Text" xml:space="preserve">
+    <value>Verfeinern</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

@@ -13,7 +13,7 @@ namespace pwiz.SkylineRunner
             "错误：",   // zh-CHS
             "Ошибка:",  // ru
             "Fehler:",  // de
-            "Erreur :"  // fr (es writes "Error:" as English does)
+            "Erreur\u00A0:"  // fr, no-break space before the colon (es writes "Error:" as English does)
         };
 
         public static bool IsErrorLine(string line)

@@ -1,0 +1,399 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <metadata name="modeUIHandler.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>17, 17</value>
+  </metadata>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
+  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="btnCancel.Text" xml:space="preserve">
+    <value>Abbrechen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnNext.Text" xml:space="preserve">
+    <value>&amp;Weiter &gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnPrevious.Text" xml:space="preserve">
+    <value>&lt; &amp;Zurück</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="helpTip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>155, 17</value>
+  </metadata>
+  <data name="btnAddPaths.Text" xml:space="preserve">
+    <value>&amp;Pfade hinzufügen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnAddFile.Text" xml:space="preserve">
+    <value>&amp;Dateien hinzufügen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnAddFile.ToolTip" xml:space="preserve">
+    <value>Eine oder mehrere Dateien aus einem einzelnen Verzeichnis hinzufügen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label7.Text" xml:space="preserve">
+    <value>&amp;Eingabedateien:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnAddDirectory.Text" xml:space="preserve">
+    <value>&amp;Verzeichnis hinzufügen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnAddDirectory.ToolTip" xml:space="preserve">
+    <value>Alle geeigneten Spektrendateien unterhalb eines Stammverzeichnisses hinzufügen.
+Sie können die Häkchen bei Dateien entfernen, die nicht zur Bibliothek hinzugefügt werden sollen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabFiles.Text" xml:space="preserve">
+    <value>Dateien</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbIncludeAmbiguousMatches.Text" xml:space="preserve">
+    <value>Mehrdeutige Übereinstimmungen &amp;einschließen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbIncludeAmbiguousMatches.ToolTip" xml:space="preserve">
+    <value>Aktivieren, um Spektren beizubehalten, die mehreren Peptiden zugeordnet sind.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="actionLabel.Text" xml:space="preserve">
+    <value>&amp;Aktion:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboAction.Items" xml:space="preserve">
+    <value>Erstellen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboAction.Items1" xml:space="preserve">
+    <value>Anhängen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboAction.ToolTip" xml:space="preserve">
+    <value>Wählen Sie, ob eine neue Bibliothek erstellt oder eine
+vorhandene Bibliothek ergänzt werden soll, falls Sie zuvor eine Kopie
+der redundanten Bibliotheksdaten gespeichert haben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbKeepRedundant.Text" xml:space="preserve">
+    <value>Redundante Bibliothek &amp;beibehalten</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbKeepRedundant.ToolTip" xml:space="preserve">
+    <value>Aktivieren, um eine Kopie der redundanten Bibliothek zu behalten,
+der Sie künftig weitere Spektren hinzufügen können.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbFilter.Text" xml:space="preserve">
+    <value>Nach &amp;Dokumentpeptiden filtern</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbFilter.ToolTip" xml:space="preserve">
+    <value>Aktivieren, um nur Übereinstimmungen für die Peptide im Dokument beizubehalten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabFilesSource.Text" xml:space="preserve">
+    <value>Dateien</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabAlphaSource.Text" xml:space="preserve">
+    <value>Carafe</value>
+  </data>
+  <data name="ceLabel.Text" xml:space="preserve">
+    <value>NC&amp;E:</value>
+  </data>
+  <data name="tabKoinaSource.Text" xml:space="preserve">
+    <value>Koina</value>
+  </data>
+  <data name="textPath.ToolTip" xml:space="preserve">
+    <value>Speicherort auf dem Datenträger, an dem die endgültige nicht redundante
+Bibliothek erstellt wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textName.ToolTip" xml:space="preserve">
+    <value>Der Name, unter dem Skyline auf diese Bibliothek verweist</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioAlphaSource.Text" xml:space="preserve">
+    <value>&amp;Carafe</value>
+  </data>
+  <data name="koinaInfoSettingsBtn.Text" xml:space="preserve">
+    <value>Info/Einstellungen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioKoinaSource.Text" xml:space="preserve">
+    <value>&amp;Koina</value>
+  </data>
+  <data name="radioFilesSource.Text" xml:space="preserve">
+    <value>&amp;Dateien</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="dataSourceGroupBox.Text" xml:space="preserve">
+    <value>Datenquelle</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="iRTPeptidesLabel.Text" xml:space="preserve">
+    <value>i&amp;RT-Standardpeptide:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label4.Text" xml:space="preserve">
+    <value>&amp;Name:</value>
+  </data>
+  <data name="btnBrowse.Text" xml:space="preserve">
+    <value>&amp;Durchsuchen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label2.Text" xml:space="preserve">
+    <value>&amp;Ausgabepfad:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabProperties.Text" xml:space="preserve">
+    <value>Eigenschaften</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabPredictFor.Text" xml:space="preserve">
+    <value>Vorhersage für</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabLibraryModel.Text" xml:space="preserve">
+    <value>Bibliotheksmodell</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelLibraryModel.Text" xml:space="preserve">
+    <value>Die DIA-Läufe, auf denen das Modell feinabgestimmt wird. Sie werden zuerst gegen die Protein-FASTA-Datei der nächsten Seite durchsucht, und die vortrainierten Modelle werden auf die gefundenen Ergebnisse abgestimmt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabFasta.Text" xml:space="preserve">
+    <value>Trainings-FASTA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelFasta.Text" xml:space="preserve">
+    <value>Die Protein-FASTA-Datei, gegen die die Läufe für die Feinabstimmung durchsucht werden, und wie sie für die Trainingsbibliothek verdaut wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabModifications.Text" xml:space="preserve">
+    <value>Modifikationen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelModifications.Text" xml:space="preserve">
+    <value>Die festen und variablen Modifikationen, die auf die verdauten Peptide angewendet werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabSearchSettings.Text" xml:space="preserve">
+    <value>Sucheinstellungen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelSearchSettings.Text" xml:space="preserve">
+    <value>Die Peptidsucheinstellungen für die Läufe der Feinabstimmung.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="groupAlphaOptions.Text" xml:space="preserve">
+    <value>Carafe-Optionen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelCarafeModel.Text" xml:space="preserve">
+    <value>&amp;Modell:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbUseGpu.Text" xml:space="preserve">
+    <value>&amp;GPU verwenden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelCarafePredictFor.Text" xml:space="preserve">
+    <value>&amp;Vorhersage für:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbCarafeFineTune.Text" xml:space="preserve">
+    <value>Modell auf DIA-Läufen &amp;feinabstimmen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboCarafePredictFor.Items" xml:space="preserve">
+    <value>Die Vorläufer in diesem Dokument</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboCarafePredictFor.Items1" xml:space="preserve">
+    <value>Die Peptide einer Protein-FASTA-Datei...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelKoinaPredictFor.Text" xml:space="preserve">
+    <value>&amp;Vorhersage für:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelPredictFor.Text" xml:space="preserve">
+    <value>Die FASTA-Datei, die mit den Dokumenteinstellungen verdaut wird, um die Peptidvorläufer zu erzeugen, für die die Bibliothek vorhergesagt wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelFastaPath.Text" xml:space="preserve">
+    <value>&amp;FASTA-Datei:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnBrowseFasta.Text" xml:space="preserve">
+    <value>&amp;Durchsuchen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAddDecoys.Text" xml:space="preserve">
+    <value>&amp;Decoy-Peptide hinzufügen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAddEntrapment.Text" xml:space="preserve">
+    <value>&amp;Entrapment-Peptide hinzufügen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelEntrapmentMethod.Text" xml:space="preserve">
+    <value>&amp;Quelle der Peptidsequenzen:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnBrowseEntrapment.Text" xml:space="preserve">
+    <value>&amp;Durchsuchen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelEntrapmentPercent.Text" xml:space="preserve">
+    <value>Entrapment (% der &amp;Targets):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelEntrapmentInTargetsPercent.Text" xml:space="preserve">
+    <value>&amp;In Zielproteinen (% der Targets):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboKoinaPredictFor.Items" xml:space="preserve">
+    <value>Die Vorläufer in diesem Dokument</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboKoinaPredictFor.Items1" xml:space="preserve">
+    <value>Die Peptide einer Protein-FASTA-Datei...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboEntrapmentMethod.Items" xml:space="preserve">
+    <value>Durchmischte Target-Sequenzen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboEntrapmentMethod.Items1" xml:space="preserve">
+    <value>Eine FASTA-Datei mit Entrapment-Proteinen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <data name="$this.Text" xml:space="preserve">
+    <value>Bibliothek erstellen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

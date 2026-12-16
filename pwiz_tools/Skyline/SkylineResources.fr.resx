@@ -1,0 +1,1703 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AddZipToolHelper_ShouldOverwrite__and_a_conflicting_tool" xml:space="preserve">
+    <value> et un outil en conflit</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddZipToolHelper_ShouldOverwrite_Conflicting_report___0_" xml:space="preserve">
+    <value>Rapport en conflit : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddZipToolHelper_ShouldOverwrite_Conflicting_reports___0_" xml:space="preserve">
+    <value>Rapports en conflit : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddZipToolHelper_ShouldOverwrite_Conflicting_tool___0_" xml:space="preserve">
+    <value>Outil en conflit : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddZipToolHelper_ShouldOverwrite_Error__There_are__0__conflicting_reports" xml:space="preserve">
+    <value>Erreur : il existe {0} rapports en conflit</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddZipToolHelper_ShouldOverwrite_Error__There_is_a_conflicting_report" xml:space="preserve">
+    <value>Erreur : il existe un rapport en conflit</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddZipToolHelper_ShouldOverwrite_Overwriting_report___0_" xml:space="preserve">
+    <value>Remplacement du rapport : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddZipToolHelper_ShouldOverwrite_Overwriting_reports___0_" xml:space="preserve">
+    <value>Remplacement des rapports : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ARG_BGPROTEOME_NAME_name_to_give_protdb_imported_by___background_proteome_file" xml:space="preserve">
+    <value>nom à donner au protdb importé par --background-proteome-file</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_DwellTime_The_dwell_time__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Le dwell time {0} doit être compris entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ErrorArgsExclusiveText_Error__The_arguments__0__and__1__options_cannot_be_used_together_" xml:space="preserve">
+    <value>Erreur : les arguments {0} et {1} ne peuvent pas être utilisés ensemble.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_TOOLS_The_arguments_below_can_be_used_to_install_tools_onto_the_Tools_menu_and_do_not_rely_on_the____in__argument_because_they_independent_of_a_specific_Skyline_document_" xml:space="preserve">
+    <value>Les arguments ci-dessous permettent d'installer des outils dans le menu Outils et ne dépendent pas de l'argument '--in', car ils sont indépendants de tout document Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_TOOLS_Tools_Installation" xml:space="preserve">
+    <value>Installation des outils</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_IsolationListInstrumentType_The_instrument_type__0__is_not_valid_for_isolation_list_export" xml:space="preserve">
+    <value>Le type d'instrument {0} n'est pas valide pour l'exportation d'une liste d'isolement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_MethodInstrumentType_The_instrument_type__0__is_not_valid_for_method_export" xml:space="preserve">
+    <value>Le type d'instrument {0} n'est pas valide pour l'exportation d'une méthode</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ParseArgsInternal______0__or___1__" xml:space="preserve">
+    <value>    {0} ou '{1}'</value>
+    <comment>Two possible values separated by "or" with the second quoted
+Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ParseArgsInternal_Error__Regular_expression__0__cannot_be_parsed_" xml:space="preserve">
+    <value>Erreur : impossible d'analyser l'expression régulière {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ParseArgsInternal_Error__The_specified_working_directory__0__does_not_exist_" xml:space="preserve">
+    <value>Erreur : le répertoire de travail spécifié {0} n'existe pas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_UnknownArgumentMessage_Unexpected_argument__0_" xml:space="preserve">
+    <value>Argument inattendu {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ParseArgsInternal_No_isolation_list_will_be_exported_" xml:space="preserve">
+    <value>Aucune liste d'isolement ne sera exportée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ParseArgsInternal_No_method_will_be_exported_" xml:space="preserve">
+    <value>Aucune méthode ne sera exportée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ParseArgsInternal_No_transition_list_will_be_exported_" xml:space="preserve">
+    <value>Aucune liste de transitions ne sera exportée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ParseArgsInternal_Warning__Incorrect_Usage_of_the___tool_program_macro_command_" xml:space="preserve">
+    <value>Avertissement : utilisation incorrecte de la commande --tool-program-macro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ParseArgsInternal_Warning__The_instrument_type__0__is_not_valid__Please_choose_from_" xml:space="preserve">
+    <value>Avertissement : le type d'instrument {0} n'est pas valide. Choisissez parmi :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ParseExcludeObject_Error__Attempting_to_exclude_an_unknown_object_name___0____Try_one_of_the_following_" xml:space="preserve">
+    <value>Erreur : tentative d'exclusion d'un nom d'objet inconnu '{0}'. Essayez l'un des noms suivants :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_PrimaryTransitionCount_The_primary_transition_count__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Le nombre de transitions principales {0} doit être compris entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_RunLength_The_run_length__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>La durée d'analyse {0} doit être comprise entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ToOptimizeString_The_instrument_parameter__0__is_not_valid_for_optimization_" xml:space="preserve">
+    <value>Le paramètre d'instrument {0} n'est pas valide pour l'optimisation.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_TransListInstrumentType_The_instrument_type__0__is_not_valid_for_transition_list_export" xml:space="preserve">
+    <value>Le type d'instrument {0} n'est pas valide pour l'exportation d'une liste de transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ValidateReintegrateArgs_Error__Model_cutoffs___0___must_be_in_decreasing_order_greater_than_zero_and_less_than__1__" xml:space="preserve">
+    <value>Erreur : les seuils du modèle ({0}) doivent être en ordre décroissant, supérieurs à zéro et inférieurs à {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ValidateReintegrateArgs_Error__Model_cutoffs_cannot_be_applied_in_calibrating_the_Skyline_default_model_" xml:space="preserve">
+    <value>Erreur : les seuils du modèle ne peuvent pas être appliqués lors de l'étalonnage du modèle Skyline par défaut.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_WarnArgRequirementText_Use_of_the_argument__0__requires_one_of_the_following_arguments_" xml:space="preserve">
+    <value>L'utilisation de l'argument {0} nécessite l'un des arguments suivants :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ApplyNamingPattern_Error___0__does_not_match_the_regular_expression_" xml:space="preserve">
+    <value>Erreur : {0} ne correspond pas à l'expression régulière.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ApplyNamingPattern_Error__Match_to_regular_expression_is_empty_for__0__" xml:space="preserve">
+    <value>Erreur : la correspondance avec l'expression régulière est vide pour {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ApplySampleNameRegex_Sample_name___0___does_not_match_the_pattern___1____Ignoring__2_" xml:space="preserve">
+    <value>Le nom d'échantillon '{0}' ne correspond pas au modèle '{1}'. {2} ignoré</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_CreateImsDb_Creating_ion_mobility_library___0___in___1_____" xml:space="preserve">
+    <value>Création de la bibliothèque de mobilité ionique "{0}" dans "{1}"...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_CreateScoringModel_Error__Failed_to_create_scoring_model_" xml:space="preserve">
+    <value>Erreur : échec de la création du modèle de score.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_CreateScoringModel_Error__There_are_no_decoy_peptides_in_the_document__Failed_to_create_scoring_model_" xml:space="preserve">
+    <value>Erreur : le document ne contient aucun peptide leurre. Échec de la création du modèle de score.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_CreateScoringModel_Excluding_feature_score___0__" xml:space="preserve">
+    <value>Exclusion du score de caractéristique '{0}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_CreateScoringModel_Excluding_feature_scores_" xml:space="preserve">
+    <value>Exclusion des scores de caractéristiques :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_CreateUntrainedScoringModel_Error__Excluding_feature_scores_is_not_permitted_with_the_default_Skyline_model_" xml:space="preserve">
+    <value>Erreur : l'exclusion de scores de caractéristiques n'est pas autorisée avec le modèle Skyline par défaut.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportAnnotations_Error__Failure_attempting_to_save_annotations_file__0__" xml:space="preserve">
+    <value>Erreur : échec de l'enregistrement du fichier d'annotations {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportChromatograms_Chromatograms_file__0__exported_successfully_" xml:space="preserve">
+    <value>Fichier de chromatogrammes {0} exporté.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportChromatograms_Error__At_least_one_chromatogram_type_must_be_selected" xml:space="preserve">
+    <value>Erreur : au moins un type de chromatogramme doit être sélectionné</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportChromatograms_Error__Failure_attempting_to_save_chromatograms_file__0_" xml:space="preserve">
+    <value>Erreur : échec de l'enregistrement du fichier de chromatogrammes {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportChromatograms_Error__The_document_must_have_imported_results" xml:space="preserve">
+    <value>Erreur : le document doit contenir des résultats importés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportChromatograms_Exporting_chromatograms_file__0____" xml:space="preserve">
+    <value>Exportation du fichier de chromatogrammes {0}...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_" xml:space="preserve">
+    <value>Erreur : vous devez spécifier un fichier de sortie avec le paramètre --exp-file=path/to/file. Aucune liste de transitions ne sera exportée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Error__the__0__instrument_lacks_support_for_direct_method_export_for_triggered_acquisition_" xml:space="preserve">
+    <value>Erreur : l'instrument {0} ne prend pas en charge l'exportation directe de méthode pour l'acquisition déclenchée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Error__The_file__0__could_not_be_saved___Check_that_the_specified_file_directory_exists_and_is_writeable_" xml:space="preserve">
+    <value>Erreur : impossible d'enregistrer le fichier {0}.  Vérifiez que le répertoire spécifié existe et est accessible en écriture.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Error__The_folder__0__does_not_appear_to_contain_an_Agilent_QQQ_method_template___The_folder_is_expected_to_have_a__m_extension__and_contain_the_file_qqqacqmethod_xsd_" xml:space="preserve">
+    <value>Erreur : le dossier {0} ne semble pas contenir de modèle de méthode Agilent QQQ.  Le dossier doit avoir l'extension .m et contenir le fichier qqqacqmethod.xsd.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Error__the_instrument_type__0__does_not_support_triggered_acquisition_" xml:space="preserve">
+    <value>Erreur : le type d'instrument {0} ne prend pas en charge l'acquisition déclenchée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Error__the_retention_time_prediction_calculator_is_unable_to_score___Check_the_calculator_settings_" xml:space="preserve">
+    <value>Erreur : le calculateur de prédiction du temps de rétention ne peut pas calculer de score.  Vérifiez les paramètres du calculateur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Error__the_retention_time_predictor_is_unable_to_auto_calculate_a_regression___Check_to_make_sure_the_document_contains_times_for_all_of_the_required_standard_peptides_" xml:space="preserve">
+    <value>Erreur : le prédicteur de temps de rétention ne peut pas calculer automatiquement de régression.  Vérifiez que le document contient les temps de tous les peptides standards requis.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Error__the_specified_replicate__0__does_not_exist_in_the_document_" xml:space="preserve">
+    <value>Erreur : le réplicat spécifié {0} n'existe pas dans le document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Error__The_template_extension__0__does_not_match_the_expected_extension_for_the_instrument__1___No_method_will_be_exported_" xml:space="preserve">
+    <value>Erreur : l'extension de modèle {0} ne correspond pas à l'extension attendue pour l'instrument {1}. Aucune méthode ne sera exportée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Error__to_export_a_scheduled_method__you_must_first_choose_a_retention_time_predictor_in_Peptide_Settings___Prediction_" xml:space="preserve">
+    <value>Erreur : pour exporter une méthode programmée, vous devez d'abord choisir un prédicteur de temps de rétention dans Paramètres des peptides / Prédiction.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Error__To_export_a_scheduled_method__you_must_first_import_results_for_all_peptides_in_the_document_" xml:space="preserve">
+    <value>Erreur : pour exporter une méthode programmée, vous devez d'abord importer des résultats pour tous les peptides du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_The_folder__0__does_not_appear_to_contain_an_Agilent_MassHunter_12_method_template__The_folder_is_expected_to_have_a__m_extension_" xml:space="preserve">
+    <value>Le dossier {0} ne semble pas contenir de modèle de méthode Agilent MassHunter 12. Le dossier doit avoir l'extension .m.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Warning__Max_transitions_per_injection_must_be_set_to_some_value_between__0__and__1__for_export_strategies__protein__and__buckets__and_for_scheduled_methods__You_specified__3___Defaulting_to__2__" xml:space="preserve">
+    <value>Avertissement : le nombre max. de transitions par injection doit être compris entre {0} et {1} pour les stratégies d'exportation "protein" et "buckets" et pour les méthodes programmées. Vous avez spécifié {3}. Valeur par défaut utilisée : {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Warning__No_export_strategy_specified__from__single____protein__or__buckets____Defaulting_to__single__" xml:space="preserve">
+    <value>Avertissement : aucune stratégie d'exportation spécifiée (parmi "single", "protein" ou "buckets"). Valeur par défaut utilisée : "single".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Warning__The_add_energy_ramp_parameter_is_only_applicable_for_Thermo_transition_lists__This_parameter_will_be_ignored_" xml:space="preserve">
+    <value>Avertissement : le paramètre add-energy-ramp ne s'applique qu'aux listes de transitions Thermo. Ce paramètre sera ignoré.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Warning__The_vendor__0__does_not_match_the_vendor_in_either_the_CE_or_DP_prediction_setting___Continuing_exporting_a_transition_list_anyway___" xml:space="preserve">
+    <value>Avertissement : le constructeur {0} ne correspond au constructeur ni du paramètre de prédiction CE ni du paramètre de prédiction DP.  L'exportation de la liste de transitions se poursuit malgré tout...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_You_must_export_a__0__transition_list_and_manually_import_it_into_a_method_file_using_vendor_software_" xml:space="preserve">
+    <value>Vous devez exporter une liste de transitions {0} et l'importer manuellement dans un fichier de méthode à l'aide du logiciel du constructeur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportLiveReport_Check_to_make_sure_it_is_not_read_only_" xml:space="preserve">
+    <value>Vérifiez qu'il n'est pas en lecture seule.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportLiveReport_Error__Failure_attempting_to_save__0__report_to__1__" xml:space="preserve">
+    <value>Erreur : échec de l'enregistrement du rapport {0} dans {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportLiveReport_Error__The_report__0__could_not_be_saved_to__1__" xml:space="preserve">
+    <value>Erreur : impossible d'enregistrer le rapport {0} dans {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportLiveReport_Error__The_report__0__does_not_exist__If_it_has_spaces_in_its_name__use__double_quotes__around_the_entire_list_of_command_parameters_" xml:space="preserve">
+    <value>Erreur : le rapport {0} n'existe pas. Si son nom contient des espaces, placez toute la liste des paramètres de commande entre "guillemets doubles".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportLiveReport_Exporting_report__0____" xml:space="preserve">
+    <value>Exportation du rapport {0}...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportLiveReport_Report__0__exported_successfully_to__1__" xml:space="preserve">
+    <value>Rapport {0} exporté dans {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportMProphetFeatures_Error__Failure_attempting_to_save_mProphet_features_file__0__" xml:space="preserve">
+    <value>Erreur : échec de l'enregistrement du fichier de caractéristiques mProphet {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportSpecLib_Error__Failure_attempting_to_save_spectral_library_file__0__" xml:space="preserve">
+    <value>Erreur : échec de l'enregistrement du fichier de bibliothèque spectrale {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_FindBackgroundProteome_Warning__Could_not_find_the_background_proteome_file__0__" xml:space="preserve">
+    <value>Avertissement : fichier de protéome de fond {0} introuvable.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_FindIonMobilityDatabase_Error__Could_not_find_the_ion_mobility_library__0__" xml:space="preserve">
+    <value>Erreur : bibliothèque de mobilité ionique {0} introuvable.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_FindIrtDatabase_Error__Could_not_find_the_iRT_database__0__" xml:space="preserve">
+    <value>Erreur : base de données iRT {0} introuvable.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_FindOptimizationDatabase_Could_not_find_the_optimization_library__0__" xml:space="preserve">
+    <value>Bibliothèque d'optimisation {0} introuvable.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_GetDataSources_Error__Failure_reading_file_information_from_directory__0__" xml:space="preserve">
+    <value>Erreur : échec de la lecture des informations sur les fichiers du répertoire {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_GetDataSources_Error__No_data_sources_found_in_directory__0__" xml:space="preserve">
+    <value>Erreur : aucune source de données trouvée dans le répertoire {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportAnnotations_Error__Failed_while_reading_annotations_" xml:space="preserve">
+    <value>Erreur : échec de la lecture des annotations.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportPeakBoundaries_Error__Failed_importing_peak_boundaries_" xml:space="preserve">
+    <value>Erreur : échec de l'importation des limites des pics.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportPeakBoundaries_Importing_peak_boundaries_from__0_" xml:space="preserve">
+    <value>Importation des limites des pics depuis {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportPeakBoundaries_Warning__The_following__0__file_or_replicate_names_in_the_peak_boundaries_file_were_not_recognized_and_were_ignored_" xml:space="preserve">
+    <value>Avertissement : les {0} noms de fichiers ou de réplicats suivants du fichier de limites des pics n'ont pas été reconnus et ont été ignorés :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportPeakBoundaries_Warning__The_following__0__peptide__file__and_charge_state_combinations_were_not_recognized_and_were_ignored_" xml:space="preserve">
+    <value>Avertissement : les {0} combinaisons peptide, fichier et état de charge suivantes n'ont pas été reconnues et ont été ignorées :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportPeakBoundaries_Warning__The_following__0__peptides_in_the_peak_boundaries_file_were_not_recognized_and_were_ignored_" xml:space="preserve">
+    <value>Avertissement : les {0} peptides suivants du fichier de limites des pics n'ont pas été reconnus et ont été ignorés :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportPeakBoundaries_Warning__The_following_file_or_replicate_name_in_the_peak_boundaries_file_was_not_recognized_and_was_ignored_" xml:space="preserve">
+    <value>Avertissement : le nom de fichier ou de réplicat suivant du fichier de limites des pics n'a pas été reconnu et a été ignoré :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportPeakBoundaries_Warning__The_following_peptide__file__and_charge_state_combination_was_not_recognized_and_was_ignored_" xml:space="preserve">
+    <value>Avertissement : la combinaison peptide, fichier et état de charge suivante n'a pas été reconnue et a été ignorée :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportPeakBoundaries_Warning__The_following_peptide_in_the_peak_boundaries_file_was_not_recognized_and_was_ignored_" xml:space="preserve">
+    <value>Avertissement : le peptide suivant du fichier de limites des pics n'a pas été reconnu et a été ignoré :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportPeakBoundaries_Warning__line__0____1_" xml:space="preserve">
+    <value>ligne {0} : {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportResultsFile__0______1___Note__The_file_has_already_been_imported__Ignoring___" xml:space="preserve">
+    <value>{0} -&gt; {1}  Remarque : le fichier a déjà été importé. Il est ignoré...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportResultsFile_Adding_results___" xml:space="preserve">
+    <value>Ajout des résultats...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportResultsFile_File_write_date__0__is_after___import_before_date__1___Ignoring___" xml:space="preserve">
+    <value>La date d'écriture du fichier {0} est postérieure à la date --import-before {1}. Fichier ignoré...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportResultsFile_File_write_date__0__is_before___import_on_or_after_date__1___Ignoring___" xml:space="preserve">
+    <value>La date d'écriture du fichier {0} est antérieure à la date --import-on-or-after {1}. Fichier ignoré...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportResultsInDir_Error__Could_not_get_last_write_time_for_file__0__" xml:space="preserve">
+    <value>Erreur : impossible d'obtenir la date de dernière écriture du fichier {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportSearch_Adding_1_modification_" xml:space="preserve">
+    <value>Ajout d'une modification.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportSearch_Loading_library" xml:space="preserve">
+    <value>Chargement de la bibliothèque</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportSearch_Warning__Unable_to_locate_results_file___0__" xml:space="preserve">
+    <value>Avertissement : fichier de résultats '{0}' introuvable</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportSearchInternal_Error__iRT_standard_set_to__0___but_multiple_iRT_standards_were_found__iRT_standard_must_be_set_explicitly_" xml:space="preserve">
+    <value>Erreur : le standard iRT est défini sur {0}, mais plusieurs standards iRT ont été trouvés. Le standard iRT doit être défini explicitement.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportSearchInternal_The_iRT_standard_name___0___is_invalid_" xml:space="preserve">
+    <value>Le nom de standard iRT '{0}' n'est pas valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportSkyr_" xml:space="preserve">
+    <value>Erreur : échec du chargement de {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportSkyr_Error___0__does_not_exist____report_add_command_failed_" xml:space="preserve">
+    <value>Erreur : {0} n'existe pas. Échec de la commande --report-add.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportSkyr_Error__Reports_could_not_be_imported_from__0_" xml:space="preserve">
+    <value>Erreur : impossible d'importer les rapports depuis {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportToolsFromZip_Error__Canceled_installing_tools_from__0__" xml:space="preserve">
+    <value>Erreur : installation des outils depuis {0} annulée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportToolsFromZip_Error__to_import_tools_from_a_zip_you_must_specify_a_path___tool_add_zip_must_be_followed_by_an_existing_path_" xml:space="preserve">
+    <value>Erreur : pour importer des outils depuis un fichier zip, vous devez spécifier un chemin : --tool-add-zip doit être suivi d'un chemin existant.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportToolsFromZip_Installing_tools_from__0_" xml:space="preserve">
+    <value>Installation des outils depuis {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportTransitionList_Error__Imported_assay_library__0__lacks_ion_abundance_values_" xml:space="preserve">
+    <value>Erreur : la bibliothèque d'essais importée {0} ne contient pas de valeurs d'abondance des ions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportTransitionList_Error__Imported_assay_library__0__lacks_iRT_and_ion_abundance_values_" xml:space="preserve">
+    <value>Erreur : la bibliothèque d'essais importée {0} ne contient pas de valeurs iRT ni d'abondance des ions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportTransitionList_Error__Imported_assay_library__0__lacks_iRT_values_" xml:space="preserve">
+    <value>Erreur : la bibliothèque d'essais importée {0} ne contient pas de valeurs iRT.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportTransitionList_Importing_iRT_transition_list__0_" xml:space="preserve">
+    <value>Importation de la liste de transitions iRT {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_LogDocumentDelta_Added___0_" xml:space="preserve">
+    <value>Ajouté : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_LogDocumentDelta_Removed___0_" xml:space="preserve">
+    <value>Supprimé : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_MinimizeResults_Limiting_chromatogram_noise_to______0__minutes_around_peak___" xml:space="preserve">
+    <value>Limitation du bruit des chromatogrammes à +/- {0} minutes autour du pic...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_MinimizeResults_Minimizing_results_to__0_" xml:space="preserve">
+    <value>Réduction des résultats dans {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_MinimizeResults_Removing_unused_chromatograms___" xml:space="preserve">
+    <value>Suppression des chromatogrammes inutilisés...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_PerformExportOperations_Error__No_new_results_added__Skipping_Panorama_import_" xml:space="preserve">
+    <value>Erreur : aucun nouveau résultat ajouté. Importation dans Panorama ignorée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_RefineDocument_Choose_one_of__0_" xml:space="preserve">
+    <value>Choisissez parmi {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_RefineDocument_Error__The_label_type___0___was_not_found_in_the_document_" xml:space="preserve">
+    <value>Erreur : le type de marquage '{0}' est introuvable dans le document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_Reintegrate_Error__Failed_to_reintegrate_peaks_successfully_" xml:space="preserve">
+    <value>Erreur : échec de la réintégration des pics.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_Reintegrate_Error__The_current_peak_scoring_model_is_incompatible_with_one_or_more_peptides_in_the_document__Please_train_a_new_model_" xml:space="preserve">
+    <value>Erreur : le modèle de score des pics actuel n'est pas compatible avec un ou plusieurs peptides du document. Veuillez entraîner un nouveau modèle.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ReintegratePeaks_Error__Unknown_peak_scoring_model___0__" xml:space="preserve">
+    <value>Erreur : modèle de score des pics inconnu '{0}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ReintegratePeaks_Error__You_must_first_import_results_into_the_document_before_reintegrating_" xml:space="preserve">
+    <value>Erreur : vous devez d'abord importer des résultats dans le document avant la réintégration.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_RemoveResults_Removed__0__" xml:space="preserve">
+    <value>{0} supprimé.</value>
+    <comment>Context is removed file
+Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_RemoveResults_Removing_all_results" xml:space="preserve">
+    <value>Suppression de tous les résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_RemoveResults_Removing_results_before_" xml:space="preserve">
+    <value>Suppression des résultats antérieurs au </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_Run_Error__Failed_to_get_optimization_function__0____1_" xml:space="preserve">
+    <value>Erreur : impossible d'obtenir la fonction d'optimisation {0}. {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_Run_Error__Failed_to_open_log_file__0_" xml:space="preserve">
+    <value>Erreur : impossible d'ouvrir le fichier journal {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_Run_Error__Failure_occurred__Exiting___" xml:space="preserve">
+    <value>Erreur : une défaillance s'est produite. Fermeture...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_Run_Error__You_cannot_simultaneously_export_a_transition_list_and_a_method___Neither_will_be_exported__" xml:space="preserve">
+    <value>Erreur : vous ne pouvez pas exporter simultanément une liste de transitions et une méthode.  Aucune des deux ne sera exportée. Veuillez modifier les paramètres de la ligne de commande.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_Run_Exiting___" xml:space="preserve">
+    <value>Fermeture...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_Run_Not_setting_library_" xml:space="preserve">
+    <value>Bibliothèque non définie.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_Run_Writing_to_log_file__0_" xml:space="preserve">
+    <value>Écriture dans le fichier journal {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_RunBatchCommands_Error___0__does_not_exist____batch_commands_failed_" xml:space="preserve">
+    <value>Erreur : {0} n'existe pas. Échec de --batch-commands.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_RunBatchCommands_Error__failed_to_open_file__0____batch_commands_command_failed_" xml:space="preserve">
+    <value>Erreur : impossible d'ouvrir le fichier {0}. Échec de la commande --batch-commands.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SaveFile_Saving_file___" xml:space="preserve">
+    <value>Enregistrement du fichier...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SaveSettings_Error__Failed_saving_to_the_user_configuration_file_" xml:space="preserve">
+    <value>Erreur : échec de l'enregistrement dans le fichier de configuration utilisateur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SetAnnotations_" xml:space="preserve">
+    <value>Erreur : une annotation nommée '{0}' existe déjà.  Utilisez --annotation-conflict-resolution= &lt;overwrite | skip&gt;.  L'annotation nommée '{0}' n'a pas été ajoutée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SetFilterSettings_Error__Failed_attempting_to_change_the_transition_filter_settings_" xml:space="preserve">
+    <value>Erreur : échec de la modification des paramètres du filtre des transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SetFullScanSettings_Error__Failed_attempting_to_change_the_transiton_full_scan_settings_" xml:space="preserve">
+    <value>Erreur : échec de la modification des paramètres de balayage complet des transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SetImsSettings_Changing_ion_mobility_spectral_library_resolving_power_to__0__" xml:space="preserve">
+    <value>Modification du pouvoir de résolution de la bibliothèque spectrale de mobilité ionique : {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SetImsSettings_Enabling_extraction_based_on_spectral_library_ion_mobility_values_" xml:space="preserve">
+    <value>Activation de l'extraction fondée sur les valeurs de mobilité ionique de la bibliothèque spectrale.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SetImsSettings_Error__Failed_attempting_to_change_the_ion_mobility_settings_" xml:space="preserve">
+    <value>Erreur : échec de la modification des paramètres de mobilité ionique.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SetInstrumentSettings_Error__Failed_attempting_to_change_the_transition_instrument_settings_" xml:space="preserve">
+    <value>Erreur : échec de la modification des paramètres d'instrument des transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SetLibrary_Error__The_file__0__appears_to_be_a_redundant_library_" xml:space="preserve">
+    <value>Erreur : le fichier {0} semble être une bibliothèque redondante.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SetLibrarySettings_Error__Failed_attempting_to_change_the_transition_library_settings_" xml:space="preserve">
+    <value>Erreur : échec de la modification des paramètres de bibliothèque des transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SetPeptideDigestSettings_Error__Failed_attempting_to_change_the_peptide_digestion_settings_" xml:space="preserve">
+    <value>Erreur : échec de la modification des paramètres de digestion des peptides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SetPeptideFilterSettings_Error__Failed_attempting_to_change_the_peptide_filter_settings_" xml:space="preserve">
+    <value>Erreur : échec de la modification des paramètres du filtre des peptides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SetPredictTranSettings_Error__Failed_attempting_to_change_the_transition_prediction_settings_" xml:space="preserve">
+    <value>Erreur : échec de la modification des paramètres de prédiction des transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandProgressMonitor_UpdateProgressInternal_Message__" xml:space="preserve">
+    <value>Message : </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandWaitBroker_UpdateProgress_Waiting___" xml:space="preserve">
+    <value>En attente...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandWaitBroker_Wait_Done" xml:space="preserve">
+    <value>Terminé</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportSkyrHelper_ResolveImportConflicts_" xml:space="preserve">
+    <value>Les noms suivants existent déjà :
+
+{0}
+
+</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportSkyrHelper_ResolveImportConflicts_The_name___0___already_exists_" xml:space="preserve">
+    <value>Le nom '{0}' existe déjà.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PanoramaHelper_ValidateFolder_Exception_" xml:space="preserve">
+    <value>Erreur : une erreur inconnue s'est produite lors de la vérification de l'accès au dossier Panorama '{0}' sur le serveur {1}.
+{2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PanoramaHelper_ValidateFolder_PanoramaServerException_" xml:space="preserve">
+    <value>Erreur : impossible de vérifier l'accès au dossier Panorama.
+{0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PanoramaHelper_ValidateServer_PanoramaServerException_" xml:space="preserve">
+    <value>Erreur : impossible de vérifier les informations du serveur Panorama.
+{0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PanoramaPublishHelper_PublishDocToPanorama_" xml:space="preserve">
+    <value>Erreur inconnue lors du chargement sur Panorama.
+{0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PanoramaPublishHelper_PublishDocToPanorama_Error__An_import_error_occurred_on_the_Panorama_server__0__" xml:space="preserve">
+    <value>Erreur : une erreur d'importation s'est produite sur le serveur Panorama {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PanoramaPublishHelper_PublishDocToPanorama_Error__Document_import_was_cancelled_on_the_Panorama_server__0__" xml:space="preserve">
+    <value>Erreur : l'importation du document a été annulée sur le serveur Panorama {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PanoramaPublishHelper_PublishDocToPanorama_Error_details_can_be_found_at__0_" xml:space="preserve">
+    <value>Les détails de l'erreur sont disponibles à l'adresse {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PanoramaPublishHelper_PublishDocToPanorama_Job_details_can_be_found_at__0__" xml:space="preserve">
+    <value>Les détails de la tâche sont disponibles à l'adresse {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PanoramaPublishHelper_PublishDocToPanorama_Uploading_document_to_Panorama" xml:space="preserve">
+    <value>Chargement du document vers Panorama</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_CheckNativeLibraries_Failed_to_load_required_native_libraries" xml:space="preserve">
+    <value>Skyline n'a pas pu charger une bibliothèque native requise. Cela peut être dû à une stratégie de sécurité Windows (Application Control) qui bloque le fichier, ou à une installation endommagée.
+
+{0}
+
+Essayez de désinstaller puis de réinstaller Skyline, ou contactez votre service informatique si le problème persiste.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_CheckNativeLibraries_Troubleshooting" xml:space="preserve">
+    <value>Récupération après une installation endommagée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Main_Copying_external_tools_from_a_previous_installation" xml:space="preserve">
+    <value>Copie des outils externes depuis une installation précédente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Main_Install_32_bit__0__" xml:space="preserve">
+    <value>Installer {0} 32 bits</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Main_You_are_attempting_to_run_a_64_bit_version_of__0__on_a_32_bit_OS_Please_install_the_32_bit_version" xml:space="preserve">
+    <value>Vous essayez d'exécuter une version 64 bits de {0} sur un système d'exploitation 32 bits. Veuillez installer la version 32 bits.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Main_The_Parquet_dll_at__0__is_not_the_version__1__requires__Reinstall__1__" xml:space="preserve">
+    <value>Le fichier Parquet.dll situé dans {0} n'est pas la version requise par {1}. Réinstallez {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ParseStartPageArg_Invalid_argument__0___Use__start_page_true_or__start_page_false" xml:space="preserve">
+    <value>Argument non valide '{0}'. Utilisez --start-page=true ou --start-page=false.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SelectSettingsHandler_ToolStripMenuItemClick_Do_you_want_to_save_your_current_settings_before_switching" xml:space="preserve">
+    <value>Voulez-vous enregistrer vos paramètres actuels avant de changer ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Add" xml:space="preserve">
+    <value>Ajouter</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_AddMolecule_Add_custom_product_ion__0_" xml:space="preserve">
+    <value>Ajouter l'ion produit personnalisé {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_AddMolecule_Add_Transition" xml:space="preserve">
+    <value>Ajouter une transition</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_AddMolecule_Custom_molecules_cannot_be_added_to_a_peptide_list_" xml:space="preserve">
+    <value>Impossible d'ajouter des molécules personnalisées à une liste de peptides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_AddMolecule_Custom_molecules_cannot_be_added_to_a_protein_" xml:space="preserve">
+    <value>Impossible d'ajouter des molécules personnalisées à une protéine.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_AddSmallMolecule_Add_Precursor" xml:space="preserve">
+    <value>Ajouter un précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_AddSmallMolecule_Add_small_molecule__0_" xml:space="preserve">
+    <value>Ajouter la molécule {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_AddSmallMolecule_Add_Small_Molecule_and_Precursor" xml:space="preserve">
+    <value>Ajouter une molécule et un précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_AddSmallMolecule_Add_small_molecule_precursor__0_" xml:space="preserve">
+    <value>Ajouter le précurseur de molécule {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_AddStandardsToDocument_Add_standard_peptides" xml:space="preserve">
+    <value>Ajouter des peptides standards</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_BuildAreaGraphMenu_Show_Expected" xml:space="preserve">
+    <value>Afficher les valeurs attendues</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_BuildAreaGraphMenu_Show_Library" xml:space="preserve">
+    <value>Afficher la bibliothèque</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ChangeDocPanoramaUri_Store_Panorama_upload_location" xml:space="preserve">
+    <value>Enregistrer l'emplacement de chargement Panorama</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ChangeSettings_Change_settings" xml:space="preserve">
+    <value>Modifier les paramètres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_CheckResults_Click_OK_to_open_the_document_anyway" xml:space="preserve">
+    <value>Cliquez sur OK pour ouvrir le document malgré tout.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_CheckResults_The_data_file___0___is_missing__and_the_following_original_instrument_output_could_not_be_found_" xml:space="preserve">
+    <value>Le fichier de données '{0}' est manquant et les sorties d'instrument d'origine suivantes sont introuvables :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_CheckRetentionTimeFilter_NoReplicatesAvailableForPrediction" xml:space="preserve">
+    <value>Le filtre de temps de rétention de l'onglet Balayage complet des Paramètres des transitions est configuré pour utiliser le temps de rétention prédit, mais l'algorithme de prédiction n'a pas été étalonné. Voulez-vous générer des chromatogrammes sur tout le gradient ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_CheckSaveDocument_Do_you_want_to_save_changes" xml:space="preserve">
+    <value>Voulez-vous enregistrer les modifications ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_CheckSaveDocument_No" xml:space="preserve">
+    <value>Non</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_CheckSaveDocument_Yes" xml:space="preserve">
+    <value>Oui</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ConnectLibrarySpecs_Could_not_find_the_spectral_library__0__for_this_document__Without_the_library__no_spectrum_ID_information_will_be_available_" xml:space="preserve">
+    <value>Bibliothèque spectrale {0} introuvable pour ce document. Sans cette bibliothèque, aucune information d'identification des spectres ne sera disponible.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ConnectLibrarySpecs_Find_Spectral_Library" xml:space="preserve">
+    <value>Rechercher la bibliothèque spectrale</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ConnectLibrarySpecs_Spectral_Library" xml:space="preserve">
+    <value>Bibliothèque spectrale</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_crashSkylineMenuItem_Click_Are_you_sure_you_want_to_abruptly_terminate_Skyline__You_will_lose_all_unsaved_work_" xml:space="preserve">
+    <value>Voulez-vous vraiment arrêter brutalement Skyline ? Tout le travail non enregistré sera perdu.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_CreateRegression_Set_regression__0__" xml:space="preserve">
+    <value>Définir la régression {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_DocumentUI_The_DocumentUI_property_may_only_be_accessed_on_the_UI_thread" xml:space="preserve">
+    <value>La propriété DocumentUI n'est accessible que depuis le thread de l'interface utilisateur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ExportLayout_Failure_attempting_to_save_the_window_layout_file__0__" xml:space="preserve">
+    <value>Échec de l'enregistrement du fichier de disposition des fenêtres {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FILTER_SKY_VIEW_Window_Layout_Files" xml:space="preserve">
+    <value>Fichiers de disposition des fenêtres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FindBackgroundProteome_Background_Proteome" xml:space="preserve">
+    <value>Protéome de fond</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FindBackgroundProteome_Find_Background_Proteome" xml:space="preserve">
+    <value>Rechercher le protéome de fond</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FindBackgroundProteome_Proteome_File" xml:space="preserve">
+    <value>Fichier du protéome</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FindIonMobilityDatabase_ion_mobility_library_files" xml:space="preserve">
+    <value>fichiers de bibliothèque de mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FindIonMobilityDatabase_The_ion_mobility_library_specified_could_not_be_opened_" xml:space="preserve">
+    <value>Impossible d'ouvrir la bibliothèque de mobilité ionique spécifiée :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FindIonMobilityLibrary_Find_Ion_Mobility_Library" xml:space="preserve">
+    <value>Rechercher la bibliothèque de mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FindIonMobilityLibrary_Ion_Mobility_Library" xml:space="preserve">
+    <value>Bibliothèque de mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FindIrtDatabase_Find_iRT_Calculator" xml:space="preserve">
+    <value>Rechercher le calculateur iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FindIrtDatabase_iRT_Calculator" xml:space="preserve">
+    <value>Calculateur iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FindIrtDatabase_iRT_Database_Files" xml:space="preserve">
+    <value>Fichiers de base de données iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FindIrtDatabase_The_database_file_specified_could_not_be_opened" xml:space="preserve">
+    <value>Impossible d'ouvrir le fichier de base de données spécifié :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FindOptimizationDatabase_Find_Optimization_Library" xml:space="preserve">
+    <value>Rechercher la bibliothèque d'optimisation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FindOptimizationDatabase_Optimization_Library" xml:space="preserve">
+    <value>Bibliothèque d'optimisation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FindOptimizationDatabase_Optimization_Library_Files" xml:space="preserve">
+    <value>Fichiers de bibliothèque d'optimisation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_FindOptimizationDatabase_The_database_file_specified_could_not_be_opened_" xml:space="preserve">
+    <value>Impossible d'ouvrir le fichier de base de données spécifié :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_graphChromatogram_ChangedPeakBounds_Change_peak_end_to__0_F01_" xml:space="preserve">
+    <value>Modifier la fin du pic à {0:F01}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_graphChromatogram_ChangedPeakBounds_Change_peak_start_to__0_F01_" xml:space="preserve">
+    <value>Modifier le début du pic à {0:F01}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_graphChromatogram_ChangedPeakBounds_Change_peak_to__0_F01___1_F01_" xml:space="preserve">
+    <value>Modifier le pic à {0:F01}-{1:F01}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_graphChromatogram_ChangedPeakBounds_Change_peaks" xml:space="preserve">
+    <value>Modifier les pics</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_graphChromatogram_ChangedPeakBounds_Remove_peak" xml:space="preserve">
+    <value>Supprimer le pic</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_graphChromatogram_ClickedChromatogram_The_raw_file_must_be_re_imported_in_order_to_show_full_scans___0_" xml:space="preserve">
+    <value>Le fichier brut doit être réimporté pour afficher les scans complets : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_graphChromatogram_PickedPeak_Libraries_must_be_loaded" xml:space="preserve">
+    <value>L'intégration des pics ne peut pas être modifiée avant la fin du chargement des bibliothèques. Veuillez patienter jusqu'à la fin du chargement des bibliothèques.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_graphChromatogram_PickedPeak_Pick_peak__0_F01_" xml:space="preserve">
+    <value>Sélectionner le pic {0:F01}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_HasFileToOpen_Opening_a_document_inside_a_ZIP_file_is_not_supported_" xml:space="preserve">
+    <value>L'ouverture d'un document contenu dans un fichier ZIP n'est pas prise en charge.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_HasFileToOpen_Unzip_the_file__0__first_and_then_open_the_extracted_file__1__" xml:space="preserve">
+    <value>Décompressez d'abord le fichier {0}, puis ouvrez le fichier extrait {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportAnnotations_Import_Annotations" xml:space="preserve">
+    <value>Importer des annotations</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportAssayLibrary_There_is_an_existing_library_with_the_same_name__0__as_the_document_library_to_be_created__Overwrite_" xml:space="preserve">
+    <value>Une bibliothèque portant le même nom {0} que la bibliothèque de document à créer existe déjà. Voulez-vous la remplacer ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportAssayLibrary_You_must_save_the_Skyline_document_in_order_to_import_an_assay_library_" xml:space="preserve">
+    <value>Vous devez enregistrer le document Skyline pour importer une bibliothèque d'essais.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_importAssayLibraryMenuItem_Click_Assay_Library" xml:space="preserve">
+    <value>Bibliothèque d'essais</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_importAssayLibraryMenuItem_Click_Import_Assay_Library" xml:space="preserve">
+    <value>Importer une bibliothèque d'essais</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_importDocumentMenuItem_Click_Failed_importing_file__0__1__" xml:space="preserve">
+    <value>Échec de l'importation du fichier {0}. {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_importDocumentMenuItem_Click_Failed_importing_files" xml:space="preserve">
+    <value>Échec de l'importation des fichiers :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_importDocumentMenuItem_Click_Import_Skyline_Document" xml:space="preserve">
+    <value>Importer un document Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportFasta_OK" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="SkylineWindow_ImportFasta_Would_you_like_to_use_the_Unimod_definitions_for_the_following_modifications" xml:space="preserve">
+    <value>Voulez-vous utiliser les définitions Unimod pour les modifications suivantes ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportFiles_Import_Skyline_document_data" xml:space="preserve">
+    <value>Importer les données du document Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList__0__transitions_added" xml:space="preserve">
+    <value>{0} transitions ajoutées</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList__Create___" xml:space="preserve">
+    <value>&amp;Créer...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList__Keep" xml:space="preserve">
+    <value>&amp;Conserver</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList__Overwrite" xml:space="preserve">
+    <value>&amp;Remplacer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList__Skip" xml:space="preserve">
+    <value>&amp;Ignorer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList_Adding_iRT_values_" xml:space="preserve">
+    <value>Ajout des valeurs iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList_Analyzing_input__0_" xml:space="preserve">
+    <value>Analyse de l'entrée {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList_Associate_Proteins_enabled" xml:space="preserve">
+    <value>Association des protéines activée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList_Columns_identified_as__0_" xml:space="preserve">
+    <value>Colonnes identifiées comme {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList_Disable" xml:space="preserve">
+    <value>&amp;Désactiver</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList_Enable" xml:space="preserve">
+    <value>&amp;Activer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList_Finishing_up_import" xml:space="preserve">
+    <value>Finalisation de l'importation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList_Keep_the_existing_iRT_values_or_overwrite_with_imported_values_" xml:space="preserve">
+    <value>Conserver les valeurs iRT existantes ou les remplacer par les valeurs importées ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList_The_file_does_not_contain_intensities__Valid_column_names_for_intensities_are_" xml:space="preserve">
+    <value>Le fichier ne contient pas d'intensités. Les noms de colonnes valides pour les intensités sont :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList_The_file_does_not_contain_iRTs__Valid_column_names_for_iRTs_are_" xml:space="preserve">
+    <value>Le fichier ne contient pas de valeurs iRT. Les noms de colonnes valides pour les valeurs iRT sont :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList_Unexpected_document_change_during_operation___0_" xml:space="preserve">
+    <value>Modification inattendue du document pendant l'opération : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList_You_must_save_the_Skyline_document_in_order_to_create_a_spectral_library_from_a_transition_list_" xml:space="preserve">
+    <value>Vous devez enregistrer le document Skyline pour créer une bibliothèque spectrale à partir d'une liste de transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassListIntensities_Creating_Spectral_Library" xml:space="preserve">
+    <value>Création de la bibliothèque spectrale</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassListIrts_The_standard_peptides_do_not_appear_to_be_on_the_iRT_C18_scale__Would_you_like_to_recalibrate_them_to_this_scale_" xml:space="preserve">
+    <value>Les peptides standards ne semblent pas être sur l'échelle iRT-C18. Voulez-vous les réétalonner sur cette échelle ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_importMassListMenuItem_Click_Import_transition_list" xml:space="preserve">
+    <value>Importer une liste de transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_importMassListMenuItem_Click_Import_Transition_List_title" xml:space="preserve">
+    <value>Importer une liste de transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportPeakBoundaries_Import_PeakBoundaries" xml:space="preserve">
+    <value>Importer les limites des pics</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportPeakBoundaries_Unexpected_document_change_during_operation" xml:space="preserve">
+    <value>Modification inattendue du document pendant l'opération.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportPeakBoundariesFile_Failed_reading_the_file__0__" xml:space="preserve">
+    <value>Échec de la lecture du fichier {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportResults_Are_you_sure__Peak_scoring_models_trained_with_non_matching_targets_and_decoys_may_produce_incorrect_results_" xml:space="preserve">
+    <value>Voulez-vous vraiment continuer ? Les modèles de score des pics entraînés avec des cibles et des leurres qui ne correspondent pas peuvent produire des résultats incorrects.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportResults_Continue" xml:space="preserve">
+    <value>&amp;Continuer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportResults_Do_you_want_to_continue_" xml:space="preserve">
+    <value>Voulez-vous continuer ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportResults_Do_you_want_to_generate_new_decoys_or_continue_with_the_current_decoys_" xml:space="preserve">
+    <value>Voulez-vous générer de nouveaux leurres ou continuer avec les leurres actuels ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportResults_Generate" xml:space="preserve">
+    <value>&amp;Générer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportResults_Import__0__" xml:space="preserve">
+    <value>Importer {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportResults_Import_results" xml:space="preserve">
+    <value>Importer les résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportResults_The_document_contains_a_decoy_that_does_not_match_the_targets_" xml:space="preserve">
+    <value>Le document contient un leurre qui ne correspond pas aux cibles :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportResults_The_following_iRT_standard_peptides_are_missing_from_the_document_" xml:space="preserve">
+    <value>Les peptides standards iRT suivants sont absents du document :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportResults_This_document_does_not_contain_decoy_peptides__Would_you_like_to_add_decoy_peptides_before_extracting_chromatograms__After_chromatogram_extraction_is_finished__Skyline_will_use_the_decoy_and_target_chromatograms_to_train_a_peak_scoring_model_in_order_to_choose_better_peaks_" xml:space="preserve">
+    <value>Ce document ne contient pas de peptides leurres. Voulez-vous ajouter des peptides leurres avant d'extraire les chromatogrammes ? Une fois l'extraction des chromatogrammes terminée, Skyline utilisera les chromatogrammes des leurres et des cibles pour entraîner un modèle de score des pics afin de choisir de meilleurs pics.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportResults_With__0__standard_peptides___1__are_required_with_a_correlation_of__2__" xml:space="preserve">
+    <value>Avec {0} peptides standards, {1} doivent présenter une corrélation de {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportResults_You_must_add_at_least_one_target_transition_before_importing_results_" xml:space="preserve">
+    <value>Vous devez ajouter au moins une transition cible avant d'importer des résultats.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportResults_You_must_save_this_document_before_importing_results" xml:space="preserve">
+    <value>Vous devez enregistrer ce document avant d'importer des résultats.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_IntegrateAll_Clear_integrate_all" xml:space="preserve">
+    <value>Désactiver « Intégrer tout »</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_IntegrateAll_Set_integrate_all" xml:space="preserve">
+    <value>Activer « Intégrer tout »</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_irtStandardContextMenuItem_Click_In_the_Peptide_Settings___Prediction_tab__click_the_calculator_button_to_edit_the_current_iRT_calculator_" xml:space="preserve">
+    <value>Dans l'onglet Prédiction des Paramètres des peptides, cliquez sur le bouton du calculateur pour modifier le calculateur iRT actuel.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_irtStandardContextMenuItem_Click_The_standard_peptides_for_an_iRT_calculator_can_only_be_set_in_the_iRT_calculator_editor_" xml:space="preserve">
+    <value>Les peptides standards d'un calculateur iRT ne peuvent être définis que dans l'éditeur de calculateur iRT.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_IsGraphUpdatePending_Must_be_called_from_event_thread" xml:space="preserve">
+    <value>Doit être appelé depuis le thread d'événements</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ManageResults_A_failure_occurred_attempting_to_reimport_results" xml:space="preserve">
+    <value>Une erreur s'est produite lors de la tentative de réimportation des résultats.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ManageResults_Failed_to_remove_library_runs_from_the_document_library_" xml:space="preserve">
+    <value>Impossible de supprimer les analyses de bibliothèque de la bibliothèque du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ManageResults_Failed_to_remove_library_runs_from_the_MIDAS_library_" xml:space="preserve">
+    <value>Impossible de supprimer les analyses de bibliothèque de la bibliothèque MIDAS.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ManageResults_Manage_results" xml:space="preserve">
+    <value>Gérer les résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ManageResults_The_document_must_contain_mass_spec_data_to_manage_results_" xml:space="preserve">
+    <value>Le document doit contenir des données de spectrométrie de masse pour gérer les résultats.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_MarkQuantitative_Mark_transitions_non_quantitative" xml:space="preserve">
+    <value>Marquer les transitions comme non quantitatives</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_MarkQuantitative_Mark_transitions_quantitative" xml:space="preserve">
+    <value>Marquer les transitions comme quantitatives</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ModifyDocument_Failure_attempting_to_modify_the_document" xml:space="preserve">
+    <value>Échec de la modification du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_OnClosing_An_unexpected_error_has_prevented_global_settings_changes_from_this_session_from_being_saved" xml:space="preserve">
+    <value>Une erreur inattendue a empêché l'enregistrement des modifications des paramètres globaux effectuées pendant cette session.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_OpenFile_Failure_opening__0__" xml:space="preserve">
+    <value>Échec de l'ouverture de {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_OpenFile_Loading___" xml:space="preserve">
+    <value>Chargement...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_OpenFromPanorama_Downloading_file__0_" xml:space="preserve">
+    <value>Téléchargement du fichier {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_OpenFromPanorama_Loading_remote_server_folders" xml:space="preserve">
+    <value>Chargement des dossiers du serveur distant</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_OpenFromPanorama_No_Panorama_servers_were_found_" xml:space="preserve">
+    <value>Aucun serveur Panorama n'a été trouvé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_OpenFromPanorama_Open_From_Panorama" xml:space="preserve">
+    <value>Ouvrir depuis Panorama</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_OpenFromPanorama_Press__Add__to_add_a_new_server_" xml:space="preserve">
+    <value>Cliquez sur « Ajouter » pour ajouter un nouveau serveur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_OpenSharedFile_The_zip_file__0__cannot_be_read" xml:space="preserve">
+    <value>Impossible de lire le fichier ZIP {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_PublishToSavedUri_This_file_was_last_uploaded_to___0_" xml:space="preserve">
+    <value>Ce fichier a été chargé pour la dernière fois vers : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_PublishToSavedUri_Upload_to_the_same_location_" xml:space="preserve">
+    <value>Charger vers le même emplacement ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_PublishToSavedUri_Validating_saved_folder" xml:space="preserve">
+    <value>Validation du dossier enregistré</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_PublishToSavedUri_The_server__0__is_not_in_your_list_of_Panorama_servers_" xml:space="preserve">
+    <value>Le serveur {0} ne figure pas dans votre liste de serveurs Panorama.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_PublishToSavedUri_Go_to_Tools___Options___Panorama_tab_to_add_the_server_to_your_settings_" xml:space="preserve">
+    <value>Ouvrez Outils &gt; Options &gt; onglet Panorama pour ajouter le serveur à vos paramètres.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ReimportChromatograms_Reimporting_chromatograms" xml:space="preserve">
+    <value>Réimportation des chromatogrammes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_RemoveAboveCVCutoff_Remove_peptides_above_CV_cutoff" xml:space="preserve">
+    <value>Supprimer les peptides au-dessus du seuil de CV</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_RemoveRTOutliers_Remove_retention_time_outliers" xml:space="preserve">
+    <value>Supprimer les valeurs aberrantes de temps de rétention</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ResetDefaultSettings_Reset_default_settings" xml:space="preserve">
+    <value>Rétablir les paramètres par défaut</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_RestoreDocument_Failed_to_restore_document" xml:space="preserve">
+    <value>Échec de la restauration du document</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_SaveDocument_Failed_writing_to__0__" xml:space="preserve">
+    <value>Échec de l'écriture dans {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_SaveDocument_Optimizing_data_file___" xml:space="preserve">
+    <value>Optimisation du fichier de données...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_SaveDocumentAs_The_document_must_be_fully_loaded_before_it_can_be_saved_to_a_new_name" xml:space="preserve">
+    <value>Le document doit être entièrement chargé avant de pouvoir être enregistré sous un nouveau nom.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_SaveSettings_Name_settings" xml:space="preserve">
+    <value>Nommer les paramètres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_sequenceTree_AfterLabelEdit_Would_you_like_to_use_the_Unimod_definitions_for_the_following_modifications" xml:space="preserve">
+    <value>Voulez-vous utiliser les définitions Unimod pour les modifications suivantes ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_sequenceTree_AfterNodeEdit_Add__0__" xml:space="preserve">
+    <value>Ajouter {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_sequenceTree_AfterNodeEdit_Edit_name__0__" xml:space="preserve">
+    <value>Modifier le nom {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_sequenceTree_DragDrop_Drag_and_drop" xml:space="preserve">
+    <value>Glisser-déposer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_sequenceTree_PickedChildrenEvent_Pick__0__" xml:space="preserve">
+    <value>Sélectionner {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_SetStandardType_Clear_standard_type" xml:space="preserve">
+    <value>Effacer le type d'étalon</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_SetStandardType_Set_standard_type_to__0_" xml:space="preserve">
+    <value>Définir le type d'étalon sur {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_SetupCalculatorChooser_Auto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="SkylineWindow_ShareDocument_Compressing_Files" xml:space="preserve">
+    <value>Compression des fichiers</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShareDocument_Failed_attempting_to_create_sharing_file__0__" xml:space="preserve">
+    <value>Échec de la création du fichier de partage {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_shareDocumentMenuItem_Click_Share_Document" xml:space="preserve">
+    <value>Partager le document</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_shareDocumentMenuItem_Click_Skyline_Shared_Documents" xml:space="preserve">
+    <value>Documents partagés Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_shareDocumentMenuItem_Click_The_document_must_be_fully_loaded_before_it_can_be_shared" xml:space="preserve">
+    <value>Le document doit être entièrement chargé avant de pouvoir être partagé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowDocumentSettingsDialog_Change_document_settings" xml:space="preserve">
+    <value>Modifier les paramètres du document</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowEditCalculatorDlg_Update__0__calculator" xml:space="preserve">
+    <value>Mettre à jour le calculateur {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowExportEspFeaturesDialog_ESP_Feature_Files" xml:space="preserve">
+    <value>Fichiers de caractéristiques ESP</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowExportEspFeaturesDialog_Export_ESP_Features" xml:space="preserve">
+    <value>Exporter les caractéristiques ESP</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowExportEspFeaturesDialog_Failed_attempting_to_save_ESP_features_to__0__" xml:space="preserve">
+    <value>Échec de l'enregistrement des caractéristiques ESP dans {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowExportEspFeaturesDialog_The_document_must_contain_targets_for_which_to_export_features_" xml:space="preserve">
+    <value>Le document doit contenir des cibles pour lesquelles exporter des caractéristiques.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowExportLayoutDlg_Export_Window_Layout" xml:space="preserve">
+    <value>Exporter la disposition des fenêtres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowExportSpectralLibraryDialog_Export_Spectral_Library" xml:space="preserve">
+    <value>Exporter la bibliothèque spectrale</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowExportSpectralLibraryDialog_Exporting_spectral_library__0____" xml:space="preserve">
+    <value>Exportation de la bibliothèque spectrale {0}...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowExportSpectralLibraryDialog_Failed_exporting_spectral_library_to__0__" xml:space="preserve">
+    <value>Échec de l'exportation de la bibliothèque spectrale vers {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowImportLayoutDlg_Import_Window_Layout" xml:space="preserve">
+    <value>Importer la disposition des fenêtres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowImportPeptideSearchDlg_The_document_must_be_fully_loaded_before_importing_a_peptide_search_" xml:space="preserve">
+    <value>Le document doit être entièrement chargé avant l'importation d'une recherche de peptides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowImportPeptideSearchDlg_You_must_save_this_document_before_importing_a_peptide_search_" xml:space="preserve">
+    <value>Vous devez enregistrer ce document avant d'importer une recherche de peptides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowMProphetFeaturesDialog_The_document_must_contain_targets_for_which_to_export_features_" xml:space="preserve">
+    <value>Le document doit contenir des cibles pour lesquelles exporter des caractéristiques.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowMProphetFeaturesDialog_The_document_must_have_imported_results_" xml:space="preserve">
+    <value>Le document doit contenir des résultats importés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowPublishDlg_Continue" xml:space="preserve">
+    <value>Continuer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowPublishDlg_Document_cannot_be_uploaded_to_a_Panorama_server_without_a_user_account_" xml:space="preserve">
+    <value>Impossible de charger le document sur un serveur Panorama sans compte utilisateur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowPublishDlg_Edit_existing" xml:space="preserve">
+    <value>Modifier l'existant</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowPublishDlg_Press_Continue_to_use_the_server_of_your_choice_" xml:space="preserve">
+    <value>Cliquez sur Continuer pour utiliser le serveur de votre choix.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowPublishDlg_Register" xml:space="preserve">
+    <value>S'inscrire</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowPublishDlg_The_document_must_be_fully_loaded_before_it_can_be_uploaded_" xml:space="preserve">
+    <value>Le document doit être entièrement chargé avant de pouvoir être chargé sur le serveur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowPublishDlg_The_document_must_be_saved_before_it_can_be_uploaded_" xml:space="preserve">
+    <value>Le document doit être enregistré avant de pouvoir être chargé sur le serveur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowPublishDlg_There_are_no_Panorama_servers_to_upload_to" xml:space="preserve">
+    <value>Aucun serveur Panorama disponible pour le chargement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_SkylineWindow_Must_have_a_window_handle_to_begin_processing" xml:space="preserve">
+    <value>Un handle de fenêtre est nécessaire pour commencer le traitement.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_submitErrorReportMenuItem_Click_Submitting_an_unhandled_error_report" xml:space="preserve">
+    <value>Envoi d'un rapport d'erreur non gérée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_targetsAt1FDRToolStripMenuItem_Click_Showing_targets_at_1__FDR_will_set_the_replicate_display_type_to_single__Do_you_want_to_continue_" xml:space="preserve">
+    <value>L'affichage des cibles à 1 % de FDR définira le type d'affichage des réplicats sur « unique ». Voulez-vous continuer ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_UpdateAreaPointsTypeMenuItems_Targets" xml:space="preserve">
+    <value>Cibles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_UpdateAreaPointsTypeMenuItems_Targets_at__0___FDR" xml:space="preserve">
+    <value>Cibles à {0} % de FDR</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_UpdateGraphUI_Failure_attempting_to_load_the_window_layout_file__0__" xml:space="preserve">
+    <value>Échec du chargement du fichier de disposition des fenêtres {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_UpdateGraphUI_Rename_or_delete_this_file_to_restore_the_default_layout" xml:space="preserve">
+    <value>Renommez ou supprimez ce fichier pour rétablir la disposition par défaut.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_UpdateGraphUI_Skyline_may_also_need_to_be_restarted" xml:space="preserve">
+    <value>Il peut également être nécessaire de redémarrer Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_UpdateProgressUI_Ready" xml:space="preserve">
+    <value>Prêt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ViewSpectralLibraries_No_libraries_to_show_Would_you_like_to_add_a_library" xml:space="preserve">
+    <value>Aucune bibliothèque à afficher. Voulez-vous ajouter une bibliothèque ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UpdateChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_" xml:space="preserve">
+    <value>Impossible de lire les informations de mise à jour à l'adresse {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UpgradeManager_Install_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_" xml:space="preserve">
+    <value>Le programme d'installation téléchargé {0} n'est pas signé par l'éditeur de {1} et n'a pas été exécuté.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UpgradeManager_Install_Upgrading__0_" xml:space="preserve">
+    <value>Mise à niveau de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UpgradeManager_Install_Downloading_the__0__installer" xml:space="preserve">
+    <value>Téléchargement du programme d'installation de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UpgradeManager_Install_Failed_attempting_to_upgrade_" xml:space="preserve">
+    <value>Échec de la mise à niveau.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ValueInvalidAnnotationTargetListException_ValueInvalidAnnotationTargetListException_The_value__0___is_not_valid_for_the_argument___1___which_requires_a_comma_separated_list_of_annotation_targets___2___" xml:space="preserve">
+    <value>La valeur '{0}' n'est pas valide pour l'argument {1}, qui requiert une liste de cibles d'annotation séparées par des virgules {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowPublishDlg_Press__Edit_existing__to_add_user_account_information_for_an_existing_server_" xml:space="preserve">
+    <value>Cliquez sur « Modifier l'existant » pour ajouter les informations de compte utilisateur d'un serveur existant.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SetPeptideModSettings_Error__Failed_attempting_to_change_the_peptide_modification_settings_" xml:space="preserve">
+    <value>Erreur : échec de la modification des paramètres de modifications des peptides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowImportPeptideSearchDlg_The_document_must_be_fully_loaded_before_performing_feature_detection_" xml:space="preserve">
+    <value>Le document doit être entièrement chargé avant la détection de caractéristiques.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowImportPeptideSearchDlg_You_must_save_this_document_before_performing_feature_detection_" xml:space="preserve">
+    <value>Vous devez enregistrer ce document avant d'effectuer la détection de caractéristiques.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowPublishDlg__0__is_not_a_valid_file_name_for_uploading_to_Panorama_" xml:space="preserve">
+    <value>{0} n'est pas un nom de fichier valide pour le chargement sur Panorama.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_AssociateProteins_Associating_peptides_with_proteins" xml:space="preserve">
+    <value>Association des peptides aux protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_RunPeptideSearchRadioDIAText_DIA_with_DIA_Umpire" xml:space="preserve">
+    <value>DIA avec DIA-Umpire</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowRunPeptideSearchDlg_Run_Peptide_Search" xml:space="preserve">
+    <value>Lancer une recherche de peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_EnsureOspreyInstalled_Osprey__0__is_not_installed__Skyline_can_download_it__about__1__MB__to_its_Tools_folder_" xml:space="preserve">
+    <value>Osprey {0} n'est pas installé. Skyline peut le télécharger (environ {1} Mo) dans son dossier Tools.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_EnsureOspreyInstalled_Download" xml:space="preserve">
+    <value>&amp;Télécharger</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_EnsureOspreyInstalled_Downloading_Osprey" xml:space="preserve">
+    <value>Téléchargement d'Osprey</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyInstaller_EnsureInstalled_Looking_for_the_latest_Osprey_build" xml:space="preserve">
+    <value>Recherche de la dernière version d'Osprey</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_EnsureOspreyInstalled_Failed_to_download_Osprey_" xml:space="preserve">
+    <value>Échec du téléchargement d'Osprey.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowRunPeptideSearchDlg_You_must_save_this_document_before_running_a_peptide_search_" xml:space="preserve">
+    <value>Vous devez enregistrer ce document avant de lancer une recherche de peptides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowRunPeptideSearchDlg_The_document_must_be_fully_loaded_before_running_a_peptide_search_" xml:space="preserve">
+    <value>Le document doit être entièrement chargé avant de lancer une recherche de peptides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_BuildPeptideSearchLibraryControl_Library_from_DIA_deconvoluted_to_single_precursor_MS_MS_spectra_and_chromatograms_from_raw_DIA_spectra_of_same_runs" xml:space="preserve">
+    <value>Bibliothèque issue de données DIA déconvoluées en spectres MS/MS à précurseur unique, et chromatogrammes issus des spectres DIA bruts des mêmes analyses</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_SaveDocumentBeforeImportingResults" xml:space="preserve">
+    <value>Le disque contient des résultats qui ne figurent pas dans le document actuel.
+Enregistrer le document maintenant supprimera ces résultats supplémentaires et garantira que les paramètres actuels sont utilisés pour importer les nouveaux résultats.
+
+Voulez-vous enregistrer le document maintenant ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ReimportChromatograms_Error_updating_file___0___" xml:space="preserve">
+    <value>Erreur lors de la mise à jour du fichier '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ImportSearchInternal_Error__Failed_to_build_the_spectral_library_" xml:space="preserve">
+    <value>Erreur : échec de la création de la bibliothèque spectrale.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportAnnotations_Reading_annotations" xml:space="preserve">
+    <value>Lecture des annotations</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_SaveFile_File__0__save_canceled" xml:space="preserve">
+    <value>Enregistrement du fichier {0} annulé</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_AddSettings_Settings_imported_from__0__" xml:space="preserve">
+    <value>Paramètres importés depuis {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_AddSettings_Error__The_following_settings_names_already_exist__Use___settings_conflict_resolution_to_specify_overwrite_or_skip_" xml:space="preserve">
+    <value>Erreur : les noms de paramètres suivants existent déjà. Utilisez --doc-settings-conflict-resolution pour choisir overwrite (remplacer) ou skip (ignorer).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_AddSettings_Error__The_settings_name___0___already_exists__Use___settings_conflict_resolution_to_specify_overwrite_or_skip_" xml:space="preserve">
+    <value>Erreur : le nom de paramètres '{0}' existe déjà. Utilisez --doc-settings-conflict-resolution pour choisir overwrite (remplacer) ou skip (ignorer).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_AddSettings_Error__The_settings_file__0__does_not_exist_" xml:space="preserve">
+    <value>Erreur : le fichier de paramètres {0} n'existe pas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_AddSettings_Error__Failed_attempting_to_add_settings_from_the_file__0_" xml:space="preserve">
+    <value>Erreur : échec de l'ajout des paramètres à partir du fichier {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_RunInner_Error__The_document_has_unsaved_changes__Use___save____out__or___discard_changes_before___new_or___in_" xml:space="preserve">
+    <value>Erreur : le document contient des modifications non enregistrées. Utilisez --save, --out ou --discard-changes avant --new ou --in.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_NewDocument_The___new_argument_requires_a_file_path_in_command_line_mode_" xml:space="preserve">
+    <value>L'argument --new requiert un chemin de fichier en mode ligne de commande.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ApplySettings_Error__The_settings___0___could_not_be_found__Use___settings_name_with_a_name_from_the_Settings_menu_" xml:space="preserve">
+    <value>Erreur : les paramètres '{0}' sont introuvables. Utilisez --doc-settings-name avec un nom du menu Paramètres.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ApplySettings_Settings___0___applied_to_document_" xml:space="preserve">
+    <value>Paramètres '{0}' appliqués au document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ReorderReplicates_Error__Could_not_read_replicate_order_file__0____1_" xml:space="preserve">
+    <value>L'option --reorder-replicates n'a pas pu lire le fichier d'ordre des réplicats '{0}' : {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ReorderReplicates_Error__The_replicate_order_file_does_not_contain_any_replicate_names_" xml:space="preserve">
+    <value>Le fichier d'ordre --reorder-replicates '{0}' ne contient aucun nom de réplicat.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ReorderReplicates_Error__The_replicate_name__0__appears_more_than_once_in_the_order_file_" xml:space="preserve">
+    <value>Le nom de réplicat '{0}' apparaît plus d'une fois dans le fichier d'ordre --reorder-replicates '{1}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ReorderReplicates_Error__The_document_does_not_contain_results_replicates_" xml:space="preserve">
+    <value>L'option --reorder-replicates ne peut pas être utilisée, car le document ne contient pas de réplicats de résultats.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ReorderReplicates_Error__The_replicate__0__was_not_found_in_the_document_" xml:space="preserve">
+    <value>Le réplicat '{0}' du fichier d'ordre --reorder-replicates '{1}' est introuvable dans le document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

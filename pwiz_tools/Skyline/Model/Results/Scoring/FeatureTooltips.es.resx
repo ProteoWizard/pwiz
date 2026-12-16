@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema
+
+    Version 1.3
+
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+
+    Example:
+
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">1.3</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1">this is my long string</data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+      [base64 mime encoded serialized .NET Framework object]
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+      [base64 mime encoded string representing a byte array form of the .NET Framework object]
+    </data>
+
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+      : System.Serialization.Formatters.Binary.BinaryFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+      : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+      : using a System.ComponentModel.TypeConverter
+      : and then encoded with base64 encoding.
+  -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="pwiz.Skyline.Model.Results.Scoring.LegacyIdentifiedCountCalc" xml:space="preserve">
+    <value>Puntuación de 1 o 0 según si el pico se solapa con el tiempo de retención de una identificación MS/MS.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.LegacyUnforcedCountScoreCalc" xml:space="preserve">
+    <value>Fracción de picos de transición de todos los precursores para los que "Coeluyente" es verdadero</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.LegacyUnforcedCountScoreDefaultCalc" xml:space="preserve">
+    <value>Fracción de picos de transición para los que "Coeluyente" es verdadero.
+Se calcula con los precursores del estándar interno si existen; de lo contrario, con los precursores del analito.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.LegacyUnforcedCountScoreStandardCalc" xml:space="preserve">
+    <value>Fracción de transiciones de los precursores del estándar interno para las que "Coeluyente" es verdadero.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestDefaultIntensityCalc" xml:space="preserve">
+    <value>Log10 de la suma de las áreas de pico de las transiciones.
+Se calcula con los precursores del estándar interno si existen; de lo contrario, con los precursores del analito.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestDefaultIntensityCorrelationCalc" xml:space="preserve">
+    <value>Ángulo de contraste normalizado de las áreas de las transiciones MS2 frente a las intensidades de la biblioteca, si existen.
+De lo contrario, producto escalar de las áreas de las transiciones MS1 frente a la distribución isotópica predicha.
+Se calcula con los precursores del estándar interno si existen; de lo contrario, con los precursores del analito.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestDefaultWeightedCoElutionCalc" xml:space="preserve">
+    <value>Puntuación de coelución de MQuest ponderada por la suma de las áreas de las transiciones.
+Se calcula con los precursores del estándar interno si existen; de lo contrario, con los precursores del analito.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestDefaultWeightedShapeCalc" xml:space="preserve">
+    <value>Puntuación de forma de MQuest, ponderada por la suma de las áreas de pico de las transiciones.
+Se calcula con los precursores del estándar interno si existen; de lo contrario, con los precursores del analito.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestIntensityCalc" xml:space="preserve">
+    <value>Log10 de la suma de las áreas de pico de las transiciones de los precursores del analito.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestIntensityCorrelationCalc" xml:space="preserve">
+    <value>Ángulo de contraste normalizado de las áreas de las transiciones MS2 frente a las intensidades de la biblioteca.
+Se calcula con los precursores del analito.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestReferenceCorrelationCalc" xml:space="preserve">
+    <value>Ángulo de contraste normalizado de la correlación entre las áreas de pico de las transiciones del analito y del estándar interno.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestRetentionTimePredictionCalc" xml:space="preserve">
+    <value>Diferencia entre el tiempo de retención predicho y el tiempo del ápice del pico.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestRetentionTimeSquaredPredictionCalc" xml:space="preserve">
+    <value>Cuadrado de la diferencia entre el tiempo de retención predicho y el tiempo del ápice del pico.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestStandardIntensityCalc" xml:space="preserve">
+    <value>Log10 de la suma de las áreas de pico de las transiciones de los precursores del estándar interno.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestStandardIntensityCorrelationCalc" xml:space="preserve">
+    <value>Ángulo de contraste normalizado de las áreas de las transiciones MS2 frente a las intensidades de la biblioteca.
+Se calcula con los precursores del estándar interno.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestStandardWeightedCoElutionCalc" xml:space="preserve">
+    <value>Puntuación de coelución de MQuest, ponderada por la suma de las áreas de pico de las transiciones.
+Se calcula con los precursores del estándar interno.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestStandardWeightedShapeCalc" xml:space="preserve">
+    <value>Puntuación de forma de MQuest, ponderada por la suma de las áreas de pico de las transiciones.
+Se calcula con los precursores del estándar interno.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestWeightedCoElutionCalc" xml:space="preserve">
+    <value>Puntuación de coelución de MQuest de los precursores del analito ponderada por la suma de las áreas de las transiciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestWeightedReferenceCoElutionCalc" xml:space="preserve">
+    <value>Puntuación de coelución de MQuest, ponderada por la suma de las áreas de pico de las transiciones.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestWeightedReferenceShapeCalc" xml:space="preserve">
+    <value>Puntuación de forma de MQuest, ponderada por la suma de las áreas de pico de las transiciones.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.MQuestWeightedShapeCalc" xml:space="preserve">
+    <value>Puntuación de forma de MQuest, ponderada por la suma de las áreas de pico de las transiciones.
+Se calcula con los precursores del analito.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.NextGenCrossWeightedShapeCalc" xml:space="preserve">
+    <value>Puntuación de correlación de forma entre los iones MS1 y los iones MS2.
+Se calcula con los precursores del estándar interno si existen; de lo contrario, con los precursores del analito.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.NextGenIsotopeDotProductCalc" xml:space="preserve">
+    <value>Ángulo de contraste normalizado de las áreas de las transiciones MS1 frente a la distribución isotópica predicha.
+Se calcula con el precursor del analito de mayor puntuación.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.NextGenPrecursorMassErrorCalc" xml:space="preserve">
+    <value>Error de masa promedio de las transiciones MS1 del analito, ponderado por el área de la transición.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.NextGenProductMassErrorCalc" xml:space="preserve">
+    <value>Error de masa promedio de las transiciones MS2 del analito, ponderado por el área de la transición.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.NextGenSignalNoiseCalc" xml:space="preserve">
+    <value>Logaritmo de la relación entre la altura del pico y la mediana de la intensidad fuera de los límites del pico.
+Se calcula con los precursores del analito.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.NextGenStandardProductMassErrorCalc" xml:space="preserve">
+    <value>Error de masa promedio de las transiciones MS2 del estándar interno, ponderado por el área de la transición.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pwiz.Skyline.Model.Results.Scoring.NextGenStandardSignalNoiseCalc" xml:space="preserve">
+    <value>Logaritmo de la relación entre la altura del pico y la mediana de la intensidad fuera de los límites del pico.
+Se calcula con los precursores del estándar interno.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

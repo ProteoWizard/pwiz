@@ -1,0 +1,433 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema
+
+    Version 1.3
+
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+
+    Example:
+
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">1.3</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1">this is my long string</data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+      [base64 mime encoded serialized .NET Framework object]
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+      [base64 mime encoded string representing a byte array form of the .NET Framework object]
+    </data>
+
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+      : System.Serialization.Formatters.Binary.BinaryFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+      : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+      : using a System.ComponentModel.TypeConverter
+      : and then encoded with base64 encoding.
+  -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Analyte Concentration" xml:space="preserve">
+    <value>Analytkonzentration</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Area" xml:space="preserve">
+    <value>Fläche</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibration_Curve" xml:space="preserve">
+    <value>Kalibrierkurve</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calculated_Concentration" xml:space="preserve">
+    <value>Berechnete Konzentration</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurveFitter_GetCalibrationCurve_All_of_the_external_standards_are_missing_one_or_more_peaks_" xml:space="preserve">
+    <value>Allen externen Standards fehlen ein oder mehrere Peaks.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurveFitter_GetCalibrationCurve_The_external_standards_and_the_target_replicate_have_no_peaks_in_common_" xml:space="preserve">
+    <value>Die externen Standards und das Zielreplikat haben keine gemeinsamen Peaks.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurveFitter_GetXAxisTitle_Ratio_to__0_" xml:space="preserve">
+    <value>Verhältnis zu {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurveFitter_GetXAxisTitle_Concentration_from_ratio_to_0_" xml:space="preserve">
+    <value>Konzentration aus Verhältnis zu {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationForm_DisplayCalibrationCurve_No_results_available" xml:space="preserve">
+    <value>Keine Ergebnisse verfügbar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationForm_DisplayCalibrationCurve_Select_a_peptide_to_see_its_calibration_curve" xml:space="preserve">
+    <value>Wählen Sie ein Peptid aus, um seine Kalibrierkurve anzuzeigen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Normalized_Intensity" xml:space="preserve">
+    <value>Normalisierte Intensität</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Weighting" xml:space="preserve">
+    <value>Gewichtung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleType_UNKNOWN_Unknown" xml:space="preserve">
+    <value>Unbekannt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleType_STANDARD_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="SampleType_QC_Quality_Control" xml:space="preserve">
+    <value>QC-Probe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleType_SOLVENT_Solvent" xml:space="preserve">
+    <value>Lösungsmittel</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleType_BLANK_Blank" xml:space="preserve">
+    <value>Nullprobe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleType_DOUBLE_BLANK_Double_Blank" xml:space="preserve">
+    <value>Leerprobe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionFit_LINEAR_Linear" xml:space="preserve">
+    <value>Linear</value>
+  </data>
+  <data name="RegressionFit_LINEAR_THROUGH_ZERO_Linear_through_zero" xml:space="preserve">
+    <value>Linear durch Null</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionFit_QUADRATIC_Quadratic" xml:space="preserve">
+    <value>Quadratisch</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionWeighting_NONE" xml:space="preserve">
+    <value>Keine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionWeighting_ONE_OVER_X" xml:space="preserve">
+    <value>1 / x</value>
+  </data>
+  <data name="RegressionWeighting_ONE_OVER_X_SQUARED" xml:space="preserve">
+    <value>1 / (x * x)</value>
+  </data>
+  <data name="CalibrationForm_DisplayCalibrationCurve_The_selected_replicate_has_no_transitions_that_can_be_quantified_" xml:space="preserve">
+    <value>Das ausgewählte Replikat hat keine quantifizierbaren Übergänge.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationForm_DisplayCalibrationCurve_" xml:space="preserve">
+    <value>R-Quadrat = </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurve_ToString_Error__" xml:space="preserve">
+    <value>Fehler:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurve_ToString_y_x_2_x_c" xml:space="preserve">
+    <value>y = {0} x^2 + {1} x + {2}</value>
+  </data>
+  <data name="CalibrationCurve_ToString_Slope___0__Intercept___1_" xml:space="preserve">
+    <value>Steigung: {0} Achsenabschnitt: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurve_ToString_Slope___0_" xml:space="preserve">
+    <value>Steigung: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Concentration_Ratio" xml:space="preserve">
+    <value>Konzentrationsverhältnis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurveFitter_GetYAxisTitle_Peak_Area_Ratio" xml:space="preserve">
+    <value>Peakflächenverhältnis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurveFitter_GetYAxisTitle_Peak_Area" xml:space="preserve">
+    <value>Peakfläche</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurveFitter_GetYAxisTitle_Normalized_Peak_Area" xml:space="preserve">
+    <value>Normalisierte Peakfläche</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurveFitter_PeakAreaRatioText__0___1__Peak_Area_Ratio" xml:space="preserve">
+    <value>Peakflächenverhältnis {0}:{1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationForm_DisplayCalibrationCurve_Use_the_Quantification_tab_on_the_Peptide_Settings_dialog_to_control_the_conversion_of_peak_areas_to_concentrations_" xml:space="preserve">
+    <value>Verwenden Sie die Registerkarte „Quantifizierung“ im Dialogfeld „Peptideinstellungen“, um die Umrechnung von Peakflächen in Konzentrationen zu steuern.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationForm_DisplayCalibrationCurve_To_convert_peak_area_ratios_to_concentrations__specify_the_internal_standard_concentration_for__0__" xml:space="preserve">
+    <value>Um Peakflächenverhältnisse in Konzentrationen umzurechnen, geben Sie die Konzentration des internen Standards für {0} an.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationForm_DisplayCalibrationCurve_To_fit_a_calibration_curve__set_the_Sample_Type_of_some_replicates_to_Standard__and_specify_their_concentration_" xml:space="preserve">
+    <value>Um eine Kalibrierkurve anzupassen, setzen Sie den Probentyp einiger Replikate auf „Standard“ und geben Sie deren Konzentration an.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurveFitter_ConcentrationRatioText__0___1__Concentration_Ratio" xml:space="preserve">
+    <value>Konzentrationsverhältnis {0}:{1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionFit_NONE_None" xml:space="preserve">
+    <value>Keine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurveFitter_PeakAreaRatioText_Peak_Area_Ratio_to__0_" xml:space="preserve">
+    <value>Peakflächenverhältnis zu {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurveFitter_ConcentrationRatioText_Concentration_Ratio_to__0_" xml:space="preserve">
+    <value>Konzentrationsverhältnis zu {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurveFitter_GetQuantificationResult_One_or_more_transitions_are_missing_or_truncated_" xml:space="preserve">
+    <value>Ein oder mehrere Übergänge fehlen oder sind abgeschnitten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationForm_DisplayCalibrationCurve_The_selected_replicate_has_missing_or_truncated_transitions" xml:space="preserve">
+    <value>Das ausgewählte Replikat hat fehlende oder abgeschnittene Übergänge</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuantificationResult_ToString_Normalized_Area___0_" xml:space="preserve">
+    <value>Normalisierte Fläche: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationForm_MakeExcludeStandardMenuItem_Include_Standard" xml:space="preserve">
+    <value>Standard einschließen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationForm_MakeExcludeStandardMenuItem_Exclude_Standard" xml:space="preserve">
+    <value>Standard ausschließen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationForm_DisplayCalibrationCurve_The_selected_peptide_is_no_longer_part_of_the_Skyline_document_" xml:space="preserve">
+    <value>Das ausgewählte Peptid ist nicht mehr Teil des Skyline-Dokuments.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionFit_BILINEAR_Bilinear" xml:space="preserve">
+    <value>Bilinear</value>
+  </data>
+  <data name="FiguresOfMerit_ToString_LOD__" xml:space="preserve">
+    <value>LOD: </value>
+    <comment>This stands for "Limit of Detection"</comment>
+  </data>
+  <data name="FiguresOfMerit_ToString_LOQ__" xml:space="preserve">
+    <value>LOQ: </value>
+    <comment>This stands for "Limit of Quantification"</comment>
+  </data>
+  <data name="LodCalculation_NONE_None" xml:space="preserve">
+    <value>Keine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LodCalculation_TURNING_POINT_Bilinear_turning_point_legacy" xml:space="preserve">
+    <value>Bilinearer Knickpunkt (veraltet)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LodCalculation_BLANK_PLUS_2SD_Blank_plus_2___SD" xml:space="preserve">
+    <value>Nullprobe plus 2 * SD</value>
+    <comment>This says "median value of the blank replicates plus 2 times their standard deviation"
+Needs Review:New resource</comment>
+  </data>
+  <data name="LodCalculation_BLANK_PLUS_3SD_Blank_plus_3___SD" xml:space="preserve">
+    <value>Nullprobe plus 3 * SD</value>
+    <comment>This says "median value of the blank replicates plus 3 times their standard deviation"
+Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurve_ToString_Intercept___0_" xml:space="preserve">
+    <value>Achsenabschnitt: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurve_ToString_Turning_Point___0_" xml:space="preserve">
+    <value>Knickpunkt: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationForm_GetFormTitle__Replicate___0__" xml:space="preserve">
+    <value>(Replikat: {0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationForm_GetFormTitle__Batch___0__" xml:space="preserve">
+    <value>(Batch: {0})</value>
+  </data>
+  <data name="CalibrationForm_GetFormTitle__All_Replicates_" xml:space="preserve">
+    <value>(Alle Replikate)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ValueStatus_UNDEFINED_Undefined" xml:space="preserve">
+    <value>Nicht definiert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ValueStatus_PRESENT_Present" xml:space="preserve">
+    <value>Vorhanden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ValueStatus_EQUAL_Equal" xml:space="preserve">
+    <value>Gleich</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ValueStatus_LOW_Low" xml:space="preserve">
+    <value>Niedrig</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ValueStatus_HIGH_High" xml:space="preserve">
+    <value>Hoch</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ValueStatus_PASS_Pass" xml:space="preserve">
+    <value>Bestanden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ValueStatus_FAIL_Fail" xml:space="preserve">
+    <value>Nicht bestanden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RatioToLabel_GetAxisTitle__0__Ratio_To__1_" xml:space="preserve">
+    <value>{0}: Verhältnis zu {1}</value>
+    <comment>Example: Peak Area Ratio To Global Standards
+Needs Review:New resource</comment>
+  </data>
+  <data name="RatioToSurrogate_NormalizeToCaption_Surrogate__0_" xml:space="preserve">
+    <value>Surrogat {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RatioToSurrogate_NormalizeToCaption_Surrogate__0____1__" xml:space="preserve">
+    <value>Surrogat {0} ({1})</value>
+    <comment>Example: Surrogate Leucine (Heavy)
+Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizeOption_MAXIMUM_Maximum" xml:space="preserve">
+    <value>Maximum</value>
+  </data>
+  <data name="NormalizeOption_TOTAL_Total" xml:space="preserve">
+    <value>Gesamt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizeOption_DEFAULT_Default_Normalization_Method" xml:space="preserve">
+    <value>Standard-Normalisierungsmethode</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizeOption_CALIBRATED_Calibration_Curve" xml:space="preserve">
+    <value>Kalibrierkurve</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_MakeNormalizeToMenuItem_Default___0__" xml:space="preserve">
+    <value>Standard ({0})</value>
+    <comment>Example: Default (Global Standards)
+Needs Review:New resource</comment>
+  </data>
+  <data name="MsLevelOption_ALL_All" xml:space="preserve">
+    <value>Alle</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MsLevelOption_DEFAULT_Default" xml:space="preserve">
+    <value>Standard</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LodCalculation_TURNING_POINT_STDERR_Bilinear_turning_point" xml:space="preserve">
+    <value>Bilinearer Knickpunkt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationGraphControl_DoUpdate_Bootstrap_Curve" xml:space="preserve">
+    <value>Bootstrap-Kurve</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationGraphControl_DoUpdate_Limit_of_Detection" xml:space="preserve">
+    <value>Nachweisgrenze</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationGraphControl_DoUpdate_Lower_Limit_of_Quantification" xml:space="preserve">
+    <value>Untere Bestimmungsgrenze</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizeDocumentTransitionsForm_Apply_Optimize_transitions" xml:space="preserve">
+    <value>Übergänge optimieren</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuantLimit_ToString_LOD___0__LLOQ___1_" xml:space="preserve">
+    <value>LOD: {0} LLOQ: {1}</value>
+    <comment>"LOD" stands for "Limit of detection" and "LLOQ" stands for "Lower limit of quantification"</comment>
+  </data>
+  <data name="CalibrationForm_DisplayCalibrationCurve_QualifiedSampleType" xml:space="preserve">
+    <value>{0} ({1})</value>
+    <comment>Example: Standard (MyMolecule)</comment>
+  </data>
+</root>

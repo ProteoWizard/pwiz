@@ -13,7 +13,7 @@
 # "ion" is written without accent (RAE 2010): ion, iones; adjective iónico. Appositions stay invariable in the plural: iones producto, iones fragmento, iones precursores, péptidos señuelo, proteínas diana, muestras blanco.
 # DECISION: "estándar" (not "patrón") for standard: estándar interno, estándar sustituto, estándar global, curva de calibración con estándares. "patrón" is Spain-only metrology usage; never use it, and never use "patrón" for pattern either (use "distribución" for isotope pattern).
 # DECISION: target = diana, decoy = señuelo; never "objetivo" or "blanco" for target ("blanco" is the blank sample).
-# DECISION: Blank (sample type) = "muestra cero" and Double blank = "muestra blanco" (the regulatory meaning; see TrickyTerminology.md). Do not swap them.
+# DECISION: Blank (sample type) = "muestra cero" and Double blank = "doble blanco" (Mexican bioanalytical theses use exactly this pair; see TrickyTerminology.md). Do not swap them.
 # DECISION: run (one LC-MS acquisition) = análisis; data analysis is also "análisis", so write "análisis de datos" when that is meant. An Osprey/tool invocation = ejecución; to run a program = ejecutar.
 # DECISION: FDR expansion = "tasa de falsos descubrimientos", never "tasa de falsos positivos".
 # DECISION: ratio = relación; range = intervalo; rank = rango; library = biblioteca (never librería); file = archivo; folder = carpeta; directory = directorio; path = ruta.
@@ -116,7 +116,7 @@ analyte	analito	new			high	masc.
 sample; sample type	muestra; tipo de muestra	new			high	muestra fem.; tipo masc.
 quantification	cuantificación	new			high	fem. Verb "cuantificar"; "quantitative" = "cuantitativo".
 rank	rango	new		posición; orden	medium	masc. Intensity rank of a transition or peak. "range" is "intervalo", never "rango".
-blank	muestra cero	new	TrickyTerminology.md	blanco	high	fem. Sample type: matrix with internal standard, no analyte. Do not write "blanco" (that is Double blank).
+blank	muestra cero	new	TrickyTerminology.md	blanco	high	fem. Sample type: matrix with internal standard, no analyte. Do not write "blanco" alone (ambiguous with Double blank = "doble blanco").
 internal standard; surrogate standard	estándar interno; estándar sustituto	new	TrickyTerminology.md	patrón interno (Spain); EI; estándar subrogado	high	masc.; pl. estándares internos. Use "estándar", never "patrón".
 fold change	fold change	new	TrickyTerminology.md	veces de cambio; factor de cambio; cambio (veces)	medium	masc. (el fold change). Kept in English; "log2 fold change".
 calibration curve	curva de calibración	new	TrickyTerminology.md	curva de calibrado (Spain)	high	fem.
@@ -250,7 +250,7 @@ HMDB	HMDB	new			high	Not translated.
 raw file	archivo de datos sin procesar	new	Microsoft Spanish UI	archivo raw; archivo de datos brutos	medium	masc. Vendor instrument data file. Keep ".raw" extensions and "RAW" format names as written.
 InChI	InChI	new			high	Not translated.
 SMILES	SMILES	new			high	Not translated.
-double blank	muestra blanco	new	TrickyTerminology.md	doble blanco; blanco de matriz	medium	fem.; pl. muestras blanco. Sample type with neither analyte nor internal standard.
+double blank	doble blanco	new	TrickyTerminology.md	muestra blanco; blanco de matriz	high	masc.; pl. dobles blancos. Sample type with neither analyte nor internal standard.
 normalized area	área normalizada	new	TrickyTerminology.md		high	fem. (el área normalizada).
 prediction	predicción	new	TrickyTerminology.md		high	fem. Settings tab "Prediction" = "Predicción"; adj. "predicho".
 proteotypic	proteotípico	new	TrickyTerminology.md		high	adj. Not a synonym of "único".

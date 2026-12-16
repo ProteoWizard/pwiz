@@ -1,0 +1,483 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="AddIrtPeptidesDlg_AddIrtPeptidesDlg_1_new_peptide_will_be_added_to_the__0__" xml:space="preserve">
+    <value>Se agregará 1 péptido nuevo a la {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtPeptidesDlg_AddIrtPeptidesDlg_1_run_was_not_converted_due_to_insufficient_correlation" xml:space="preserve">
+    <value>1 análisis no se convirtió por correlación insuficiente.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtPeptidesDlg_AddIrtPeptidesDlg_1_run_was_successfully_converted" xml:space="preserve">
+    <value>1 análisis se convirtió correctamente.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtPeptidesDlg_AddIrtPeptidesDlg_Failed" xml:space="preserve">
+    <value>Error</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtPeptidesDlg_AddIrtPeptidesDlg_iRT_database" xml:space="preserve">
+    <value>base de datos de iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtPeptidesDlg_AddIrtPeptidesDlg_No_new_peptides_will_be_added_to_the__0__" xml:space="preserve">
+    <value>No se agregarán péptidos nuevos a la {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtPeptidesDlg_AddIrtPeptidesDlg_Regression" xml:space="preserve">
+    <value>Regresión</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtPeptidesDlg_AddIrtPeptidesDlg_Regression_Attempted" xml:space="preserve">
+    <value>Regresión intentada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtPeptidesDlg_AddIrtPeptidesDlg_Regression_Refined" xml:space="preserve">
+    <value>Regresión refinada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtPeptidesDlg_AddIrtPeptidesDlg_spectral_library" xml:space="preserve">
+    <value>biblioteca espectral</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtPeptidesDlg_dataGridView_CellContentClick_iRT" xml:space="preserve">
+    <value>iRT</value>
+  </data>
+  <data name="AddIrtSpectralLibrary_btnBrowseFile_Click_Spectral_Libraries" xml:space="preserve">
+    <value>Bibliotecas espectrales</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtSpectralLibrary_OkDialog_Only_BiblioSpec_and_Chromatogram_libraries_contain_enough_retention_time_information_to_support_this_operation" xml:space="preserve">
+    <value>Solo las bibliotecas BiblioSpec y de cromatogramas contienen suficiente información de tiempo de retención para esta operación.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtSpectralLibrary_OkDialog_Please_choose_a_non_redundant_library" xml:space="preserve">
+    <value>Elija una biblioteca no redundante.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtSpectralLibrary_OkDialog_Please_choose_the_library_you_would_like_to_add" xml:space="preserve">
+    <value>Elija la biblioteca que desea agregar.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtSpectralLibrary_OkDialog_Please_specify_a_path_to_an_existing_spectral_library" xml:space="preserve">
+    <value>Especifique la ruta de una biblioteca espectral existente.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtSpectralLibrary_OkDialog_The_file__0__appears_to_be_a_redundant_library" xml:space="preserve">
+    <value>El archivo {0} parece ser una biblioteca redundante.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtSpectralLibrary_OkDialog_The_file__0__does_not_exist" xml:space="preserve">
+    <value>El archivo {0} no existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtSpectralLibrary_OkDialog_The_file__0__is_not_a_BiblioSpec_or_Chromatogram_library" xml:space="preserve">
+    <value>El archivo {0} no es una biblioteca BiblioSpec ni de cromatogramas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtsResultsDlg_dataGridView_CellContentClick_Measured" xml:space="preserve">
+    <value>Medido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtStandardsDlg_AddIrtStandardsDlg_MessagePeptidesExcluded" xml:space="preserve">
+    <value>El documento actual contiene {0} péptidos con tiempos de retención medidos que no están en este estándar. Se recomienda usar como estándar de iRT un número reducido de péptidos que puedan medirse fácilmente en una sola inyección. Elija a continuación un número de péptidos para que Skyline los seleccione automáticamente del documento actual.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_btnGraph_Click_Regression_equation_calculation" xml:space="preserve">
+    <value>Cálculo de la ecuación de regresión</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_btnGraphIrts_Click_Calibrated_iRT_values" xml:space="preserve">
+    <value>Valores de iRT calibrados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_OkDialog_Please_enter_at_least__0__standard_peptides_" xml:space="preserve">
+    <value>Introduzca al menos {0} péptidos estándar.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_OkDialog_The_iRT_standard__0__already_exists_" xml:space="preserve">
+    <value>El estándar de iRT {0} ya existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_SetCalibrationPeptides_The_document_contains_results_for__0__peptide_s__not_in_this_standard__which_is_less_than_the_minimum_requirement_of__1__to_calibrate_a_standard_" xml:space="preserve">
+    <value>El documento contiene resultados de {0} péptido(s) que no están en este estándar, por debajo del mínimo de {1} necesario para calibrar un estándar.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_ShowGraph_iRT" xml:space="preserve">
+    <value>iRT</value>
+  </data>
+  <data name="CalibrateIrtDlg_ShowGraph_Measured" xml:space="preserve">
+    <value>Medido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_ShowGraph_New_iRT" xml:space="preserve">
+    <value>iRT nuevo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_ShowGraph_Old_iRT" xml:space="preserve">
+    <value>iRT antiguo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_StandardsChanged__0__peptides" xml:space="preserve">
+    <value>{0} péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_StandardsChanged__1_peptide" xml:space="preserve">
+    <value>1 péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_TryGetLine_Invalid_fixed_point_peptides_" xml:space="preserve">
+    <value>Péptidos de punto fijo no válidos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_TryGetLine_Maximum_fixed_point_peptide_must_have_a_greater_measured_retention_time_than_the_minimum_fixed_point_peptide_" xml:space="preserve">
+    <value>El péptido de punto fijo máximo debe tener un tiempo de retención medido mayor que el péptido de punto fijo mínimo.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_TryGetLine_Standard_calibration_peptides_are_required_" xml:space="preserve">
+    <value>Se requieren péptidos estándar de calibración.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_UseResults_The_document_contains_results_for__0__peptides__but_using_fewer_than__1__standard_peptides_is_not_recommended__Are_you_sure_you_want_to_continue_" xml:space="preserve">
+    <value>El documento contiene resultados de {0} péptidos, pero no se recomienda usar menos de {1} péptidos estándar. ¿Está seguro de que desea continuar?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_UseResults_The_document_contains_results_for__0__peptides__which_is_less_than_the_minimum_requirement_of__1__to_calibrate_a_standard_" xml:space="preserve">
+    <value>El documento contiene resultados de {0} péptidos, por debajo del mínimo de {1} necesario para calibrar un estándar.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_UseResults_The_document_contains_results_for__0__peptides_not_in_this_standard__but_using_fewer_than__1__standard_peptides_is_not_recommended__Are_you_sure_you_want_to_continue_" xml:space="preserve">
+    <value>El documento contiene resultados de {0} péptidos que no están en este estándar, pero no se recomienda usar menos de {1} péptidos estándar. ¿Está seguro de que desea continuar?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrateIrtDlg_UseResults_The_document_must_contain_results_to_calibrate_a_standard" xml:space="preserve">
+    <value>El documento debe contener resultados para calibrar un estándar.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationGridViewDriver_FindEvenlySpacedPeptides_Calculate_from_regression" xml:space="preserve">
+    <value>Calcular a partir de la regresión</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationGridViewDriver_FindEvenlySpacedPeptides_Calculating_scores" xml:space="preserve">
+    <value>Calculando puntuaciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationGridViewDriver_FindEvenlySpacedPeptides_Predefined_values" xml:space="preserve">
+    <value>Valores predefinidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationGridViewDriver_FindEvenlySpacedPeptides_This_document_contains__0__CiRT_peptides__Would_you_like_to_use__1__of_them_as_your_iRT_standards_" xml:space="preserve">
+    <value>Este documento contiene {0} péptidos CiRT. ¿Desea usar {1} de ellos como estándares de iRT?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationGridViewDriver_FindEvenlySpacedPeptides_Would_you_like_to_use_the_predefined_iRT_values_" xml:space="preserve">
+    <value>¿Desea usar los valores de iRT predefinidos o calcular valores de iRT nuevos a partir de la regresión?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChangeIrtPeptidesDlg_OkDialog_Standard_peptides_must_exist_in_the_database" xml:space="preserve">
+    <value>Los péptidos estándar deben existir en la base de datos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChangeIrtPeptidesDlg_OkDialog_The_following_peptides_were_removed_" xml:space="preserve">
+    <value>Se quitaron los siguientes péptidos:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChangeIrtPeptidesDlg_OkDialog_The_following_sequences_are_not_currently_in_the_database" xml:space="preserve">
+    <value>Las siguientes secuencias no están actualmente en la base de datos:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChangeIrtPeptidesDlg_OkDialog_The_sequence__0__is_not_currently_in_the_database" xml:space="preserve">
+    <value>La secuencia '{0}' no está actualmente en la base de datos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChangeIrtPeptidesDlg_OkDialog_Would_you_like_to_remove_them_from_the_document_" xml:space="preserve">
+    <value>¿Desea quitarlos del documento?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_btnBrowseDb_Click_Are_you_sure_you_want_to_open_a_new_database_file_Any_changes_to_the_current_calculator_will_be_lost" xml:space="preserve">
+    <value>¿Está seguro de que desea abrir un nuevo archivo de base de datos? Se perderán todos los cambios de la calculadora actual.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_btnCreateDb_Click_Are_you_sure_you_want_to_create_a_new_database_file_Any_changes_to_the_current_calculator_will_be_lost" xml:space="preserve">
+    <value>¿Está seguro de que desea crear un nuevo archivo de base de datos? Se perderán todos los cambios de la calculadora actual.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_ChangeStandardPeptides_Removed_peptides_on_iRT_standard_protein" xml:space="preserve">
+    <value>Péptidos quitados de la proteína estándar de iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_OkDialog_A_calculator_with_the_name__0__already_exists_Do_you_want_to_overwrite_it" xml:space="preserve">
+    <value>Ya existe una calculadora con el nombre {0}. ¿Desea sobrescribirla?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_OkDialog_Chromatogram_libraries_cannot_be_modified__You_must_save_this_iRT_calculator_as_a_new_file_" xml:space="preserve">
+    <value>Las bibliotecas de cromatogramas no se pueden modificar. Debe guardar esta calculadora de iRT como un archivo nuevo.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_OkDialog_Click_the_Create_button_to_create_a_new_database_or_the_Open_button_to_open_an_existing_database_file" xml:space="preserve">
+    <value>Haga clic en el botón Crear para crear una base de datos nueva o en el botón Abrir para abrir un archivo de base de datos existente.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_OkDialog_Failure_updating_peptides_in_the_iRT_database___The_database_may_be_out_of_synch_" xml:space="preserve">
+    <value>Error al actualizar los péptidos en la base de datos de iRT. Es posible que la base de datos no esté sincronizada.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_OkDialog_library_table_name" xml:space="preserve">
+    <value>biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_OkDialog_Please_choose_a_database_file_for_the_iRT_calculator" xml:space="preserve">
+    <value>Elija un archivo de base de datos para la calculadora de iRT.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_OkDialog_Please_enter_a_name_for_the_iRT_calculator" xml:space="preserve">
+    <value>Introduzca un nombre para la calculadora de iRT.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_OkDialog_Please_enter_at_least__0__standard_peptides" xml:space="preserve">
+    <value>Introduzca al menos {0} péptidos estándar.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_OkDialog_Please_use_a_full_path_to_a_database_file_for_the_iRT_calculator" xml:space="preserve">
+    <value>Use la ruta completa de un archivo de base de datos para la calculadora de iRT.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_OkDialog_Saving_to_database" xml:space="preserve">
+    <value>Guardando en la base de datos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_OkDialog_Spectral_libraries_cannot_be_modified__You_must_save_this_iRT_calculator_as_a_new_file_" xml:space="preserve">
+    <value>Las bibliotecas espectrales no se pueden modificar. Debe guardar esta calculadora de iRT como un archivo nuevo.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_OkDialog_standard_table_name" xml:space="preserve">
+    <value>estándar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_OkDialog_Using_fewer_than__0__standard_peptides_is_not_recommended_Are_you_sure_you_want_to_continue_with_only__1__" xml:space="preserve">
+    <value>No se recomienda usar menos de {0} péptidos estándar. ¿Está seguro de que desea continuar solo con {1}?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_OpenDatabase_Opening_database" xml:space="preserve">
+    <value>Abriendo la base de datos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_OpenDatabase_The_file__0__does_not_exist__Click_the_Create_button_to_create_a_new_database_or_the_Open_button_to_find_the_missing_file_" xml:space="preserve">
+    <value>El archivo {0} no existe. Haga clic en el botón Crear para crear una base de datos nueva o en el botón Abrir para buscar el archivo que falta.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_UpdateNumPeptides__0__Peptide" xml:space="preserve">
+    <value>Péptido {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_UpdateNumPeptides__0__Peptides" xml:space="preserve">
+    <value>Péptidos: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_UpdateNumPeptides_Calibrate" xml:space="preserve">
+    <value>Cali&amp;brar...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_UpdateNumPeptides_Recalibrate" xml:space="preserve">
+    <value>Recali&amp;brar...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_UpdateNumStandards__0__Standard_peptide___1__required_" xml:space="preserve">
+    <value>{0} péptido estándar ({1} requeridos)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_UpdateNumStandards__0__Standard_peptides___1__required_" xml:space="preserve">
+    <value>{0} péptidos estándar ({1} requeridos)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_ValidatePeptideList_The_peptide__0__appears_in_the__1__table_more_than_once" xml:space="preserve">
+    <value>El péptido {0} aparece más de una vez en la tabla {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIrtCalcDlg_ValidatePeptideList_The_value__0__is_not_a_valid_modified_peptide_sequence" xml:space="preserve">
+    <value>El valor {0} no es una secuencia peptídica modificada válida.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddIrtDatabase_Adding_iRT_Database" xml:space="preserve">
+    <value>Agregando base de datos de iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddIrtDatabase_An_error_occurred_attempting_to_load_the_iRT_database_file__0__" xml:space="preserve">
+    <value>Se produjo un error al intentar cargar el archivo de base de datos de iRT {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddResults_Adding_Results" xml:space="preserve">
+    <value>Agregando resultados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddResults_Adding_retention_times_from_imported_results" xml:space="preserve">
+    <value>Agregando tiempos de retención de los resultados importados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddResults_An_error_occurred_attempting_to_add_results_from_current_document" xml:space="preserve">
+    <value>Se produjo un error al intentar agregar resultados del documento actual.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddResults_The_active_document_must_contain_results_in_order_to_add_iRT_values" xml:space="preserve">
+    <value>El documento activo debe contener resultados para poder agregar valores de iRT.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddSpectralLibrary_Adding_retention_times_from__0__" xml:space="preserve">
+    <value>Agregando tiempos de retención de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddSpectralLibrary_Adding_Spectral_Library" xml:space="preserve">
+    <value>Agregando biblioteca espectral</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddSpectralLibrary_An_error_occurred_attempting_to_load_the_library_file__0__" xml:space="preserve">
+    <value>Se produjo un error al intentar cargar el archivo de biblioteca {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddSpectralLibrary_The_library__0__does_not_contain_retention_time_information" xml:space="preserve">
+    <value>La biblioteca {0} no contiene información de tiempo de retención.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddToLibrary_An_error_occurred_while_recalibrating_" xml:space="preserve">
+    <value>Se produjo un error al recalibrar.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddToLibrary_Recalibrate_iRT_Standard_Peptides" xml:space="preserve">
+    <value>Recalibrar péptidos estándar de iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddToLibrary_Recalibrating_iRT_standard_peptides_and_reprocessing_iRT_values" xml:space="preserve">
+    <value>Recalibrando los péptidos estándar de iRT y reprocesando los valores de iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_DoPaste_The_peptide__0__is_already_present_in_the__1__table__and_may_not_be_pasted_into_the__2__table" xml:space="preserve">
+    <value>El péptido {0} ya está presente en la tabla {1} y no se puede pegar en la tabla {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationGridViewDriver_PickPeptides__0__CiRT_peptides_were_found__but_a_valid_regression_could_not_be_calculated_" xml:space="preserve">
+    <value>Se encontraron {0} péptidos CiRT, pero no se pudo calcular una regresión válida.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationGridViewDriver_PickPeptides__0__CiRT_peptides_were_found_and_a_regression_was_calculated_using__1__of_them__but_they_did_not_sufficiently_span_the_retention_time_range__2_0____to__3_0____minutes_" xml:space="preserve">
+    <value>Se encontraron {0} péptidos CiRT y se calculó una regresión con {1} de ellos, pero no abarcaban suficientemente el intervalo de tiempos de retención de {2:0.#} a {3:0.#} minutos:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

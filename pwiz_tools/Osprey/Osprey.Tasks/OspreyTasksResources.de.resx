@@ -1,0 +1,1648 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+		Microsoft ResX Schema
+
+		Version 1.3
+
+		The primary goals of this format is to allow a simple XML format 
+		that is mostly human readable. The generation and parsing of the 
+		various data types are done through the TypeConverter classes 
+		associated with the data types.
+
+		Example:
+
+		... ado.net/XML headers & schema ...
+		<resheader name="resmimetype">text/microsoft-resx</resheader>
+		<resheader name="version">1.3</resheader>
+		<resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+		<resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+		<data name="Name1">this is my long string</data>
+		<data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+		<data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+			[base64 mime encoded serialized .NET Framework object]
+		</data>
+		<data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+			[base64 mime encoded string representing a byte array form of the .NET Framework object]
+		</data>
+
+		There are any number of "resheader" rows that contain simple 
+		name/value pairs.
+
+		Each data row contains a name, and value. The row also contains a 
+		type or mimetype. Type corresponds to a .NET class that support 
+		text/value conversion through the TypeConverter architecture. 
+		Classes that don't support this are serialized and stored with the 
+		mimetype set.
+
+		The mimetype is used for serialized objects, and tells the 
+		ResXResourceReader how to depersist the object. This is currently not 
+		extensible. For a given mimetype the value must be set accordingly:
+
+		Note - application/x-microsoft.net.object.binary.base64 is the format 
+		that the ResXResourceWriter will generate, however the reader can 
+		read any of the formats listed below.
+
+		mimetype: application/x-microsoft.net.object.binary.base64
+		value   : The object must be serialized with 
+			: System.Serialization.Formatters.Binary.BinaryFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.soap.base64
+		value   : The object must be serialized with 
+			: System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.bytearray.base64
+		value   : The object must be serialized into a byte array 
+			: using a System.ComponentModel.TypeConverter
+			: and then encoded with base64 encoding.
+	-->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="BlibOutputException_Could_not_write_the_spectral_library__0____1____Check_that_the_file_is_not_open_in_" xml:space="preserve">
+    <value>Die Spektralbibliothek {0} konnte nicht geschrieben werden ({1}). Stellen Sie sicher, dass die Datei nicht in einem anderen Programm wie Skyline geöffnet ist und dass in ihren Ordner geschrieben werden kann.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BlibOutputWriter_PrecompressSpectra_Compressing__0__library_spectra_for_the_blib" xml:space="preserve">
+    <value>{0:N0} Bibliotheksspektren werden für die blib komprimiert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BlibOutputWriter_PrecompressSpectra_Writing__0__spectra_to_the_blib" xml:space="preserve">
+    <value>{0:N0} Spektren werden in die blib geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BlibOutputWriter_WriteRetentionTimesFileMajor_Writing__0__peak_retention_times_to_the_blib" xml:space="preserve">
+    <value>{0:N0} Peak-Retentionszeiten werden in die blib geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_AggregateMassCalibrations_MS1_calibration__pass__0____mean__1___2___SD__3___2___3_SD__4___2___n__5__precursor_" xml:space="preserve">
+    <value>MS1-Kalibrierung (Durchgang {0}): Mittelwert={1:F4} {2}, SD={3:F4} {2}, 3*SD={4:F4} {2} (n={5:N0} Vorläuferübereinstimmungen)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_AggregateMassCalibrations_MS2_calibration__pass__0____mean__1___2___SD__3___2___3_SD__4___2___n__5__fragment_" xml:space="preserve">
+    <value>MS2-Kalibrierung (Durchgang {0}): Mittelwert={1:F4} {2}, SD={3:F4} {2}, 3*SD={4:F4} {2} (n={5:N0} Fragmentübereinstimmungen)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_AggregateMassCalibrations_MS2_m_z_offset__pass__0____shift__1___2__beyond_half_the__3___2__tolerance__too_few_fragments_to_fit_a_curve" xml:space="preserve">
+    <value>MS2-m/z-Offset (Durchgang {0}): Verschiebung {1:F3} {2}, mehr als die Hälfte der Toleranz von {3:F2} {2}, aber zu wenige Fragmente liegen in ihrer Nähe, um eine Kurve anzupassen: Der Mittelwert wird beibehalten und erfasst einen so großen Offset nicht</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_AggregateMassCalibrations_MS2_m_z_offset_curve__pass__0____too_few_fragments_near_the__1___2__shift_to_fit_a_curve__the_mean_is_kept" xml:space="preserve">
+    <value>MS2-m/z-Offset-Kurve (Durchgang {0}): Zu wenige Fragmente liegen in der Nähe der Verschiebung von {1:F3} {2}, um eine Kurve anzupassen: Der Mittelwert wird beibehalten</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_AggregateMassCalibrations_MS2_m_z_offset_curve__pass__0____offset__1__to__2___3___SD__4___3___3_SD__5___3___n__6__fragments_" xml:space="preserve">
+    <value>MS2-m/z-Offset-Kurve (Durchgang {0}): Offset {1:F3} bis {2:F3} {3}, SD={4:F4} {3}, 3*SD={5:F4} {3} (n={6:N0} Fragmente)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_AnchorPurityLine____0____1__anchors____2__target____3__entrapment___entrapment_frac__4____FDP_lower__5__" xml:space="preserve">
+    <value>{0}: {1} Anker = {2} Target + {3} Entrapment | Entrapment-Anteil {4:P2} | FDP untere Schätzung {5:P2}, kombiniert {6:P2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_BuildAnchorPurityReport_____Calibration_anchor_purity___0__pass__1____FDRBench_r__2______" xml:space="preserve">
+    <value>=== Reinheit der Kalibrieranker [{0} Durchgang {1}] (FDRBench r={2:F3}) ===</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_BuildAnchorPurityReport___scored_pool___0__target_side____1__target____2__entrapment__peaks_entered_LDA_" xml:space="preserve">
+    <value>bewerteter Pool: {0} Target-Seite = {1} Target + {2} Entrapment (Peaks in LDA eingegangen)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_FitCalibrationPass_Calibration_pass__0____1__points_is_below__2___fitting_a_global_linear_calibration_" xml:space="preserve">
+    <value>Kalibrierdurchgang {0}: {1} Punkte liegen unter {2}; es wird eine globale lineare Kalibrierung angepasst.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_FitCalibrationPass_Calibration_pass__0____1__points_is_below__2___widening_LOESS_bandwidth__3______4__to_" xml:space="preserve">
+    <value>Kalibrierdurchgang {0}: {1} Punkte liegen unter {2}; die LOESS-Bandbreite wird erweitert ({3:F2} -&gt; {4:F2}), damit das lokale Fenster etwa {5:F0} Punkte umfasst.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_FitCalibrationPass_RT_calibration_pass__0____1__points__R2__2___residual_SD__3__min__MAD__4_" xml:space="preserve">
+    <value>RT-Kalibrierdurchgang {0}: {1:N0} Punkte, R2={2:F4}, Residuen-SD={3:F3} min, MAD={4:F3}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_FitCalibrationPass_RT_calibration_pass__0__failed___1_" xml:space="preserve">
+    <value>RT-Kalibrierdurchgang {0} fehlgeschlagen: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Calibration__Using__0__peptides__below_target_of__1__but_above_minimum_of__2__" xml:space="preserve">
+    <value>Kalibrierung: {0} Peptide werden verwendet (unter dem Ziel von {1}, aber über dem Minimum von {2})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Calibration___0__points_span_too_little_of_the_library_RT_range_to_determine_a_slope__" xml:space="preserve">
+    <value>Kalibrierung: {0} Punkte decken einen zu kleinen Teil des RT-Bereichs der Bibliothek ab, um eine Steigung zu bestimmen. Ersatztoleranz wird verwendet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Calibration__library_has__1__targets__requesting__2___1_attempt_at_most_" xml:space="preserve">
+    <value>Kalibrierung: Bibliothek enthält {1:N0} Targets, {2:N0} werden angefordert (höchstens 1 Versuch)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Calibration__library_has__1__targets__requesting__2__per_attempt__up_to__0__attempts_" xml:space="preserve">
+    <value>Kalibrierung: Bibliothek enthält {1:N0} Targets, {2:N0} werden pro Versuch angefordert (bis zu {0:N0} Versuche)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Calibration__library_has__1__targets__requesting_all__1_attempt_at_most_" xml:space="preserve">
+    <value>Kalibrierung: Bibliothek enthält {1:N0} Targets, alle werden angefordert (höchstens 1 Versuch)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Calibration__library_has__1__targets__requesting_all_per_attempt__up_to__0__attempts_" xml:space="preserve">
+    <value>Kalibrierung: Bibliothek enthält {1:N0} Targets, alle werden pro Versuch angefordert (bis zu {0:N0} Versuche)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Calibration__the_linear_fit_disagrees_with_the_library_mzML_RT_range_mapping__Using_" xml:space="preserve">
+    <value>Kalibrierung: Die lineare Anpassung widerspricht der Zuordnung der RT-Bereiche von Bibliothek und mzML. Ersatztoleranz wird verwendet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Calibration_attempt__0__found_only__1__confident_peptides__need__2____Retrying_with__3__" xml:space="preserve">
+    <value>Kalibrierversuch {0} hat nur {1:N0} zuverlässige Peptide gefunden (benötigt: {2:N0}). Neuer Versuch mit {3:N0} Targets...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Calibration_attempt__0__found_only__1__confident_peptides__need__2____Retrying_with_all_" xml:space="preserve">
+    <value>Kalibrierversuch {0} hat nur {1:N0} zuverlässige Peptide gefunden (benötigt: {2:N0}). Neuer Versuch mit allen Targets...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Calibration_entrapment_library___0__target_side_precursors____1__real_targets____2__" xml:space="preserve">
+    <value>Entrapment-Kalibrierbibliothek: {0:N0} Vorläufer auf Target-Seite = {1:N0} echte Targets + {2:N0} Entrapment (FDRBench r = {3:F3})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Calibration_pass_1_failed__Using_fallback_tolerance_" xml:space="preserve">
+    <value>Kalibrierdurchgang 1 fehlgeschlagen. Ersatztoleranz wird verwendet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Calibration_refinement__re_scoring_with__0__min_tolerance__was__1__min_" xml:space="preserve">
+    <value>Kalibrierverfeinerung: Neubewertung mit {0:F2} min Toleranz (zuvor {1:F1} min)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Calibration_retry_loop_exited_without_a_result__Using_fallback_tolerance_" xml:space="preserve">
+    <value>Die Wiederholungsschleife der Kalibrierung wurde ohne Ergebnis beendet. Ersatztoleranz wird verwendet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_First_pass_RT_tolerance___0__min__MAD__1___robust_SD__2___residual_SD__3____4__points__R_" xml:space="preserve">
+    <value>RT-Toleranz des ersten Durchgangs: {0:F2} min (MAD={1:F3}, robust_SD={2:F3}, residual_SD={3:F3}, {4:N0} Punkte, R^2={5:F4}, Mindesttoleranz {6:F2})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Initial_RT_tolerance___0__min" xml:space="preserve">
+    <value>Anfängliche RT-Toleranz: {0:F1} min</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Insufficient_calibration_points_for_a_fit___1__found__but_at_least__2__are_needed__" xml:space="preserve">
+    <value>Nicht genügend Kalibrierpunkte für eine Anpassung: {1:N0} gefunden, mindestens {2:N0} erforderlich (Versuche: {0:N0}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Library_RT_range___0___1___mzML_RT_range___2___3__min" xml:space="preserve">
+    <value>RT-Bereich der Bibliothek: {0:F1}-{1:F1}, mzML-RT-Bereich: {2:F1}-{3:F1} min</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_No_calibration_matches_could_be_scored_in_pass_1_" xml:space="preserve">
+    <value>In Durchgang 1 konnten keine Kalibrierübereinstimmungen bewertet werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_No_target_precursors_are_available_for_calibration_sampling_" xml:space="preserve">
+    <value>Für die Kalibrierstichprobe sind keine Target-Vorläufer verfügbar.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_RT_calibration_refinement_skipped__the_first_pass_was_a_linear_fit_over__0__points__so_a_" xml:space="preserve">
+    <value>RT-Kalibrierverfeinerung übersprungen: Der erste Durchgang war eine lineare Anpassung über {0:N0} Punkte, daher würde ein engeres Fenster nur dieselben Punkte erneut finden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_RT_mapping__slope__0___intercept__1_" xml:space="preserve">
+    <value>RT-Zuordnung: Steigung={0:F4}, Achsenabschnitt={1:F4}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Refined_RT_calibration_rejected__its_linear_fit_over__0__points_covers_too_little_of_the_" xml:space="preserve">
+    <value>Verfeinerte RT-Kalibrierung verworfen: Ihre lineare Anpassung über {0:N0} Punkte deckt einen zu kleinen Teil des Gradienten ab oder sagt Retentionszeiten außerhalb des Laufs vorher. Die erste Kalibrierung wird beibehalten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Refined_RT_tolerance___0__min__MAD__1___robust_SD__2___residual_SD__3____4__points__R_2__" xml:space="preserve">
+    <value>Verfeinerte RT-Toleranz: {0:F2} min (MAD={1:F3}, robust_SD={2:F3}, residual_SD={3:F3}, {4:N0} Punkte, R^2={5:F4})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Refined_calibration_not_better__R_2__0__vs__1____keeping_original" xml:space="preserve">
+    <value>Verfeinerte Kalibrierung nicht besser (R^2 {0:F4} gegenüber {1:F4}), ursprüngliche wird beibehalten</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Refinement_pass__insufficient_points__need__0____keeping_original_calibration" xml:space="preserve">
+    <value>Verfeinerungsdurchgang: nicht genügend Punkte (benötigt: {0}), ursprüngliche Kalibrierung wird beibehalten</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunCalibration_Running_RT_calibration___" xml:space="preserve">
+    <value>RT-Kalibrierung wird ausgeführt...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunLdaAndCollectPoints_Calibration_pass__0____1__RT_calibration_points__from__2__peptides_at_1__FDR_" xml:space="preserve">
+    <value>Kalibrierdurchgang {0}: {1:N0} RT-Kalibrierpunkte (aus {2:N0} Peptiden bei 1 % FDR)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunRefinementPass_Insufficient_calibration_points_in_pass_2___0_____1___" xml:space="preserve">
+    <value>Nicht genügend Kalibrierpunkte in Durchgang 2 ({0} &lt; {1}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_RunRefinementPass_No_calibration_matches_could_be_scored_in_pass_2_" xml:space="preserve">
+    <value>In Durchgang 2 konnten keine Kalibrierübereinstimmungen bewertet werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_private_Scoring_calibration_windows" xml:space="preserve">
+    <value>Kalibrierfenster werden bewertet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Calibrator_private___RT_quality_filter__pass__0_____1______2__peptides__removed__3__with_S_N____4__" xml:space="preserve">
+    <value>RT-Qualitätsfilter (Durchgang {0}): {1:N0} -&gt; {2:N0} Peptide ({3:N0} mit S/N &lt; {4:F1} entfernt)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EntrapmentPairing_LogSummary_Excluded_1_entrapment_peptide_with_no_target_pair__an_N_terminal_Met_clip__from_the_" xml:space="preserve">
+    <value>1 Entrapment-Peptid ohne Target-Paar (eine N-terminale Met-Abspaltung) wurde aus der FDRBench-Eingabe und der Diagnose ausgeschlossen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EntrapmentPairing_LogSummary_Excluded_1_entrapment_peptide_with_no_target_pair_and_no_known_cause___1____Check_the_" xml:space="preserve">
+    <value>1 Entrapment-Peptid ohne Target-Paar und ohne bekannte Ursache ({1}) wurde ausgeschlossen. Überprüfen Sie die Bibliothek und ihr Paarungsmanifest.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EntrapmentPairing_LogSummary_Excluded__0__entrapment_peptides_with_no_target_pair__N_terminal_Met_clips__from_the_" xml:space="preserve">
+    <value>{0:N0} Entrapment-Peptide ohne Target-Paar (N-terminale Met-Abspaltungen) wurden aus der FDRBench-Eingabe und der Diagnose ausgeschlossen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EntrapmentPairing_LogSummary_Excluded__0__entrapment_peptides_with_no_target_pair_and_no_known_cause__e_g___1____Check_" xml:space="preserve">
+    <value>{0:N0} Entrapment-Peptide ohne Target-Paar und ohne bekannte Ursache (z. B. {1}) wurden ausgeschlossen. Überprüfen Sie die Bibliothek und ihr Paarungsmanifest.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FdrProjectionSinkBase_Finish__0__Percolator_results___1__targets___2__decoys_pass__3__FDR" xml:space="preserve">
+    <value>Percolator-Ergebnisse ({0}): {1:N0} Targets, {2:N0} Decoys bei {3:P1} FDR</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_BuildCalibrationData_Calibration_report___0__of__1__files_have_no_calibration_diagnostics_and_are_left_out_of_" xml:space="preserve">
+    <value>Kalibrierbericht: {0:N0} von {1:N0} Dateien haben keine Kalibrierdiagnose und werden darin nicht berücksichtigt: [{2}]</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_ComputeFirstPassBaseIds_Cannot_locate_the_first_pass_intermediate_files_for___0___" xml:space="preserve">
+    <value>Die Zwischendateien des ersten Durchgangs für '{0}' wurden nicht gefunden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_ComputeFirstPassBaseIds_Failed_to_read_the_first_pass_intermediate_file_for__0___expected_at__1___" xml:space="preserve">
+    <value>Fehler beim Lesen der Zwischendatei des ersten Durchgangs für {0} (erwartet unter {1}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_ComputeFirstPassBaseIds_Trimming_first_pass_results_to_the_precursor_candidates_kept_for_cross_run_reconciliation_" xml:space="preserve">
+    <value>Ergebnisse des ersten Durchgangs werden auf die für den laufübergreifenden Abgleich beibehaltenen Vorläuferkandidaten reduziert, {0:N0} Dateien</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_ComputeFirstPassBaseIds_Trimming_first_pass_results_to_the_precursor_candidates_kept_for_re_scoring_and_second_" xml:space="preserve">
+    <value>Ergebnisse des ersten Durchgangs werden auf die für die Neubewertung und die FDR des zweiten Durchgangs beibehaltenen Vorläuferkandidaten reduziert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_DescribeOutput_first_pass_intermediate_files_next_to_each_input_s__scores_parquet_file__and_the_analysis_" xml:space="preserve">
+    <value>Zwischendateien des ersten Durchgangs neben der {1}-Datei jeder Eingabe und die analyseweiten neben {0} (diese Datei wird nicht geschrieben)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_EmitFdrBenchPass1_Wrote_first_pass_FDRBench_input___0___to__1____2__rows" xml:space="preserve">
+    <value>FDRBench-Eingabe des ersten Durchgangs ({0}) nach {1} geschrieben: {2:N0} Zeilen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_EmitFdrBenchPass1_Wrote_the_FDRBench_pairing_manifest__from_the_searched_library__to__0____1__peptides" xml:space="preserve">
+    <value>FDRBench-Paarungsmanifest (aus der durchsuchten Bibliothek) nach {0} geschrieben: {1:N0} Peptide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_EmitFdrBenchPass1__0__FDRBench_rows_had_no_matching_library_peptide__their_peptide_and_protein_columns_were_" xml:space="preserve">
+    <value>{0:N0} FDRBench-Zeilen hatten kein passendes Bibliothekspeptid; ihre Peptid- und Proteinspalten wurden leer gelassen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_EmitFdrBenchPass1__0__FDRBench_rows_had_very_long_protein_ID_lists__which_were_truncated_with_______N_more__" xml:space="preserve">
+    <value>{0:N0} FDRBench-Zeilen hatten sehr lange Listen von Protein-IDs, die mit '{1}' gekürzt wurden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_FoldDiagnosticsOnly___task_ModelDiagnostics__could_not_prepare_the_report___0_" xml:space="preserve">
+    <value>{1}: Der Bericht konnte nicht vorbereitet werden: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_FoldDiagnosticsOnly___task_ModelDiagnostics__no__scores_parquet_file_is_known_for__0__" xml:space="preserve">
+    <value>{1}: Für {0} ist keine {2}-Datei bekannt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_LoadFirstPassExperimentRecords_Failed_to_read_the_whole_experiment_first_pass_intermediate_file___0_" xml:space="preserve">
+    <value>Fehler beim Lesen der experimentweiten Zwischendatei des ersten Durchgangs: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_LoadFirstPassExperimentRecords_There_is_no_output__blib__so_there_is_no_whole_experiment_first_pass_intermediate_file_to_" xml:space="preserve">
+    <value>Es gibt keine Ausgabe {0}, daher gibt es keine experimentweite Zwischendatei des ersten Durchgangs, aus der Protein-q-Werte gelesen werden könnten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_LoadResumeStubs_Failed_to_load_the_scores_for__0__from__1____2_" xml:space="preserve">
+    <value>Fehler beim Laden der Scores für {0} aus {1}: {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_LogExperimentLevelTotal_Across__0__files___1__of__2__target_precursors_at__3__experiment_level__4__FDR" xml:space="preserve">
+    <value>Über {0:N0} Dateien: {1:N0} von {2:N0} Target-Vorläufern bei {3:P1} FDR ({4}) auf Experimentebene</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_LogFirstPassResultsProjection____0____1__precursors_at__2__run_level_FDR" xml:space="preserve">
+    <value>{0}: {1:N0} Vorläufer bei {2:P1} FDR auf Laufebene</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_LogIntermediateWriteFailures___task_FirstPassFDR___0__of__1__first_pass_intermediate_files_could_not_be_written__so_" xml:space="preserve">
+    <value>{2}: {0:N0} von {1:N0} Zwischendateien des ersten Durchgangs konnten nicht geschrieben werden, daher kann der nächste Task nicht ausgeführt werden. Details zu jeder Datei finden Sie in den Warnungen oben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_OnlyDiagnosticsProductOutstanding_Model_diagnostics___0__is_missing__so_the_first_pass_is_re_run_to_build_the_report_" xml:space="preserve">
+    <value>Modelldiagnose: {0} fehlt, daher wird der erste Durchgang erneut ausgeführt, um den Bericht zu erstellen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_OnlyDiagnosticsProductOutstanding_Model_diagnostics___0__is_out_of_date_for_this_analysis__so_the_first_pass_is_re_run_to_" xml:space="preserve">
+    <value>Modelldiagnose: {0} ist für diese Analyse veraltet, daher wird der erste Durchgang erneut ausgeführt, um den Bericht zu erstellen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_PlanStage6_Cross_run_reconciliation_planning" xml:space="preserve">
+    <value>Planung des laufübergreifenden Abgleichs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_PlanStage6_Multi_charge_consensus_planning" xml:space="preserve">
+    <value>Planung des Mehrfachladungs-Konsenses</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_PlanStage6___task_FirstPassFDR_complete__first_pass_FDR_and_reconciliation_planning_done_for_1_file__" xml:space="preserve">
+    <value>{1} abgeschlossen: FDR des ersten Durchgangs und laufübergreifender Konsens für 1 Datei erledigt. Der nächste Task, {2}, liest dieses Ausgabeverzeichnis: die für die Eingabe geschriebenen Dateien und die analyseweiten Dateien des ersten Durchgangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_PlanStage6___task_FirstPassFDR_complete__first_pass_FDR_and_reconciliation_planning_done_for__0__" xml:space="preserve">
+    <value>{1} abgeschlossen: FDR des ersten Durchgangs und laufübergreifender Konsens für {0:N0} Dateien erledigt. Der nächste Task, {2}, liest dieses Ausgabeverzeichnis: die für jede Eingabe geschriebenen Dateien und die analyseweiten Dateien des ersten Durchgangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RehydrateForPerRunRescore_Re_scoring_loads_each_of__0__files_on_its_own__so_no_combined_cross_run_reconciliation_" xml:space="preserve">
+    <value>Bei der Neubewertung wird jede der {0:N0} Dateien einzeln geladen, daher werden keine kombinierten Daten für den laufübergreifenden Abgleich erstellt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RehydrateForPerRunRescore_Re_scoring_loads_the_file_on_its_own__so_no_combined_cross_run_reconciliation_data_is_" xml:space="preserve">
+    <value>Bei der Neubewertung wird die Datei einzeln geladen, daher werden keine kombinierten Daten für den laufübergreifenden Abgleich erstellt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RunFirstPassProjection_Cannot_write_the_first_pass_intermediate_file_for___0____no_location_could_be_derived_" xml:space="preserve">
+    <value>Die Zwischendatei des ersten Durchgangs für '{0}' kann nicht geschrieben werden: Aus dem Eingabepfad konnte kein Speicherort abgeleitet werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RunFirstPassProjection_Could_not_write_the_first_pass_intermediate_file_for___0____and_the_analysis_cannot_" xml:space="preserve">
+    <value>Die Zwischendatei des ersten Durchgangs für '{0}' konnte nicht geschrieben werden, und ohne sie kann die Analyse nicht fortgesetzt werden. Die Ursache finden Sie in der Warnung oben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RunFirstPassProjection_Failed_to_write_the_first_pass_intermediate_file_for__0____1_" xml:space="preserve">
+    <value>Fehler beim Schreiben der Zwischendatei des ersten Durchgangs für {0}: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RunFirstPassProjection_First_pass__the_scores_of__1__of__0__files_were_saved_while_training_and_read_back__so_" xml:space="preserve">
+    <value>Erster Durchgang: Die Scores von {1:N0} von {0:N0} Dateien wurden beim Training gespeichert und wieder eingelesen, daher wurden ihre Features nicht neu geladen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RunFirstPassProjection_First_pass__the_scores_of_the_file_were_saved_while_training_and_read_back__so_its_" xml:space="preserve">
+    <value>Erster Durchgang: Die Scores der Datei wurden beim Training gespeichert und wieder eingelesen, daher wurden ihre Features nicht neu geladen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RunFirstPassProjection_Resuming___0__of__1__files_already_have_up_to_date_first_pass_intermediate_files__scoring_" xml:space="preserve">
+    <value>Fortsetzung: Für {0:N0} von {1:N0} Dateien sind bereits aktuelle Zwischendateien des ersten Durchgangs vorhanden; die verbleibenden {2:N0} werden bewertet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RunFirstPassProjection_Resuming__first_pass_intermediate_files_for_all__0__files_are_up_to_date__skipping_first_" xml:space="preserve">
+    <value>Fortsetzung: Die Zwischendateien des ersten Durchgangs sind für alle {0:N0} Dateien aktuell; Scoring des ersten Durchgangs, Protein-FDR und Modelldiagnose des ersten Durchgangs werden übersprungen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RunFirstPassProjection_Resuming__first_pass_intermediate_files_for_all__0__files_are_up_to_date__skipping_first_pass_scoring_and_protein_FDR" xml:space="preserve">
+    <value>Fortsetzung: Die Zwischendateien des ersten Durchgangs sind für alle {0:N0} Dateien aktuell; Scoring des ersten Durchgangs und Protein-FDR werden übersprungen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RunFirstPassProjection_Resuming__the_first_pass_intermediate_files_are_up_to_date__but_first_pass_scoring_runs_" xml:space="preserve">
+    <value>Fortsetzung: Die Zwischendateien des ersten Durchgangs sind aktuell, aber das Scoring des ersten Durchgangs wird erneut ausgeführt, da ein gespeichertes Ergebnis fehlt ({0}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RunFirstPassProjection___up_to_date___0_" xml:space="preserve">
+    <value>aktuell: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RunFirstPassProjection_the_whole_experiment_first_pass_intermediate_file_is_not_up_to_date___0_" xml:space="preserve">
+    <value>die experimentweite Zwischendatei des ersten Durchgangs ist nicht aktuell: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RunFirstPassProjection_there_is_no_output__blib_to_name_the_whole_experiment_first_pass_intermediate_file_after" xml:space="preserve">
+    <value>es gibt keine Ausgabe {0}, nach der die experimentweite Zwischendatei des ersten Durchgangs benannt werden kann</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RunFirstPassProteinFdrStreaming_Computing_first_pass_protein_FDR_for_1_file" xml:space="preserve">
+    <value>Protein-FDR des ersten Durchgangs wird für 1 Datei berechnet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RunFirstPassProteinFdrStreaming_Computing_first_pass_protein_FDR_for__0__files" xml:space="preserve">
+    <value>Protein-FDR des ersten Durchgangs wird für {0:N0} Dateien berechnet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_Run_Model_diagnostics__the_first_pass_is_already_complete__so_its_report_is_built_from_the_" xml:space="preserve">
+    <value>Modelldiagnose: Der erste Durchgang ist bereits abgeschlossen, daher wird der Bericht aus den Zwischendateien des ersten Durchgangs erstellt. Es wird nichts erneut ausgeführt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_StreamFirstPassFileScores_Cannot_locate_the_first_pass_intermediate_files_for___0___" xml:space="preserve">
+    <value>Die Zwischendateien des ersten Durchgangs für '{0}' wurden nicht gefunden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_StreamFirstPassFileScores_Cannot_locate_the_scores_file_for___0___" xml:space="preserve">
+    <value>Die Score-Datei für '{0}' wurde nicht gefunden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_StreamFirstPassFileScores_Failed_to_read_the_first_pass_intermediate_file_for___0_____1_" xml:space="preserve">
+    <value>Fehler beim Lesen der Zwischendatei des ersten Durchgangs für '{0}': {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_WriteExperimentSidecar_Failed_to_write__0____1_" xml:space="preserve">
+    <value>Fehler beim Schreiben von {0}: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_WriteExperimentSidecar_There_is_no_output__blib_to_name_the_whole_experiment_first_pass_intermediate_file_after__" xml:space="preserve">
+    <value>Es gibt keine Ausgabe {0}, nach der die experimentweite Zwischendatei des ersten Durchgangs benannt werden kann, daher wird sie nicht geschrieben. Dem laufübergreifenden Abgleich fehlen damit die benötigten Protein-q-Werte.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_WriteExperimentSidecar_Wrote_experiment_level_FDR_results_for__1__precursor_candidates_to__0_" xml:space="preserve">
+    <value>FDR-Ergebnisse auf Experimentebene für {1:N0} Vorläuferkandidaten in {0} geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_WriteFdrBenchPass1FromSidecarsIfRequested_Writing_first_pass_FDRBench_input_for_1_file" xml:space="preserve">
+    <value>FDRBench-Eingabe des ersten Durchgangs wird für 1 Datei geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_WriteFdrBenchPass1FromSidecarsIfRequested_Writing_first_pass_FDRBench_input_for__0__files" xml:space="preserve">
+    <value>FDRBench-Eingabe des ersten Durchgangs wird für {0:N0} Dateien geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_WriteReconciliationFile_Could_not_write_the_cross_run_reconciliation_file_for__0____1_" xml:space="preserve">
+    <value>Die Datei für den laufübergreifenden Abgleich für {0} konnte nicht geschrieben werden: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_WriteReconciliationFile_Cross_run_reconciliation_for__0____1__peaks_to_re_pick___2__peak_boundaries_to_impute___3_" xml:space="preserve">
+    <value>Laufübergreifender Abgleich für {0}: {1:N0} Peaks neu auszuwählen, {2:N0} Peakgrenzen zu imputieren, {3:N0} fehlende Peaks.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_WriteRetainedBaseIdSummary_Failed_to_write_the_analysis_wide_list_of_kept_precursor_candidates__0____1___The_next_" xml:space="preserve">
+    <value>Fehler beim Schreiben der analyseweiten Liste beibehaltener Vorläuferkandidaten {0}: {1}. Der nächste Task, {2}, benötigt diese Datei.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_WriteRetainedBaseIdSummary_Wrote_the_list_of_kept_precursor_candidates___1__target_decoy_pairs_across__0__files" xml:space="preserve">
+    <value>Liste beibehaltener Vorläuferkandidaten geschrieben: {1:N0} Target-Decoy-Paare in {0:N0} Dateien</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_WriteRetainedBaseIdSummary_Wrote_the_list_of_kept_precursor_candidates___1__target_decoy_pairs_in_1_file" xml:space="preserve">
+    <value>Liste beibehaltener Vorläuferkandidaten geschrieben: {1:N0} Target-Decoy-Paare in 1 Datei</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassSurvivorLoader_Load_Failed_to_load_the_first_pass_precursor_candidates_from__0____1_" xml:space="preserve">
+    <value>Fehler beim Laden der Vorläuferkandidaten des ersten Durchgangs aus {0}: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassSurvivorLoader_Load_Failed_to_read_the_first_pass_intermediate_file_for__0___expected_at__1___" xml:space="preserve">
+    <value>Fehler beim Lesen der Zwischendatei des ersten Durchgangs für {0} (erwartet unter {1}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassSurvivorLoader_Load_No__scores_parquet_file_is_known_for__0___so_its_kept_precursor_candidates_cannot_be_" xml:space="preserve">
+    <value>Für {0} ist keine {1}-Datei bekannt, daher können die beibehaltenen Vorläuferkandidaten nicht geladen werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassSurvivorLoader_Load__0__was_written_by_an_older_Osprey_build_and_cannot_be_matched_to_its__scores_parquet__" xml:space="preserve">
+    <value>{0} wurde von einem älteren Osprey-Build geschrieben und kann der zugehörigen Datei {1} nicht zugeordnet werden. Die Zwischendateien daneben stammen vom selben älteren Build: Löschen Sie die {2}-Dateien dieser Analyse, und führen Sie den ersten Durchgang erneut aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsReport_BuildClassificationFromLibrary_Classifying__0__precursor_candidates_for_first_pass_model_diagnostics___" xml:space="preserve">
+    <value>{0:N0} Vorläuferkandidaten werden für die Modelldiagnose des ersten Durchgangs klassifiziert...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsReport_BuildClassificationFromLibrary_Classifying__0__precursor_candidates_for_second_pass_model_diagnostics___" xml:space="preserve">
+    <value>{0:N0} Vorläuferkandidaten werden für die Modelldiagnose des zweiten Durchgangs klassifiziert...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_StripEntrapment_Left__0__entrapment_precursors___1__observations__out_of_the_result_" xml:space="preserve">
+    <value>{0:N0} Entrapment-Vorläufer ({1:N0} Beobachtungen) wurden aus dem Ergebnis ausgeschlossen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsReport_BuildClassificationFromLibrary__0__of__1__entrapment_peptides_sit_on_a_target_protein__the_model_diagnostics_report_splits_the_entrapment_FDP_by_protein_placement_" xml:space="preserve">
+    <value>{0:N0} von {1:N0} Entrapment-Peptiden liegen auf einem Target-Protein; der Modelldiagnosebericht unterteilt die Entrapment-FDP nach Proteinzuordnung.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsReport_FinalizePass2_Added_the_second_pass_results_to_the_model_diagnostics_report___0_" xml:space="preserve">
+    <value>Ergebnisse des zweiten Durchgangs zum Modelldiagnosebericht hinzugefügt: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsReport_ReadPass1ForEnrichment_The_saved_first_pass_diagnostics_results_were_not_found__so_the_report_keeps_its_first_" xml:space="preserve">
+    <value>Die gespeicherten Diagnoseergebnisse des ersten Durchgangs wurden nicht gefunden, daher behält der Bericht seinen Inhalt aus dem ersten Durchgang, und die Ergebnisse des zweiten Durchgangs werden nicht hinzugefügt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsReport_ReadProteinEntrapment_The_saved_protein_group_entrapment_results___0___belong_to_a_different_analysis__so_the_report_leaves_that_card_out_" xml:space="preserve">
+    <value>Die gespeicherten Entrapment-Ergebnisse auf Proteingruppenebene ({0}) gehören zu einer anderen Analyse, daher lässt der Bericht diese Karte weg.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsReport_TryRenderFromProducts_Rebuilt_the_model_diagnostics_report_from_the_completed_analysis___0_" xml:space="preserve">
+    <value>Modelldiagnosebericht aus der abgeschlossenen Analyse neu erstellt: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsReport_TryRenderFromProducts_Second_pass_results_are_not_on_disk__so_this_report_covers_the_first_pass_only__Run_this_" xml:space="preserve">
+    <value>Die Ergebnisse des zweiten Durchgangs liegen nicht auf dem Datenträger vor, daher deckt dieser Bericht nur den ersten Durchgang ab. Führen Sie diesen Task nach Abschluss der Analyse erneut aus, um sie hinzuzufügen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsReport_TryRenderFromProducts_The_saved_first_pass_diagnostics_results_belong_to_a_different_analysis__rebuilding_them_" xml:space="preserve">
+    <value>Die gespeicherten Diagnoseergebnisse des ersten Durchgangs gehören zu einer anderen Analyse; sie werden neu erstellt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsReport_WriteFromAccumulator_The_model_diagnostics_report_could_not_be_written___0_" xml:space="preserve">
+    <value>Der Modelldiagnosebericht konnte nicht geschrieben werden: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsReport_WriteFromAccumulator_Wrote_the_model_diagnostics_report___0_" xml:space="preserve">
+    <value>Modelldiagnosebericht geschrieben: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsReport_WritePass1Sidecar_Skipped_the_first_pass_model_diagnostics_data__this_task_holds_one_file__and___task_" xml:space="preserve">
+    <value>Daten der Modelldiagnose des ersten Durchgangs übersprungen: Dieser Task umfasst eine Datei, und {0} schreibt sie für das gesamte Experiment.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsReport_WritePass2AndFinalizeFromAccumulator_The_second_pass_results_could_not_be_added_to_the_model_diagnostics_report___0_" xml:space="preserve">
+    <value>Die Ergebnisse des zweiten Durchgangs konnten dem Modelldiagnosebericht nicht hinzugefügt werden: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsTask_DescribeOutput__0___report_only__no_other_file_is_written_" xml:space="preserve">
+    <value>{0} (nur Bericht; es wird keine andere Datei geschrieben)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyReportWriter_TryWriteReport_Failed_to_write_the__0___1____2_" xml:space="preserve">
+    <value>{0} {1} konnte nicht geschrieben werden: {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyReportWriter_WriteProteinGroups_Building_the_protein_group_report_for_1_group" xml:space="preserve">
+    <value>Proteingruppenbericht für 1 Gruppe wird erstellt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyReportWriter_WriteProteinGroups_Building_the_protein_group_report_for__0__groups" xml:space="preserve">
+    <value>Proteingruppenbericht für {0:N0} Gruppen wird erstellt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyReportWriter_WriteReports_Skipping_reports__no_output_path___o__to_derive_report_file_names_from_" xml:space="preserve">
+    <value>Berichte werden übersprungen: Kein Ausgabepfad ({0}), aus dem die Namen der Berichtsdateien abgeleitet werden können.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyReportWriter_WriteReports_protein_group_report" xml:space="preserve">
+    <value>Proteingruppenbericht</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyReportWriter_WriteReports_summary_report" xml:space="preserve">
+    <value>Zusammenfassungsbericht</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyReportWriter_WriteSummary_Per_replicate_protein_FDR_for_1_file" xml:space="preserve">
+    <value>Protein-FDR pro Replikat für 1 Datei</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyReportWriter_WriteSummary_Per_replicate_protein_FDR_for__0__files" xml:space="preserve">
+    <value>Protein-FDR pro Replikat für {0:N0} Dateien</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTask_DescribePerInputOutput_a__0__file_for_each_input__in__1_" xml:space="preserve">
+    <value>eine {0}-Datei pro Eingabe, in {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTask_DescribePerInputOutput_a__0__file_next_to_each_input" xml:space="preserve">
+    <value>eine {0}-Datei neben jeder Eingabe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTask_RequiresError__0__requires__1__and__2__" xml:space="preserve">
+    <value>{0} erfordert {1} und {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTask_RequiresError___task__0__requires__1__" xml:space="preserve">
+    <value>{0} erfordert {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_ComputeAndPersist_Computing_second_pass_FDR_scores_for_1_file_" xml:space="preserve">
+    <value>FDR-Scores des zweiten Durchgangs werden für 1 Datei berechnet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_ComputeAndPersist_Computing_second_pass_FDR_scores_for__0__files_" xml:space="preserve">
+    <value>FDR-Scores des zweiten Durchgangs werden für {0:N0} Dateien berechnet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_ComputePass2TransferCompeteFull_Collecting_second_pass_precursor_candidates_from_1_file" xml:space="preserve">
+    <value>Vorläuferkandidaten des zweiten Durchgangs werden aus 1 Datei gesammelt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_ComputePass2TransferCompeteFull_Collecting_second_pass_precursor_candidates_from__0__files" xml:space="preserve">
+    <value>Vorläuferkandidaten des zweiten Durchgangs werden aus {0:N0} Dateien gesammelt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_ComputePass2TransferCompeteFull_Raised__0__of__1__experiment_level_precursor_candidate_q_values_to_their_best_run_level_" xml:space="preserve">
+    <value>{0:N0} von {1:N0} q-Werten von Vorläuferkandidaten auf Experimentebene wurden auf ihren besten Wert auf Laufebene angehoben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_experiment_level_q_values_could_not_be_written_for__0__files____1____Stopping_" xml:space="preserve">
+    <value>q-Werte des zweiten Durchgangs auf Experimentebene konnten für {0:N0} Dateien nicht geschrieben werden: [{1}]. Abbruch, da die Protein-FDR sonst Werte lesen würde, die nicht aus dem zweiten Durchgang stammen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_ComputePass2TransferCompeteFull_Writing_experiment_level_q_values_for_1_file" xml:space="preserve">
+    <value>q-Werte auf Experimentebene werden für 1 Datei geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_ComputePass2TransferCompeteFull_Writing_experiment_level_q_values_for__0__files" xml:space="preserve">
+    <value>q-Werte auf Experimentebene werden für {0:N0} Dateien geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_LoadExperimentRecordsFrom_The_whole_experiment_first_pass_intermediate_file_exists_but_could_not_be_read___0_" xml:space="preserve">
+    <value>Die experimentweite Zwischendatei des ersten Durchgangs ist vorhanden, konnte aber nicht gelesen werden: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_LoadExperimentRecordsFrom_The_whole_experiment_second_pass_intermediate_file_exists_but_could_not_be_read___0_" xml:space="preserve">
+    <value>Die experimentweite Zwischendatei des zweiten Durchgangs ist vorhanden, konnte aber nicht gelesen werden: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_OverlayPass2SidecarOntoFile_Failed_to_reload_the_second_pass_intermediate_file_for___0_____1____protein_FDR_will_use_" xml:space="preserve">
+    <value>Fehler beim erneuten Laden der Zwischendatei des zweiten Durchgangs für '{0}' ({1}); die Protein-FDR verwendet die q-Werte des ersten Durchgangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_RequireTransferExperimentSidecar_Second_pass_FDR_needs_the_whole_experiment_first_pass_intermediate_file__0___which_is_missing__Run__1__first_" xml:space="preserve">
+    <value>Die FDR des zweiten Durchgangs benötigt die experimentweite Zwischendatei des ersten Durchgangs {0}, die fehlt. Führen Sie zuerst {1} aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_RequireWorkerAnswers__0__of__1__runs_have_no_current_second_pass_results_file___3____which__4__writes_for_every_run_" xml:space="preserve">
+    <value>{0:N0} von {1:N0} Läufen haben keine aktuelle Ergebnisdatei des zweiten Durchgangs ({3}), die {4} für jeden Lauf schreibt. Die FDR des zweiten Durchgangs kombiniert diese Dateien und berechnet selbst keine. Führen Sie {5} für diese Läufe aus. Fehlend: [{2}].</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_WritePass2ExperimentSidecar_Could_not_read_the_re_scored_results_for__0____1_" xml:space="preserve">
+    <value>Die neu bewerteten Ergebnisse für {0} konnten nicht gelesen werden: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_WritePass2ExperimentSidecar_Failed_to_write__0____1_" xml:space="preserve">
+    <value>Fehler beim Schreiben von {0}: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_WritePass2ExperimentSidecar_No_output__blib_was_given__so_the_second_pass_experiment_level_q_values_are_not_saved_to_" xml:space="preserve">
+    <value>Es wurde keine Ausgabe {0} angegeben, daher werden die q-Werte des zweiten Durchgangs auf Experimentebene nicht in einer Zwischendatei gespeichert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_WritePass2ExperimentSidecar_Protein_q_values_could_not_be_written_for__0__files____1____The_second_pass_intermediate_" xml:space="preserve">
+    <value>Protein-q-Werte konnten für {0:N0} Dateien nicht geschrieben werden: [{1}]. Die Zwischendateien des zweiten Durchgangs für diese Dateien enthalten keinen gültigen Protein-q-Wert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_WritePass2ExperimentSidecar_Resolved_the_second_pass_protein_q_values_of__1__precursor_candidate_peaks_across__0__" xml:space="preserve">
+    <value>Protein-q-Werte des zweiten Durchgangs für {1:N0} Kandidatenpeaks von Vorläufern in {0:N0} Dateien ermittelt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_WritePass2ExperimentSidecar_Resolved_the_second_pass_protein_q_values_of__1__precursor_candidate_peaks_in_1_file_" xml:space="preserve">
+    <value>Protein-q-Werte des zweiten Durchgangs für {1:N0} Kandidatenpeaks von Vorläufern in 1 Datei ermittelt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_WritePass2ExperimentSidecar_Writing_protein_q_values_for_1_file" xml:space="preserve">
+    <value>Protein-q-Werte werden für 1 Datei geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_WritePass2ExperimentSidecar_Writing_protein_q_values_for__0__files" xml:space="preserve">
+    <value>Protein-q-Werte werden für {0:N0} Dateien geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2FdrSidecar_WritePass2ExperimentSidecar_Wrote_experiment_level_FDR_results_for__1__precursor_candidates_to__0_" xml:space="preserve">
+    <value>FDR-Ergebnisse auf Experimentebene für {1:N0} Vorläuferkandidaten in {0} geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2PerFileWorker_LogSummary_Second_pass_FDR_over__0__files_kept_the_first_pass_q_values_of__1__peaks__gave__2__peaks_moved_by_cross_run_reconciliation_and__3__missing_peaks_new_run_level_q_values_" xml:space="preserve">
+    <value>Die FDR des zweiten Durchgangs über {0:N0} Dateien hat die q-Werte des ersten Durchgangs von {1:N0} Peaks beibehalten und {2:N0} durch den laufübergreifenden Abgleich verschobenen Peaks sowie {3:N0} fehlenden Peaks neue q-Werte auf Laufebene zugewiesen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Pass2PerFileWorker_TransferAndStamp_The_first_pass_intermediate_file__0__could_not_be_read__so_the_run_level_q_values_of__1__cannot_be_carried_into_second_pass_FDR__Run__2__again_" xml:space="preserve">
+    <value>Die Zwischendatei des ersten Durchgangs {0} konnte nicht gelesen werden, daher können die q-Werte auf Laufebene von {1} nicht in die FDR des zweiten Durchgangs übernommen werden. Führen Sie {2} erneut aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_AddFile_could_not_read__0_" xml:space="preserve">
+    <value>{0} konnte nicht gelesen werden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_AddFile_no__1st_pass_fdr_scores_bin_file_for__0_" xml:space="preserve">
+    <value>keine {1}-Datei für {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_AddFile_no_first_pass_intermediate_files_for__0_" xml:space="preserve">
+    <value>keine Zwischendateien des ersten Durchgangs für {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_BuildCore_Peak_co_assignment__1_detected_peak_had_no_library_precursor_and_was_left_out_" xml:space="preserve">
+    <value>Peak-Mehrfachzuordnung: 1 detektierter Peak hatte keinen Bibliotheksvorläufer und wurde ausgelassen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_BuildCore_Peak_co_assignment___0__decoy_precursors_cleared_the_experiment_level_boundary_but__1__" xml:space="preserve">
+    <value>Peak-Mehrfachzuordnung: {0:N0} Decoy-Vorläufer haben die Grenze auf Experimentebene überschritten, aber {1:N0} haben das Panel erreicht, daher weist das Panel zu wenige Decoys aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_BuildCore_Peak_co_assignment___0__detected_peaks_had_no_library_precursor_and_were_left_out_" xml:space="preserve">
+    <value>Peak-Mehrfachzuordnung: {0:N0} detektierte Peaks hatten keinen Bibliotheksvorläufer und wurden ausgelassen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_BuildCore_Peak_co_assignment__finding_the_experiment_level_decoy_score_boundary___" xml:space="preserve">
+    <value>Peak-Mehrfachzuordnung: Die Decoy-Score-Grenze auf Experimentebene wird ermittelt...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_BuildCore_Peak_co_assignment__indexing__0__experiment_level_precursor_results___" xml:space="preserve">
+    <value>Peak-Mehrfachzuordnung: {0:N0} Vorläuferergebnisse auf Experimentebene werden indiziert...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_BuildCore_Peak_co_assignment__no_detected_peak_matched_a_library_precursor_m_z__so_the_panel_is_" xml:space="preserve">
+    <value>Peak-Mehrfachzuordnung: Kein detektierter Peak stimmte mit einem Vorläufer-m/z der Bibliothek überein, daher wird das Panel im Bericht ausgelassen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_BuildCore_Peak_co_assignment__no_experiment_level_first_pass_results_are_available__so_the_panel_is_" xml:space="preserve">
+    <value>Peak-Mehrfachzuordnung: Es sind keine Ergebnisse des ersten Durchgangs auf Experimentebene verfügbar, daher wird das Panel im Bericht ausgelassen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_BuildCore_Peak_co_assignment__no_scores_files_or_library_are_available__so_the_panel_is_left_out_of_" xml:space="preserve">
+    <value>Peak-Mehrfachzuordnung: Es sind weder Score-Dateien noch eine Bibliothek verfügbar, daher wird das Panel im Bericht ausgelassen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_BuildCore_Peak_co_assignment__reading_apex_retention_times_for_1_file" xml:space="preserve">
+    <value>Peak-Mehrfachzuordnung: Apex-Retentionszeiten werden für 1 Datei gelesen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_BuildCore_Peak_co_assignment__reading_apex_retention_times_for__0__files" xml:space="preserve">
+    <value>Peak-Mehrfachzuordnung: Apex-Retentionszeiten werden für {0:N0} Dateien gelesen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_BuildCore_Peak_co_assignment__reading_first_pass_results_for_1_file" xml:space="preserve">
+    <value>Peak-Mehrfachzuordnung: Ergebnisse des ersten Durchgangs werden für 1 Datei gelesen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_BuildCore_Peak_co_assignment__reading_first_pass_results_for__0__files" xml:space="preserve">
+    <value>Peak-Mehrfachzuordnung: Ergebnisse des ersten Durchgangs werden für {0:N0} Dateien gelesen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_BuildCore_Peak_co_assignment__the_first_pass_results_for__0__could_not_be_read_in_full__so_the_" xml:space="preserve">
+    <value>Peak-Mehrfachzuordnung: Die Ergebnisse des ersten Durchgangs für {0} konnten nicht vollständig gelesen werden, daher wird das Panel im Bericht ausgelassen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_BuildCore_Peak_co_assignment_is_unavailable___0____so_the_panel_is_left_out_of_the_report_" xml:space="preserve">
+    <value>Peak-Mehrfachzuordnung ist nicht verfügbar ({0}), daher wird das Panel im Bericht ausgelassen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCoAssignmentSource_Build_Peak_co_assignment_failed__so_the_panel_is_left_out_of_the_report___0_" xml:space="preserve">
+    <value>Peak-Mehrfachzuordnung fehlgeschlagen, daher wird das Panel im Bericht ausgelassen: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_BuildPerRunHydrate_Re_scoring_loads_one_file_at_a_time___0__files__from_its_own_intermediate_files__the_list_" xml:space="preserve">
+    <value>Die Neubewertung lädt Datei für Datei ({0:N0} Dateien) aus den jeweils eigenen Zwischendateien; die Liste der {1:N0} beibehaltenen Target-Decoy-Paare wird einmal gelesen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_BuildPerRunHydrate_Re_scoring_loads_the_file_from_its_own_intermediate_files__the_list_of__1__kept_target_" xml:space="preserve">
+    <value>Die Neubewertung lädt die Datei aus ihren eigenen Zwischendateien; die Liste der {1:N0} beibehaltenen Target-Decoy-Paare wird einmal gelesen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_BuildResumePerRunSource_Second_pass_FDR_reads_the_re_scored_results_of_the_file___1__of_1_current__" xml:space="preserve">
+    <value>Die FDR des zweiten Durchgangs liest die neu bewerteten Ergebnisse der Datei ({1:N0} von 1 aktuell).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_BuildResumePerRunSource_Second_pass_FDR_reads_the_re_scored_results_one_file_at_a_time___1__of__0__files_current__" xml:space="preserve">
+    <value>Die FDR des zweiten Durchgangs liest die neu bewerteten Ergebnisse Datei für Datei ({1:N0} von {0:N0} Dateien aktuell).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_BuildRunPerRunSource_Second_pass_FDR_will_read_one_file_at_a_time___0__files__from_their_own_intermediate_" xml:space="preserve">
+    <value>Die FDR des zweiten Durchgangs liest Datei für Datei ({0:N0} Dateien) aus den jeweils eigenen Zwischendateien.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_BuildRunPerRunSource_Second_pass_FDR_will_read_the_file_from_its_own_intermediate_files_" xml:space="preserve">
+    <value>Die FDR des zweiten Durchgangs liest die Datei aus ihren eigenen Zwischendateien.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_BuildStage7PerRunSource_Second_pass_FDR_reads_one_file_at_a_time___0__files__from_its_own_intermediate_files__the_list_is_read_once_" xml:space="preserve">
+    <value>Die FDR des zweiten Durchgangs liest Datei für Datei ({0:N0} Dateien) aus den jeweils eigenen Zwischendateien; die Liste der {1:N0} beibehaltenen Target-Decoy-Paare wird einmal gelesen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_BuildStage7PerRunSource_Second_pass_FDR_reads_the_file_from_its_own_intermediate_files__the_list_of__1__kept_pairs_is_read_once_" xml:space="preserve">
+    <value>Die FDR des zweiten Durchgangs liest die Datei aus ihren eigenen Zwischendateien; die Liste der {1:N0} beibehaltenen Target-Decoy-Paare wird einmal gelesen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_ExecuteRescore_Re_scoring__0__files_in_parallel_" xml:space="preserve">
+    <value>{0:N0} Dateien werden parallel neu bewertet:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_LoadMassCalibrations_Cannot_find_the_folder_of_the_calibration_file_for_input___0_____1__needs_the_calibration" xml:space="preserve">
+    <value>Der Ordner der Kalibrierdatei für die Eingabe '{0}' wurde nicht gefunden. {1} benötigt die Kalibrierung, die {2} für diese Eingabe gespeichert hat.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_LoadMassCalibrations_Failed_to_read_the_calibration_file__0____1___The_file_exists_but_could_not_be_read__" xml:space="preserve">
+    <value>Fehler beim Lesen der Kalibrierdatei {0}: {1}. Die Datei ist vorhanden, konnte aber nicht gelesen werden. Prüfen Sie, ob sie mit derselben Osprey-Version geschrieben wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_LoadMassCalibrations_The_calibration_file__0__for_input__1__was_not_found___2__needs_the_calibration" xml:space="preserve">
+    <value>Die Kalibrierdatei {0} für die Eingabe {1} wurde nicht gefunden. {2} benötigt die Kalibrierung, die {3} für diese Eingabe gespeichert hat. Führen Sie zuerst {4} dafür aus, oder prüfen Sie den Ausgabeordner.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_LoadSpectraForRescore__0__needs_the_spectra_cache___1___that_PerFileScoring_writes__but__2____3_" xml:space="preserve">
+    <value>{0} benötigt den Spektren-Cache '{1}', den {4} schreibt, aber {2}. {3}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_LoadSpectraForRescore__0__needs_the_spectra_cache___1___that_PerFileScoring_writes__but_it_could_not_be_read" xml:space="preserve">
+    <value>{0} benötigt den Spektren-Cache '{1}', den {3} schreibt, aber er konnte nicht gelesen werden: {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_LoadSpectraForRescore_Run__1__for___0___to_rebuild_it_from_its_source_data_" xml:space="preserve">
+    <value>Führen Sie {1} für '{0}' aus, um ihn aus den Quelldaten neu zu erstellen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_LoadSpectraForRescore_The_cache_is_written_beside_its_source_data__so_a___task_worker_whose___output_dir_" xml:space="preserve">
+    <value>Der Cache wird neben seine Quelldaten geschrieben, daher muss ein {2}-Worker, dessen {3} vom Datenordner abweicht, mit {4} darauf verwiesen werden. Übergeben Sie {4} &lt;Ordner mit {0}{5}&gt;, oder führen Sie {1} für '{0}' aus, falls nie ein Cache geschrieben wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_LoadSpectraForRescore___Streaming__1__MS1_and__0__MS_MS_spectra_from_cache_for__2_" xml:space="preserve">
+    <value>{1:N0} MS1- und {0:N0} MS/MS-Spektren werden für {2} aus dem Cache gestreamt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_ReconciledPathOrFail_Second_pass_FDR__run___0___has_no_current_re_scored_results_file___scores_reconciled_" xml:space="preserve">
+    <value>FDR des zweiten Durchgangs: Lauf '{0}' hat keine aktuelle Datei mit neu bewerteten Ergebnissen ({1}), die {2} für jeden Lauf schreibt. Seine {3}-Datei kann nicht stattdessen verwendet werden, da sie nur Peaks des ersten Durchgangs enthält. Führen Sie {4} dafür aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_Rescore_Finding_missing_peaks_in_isolation_windows" xml:space="preserve">
+    <value>Fehlende Peaks in Isolationsfenstern werden gesucht</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_Rescore_Integrating_missing_peaks_at_imputed_boundaries_in_isolation_windows" xml:space="preserve">
+    <value>Fehlende Peaks werden an imputierten Grenzen in Isolationsfenstern integriert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_Rescore_Re_scoring_isolation_windows" xml:space="preserve">
+    <value>Isolationsfenster werden neu bewertet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_Run_Cannot_resume___0__of__1__runs_still_need_re_scoring__but__2_" xml:space="preserve">
+    <value>Fortsetzen nicht möglich: {0:N0} von {1:N0} Läufen müssen noch neu bewertet werden, aber {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_Run_Cross_run_reconciliation_re_scored__0__peaks__including_missing_peaks_" xml:space="preserve">
+    <value>Der laufübergreifende Abgleich hat {0:N0} Peaks neu bewertet, einschließlich fehlender Peaks.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_Run_Multi_charge_consensus_re_scored__0__peaks_" xml:space="preserve">
+    <value>Der ladungsübergreifende Konsens hat {0:N0} Peaks neu bewertet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_Run_Resuming___0__of__1__runs_already_have_second_pass_intermediate_files__re_scoring_the_" xml:space="preserve">
+    <value>Fortsetzung: {0:N0} von {1:N0} Läufen haben bereits Zwischendateien des zweiten Durchgangs; die verbleibenden {2:N0} werden neu bewertet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_Run___task_ModelDiagnostics_only_builds_the_report_for_a_completed_analysis__Finish_the_" xml:space="preserve">
+    <value>{0} erstellt nur den Bericht für eine abgeschlossene Analyse. Schließen Sie zuerst die Analyse ab; der Bericht kann danach erstellt werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_Run_the_cross_run_reconciliation_data_they_need_is_not_available_to_this_run__To_rebuild_it__" xml:space="preserve">
+    <value>die von ihnen benötigten Daten des laufübergreifenden Abgleichs sind für diese Ausführung nicht verfügbar. Löschen Sie zum Neuerstellen die {0}-Dateien dieser Analyse, und führen Sie den ersten Durchgang erneut aus. Abbruch, da bei einer Fortsetzung eine Ausgabe ohne diese Läufe geschrieben würde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_TryAssembleRescoreTargets_Cross_run_reconciliation___0__is_not_among_the_inputs_of_this_run__skipping_it_" xml:space="preserve">
+    <value>Laufübergreifender Abgleich: {0} gehört nicht zu den Eingaben dieser Ausführung; wird übersprungen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_TryAssembleRescoreTargets_Re_scoring_file__0___1____2_" xml:space="preserve">
+    <value>Datei {0}/{1} wird neu bewertet: {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_TryAssembleRescoreTargets____0__peaks_to_re_score_at_new_boundaries___1__missing_peaks" xml:space="preserve">
+    <value>{0:N0} Peaks an neuen Grenzen neu zu bewerten, {1:N0} fehlende Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_TryResumeRescoredFile_File__0___1____2__was_already_re_scored__keeping_it_" xml:space="preserve">
+    <value>Datei {0:N0}/{1:N0}: {2} wurde bereits neu bewertet; wird beibehalten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_WriteReconciledAndStamp___Failed_to_remove_the_incomplete_re_scored_results_file__0__after_a_failed_write___1_" xml:space="preserve">
+    <value>Fehler beim Entfernen der unvollständigen Datei mit neu bewerteten Ergebnissen {0} nach einem fehlgeschlagenen Schreibvorgang: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_WriteTrainingExports_The_training_export_failed_for__0____1_" xml:space="preserve">
+    <value>Der Trainingsexport für {0} ist fehlgeschlagen: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_WriteTrainingExports_Training_export__0___1____2_" xml:space="preserve">
+    <value>Trainingsexport {0}/{1}: {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_private___Missing_peaks_found_by_peak_detection___0____1_s_" xml:space="preserve">
+    <value>Durch Peakerkennung gefundene fehlende Peaks: {0:N0} ({1:F1}s)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_private___Missing_peaks_integrated_at_imputed_boundaries___0____1_s_" xml:space="preserve">
+    <value>An imputierten Grenzen integrierte fehlende Peaks: {0:N0} ({1:F1}s)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_private___Re_scored__0__of__1__peaks___2_s_" xml:space="preserve">
+    <value>{0:N0} von {1:N0} Peaks neu bewertet ({2:F1}s)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_private____0__targets_had_no_signal_within_their_new_peak_boundaries__their_scores_were_reset_" xml:space="preserve">
+    <value>{0:N0} Targets hatten innerhalb ihrer neuen Peakgrenzen kein Signal; ihre Scores wurden zurückgesetzt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_CheckDecoysUsable_Decoys_with_no_fragment_distinct_from_their_target___0__of__1____2____generated_" xml:space="preserve">
+    <value>Decoys ohne Fragment, das sich von ihrem Target unterscheidet: {0:N0} von {1:N0} ({2:P1}), generiert aus der Bibliothek {3}. Diese Targets haben keine echte Decoy-Konkurrenz; prüfen Sie, ob die Bibliothek Annotationen für b- und y-Fragmente mit Fragmentnummern enthält.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_EmitCalibrationSummary_Calibration_summary___0___" xml:space="preserve">
+    <value>Kalibrierungszusammenfassung [{0}]:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_EmitCalibrationSummary___RT__calibration_failed___using_fallback_RT_tolerance" xml:space="preserve">
+    <value>RT: Kalibrierung fehlgeschlagen - Ersatz-RT-Toleranz wird verwendet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_EmitCalibrationSummary___RT_fit__MAD__0__min__residual_SD__1__min__R_2__2___n__3__points" xml:space="preserve">
+    <value>RT-Anpassung: MAD={0:F3} min, Residuen-SD={1:F3} min, R^2={2:F4}, n={3:N0} Punkte</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_EmitCalibrationSummary___RT_tolerance______0__min_before________1__min_after_calibration" xml:space="preserve">
+    <value>RT-Toleranz: +/-{0} min vorher -&gt; +/-{1} min nach Kalibrierung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_EmitCalibrationSummary___RT_tolerance______0__min_before________1__min_computed__3_MAD_1_4826___capped_at_____2__" xml:space="preserve">
+    <value>RT-Toleranz: +/-{0} min vorher -&gt; +/-{1} min berechnet (3*MAD*1.4826), begrenzt auf +/-{2} min, nach Kalibrierung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_EmitCalibrationSummary___RT_tolerance______0__min_before________1__min_computed__3_MAD_1_4826___using_____2__min_" xml:space="preserve">
+    <value>RT-Toleranz: +/-{0} min vorher -&gt; +/-{1} min berechnet (3*MAD*1.4826), Untergrenze von +/-{2} min verwendet, nach Kalibrierung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_EmitCalibrationSummary___RT_tolerance______0__min_before____undetermined_after_calibration__no_usable_RT_spread_" xml:space="preserve">
+    <value>RT-Toleranz: +/-{0} min vorher -&gt; nach Kalibrierung unbestimmt (keine verwendbare RT-Streuung)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_EmitCalibrationSummary_fragment" xml:space="preserve">
+    <value>Fragment</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_EmitCalibrationSummary_precursor" xml:space="preserve">
+    <value>Vorläufer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_EmitMassCalibrationLine____0__mass__correction__1___2___SD__3___2___tolerance_____4___2___n__5___6__matches_" xml:space="preserve">
+    <value>{0}-Masse: Korrektur={1:F2} {2}, SD={3:F2} {2}, Toleranz=+/-{4:F2} {2} (n={5:N0} {6}-Übereinstimmungen)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_EmitMassCalibrationLine____0__mass__not_calibrated" xml:space="preserve">
+    <value>{0}-Masse: nicht kalibriert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_FinalizeAndCheck_No_precursor_candidates_were_scored__so_FDR_control_cannot_run_" xml:space="preserve">
+    <value>Es wurden keine Vorläuferkandidaten bewertet, daher kann keine FDR-Kontrolle erfolgen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_FinalizeAndCheck___task__0__complete__FDR_and_the__blib_are_left_to_the_next_task___1___" xml:space="preserve">
+    <value>{0} abgeschlossen. FDR und {2} werden dem nächsten Task ({1}) überlassen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LoadCalibrationAndIsolation___Failed_to_load_calibration_for__0____1_" xml:space="preserve">
+    <value>Fehler beim Laden der Kalibrierung für {0}: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LoadJoinOnlyPerRunNames__1__loads_one_file_at_a_time___0__files__" xml:space="preserve">
+    <value>{1} lädt Datei für Datei ({0:N0} Dateien).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LoadJoinOnlyPerRunNames__1__loads_the_file_on_its_own_" xml:space="preserve">
+    <value>{1} lädt die einzelne Datei.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LoadJoinOnlyScores_Loading_FDR_values_from_intermediate_files_for_1_file" xml:space="preserve">
+    <value>FDR-Werte werden aus Zwischendateien für 1 Datei geladen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LoadJoinOnlyScores_Loading_FDR_values_from_intermediate_files_for__0__files" xml:space="preserve">
+    <value>FDR-Werte werden aus Zwischendateien für {0:N0} Dateien geladen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LoadJoinOnlyScores_Loading_file__0___1____2___from__3__" xml:space="preserve">
+    <value>Datei {0}/{1} wird geladen: {2} (aus {3})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LoadJoinOnlyScores_Loading_first_pass_scores_for_1_file" xml:space="preserve">
+    <value>Scores des ersten Durchgangs werden für 1 Datei geladen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LoadJoinOnlyScores_Loading_first_pass_scores_for__0__files" xml:space="preserve">
+    <value>Scores des ersten Durchgangs werden für {0:N0} Dateien geladen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LoadJoinOnlyScores_Re_scoring" xml:space="preserve">
+    <value>Neubewertung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LoadJoinOnlyScores_Second_pass_FDR" xml:space="preserve">
+    <value>FDR des zweiten Durchgangs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LoadJoinOnlyScores___input_scores___0__is_missing_the_feature_columns__so_it_is_not_a_valid_Osprey_scores_" xml:space="preserve">
+    <value>{0} enthält keine Feature-Spalten und ist daher keine gültige Osprey-Score-Datei. Löschen Sie die Datei, und führen Sie den Vorgang erneut aus, damit sie neu geschrieben wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LoadLibraryAndDecoys_Full_library___0__precursor_candidates___1__targets____2__decoys_" xml:space="preserve">
+    <value>Vollständige Bibliothek: {0:N0} Vorläuferkandidaten ({1:N0} Targets + {2:N0} Decoys)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LoadLibraryAndDecoys_Full_library___0__target_precursor_candidates__second_pass_FDR_does_not_need_the_decoys_" xml:space="preserve">
+    <value>Vollständige Bibliothek: {0:N0} Target-Vorläuferkandidaten; die FDR des zweiten Durchgangs benötigt die Decoys nicht.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LoadLibraryAndDecoys_The_spectral_library_is_empty_after_loading_" xml:space="preserve">
+    <value>Die Spektralbibliothek ist nach dem Laden leer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LogScoringSummary_First_pass_scoring_complete___0__precursor_candidate_peaks_across__1__files_" xml:space="preserve">
+    <value>Scoring des ersten Durchgangs abgeschlossen: {0:N0} Kandidatenpeaks von Vorläufern in {1:N0} Dateien.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LogScoringSummary_First_pass_scoring_complete___0__precursor_candidate_peaks_in_1_file_" xml:space="preserve">
+    <value>Scoring des ersten Durchgangs abgeschlossen: {0:N0} Kandidatenpeaks von Vorläufern in 1 Datei.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LogScoringSummary_Loaded__0__first_pass_precursor_candidate_peaks_from_1_file_" xml:space="preserve">
+    <value>{0:N0} Kandidatenpeaks von Vorläufern des ersten Durchgangs aus 1 Datei geladen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_LogScoringSummary_Loaded__0__first_pass_precursor_candidate_peaks_from__1__files_" xml:space="preserve">
+    <value>{0:N0} Kandidatenpeaks von Vorläufern des ersten Durchgangs aus {1:N0} Dateien geladen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_ProcessFile_Loaded__0__MS1_and__1__MS_MS_spectra_with__2__unique_isolation_windows_3_" xml:space="preserve">
+    <value>{0:N0} MS1- und {1:N0} MS/MS-Spektren mit {2:N0} eindeutigen Isolationsfenstern geladen{3}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_ProcessFile_No_spectra_found_in__0_" xml:space="preserve">
+    <value>Keine Spektren in {0} gefunden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_ProcessFile_Wrote__0__precursor_candidate_peaks_to__1____2_s_" xml:space="preserve">
+    <value>{0:N0} Kandidatenpeaks von Vorläufern in {1} geschrieben ({2:F1}s)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_ProcessFile____0__spectra_had_unsorted_peaks_and_were_sorted__use___verbose_for_detail_" xml:space="preserve">
+    <value>({0:N0} Spektren hatten unsortierte Peaks und wurden sortiert; Details mit {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_RehydrateFromOwnOutputs_Reading_first_pass_results_for_1_file" xml:space="preserve">
+    <value>Ergebnisse des ersten Durchgangs werden für 1 Datei gelesen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_RehydrateFromOwnOutputs_Reading_first_pass_results_for__0__files" xml:space="preserve">
+    <value>Ergebnisse des ersten Durchgangs werden für {0:N0} Dateien gelesen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_RehydrateFromOwnOutputs___Resuming___0__has_no_feature_columns__so_it_is_not_a_valid_Osprey_scores_file__Delete_" xml:space="preserve">
+    <value>Fortsetzung: {0} hat keine Feature-Spalten und ist daher keine gültige Osprey-Score-Datei. Löschen Sie die Datei, und führen Sie den Vorgang erneut aus, damit sie neu geschrieben wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_ResolveCalibration_Failed_to_save_the_calibration_file___0_" xml:space="preserve">
+    <value>Fehler beim Speichern der Kalibrierdatei: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_ResolveCalibration_Saved_calibration_to__0_" xml:space="preserve">
+    <value>Kalibrierung in {0} gespeichert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_RowCountAsInt__0__holds__1__rows__more_than_this_version_of_Osprey_can_process___2___" xml:space="preserve">
+    <value>{0} enthält {1:N0} Zeilen, mehr als diese Osprey-Version verarbeiten kann ({2:N0}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_Run_Scoring__0__files_in_parallel_" xml:space="preserve">
+    <value>{0:N0} Dateien werden parallel bewertet:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_ScoreAndDeduplicate_Scored_peaks_for__0__of__1__precursor_candidates___2__targets___3__decoys__in__4_" xml:space="preserve">
+    <value>Peaks für {0:N0} von {1:N0} Vorläuferkandidaten ({2:N0} Targets, {3:N0} Decoys) in {4} bewertet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_ScoreOrLoadForFile_File__0___1____2__was_already_scored__keeping_it_" xml:space="preserve">
+    <value>Datei {0:N0}/{1:N0}: {2} wurde bereits bewertet; wird beibehalten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_ScoreOrLoadForFile_Scoring_file__0___1____2_" xml:space="preserve">
+    <value>Datei {0}/{1} wird bewertet: {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_TryLoadStubsAndCalibration___Resuming___0__has__1__precursor_candidate_peaks_but__2__feature_rows__scoring_it_again_" xml:space="preserve">
+    <value>Fortsetzung: {0} hat {1:N0} Kandidatenpeaks von Vorläufern, aber {2:N0} Feature-Zeilen; wird erneut bewertet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_TryLoadStubsAndCalibration___Resuming__failed_to_load__0____1___scoring_it_again_" xml:space="preserve">
+    <value>Fortsetzung: Fehler beim Laden von {0}: {1}; wird erneut bewertet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReconciledParquetWriter_Write_Could_not_write_the_re_scored_intermediate_file__1__from__0____2_" xml:space="preserve">
+    <value>Die neu bewertete Zwischendatei {1} konnte nicht aus {0} geschrieben werden: {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReconciledParquetWriter_Write___Wrote__1__precursor_candidate_peaks_for__0____2__re_scored_and__3__missing_peaks_added__" xml:space="preserve">
+    <value>{1:N0} Kandidatenpeaks von Vorläufern für {0} geschrieben: {2:N0} neu bewertet und {3:N0} fehlende Peaks hinzugefügt, aus {4:N0} Peaks des ersten Durchgangs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RescoreHydration_Cannot_tell_which_input_file_the_scores_file__0__belongs_to_from_its_name_" xml:space="preserve">
+    <value>Anhand des Namens lässt sich nicht bestimmen, zu welcher Eingabedatei die Score-Datei {0} gehört.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RescoreHydration_FoldPreCompactionPerRun_Reading_first_pass_results_for_the_model_diagnostics_report" xml:space="preserve">
+    <value>Ergebnisse des ersten Durchgangs werden für den Modelldiagnosebericht gelesen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RescoreHydration_MapPlannedActions__0__refers_to_precursor_candidate__1___which_is_not_in_the_scores_file_for_that_run_" xml:space="preserve">
+    <value>{0} verweist auf den Vorläuferkandidaten {1}, der nicht in der Score-Datei dieses Laufs enthalten ist. Die Score-Datei wurde nach dem ersten Durchgang geändert: Löschen Sie die {2}-Dateien dieser Analyse, und führen Sie den ersten Durchgang erneut aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RescoreHydration_OverlayFirstPassSidecar_Failed_to_read_the_first_pass_intermediate_file_for__0___expected_at__1___" xml:space="preserve">
+    <value>Fehler beim Lesen der Zwischendatei des ersten Durchgangs für {0} (erwartet unter {1}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RescoredEntries_StreamFiles__1___1_file_" xml:space="preserve">
+    <value>{1} (1 Datei)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RescoredEntries_StreamFiles__1____0__files_" xml:space="preserve">
+    <value>{1} ({0:N0} Dateien)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_EnsureSpectraCache_Could_not_index_the_spectra_cache_for___0____Per_file_scoring_reads_MS_MS_spectra_from___" xml:space="preserve">
+    <value>Der Spektren-Cache für '{0}' konnte nicht indiziert werden. Das dateiweise Scoring liest MS/MS-Spektren aus '{1}'; stellen Sie sicher, dass dieser Ordner beschreibbar ist (die {2}- und {3}-Dateien werden am selben Ort geschrieben).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_EnsureSpectraCache_Failed_to_index_spectra_cache___0___Re_parsing_the_input_" xml:space="preserve">
+    <value>Fehler beim Indizieren des Spektren-Caches: {0}. Die Eingabe wird erneut eingelesen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_EnsureSpectraCache_Failed_to_save_spectra_cache___0_" xml:space="preserve">
+    <value>Fehler beim Speichern des Spektren-Caches: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_EnsureSpectraCache_Saved_spectra_cache___0__MS2____1__MS1___2__GB__to___3__" xml:space="preserve">
+    <value>Spektren-Cache ({0:N0} MS2 + {1:N0} MS1, {2:F2} GB) in '{3}' gespeichert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_EnsureSpectraCache_Spectra_cache_stale_or_invalid__re_parsing_the_input_" xml:space="preserve">
+    <value>Spektren-Cache veraltet oder ungültig; die Eingabe wird erneut eingelesen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_EnsureSpectraCache_Streaming_spectra_from_cache___0_" xml:space="preserve">
+    <value>Spektren werden aus dem Cache gestreamt: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_EnsureSpectraCache_The_spectra_cache___0___cannot_be_used_and_cannot_be_rebuilt__because_its_source___1___is_" xml:space="preserve">
+    <value>Der Spektren-Cache '{0}' kann weder verwendet noch neu erstellt werden, da seine Quelle '{1}' fehlt. Stellen Sie die Quelldatei wieder her, und führen Sie den Vorgang erneut aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_LogCompaction_Kept__0__of__1__precursor_candidates_for_cross_run_reconciliation_" xml:space="preserve">
+    <value>{0:N0} von {1:N0} Vorläuferkandidaten für den laufübergreifenden Abgleich beibehalten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_LogCompaction_Kept__0__of__1__precursor_candidates_for_re_scoring_and_second_pass_FDR_" xml:space="preserve">
+    <value>{0:N0} von {1:N0} Vorläuferkandidaten für die Neubewertung und die FDR des zweiten Durchgangs beibehalten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_LogCompaction____0__passing_target_decoy_pairs" xml:space="preserve">
+    <value>{0:N0} Target-Decoy-Paare bestanden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_LogCompaction____0__passing_target_decoy_pairs___1__planned_peak_re_picks_and_boundary_imputations_" xml:space="preserve">
+    <value>{0:N0} Target-Decoy-Paare bestanden; {1:N0} geplante Peak-Neuauswahlen und Grenzimputationen verworfen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_ReadRetainedBaseIdsOrFail_The_list_of_precursor_candidates_kept_for_cross_run_reconciliation_could_not_be_read_" xml:space="preserve">
+    <value>Die Liste der für den laufübergreifenden Abgleich beibehaltenen Vorläuferkandidaten konnte nicht gelesen werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_ReadRetainedBaseIdsOrFail__0__Stopping__because_continuing_would_write_an_empty_library_" xml:space="preserve">
+    <value>{0} Abbruch, da bei einer Fortsetzung eine leere Bibliothek geschrieben würde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_ReadRetainedBaseIds_No_output__blib_was_given__so_the_list_of_precursor_candidates_kept_for_cross_run_" xml:space="preserve">
+    <value>Es wurde keine Ausgabe {0} angegeben, daher kann die Liste der für den laufübergreifenden Abgleich beibehaltenen Vorläuferkandidaten nicht gefunden werden: Sie ist nach der Ausgabe {0} benannt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_ReadRetainedBaseIds_The_list_of_precursor_candidates_kept_for_cross_run_reconciliation_is_missing_or_" xml:space="preserve">
+    <value>Die Liste der für den laufübergreifenden Abgleich beibehaltenen Vorläuferkandidaten fehlt oder ist nicht lesbar: {0}. Löschen Sie zum Neuerstellen die {1}-Dateien dieser Analyse, und führen Sie den ersten Durchgang erneut aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_ReadRetainedBaseIds_The_list_of_precursor_candidates_kept_for_cross_run_reconciliation_cannot_be_used" xml:space="preserve">
+    <value>Die Liste der für den laufübergreifenden Abgleich beibehaltenen Vorläuferkandidaten kann nicht verwendet werden: {0}: {1}. Löschen Sie zum Neuerstellen die {2}-Dateien dieser Analyse, und führen Sie den ersten Durchgang erneut aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Stage6ConsensusFile_Load_The_cross_run_consensus__0__cannot_be_used___1___To_rebuild_it" xml:space="preserve">
+    <value>Der laufübergreifende Konsens {0} kann nicht verwendet werden: {1}. Löschen Sie zum Neuerstellen die {2}-Dateien dieser Analyse, und führen Sie den ersten Durchgang erneut aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_FirstPassProductStampProblem_the_file_has_no_validity_stamp" xml:space="preserve">
+    <value>die Datei hat keinen Gültigkeitsstempel</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_FirstPassProductStampProblem_the_file_was_written_by__0__of_Osprey__1___not_by__2__of_this_build___3__" xml:space="preserve">
+    <value>die Datei wurde von {0} aus Osprey {1} geschrieben, nicht von {2} dieses Builds ({3})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_FirstPassProductStampProblem_the_file_does_not_match__0___so_one_of_the_two_is_left_over_from_another__1__run" xml:space="preserve">
+    <value>die Datei stimmt nicht mit {0} überein, daher stammt eine der beiden aus einer anderen {1}-Ausführung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_CollectPassingEntries_Collecting_passing_precursors_for_the_blib_from_1_file" xml:space="preserve">
+    <value>Vorläufer, die die FDR bestehen, werden für die blib aus 1 Datei gesammelt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_CollectPassingEntries_Collecting_passing_precursors_for_the_blib_from__0__files" xml:space="preserve">
+    <value>Vorläufer, die die FDR bestehen, werden für die blib aus {0:N0} Dateien gesammelt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_CollectPassingEntries_Collecting_the_best_experiment_level_q_value_of_each_precursor___0__peaks_" xml:space="preserve">
+    <value>Der beste q-Wert auf Experimentebene jedes Vorläufers wird gesammelt ({0:N0} Peaks)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_CollectPassingEntries_Resolving_shared_peak_boundaries___0__peaks_" xml:space="preserve">
+    <value>Gemeinsame Peakgrenzen werden aufgelöst ({0:N0} Peaks)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_ComputePassingPeptides_Selecting_charge_states_that_pass_precursor_FDR_across__0__files" xml:space="preserve">
+    <value>Ladungszustände, die die Vorläufer-FDR bestehen, werden in {0:N0} Dateien ausgewählt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_ComputePassingPeptides_Selecting_charge_states_that_pass_precursor_FDR_in_1_file" xml:space="preserve">
+    <value>Ladungszustände, die die Vorläufer-FDR bestehen, werden in 1 Datei ausgewählt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_ComputePassingPeptides_Selecting_peptides_that_pass_experiment_level_FDR_across__0__files" xml:space="preserve">
+    <value>Peptide, die die FDR auf Experimentebene bestehen, werden in {0:N0} Dateien ausgewählt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_ComputePassingPeptides_Selecting_peptides_that_pass_experiment_level_FDR_in_1_file" xml:space="preserve">
+    <value>Peptide, die die FDR auf Experimentebene bestehen, werden in 1 Datei ausgewählt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_OnlyDiagnosticsProductOutstanding_Model_diagnostics___0__is_missing__so_the_second_pass_is_re_run_to_build_the_report_" xml:space="preserve">
+    <value>Modelldiagnose: {0} fehlt, daher wird der zweite Durchgang erneut ausgeführt, um den Bericht zu erstellen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_OnlyDiagnosticsProductOutstanding_Model_diagnostics___0__is_out_of_date_for_this_analysis__so_the_second_pass_is_re_run_to_" xml:space="preserve">
+    <value>Modelldiagnose: {0} ist für diese Analyse veraltet, daher wird der zweite Durchgang erneut ausgeführt, um den Bericht zu erstellen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_ReleaseUnscorableLibraryFragments_Skipping_the_release_of_library_fragments__the_analysis_wide_list_of_kept_precursor_" xml:space="preserve">
+    <value>Freigabe der Bibliotheksfragmente wird übersprungen: Die analyseweite Liste beibehaltener Vorläuferkandidaten konnte nicht gelesen werden. Dieselben Fragmente wurden bereits früher in dieser Ausführung freigegeben, daher sind die Ergebnisse nicht betroffen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_RunProteinFdr_Collecting_best_scores_for_protein_FDR" xml:space="preserve">
+    <value>Beste Scores für die Protein-FDR werden gesammelt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_ReadFirstPassProteinScores_Protein_FDR_could_not_read_the_first_pass_scores_in__0___Run_the_FirstPassFDR_task_again_to_rewrite_it_" xml:space="preserve">
+    <value>Die Protein-FDR konnte die Scores des ersten Durchgangs in {0} nicht lesen. Führen Sie den Task FirstPassFDR erneut aus, um die Datei neu zu schreiben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_Run_1_of__1__re_scored_intermediate_files_was_written_by_an_older_Osprey_build_and_cannot_be_" xml:space="preserve">
+    <value>1 von {1:N0} neu bewerteten Zwischendateien wurde von einem älteren Osprey-Build geschrieben und kann von der FDR des zweiten Durchgangs nicht gelesen werden, ebenso wenig wie die Zwischendateien daneben. Löschen Sie die {3}-Dateien dieser Analyse, und führen Sie den ersten Durchgang erneut aus. Ältere Datei: {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_Run_Model_diagnostics__the_second_pass_is_already_complete__so_its_report_is_built_from_the_" xml:space="preserve">
+    <value>Modelldiagnose: Der zweite Durchgang ist bereits abgeschlossen, daher wird der Bericht aus den Zwischendateien des zweiten Durchgangs erstellt. Es wird nichts erneut ausgeführt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_Run_Running_protein_level_FDR_at__0____" xml:space="preserve">
+    <value>FDR auf Proteinebene bei {0:P1} wird ausgeführt...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_Run_Writing_second_pass_FDRBench_input" xml:space="preserve">
+    <value>FDRBench-Eingabe des zweiten Durchgangs wird geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_Run_Wrote_second_pass_FDRBench_input___0___to__1____2__rows" xml:space="preserve">
+    <value>FDRBench-Eingabe des zweiten Durchgangs ({0}) in {1} geschrieben: {2:N0} Zeilen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_Run_Wrote_the_FDRBench_pairing_manifest__from_the_searched_library__to__0____1__peptides" xml:space="preserve">
+    <value>FDRBench-Paarungsmanifest (aus der durchsuchten Bibliothek) nach {0} geschrieben: {1:N0} Peptide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_Run__0__FDRBench_rows_had_no_matching_library_peptide__their_peptide_and_protein_columns_were_" xml:space="preserve">
+    <value>{0:N0} FDRBench-Zeilen hatten kein passendes Bibliothekspeptid; ihre Peptid- und Proteinspalten wurden leer gelassen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_Run__0__FDRBench_rows_had_very_long_protein_ID_lists__which_were_truncated_with_______N_more__" xml:space="preserve">
+    <value>{0:N0} FDRBench-Zeilen hatten sehr lange Listen von Protein-IDs, die mit '{1}' gekürzt wurden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_Run__0___1___2__adds_the_second_pass_to_the_first_pass_model_diagnostics_report__and_that_" xml:space="preserve">
+    <value>{0} {1} {2} fügt dem Modelldiagnosebericht des ersten Durchgangs den zweiten Durchgang hinzu, und die Ergebnisse dieses Berichts ({3}) fehlen. Führen Sie zuerst {0} {4} {2} aus (oder die gesamte Analyse mit {2}), und führen Sie dann diesen Task erneut aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_Run__0__of__1__re_scored_intermediate_files_were_written_by_an_older_Osprey_build_and_cannot_" xml:space="preserve">
+    <value>{0:N0} von {1:N0} neu bewerteten Zwischendateien wurden von einem älteren Osprey-Build geschrieben und können von der FDR des zweiten Durchgangs nicht gelesen werden, ebenso wenig wie die Zwischendateien daneben. Löschen Sie die {3}-Dateien dieser Analyse, und führen Sie den ersten Durchgang erneut aus. Ältere Dateien: {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_Run__0__of__1__runs_have_no_re_scored_results_file___scores_reconciled_parquet___which_" xml:space="preserve">
+    <value>{0:N0} von {1:N0} Läufen haben keine Datei mit neu bewerteten Ergebnissen ({3}), die {4} für jeden Lauf schreibt. Ihre {5}-Dateien können nicht stattdessen verwendet werden, da sie nur Peaks des ersten Durchgangs enthalten. Führen Sie {6} für diese Läufe aus. Fehlend: [{2}].</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_Run___task_ModelDiagnostics__skipping_the__blib_write__report_only__" xml:space="preserve">
+    <value>{0}: Schreiben von {1} wird übersprungen (nur Bericht).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_WriteBlibOutput_Wrote__1__library_spectra_with__2__peaks_across__0__runs_to__3_" xml:space="preserve">
+    <value>{1:N0} Bibliotheksspektren mit {2:N0} Peaks aus {0:N0} Läufen in {3} geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_WriteBlibOutput_Wrote__1__library_spectra_with__2__peaks_from_1_run_to__3_" xml:space="preserve">
+    <value>{1:N0} Bibliotheksspektren mit {2:N0} Peaks aus 1 Lauf in {3} geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_WriteBlibOutput__0__peptides_passed_peptide_level_FDR_with_no_single_charge_state_passing_precursor_level_" xml:space="preserve">
+    <value>{0:N0} Peptide haben die FDR auf Peptidebene bestanden, ohne dass ein einzelner Ladungszustand die FDR auf Vorläuferebene bestanden hat; ihr bester Ladungszustand wird ausgegeben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_WritePass2DiagnosticsStreamedCore_Building_the_second_pass_peak_co_assignment_panel" xml:space="preserve">
+    <value>Panel zur Peak-Mehrfachzuordnung des zweiten Durchgangs wird erstellt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_WritePass2DiagnosticsStreamedCore_Peak_co_assignment_could_not_be_computed__so_the_panel_is_left_out__the_rest_of_the_" xml:space="preserve">
+    <value>Die Peak-Mehrfachzuordnung konnte nicht berechnet werden, daher wird das Panel ausgelassen; der übrige Bericht des zweiten Durchgangs ist nicht betroffen: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_WritePass2DiagnosticsStreamedCore_Reading_second_pass_results_for_the_model_diagnostics_report" xml:space="preserve">
+    <value>Ergebnisse des zweiten Durchgangs werden für den Modelldiagnosebericht gelesen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_WritePass2DiagnosticsStreamed_The_second_pass_results_could_not_be_added_to_the_model_diagnostics_report___0_" xml:space="preserve">
+    <value>Die Ergebnisse des zweiten Durchgangs konnten dem Modelldiagnosebericht nicht hinzugefügt werden: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SequencePool_LogSummary_Unique_peptide_sequences___0__from_the_library___1__read_from_intermediate_files_were_not_" xml:space="preserve">
+    <value>Eindeutige Peptidsequenzen: {0:N0} aus der Bibliothek; {1:N0} aus Zwischendateien gelesene waren nicht darunter</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheTask_DescribeOutput__0_____output_and___library_are_not_used_" xml:space="preserve">
+    <value>{0} ({1} und {2} werden nicht verwendet)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheTask_DescribeOutput_a__spectra_bin_file_next_to_each_input__or_in__0__where_the_input_folder_is_read_only" xml:space="preserve">
+    <value>eine {1}-Datei neben jeder Eingabe oder in {0}, wenn der Eingabeordner schreibgeschützt ist</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheTask_Run_Cached_1_file_in__0_s" xml:space="preserve">
+    <value>1 Datei in {0:N1}s zwischengespeichert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheTask_Run_Cached__0__of__1__files_in__2_s" xml:space="preserve">
+    <value>{0:N0} von {1:N0} Dateien in {2:N1}s zwischengespeichert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheTask_Run_Caching__0__files___1__at_a_time_" xml:space="preserve">
+    <value>{0:N0} Dateien werden zwischengespeichert, {1:N0} gleichzeitig:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheTask_Run_Caching_spectra__0___1____2_" xml:space="preserve">
+    <value>Spektren werden zwischengespeichert {0}/{1}: {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheTask_Run_Failed_to_cache__0____1_" xml:space="preserve">
+    <value>Fehler beim Zwischenspeichern von {0}: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheTask_Run_No_MS_MS_spectra_were_read_from__0___so_no_cache_is_written_" xml:space="preserve">
+    <value>Aus {0} wurden keine MS/MS-Spektren gelesen, daher wird kein Cache geschrieben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraCacheTask_Run__0____1__spectra_had_unsorted_peaks_and_were_sorted_before_caching_" xml:space="preserve">
+    <value>{0}: {1:N0} Spektren hatten unsortierte Peaks und wurden vor dem Zwischenspeichern sortiert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Stage6Planner_BuildConsensus_Cross_run_consensus_retention_times_computed_for__0__target_and__1__decoy_peptides_" xml:space="preserve">
+    <value>Laufübergreifende Konsens-Retentionszeiten für {0:N0} Target- und {1:N0} Decoy-Peptide berechnet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Stage6Planner_PlanFiles_Cross_run_reconciliation___0__peak_re_picks_and_boundary_imputations_planned_across__1__" xml:space="preserve">
+    <value>Laufübergreifender Abgleich: {0:N0} Peak-Neuauswahlen und Grenzimputationen in {1:N0} Dateien geplant.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Stage6Planner_PlanFiles_Cross_run_reconciliation__skipped__because_no_peptide_was_detected_in_enough_files_to_" xml:space="preserve">
+    <value>Laufübergreifender Abgleich: übersprungen, da kein Peptid in genügend Dateien detektiert wurde, um eine laufübergreifende Konsens-Retentionszeit zu berechnen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Stage6Planner_PlanFiles_Cross_run_reconciliation__skipped__because_there_is_only_one_file_" xml:space="preserve">
+    <value>Laufübergreifender Abgleich: übersprungen, da nur eine Datei vorhanden ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Stage6Planner_PlanFiles_Refined_the_retention_time_calibration_of__0__of__1__files_using_the_cross_run_consensus_" xml:space="preserve">
+    <value>Retentionszeitkalibrierung von {0:N0} von {1:N0} Dateien mithilfe des laufübergreifenden Konsenses verfeinert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Stage6Planner_ScanFiles_Multi_charge_consensus___1__charge_states_across__0__files_will_be_re_scored_at_the_peak_" xml:space="preserve">
+    <value>Ladungsübergreifender Konsens: {1:N0} Ladungszustände in {0:N0} Dateien werden an den Peakgrenzen des besten Ladungszustands desselben Peptids neu bewertet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Stage6Planner_ScanFiles_Multi_charge_consensus___1__charge_states_will_be_re_scored_at_the_peak_boundaries_of_the_" xml:space="preserve">
+    <value>Ladungsübergreifender Konsens: {1:N0} Ladungszustände werden an den Peakgrenzen des besten Ladungszustands desselben Peptids neu bewertet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileScoringTask_CheckDecoysUsable_Too_few_peaks_of_the_library__3__are_b_or_y_ions_within_the_fragment_tolerance" xml:space="preserve">
+    <value>Zu wenige Peaks der Bibliothek {3} sind b- oder y-Ionen innerhalb der Fragmenttoleranz von {6} {7}: {0:N0} von {1:N0} generierten Decoys ({2:P1}, mehr als {4:P0}) haben kein Fragment, das sich von ihrem Target unterscheidet, daher kann Osprey daraus keine verwendbaren Decoys generieren. Legen Sie mit {8} oder {9} eine Fragmenttoleranz fest, die zur m/z-Genauigkeit der Bibliothek passt, oder verwenden Sie mit {5} eine Bibliothek, die bereits Decoys enthält.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun_The_reconciled_scores_file___0___is_missing__The_training_export_" xml:space="preserve">
+    <value>Die abgeglichene Score-Datei '{0}' fehlt. Der Trainingsexport liest daraus die endgültigen Peakgrenzen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_PairTargets_The_reconciled_scores_file___0___holds_two_peaks_for_precursor_candidate__1__at_" xml:space="preserve">
+    <value>Die abgeglichene Score-Datei '{0}' enthält zwei Peaks für den Vorläuferkandidaten {1} bei Apex-RT {2}, daher kann der Trainingsexport nicht bestimmen, zu welchem der Datensatz in '{3}' gehört.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_PairTargets_The_reconciled_scores_file___0___names_precursor_candidate__1__as__2___3____" xml:space="preserve">
+    <value>Die abgeglichene Score-Datei '{0}' bezeichnet den Vorläuferkandidaten {1} als {2} {3}+, in der Bibliothek ist der Vorläuferkandidat {1} jedoch {4} {5}+. Die Datei wurde gegen eine andere Bibliothek bewertet oder von einem Build, der die Bibliothek anders nummeriert hat. Führen Sie die Suche vor dem Export erneut gegen diese Bibliothek aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun__0____1_N0__of__2_N0__fitted_precursors_did_not_reproduce_the_scored_median_polish_cosine_" xml:space="preserve">
+    <value>{0}: {1:N0} von {2:N0} angepassten Vorläufern haben den bewerteten Median-Polish-Kosinus nicht reproduziert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun__0____1_N0__target_precursors_at_run_q____2___3_N0__entrapment__of__4_N0__reconciled_targets" xml:space="preserve">
+    <value>{0}: {1:N0} Target-Vorläufer bei Lauf-q &lt;= {2} ({3:N0} Entrapment) von {4:N0} abgeglichenen Targets, nach Lauf-q ({5}), in {6:F1}s</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun__0___median_polish_cosine_reproduced_for__1_N0__of__2_N0__fitted_precursors" xml:space="preserve">
+    <value>{0}: Median-Polish-Kosinus für {1:N0} von {2:N0} angepassten Vorläufern reproduziert ({3:N0} ohne Anpassung exportiert)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun__0___the_source_file___1___is_not_here_or_cannot_be_read__so_the_instrument_" xml:space="preserve">
+    <value>{0}: Die Quelldatei '{1}' ist nicht vorhanden oder nicht lesbar, daher sind die Footer-Schlüssel für Gerät, Dissoziation und Kollisionsenergie leer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun_first_pass" xml:space="preserve">
+    <value>erster Durchgang</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun_second_pass" xml:space="preserve">
+    <value>zweiter Durchgang</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_PairTargets_The_intermediate_file___0___holds_two_records_for_precursor_candidate__1__at_apex_RT__2_" xml:space="preserve">
+    <value>Die Zwischendatei '{0}' enthält zwei Datensätze für den Vorläuferkandidaten {1} bei Apex-RT {2}, daher kann der Trainingsexport nicht bestimmen, welcher zu diesem Peak gehört.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ReadRunQ_The_intermediate_file___0___is_missing_or_unreadable_" xml:space="preserve">
+    <value>Die Zwischendatei '{0}' fehlt oder ist nicht lesbar.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ResolveTargets_The_library_is_empty_after_loading_" xml:space="preserve">
+    <value>Die Bibliothek ist nach dem Laden leer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun__1___1_precursor_had_no_isolation_window_holding_its_apex_scan_and_was_not_exported_" xml:space="preserve">
+    <value>{1}: 1 Vorläufer hatte kein Isolationsfenster, das seinen Apex-Scan enthält, und wurde nicht exportiert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun__1____0_N0__precursors_had_no_isolation_window_holding_their_apex_scan_and_were_not_exported_" xml:space="preserve">
+    <value>{1}: {0:N0} Vorläufer hatten kein Isolationsfenster, das ihren Apex-Scan enthält, und wurden nicht exportiert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun__1___1_reconciled_target_has_no_library_spectrum_and_was_skipped_" xml:space="preserve">
+    <value>{1}: 1 abgeglichenes Target hat kein Bibliotheksspektrum und wurde übersprungen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun__1____0_N0__reconciled_targets_have_no_library_spectrum_and_were_skipped_" xml:space="preserve">
+    <value>{1}: {0:N0} abgeglichene Targets haben kein Bibliotheksspektrum und wurden übersprungen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun__1___1_reconciled_target_has_no_run_q_value_at_its_final_apex_in___2___and_could_not_be_selected_" xml:space="preserve">
+    <value>{1}: 1 abgeglichenes Target hat an seinem endgültigen Apex in '{2}' keinen q-Wert auf Laufebene und konnte nicht ausgewählt werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun__1____0_N0__reconciled_targets_have_no_run_q_value_at_their_final_apex_in___2___and_could_not_be_selected_" xml:space="preserve">
+    <value>{1}: {0:N0} abgeglichene Targets haben an ihrem endgültigen Apex in '{2}' keinen q-Wert auf Laufebene und konnten nicht ausgewählt werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun__0___selected_by_the_first_pass_run_q_values__this_run_s_second_pass__if_the_analysis_computes_one__comes_from__1__" xml:space="preserve">
+    <value>{0}: ausgewählt anhand der q-Werte auf Laufebene des ersten Durchgangs; der zweite Durchgang dieses Laufs stammt, falls die Analyse einen berechnet, nach dem Export von {1}, und seine q-Werte können abweichen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun__0__was_written_by_Osprey__1___not_this_build___2____Add__3__with_the_build_that_ran_the_analysis_" xml:space="preserve">
+    <value>{0} wurde von Osprey {1} geschrieben, nicht von diesem Build ({2}). Fügen Sie {3} mit dem Build hinzu, der die Analyse ausgeführt hat, oder führen Sie die Analyse mit diesem Build erneut aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun_The_training_export" xml:space="preserve">
+    <value>Der Trainingsexport</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TrainingExportWriter_ExportRun_Exporting_isolation_windows" xml:space="preserve">
+    <value>Isolationsfenster werden exportiert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CwtCandidateRecompute_ForRows_Could_not_reproduce_the_first_pass_peaks_of__0__of__1__precursors_in__2___Score_this_run_again_from_the_start_" xml:space="preserve">
+    <value>Die Peaks des ersten Durchgangs von {0} von {1} Vorläufern in {2} konnten nicht reproduziert werden. Bewerten Sie diesen Lauf von Anfang an erneut.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DemuxCache_TryOpen_Streaming_demultiplexed_spectra_from_cache___0_" xml:space="preserve">
+    <value>Demultiplexte Spektren werden aus dem Cache gestreamt: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DemuxCache_TryOpen_Demultiplexed_spectra_cache__0__is_not_usable___1__" xml:space="preserve">
+    <value>Der Cache für demultiplexte Spektren {0} ist nicht verwendbar: {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DemuxCache_TryOpen_Failed_to_index_demultiplexed_spectra_cache__0____1_" xml:space="preserve">
+    <value>Fehler beim Indizieren des Caches für demultiplexte Spektren {0}: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DemuxCache_ThrowIfDemuxCacheMissing___0___is_demultiplexed__but_its_demultiplexed_spectra_cache___1___is_missing_or_stale_" xml:space="preserve">
+    <value>'{0}' ist demultiplext, aber der Cache für demultiplexte Spektren '{1}' fehlt oder ist veraltet. Führen Sie {2} mit {3} auto erneut aus, um ihn neu zu erstellen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_EnsureSpectraCache_Demultiplexed__0____1__isolation_windows_per_cycle_into__2__narrower_windows___3__MS_MS_spectra" xml:space="preserve">
+    <value>{0} demultiplext: {1:N0} Isolationsfenster pro Zyklus in {2:N0} schmalere Fenster, {3:N0} MS/MS-Spektren</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoringTaskShared_EnsureSpectraCache__0__was_acquired_with_overlapping_isolation_windows_and_is_searched_as_acquired" xml:space="preserve">
+    <value>{0} wurde mit überlappenden Isolationsfenstern aufgenommen und wird so durchsucht, wie es aufgenommen wurde, daher kann ein Vorläufer in mehr als einem Fenster bewertet werden. Verwenden Sie {1} auto, um die Datei zu demultiplexen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Stage6ConsensusFile_Load_Failed_to_read_the_cross_run_consensus__0____1_" xml:space="preserve">
+    <value>Fehler beim Lesen des laufübergreifenden Konsenses {0}: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Stage6ConsensusFile_Load_the_file_is_incomplete_or_from_another_build" xml:space="preserve">
+    <value>die Datei ist unvollständig oder wurde von einem anderen Osprey-Build geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_WriteStage6Consensus_Failed_to_write_the_cross_run_consensus__0____1___The_next_task___2___plans_each_file_from_it_" xml:space="preserve">
+    <value>Fehler beim Schreiben des laufübergreifenden Konsenses {0}: {1}. Der nächste Task, {2}, plant jede Datei auf dieser Grundlage.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Stage6Planner_ScanFiles_Multi_charge_consensus_planning" xml:space="preserve">
+    <value>Planung des Mehrfachladungs-Konsenses</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Stage6Planner_ScanFiles_Cross_run_consensus_for_1_file" xml:space="preserve">
+    <value>Laufübergreifender Konsens für 1 Datei</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Stage6Planner_ScanFiles_Cross_run_consensus_across__0__files" xml:space="preserve">
+    <value>Laufübergreifender Konsens über {0:N0} Dateien</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_CompactFromSidecars_No_precursor_passed_the_first_pass_against__0___none_has_a_run_level_peptide_q_value_at_or_below__1_" xml:space="preserve">
+    <value>Kein Vorläufer hat den ersten Durchgang gegen {0} bestanden: Keiner hat einen Peptid-q-Wert auf Laufebene von höchstens {1} ({2}) oder einen Protein-q-Wert von höchstens {3} ({4}), daher hat der zweite Durchgang nichts zu durchsuchen, und es gibt nichts zu berichten. Prüfen Sie, ob die Bibliothek zu diesen Läufen passt und die Schwellenwerte beabsichtigt sind.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SecondPassFdrTask_WriteBlibOutput_No_precursor_passed_the_second_pass_against__0___none_has_an_experiment_level_q_value_at_or_below__1_" xml:space="preserve">
+    <value>Kein Vorläufer hat den zweiten Durchgang gegen {0} bestanden: Keiner hat einen q-Wert auf Experimentebene von höchstens {1} ({2}), daher wurde {3} nicht geschrieben. Prüfen Sie, ob die Bibliothek zu diesen Läufen passt und der Schwellenwert beabsichtigt ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentMassErrorWriter_WriteRun__0___fragment_mass_error_of__1_N0__target_precursors" xml:space="preserve">
+    <value>{0}: Fragment-Massenfehler von {1:N0} Target-Vorläufern ({2:N0} Peaks): Mittelwert {3:F2}, SD {4:F2}, robuste SD {5:F2}, |Mittelwert| + 3 SD {6:F2} {7}; Suchtoleranz {8:F2} {9}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentMassErrorWriter_WriteRun__0___no_fragment_peak_was_found_for__1_N0__target_precursors" xml:space="preserve">
+    <value>{0}: Innerhalb von {2:F2} {3} der Bibliotheksfragmente von {1:N0} Target-Vorläufern wurde kein Fragmentpeak gefunden, daher wurde kein Fragment-Massenfehler gemessen; Suchtoleranz {4:F2} {5}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_WriteFragmentMassErrors_Not_measured__0_N0__runs_without_spectra" xml:space="preserve">
+    <value>{0:N0} Zusammenfassungen des Fragment-Massenfehlers wurden nicht gemessen, da sich die Kalibrierung oder der Spektren-Cache des Laufs nicht in seinem Ausgabeordner befindet; bereits vorhandene Zusammenfassungen bleiben erhalten: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_WriteFragmentMassErrors_The_fragment_mass_error_summary_failed_for__0____1_" xml:space="preserve">
+    <value>Die Zusammenfassung des Fragment-Massenfehlers für den Modelldiagnosebericht ist für {0} fehlgeschlagen: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunModelScorer_Load_The_run_s_first_pass_model_could_not_be_read_from__0___Run__1__again_" xml:space="preserve">
+    <value>Das Modell des ersten Durchgangs für den Lauf konnte nicht aus {0} gelesen werden. Führen Sie {1} erneut aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileRescoreTask_RequireFeaturesCheckpoints_Saving_second_pass_features_needs_each_run_s_first_pass_features__but__0__is_missing__Run__1__with_feature_writing_on___2___" xml:space="preserve">
+    <value>Zum Speichern der Features des zweiten Durchgangs werden die Features des ersten Durchgangs jedes Laufs benötigt, aber {0} fehlt. Führen Sie {1} mit aktiviertem Schreiben von Features ({2}) aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPassFdrTask_RunFirstPassProjection__0__of__1__runs_have_no_first_pass_scores_from_their_own_model___2____Run__3__with_the_same_settings_first_" xml:space="preserve">
+    <value>{0} von {1} Läufen haben keine Scores des ersten Durchgangs aus ihrem eigenen Modell ({2}). Führen Sie zuerst {3} mit denselben Einstellungen aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

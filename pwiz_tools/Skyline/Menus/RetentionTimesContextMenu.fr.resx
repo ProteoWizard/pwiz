@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <metadata name="modeUIHandler.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>17, 17</value>
+  </metadata>
+  <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
+  <data name="replicateComparisonContextMenuItem.Text" xml:space="preserve">
+    <value>Comparaison des réplicats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="timePeptideComparisonContextMenuItem.Text" xml:space="preserve">
+    <value>Comparaison des peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="scoreToRunToolStripMenuItem.Text" xml:space="preserve">
+    <value>Score vs analyse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="runToRunToolStripMenuItem.Text" xml:space="preserve">
+    <value>Analyse vs analyse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="regressionContextMenuItem.Text" xml:space="preserve">
+    <value>Régression</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="schedulingContextMenuItem.Text" xml:space="preserve">
+    <value>Programmation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="timeGraphContextMenuItem.Text" xml:space="preserve">
+    <value>Graphique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="timeCorrelationContextMenuItem.Text" xml:space="preserve">
+    <value>Corrélation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="timeResidualsContextMenuItem.Text" xml:space="preserve">
+    <value>Résidus</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="timePlotContextMenuItem.Text" xml:space="preserve">
+    <value>Graphique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="timeTargetsContextMenuItem.Text" xml:space="preserve">
+    <value>Cibles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="targetsAt1FDRToolStripMenuItem.Text" xml:space="preserve">
+    <value>Cibles à 1 % de FDR</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="timeStandardsContextMenuItem.Text" xml:space="preserve">
+    <value>Étalons</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="timeDecoysContextMenuItem.Text" xml:space="preserve">
+    <value>Leurres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="timePointsContextMenuItem.Text" xml:space="preserve">
+    <value>Points</value>
+  </data>
+  <data name="allRTValueContextMenuItem.Text" xml:space="preserve">
+    <value>Tout</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="timeRTValueContextMenuItem.Text" xml:space="preserve">
+    <value>Temps de rétention</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="fwhmRTValueContextMenuItem.Text" xml:space="preserve">
+    <value>FWHM</value>
+  </data>
+  <data name="fwbRTValueContextMenuItem.Text" xml:space="preserve">
+    <value>FWB</value>
+  </data>
+  <data name="rtValueMenuItem.Text" xml:space="preserve">
+    <value>Valeur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="showRTLegendContextMenuItem.Text" xml:space="preserve">
+    <value>Légende</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="refineRTContextMenuItem.Text" xml:space="preserve">
+    <value>Affiner</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="predictionRTContextMenuItem.Text" xml:space="preserve">
+    <value>Prédiction</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="setRTThresholdContextMenuItem.Text" xml:space="preserve">
+    <value>Définir le seuil...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="linearRegressionContextMenuItem.Text" xml:space="preserve">
+    <value>Régression linéaire</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="kernelDensityEstimationContextMenuItem.Text" xml:space="preserve">
+    <value>Estimation de densité par noyau</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="logRegressionContextMenuItem.Text" xml:space="preserve">
+    <value>Régression logarithmique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="loessContextMenuItem.Text" xml:space="preserve">
+    <value>LOESS</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="setRegressionMethodContextMenuItem.Text" xml:space="preserve">
+    <value>Méthode de régression</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="createRTRegressionContextMenuItem.Text" xml:space="preserve">
+    <value>Créer une régression...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="placeholderToolStripMenuItem1.Text" xml:space="preserve">
+    <value>&lt;placeholder&gt;</value>
+  </data>
+  <data name="addCalculatorContextMenuItem.Text" xml:space="preserve">
+    <value>Ajouter...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="updateCalculatorContextMenuItem.Text" xml:space="preserve">
+    <value>Modifier l'élément actuel...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="chooseCalculatorContextMenuItem.Text" xml:space="preserve">
+    <value>Calculateur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removeRTOutliersContextMenuItem.Text" xml:space="preserve">
+    <value>Supprimer les valeurs aberrantes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removeRTContextMenuItem.Text" xml:space="preserve">
+    <value>Supprimer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="timePropsContextMenuItem.Text" xml:space="preserve">
+    <value>Propriétés...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="contextMenuRetentionTimes.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>155, 17</value>
+  </metadata>
+  <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+</root>

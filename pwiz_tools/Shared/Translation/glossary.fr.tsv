@@ -7,14 +7,14 @@
 # TYPOGRAPHY: put one ordinary space before : ; ! ? and inside « » (it is converted to a no-break space mechanically later). "&Nom :" not "&Nom:".
 # TYPOGRAPHY: quotes are « » ; keep "..." as three dots where English has them; do not change decimal examples, numbers, format items {0}, or accelerators (&).
 # MESSAGES: statements are full sentences ending with a period; questions "Voulez-vous ... ?"; instructions "Cliquez sur ...", "Sélectionnez ...", "Veuillez ..." only where English says please.
-# PREFIXES: the error prefix is exactly "Erreur :" and the warning prefix exactly "Avertissement :" (code matches them). Never "Attention :" or "Erreur:".
+# PREFIXES: the error prefix is exactly "Erreur :" and the warning prefix exactly "Avertissement :" (code matches them; the space before the colon becomes U+00A0 at import, like every French colon). Never "Attention :" or "Erreur:".
 # NEVER TRANSLATED: SRM, MRM, PRM, DIA, DDA, FDR, PEP, XIC, TIC, CCS, CE, DP, CV, NCE, FWHM, LOD, LOQ, QC, m/z, ppm, iRT, dotp, idotp, MS1, MS/MS, FASTA, UniMod names, file extensions,
 # NEVER TRANSLATED (cont.): command-line argument names, task names, product names (Skyline, SkylineCmd, Panorama, Osprey, CarafeSharp, mProphet, Percolator, Koina, DIA-NN, Orbitrap, SWATH). Units: Da, Th, min, ms, ppm.
 # STAY ENGLISH by decision: fold change, volcano plot, dwell time, entrapment (French scientists write them in English).
 # STANDARD: a quantification standard is "étalon" (étalon interne, étalon externe, étalon global, étalon de substitution, sample type "Étalon", courbe d'étalonnage, étalonnage).
 # STANDARD (cont.): the only exception is iRT: "standards iRT", "peptides standards iRT" (retention-time references, not calibrants). "standard" as "ordinary" stays "standard".
 # TRAPS: bibliothèque (never librairie); exactitude de masse (never précision de masse); taux de fausses découvertes (never taux de faux positifs); isolement (never isolation).
-# TRAPS: leurre for decoy, cible for target (pane "Cibles"); Blank = "Blanc" (matrix + internal standard), Double blank = "Blanc sans étalon interne" (never "Double blanc").
+# TRAPS: leurre for decoy, cible for target (pane "Cibles"); Blank = "Blanc" (matrix + internal standard), Double blank = "Double blanc" (matrix without analyte or internal standard).
 # TRAPS: run (LC-MS acquisition) = analyse; run (program invocation) = exécution; replicate = réplicat; Save = Enregistrer (never Sauvegarder); Edit (verb) = Modifier (never Éditer).
 # TRAPS: product = ion produit, fragment = ion fragment; label (isotope) = marquage, label (axis) = étiquette; model = modèle and template = modèle (qualify if ambiguous).
 # GRAMMAR: adjectives agree (méthode programmée, peptides lourds, valeurs explicites). Appositions take the plural: peptides cibles, séquences leurres, ions produits.
@@ -116,7 +116,7 @@ analyte	analyte	new			high	masc.
 sample; sample type	échantillon ; type d'échantillon	new			high	masc.
 quantification	quantification	new		dosage	high	fém.; « quantitation » est à éviter.
 rank	rang	new		classement	high	masc.
-blank	blanc	new	TrickyTerminology.md	blanc matrice; échantillon zéro	medium	masc.; valeur de type d'échantillon : « Blanc » (matrice avec étalon interne, sans analyte). Ne pas confondre avec Double blank = « Blanc sans étalon interne ».
+blank	blanc	new	TrickyTerminology.md	blanc matrice; échantillon zéro	medium	masc.; valeur de type d'échantillon : « Blanc » (matrice avec étalon interne, sans analyte). Ne pas confondre avec Double blank = « Double blanc ».
 internal standard; surrogate standard	étalon interne ; étalon de substitution	new	TrickyTerminology.md	standard interne; EI	high	masc.; pl. étalons internes. « étalon de substitution » : confiance faible.
 fold change	fold change	new	TrickyTerminology.md	facteur de variation; rapport d'abondance	medium	masc.; reste en anglais; « log2 fold change ».
 calibration curve	courbe d'étalonnage	new	TrickyTerminology.md	courbe de calibration	high	fém.
@@ -250,7 +250,7 @@ HMDB	HMDB	new			high	Sigle jamais traduit.
 raw file	fichier brut	new		fichier raw	high	masc.; pl. fichiers bruts; l'extension .raw reste telle quelle.
 InChI	InChI	new			high	Jamais traduit.
 SMILES	SMILES	new			high	Jamais traduit.
-Double blank	blanc sans étalon interne	new	TrickyTerminology.md	double blanc; blanc sans EI	low	masc.; valeur de type d'échantillon : « Blanc sans étalon interne » (ni analyte ni étalon interne). Ne pas écrire « Double blanc ».
+Double blank	double blanc	new	terms-fr.json (sept thèses de pharmacie)	blanc sans étalon interne; blanc sans EI	medium	masc.; valeur de type d'échantillon : « Double blanc » (matrice sans analyte ni étalon interne), par opposition à « Blanc » (matrice avec étalon interne).
 standard (sample type; quantification)	étalon	new		standard	high	masc.; pl. étalons. Tout étalon de quantification : type d'échantillon « Étalon », étalon interne, étalon externe, « Type d'étalon » (Standard Type).
 global standard	étalon global	new		standard global	medium	masc.; « Rapport aux étalons globaux » (Ratio to Global Standards).
 iRT standard	standard iRT	new		étalon iRT; peptide iRT	medium	masc.; pl. standards iRT; « peptides standards iRT ». Seule exception à « étalon » : ce sont des repères de temps de rétention, pas des étalons de quantification.

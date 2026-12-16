@@ -1,0 +1,2426 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="DataSettings_AnnotationDefs" xml:space="preserve">
+    <value>Annotations</value>
+  </data>
+  <data name="ChargeRegressionLine_Charge" xml:space="preserve">
+    <value>Charge</value>
+  </data>
+  <data name="CollisionEnergyRegression_Conversions" xml:space="preserve">
+    <value>Paramètres de régression</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BackgroundProteomeSpec_DatabasePathAuditLog" xml:space="preserve">
+    <value>Chemin de la base de données du protéome de fond</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmSettings_DataSettings" xml:space="preserve">
+    <value>Paramètres du document</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionPrediction_NonNullDeclusteringPotential" xml:space="preserve">
+    <value>Potentiel de déclusterisation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionPrediction_FragmentMassType" xml:space="preserve">
+    <value>Masse des ions produits</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataSettings_GroupComparisonDefs" xml:space="preserve">
+    <value>Comparaisons de groupes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataSettings_Lists" xml:space="preserve">
+    <value>Listes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChargeRegressionLine_Intercept" xml:space="preserve">
+    <value>Ordonnée à l'origine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CompensationVoltageParameters_MaxCov" xml:space="preserve">
+    <value>CoV maximale</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CompensationVoltageParameters_MinCov" xml:space="preserve">
+    <value>CoV minimale</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Nom</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionPrediction_NonNullOptimizedLibrary" xml:space="preserve">
+    <value>Bibliothèque d'optimisation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmSettings_PeptideSettings" xml:space="preserve">
+    <value>Paramètres des peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionPrediction_PrecursorMassType" xml:space="preserve">
+    <value>Masse des précurseurs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettings_Prediction" xml:space="preserve">
+    <value>Prédiction</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocument_Settings" xml:space="preserve">
+    <value>Paramètres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChargeRegressionLine_Slope" xml:space="preserve">
+    <value>Pente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CompensationVoltageParameters_StepCountFine" xml:space="preserve">
+    <value>Nombre de pas de réglage fin</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CompensationVoltageParameters_StepCountMedium" xml:space="preserve">
+    <value>Nombre de pas de réglage moyen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CompensationVoltageParameters_StepCountRough" xml:space="preserve">
+    <value>Nombre de pas de réglage grossier</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmSettings_TransitionSettings" xml:space="preserve">
+    <value>Paramètres des transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_AutoSelect" xml:space="preserve">
+    <value>Sélectionner automatiquement toutes les transitions correspondantes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_PeptidePrecursorChargesString" xml:space="preserve">
+    <value>Charges des précurseurs de peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_PeptideProductChargesString" xml:space="preserve">
+    <value>Charges des ions de peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_PrecursorMzWindow" xml:space="preserve">
+    <value>Fenêtre d'exclusion du m/z du précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_SmallMoleculeFragmentAdductsString" xml:space="preserve">
+    <value>Adduits des fragments de molécules</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_SmallMoleculeIonTypesString" xml:space="preserve">
+    <value>Types d'ions de molécules</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_SmallMoleculePrecursorAdductsString" xml:space="preserve">
+    <value>Adduits des précurseurs de molécules</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_AcquisitionMethod" xml:space="preserve">
+    <value>Méthode d'acquisition</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeEnrichmentItem_AtomPercentEnrichment" xml:space="preserve">
+    <value>Pourcentage d'enrichissement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeEnrichments_Enrichments" xml:space="preserve">
+    <value>Atomes de marquage aux isotopes stables</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_Fragment" xml:space="preserve">
+    <value>Acides aminés du fragment</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_StartFragmentFinderLabel" xml:space="preserve">
+    <value>Début de la sélection des ions produits</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_EndFragmentFinderLabel" xml:space="preserve">
+    <value>Fin de la sélection des ions produits</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLibraries_IonMatchMzTolerance" xml:space="preserve">
+    <value>Tolérance de correspondance des ions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_IsDynamicMin" xml:space="preserve">
+    <value>m/z min. dynamique du produit</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_TriggeredAcquisition" xml:space="preserve">
+    <value>Acquisition déclenchée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_IsFragment" xml:space="preserve">
+    <value>Fragment intense</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_IsotopeEnrichments" xml:space="preserve">
+    <value>Enrichissement du marquage isotopique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeEnrichmentItem_IsotopeSymbol" xml:space="preserve">
+    <value>Atome</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_MaxInclusions" xml:space="preserve">
+    <value>Limite d'inclusion du micrologiciel</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_MaxMz" xml:space="preserve">
+    <value>m/z max.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_MaxTime" xml:space="preserve">
+    <value>Temps max.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_MaxTransitions" xml:space="preserve">
+    <value>Limite de transitions du micrologiciel</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_MeasuredIons" xml:space="preserve">
+    <value>Ions spéciaux</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_MinFragmentLength" xml:space="preserve">
+    <value>Nb min. d'acides aminés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_MinMz" xml:space="preserve">
+    <value>m/z min.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_MinTime" xml:space="preserve">
+    <value>Temps min.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_MzMatchTolerance" xml:space="preserve">
+    <value>Tolérance de correspondance avec la méthode (m/z)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLibraries_PickMostIntenseIons" xml:space="preserve">
+    <value>Si un spectre de la bibliothèque est disponible, sélectionner ses ions les plus intenses</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_IncludeMinusOnePrecursor" xml:space="preserve">
+    <value>Inclure le précurseur M-1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_PrecursorIsotopeFilter" xml:space="preserve">
+    <value>Pics</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_PrecursorIsotopes" xml:space="preserve">
+    <value>Pics isotopiques inclus</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_PrecursorMassAnalyzer" xml:space="preserve">
+    <value>Analyseur de masse du précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_PrecursorResMz" xml:space="preserve">
+    <value>m/z de référence du pouvoir de résolution</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_ProductMassAnalyzer" xml:space="preserve">
+    <value>Analyseur de masse du produit</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_ProductResMz" xml:space="preserve">
+    <value>m/z de référence du pouvoir de résolution</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_Restrict" xml:space="preserve">
+    <value>Sauf si suivi des acides aminés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_RetentionTimeFilterLength" xml:space="preserve">
+    <value>Largeur du filtre de temps de rétention</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_RetentionTimeFilterType" xml:space="preserve">
+    <value>Type de filtre de temps de rétention</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeEnrichmentItem_Symbol" xml:space="preserve">
+    <value>Symbole</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Terminus" xml:space="preserve">
+    <value>Extrémité</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_IsCrosslinker" xml:space="preserve">
+    <value>Agent de pontage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_RelativeRT" xml:space="preserve">
+    <value>Temps de rétention relatif</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_UseSelectiveExtraction" xml:space="preserve">
+    <value>Utiliser l'extraction à haute sélectivité</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWindow_CERange" xml:space="preserve">
+    <value>Plage de CE</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWindow_End" xml:space="preserve">
+    <value>Fin</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_PrespecifiedIsolationWindows" xml:space="preserve">
+    <value>Fenêtres d'isolement prédéfinies</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_SpecialHandling" xml:space="preserve">
+    <value>Déconvolution</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWindow_Start" xml:space="preserve">
+    <value>Accueil</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWindow_StartMargin" xml:space="preserve">
+    <value>Marge</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_IsolationWidth" xml:space="preserve">
+    <value>Largeur d'isolement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_WindowsPerScan" xml:space="preserve">
+    <value>Fenêtres par scan</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionPrediction_OptimizedMethodType" xml:space="preserve">
+    <value>Méthode d'optimisation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionPrediction_NonNullCompensationVoltage" xml:space="preserve">
+    <value>Tension de compensation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettings_Filter" xml:space="preserve">
+    <value>Filtre</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettings_FullScan" xml:space="preserve">
+    <value>Balayage complet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettings_Instrument" xml:space="preserve">
+    <value>Instrument</value>
+  </data>
+  <data name="TransitionLibraries_IonCount" xml:space="preserve">
+    <value>Ions produits</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_IsolationScheme" xml:space="preserve">
+    <value>Schéma d'isolement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettings_Libraries" xml:space="preserve">
+    <value>Bibliothèque</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLibraries_MinIonCount" xml:space="preserve">
+    <value>Nb min. d'ions produits</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_Pick" xml:space="preserve">
+    <value>Sélectionner parmi</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_PrecursorFilter" xml:space="preserve">
+    <value>Filtre de précurseurs (m/z)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionPrediction_NonNullCollisionEnergy" xml:space="preserve">
+    <value>Énergie de collision</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionPrediction_UseOptimizationValues" xml:space="preserve">
+    <value>Utiliser les valeurs d'optimisation si disponibles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonDef_ConfidenceLevelTimes100" xml:space="preserve">
+    <value>Niveau de confiance</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettings_DigestSettings" xml:space="preserve">
+    <value>Digestion</value>
+  </data>
+  <data name="DigestSettings_MaxMissedCleavages" xml:space="preserve">
+    <value>Nb max. de clivages manqués</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_MassAccuracy" xml:space="preserve">
+    <value>Exactitude de masse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_Resolution" xml:space="preserve">
+    <value>Résolution</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityWindowWidthCalculator_ResolvingPower" xml:space="preserve">
+    <value>Pouvoir de résolution</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_ExclusionUseDIAWindow" xml:space="preserve">
+    <value>Utiliser la fenêtre de précurseurs DIA pour l'exclusion</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="View_Layouts" xml:space="preserve">
+    <value>Dispositions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewSpecLayout_Layouts" xml:space="preserve">
+    <value>Dispositions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewSpecLayout_DefaultLayoutName" xml:space="preserve">
+    <value>Nom de la disposition par défaut</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterSpec_AuditLogColumn" xml:space="preserve">
+    <value>Colonne</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewSpec_Filters" xml:space="preserve">
+    <value>Filtres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterPredicate_InvariantOperandText" xml:space="preserve">
+    <value>Valeur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IFilterOperation_DisplayName" xml:space="preserve">
+    <value>Opération</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewSpec_Columns" xml:space="preserve">
+    <value>Colonnes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewSpecList_Views" xml:space="preserve">
+    <value>Rapports</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewSpecList_ViewLayouts" xml:space="preserve">
+    <value>Dispositions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PivotSpec_ColumnHeaders" xml:space="preserve">
+    <value>En-têtes de colonnes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PivotSpec_RowHeaders" xml:space="preserve">
+    <value>En-têtes de lignes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PivotSpec_Values" xml:space="preserve">
+    <value>Valeurs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnnotationDef_AnnotationTargets" xml:space="preserve">
+    <value>S'applique à</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonDef_CaseValue" xml:space="preserve">
+    <value>Valeur de comparaison</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonDef_ColorRows" xml:space="preserve">
+    <value>Lignes de mise en forme</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonDef_ControlAnnotation" xml:space="preserve">
+    <value>Annotation du groupe témoin</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonDef_ControlValue" xml:space="preserve">
+    <value>Valeur du groupe témoin</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MatchRgbHexColor_Expression" xml:space="preserve">
+    <value>Expression</value>
+  </data>
+  <data name="GroupComparisonDef_IdentityAnnotation" xml:space="preserve">
+    <value>Annotation d'identité</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListDef_Properties" xml:space="preserve">
+    <value>Propriétés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListDef_IdProperty" xml:space="preserve">
+    <value>Propriété d'ID</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListDef_DisplayProperty" xml:space="preserve">
+    <value>Propriété d'affichage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnnotationDef_Items" xml:space="preserve">
+    <value>Valeurs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MatchRgbHexColor_Labeled" xml:space="preserve">
+    <value>Marqué</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuantificationSettings_NormalizationMethod" xml:space="preserve">
+    <value>Méthode de normalisation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonDef_PerProtein" xml:space="preserve">
+    <value>Portée des protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MatchRgbHexColor_PointSize" xml:space="preserve">
+    <value>Taille</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MatchRgbHexColor_PointSymbol" xml:space="preserve">
+    <value>Symbole</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonDef_QValueCutoff" xml:space="preserve">
+    <value>Seuil de valeur q</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonDef_SummarizationMethod" xml:space="preserve">
+    <value>Méthode de synthèse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Enzyme_Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="GroupComparisonDef_UseZeroForMissingPeaks" xml:space="preserve">
+    <value>Utiliser zéro pour les pics manquants</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RgbHexColor_Rgb" xml:space="preserve">
+    <value>RVB</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_PeptideIonTypesString" xml:space="preserve">
+    <value>Types d'ions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AggregateColumn_AggregateOperation" xml:space="preserve">
+    <value>Opération d'agrégation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Enzyme_CleavageC" xml:space="preserve">
+    <value>Cliver en C-terminal de</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Enzyme_CleavageN" xml:space="preserve">
+    <value>Cliver en N-terminal de</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettings_Enzyme" xml:space="preserve">
+    <value>Enzyme</value>
+  </data>
+  <data name="PeptideFilter_ExcludeNTermAAs" xml:space="preserve">
+    <value>Exclure les AA N-terminaux</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_Exclusions" xml:space="preserve">
+    <value>Exclure les peptides contenant</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideExcludeRegex_IsIncludeMatch" xml:space="preserve">
+    <value>Ne correspondant pas à l'expression</value>
+    <comment>CustomPropertyLocalizer needed
+Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideExcludeRegex_IsMatchMod" xml:space="preserve">
+    <value>Séquence modifiée de la forme légère</value>
+    <comment>CustomPropertyLocalizer  needed
+Needs Review:New resource</comment>
+  </data>
+  <data name="Enzyme_IsSemiCleaving" xml:space="preserve">
+    <value>Autoriser le semi-clivage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_MaxPeptideLength" xml:space="preserve">
+    <value>Longueur max.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_MinPeptideLength" xml:space="preserve">
+    <value>Longueur min.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideExcludeRegex_Regex" xml:space="preserve">
+    <value>Expression régulière d'exclusion</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Enzyme_RestrictC" xml:space="preserve">
+    <value>Sauf si l'extrémité C-terminale est suivie de</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Enzyme_RestrictN" xml:space="preserve">
+    <value>Sauf si l'extrémité N-terminale est suivie de</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeRegression_AutoCalcRegression" xml:space="preserve">
+    <value>Calculer automatiquement la régression</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityPredictor_ChargeRegressionLines" xml:space="preserve">
+    <value>Paramètres de conversion</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePrediction_NonNullIonMobilityPredictor" xml:space="preserve">
+    <value>Prédicteur de mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityWindowWidthCalculator_LinearPeakWidth" xml:space="preserve">
+    <value>Largeur de pic linéaire</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityPredictor_MeasuredMobilityIons" xml:space="preserve">
+    <value>Mobilités ioniques mesurées</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityWindowWidthCalculator_PeakWidthAtIonMobilityValueMax" xml:space="preserve">
+    <value>Largeur à DtMax</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityWindowWidthCalculator_PeakWidthAtIonMobilityValueZero" xml:space="preserve">
+    <value>Largeur à Dt0</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityLibrary_Status" xml:space="preserve">
+    <value>Contenu modifié</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityLibraryChange_Added" xml:space="preserve">
+    <value>Éléments ajoutés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityLibraryChange_Deleted" xml:space="preserve">
+    <value>Éléments supprimés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityLibraryChange_LSID" xml:space="preserve">
+    <value>LSID</value>
+  </data>
+  <data name="IonMobilityLibraryChange_CreationTime" xml:space="preserve">
+    <value>Horodatage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeRegression_PeptideTimes" xml:space="preserve">
+    <value>Peptides mesurés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePrediction_NonNullRetentionTime" xml:space="preserve">
+    <value>Prédicteur de temps de rétention</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeRegression_TimeWindow" xml:space="preserve">
+    <value>Fenêtre de temps</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePrediction_UseLibraryIonMobilityValues" xml:space="preserve">
+    <value>Utiliser les valeurs de mobilité ionique de la bibliothèque spectrale si disponibles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePrediction_UseMeasuredRTs" xml:space="preserve">
+    <value>Utiliser les temps de rétention mesurés s'ils existent</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_AAs" xml:space="preserve">
+    <value>Acide aminé</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_AverageMass" xml:space="preserve">
+    <value>Masse moyenne</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Formula" xml:space="preserve">
+    <value>Formule chimique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifications_InternalStandardTypes" xml:space="preserve">
+    <value>Types d'étalons internes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_IsVariable" xml:space="preserve">
+    <value>Variable</value>
+  </data>
+  <data name="StaticMod_Losses" xml:space="preserve">
+    <value>Pertes de neutre</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifications_MaxNeutralLosses" xml:space="preserve">
+    <value>Nb max. de pertes de neutre</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifications_MaxVariableMods" xml:space="preserve">
+    <value>Nb max. de mod. variables</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettings_Modifications" xml:space="preserve">
+    <value>Modifications</value>
+  </data>
+  <data name="StaticMod_MonoisotopicMass" xml:space="preserve">
+    <value>Masse monoisotopique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifications_StaticModifications" xml:space="preserve">
+    <value>Modifications structurales</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifications_HeavyModifications" xml:space="preserve">
+    <value>Modifications isotopiques</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuantificationSettings_LodCalculation" xml:space="preserve">
+    <value>Calculer la LOD par</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuantificationSettings_MaxLoqBias" xml:space="preserve">
+    <value>Biais max. de la LOQ</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuantificationSettings_MaxLoqCv" xml:space="preserve">
+    <value>CV max. de la LOQ</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuantificationSettings_MsLevel" xml:space="preserve">
+    <value>Niveau MS</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuantificationSettings_RegressionFit" xml:space="preserve">
+    <value>Modèle de régression</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuantificationSettings_RegressionWeighting" xml:space="preserve">
+    <value>Pondération de la régression</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuantificationSettings_Units" xml:space="preserve">
+    <value>Unités</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettings_Quantification" xml:space="preserve">
+    <value>Quantification</value>
+  </data>
+  <data name="PeptideSettings_BackgroundProteome" xml:space="preserve">
+    <value>Protéome de fond</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeRegression_Calculator" xml:space="preserve">
+    <value>Calculateur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityPredictor_IonMobilityLibrary" xml:space="preserve">
+    <value>Bibliothèque de mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePrediction_MeasuredRTWindow" xml:space="preserve">
+    <value>Fenêtre de temps</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibrarySpec_FilePathAuditLog" xml:space="preserve">
+    <value>Chemin</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_LibrarySpecs" xml:space="preserve">
+    <value>Bibliothèques</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_LimitPeptidesPerProtein" xml:space="preserve">
+    <value>Limiter les peptides par protéine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_PeptideCount" xml:space="preserve">
+    <value>Peptides</value>
+  </data>
+  <data name="PeptideLibraries_RankId" xml:space="preserve">
+    <value>Classer les peptides par</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibrarySpec_UseExplicitPeakBounds" xml:space="preserve">
+    <value>Utiliser les limites de pic explicites</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DigestSettings_ExcludeRaggedEnds" xml:space="preserve">
+    <value>Exclure les extrémités irrégulières potentielles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettings_Prediction" xml:space="preserve">
+    <value>Prédiction</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnnotationDef_Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="NamedRegressionLine_Intercept" xml:space="preserve">
+    <value>Ordonnée à l'origine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NamedRegressionLine_Slope" xml:space="preserve">
+    <value>Pente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonDef_NormalizationMethod" xml:space="preserve">
+    <value>Méthode de normalisation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizationLibrary_DatabasePathAuditLog" xml:space="preserve">
+    <value>Chemin de la bibliothèque d'optimisation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_ResolvingPower" xml:space="preserve">
+    <value>Pouvoir de résolution</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentLoss_AverageMass" xml:space="preserve">
+    <value>Perte moyenne</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentLoss_Formula" xml:space="preserve">
+    <value>Formule chimique de la perte de neutre</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentLoss_Inclusion" xml:space="preserve">
+    <value>Inclure la perte par défaut</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentLoss_MonoisotopicMass" xml:space="preserve">
+    <value>Perte monoisotopique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentLoss_Charge" xml:space="preserve">
+    <value>Charge</value>
+  </data>
+  <data name="MeasuredIon_Charge" xml:space="preserve">
+    <value>Charge</value>
+  </data>
+  <data name="MeasuredIon_Terminus" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="MeasuredRetentionTime_PeptideSequence" xml:space="preserve">
+    <value>Séquence modifiée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredRetentionTime_RetentionTime" xml:space="preserve">
+    <value>Temps de rétention</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_AutoSelect" xml:space="preserve">
+    <value>Sélectionner automatiquement tous les peptides correspondants</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLibraries_Pick" xml:space="preserve">
+    <value>Sélection</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettings_Filter" xml:space="preserve">
+    <value>Filtre</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettings_Libraries" xml:space="preserve">
+    <value>Bibliothèque</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Adduct_AdductCharge" xml:space="preserve">
+    <value>Charge</value>
+  </data>
+  <data name="CustomIon_AverageMassMz" xml:space="preserve">
+    <value>m/z moyen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CustomIon_MonoisotopicMassMz" xml:space="preserve">
+    <value>m/z monoisotopique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CustomIon_NeutralFormula" xml:space="preserve">
+    <value>Formule chimique de l'ion</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_SettingsCustomIon" xml:space="preserve">
+    <value>Ion produit personnalisé</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Targets" xml:space="preserve">
+    <value>Cibles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideDocNode_GlobalStandardType" xml:space="preserve">
+    <value>Type d'étalon</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Annotations_Note" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="Annotations_AnnotationsEnumerable" xml:space="preserve">
+    <value>Annotations</value>
+  </data>
+  <data name="Annotations_ColorBrush" xml:space="preserve">
+    <value>Couleur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideDocNode_ExplicitModsTyped" xml:space="preserve">
+    <value>Modifications isotopiques</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideDocNode_ExplicitModsHeavy" xml:space="preserve">
+    <value>Modifications lourdes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideDocNode_ExplicitModsStatic" xml:space="preserve">
+    <value>Modifications structurales</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitMod_IndexAA" xml:space="preserve">
+    <value>Index de l'acide aminé</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitMod_Modification" xml:space="preserve">
+    <value>Modification</value>
+  </data>
+  <data name="PeptideDocNode_ExplicitMods" xml:space="preserve">
+    <value>Modifications</value>
+  </data>
+  <data name="PeptideGroupDocNode_Sequence" xml:space="preserve">
+    <value>Séquence</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinMetadata_Accession" xml:space="preserve">
+    <value>Numéro d'accession</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinMetadata_Description" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="ProteinMetadata_Gene" xml:space="preserve">
+    <value>Gène</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinMetadata_PreferredName" xml:space="preserve">
+    <value>Nom préféré</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinMetadata_Species" xml:space="preserve">
+    <value>Espèce</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinMetadata_Name" xml:space="preserve">
+    <value>Nom</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Annotation_Value" xml:space="preserve">
+    <value>Valeur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Paramètres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_AddLabelType" xml:space="preserve">
+    <value>Ajouter</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_AutoPickPeptidesAll" xml:space="preserve">
+    <value>Sélectionner automatiquement tous les peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_AutoPickPrecursorsAll" xml:space="preserve">
+    <value>Sélectionner automatiquement tous les précurseurs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_AutoPickTransitionsAll" xml:space="preserve">
+    <value>Sélectionner automatiquement toutes les transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_MinPeptidesPerProtein" xml:space="preserve">
+    <value>Nb min. de peptides par protéine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_MinTransitionsPepPrecursor" xml:space="preserve">
+    <value>Nb min. de transitions par précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_RefineLabelType" xml:space="preserve">
+    <value>Supprimer le type de marquage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_RemoveDuplicatePeptides" xml:space="preserve">
+    <value>Supprimer les peptides en double</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_RemoveMissingLibrary" xml:space="preserve">
+    <value>Supprimer les peptides sans correspondance dans la bibliothèque</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_RemoveRepeatedPeptides" xml:space="preserve">
+    <value>Supprimer les peptides répétés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings" xml:space="preserve">
+    <value>Paramètres d'affinage avancés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings" xml:space="preserve">
+    <value>Paramètres d'importation des résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings_FileNames" xml:space="preserve">
+    <value>Noms des fichiers</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings_SingleInjectionReplicates" xml:space="preserve">
+    <value>Ajouter des réplicats à injection unique dans des fichiers</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings_AddNewReplicate" xml:space="preserve">
+    <value>Ajouter un nouveau réplicat</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings_AddToExistingReplicate" xml:space="preserve">
+    <value>Ajouter des fichiers à un réplicat existant</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings_FileImportOption" xml:space="preserve">
+    <value>Fichiers à importer simultanément</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings_MultiInjectionReplicates" xml:space="preserve">
+    <value>Ajouter des réplicats à injections multiples dans des dossiers</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings_Optimization" xml:space="preserve">
+    <value>Optimisation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings_Prefix" xml:space="preserve">
+    <value>Préfixe supprimé</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings_ReplicateName" xml:space="preserve">
+    <value>Nom du réplicat</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings_RetryAfterImportFailure" xml:space="preserve">
+    <value>Réessayer après un échec d'importation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings_ShowChromatogramsDuringImport" xml:space="preserve">
+    <value>Afficher les chromatogrammes pendant l'importation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings_Suffix" xml:space="preserve">
+    <value>Suffixe supprimé</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionLineElement_Intercept" xml:space="preserve">
+    <value>Ordonnée à l'origine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionLineElement_Slope" xml:space="preserve">
+    <value>Pente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeRegression_Conversion" xml:space="preserve">
+    <value>Régression</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizableRegression_StepCount" xml:space="preserve">
+    <value>Nombre de pas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizableRegression_StepSize" xml:space="preserve">
+    <value>Taille du pas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CompensationVoltageParameters_StepCount" xml:space="preserve">
+    <value>Nombre de pas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CompensationVoltageParameters_StepSize" xml:space="preserve">
+    <value>Taille du pas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityPredictor_IonMobilityRows" xml:space="preserve">
+    <value>Mobilités ioniques mesurées</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityAndCCS_HighEnergyIonMobilityValueOffset" xml:space="preserve">
+    <value>Décaler les valeurs de mobilité ionique pour les spectres à haute énergie</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityAndCCS_Units" xml:space="preserve">
+    <value>Unités de mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityRow_Adduct" xml:space="preserve">
+    <value>Adduit</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityRow_Sequence" xml:space="preserve">
+    <value>Séquence modifiée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityValue_Mobility" xml:space="preserve">
+    <value>Mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Label13C" xml:space="preserve">
+    <value>13C</value>
+  </data>
+  <data name="StaticMod_Label14C" xml:space="preserve">
+    <value>14C</value>
+  </data>
+  <data name="StaticMod_Label15N" xml:space="preserve">
+    <value>15N</value>
+  </data>
+  <data name="StaticMod_Label18O" xml:space="preserve">
+    <value>18O</value>
+  </data>
+  <data name="StaticMod_Label2H" xml:space="preserve">
+    <value>2H</value>
+  </data>
+  <data name="StaticMod_Label32P" xml:space="preserve">
+    <value>32P</value>
+  </data>
+  <data name="StaticMod_Label33S" xml:space="preserve">
+    <value>33S</value>
+  </data>
+  <data name="StaticMod_Label34S" xml:space="preserve">
+    <value>34S</value>
+  </data>
+  <data name="StaticMod_Label37Cl" xml:space="preserve">
+    <value>13Cl</value>
+  </data>
+  <data name="StaticMod_Label81Br" xml:space="preserve">
+    <value>81Br</value>
+  </data>
+  <data name="IonMobilityAndCCS_CollisionalCrossSectionSqA" xml:space="preserve">
+    <value>CCS (sqA)</value>
+  </data>
+  <data name="Adduct_AdductFormula" xml:space="preserve">
+    <value>Formule chimique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CustomMolecule_Formula" xml:space="preserve">
+    <value>Formule moléculaire</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CustomMolecule_Name" xml:space="preserve">
+    <value>Nom</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataSettings_PanoramaPublishUri" xml:space="preserve">
+    <value>URL Panorama</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportDocResultsSettings" xml:space="preserve">
+    <value>Importer les résultats du document</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportDocResultsSettings_AddNew" xml:space="preserve">
+    <value>Ajouter de nouveaux réplicats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportDocResultsSettings_MergeName" xml:space="preserve">
+    <value>Fusionner avec les résultats existants par nom de réplicat</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportDocResultsSettings_MergeOrder" xml:space="preserve">
+    <value>Fusionner avec les résultats existants par ordre des réplicats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportDocResultsSettings_MergePeptides" xml:space="preserve">
+    <value>Fusionner les peptides correspondants</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportDocResultsSettings_Remove" xml:space="preserve">
+    <value>Supprimer les informations de résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnabledFeatureScores_Calculator" xml:space="preserve">
+    <value>Nom du score</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnabledFeatureScores_PercentageContribution" xml:space="preserve">
+    <value>Contribution en pourcentage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnabledFeatureScores_Weight" xml:space="preserve">
+    <value>Poids</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakScoringModelSpec_EnabledFeatureScores" xml:space="preserve">
+    <value>Scores des caractéristiques</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakScoringModelSpec_UsesDecoys" xml:space="preserve">
+    <value>Utiliser les leurres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakScoringModelSpec_UsesSecondBest" xml:space="preserve">
+    <value>Utilise les deuxièmes meilleurs pics</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegrateDlgSettings" xml:space="preserve">
+    <value>Réintégrer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegrateDlgSettings_Cutoff" xml:space="preserve">
+    <value>Seuil de valeur q</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegrateDlgSettings_OverwriteManualIntegration" xml:space="preserve">
+    <value>Remplacer l'intégration manuelle</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegrateDlgSettings_PeakScoringModel" xml:space="preserve">
+    <value>Modèle de score des pics</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegrateDlgSettings_ReintegrateAll" xml:space="preserve">
+    <value>Intégrer tous les pics</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegrateDlgSettings_ReintegrateQCutoff" xml:space="preserve">
+    <value>Intégrer uniquement les valeurs q significatives</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibrarySettings_CutoffScore" xml:space="preserve">
+    <value>Score seuil</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibrarySettings_FilterForDocumentPeptides" xml:space="preserve">
+    <value>Filtrer sur les peptides du document</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibrarySettings_IncludeAmbiguousMatches" xml:space="preserve">
+    <value>Inclure les correspondances ambiguës</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibrarySettings_SearchFileNames" xml:space="preserve">
+    <value>Fichiers de recherche</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibrarySettings_Standard" xml:space="preserve">
+    <value>Peptides standards iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibrarySettings_WorkFlow" xml:space="preserve">
+    <value>Flux de travail</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitRetentionTimeInfo_RetentionTime" xml:space="preserve">
+    <value>Temps de rétention</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitRetentionTimeInfo_RetentionTimeWindow" xml:space="preserve">
+    <value>Fenêtre de temps de rétention</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitTransitionGroupValues_CollisionalCrossSectionSqA" xml:space="preserve">
+    <value>Section efficace de collision (sqA)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitTransitionGroupValues_CollisionEnergy" xml:space="preserve">
+    <value>Énergie de collision</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitTransitionValues_CollisionEnergy" xml:space="preserve">
+    <value>Énergie de collision</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitTransitionGroupValues_CompensationVoltage" xml:space="preserve">
+    <value>Tension de compensation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitTransitionGroupValues_ConeVoltage" xml:space="preserve">
+    <value>Tension de cône</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitTransitionValues_ConeVoltage" xml:space="preserve">
+    <value>Tension de cône</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitTransitionGroupValues_DeclusteringPotential" xml:space="preserve">
+    <value>Potentiel de déclusterisation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitTransitionValues_DeclusteringPotential" xml:space="preserve">
+    <value>Potentiel de déclusterisation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitTransitionGroupValues_IonMobility" xml:space="preserve">
+    <value>Mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitTransitionGroupValues_IonMobilityUnits" xml:space="preserve">
+    <value>Unités de mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitTransitionGroupValues_IonMobilityHighEnergyOffset" xml:space="preserve">
+    <value>Décalage de mobilité ionique haute énergie</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitTransitionValues_IonMobilityHighEnergyOffset" xml:space="preserve">
+    <value>Décalage de mobilité ionique haute énergie</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitTransitionGroupValues_SLens" xml:space="preserve">
+    <value>S-Lens</value>
+  </data>
+  <data name="ExplicitTransitionValues_SLens" xml:space="preserve">
+    <value>S-Lens</value>
+  </data>
+  <data name="HardklorSettings_Charges" xml:space="preserve">
+    <value>Charges</value>
+  </data>
+  <data name="HardklorSettings_MinIntensityPPM" xml:space="preserve">
+    <value>Intensité min. en PPM</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSettings_MinIdotP" xml:space="preserve">
+    <value>idotp min.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSettings_Instrument" xml:space="preserve">
+    <value>Instrument</value>
+  </data>
+  <data name="HardklorSettings_Resolution" xml:space="preserve">
+    <value>Résolution</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HardklorSettings_SignalToNoise" xml:space="preserve">
+    <value>Rapport signal sur bruit</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaSettings_AutoTrain" xml:space="preserve">
+    <value>Entraîner automatiquement le modèle mProphet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaSettings_DecoyGenerationMethod" xml:space="preserve">
+    <value>Méthode de génération des leurres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaSettings_Enzyme" xml:space="preserve">
+    <value>Enzyme</value>
+  </data>
+  <data name="ImportFastaSettings_FastaFile" xml:space="preserve">
+    <value>Fichier FASTA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaSettings_FastaText" xml:space="preserve">
+    <value>Texte FASTA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaSettings_MaxMissedCleavages" xml:space="preserve">
+    <value>Nb max. de clivages manqués</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaSettings_NumDecoys" xml:space="preserve">
+    <value>Leurres par cible</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchSettings_BuildPeptideSearchLibrarySettings" xml:space="preserve">
+    <value>Créer une bibliothèque spectrale</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchSettings_FullScanSettings" xml:space="preserve">
+    <value>Configurer les paramètres de balayage complet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchSettings_HardklorSearchSettings" xml:space="preserve">
+    <value>Paramètres de recherche Hardklor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchSettings_ImportFastaSettings" xml:space="preserve">
+    <value>Importer un fichier FASTA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchSettings_ImportResultsSettings" xml:space="preserve">
+    <value>Extraire les chromatogrammes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchSettings_ModificationsSettings" xml:space="preserve">
+    <value>Ajouter des modifications</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings_ExcludeSpectrumSourceFiles" xml:space="preserve">
+    <value>Exclure les fichiers source de spectres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MatchModificationsSettings_Modifications" xml:space="preserve">
+    <value>Modifications ajoutées</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PropertiesCutoffSettings_Log2FoldChangeCutoff" xml:space="preserve">
+    <value>Seuil de log2 fold change</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PropertiesCutoffSettings_PValueCutoff" xml:space="preserve">
+    <value>Seuil de valeur p</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtStandardsToDocumentSettings_NumTransitions" xml:space="preserve">
+    <value>Nb max. de transitions par peptide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibrarySettings" xml:space="preserve">
+    <value>Créer une bibliothèque spectrale</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchSettings" xml:space="preserve">
+    <value>Importer une recherche de peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionLine_Intercept" xml:space="preserve">
+    <value>Ordonnée à l'origine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionLine_Slope" xml:space="preserve">
+    <value>Pente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseSchedulingReplicatesSettings_ReplicateNames" xml:space="preserve">
+    <value>Réplicats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomMoleculeSettings_AverageMz" xml:space="preserve">
+    <value>m/z moyen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomMoleculeSettings_Charge" xml:space="preserve">
+    <value>Charge</value>
+  </data>
+  <data name="EditCustomMoleculeSettings_Formula" xml:space="preserve">
+    <value>Formule</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomMoleculeSettings_LabelType" xml:space="preserve">
+    <value>Type de marquage isotopique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomMoleculeSettings_MonoisotopicMz" xml:space="preserve">
+    <value>m/z monoisotopique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomMoleculeSettings_Name" xml:space="preserve">
+    <value>Nom</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomMoleculeSettings_OptionalExplicitValues" xml:space="preserve">
+    <value>Valeurs explicites</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchSettings_FilterAndLibrariesSettings" xml:space="preserve">
+    <value>Configurer les paramètres des transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredResults_Chromatograms" xml:space="preserve">
+    <value>Réplicats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideDocNode_ExplicitRetentionTime" xml:space="preserve">
+    <value>Valeurs explicites</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinPeptideSelection_Peptides" xml:space="preserve">
+    <value>Peptides exclus</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilterAndLibrariesSettings_ExclusionUseDIAWindow" xml:space="preserve">
+    <value>Utiliser la fenêtre de précurseur DIA pour l'exclusion</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilterAndLibrariesSettings_IonCount" xml:space="preserve">
+    <value>Sélectionner les ions produits</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilterAndLibrariesSettings_IonMatchMzTolerance" xml:space="preserve">
+    <value>Tolérance de correspondance des ions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilterAndLibrariesSettings_MinIonCount" xml:space="preserve">
+    <value>Nb min. d'ions produits à sélectionner</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilterAndLibrariesSettings_PeptideIonCharges" xml:space="preserve">
+    <value>Charges des ions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilterAndLibrariesSettings_PeptideIonTypes" xml:space="preserve">
+    <value>Types d'ions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilterAndLibrariesSettings_PeptidePrecursorCharges" xml:space="preserve">
+    <value>Charges des précurseurs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionGroupDocNode_ExplicitValues" xml:space="preserve">
+    <value>Valeurs explicites</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionDocNode_ExplicitValues" xml:space="preserve">
+    <value>Valeurs explicites</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionGroupDocNode_LabelType" xml:space="preserve">
+    <value>Type de marquage isotopique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionGroupDocNode_PrecursorConcentration" xml:space="preserve">
+    <value>Concentration du précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UniquePeptideSettings_ProteinPeptideSelections" xml:space="preserve">
+    <value>Peptides uniques</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_DotProductThreshold" xml:space="preserve">
+    <value>dotp min.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_IdotProductThreshold" xml:space="preserve">
+    <value>idotp min.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_MaxPeakFoundRatio" xml:space="preserve">
+    <value>Rapport max. de pics trouvés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_MaxPeakRank" xml:space="preserve">
+    <value>Rang max. du pic de la transition</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_MaxPepPeakRank" xml:space="preserve">
+    <value>Rang max. du pic du peptide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_MinPeakFoundRatio" xml:space="preserve">
+    <value>Rapport min. de pics trouvés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_PreferLargeIons" xml:space="preserve">
+    <value>Préférer les ions produits plus grands</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_ReplInclusion" xml:space="preserve">
+    <value>Inclusion des réplicats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_IgnoreMissingResults" xml:space="preserve">
+    <value>Ignorer les nœuds sans résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_RemoveMissingResults" xml:space="preserve">
+    <value>Supprimer les nœuds sans résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_RTRegressionThreshold" xml:space="preserve">
+    <value>Valeur r cible de la régression linéaire</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredResults" xml:space="preserve">
+    <value>Résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibrarySettings_AssociateProteins" xml:space="preserve">
+    <value>Associer les protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesSettings_AddToAll" xml:space="preserve">
+    <value>Ajouter à toutes les protéines correspondantes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesSettings_AddUnmatched" xml:space="preserve">
+    <value>Ajouter à une liste de peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesSettings_DoNotAddFiltered" xml:space="preserve">
+    <value>Ne pas ajouter</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesSettings_FilterUnmatched" xml:space="preserve">
+    <value>Ne pas ajouter</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesSettings_FirstOccurence" xml:space="preserve">
+    <value>Ajouter uniquement à la première protéine correspondante</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesSettings_KeepFiltered" xml:space="preserve">
+    <value>Inclure tous les peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesSettings_NoDuplicates" xml:space="preserve">
+    <value>Ne pas ajouter</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings_FoundResultsFiles" xml:space="preserve">
+    <value>Fichiers de résultats trouvés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibrarySettings" xml:space="preserve">
+    <value>Explorateur de bibliothèques spectrales</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UniquePeptideSettings" xml:space="preserve">
+    <value>Paramètres des peptides uniques</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ManageResultsSettings_RemoveCorrespondingLibraryRuns" xml:space="preserve">
+    <value>Supprimer les analyses de bibliothèque correspondantes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ManageResultsSettings_RemoveCorrespondingReplicates" xml:space="preserve">
+    <value>Supprimer les réplicats correspondants</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefineListSettings" xml:space="preserve">
+    <value>Accepter les peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefineListSettings_AcceptedPeptides" xml:space="preserve">
+    <value>Peptides à conserver</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefineListSettings_MatchModified" xml:space="preserve">
+    <value>Faire correspondre la séquence modifiée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefineListSettings_RemoveEmptyProteins" xml:space="preserve">
+    <value>Supprimer les protéines vides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefineProteinListSettings" xml:space="preserve">
+    <value>Accepter les protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefineProteinListSettings_AcceptedProteins" xml:space="preserve">
+    <value>Protéines à conserver</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefineProteinListSettings_Accessions" xml:space="preserve">
+    <value>Numéros d'accession</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefineProteinListSettings_Names" xml:space="preserve">
+    <value>Noms</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefineProteinListSettings_PreferredNames" xml:space="preserve">
+    <value>Noms préférés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RenameProteinsSettings" xml:space="preserve">
+    <value>Renommer les protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RenameProteinsSettings_RenamedProteins" xml:space="preserve">
+    <value>Protéines renommées</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RenameProteins_CurrentName" xml:space="preserve">
+    <value>Nom actuel</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RenameProteins_NewName" xml:space="preserve">
+    <value>Nouveau nom</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AssociateProteinsSettings" xml:space="preserve">
+    <value>Associer les protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AssociateProteinsSettings_BackgroundProteome" xml:space="preserve">
+    <value>Protéome de fond</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AssociateProteinsSettings_FASTA" xml:space="preserve">
+    <value>FASTA</value>
+  </data>
+  <data name="AssociateProteinsSettings_Proteins" xml:space="preserve">
+    <value>Protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParsimonySettings_FindMinimalProteinList" xml:space="preserve">
+    <value>Trouver la liste minimale de protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseSchedulingReplicatesSettings" xml:space="preserve">
+    <value>Choisir les réplicats pour la prédiction RT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesSettings" xml:space="preserve">
+    <value>Filtrer les peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddIrtStandardsToDocumentSettings" xml:space="preserve">
+    <value>Ajouter des peptides standards</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EmptyProteinsSettings" xml:space="preserve">
+    <value>Protéines vides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ManageResultsSettings" xml:space="preserve">
+    <value>Gérer les résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PropertiesCutoffSettings" xml:space="preserve">
+    <value>Paramètres de seuil du volcano plot</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionScoreCalculatorSpec_AuditLogPersistencePath" xml:space="preserve">
+    <value>Chemin de la base de données iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ColumnFilter_ColumnId" xml:space="preserve">
+    <value>Colonne</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchModifyInfo" xml:space="preserve">
+    <value>Grille du document</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchModifyInfo_Filter" xml:space="preserve">
+    <value>Paramètres des colonnes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ColumnSort_ColumnId" xml:space="preserve">
+    <value>Colonne</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RowFilter_ColumnFilters" xml:space="preserve">
+    <value>Filtres de colonnes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RowFilter_ColumnSorts" xml:space="preserve">
+    <value>Tris de colonnes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchModifyInfo_ViewName" xml:space="preserve">
+    <value>Nom du rapport</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ColumnSort_ListSortDirection" xml:space="preserve">
+    <value>Direction</value>
+  </data>
+  <data name="IonMobilityRow_Charge" xml:space="preserve">
+    <value>Charge</value>
+  </data>
+  <data name="TransitionGroupDocNode_PrecursorAdduct" xml:space="preserve">
+    <value>Adduit</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLayoutList_Layouts" xml:space="preserve">
+    <value>Dispositions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentNodeCounts" xml:space="preserve">
+    <value>Document</value>
+  </data>
+  <data name="DocumentNodeCounts_PrecursorCount" xml:space="preserve">
+    <value>Nombre de précurseurs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentNodeCounts_TransitionCount" xml:space="preserve">
+    <value>Nombre de transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentNodeCounts_MoleculeCount" xml:space="preserve">
+    <value>Nombre de peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentNodeCounts_MoleculeCount_smallmol" xml:space="preserve">
+    <value>Nombre de molécules</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentNodeCounts_MoleculeGroupCount" xml:space="preserve">
+    <value>Nombre de protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentNodeCounts_MoleculeGroupCount_smallmol" xml:space="preserve">
+    <value>Nombre de listes de molécules</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_AddRefineLabelType" xml:space="preserve">
+    <value>Ajouter un type de marquage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataSettings_AuditLogging" xml:space="preserve">
+    <value>Journalisation d'audit</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListData_Rows" xml:space="preserve">
+    <value>Lignes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_MaxPrecursorPeakOnly" xml:space="preserve">
+    <value>Pic du précurseur max. uniquement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_PeptideUniqueness" xml:space="preserve">
+    <value>Unicité des peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_CVCutoff" xml:space="preserve">
+    <value>Supprimer au-dessus du seuil de CV</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_QValueCutoff" xml:space="preserve">
+    <value>Supprimer au-dessus du seuil de valeur q</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_MinimumDetections" xml:space="preserve">
+    <value>Nb min. de détections</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_NormalizationLabelType" xml:space="preserve">
+    <value>Normalisation par rapport au type d'étalon</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_NormalizationMethod" xml:space="preserve">
+    <value>Méthode de normalisation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_CountTransitions" xml:space="preserve">
+    <value>Nombre de transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_Transitions" xml:space="preserve">
+    <value>Transitions</value>
+  </data>
+  <data name="RefinementSettings_MSLevel" xml:space="preserve">
+    <value>Niveau MS</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_AdjustedPValueCutoff" xml:space="preserve">
+    <value>Seuil de valeur p ajustée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_FoldChangeCutoff" xml:space="preserve">
+    <value>Seuil de fold change</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_MSLevelGroupComparison" xml:space="preserve">
+    <value>Niveau MS</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_GroupComparisonDefs" xml:space="preserve">
+    <value>Comparaisons de groupes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideChromInfo_ExcludeFromCalibration" xml:space="preserve">
+    <value>Exclure de l'étalonnage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideChromInfo_AnalyteConcentration" xml:space="preserve">
+    <value>Concentration de l'analyte</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionDocNode_ExplicitQuantitative" xml:space="preserve">
+    <value>Quantitative</value>
+  </data>
+  <data name="TransitionIntegration_IsIntegrateAll" xml:space="preserve">
+    <value>Intégrer tout</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionIntegration_SynchronizedIntegrationGroupBy" xml:space="preserve">
+    <value>Intégration synchronisée groupée par</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionIntegration_SynchronizedIntegrationAll" xml:space="preserve">
+    <value>Intégration synchronisée de tous les réplicats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionIntegration_SynchronizedIntegrationTargets" xml:space="preserve">
+    <value>Cibles de l'intégration synchronisée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettings_Integration" xml:space="preserve">
+    <value>Intégration</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideIntegration_PeakScoringModel" xml:space="preserve">
+    <value>Modèle de score des pics</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettings_Integration" xml:space="preserve">
+    <value>Intégration</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilterAndLibrariesSettings_IonRangeFrom" xml:space="preserve">
+    <value>Début de la sélection des ions produits</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilterAndLibrariesSettings_IonRangeTo" xml:space="preserve">
+    <value>Fin de la sélection des ions produits</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilterAndLibrariesSettings_MinIonMz" xml:space="preserve">
+    <value>m/z min. des ions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilterAndLibrariesSettings_MaxIonMz" xml:space="preserve">
+    <value>m/z max. des ions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LoggableExplicitMod_LinkedPeptide" xml:space="preserve">
+    <value>Peptide lié</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LinkedPeptide_ExplicitModsStatic" xml:space="preserve">
+    <value>Modifications</value>
+  </data>
+  <data name="LinkedPeptide_PeptideSequence" xml:space="preserve">
+    <value>Séquence</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LinkedPeptide_Position" xml:space="preserve">
+    <value>Position</value>
+  </data>
+  <data name="IonMobilityWindowWidthCalculator_FixedWindowWidth" xml:space="preserve">
+    <value>Valeur fixe de la largeur de fenêtre du filtre de mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityWindowWidthCalculator_WindowWidthMode" xml:space="preserve">
+    <value>Type de calcul de la largeur de fenêtre du filtre de mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionIonMobilityFiltering_IonMobilityLibrary" xml:space="preserve">
+    <value>Bibliothèque de mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionIonMobilityFiltering_UseSpectralLibraryIonMobilityValues" xml:space="preserve">
+    <value>Utiliser les valeurs de mobilité ionique de la bibliothèque spectrale</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettings_IonMobilityFiltering" xml:space="preserve">
+    <value>Mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityLibrary_FilePathAuditLog" xml:space="preserve">
+    <value>Chemin du fichier</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataSettings_MetadataRuleSets" xml:space="preserve">
+    <value>Jeux de règles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityLibrary_IonMobilityValues" xml:space="preserve">
+    <value>Valeurs de mobilité ionique de la bibliothèque</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MetadataRule_Source" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="MetadataRule_Pattern" xml:space="preserve">
+    <value>Motif</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MetadataRule_Replacement" xml:space="preserve">
+    <value>Remplacement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MetadataRule_Target" xml:space="preserve">
+    <value>Cible</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MetadataRuleSet_Name" xml:space="preserve">
+    <value>Nom</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MetadataRuleSet_RowSource" xml:space="preserve">
+    <value>Source des lignes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MetadataRuleSet_Rules" xml:space="preserve">
+    <value>Règles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuantificationSettings_QualitativeIonRatioThreshold" xml:space="preserve">
+    <value>Seuil du rapport d'ions qualitatifs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuantificationSettings_SimpleRatios" xml:space="preserve">
+    <value>Rapports simples</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLayout_ClusterSpec" xml:space="preserve">
+    <value>Spécification du regroupement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ClusteringSpec_Values" xml:space="preserve">
+    <value>Valeurs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ClusteringSpec_DistanceMetric" xml:space="preserve">
+    <value>Métrique de distance</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ValueSpec_ColumnRef" xml:space="preserve">
+    <value>Référence de colonne</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitMods_CrosslinkStructure" xml:space="preserve">
+    <value>Structure de pontage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CrosslinkStructure_LinkedPeptides" xml:space="preserve">
+    <value>Peptides liés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CrosslinkStructure_LinkedExplicitMods" xml:space="preserve">
+    <value>Modifications explicites liées</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CrosslinkStructure_Crosslinks" xml:space="preserve">
+    <value>Pontages</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibrarySettings_InputFileType" xml:space="preserve">
+    <value>Type de fichier d'entrée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaSettings_FastaImportTargetsFile" xml:space="preserve">
+    <value>Fichier FASTA pour l'importation des cibles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaConverterSettings_InstrumentPreset" xml:space="preserve">
+    <value>Préréglage d'instrument</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearchSettings_FragmentIons" xml:space="preserve">
+    <value>Types d'ions fragments</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearchSettings_FragmentTolerance" xml:space="preserve">
+    <value>Tolérance des fragments</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearchSettings_MaxVariableMods" xml:space="preserve">
+    <value>Nb max. de modifications variables par peptide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearchSettings_PrecursorTolerance" xml:space="preserve">
+    <value>Tolérance du précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchSettings_DdaConverterSettings" xml:space="preserve">
+    <value>Paramètres du convertisseur DDA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchSettings_DdaSearchSettings" xml:space="preserve">
+    <value>Paramètres de recherche DDA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaConverterSettings_NonDefaultAdditionalSettings" xml:space="preserve">
+    <value>Paramètres de conversion DDA non par défaut</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaConverterSettings_Protocol" xml:space="preserve">
+    <value>Protocole de conversion DDA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearchSettings_Ms2Analyzer" xml:space="preserve">
+    <value>Analyseur MS2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearchSettings_SearchEngine" xml:space="preserve">
+    <value>Moteur de recherche</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="File_FileName" xml:space="preserve">
+    <value>Fichier</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="File_ScoreTypeName" xml:space="preserve">
+    <value>Type de score</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="File_ScoreThreshold" xml:space="preserve">
+    <value>Seuil de score</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_IgnoreSimScans" xml:space="preserve">
+    <value>Ignorer les scans SIM</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AssociateProteinsSettings_MappedPeptides" xml:space="preserve">
+    <value>Peptides associés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AssociateProteinsSettings_MappedProteins" xml:space="preserve">
+    <value>Protéines associées</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParsimonySettings_SharedPeptides" xml:space="preserve">
+    <value>Option des peptides partagés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AssociateProteinsSettings_TargetPeptides" xml:space="preserve">
+    <value>Peptides cibles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AssociateProteinsSettings_TargetProteins" xml:space="preserve">
+    <value>Protéines cibles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AssociateProteinsSettings_UnmappedPeptides" xml:space="preserve">
+    <value>Peptides non associés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AssociateProteinsSettings_UnmappedProteins" xml:space="preserve">
+    <value>Protéines non associées</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParsimonySettings_GroupProteins" xml:space="preserve">
+    <value>Grouper les protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AssociateProteinsSettings_TargetProteinGroups" xml:space="preserve">
+    <value>Groupes de protéines cibles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParsimonySettings_MinPeptidesPerProtein" xml:space="preserve">
+    <value>Nb min. de peptides par protéine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParsimonySettings_RemoveSubsetProteins" xml:space="preserve">
+    <value>Supprimer les protéines sous-ensembles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchSettings_AssociateProteinsSettings" xml:space="preserve">
+    <value>Associer les protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettings_ProteinAssociationSettings" xml:space="preserve">
+    <value>Paramètres d'association des protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonDef_MsLevel" xml:space="preserve">
+    <value>Niveau MS</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaSettings" xml:space="preserve">
+    <value>Recherche EncyclopeDIA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaSettings_EncyclopeDiaChromLibrary" xml:space="preserve">
+    <value>Bibliothèque de chromatogrammes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaSettings_EncyclopeDiaConfig" xml:space="preserve">
+    <value>Paramètres EncyclopeDIA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaSettings_EncyclopeDiaQuantLibrary" xml:space="preserve">
+    <value>Bibliothèque de quantification</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaSettings_FastaSettings" xml:space="preserve">
+    <value>Paramètres FASTA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaSettings_NarrowWindowResults" xml:space="preserve">
+    <value>Résultats à fenêtres étroites</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaSettings_KoinaSettings" xml:space="preserve">
+    <value>Paramètres Koina</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaSettings_WideWindowResults" xml:space="preserve">
+    <value>Résultats à fenêtres larges</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaToKoinaInputCsvConfig_DefaultCharge" xml:space="preserve">
+    <value>Charge par défaut</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaToKoinaInputCsvConfig_DefaultNCE" xml:space="preserve">
+    <value>NCE par défaut</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaToKoinaInputCsvConfig_MaxCharge" xml:space="preserve">
+    <value>Charge max.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaToKoinaInputCsvConfig_MaxMissedCleavage" xml:space="preserve">
+    <value>Nb max. de clivages manqués</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaToKoinaInputCsvConfig_MinCharge" xml:space="preserve">
+    <value>Charge min.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaToKoinaInputCsvConfig_Enzyme" xml:space="preserve">
+    <value>Enzyme</value>
+  </data>
+  <data name="FastaToKoinaInputCsvConfig_MaxMz" xml:space="preserve">
+    <value>m/z max.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaToKoinaInputCsvConfig_MinMz" xml:space="preserve">
+    <value>m/z min.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParsimonySettings_GeneLevelParsimony" xml:space="preserve">
+    <value>Regrouper au niveau des gènes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataSettings_RelativeAbundanceFormatting" xml:space="preserve">
+    <value>Mise en forme de l'abondance relative</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeAbundanceFormatting_ColorRows" xml:space="preserve">
+    <value>Lignes de mise en forme</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CutoffScore_PERCOLATOR_QVALUE" xml:space="preserve">
+    <value>Valeur q max.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearchSettings_ScoreThreshold" xml:space="preserve">
+    <value>Seuil de score</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearchSettings_ScoreType" xml:space="preserve">
+    <value>Type de score</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionGroupDocNode_SpectrumFilter" xml:space="preserve">
+    <value>Filtre de spectres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_SpectrumFilter" xml:space="preserve">
+    <value>Filtre de spectres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSettings_IsGpf" xml:space="preserve">
+    <value>Fractionnement en phase gazeuse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibrarySettings_UseDiaUmpire" xml:space="preserve">
+    <value>Déconvoluer les spectres avec DIA-Umpire</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilterAndLibrariesSettings_SpectrumFilter" xml:space="preserve">
+    <value>Filtre de spectres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnnotationDef_Lookup" xml:space="preserve">
+    <value>Recherche</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputationSettings_ImputeMissingPeaks" xml:space="preserve">
+    <value>Imputer les pics manquants</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputationSettings_MaxPeakWidthVariation" xml:space="preserve">
+    <value>Variation max. de la largeur des pics</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputationSettings_MaxRtShift" xml:space="preserve">
+    <value>Décalage max. du RT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettings_Imputation" xml:space="preserve">
+    <value>Imputation</value>
+  </data>
+  <data name="AlignmentTargetSpec_Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="AlignmentTargetSpec_Name" xml:space="preserve">
+    <value>Nom</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AlignmentTargetSpec_RegressionMethod" xml:space="preserve">
+    <value>Méthode de régression</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputationSettings_AlignmentTarget" xml:space="preserve">
+    <value>Cible d'alignement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GlobalQValueFilter_Level" xml:space="preserve">
+    <value>Valeur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GlobalQValueFilter_Cutoff" xml:space="preserve">
+    <value>Seuil</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaSettings_QValueFilter" xml:space="preserve">
+    <value>Seuil global</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibrarySettings_QValueFilter" xml:space="preserve">
+    <value>Seuil global</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchSettings_OspreySearchSettings" xml:space="preserve">
+    <value>Paramètres de recherche Osprey</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchSettings_Resolution" xml:space="preserve">
+    <value>Résolution MS/MS</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchSettings_FragmentTolerance" xml:space="preserve">
+    <value>Tolérance des fragments</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchSettings_FragmentUnit" xml:space="preserve">
+    <value>Unité de tolérance des fragments</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchSettings_RunFdr" xml:space="preserve">
+    <value>FDR par analyse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchSettings_ExperimentFdr" xml:space="preserve">
+    <value>FDR de l'expérience</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchSettings_ProteinFdr" xml:space="preserve">
+    <value>FDR des protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchSettings_Threads" xml:space="preserve">
+    <value>Threads</value>
+  </data>
+  <data name="OspreySearchSettings_NonDefaultAdditionalSettings" xml:space="preserve">
+    <value>Paramètres Osprey non par défaut</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

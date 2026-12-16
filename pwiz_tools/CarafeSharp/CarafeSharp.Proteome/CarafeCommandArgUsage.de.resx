@@ -1,0 +1,591 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!--
+    The usage text of each CarafeSharp command-line argument, keyed by the argument's name with
+    a leading underscore (CarafeCommandLine.UsageKey). The declarations are in
+    CarafeCommandLine.cs; the help is generated from them and this text. A Carafe option these
+    modes do not read may have no entry, and then shows a shared "accepted for compatibility" line.
+  -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="_build_entrapment_fasta" xml:space="preserve">
+    <value>Die Peptid-FASTA erstellen, aus der eine Bibliothek vorhergesagt wird: den Verdau der Proteine aus --db, mit Decoys und, mit --entrapment, Entrapment-Peptiden; das Paarungsmanifest wird in --manifest geschrieben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_reconcile_manifest" xml:space="preserve">
+    <value>Das Paarungsmanifest aus --manifest, abgeglichen mit der vorhergesagten Bibliothek aus --predicted-library, schreiben und dabei die Paare verwerfen, die die Bibliothek nicht vollständig behalten hat.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_manifest" xml:space="preserve">
+    <value>Das Paarungsmanifest: geschrieben von --build-entrapment-fasta, gelesen von --reconcile-manifest.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_predicted_library" xml:space="preserve">
+    <value>Die vorhergesagte Bibliothek (eine TSV- oder .blib-Datei), mit der ein Manifest abgeglichen wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_model_info" xml:space="preserve">
+    <value>Ein gespeichertes Modell (.model.zip, ein ZIP-Archiv) beschreiben: womit und wie es trainiert wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_db" xml:space="preserve">
+    <value>Die FASTA-Datei, aus der eine Bibliothek vorhergesagt wird (Peptide, wie --build-entrapment-fasta sie schreibt, oder Proteine), oder die Proteine, die --build-entrapment-fasta verdaut. Beim Training (--i) die Bibliothek, die anschließend mit den feinabgestimmten Modellen vorhergesagt wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_i" xml:space="preserve">
+    <value>Die Osprey-Ergebnisse, auf denen trainiert wird: die .blib-Datei mit --ms oder die Trainingsexporte (die .training.parquet eines Laufs, eine kommagetrennte Liste davon oder ein Ordner damit) mit oder ohne --ms. Mit einer .blib-Datei und ohne --ms wird stattdessen eine Bibliothek vorhergesagt, wie in Carafe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_ms" xml:space="preserve">
+    <value>Die Läufe, auf denen trainiert wird, kommagetrennt. CarafeSharp liest keine Spektren: Die Fragmentübereinstimmungen, XICs und Peakgrenzen stammen aus dem Trainingsexport von Osprey, daher benennt --ms nur die Läufe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_o" xml:space="preserve">
+    <value>Der Ausgabeordner: die Bibliothek und beim Training der Ordner des feinabgestimmten Modells und die gespeicherte .model.zip.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_help" xml:space="preserve">
+    <value>Diese Hilfe ausgeben und beenden. Ein optionaler Wert wählt die Form: ascii- oder unicode-Tabellen (Standard), sections (nur die Abschnittsnamen), html oder ein Abschnittsname für nur diesen Abschnitt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_enzyme" xml:space="preserve">
+    <value>Das Enzym, über seinen Index oder Namen in der Enzymtabelle unten (Standard 1, Trypsin). Index 0, unspezifisch, spaltet nach jedem Rest und erzwingt 100 überlesene Schnittstellen; NoCut, das letzte, spaltet nie, sodass jeder FASTA-Eintrag ein Peptid ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_miss_c" xml:space="preserve">
+    <value>Maximale Anzahl überlesener Schnittstellen (Standard 2).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_min_length" xml:space="preserve">
+    <value>Minimale Peptidlänge (Standard 7).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_max_length" xml:space="preserve">
+    <value>Maximale Peptidlänge (Standard 35).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_clip_n_m" xml:space="preserve">
+    <value>Jedes Protein zusätzlich ohne sein N-terminales Methionin verdauen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fix_mod" xml:space="preserve">
+    <value>Feste Modifikationen, über ihre IDs in der Modifikationstabelle unten, kommagetrennt (Standard 1, Carbamidomethyl an C).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_var_mod" xml:space="preserve">
+    <value>Variable Modifikationen, über ihre IDs in der Modifikationstabelle unten, kommagetrennt (Standard 2, Oxidation an M).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_max_var" xml:space="preserve">
+    <value>Maximale Anzahl variabler Modifikationen pro Peptid (Standard 1).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_min_pep_mz" xml:space="preserve">
+    <value>Minimales Vorläufer-m/z (Standard 300).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_max_pep_mz" xml:space="preserve">
+    <value>Maximales Vorläufer-m/z (Standard 2000).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_min_pep_charge" xml:space="preserve">
+    <value>Minimale Vorläuferladung (Standard 2).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_max_pep_charge" xml:space="preserve">
+    <value>Maximale Vorläuferladung (Standard 3 für die FASTA-Erstellung, 4 für die Bibliotheksvorhersage).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_i2l" xml:space="preserve">
+    <value>Isoleucin in jeder Sequenz in Leucin umwandeln.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_entrapment" xml:space="preserve">
+    <value>Entrapment-Peptide hinzufügen, durch Mischen der Targets erzeugt oder aus den Proteinen von --entrapment-db entnommen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_no_decoys" xml:space="preserve">
+    <value>Keine Decoy-Peptide schreiben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_decoy_prefix" xml:space="preserve">
+    <value>Das Präfix der Decoy-Proteinnamen (Standard decoy_ für die FASTA-Erstellung, rev_ für eine Bibliothek).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_mz_filter" xml:space="preserve">
+    <value>Nur die Peptide behalten, deren Vorläufer-m/z bei einer Ladung von --min-pep-charge bis --max-pep-charge im Bereich --min-pep-mz bis --max-pep-mz liegt, Modifikationen eingerechnet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_entrapment_seed" xml:space="preserve">
+    <value>Der Startwert (Seed) für das Mischen der Entrapment-Peptide (Standard 42).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_decoy_seed" xml:space="preserve">
+    <value>Der Startwert (Seed) für die Decoy-Erzeugung (Standard 24).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_entrapment_db" xml:space="preserve">
+    <value>Eine FASTA-Datei einer fremden Spezies, deren Peptide anstelle gemischter Targets als Entrapment dienen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_entrapment_ratio" xml:space="preserve">
+    <value>Entrapment-Peptide pro Target, 0.1 bis 1.0 (Standard 1.0).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_entrapment_in_targets" xml:space="preserve">
+    <value>Mit --entrapment: für diesen Anteil der Targets (bis 1.0) zusätzlich ein Entrapment-Peptid hinzufügen, das auf einem zufälligen Zielprotein platziert wird, sodass die Proteinevidenz, die ein proteinbezogener Schritt falschen Targets verleiht, auch das Entrapment erreicht; nur der peptide_type des Manifests kennzeichnet diese als Entrapment. Wird zum Entrapment von --entrapment-ratio addiert (0.1 und 0.1 ergeben 20 % Entrapment); zusammen höchstens 1.0 und mindestens 0.1.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_no_similarity_gate" xml:space="preserve">
+    <value>Die Entrapment-Peptide behalten, die nahezu Kopien ihrer eigenen Targets sind. Nur für Prüfvergleiche: Die resultierende Bibliothek sollte nicht durchsucht werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_ignore_pairing_errors" xml:space="preserve">
+    <value>Das Paarungsmanifest auch dann schreiben, wenn es seine Integritätsprüfungen nicht besteht.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_lf_type" xml:space="preserve">
+    <value>Das Bibliotheksformat, kommagetrennt für mehrere: DIA-NN (Standard), EncyclopeDIA oder Skyline, eine TSV-Datei in dieser Notation, oder blib, eine BiblioSpec-Bibliothek. Skyline mit --fast schreibt zusätzlich eine .blib-Datei.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fast" xml:space="preserve">
+    <value>Mit --lf-type Skyline die Bibliothek als .blib-Datei schreiben; ohne --fast schreibt Carafe eine generische TSV-Datei.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_lf_frag_mz_min" xml:space="preserve">
+    <value>Minimales Fragment-m/z (Standard 200).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_lf_frag_mz_max" xml:space="preserve">
+    <value>Maximales Fragment-m/z (Standard 1800).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_lf_top_n_frag" xml:space="preserve">
+    <value>Pro Vorläufer behaltene Fragmente, die intensivsten zuerst (Standard 20).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_lf_min_n_frag" xml:space="preserve">
+    <value>Mindestanzahl an Fragmenten, damit ein Vorläufer geschrieben wird (Standard 2).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_lf_frag_n_min" xml:space="preserve">
+    <value>Kleinste behaltene Fragmentnummer, für b und y gleichermaßen (Standard 2).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_nce" xml:space="preserve">
+    <value>Die normalisierte Kollisionsenergie, für die das MS2-Modell vorhersagt (Standard 27 oder die, mit der das verwendete feinabgestimmte Modell trainiert wurde).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_ms_instrument" xml:space="preserve">
+    <value>Das Gerät, für das die Fragmentintensitäten vorhergesagt werden (Standard Eclipse oder das, auf dem ein feinabgestimmtes Modell trainiert wurde). Jeder Name wählt eine der fünf Gerätegruppen, die das vortrainierte Modell kennt: QE (QE, QE+, QEHF, QEHFX, Exploris), Lumos (Lumos, Fusion, Eclipse, Astral, Stellar, Velos, Elite, die Tribrids), timsTOF, SciexTOF und ThermoTOF.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_activation" xml:space="preserve">
+    <value>Die Fragmentierung, für die die Bibliothek vorhergesagt wird: beam-CID (HCD sowie CID von Sciex und Bruker) oder reCID (resonante CID in einer Ionenfalle). Ohne Angabe die, auf der ein feinabgestimmtes Modell trainiert wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_analyzer" xml:space="preserve">
+    <value>Der MS2-Massenanalysator, für den die Bibliothek vorhergesagt wird: Orbitrap, LIT (eine lineare Ionenfalle, wie beim Stellar) oder ToF (wie beim Astral, timsTOF oder Sciex TOF). Ohne Angabe der, auf dem ein feinabgestimmtes Modell trainiert wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_rt_max" xml:space="preserve">
+    <value>Die Gradientendauer in Minuten, auf die die Retentionszeiten der Bibliothek skaliert werden; ohne Angabe iRT.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_ccs" xml:space="preserve">
+    <value>Ionenmobilität (1/K0) für timsTOF vorhersagen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pairing_manifest" xml:space="preserve">
+    <value>Das Paarungsmanifest von --build-entrapment-fasta: Die Bibliothek enthält dann die DecoyPairs-Tabelle von Carafe, wobei jedes Paar vollständig oder gar nicht geschrieben wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_library_contract" xml:space="preserve">
+    <value>Die Bibliothek vor der Vorhersage und nach dem Schreiben gegen den Osprey-Bibliotheksvertrag prüfen (eine Zeile pro Vorläufer, saubere Accessions, Decoys und Entrapment gekennzeichnet, das Manifest maßgeblich, Paare vollständig), sie bei einem Verstoß ablehnen oder verwerfen und die .blib-Datei als vertragskonform kennzeichnen, damit Osprey sie beim Laden prüft, statt sie zu reparieren. Erfordert --lf-type blib und --pairing-manifest sowie eine FASTA-Datei, die ohne das peptidweise Accession-Suffix von Carafe erstellt wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_rt_reference" xml:space="preserve">
+    <value>Bei einem mit --rt-align kde trainierten Modell der Trainingslauf, dessen Minuten die Bibliothek übernimmt; sonst die des Modells, und iRT bei einem Modell aus Läufen mit unterschiedlichen Gradienten. Nicht in Java-Carafe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_model_dir" xml:space="preserve">
+    <value>Ein Ordner mit einem feinabgestimmten Carafe-Modell, mit dem vorhergesagt wird: seine MS2- und RT-Modelle (die --tf benennt), Metriken und die Zusammenfassung des Trainings.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_model" xml:space="preserve">
+    <value>Ein gespeichertes Modell (.model.zip, ein ZIP-Archiv), das jede Trainingsausführung in --o schreibt: damit eine Bibliothek vorhersagen oder es mit --i weiter feinabstimmen. Nicht in Java-Carafe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pretrained" xml:space="preserve">
+    <value>Das ZIP-Archiv mit den vortrainierten AlphaPeptDeep-Modellen (Standard: das neben der ausführbaren Datei).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tf" xml:space="preserve">
+    <value>Die zu trainierenden Modelle: all (Standard), ms2 oder rt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_rt_model" xml:space="preserve">
+    <value>Das Retentionszeitmodell (Standard: das des feinabgestimmten Modells, sonst chronologer). Ein anderes als das des feinabgestimmten Modells sagt mit seinem vortrainierten Modell vorher, Chronologer in iRT. Nicht in Java-Carafe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_device" xml:space="preserve">
+    <value>Wo die Modelle ausgeführt werden: cpu oder gpu / cuda (Standard; die CPU, wenn kein CUDA-Gerät vorhanden ist).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_ms2_model" xml:space="preserve">
+    <value>Das MS2-Modell (ein PyTorch-Checkpoint), von dem die Feinabstimmung anstelle des vortrainierten Modells ausgeht.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_se" xml:space="preserve">
+    <value>Die Suchmaschine von --i: nur Osprey, auf dessen Trainingsexport CarafeSharp trainiert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fdr" xml:space="preserve">
+    <value>Der q-Wert-Schwellenwert der Vorläufer, auf denen trainiert wird (Standard 0.01).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_cor" xml:space="preserve">
+    <value>Die minimale Fragmentkorrelation eines Vorläufers, auf dem trainiert wird (Standard 0.75).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_n_ion_min" xml:space="preserve">
+    <value>Die kleinste b-Ionen-Nummer, auf der trainiert wird (Standard 0, jede Nummer).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_c_ion_min" xml:space="preserve">
+    <value>Die kleinste y-Ionen-Nummer, auf der trainiert wird (Standard 0, jede Nummer).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_nf" xml:space="preserve">
+    <value>Die Mindestanzahl übereinstimmender Fragmente eines Vorläufers, auf dem trainiert wird (Standard 4).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_min_n" xml:space="preserve">
+    <value>Die Mindestanzahl gültiger Fragmente eines Vorläufers, auf dem trainiert wird (Standard 4).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_valid" xml:space="preserve">
+    <value>Verlangen, dass das intensivste Fragment eines Vorläufers gültig ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_no_masking" xml:space="preserve">
+    <value>Auf jedem Ion der behaltenen Spektren trainieren, ohne Maskierung.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_seed" xml:space="preserve">
+    <value>Der Zufallsstartwert (Seed) des Trainings (Standard 2024; nicht negativ).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_rt_align" xml:space="preserve">
+    <value>Wie die Retentionszeiten der Trainingsläufe ausgerichtet werden, bevor das RT-Modell feinabgestimmt wird: kde (Standard; die Minuten jedes Laufs werden über einen KDE-Kamm ab 1000 Peptidformen auf den Hydrophobizitätsindex von Chronologer abgebildet, sonst über LOESS oder eine Gerade; Läufe mit einem Gradienten trainieren ein Modell ihrer ausgerichteten Minuten, Läufe mit unterschiedlichen Gradienten einen Chronologer des Index) oder none (das eine rt_max von Carafe). Nicht in Java-Carafe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_rt_select" xml:space="preserve">
+    <value>Bei ausgerichteten Läufen die Retentionszeit, auf der eine Peptidform trainiert: die ihres besten Laufs oder der Median der Läufe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_log_file" xml:space="preserve">
+    <value>Jede Ausgabe- und Fehlerzeile in diese Datei statt auf die Konsole schreiben. Nicht in Java-Carafe; jeder Modus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_timestamp" xml:space="preserve">
+    <value>Jeder Zeile die Uhrzeit voranstellen. Nicht in Java-Carafe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_memstamp" xml:space="preserve">
+    <value>Jeder Zeile den belegten verwalteten und privaten Arbeitsspeicher voranstellen. Nicht in Java-Carafe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_itol" xml:space="preserve">
+    <value>Über die XIC-Extraktionseinstellungen von Carafe (--itol, --itolu, --sg, --min-mz, --rf, --rf-rt-win, --rt-win-offset) entscheidet Osprey: Die Übereinstimmungen, XICs und Peakgrenzen stammen aus dessen Trainingsexport, daher wird jede gemeldet und ignoriert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_itolu" xml:space="preserve">
+    <value>Siehe --itol.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_sg" xml:space="preserve">
+    <value>Siehe --itol.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_min_mz" xml:space="preserve">
+    <value>Siehe --itol.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_rf" xml:space="preserve">
+    <value>Siehe --itol.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_rf_rt_win" xml:space="preserve">
+    <value>Siehe --itol.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_rt_win_offset" xml:space="preserve">
+    <value>Siehe --itol.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_na" xml:space="preserve">
+    <value>Benachbarte Spektren; nur 0 wird unterstützt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_mode" xml:space="preserve">
+    <value>Modus von Carafe; nur general wird unterstützt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_ai_version" xml:space="preserve">
+    <value>Python-Version von Carafe; nur v2 wurde portiert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_lf_format" xml:space="preserve">
+    <value>Dateiformat der Carafe-Bibliothek; parquet wird nicht unterstützt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_ez" xml:space="preserve">
+    <value>Eine Carafe-Diagnosedatei (--ez, --xic, --export-mgf, --skyline), die CarafeSharp nicht schreibt; wird gemeldet und ignoriert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_xic" xml:space="preserve">
+    <value>Siehe --ez.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_export_mgf" xml:space="preserve">
+    <value>Siehe --ez.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_skyline" xml:space="preserve">
+    <value>Siehe --ez.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_print_ptm" xml:space="preserve">
+    <value>Von CarafeSharp nicht unterstützt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_build_koina_library" xml:space="preserve">
+    <value>Von CarafeSharp nicht unterstützt, da es keinen Koina-Client hat.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_mod2mass" xml:space="preserve">
+    <value>Von CarafeSharp nicht unterstützt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_user_var_mods" xml:space="preserve">
+    <value>Von CarafeSharp nicht unterstützt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_cs" xml:space="preserve">
+    <value>Beim Training mit CarafeSharp nicht unterstützt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_use_all_peaks" xml:space="preserve">
+    <value>Beim Training mit CarafeSharp nicht unterstützt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_y1" xml:space="preserve">
+    <value>Beim Training mit CarafeSharp nicht unterstützt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_enzyme_property" xml:space="preserve">
+    <value>Enzym</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_miss_c_property" xml:space="preserve">
+    <value>Maximale Anzahl überlesener Schnittstellen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_min_length_property" xml:space="preserve">
+    <value>Minimale Peptidlänge</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_max_length_property" xml:space="preserve">
+    <value>Maximale Peptidlänge</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_clip_n_m_property" xml:space="preserve">
+    <value>N-terminales Methionin abspalten</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_fix_mod_property" xml:space="preserve">
+    <value>IDs fester Modifikationen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_var_mod_property" xml:space="preserve">
+    <value>IDs variabler Modifikationen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_max_var_property" xml:space="preserve">
+    <value>Maximale Anzahl variabler Modifikationen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_min_pep_mz_property" xml:space="preserve">
+    <value>Minimales Vorläufer-m/z</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_max_pep_mz_property" xml:space="preserve">
+    <value>Maximales Vorläufer-m/z</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_min_pep_charge_property" xml:space="preserve">
+    <value>Minimale Vorläuferladung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_max_pep_charge_property" xml:space="preserve">
+    <value>Maximale Vorläuferladung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_i2l_property" xml:space="preserve">
+    <value>Isoleucin als Leucin</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_lf_frag_mz_min_property" xml:space="preserve">
+    <value>Minimales Fragment-m/z</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_lf_frag_mz_max_property" xml:space="preserve">
+    <value>Maximales Fragment-m/z</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_lf_top_n_frag_property" xml:space="preserve">
+    <value>Fragmente pro Vorläufer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_lf_min_n_frag_property" xml:space="preserve">
+    <value>Mindestanzahl Fragmente pro Vorläufer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_lf_frag_n_min_property" xml:space="preserve">
+    <value>Kleinste Fragmentnummer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_nce_property" xml:space="preserve">
+    <value>Kollisionsenergie (NCE)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_ms_instrument_property" xml:space="preserve">
+    <value>Gerät</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_activation_property" xml:space="preserve">
+    <value>Aktivierung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_analyzer_property" xml:space="preserve">
+    <value>MS2-Analysator</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_rt_max_property" xml:space="preserve">
+    <value>Gradientendauer (Minuten)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_ccs_property" xml:space="preserve">
+    <value>Ionenmobilität vorhersagen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_rt_model_property" xml:space="preserve">
+    <value>Retentionszeitmodell</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pretrained_property" xml:space="preserve">
+    <value>ZIP-Archiv der vortrainierten Modelle</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tf_property" xml:space="preserve">
+    <value>Zu trainierende Modelle</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_cor_property" xml:space="preserve">
+    <value>Minimale Fragmentkorrelation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_n_ion_min_property" xml:space="preserve">
+    <value>Kleinste b-Ionen-Nummer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_c_ion_min_property" xml:space="preserve">
+    <value>Kleinste y-Ionen-Nummer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_nf_property" xml:space="preserve">
+    <value>Mindestanzahl übereinstimmender Fragmente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_min_n_property" xml:space="preserve">
+    <value>Mindestanzahl gültiger Fragmente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_valid_property" xml:space="preserve">
+    <value>Gültiges intensivstes Fragment verlangen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_no_masking_property" xml:space="preserve">
+    <value>Ohne Maskierung trainieren</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_rt_align_property" xml:space="preserve">
+    <value>Retentionszeit-Alignment</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_rt_select_property" xml:space="preserve">
+    <value>Retentionszeitauswahl</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_rt_reference_property" xml:space="preserve">
+    <value>Retentionszeit-Referenzlauf</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

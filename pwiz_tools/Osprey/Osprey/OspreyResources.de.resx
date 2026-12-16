@@ -1,0 +1,781 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+		Microsoft ResX Schema
+
+		Version 1.3
+
+		The primary goals of this format is to allow a simple XML format 
+		that is mostly human readable. The generation and parsing of the 
+		various data types are done through the TypeConverter classes 
+		associated with the data types.
+
+		Example:
+
+		... ado.net/XML headers & schema ...
+		<resheader name="resmimetype">text/microsoft-resx</resheader>
+		<resheader name="version">1.3</resheader>
+		<resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+		<resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+		<data name="Name1">this is my long string</data>
+		<data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+		<data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+			[base64 mime encoded serialized .NET Framework object]
+		</data>
+		<data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+			[base64 mime encoded string representing a byte array form of the .NET Framework object]
+		</data>
+
+		There are any number of "resheader" rows that contain simple 
+		name/value pairs.
+
+		Each data row contains a name, and value. The row also contains a 
+		type or mimetype. Type corresponds to a .NET class that support 
+		text/value conversion through the TypeConverter architecture. 
+		Classes that don't support this are serialized and stored with the 
+		mimetype set.
+
+		The mimetype is used for serialized objects, and tells the 
+		ResXResourceReader how to depersist the object. This is currently not 
+		extensible. For a given mimetype the value must be set accordingly:
+
+		Note - application/x-microsoft.net.object.binary.base64 is the format 
+		that the ResXResourceWriter will generate, however the reader can 
+		read any of the formats listed below.
+
+		mimetype: application/x-microsoft.net.object.binary.base64
+		value   : The object must be serialized with 
+			: System.Serialization.Formatters.Binary.BinaryFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.soap.base64
+		value   : The object must be serialized with 
+			: System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.bytearray.base64
+		value   : The object must be serialized into a byte array 
+			: using a System.ComponentModel.TypeConverter
+			: and then encoded with base64 encoding.
+	-->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AnalysisPipeline_FormatDuration__0__days" xml:space="preserve">
+    <value>{0} Tage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_FormatDuration__0__days__1__hours" xml:space="preserve">
+    <value>{0} Tage {1} Stunden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_FormatDuration__0__hours" xml:space="preserve">
+    <value>{0} Stunden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_FormatDuration__0__hours__1__minutes" xml:space="preserve">
+    <value>{0} Stunden {1} Minuten</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_FormatDuration__0__minutes" xml:space="preserve">
+    <value>{0} Minuten</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_FormatDuration__0__minutes__1__seconds" xml:space="preserve">
+    <value>{0} Minuten {1} Sekunden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_FormatDuration__0__ms" xml:space="preserve">
+    <value>{0} ms</value>
+  </data>
+  <data name="AnalysisPipeline_FormatDuration__0__seconds" xml:space="preserve">
+    <value>{0:F3} Sekunden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_Run_Analysis_complete_in__0_" xml:space="preserve">
+    <value>Analyse abgeschlossen in {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_Run_Pipeline_failed___0_" xml:space="preserve">
+    <value>Pipeline fehlgeschlagen: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalysisPipeline_WarnOtherBuildOutputs__0____1__of_its__2__output_files_were_written_by_Osprey__3__" xml:space="preserve">
+    <value>{0}: {1} der {2} Ausgabedateien wurden von Osprey {3} geschrieben, nicht von diesem Build ({4}), und werden neu berechnet. Um sie stattdessen wiederzuverwenden, führen Sie das Programm mit {5}={3} aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyArgUsageProvider_AppliesToHeader_Applies_To" xml:space="preserve">
+    <value>Gilt für</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyArgUsageProvider_ArgumentHeader_Argument" xml:space="preserve">
+    <value>Argument</value>
+  </data>
+  <data name="OspreyArgUsageProvider_DescriptionHeader_Description" xml:space="preserve">
+    <value>Beschreibung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyArgUsageProvider_ValueInvalidMessage_Invalid_value___0___for__1__" xml:space="preserve">
+    <value>Ungültiger Wert '{0}' für {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyArgUsageProvider_ValueInvalidMessage_Invalid_value___0___for__1___expected__2___" xml:space="preserve">
+    <value>Ungültiger Wert '{0}' für {1} (erwartet: {2}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyArgUsageProvider_ValueMissingMessage__0__requires_a_value_" xml:space="preserve">
+    <value>{0} erfordert einen Wert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyArgUsageProvider_ValueOutOfRangeMessage_Value__0__for__1__out_of_range___2____3___" xml:space="preserve">
+    <value>Wert {0} für {1} außerhalb des Bereichs [{2}, {3}].</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyArgUsageProvider_ValueUnexpectedMessage__0__does_not_take_a_value_" xml:space="preserve">
+    <value>{0} akzeptiert keinen Wert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_Distributed_execution__HPC_" xml:space="preserve">
+    <value>Verteilte Ausführung (HPC)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_EVERY_task_takes__0___naming_the_DATA_files" xml:space="preserve">
+    <value>JEDER Task erhält {0} mit den Namen der DATEN-Dateien - denselben Namen, die dem ersten Split übergeben wurden. Ein Join-Task leitet die Parquet- und Zwischendateien jedes Laufs vom Stammnamen der Eingabe ab, daher muss die Datendatei selbst nicht mehr vorhanden sein: Im Arbeitsverzeichnis des Workers (oder unter {1}) müssen die Artefakte dieses Laufs liegen. Der {4}-Abgleich hängt von der Reihenfolge ab, übergeben Sie daher eine deterministisch sortierte Liste - {2} nimmt einen Pfad pro Zeile entgegen und ist für eine Kohorte mit mehr als einigen hundert Läufen erforderlich, da {0} die Befehlszeile mit O(Dateien) belegt. Überlassen Sie die Auffächerung (eine Datei pro Split-Prozess) dem Scheduler statt {3}, dem Mehrdateimodus auf einem einzelnen Knoten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_Run_with_no__0__for_the_whole_pipeline_in_one_process" xml:space="preserve">
+    <value>Führen Sie das Programm ohne {0} aus, um die gesamte Pipeline in einem Prozess auszuführen. Für die verteilte Ausführung (HPC / Workflow-Engine) wird die Pipeline an ihren Join-/Fan-out-Grenzen in vier Worker mit je einem Task aufgeteilt - ein Knoten = ein {0}: {2} (Split, pro Datei) {6} {3} (Join, alle Dateien) {6} {4} (Split, pro Datei) {6} {5} (Join, alle Dateien). Übergeben Sie jedem Task dasselbe {1} und dieselben Suchoptionen; die Parquet-Integritätsprüfung weist Eingaben zurück, deren Such-/Bibliotheks-Hash nicht übereinstimmt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_join_1___one_process_over_ALL_runs" xml:space="preserve">
+    <value>Join 1 - ein Prozess über ALLE Läufe (übergeben Sie eine sortierte Liste, damit die Reihenfolge deterministisch ist)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_join_2___one_process_over_ALL_runs" xml:space="preserve">
+    <value>Join 2 - ein Prozess über ALLE Läufe, der deren abgeglichene Parquet-Dateien liest (schreibt {0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_split_1___one_process_per_mzML" xml:space="preserve">
+    <value>Split 1 - ein Prozess pro mzML-Datei (schreibt {0}, {1} neben jede Eingabe)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_split_2___one_process_per_file" xml:space="preserve">
+    <value>Split 2 - ein Prozess pro Datei (die Score-Parquet-Datei und ihre Zwischendateien zusammen)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_writes___0___and__1__with__2_" xml:space="preserve">
+    <value>schreibt: {0} sowie {1} mit {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlHpcExamples_writes_beside_each_parquet___0____1_" xml:space="preserve">
+    <value>schreibt neben jede Parquet-Datei: {0}; und einmal für die Analyse: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlIntro_For_the_pipeline_overview__per_stage_detail__and_how_the_four_distributed_HPC_" xml:space="preserve">
+    <value>Die Übersicht über die Pipeline, Details zu den einzelnen Stufen und die Aufteilung und Zusammenführung der vier verteilten HPC-Tasks finden Sie im Workflow-Diagramm: {0}. Die folgenden Argumenttabellen werden aus den Befehlszeilendeklarationen generiert und entsprechen daher immer dem Build; führen Sie {1} aus, um dieselbe Referenz als Text zu erhalten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_AppendUsageHtmlIntro_Osprey_is_a_peptide_centric_DIA_search_tool_from_the_MacCoss_lab" xml:space="preserve">
+    <value>Osprey ist ein peptidzentriertes DIA-Suchtool aus dem MacCoss-Labor. Es liest DIA-Massenspektrometrie-Datendateien (mzML oder Herstellerdateien wie Thermo .raw) sowie eine Spektralbibliothek und schreibt eine BiblioSpecLite-Bibliothek ({0}) mit FDR-kontrollierten Ergebnissen, die direkt in Skyline importiert werden kann. Es läuft als eigenständige ausführbare Datei unter Windows und Linux.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_BuildUsage_No_help_section_matching___0___found__Use__1__to_list_available_sections_" xml:space="preserve">
+    <value>Kein Hilfeabschnitt gefunden, der '{0}' entspricht. Verwenden Sie {1}, um die verfügbaren Abschnitte aufzulisten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_FdrBenchMissingMessage__0__is_set_without__1___no_FDRBench_input_will_be_written__Pass__1___2__to_enable_FDRBench_output_" xml:space="preserve">
+    <value>{0} ist ohne {1} gesetzt; es wird keine FDRBench-Eingabe geschrieben. Übergeben Sie {1} {2}, um die FDRBench-Ausgabe zu aktivieren.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_GenerateUsageHtml_Command_line_usage_for_Osprey__the_peptide_centric_DIA_search_tool_from_the_MacCoss_lab" xml:space="preserve">
+    <value>Befehlszeilenverwendung von Osprey, dem peptidzentrierten DIA-Suchtool aus dem MacCoss-Labor: Such- und FDR-Argumente, Proteininferenz, der Staging-Task {0}, der reine Berichts-Task {1} und die vier verteilten HPC-Worker für {2} ({3}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_GenerateUsageHtml_Osprey_command_line_usage" xml:space="preserve">
+    <value>Befehlszeilenverwendung von Osprey</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Training_Export" xml:space="preserve">
+    <value>Trainingsexport</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Decoys" xml:space="preserve">
+    <value>Decoys</value>
+  </data>
+  <data name="OspreyCommandArgs_Group_Diagnostics_Info" xml:space="preserve">
+    <value>Diagnose &amp; Info</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Distributed_HPC" xml:space="preserve">
+    <value>Verteilt / HPC</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_FDR_Protein_Inference" xml:space="preserve">
+    <value>FDR &amp; Proteininferenz</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_General_IO" xml:space="preserve">
+    <value>Allgemeine E/A</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Logging" xml:space="preserve">
+    <value>Protokollierung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Performance" xml:space="preserve">
+    <value>Leistung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Scoring_Tolerance" xml:space="preserve">
+    <value>Scoring &amp; Toleranz</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_ReadInputList_The__0__file_lists_no_input_files___1_" xml:space="preserve">
+    <value>Die {0}-Datei enthält keine Eingabedateien: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_ReadInputList__0__file_not_found___1_" xml:space="preserve">
+    <value>{0}-Datei nicht gefunden: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_ToConfig__0__is_set_without__1___so_the_manifest_will_not_be_used" xml:space="preserve">
+    <value>{0} ist ohne {1} gesetzt, daher wird das Manifest nicht verwendet. Es ist dennoch Teil der Sucheinstellungen, daher werden vorhandene {2}-Dateien, die ohne es bewertet wurden, nicht wiederverwendet. Übergeben Sie {1}, um die Decoys aus der Bibliothek zu verwenden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_TokenizeAndDispatch_Unknown_argument___0_" xml:space="preserve">
+    <value>Unbekanntes Argument: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_TokenizeAndDispatch_Unknown_argument___0___Run_with__1__to_see_valid_options_" xml:space="preserve">
+    <value>Unbekanntes Argument: {0}. Führen Sie das Programm mit {1} aus, um die gültigen Optionen anzuzeigen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Unknown_FDR_level___0____defaulting_to__1_" xml:space="preserve">
+    <value>Unbekannte FDR-Ebene '{0}', stattdessen wird {1} verwendet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Unknown_fragment_unit___0____defaulting_to__1_" xml:space="preserve">
+    <value>Unbekannte Fragmenteinheit '{0}', stattdessen wird {1} verwendet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Unknown_shared_peptides_mode___0____defaulting_to__1_" xml:space="preserve">
+    <value>Unbekannter Modus für gemeinsame Peptide '{0}', stattdessen wird {1} verwendet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_UsageBlocks_EXAMPLES_" xml:space="preserve">
+    <value>BEISPIELE:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_UsageBlocks_HPC_SPLIT__one_node___one__0____see__0__above_" xml:space="preserve">
+    <value>HPC-SPLIT (ein Knoten = ein {0}): siehe {0} oben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_UsageBlocks_OTHER_FORMS_ACCEPTED__a_value_may_also_be_joined_to_its_option___0___and_a_file_that_exists_may_be_given_without__1__" xml:space="preserve">
+    <value>WEITERE AKZEPTIERTE FORMEN: Ein Wert kann auch direkt an seine Option angehängt werden ({0}), und eine vorhandene Datei kann ohne {1} angegeben werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_UsageBlocks_Osprey___Peptide_centric_DIA_analysis__NET_port_of_Osprey_" xml:space="preserve">
+    <value>Osprey - Peptidzentrierte DIA-Analyse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_UsageBlocks_USAGE___0_" xml:space="preserve">
+    <value>VERWENDUNG: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_DuplicateInputStemError_1_input_file_name_appears_more_than_once_" xml:space="preserve">
+    <value>1 Eingabedateiname kommt mehrfach vor.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_DuplicateInputStemError_Every_file_Osprey_writes_for_an_input_is_named_after_the_input_without_its_extension__so_" xml:space="preserve">
+    <value>Jede Datei, die Osprey für eine Eingabe schreibt, wird nach der Eingabe ohne deren Erweiterung benannt. Eingaben mit gleichem Namen würden daher gegenseitig ihre Zwischendateien überschreiben. Benennen Sie sie um oder legen Sie sie so bereit, dass jede Eingabe einen eigenen Dateinamen hat:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_DuplicateInputStemError__0__input_file_names_appear_more_than_once_" xml:space="preserve">
+    <value>{0:N0} Eingabedateinamen kommen mehrfach vor.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogError_Error_" xml:space="preserve">
+    <value>Fehler:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogResolution__0__measures_as__1____2__m_z___unlike__3___it_is_searched_at__4__with_the_other_inputs__Search_runs_of_different_resolution_separately_" xml:space="preserve">
+    <value>Für {0} wurde {1} gemessen ({2:0.###} m/z), anders als für {3}; die Datei wird mit den anderen Eingaben bei {4} durchsucht. Durchsuchen Sie Läufe unterschiedlicher Auflösung getrennt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogResolution_Measured_from_the_first__0__MS2_spectra_of__1____2__of_adjacent_peaks_are_within__3__m_z_of_each_other__closer_than_the__4__m_z_a_unit_resolution_analyzer_separates__Give__5__to_choose_it_yourself_" xml:space="preserve">
+    <value>Gemessen an den ersten {0} MS2-Spektren von {1}: {2} der benachbarten Peaks liegen innerhalb von {3:0.###} m/z zueinander, näher als die {4} m/z, die ein Analysator mit Einheitsauflösung trennt. Geben Sie {5} an, um sie selbst festzulegen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogResolution_Measured_from_the_first__0__MS2_spectra_of__1___the_closest__2__of_adjacent_peaks_are__3__m_z_apart__no_closer_than__4__m_z__as_at_unit_resolution__Give__5__to_choose_it_yourself_" xml:space="preserve">
+    <value>Gemessen an den ersten {0} MS2-Spektren von {1}: Die nächstgelegenen {2} der benachbarten Peaks liegen {3:0.###} m/z auseinander, nicht näher als {4} m/z, wie bei Einheitsauflösung. Geben Sie {5} an, um sie selbst festzulegen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogResolution_No_spectra_or_scores_file_of_the_inputs_shows_the_resolution__searching_at__0___Give__1__to_choose_it_yourself_" xml:space="preserve">
+    <value>Keine Spektren- oder Score-Datei der Eingaben zeigt die Auflösung; es wird bei {0} gesucht. Geben Sie {1} an, um sie selbst festzulegen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogResolution_Read_from_the_search_settings_recorded_in__0___since_no_spectra_of_the_inputs_are_at_hand_to_measure__Give__1__to_choose_it_yourself_" xml:space="preserve">
+    <value>Aus den in {0} gespeicherten Sucheinstellungen gelesen, da keine Spektren der Eingaben zum Messen vorliegen. Geben Sie {1} an, um sie selbst festzulegen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogResolution_The_MS2_spectra_of__0__hold_too_few_peaks_to_measure_the_resolution___1__adjacent_peaks_in__2__spectra___searching_at__3___Give__4__to_choose_it_yourself_" xml:space="preserve">
+    <value>Die MS2-Spektren von {0} enthalten zu wenige Peaks, um die Auflösung zu messen ({1} benachbarte Peaks in {2} Spektren); es wird bei {3} gesucht. Geben Sie {4} an, um sie selbst festzulegen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LogWarning_Warning_" xml:space="preserve">
+    <value>Warnung:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ReconcileExitCode_Failure_occurred__Exiting___" xml:space="preserve">
+    <value>Ein Fehler ist aufgetreten. Wird beendet...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ResolveTask__0___unknown_task___1____Valid_tasks___2__" xml:space="preserve">
+    <value>{0}: Unbekannter Task '{1}'. Gültige Tasks: {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_RunExportLibrary_Saved_1_library_precursor_to__1_" xml:space="preserve">
+    <value>1 Bibliotheksvorläufer in {1} gespeichert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_RunExportLibrary_Saved__0_N0__library_precursors_to__1_" xml:space="preserve">
+    <value>{0:N0} Bibliotheksvorläufer in {1} gespeichert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_RunModelDiagnosticsTask__0___building_the_report_from_the_completed_analysis__Nothing_is_re_run_and_no_other_" xml:space="preserve">
+    <value>{0}: Der Bericht wird aus der abgeschlossenen Analyse erstellt. Es wird nichts erneut ausgeführt, und keine andere Ausgabe ändert sich.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_RunModelDiagnosticsTask__0___the_saved_model_diagnostics_data_for_this_analysis_could_not_be_read__so_the_report_" xml:space="preserve">
+    <value>{0}: Die gespeicherten Modelldiagnosedaten für diese Analyse konnten nicht gelesen werden, daher wurde der Bericht nicht erstellt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_RunModelDiagnosticsTask__0___this_analysis_was_written_by_Osprey__1__and_this_build_is__2___so_building_the_missing_" xml:space="preserve">
+    <value>{0}: Diese Analyse wurde von Osprey {1} geschrieben, dieser Build ist {2}. Das Erstellen des fehlenden Teils des Berichts würde die Analyse daher erneut ausführen. Setzen Sie {3}={1}, um ihn aus der Analyse in der geschriebenen Form zu erstellen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_RunModelDiagnosticsTask__0___there_is_no_completed_first_pass_to_describe__no_first_pass_intermediate_file_for_" xml:space="preserve">
+    <value>{0}: Es gibt keinen abgeschlossenen ersten Durchgang, der beschrieben werden könnte (keine Zwischendatei des ersten Durchgangs für das gesamte Experiment neben der Ausgabe). Führen Sie die Analyse zunächst mindestens bis {1} aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_1_of__1__input_files_is_not_present__using_the_intermediate_scores_file_written_for_it_" xml:space="preserve">
+    <value>1 von {1:N0} Eingabedateien ist nicht vorhanden; die dafür geschriebene Score-Zwischendatei wird verwendet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_1_of__1__input_files_is_not_present_but_has_a_spectra_cache__reading_it_from_the_cache_" xml:space="preserve">
+    <value>1 von {1:N0} Eingabedateien ist nicht vorhanden, hat aber einen Spektren-Cache; sie wird aus dem Cache gelesen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Command___0_" xml:space="preserve">
+    <value>Befehl: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Experiment_FDR___0_" xml:space="preserve">
+    <value>Experiment-FDR: {0:P1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Failed_to_open_log_file__0____1_" xml:space="preserve">
+    <value>Fehler beim Öffnen der Protokolldatei {0}: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Fatal_error___0_" xml:space="preserve">
+    <value>Schwerwiegender Fehler: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Fragment_tolerance___0___1_" xml:space="preserve">
+    <value>Fragmenttoleranz: {0} {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Input_file_not_found__and_no_spectra_cache_or_intermediate_file_exists_to_stand_in_for_it_" xml:space="preserve">
+    <value>Eingabedatei nicht gefunden, und es ist weder ein Spektren-Cache noch eine Zwischendatei vorhanden, die sie ersetzen kann: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Input_files___0_" xml:space="preserve">
+    <value>Eingabedateien: {0:N0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Library___0____1__" xml:space="preserve">
+    <value>Bibliothek: {0} ({1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Library_file_not_found___0_" xml:space="preserve">
+    <value>Bibliotheksdatei nicht gefunden: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_No_arguments_were_given__see_the_usage_above_" xml:space="preserve">
+    <value>Es wurden keine Argumente angegeben; siehe Verwendung oben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Osprey_v_0_" xml:space="preserve">
+    <value>Osprey v{0}</value>
+  </data>
+  <data name="Program_Run_Output___0_" xml:space="preserve">
+    <value>Ausgabe: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Protein_FDR___0_" xml:space="preserve">
+    <value>Protein-FDR: {0:P1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Resolution___0_" xml:space="preserve">
+    <value>Auflösung: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Run_FDR___0_" xml:space="preserve">
+    <value>Lauf-FDR: {0:P1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Task___0___single_task_run_" xml:space="preserve">
+    <value>Task: {0} (Ausführung eines einzelnen Tasks)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_The_input_file_is_not_present__using_the_intermediate_scores_file_written_for_it_" xml:space="preserve">
+    <value>Die Eingabedatei ist nicht vorhanden; die dafür geschriebene Score-Zwischendatei wird verwendet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_The_input_file_is_not_present_but_has_a_spectra_cache__reading_it_from_the_cache_" xml:space="preserve">
+    <value>Die Eingabedatei ist nicht vorhanden, hat aber einen Spektren-Cache; sie wird aus dem Cache gelesen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Threads___0_" xml:space="preserve">
+    <value>Threads: {0:N0}</value>
+  </data>
+  <data name="Program_Run__0__of__1__input_files_are_not_present__using_the_intermediate_scores_file_written_for_" xml:space="preserve">
+    <value>{0:N0} von {1:N0} Eingabedateien sind nicht vorhanden; jeweils die dafür geschriebene Score-Zwischendatei wird verwendet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run__0__of__1__input_files_are_not_present_but_have_a_spectra_cache__reading_those_from_the_" xml:space="preserve">
+    <value>{0:N0} von {1:N0} Eingabedateien sind nicht vorhanden, haben aber einen Spektren-Cache; sie werden aus dem Cache gelesen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run__0__requires_a_task_name___1___" xml:space="preserve">
+    <value>{0} erfordert einen Task-Namen ({1}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run__none_" xml:space="preserve">
+    <value>(keine)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ValidateArgs_No_input_files_specified__Use__0_" xml:space="preserve">
+    <value>Keine Eingabedateien angegeben. Verwenden Sie {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ValidateArgs_No_output_path_specified__Use__0_" xml:space="preserve">
+    <value>Kein Ausgabepfad angegeben. Verwenden Sie {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ValidateArgs_No_spectral_library_specified__Use__0_" xml:space="preserve">
+    <value>Keine Spektralbibliothek angegeben. Verwenden Sie {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_DescribeTrainingExport_Training_export___0__per_run__run_q_____1___claimant_q_____2___XICs__3__" xml:space="preserve">
+    <value>Trainingsexport: {0} pro Lauf (Lauf-q &lt;= {1}, Claimant-q &lt;= {2}, XICs {3})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_DescribeTrainingExport_on" xml:space="preserve">
+    <value>ein</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_DescribeTrainingExport_off" xml:space="preserve">
+    <value>aus</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_DescribeTrainingExport_Training_export__not_written_by_this_run___0__writes_it_under__1___2___1___3__or_a_run_without__1__" xml:space="preserve">
+    <value>Trainingsexport: von dieser Ausführung nicht geschrieben; {0} schreibt ihn bei {1} {2}, {1} {3} oder bei einer Ausführung ohne {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_TrainingExportError__0____1__and__2__apply_only_with__3__" xml:space="preserve">
+    <value>{0}, {1} und {2} gelten nur mit {3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_TrainingExportError__0__must_be_in__0__1__" xml:space="preserve">
+    <value>{0} muss in (0, 1] liegen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Task___0___runs_every_stage_the_analysis_still_needs_" xml:space="preserve">
+    <value>Task: {0} (führt jede Stufe aus, die die Analyse noch benötigt)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ValidateArgs_The__0__path_is_the_library_it_reads___1_" xml:space="preserve">
+    <value>Der Pfad für {0} ist die Bibliothek, die gelesen wird: {1}. Wählen Sie einen anderen Pfad für die exportierte Bibliothek.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ValidateArgs_No_path_given_for__0__" xml:space="preserve">
+    <value>Kein Pfad für {0} angegeben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ValidateArgs_The__0__path_is_the_library_the_search_reads___1_" xml:space="preserve">
+    <value>Der Pfad für {0} ist die Bibliothek, die die Suche liest: {1}. Wählen Sie einen anderen Pfad für die Suchergebnisse.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Input_file_not_found__and_its_demultiplexed_spectra_cache_cannot_stand_in_for_it___0____1____It_can_be_rebuilt_only_from_the_source_file__restore_it_" xml:space="preserve">
+    <value>Eingabedatei nicht gefunden, und ihr demultiplexter Spektren-Cache kann sie nicht ersetzen: {0} ({1}). Er kann nur aus der Quelldatei neu erstellt werden; stellen Sie diese wieder her.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Library_Build" xml:space="preserve">
+    <value>Bibliothekserstellung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Library_Digest" xml:space="preserve">
+    <value>Bibliotheksverdau</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Library_Prediction" xml:space="preserve">
+    <value>Bibliotheksvorhersage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_GROUP_LIBRARY_DIGEST_With__0___what_the_library_holds" xml:space="preserve">
+    <value>Mit {0}: was die Bibliothek enthält. Dies sind die Optionen von CarafeSharp unter ihren Standardnamen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_GROUP_LIBRARY_PREDICTION_With__0___how_the_library_is_predicted" xml:space="preserve">
+    <value>Mit {0}: wie die Bibliothek vorhergesagt wird. Dies sind die Optionen von CarafeSharp unter ihren Standardnamen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_UsageBlocks_The_library_build_options_are_listed_in_the_standard_form___0___and__for_compatibility_with_Java_Carafe_s_command_lines__also_accepted_with_its_underscores___1___" xml:space="preserve">
+    <value>Die Optionen zur Bibliothekserstellung sind in der Standardform ({0}) aufgeführt und werden zur Kompatibilität mit den Befehlszeilen des Java-Carafe auch in Carafes Schreibweise akzeptiert, mit Unterstrichen oder in Camel Case ({1}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Library__predicted_from__0__with__1_" xml:space="preserve">
+    <value>Bibliothek: vorhergesagt aus {0} mit {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_the_pretrained_models" xml:space="preserve">
+    <value>den vortrainierten Modellen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_the_saved_model__0_" xml:space="preserve">
+    <value>dem gespeicherten Modell {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Library_build___0___working_files_in__1_" xml:space="preserve">
+    <value>Bibliothekserstellung: {0} (Arbeitsdateien in {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_ValidateArgs__0__or__1_" xml:space="preserve">
+    <value>{0} oder {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__can_be_used_only_with__1__" xml:space="preserve">
+    <value>{0} kann nur mit {1} verwendet werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__builds_the_library_and__1__names_one__give_one_or_the_other_" xml:space="preserve">
+    <value>{0} erstellt die Bibliothek und {1} benennt eine; geben Sie nur eines von beiden an.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__is_not_read_with__1___the_library_it_builds_carries_its_pairing_" xml:space="preserve">
+    <value>{0} wird mit {1} nicht gelesen: Die damit erstellte Bibliothek enthält ihre Paarung.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError_FASTA_file_not_found___0_" xml:space="preserve">
+    <value>FASTA-Datei nicht gefunden: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError_Precursor_table_not_found___0_" xml:space="preserve">
+    <value>Vorläufertabelle nicht gefunden: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__and__1__both_name_what_to_predict__give_one_or_the_other_" xml:space="preserve">
+    <value>{0} und {1} geben beide an, was vorhergesagt werden soll; geben Sie nur eines von beiden an.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__predicts_a_library_and_searches_nothing__so__1__cannot_be_given_with_it_" xml:space="preserve">
+    <value>{0} sagt eine Bibliothek vorher und durchsucht nichts, daher kann {1} nicht zusammen damit angegeben werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError_Model_file_not_found___0_" xml:space="preserve">
+    <value>Modelldatei nicht gefunden: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__needs__1__" xml:space="preserve">
+    <value>{0} erfordert {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__must_be_in___1____2__" xml:space="preserve">
+    <value>{0} muss in [{1}, {2}] liegen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryBuildWorkflow_Run_Searching_the_predicted_library__0_" xml:space="preserve">
+    <value>Die vorhergesagte Bibliothek {0} wird durchsucht</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryBuildWorkflow_Run_Wrote_the_pairing_manifest__0_" xml:space="preserve">
+    <value>Paarungsmanifest {0} geschrieben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_Group_Library_Tuning" xml:space="preserve">
+    <value>Feinabstimmung der Bibliothek</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_GROUP_LIBRARY_TUNING_With__0___how_the_models_are_tuned_on_its_runs" xml:space="preserve">
+    <value>Mit {0}: wie die Modelle auf dessen Läufen feinabgestimmt werden. Dies sind die Optionen von CarafeSharp unter ihren Standardnamen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run_Tuning__the_models_are_tuned_on__0__first__and_saved_as__1_" xml:space="preserve">
+    <value>Feinabstimmung: Die Modelle werden zuerst auf {0} feinabgestimmt und als {1} gespeichert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError_Training_input_file_not_found___0_" xml:space="preserve">
+    <value>Trainingseingabedatei nicht gefunden: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryBuildWorkflow_Run_Searching_the_tuning_runs_with__0_" xml:space="preserve">
+    <value>Die Läufe für die Feinabstimmung werden mit {0} durchsucht</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__names_the_model_this_run_writes___1___Copy_it__or_choose_another__2__" xml:space="preserve">
+    <value>{0} benennt das Modell, das diese Ausführung schreibt: {1}. Kopieren Sie es, oder wählen Sie ein anderes {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_PATH_TO_FILE_path_to_file" xml:space="preserve">
+    <value>path/to/file</value>
+  </data>
+  <data name="OspreyCommandArgs_PATH_TO_FOLDER" xml:space="preserve">
+    <value>path/to/folder</value>
+  </data>
+  <data name="OspreyCommandArgs_INT_VALUE" xml:space="preserve">
+    <value>&lt;Ganzzahl&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_NUM_VALUE" xml:space="preserve">
+    <value>&lt;Zahl&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_THRESHOLD_VALUE" xml:space="preserve">
+    <value>&lt;Schwellenwert&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_RATIO_VALUE" xml:space="preserve">
+    <value>&lt;Verhältnis&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyCommandArgs_GROUP_HPC__0__runs_as_one_process_or_task_by_task" xml:space="preserve">
+    <value>{0} läuft als ein Prozess oder Task für Task: {1} {2}; die vier Suchstufen mit {3}; {1} {4}; {1} {5}; dann die vier Suchstufen. Jeder Knoten erhält dieselbe Befehlszeile und sein eigenes {1}, und jeder Task liest nur, was die vorherigen Tasks geschrieben haben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryBuildWorkflow_Run__0__predicts_the_library_with_the_tuned_model__1___which_is_not_there__Run__2__first_" xml:space="preserve">
+    <value>{0} sagt die Bibliothek mit dem feinabgestimmten Modell {1} vorher, das nicht vorhanden ist. Führen Sie zuerst {2} aus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_LibraryBuildError__0__makes_a_stage_task_a_stage_of_the_tuning_runs__search__give_it_with__1__and_one_of__2__" xml:space="preserve">
+    <value>{0} macht einen Stufen-Task zu einer Stufe der Suche in den Läufen für die Feinabstimmung: Geben Sie ihn mit {1} und einem von {2} an.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run__0__asks_for_the_GPU__but__1_" xml:space="preserve">
+    <value>{0} fordert die GPU an, aber {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_DescribeGpuUnavailable_no_NVIDIA_GPU_was_found__predicting_on_the_GPU_needs_an_NVIDIA_GPU_and_its_driver" xml:space="preserve">
+    <value>es wurde keine NVIDIA-GPU gefunden; für die Vorhersage auf der GPU sind eine NVIDIA-GPU und deren Treiber erforderlich</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_DescribeGpuUnavailable_the_NVIDIA_CUDA_runtime_is_not_installed_in__0___run__1__to_download_it__about__2__GB_" xml:space="preserve">
+    <value>die NVIDIA-CUDA-Laufzeit ist in {0} nicht installiert; führen Sie {1} aus, um sie herunterzuladen (etwa {2} GB)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_DescribeGpuUnavailable_the_NVIDIA_driver_supports_CUDA__0___but_predicting_on_the_GPU_needs_a_driver_for_CUDA__1__or_later" xml:space="preserve">
+    <value>der NVIDIA-Treiber unterstützt CUDA {0}, für die Vorhersage auf der GPU ist jedoch ein Treiber für CUDA {1} oder höher erforderlich</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_DescribeGpuUnavailable_the__0__has_compute_capability__1___but_predicting_on_the_GPU_needs__2__or_later" xml:space="preserve">
+    <value>{0} hat die Compute Capability {1}, für die Vorhersage auf der GPU ist jedoch {2} oder höher erforderlich</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_DescribeGpuUnavailable_this_build_of_Osprey_lists_no_NVIDIA_CUDA_runtime_packages" xml:space="preserve">
+    <value>dieser Osprey-Build listet keine NVIDIA-CUDA-Laufzeitpakete auf</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_GetDownloadingMessage_Downloading_the_NVIDIA_CUDA_runtime__package__0__of__1_" xml:space="preserve">
+    <value>NVIDIA-CUDA-Laufzeit wird heruntergeladen, Paket {0} von {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_GetInstallingMessage_Installing_the_NVIDIA_CUDA_runtime" xml:space="preserve">
+    <value>NVIDIA-CUDA-Laufzeit wird installiert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Install_Downloading_the_NVIDIA_CUDA_runtime__about__0__GB__into__1_" xml:space="preserve">
+    <value>NVIDIA-CUDA-Laufzeit (etwa {0} GB) wird nach {1} heruntergeladen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Install_Failed_to_install_the_NVIDIA_CUDA_runtime___0_" xml:space="preserve">
+    <value>Fehler beim Installieren der NVIDIA-CUDA-Laufzeit: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Install_Installed_the_NVIDIA_CUDA_runtime_in__0_" xml:space="preserve">
+    <value>NVIDIA-CUDA-Laufzeit in {0} installiert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Install_The_NVIDIA_CUDA_runtime_is_already_installed_in__0_" xml:space="preserve">
+    <value>Die NVIDIA-CUDA-Laufzeit ist bereits in {0} installiert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Install_This_build_of_Osprey_lists_no_NVIDIA_CUDA_runtime_packages_to_download_" xml:space="preserve">
+    <value>Dieser Osprey-Build listet keine NVIDIA-CUDA-Laufzeitpakete zum Herunterladen auf.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Install_This_computer_cannot_predict_on_the_GPU___0___the_runtime_is_installed_all_the_same__for_a_computer_that_can_" xml:space="preserve">
+    <value>Dieser Computer kann nicht auf der GPU vorhersagen ({0}); die Laufzeit wird trotzdem installiert, für einen Computer, der es kann.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Load_NVIDIA_GPU" xml:space="preserve">
+    <value>NVIDIA-GPU</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Load_Predicting_on_the_CPU" xml:space="preserve">
+    <value>Vorhersage auf der CPU</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Load_Predicting_on_the_CPU___0_" xml:space="preserve">
+    <value>Vorhersage auf der CPU: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyTorchRuntimes_Load_Predicting_on_the_GPU___0___with_the_NVIDIA_CUDA_runtime_in__1_" xml:space="preserve">
+    <value>Vorhersage auf der GPU ({0}) mit der NVIDIA-CUDA-Laufzeit in {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_Run__0__names_an_unknown_feature___1____Use_PIN_feature_names_separated_by_commas__or___2___to_mask_nothing_" xml:space="preserve">
+    <value>{0} benennt ein unbekanntes Feature: '{1}'. Verwenden Sie durch Kommas getrennte PIN-Feature-Namen oder '{2}', um nichts zu maskieren.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Program_VerifyWorkerError__0__checks_the_second_pass_against_the_features_it_was_scored_from__which_are_saved_with__1___Add__1__or_unset__0__" xml:space="preserve">
+    <value>{0} prüft den zweiten Durchgang anhand der Features, aus denen er bewertet wurde und die mit {1} gespeichert werden. Fügen Sie {1} hinzu, oder heben Sie {0} auf.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

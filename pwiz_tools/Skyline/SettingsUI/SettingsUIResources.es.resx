@@ -1,0 +1,1693 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="AddPathsDlg_OkDialog_The_following_files_are_not_valid_library_input_files_" xml:space="preserve">
+    <value>Los siguientes archivos no son archivos de entrada de biblioteca válidos:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddPathsDlg_OkDialog_The_following_files_could_not_be_found_" xml:space="preserve">
+    <value>No se encontraron los siguientes archivos:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AddRetentionTimePredictorDlg_OkDialog_A_retention_time_predictor_with_that_name_already_exists__Please_choose_a_new_name_" xml:space="preserve">
+    <value>Ya existe un predictor de tiempo de retención con ese nombre. Elija otro nombre.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_AddFastaFile_An_error_occurred_attempting_to_add_the_FASTA_file__0__" xml:space="preserve">
+    <value>Se produjo un error al intentar agregar el archivo FASTA {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_btnAddFastaFile_Click_Add_FASTA_File" xml:space="preserve">
+    <value>Agregar archivo FASTA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_btnCreate_Click_An_error_occurred_attempting_to_create_the_proteome_file__0__" xml:space="preserve">
+    <value>Se produjo un error al intentar crear el archivo de proteoma {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_btnCreate_Click_Create_Background_Proteome" xml:space="preserve">
+    <value>Crear proteoma de fondo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_btnOpen_Click_Open_Background_Protoeme" xml:space="preserve">
+    <value>Abrir proteoma de fondo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_FILTER_PROTDB_Proteome_File" xml:space="preserve">
+    <value>Archivo de proteoma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_OkDialog_Choose_a_valid_proteome_file__or_click_the__Create__button_to_create_a_new_one_from_FASTA_files" xml:space="preserve">
+    <value>Elija un archivo de proteoma válido o haga clic en el botón 'Crear' para crear uno nuevo a partir de archivos FASTA.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_OkDialog_Please_specify_a_full_path_to_the_proteome_file" xml:space="preserve">
+    <value>Especifique una ruta completa al archivo de proteoma.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_OkDialog_The_background_proteome__0__already_exists" xml:space="preserve">
+    <value>El proteoma de fondo '{0}' ya existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_OkDialog_The_proteome_file__0__does_not_exist" xml:space="preserve">
+    <value>El archivo de proteoma {0} no existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_OkDialog_The_proteome_file_is_not_valid" xml:space="preserve">
+    <value>El archivo de proteoma no es válido.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_OkDialog_You_must_specify_a_proteome_file" xml:space="preserve">
+    <value>Debe especificar un archivo de proteoma.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_RefreshStatus_Click_the_Open_button_to_choose_an_existing_proteome_file_or_click_the_Create_button_to_create_a_new_proteome_file" xml:space="preserve">
+    <value>Haga clic en el botón 'Abrir' para elegir un archivo de proteoma existente o en el botón 'Crear' para crear un archivo de proteoma nuevo.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_RefreshStatus_Loading_protein_information_from__0__" xml:space="preserve">
+    <value>Cargando información de proteínas de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_RefreshStatus_Loading_Proteome_File" xml:space="preserve">
+    <value>Cargando archivo de proteoma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildBackgroundProteomeDlg_RefreshStatus_The_proteome_file_contains__0__proteins" xml:space="preserve">
+    <value>El archivo de proteoma contiene {0} proteínas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_AddDirectory_An_error_occurred_reading_files_in_the_directory__0__" xml:space="preserve">
+    <value>Se produjo un error al leer los archivos del directorio {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_AddDirectory_Find_Input_Files" xml:space="preserve">
+    <value>Buscar archivos de entrada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_AddInputFiles_The_file__0__is_a_library_file_and_does_not_need_to_be_built__Would_you_like_to_add_this_library_to_the_document_" xml:space="preserve">
+    <value>El archivo {0} es un archivo de biblioteca y no es necesario generarlo. ¿Desea agregar esta biblioteca al documento?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_AddInputFiles_The_file__0__is_not_a_valid_library_input_file" xml:space="preserve">
+    <value>El archivo {0} no es un archivo de entrada de biblioteca válido.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_AddInputFiles_The_following_files_are_not_valid_library_input_files" xml:space="preserve">
+    <value>Los siguientes archivos no son archivos de entrada de biblioteca válidos:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_AddInputFiles_These_files_are_library_files_and_do_not_need_to_be_built__Edit_the_list_of_libraries_to_add_them_directly_" xml:space="preserve">
+    <value>Estos archivos son archivos de biblioteca y no es necesario generarlos. Edite la lista de bibliotecas para agregarlos directamente.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_btnAddDirectory_Click_Add_Input_Directory" xml:space="preserve">
+    <value>Agregar directorio de entrada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_btnAddFile_Click_Add_Input_Files" xml:space="preserve">
+    <value>Agregar archivos de entrada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_btnAddFile_Click_Matched_Peptides" xml:space="preserve">
+    <value>Péptidos coincidentes (</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_FindInputFiles_Finding_library_input_files_in" xml:space="preserve">
+    <value>Buscando archivos de entrada de biblioteca en</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_ValidateBuilder_Access_violation_attempting_to_write_to__0__" xml:space="preserve">
+    <value>Infracción de acceso al intentar escribir en {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_ValidateBuilder_Failure_attempting_to_create_a_file_in__0__" xml:space="preserve">
+    <value>Error al intentar crear un archivo en {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_ValidateBuilder_Please_check_that_you_have_write_access_to_this_folder_" xml:space="preserve">
+    <value>Compruebe que tiene acceso de escritura a esta carpeta.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_ValidateBuilder_The_directory__0__does_not_exist" xml:space="preserve">
+    <value>El directorio {0} no existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_ValidateBuilder_The_output_path__0__is_a_directory_You_must_specify_a_file_path" xml:space="preserve">
+    <value>La ruta de salida {0} es un directorio. Debe especificar una ruta de archivo.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_ValidateBuilder_You_must_specify_an_output_file_path" xml:space="preserve">
+    <value>Debe especificar una ruta para el archivo de salida.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryNotification_BuildLibraryNotification_Library__0__" xml:space="preserve">
+    <value>Biblioteca {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculateIsolationSchemeDlg_OkDialog_The_number_of_generated_windows_could_not_be_adjusted_to_be_a_multiple_of_the_windows_per_scan_Try_changing_the_windows_per_scan_or_the_End_value" xml:space="preserve">
+    <value>No se pudo ajustar el número de ventanas generadas para que sea múltiplo de las ventanas por barrido. Pruebe a cambiar las ventanas por barrido o el valor de Fin.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculateIsolationSchemeDlg_OkDialog_Window_width_must_be_an_integer" xml:space="preserve">
+    <value>El ancho de ventana debe ser un valor entero cuando se selecciona la optimización de la colocación de ventanas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DeconvolutionMethod_FAST_OVERLAP_Fast_Overlap" xml:space="preserve">
+    <value>Solapamiento rápido (experimental)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DeconvolutionMethod_MSX_OVERLAP_Overlap_and_MSX" xml:space="preserve">
+    <value>Solapamiento y MSX</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DefineAnnotationDlg_OkDialog_Choose_a_type_for_this_annotation_to_apply_to_" xml:space="preserve">
+    <value>Elija un tipo al que se aplicará esta anotación.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DefineAnnotationDlg_OkDialog_Choose_a_value_for_this_annotation_" xml:space="preserve">
+    <value>Elija un valor para esta anotación.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DefineAnnotationDlg_OkDialog_Choose_at_least_one_type_for_this_annotation_to_apply_to" xml:space="preserve">
+    <value>Elija al menos un tipo al que se aplicará esta anotación.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DefineAnnotationDlg_OkDialog_There_is_already_an_annotation_defined_named__0__" xml:space="preserve">
+    <value>Ya hay una anotación definida con el nombre '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiaIsolationWindowsGraphForm_checkBox1_CheckedChanged_Extraction_Windows" xml:space="preserve">
+    <value>Ventanas de extracción</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiaIsolationWindowsGraphForm_DiaIsolationWindowsGraphForm_Cycle" xml:space="preserve">
+    <value>Ciclo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiaIsolationWindowsGraphForm_DiaIsolationWindowsGraphForm_m_z" xml:space="preserve">
+    <value>m/z</value>
+  </data>
+  <data name="DiaIsolationWindowsGraphForm_DiaIsolationWindowsGraphForm_Measurement_Windows" xml:space="preserve">
+    <value>Ventanas de medición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DoconvolutionMethod_MSX_Msx" xml:space="preserve">
+    <value>Msx</value>
+  </data>
+  <data name="DoconvolutionMethod_NONE_None" xml:space="preserve">
+    <value>Ninguno</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DoconvolutionMethod_OVERLAP_Overlap" xml:space="preserve">
+    <value>Solapamiento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentSettingsDlg_OkDialog_Are_you_sure_you_want_to_delete_those_items_from_those_lists_" xml:space="preserve">
+    <value>¿Está seguro de que desea eliminar esos elementos de esas listas?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentSettingsDlg_OkDialog_List___0___with__1__items" xml:space="preserve">
+    <value>Lista '{0}' con {1} elementos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentSettingsDlg_OkDialog_The_following_lists_have_items_in_them_which_will_be_deleted_when_you_remove_the_lists_from_your_document_" xml:space="preserve">
+    <value>Las siguientes listas contienen elementos que se eliminarán al quitar las listas del documento:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentSettingsDlg_OkDialog_The_list___0___has__1__items_in_it__If_you_remove_that_list_from_your_document__those_items_will_be_deleted__Are_you_sure_you_want_to_delete_those_items_from_that_list_" xml:space="preserve">
+    <value>La lista '{0}' contiene {1} elementos. Si quita esa lista del documento, esos elementos se eliminarán. ¿Está seguro de que desea eliminar esos elementos de esa lista?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentSettingsDlg_ValidateMetadataRules_An_error_occurred_while_applying_the_rule___0____Do_you_want_to_continue_with_the_change_to_the_Document_Settings_" xml:space="preserve">
+    <value>Se produjo un error al aplicar el conjunto de reglas '{0}'. ¿Desea continuar con el cambio en la configuración del documento?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCEDlg_GetRegressionDatas_Measured_results_must_be_completely_loaded_before_they_can_be_used_to_create_a_collision_energy_regression" xml:space="preserve">
+    <value>Los resultados medidos deben estar completamente cargados para poder usarlos en la creación de una regresión de energía de colisión.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCEDlg_OkDialog_Collision_energy_regressions_require_at_least_one_regression_function" xml:space="preserve">
+    <value>Las regresiones de energía de colisión requieren al menos una función de regresión.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCEDlg_OkDialog_The_collision_energy_regression__0__already_exists" xml:space="preserve">
+    <value>La regresión de energía de colisión '{0}' ya existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCEDlg_ShowGraph_Collision_Energy" xml:space="preserve">
+    <value>Energía de colisión</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCEDlg_ShowGraph_Collision_Energy_Regression_Charge__0__" xml:space="preserve">
+    <value>Regresión de energía de colisión, carga {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCEDlg_ShowGraph_Precursor_m_z" xml:space="preserve">
+    <value>m/z del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCEDlg_UseCurrentData_Insufficient_data_found_to_calculate_a_new_regression" xml:space="preserve">
+    <value>No se encontraron datos suficientes para calcular una nueva regresión.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCEDlg_ValidateCell_A_value_is_required" xml:space="preserve">
+    <value>Se requiere un valor.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCEDlg_ValidateCell_The_entry__0__is_not_valid" xml:space="preserve">
+    <value>La entrada {0} no es válida.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCEDlg_ValidateCharge_The_entry__0__is_not_a_valid_charge_Precursor_charges_must_be_between_1_and_5" xml:space="preserve">
+    <value>La entrada '{0}' no es una carga válida. Las cargas del precursor deben estar entre 1 y 5.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCEDlg_ValidateRegressionCellValues_On_line__0__1__" xml:space="preserve">
+    <value>En la línea {0}, {1}</value>
+    <comment>Line refers to line number. {1} is a message
+Needs Review:New resource</comment>
+  </data>
+  <data name="EditCEDlg_ValidateRegressionCellValues_the_value__0__is_not_a_valid_charge_Charges_must_be_integer_values_between_1_and_5" xml:space="preserve">
+    <value>el valor {0} no es una carga válida. Las cargas deben ser valores enteros entre 1 y 5.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCEDlg_ValidateRegressionCellValues_the_value__0__is_not_a_valid_intercept" xml:space="preserve">
+    <value>el valor {0} no es una ordenada en el origen válida.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCEDlg_ValidateRegressionCellValues_the_value__0__is_not_a_valid_slope" xml:space="preserve">
+    <value>el valor {0} no es una pendiente válida.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCoVDlg_btnOk_Click_The_compensation_voltage_parameters___0___already_exist_" xml:space="preserve">
+    <value>Los parámetros de voltaje de compensación '{0}' ya existen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomMoleculeDlg_EditCustomMoleculeDlg__Monoisotopic_m_z_" xml:space="preserve">
+    <value>m/z &amp;monoisotópico:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomMoleculeDlg_EditCustomMoleculeDlg__Monoisotopic_mass_" xml:space="preserve">
+    <value>Masa &amp;monoisotópica:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomMoleculeDlg_EditCustomMoleculeDlg_A_verage_m_z_" xml:space="preserve">
+    <value>m/z p&amp;romedio:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomMoleculeDlg_EditCustomMoleculeDlg_A_verage_mass_" xml:space="preserve">
+    <value>Masa p&amp;romedio:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomMoleculeDlg_EditCustomMoleculeDlg_Addu_ct_for__0__" xml:space="preserve">
+    <value>Adu&amp;cto para {0}:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomMoleculeDlg_EditCustomMoleculeDlg_Chemi_cal_formula_" xml:space="preserve">
+    <value>Fórmula quími&amp;ca:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomMoleculeDlg_OkDialog_A_similar_transition_already_exists_" xml:space="preserve">
+    <value>Ya existe una transición similar.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditDPDlg_GetRegressionData_Measured_results_must_be_completely_loaded_before_they_can_be_used_to_create_a_declustering_potential_regression" xml:space="preserve">
+    <value>Los resultados medidos deben estar completamente cargados para poder usarlos en la creación de una regresión de potencial de desagrupamiento.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditDPDlg_OkDialog_The_declustering_potential_regression__0__already_exists" xml:space="preserve">
+    <value>La regresión de potencial de desagrupamiento '{0}' ya existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditDPDlg_ShowGraph_Declustering_Potential" xml:space="preserve">
+    <value>Potencial de desagrupamiento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditDPDlg_ShowGraph_Declustering_Potential_Regression" xml:space="preserve">
+    <value>Regresión de potencial de desagrupamiento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditDPDlg_ShowGraph_Precursor_m_z" xml:space="preserve">
+    <value>m/z del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditDPDlg_UseCurrentData_Insufficient_data_found_to_calculate_a_new_regression" xml:space="preserve">
+    <value>No se encontraron datos suficientes para calcular una nueva regresión.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditExclusionDlg_OkDialog__0__must_contain_a_valid_regular_expression_" xml:space="preserve">
+    <value>{0} debe contener una expresión regular válida.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditExclusionDlg_OkDialog_The_peptide_exclusion__0__already_exists" xml:space="preserve">
+    <value>La exclusión de péptidos '{0}' ya existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditExclusionDlg_OkDialog_The_text__0__is_not_a_valid_regular_expression" xml:space="preserve">
+    <value>El texto '{0}' no es una expresión regular válida.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditFragmentLossDlg_EditFragmentLossDlg__Monoisotopic_loss_" xml:space="preserve">
+    <value>Pérdida &amp;monoisotópica:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditFragmentLossDlg_EditFragmentLossDlg_A_verage_loss_" xml:space="preserve">
+    <value>Pérdida p&amp;romedio:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditFragmentLossDlg_EditFragmentLossDlg_Loss__chemical_formula_" xml:space="preserve">
+    <value>Fórmula quími&amp;ca de la pérdida:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditFragmentLossDlg_OkDialog_Neutral_loss_masses_must_be_greater_than_or_equal_to__0__" xml:space="preserve">
+    <value>Las masas de pérdida neutra deben ser mayores o iguales que {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditFragmentLossDlg_OkDialog_Neutral_loss_masses_must_be_less_than_or_equal_to__0__" xml:space="preserve">
+    <value>Las masas de pérdida neutra deben ser menores o iguales que {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditFragmentLossDlg_OkDialog_Please_specify_a_formula_or_constant_masses" xml:space="preserve">
+    <value>Especifique una fórmula o masas constantes.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditFragmentLossDlg_OkDialog_The_loss__0__already_exists" xml:space="preserve">
+    <value>La pérdida '{0}' ya existe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIsolationSchemeDlg_GetIsolationWindows_Overlap_requires_an_even_number_of_windows_" xml:space="preserve">
+    <value>El solapamiento requiere un número par de ventanas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIsolationSchemeDlg_ImportRangesFromFiles_Reading_isolation_scheme___" xml:space="preserve">
+    <value>Leyendo esquema de aislamiento...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIsolationSchemeDlg_OpenGraph_Graphing_multiplexing_is_not_supported_" xml:space="preserve">
+    <value>No se admite la representación gráfica de la multiplexación.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIsolationSchemeDlgOkDialogThereAreOverlapsContinue" xml:space="preserve">
+    <value>Hay solapamientos en un mismo ciclo de las ventanas de extracción. ¿Está seguro de que desea continuar?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIsotopeEnrichmentDlg_OkDialog_The_isotope_enrichments_named__0__already_exist" xml:space="preserve">
+    <value>Los enriquecimientos isotópicos con el nombre '{0}' ya existen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIsotopeEnrichmentDlg_ValidateCell_The_entry__0__is_not_valid" xml:space="preserve">
+    <value>La entrada {0} no es válida.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditIsotopeEnrichmentDlg_ValidateEnrichment_The_enrichment__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>El enriquecimiento {0} debe estar entre {1} y {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditLabelTypeListDlg_OkDialog_The_label_name__0__may_not_be_used_more_than_once" xml:space="preserve">
+    <value>El nombre de marcaje '{0}' no se puede usar más de una vez.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditLabelTypeListDlg_OkDialog_The_label_names__0__and__1__conflict_Use_more_unique_names" xml:space="preserve">
+    <value>Los nombres de marcaje '{0}' y '{1}' entran en conflicto. Use nombres más diferenciados.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditLabelTypeListDlg_OkDialog_The_name__0__conflicts_with_the_default_light_isotope_label_type" xml:space="preserve">
+    <value>El nombre '{0}' entra en conflicto con el tipo de marcaje isotópico ligero predeterminado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditLibraryDlg_GetLibraryPath_Legacy_Libraries" xml:space="preserve">
+    <value>Bibliotecas heredadas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditLibraryDlg_GetLibraryPath_Spectral_Libraries" xml:space="preserve">
+    <value>Bibliotecas espectrales</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditLibraryDlg_OkDialog_Loading_chromatogram_library" xml:space="preserve">
+    <value>Cargando biblioteca de cromatogramas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditLibraryDlg_OkDialog_Please_choose_a_non_redundant_library" xml:space="preserve">
+    <value>Elija una biblioteca no redundante.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditLibraryDlg_OkDialog_The_file__0__appears_to_be_a_redundant_library" xml:space="preserve">
+    <value>El archivo {0} parece ser una biblioteca redundante.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditLibraryDlg_OkDialog_The_file__0__does_not_exist" xml:space="preserve">
+    <value>El archivo {0} no existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditLibraryDlg_OkDialog_The_library__0__already_exists" xml:space="preserve">
+    <value>La biblioteca '{0}' ya existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditLibraryDlg_OkDialog_The_path__0__is_a_directory" xml:space="preserve">
+    <value>La ruta {0} es un directorio.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditListDlg_btnReset_Click_This_will_reset_the_list_to_its_default_values_Continue" xml:space="preserve">
+    <value>Esta acción restablecerá los valores predeterminados de la lista. ¿Continuar?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditListDlg_Share" xml:space="preserve">
+    <value>&amp;Compartir...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditListDlg_Import" xml:space="preserve">
+    <value>&amp;Importar...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditListDlg_Rename" xml:space="preserve">
+    <value>Cambiar &amp;nombre</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditListDlg_RenameItem_An_item_with_the_name__0__already_exists" xml:space="preserve">
+    <value>Ya existe un elemento con el nombre '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditListDlg_RenameItem_Enter_new_name" xml:space="preserve">
+    <value>Escriba el nuevo nombre:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMeasuredIonDlg_EditMeasuredIonDlg__Monoisotopic_mass_" xml:space="preserve">
+    <value>Masa &amp;monoisotópica:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMeasuredIonDlg_EditMeasuredIonDlg_A_verage_mass_" xml:space="preserve">
+    <value>Masa p&amp;romedio:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMeasuredIonDlg_EditMeasuredIonDlg_Ion__chemical_formula_" xml:space="preserve">
+    <value>Fórmula quími&amp;ca del ion:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMeasuredIonDlg_OkDialog_Please_specify_a_formula_or_constant_masses" xml:space="preserve">
+    <value>Especifique una fórmula o masas constantes.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMeasuredIonDlg_OkDialog_Reporter_ion_masses_must_be_less_than_or_equal_to__0__" xml:space="preserve">
+    <value>Las masas de los iones reporteros deben ser menores o iguales que {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMeasuredIonDlg_OkDialog_The_special_ion__0__already_exists" xml:space="preserve">
+    <value>El ion especial '{0}' ya existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMeasuredIonDlg_ValidateAATextBox__0__must_contain_at_least_one_amino_acid" xml:space="preserve">
+    <value>{0} debe contener al menos un aminoácido.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMeasuredIonDlg_ValidateAATextBox_The_character__0__is_not_a_valid_amino_acid" xml:space="preserve">
+    <value>El carácter '{0}' no es un aminoácido válido.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_btnCreate_Click_Are_you_sure_you_want_to_create_a_new_optimization_library_file__Any_changes_to_the_current_library_will_be_lost_" xml:space="preserve">
+    <value>¿Está seguro de que desea crear un nuevo archivo de biblioteca de optimización? Se perderán todos los cambios realizados en la biblioteca actual.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_btnCreate_Click_Create_Optimization_Library" xml:space="preserve">
+    <value>Crear biblioteca de optimización</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_btnOpen_Click_Are_you_sure_you_want_to_open_a_new_optimization_library_file__Any_changes_to_the_current_library_will_be_lost_" xml:space="preserve">
+    <value>¿Está seguro de que desea abrir un nuevo archivo de biblioteca de optimización? Se perderán todos los cambios realizados en la biblioteca actual.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_btnOpen_Click_Open_Optimization_Library" xml:space="preserve">
+    <value>Abrir biblioteca de optimización</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_CreateDatabase_The_file__0__could_not_be_created_" xml:space="preserve">
+    <value>No se pudo crear el archivo {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_OkDialog_A_library_with_the_name__0__already_exists__Do_you_want_to_overwrite_it_" xml:space="preserve">
+    <value>Ya existe una biblioteca con el nombre {0}. ¿Desea sobrescribirla?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_OkDialog_Click_the_Create_button_to_create_a_new_library_or_the_Open_button_to_open_an_existing_library_file_" xml:space="preserve">
+    <value>Haga clic en el botón Crear para crear una biblioteca nueva o en el botón Abrir para abrir un archivo de biblioteca existente.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_OkDialog_Failure_updating_optimizations_in_the_optimization_library__The_database_may_be_out_of_synch_" xml:space="preserve">
+    <value>Error al actualizar las optimizaciones en la biblioteca de optimización. Es posible que la base de datos no esté sincronizada.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_OkDialog_library" xml:space="preserve">
+    <value>biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_OkDialog_Please_choose_a_library_file_for_the_optimization_library_" xml:space="preserve">
+    <value>Elija un archivo de biblioteca para la biblioteca de optimización.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_OkDialog_Please_enter_a_name_for_the_optimization_library_" xml:space="preserve">
+    <value>Escriba un nombre para la biblioteca de optimización.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_OkDialog_Please_use_a_full_path_to_a_library_file_for_the_optimization_library_" xml:space="preserve">
+    <value>Use una ruta completa a un archivo de biblioteca para la biblioteca de optimización.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_OpenDatabase_The_file__0__does_not_exist__Click_the_Create_button_to_create_a_new_library_or_the_Open_button_to_find_the_missing_file_" xml:space="preserve">
+    <value>El archivo {0} no existe. Haga clic en el botón Crear para crear una biblioteca nueva o en el botón Abrir para buscar el archivo que falta.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_UpdateNumOptimizations__0__optimized_collision_energies" xml:space="preserve">
+    <value>{0} energías de colisión optimizadas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_UpdateNumOptimizations__0__optimized_collision_energy" xml:space="preserve">
+    <value>{0} energía de colisión optimizada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_UpdateNumOptimizations__0__optimized_compensation_voltage" xml:space="preserve">
+    <value>{0} voltaje de compensación optimizado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_UpdateNumOptimizations__0__optimized_compensation_voltages" xml:space="preserve">
+    <value>{0} voltajes de compensación optimizados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_UpdateNumOptimizations__0__optimized_declustering_potential" xml:space="preserve">
+    <value>{0} potencial de desagrupamiento optimizado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_UpdateNumOptimizations__0__optimized_declustering_potentials" xml:space="preserve">
+    <value>{0} potenciales de desagrupamiento optimizados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_ValidateOptimizationList_The_optimization_with_sequence__0___charge__1___fragment_ion__2__and_product_charge__3__appears_in_the__4__table_more_than_once_" xml:space="preserve">
+    <value>La optimización con secuencia {0}, carga {1}, ion fragmento {2} y carga del producto {3} aparece más de una vez en la tabla de {4}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditOptimizationLibraryDlg_ValidateOptimizationList_The_value__0__is_not_a_valid_modified_peptide_sequence_" xml:space="preserve">
+    <value>El valor {0} no es una secuencia peptídica modificada válida.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_btnTrainModel_Click_Failed_training_the_model_" xml:space="preserve">
+    <value>Error al entrenar el modelo:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_EditPeakScoringModelDlg_Composite_Score__Normalized_" xml:space="preserve">
+    <value>Puntuación compuesta (normalizada)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_EditPeakScoringModelDlg_P_Value" xml:space="preserve">
+    <value>Valor p</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_EditPeakScoringModelDlg_Q_value" xml:space="preserve">
+    <value>Valor q</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_EditPeakScoringModelDlg_Train_a_model_to_see_composite_score" xml:space="preserve">
+    <value>Entrene un modelo para ver la puntuación compuesta</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_EditPeakScoringModelDlg_Train_a_model_to_see_P_value_distribution" xml:space="preserve">
+    <value>Entrene un modelo para ver la distribución de valores p</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_EditPeakScoringModelDlg_Train_a_model_to_see_Q_value_distribution" xml:space="preserve">
+    <value>Entrene un modelo para ver la distribución de valores q</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_InitGraphPane_Peak_count" xml:space="preserve">
+    <value>Número de picos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_InitGraphPane_Score" xml:space="preserve">
+    <value>Puntuación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_OnDataBindingComplete_Unexpected_Coefficient_Sign" xml:space="preserve">
+    <value>Signo de coeficiente inesperado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_TrainModel_Calculating" xml:space="preserve">
+    <value>Calculando</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_TrainModel_There_are_no_decoy_peptides_in_the_current_document__Uncheck_the_Use_Decoys_Box_" xml:space="preserve">
+    <value>No hay péptidos señuelo en el documento actual. Desactive la casilla Usar señuelos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_TrainModel_Training" xml:space="preserve">
+    <value>Entrenando</value>
+    <comment>trainng the scoring model
+Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_TrainModelClick_Scoring" xml:space="preserve">
+    <value>Puntuando</value>
+    <comment>scoring peaks
+Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_UpdateCalculatorGraph_unknown" xml:space="preserve">
+    <value>desconocido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_UpdateModelGraph_Combined_normal_distribution" xml:space="preserve">
+    <value>Distribución normal combinada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_UpdateModelGraph_Decoy_normal_distribution" xml:space="preserve">
+    <value>Distribución normal de señuelos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_UpdateModelGraph_Decoys" xml:space="preserve">
+    <value>Señuelos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_UpdateModelGraph_P_values_of_target_peptides" xml:space="preserve">
+    <value>Valores p de los péptidos diana</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_UpdateModelGraph_Pi_zero__expected_nulls_" xml:space="preserve">
+    <value>Pi cero (nulos esperados)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_UpdateModelGraph_Second_best_peaks" xml:space="preserve">
+    <value>Segundos mejores picos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_UpdateModelGraph_Second_best_peaks_normal_distribution" xml:space="preserve">
+    <value>Distribución normal de los segundos mejores picos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_UpdateModelGraph_Targets" xml:space="preserve">
+    <value>Dianas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_UpdateModelGraph_Trained_model_is_not_applicable_to_current_dataset_" xml:space="preserve">
+    <value>El modelo entrenado no es aplicable al conjunto de datos actual.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_UpdateQValueGraph_Q_values_of_target_peptides" xml:space="preserve">
+    <value>Valores q de los péptidos diana</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRTDlg_OkDialog__0__must_be_greater_than_0" xml:space="preserve">
+    <value>{0} debe ser mayor que 0.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRTDlg_OkDialog_Retention_time_prediction_requires_a_calculator_algorithm" xml:space="preserve">
+    <value>La predicción del tiempo de retención requiere un algoritmo de calculadora.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRTDlg_OkDialog_The_retention_time_regression__0__already_exists" xml:space="preserve">
+    <value>La regresión de tiempo de retención '{0}' ya existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRTDlg_RecalcRegression__0__peptides_R__1__" xml:space="preserve">
+    <value>({0} péptidos, R = {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRTDlg_ShowGraph_An_error_occurred_attempting_to_initialize_the_calculator__0__" xml:space="preserve">
+    <value>Se produjo un error al intentar inicializar la calculadora {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRTDlg_ShowGraph_Initializing" xml:space="preserve">
+    <value>Inicializando</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRTDlg_ShowGraph_Initializing__0__calculator" xml:space="preserve">
+    <value>Inicializando la calculadora {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRTDlg_ShowGraph_Measured_Time" xml:space="preserve">
+    <value>Tiempo medido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRTDlg_ShowGraph_Retention_Times_by_Score" xml:space="preserve">
+    <value>Tiempos de retención por puntuación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRTDlg_ShowPeptides_Calculate_Left" xml:space="preserve">
+    <value>&amp;Calcular &lt;&lt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRTDlg_ShowPeptides_Calculate_Right" xml:space="preserve">
+    <value>&amp;Calcular &gt;&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRTDlg_UpdateCalculator_The__0__calculator_cannot_score_any_of_the_peptides" xml:space="preserve">
+    <value>La calculadora {0} no puede puntuar ninguno de los péptidos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRTDlg_UpdateCalculator_The_calculator_cannot_be_used_to_score_peptides_Please_check_its_settings" xml:space="preserve">
+    <value>La calculadora no se puede usar para puntuar péptidos. Compruebe su configuración.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_EditStaticModDlg_Chemical_formula_" xml:space="preserve">
+    <value>Fórmula quími&amp;ca:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_OkDialog_Click__Custom__to_use_the_name___0___" xml:space="preserve">
+    <value>Haga clic en 'Personalizada' para usar el nombre '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_OkDialog_Click__Unimod__to_use_the_name___0___" xml:space="preserve">
+    <value>Haga clic en 'Unimod' para usar el nombre '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_OkDialog_Continue" xml:space="preserve">
+    <value>¿Continuar?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_OkDialog_Custom" xml:space="preserve">
+    <value>Personalizada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_OkDialog_Labeled_atoms_on_terminal_modification_are_not_valid" xml:space="preserve">
+    <value>Los átomos marcados no son válidos en una modificación terminal.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_OkDialog_The_modification__0__already_exists" xml:space="preserve">
+    <value>La modificación '{0}' ya existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_OkDialog_The_variable_checkbox_only_applies_to_precursor_modification_Product_ion_losses_are_inherently_variable" xml:space="preserve">
+    <value>La casilla Variable solo se aplica a la modificación del precursor. Las pérdidas de iones producto son intrínsecamente variables.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_OkDialog_There_is_a_Unimod_modification_with_the_same_settings" xml:space="preserve">
+    <value>Existe una modificación de Unimod con la misma configuración.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_OkDialog_There_is_an_existing_modification_with_the_same_settings" xml:space="preserve">
+    <value>Existe una modificación con la misma configuración:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_OkDialog_This_modification_does_not_match_the_Unimod_specifications_for___0___" xml:space="preserve">
+    <value>Esta modificación no coincide con las especificaciones de Unimod para '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_OkDialog_Unimod" xml:space="preserve">
+    <value>Unimod</value>
+  </data>
+  <data name="EditStaticModDlg_OkDialog_Use_non_standard_settings_for_this_name" xml:space="preserve">
+    <value>¿Usar una configuración no estándar para este nombre?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_OkDialog_Variable_modifications_must_specify_amino_acid_or_terminus" xml:space="preserve">
+    <value>Las modificaciones variables deben especificar un aminoácido o un extremo.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_SetModification___0___is_not_a_recognized_Unimod_name_" xml:space="preserve">
+    <value>'{0}' no es un nombre de Unimod reconocido.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_UpdateListAvailableMods_Show_all" xml:space="preserve">
+    <value>&lt;Mostrar todas...&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditStaticModDlg_UpdateListAvailableMods_Show_common" xml:space="preserve">
+    <value>&lt;Mostrar comunes...&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMidasLibraryDlg_btnBrowse_Click_Export_Filtered_MIDAS_Library" xml:space="preserve">
+    <value>Exportar biblioteca MIDAS filtrada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMidasLibraryDlg_OkDialog_A_library_with_this_name_already_exists_" xml:space="preserve">
+    <value>Ya existe una biblioteca con este nombre.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMidasLibraryDlg_OkDialog_You_must_enter_a_name_for_the_filtered_library_" xml:space="preserve">
+    <value>Debe escribir un nombre para la biblioteca filtrada.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMidasLibraryDlg_OkDialog_You_must_enter_a_path_for_the_filtered_library_" xml:space="preserve">
+    <value>Debe escribir una ruta para la biblioteca filtrada.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FormulaBox_FormulaBox_Help" xml:space="preserve">
+    <value>Ayuda</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FormulaBox_FormulaHelpText_Formulas_are_written_in_standard_chemical_notation__e_g___C2H6O____Heavy_isotopes_are_indicated_by_a_prime__e_g__C__for_C13__or_double_prime_for_less_abundant_stable_iostopes__e_g__O__for_O17__O__for_O18__" xml:space="preserve">
+    <value>Las fórmulas se escriben en notación química estándar, p. ej. "C2H6O".  Los isótopos pesados se indican con una prima (p. ej. C' para C13) o con doble prima para los isótopos estables menos abundantes (p. ej. O" para O17, O' para O18).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FormulaBox_helpToolStripMenuItem_Click_Formula_Help" xml:space="preserve">
+    <value>Ayuda sobre fórmulas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FormulaBox_UpdateAverageAndMonoTextsForFormula_The_formula___0___would_result_in_negative_atom_counts" xml:space="preserve">
+    <value>La fórmula "{0}" daría lugar a un número negativo de átomos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanSettingsControl_SetAnalyzerType_Mass__Accuracy_" xml:space="preserve">
+    <value>Ex&amp;actitud de masa:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanSettingsControl_UpdateRetentionTimeFilterUi_Full_gradient_chromatograms_will_take_longer_to_import__consume_more_disk_space__and_may_make_peak_picking_less_effective_" xml:space="preserve">
+    <value>Los cromatogramas de gradiente completo tardarán más en importarse, ocuparán más espacio en disco y pueden reducir la eficacia de la selección de picos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanSettingsControl_UpdateRetentionTimeFilterUi_None_of_the_spectral_libraries_in_this_document_contain_any_retention_times_for_any_of_the_peptides_in_this_document_" xml:space="preserve">
+    <value>Ninguna de las bibliotecas espectrales de este documento contiene tiempos de retención para los péptidos de este documento.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanSettingsControl_UpdateRetentionTimeFilterUi_This_document_does_not_contain_any_spectral_libraries_" xml:space="preserve">
+    <value>Este documento no contiene ninguna biblioteca espectral.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridViewDriver_GetValue_on_line__0__" xml:space="preserve">
+    <value>en la línea {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWidthType_FIXED_Fixed" xml:space="preserve">
+    <value>Fijo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWidthType_RESULTS_Results" xml:space="preserve">
+    <value>Resultados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWidthType_RESULTS_WITH_MARGIN_Results_with_margin" xml:space="preserve">
+    <value>Resultados con margen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LabelTypeComboDriver_LabelTypeComboDriver_LabelType" xml:space="preserve">
+    <value>LabelType</value>
+  </data>
+  <data name="LabelTypeComboDriver_LoadList_Edit_list" xml:space="preserve">
+    <value>&lt;Editar lista...&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LabelTypeComboDriver_LoadList_Internal_standard_type" xml:space="preserve">
+    <value>Tipo de estándar i&amp;nterno:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LabelTypeComboDriver_LoadList_Internal_standard_types" xml:space="preserve">
+    <value>Tipos de estándar i&amp;nterno:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryBuildNotificationHandler_AddIrts_Adding_iRTs_to_library" xml:space="preserve">
+    <value>Agregando valores de iRT a la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryBuildNotificationHandler_AddIrts_An_error_occurred_trying_to_add_iRTs_to_the_library_" xml:space="preserve">
+    <value>Se produjo un error al intentar agregar valores de iRT a la biblioteca.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryBuildNotificationHandler_AddIrts_Loading_library" xml:space="preserve">
+    <value>Cargando biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryBuildNotificationHandler_AddIrts_Loading_retention_time_providers" xml:space="preserve">
+    <value>Cargando proveedores de tiempos de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryBuildNotificationHandler_AddIrts_Processing_retention_times" xml:space="preserve">
+    <value>Procesando tiempos de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryBuildNotificationHandler_AddRetentionTimePredictor_Add_retention_time_predictor" xml:space="preserve">
+    <value>Agregar predictor de tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddOptimizationLibrary_Adding_optimization_library" xml:space="preserve">
+    <value>Agregando biblioteca de optimización</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddOptimizationLibrary_Adding_optimization_values_from__0_" xml:space="preserve">
+    <value>Agregando valores de optimización de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddOptimizationLibrary_An_error_occurred_attempting_to_load_the_optimization_library_file__0__" xml:space="preserve">
+    <value>Se produjo un error al intentar cargar el archivo de biblioteca de optimización {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_AddResults_The_active_document_must_contain_results_in_order_to_add_optimized_values_" xml:space="preserve">
+    <value>El documento activo debe contener resultados para poder agregar valores optimizados.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_DoCellValidating_There_is_already_an_optimization_with_sequence___0___and_product_ion___2___in_the_list_" xml:space="preserve">
+    <value>Ya existe en la lista una optimización con la secuencia '{0}' y el ion producto '{2}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_ValidateOptimizationRow_Missing_product_ion_on_line__1_" xml:space="preserve">
+    <value>Falta el ion producto en la línea {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_ValidateOptimizationRow_The_pasted_text_must_contain_the_same_number_of_columns_as_the_table_" xml:space="preserve">
+    <value>El texto pegado debe contener el mismo número de columnas que la tabla.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_ValidateOptimizedValue_Optimized_values_must_be_greater_than_zero_" xml:space="preserve">
+    <value>Los valores optimizados deben ser mayores que cero.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_ValidateOptimizedValue_Optimized_values_must_be_valid_decimal_numbers_" xml:space="preserve">
+    <value>Los valores optimizados deben ser números decimales válidos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_ValidateProductIon_Product_ion__0__is_invalid_" xml:space="preserve">
+    <value>El ion producto {0} no es válido.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_ValidateProductIon_Product_ion_cannot_be_empty_" xml:space="preserve">
+    <value>El ion producto no puede estar vacío.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_ValidateRow_Invalid_product_ion_format__0__on_line__1__" xml:space="preserve">
+    <value>Formato de ion producto no válido {0} en la línea {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryGridViewDriver_ValidateSequence_Sequence_cannot_be_empty_" xml:space="preserve">
+    <value>La secuencia no puede estar vacía.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MetadataRuleEditor_OkDialog__0__cannot_be_blank" xml:space="preserve">
+    <value>{0} no puede estar en blanco</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MetadataRuleEditor_OkDialog_There_is_already_a_metadata_rule_named___0___" xml:space="preserve">
+    <value>Ya existe un conjunto de reglas de archivos de resultados con el nombre '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MetadataRuleEditor_OkDialog_This_is_not_a_valid_regular_expression_" xml:space="preserve">
+    <value>Esta no es una expresión regular válida.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MetadataRuleStepEditor_OkDialog__0__must_either_be_a_valid_regular_expression_or_blank" xml:space="preserve">
+    <value>El texto '{0}' debe ser una expresión regular válida o estar en blanco</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGridViewDriver_DoCellValidating_The_sequence__0__is_already_present_in_the_list" xml:space="preserve">
+    <value>La secuencia '{0}' ya está en la lista.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGridViewDriver_ValidateRow_Invalid_decimal_number_format__0__on_line__1_" xml:space="preserve">
+    <value>Formato de número decimal no válido {0} en la línea {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGridViewDriver_ValidateRow_Missing_peptide_sequence_on_line__0_" xml:space="preserve">
+    <value>Falta la secuencia del péptido en la línea {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGridViewDriver_ValidateRow_Missing_value_on_line__0_" xml:space="preserve">
+    <value>Falta un valor en la línea {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGridViewDriver_ValidateRow_The_pasted_text_must_have_two_columns_" xml:space="preserve">
+    <value>El texto pegado debe tener dos columnas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGridViewDriver_ValidateRow_The_text__0__is_not_a_valid_peptide_sequence_on_line__1_" xml:space="preserve">
+    <value>El texto {0} de la línea {1} no es una secuencia peptídica válida</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGridViewDriver_ValidateRow_The_time__0__must_be_greater_than_zero_on_line__1_" xml:space="preserve">
+    <value>El tiempo {0} de la línea {1} debe ser mayor que cero</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGridViewDriver_ValidateUniquePeptides_The_added_lists_contains__0__peptides_which_already_appear_in_the__1__list" xml:space="preserve">
+    <value>Las listas agregadas contienen {0} péptidos que ya aparecen en la lista {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGridViewDriver_ValidateUniquePeptides_The_added_lists_contains__0__peptides_which_appear_multiple_times" xml:space="preserve">
+    <value>Las listas agregadas contienen {0} péptidos que aparecen varias veces.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGridViewDriver_ValidateUniquePeptides_The_following_peptides_already_appear_in_the__0__list" xml:space="preserve">
+    <value>Los siguientes péptidos ya aparecen en la lista {0}:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGridViewDriver_ValidateUniquePeptides_The_following_peptides_appear_multiple_times_in_the_added_list" xml:space="preserve">
+    <value>Los siguientes péptidos aparecen varias veces en la lista agregada:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGridViewDriver_ValidateUniquePeptides_The_peptide__0__already_appears_in_the__1__list" xml:space="preserve">
+    <value>El péptido '{0}' ya aparece en la lista {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGridViewDriver_ValidateUniquePeptides_The_peptide__0__appears_multiple_times_in_the_added_list" xml:space="preserve">
+    <value>El péptido '{0}' aparece varias veces en la lista agregada.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettingsUI_comboRank_SelectedIndexChanged_Do_you_want_to_uncheck_the_ones_that_do_not" xml:space="preserve">
+    <value>¿Desea desactivar las que no lo admiten?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettingsUI_comboRank_SelectedIndexChanged_Not_all_libraries_chosen_support_the__0__ranking_for_peptides" xml:space="preserve">
+    <value>No todas las bibliotecas elegidas admiten la clasificación por rango '{0}' para los péptidos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettingsUI_OkDialog_Changing_peptide_settings" xml:space="preserve">
+    <value>Cambio de configuración de péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettingsUI_ShowFilterMidasDlg_Failed_loading_MIDAS_library__0__" xml:space="preserve">
+    <value>No se pudo cargar la biblioteca MIDAS {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettingsUI_ShowFilterMidasDlg_Loading__0_" xml:space="preserve">
+    <value>Cargando {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettingsUI_ShowFilterMidasDlg_Loading_MIDAS_Library" xml:space="preserve">
+    <value>Cargando biblioteca MIDAS</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettingsUI_ShowFilterMidasDlg_Multiple_MIDAS_libraries_in_document__Select_only_one_before_filtering_" xml:space="preserve">
+    <value>Hay varias bibliotecas MIDAS en el documento. Seleccione solo una antes de filtrar.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettingsUI_ShowViewLibraryDlg_Peptide_settings_have_been_changed_Save_changes" xml:space="preserve">
+    <value>La configuración de péptidos ha cambiado. ¿Desea guardar los cambios?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettingsUI_ValidateNewSettings_Failed_to_load_background_proteome__0__" xml:space="preserve">
+    <value>No se pudo cargar el proteoma de fondo {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettingsUI_ValidateNewSettings_In_order_to_use_the__Bilinear_turning_point__method_of_LOD_calculation___Regression_fit__must_be_set_to__Bilinear__" xml:space="preserve">
+    <value>Para usar el método de cálculo del LOD 'Punto de inflexión bilineal', 'Ajuste de regresión' debe establecerse en 'Bilineal'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettingsUI_ValidateNewSettings_The_file__0__is_missing_" xml:space="preserve">
+    <value>Falta el archivo {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettingsUI_ValidateNewSettings_The_file__0__may_not_be_a_valid_proteome_file" xml:space="preserve">
+    <value>Es posible que el archivo {0} no sea un archivo de proteoma válido.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SaveSettingsDlg_OnClosing_Do_you_want_to_overwrite_the_existing_settings" xml:space="preserve">
+    <value>¿Desea sobrescribir la configuración existente?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SaveSettingsDlg_OnClosing_The_name__0__already_exists" xml:space="preserve">
+    <value>El nombre {0} ya existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditListDlg_ShareItemsToFile_Failure_saving__0_" xml:space="preserve">
+    <value>Error al guardar {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShareListDlg_Select_items_to_share" xml:space="preserve">
+    <value>Seleccione los elementos que desea compartir:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StartPageSettingsUI_btnResetDefaults_Click_The_settings_have_been_reset_to_the_default_values_" xml:space="preserve">
+    <value>Se han restablecido los valores predeterminados de la configuración.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StartPageSettingsUI_StartPageSettingsUI_Integrate_all__on" xml:space="preserve">
+    <value>Integrar todo: activado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_cbxTriggeredAcquisition_CheckedChanged_The_SureQuant_acquisition_method_requires__Triggered_Chromatogram_Extraction___Unchecking_this_option_will_switch_to_the_PRM_acquisition_method__Do_you_want_to_continue_" xml:space="preserve">
+    <value>El método de adquisición SureQuant requiere "Extracción de cromatogramas activada por disparo". Si desactiva esta opción, se cambiará al método de adquisición PRM. ¿Desea continuar?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_comboPrecursorIsotopes_SelectedIndexChanged_Min_percent_of_base_peak" xml:space="preserve">
+    <value>% mín. del pico &amp;base:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_comboPrecursorIsotopes_SelectedIndexChanged_Peaks" xml:space="preserve">
+    <value>Pi&amp;cos:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_OkDialog_Before_performing_a_multiplexed_DIA_scan_the_instrument_s_firmware_inclusion_limit_must_be_specified" xml:space="preserve">
+    <value>Antes de realizar un barrido DIA multiplexado, debe especificarse el límite de inclusión del firmware del instrumento.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_OkDialog_Changing_transition_settings" xml:space="preserve">
+    <value>Cambio de configuración de transiciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_OkDialog_For_MS1_filtering_with_a_QIT_mass_analyzer_only_1_isotope_peak_is_supported" xml:space="preserve">
+    <value>Para el filtrado de MS1 con un analizador de masas QIT solo se admite 1 pico isotópico.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_OkDialog_High_resolution_MS1_filtering_requires_use_of_monoisotopic_precursor_masses" xml:space="preserve">
+    <value>El filtrado de MS1 de alta resolución requiere el uso de masas monoisotópicas del precursor.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_OkDialog_Small_molecule_ion_types_must_contain_a_comma_separated_list_of_ion_types__Valid_types_are__f___for_fragment__and_or__p___for_precursor_" xml:space="preserve">
+    <value>Los tipos de ion de molécula deben contener una lista de tipos de ion separados por comas. Los tipos válidos son "f" (fragmento) y/o "p" (precursor)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_OkDialog_The_allowable_retention_time_range__0__to__1__must_be_at_least__2__minutes_apart" xml:space="preserve">
+    <value>El intervalo de tiempo de retención permitido, de {0} a {1}, debe abarcar al menos {2} minutos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_OkDialog_This_is_not_a_valid_number_of_minutes" xml:space="preserve">
+    <value>Este no es un número de minutos válido.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_PopulateAdductMenu_Adducts_minusminusminus" xml:space="preserve">
+    <value>Aductos---</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_PopulateAdductMenu_Adducts_plusplusplus" xml:space="preserve">
+    <value>Aductos+++</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_PopulateAdductMenu_More" xml:space="preserve">
+    <value>Más</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_SetAnalyzerType_Resolution" xml:space="preserve">
+    <value>Res&amp;olución:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_SetAnalyzerType_Resolving_power" xml:space="preserve">
+    <value>Poder de res&amp;olución:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides__0__1__library__2__will_be_ignored" xml:space="preserve">
+    <value>{2} de la biblioteca que se ignorarán: {0}{1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides__0__and__1__library__2__will_be_ignored" xml:space="preserve">
+    <value>{2} de la biblioteca que se ignorarán: {0} y {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides__0__existing" xml:space="preserve">
+    <value>{0} existentes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides__0__proteins" xml:space="preserve">
+    <value>{0} proteínas,</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides__0__unmatched" xml:space="preserve">
+    <value>{0} sin coincidencia</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides__0__library_entries_fail_the_global_cutoff_and_will_not_be_added" xml:space="preserve">
+    <value>{0} entradas de la biblioteca no superan el valor de corte global y no se agregarán.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GlobalQValueFilterControls_LevelItem_Peptide_q_value" xml:space="preserve">
+    <value>Valor q del péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GlobalQValueFilterControls_LevelItem_Precursor_q_value" xml:space="preserve">
+    <value>Valor q del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GlobalQValueFilterControls_LevelItem_Protein_q_value" xml:space="preserve">
+    <value>Valor q de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GlobalQValueFilterControls_TryGetFilter_The_q_value_cutoff_must_be_a_number_between_0_and_1__or_empty_to_add_every_entry" xml:space="preserve">
+    <value>El valor de corte del valor q debe ser un número entre 0 y 1, o estar vacío para agregar todas las entradas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides_Add_All" xml:space="preserve">
+    <value>Agregar todo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides_Add_all_peptides_from__0__library" xml:space="preserve">
+    <value>Agregar todos los péptidos de la biblioteca {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides_All_library_peptides_already_exist_in_the_current_document" xml:space="preserve">
+    <value>Todos los péptidos de la biblioteca ya existen en el documento actual.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides_entries" xml:space="preserve">
+    <value>Entradas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides_entry" xml:space="preserve">
+    <value>Entrada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides_Matching_Molecules" xml:space="preserve">
+    <value>Buscando coincidencias de moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides_Matching_molecules_to_the_current_document_settings" xml:space="preserve">
+    <value>Buscando coincidencias de las moléculas con la configuración actual del documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides_Matching_Peptides" xml:space="preserve">
+    <value>Buscando coincidencias de péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides_Matching_peptides_to_the_current_document_settings" xml:space="preserve">
+    <value>Buscando coincidencias de los péptidos con la configuración actual del documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides_No_peptides_match_the_current_document_settings" xml:space="preserve">
+    <value>Ningún péptido coincide con la configuración actual del documento.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides_Please_retry_this_operation" xml:space="preserve">
+    <value>Vuelva a intentar esta operación.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides_The_document_changed_during_processing" xml:space="preserve">
+    <value>El documento cambió durante el procesamiento.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides_This_operation_will_add__0__1__molecules__2__precursors_and__3__transitions_to_the_document" xml:space="preserve">
+    <value>Esta operación agregará al documento {0} {1} moléculas, {2} precursores y {3} transiciones.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddAllPeptides_This_operation_will_add__0__1__peptides__2__precursors_and__3__transitions_to_the_document" xml:space="preserve">
+    <value>Esta operación agregará al documento {0} {1} péptidos, {2} precursores y {3} transiciones.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddPeptide_Add_library_peptide__0__" xml:space="preserve">
+    <value>Agregar péptido de biblioteca {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddPeptide_Modifications_for_this_peptide_do_not_match_current_document_settings" xml:space="preserve">
+    <value>Las modificaciones de este péptido no coinciden con la configuración actual del documento.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddPeptide_The_peptide__0__already_exists_with_charge__1__in_the_current_document" xml:space="preserve">
+    <value>El péptido {0} ya existe con carga {1} en el documento actual.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddPeptide_The_precursor_m_z__0_F04__is_not_measured_by_the_current_DIA_isolation_scheme_" xml:space="preserve">
+    <value>El m/z del precursor {0:F04} no se mide con el esquema de aislamiento DIA actual.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_AddPeptide_The_precursor_m_z__0_F04__is_outside_the_instrument_range__1__to__2__" xml:space="preserve">
+    <value>El m/z del precursor {0:F04} está fuera del intervalo del instrumento, de {1} a {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_CheckLibraryInSettings_Add_Library" xml:space="preserve">
+    <value>Agregar biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_CheckLibraryInSettings_Would_you_like_to_add_it" xml:space="preserve">
+    <value>¿Desea agregarla?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_EnsureBackgroundProteome_A_background_proteome_is_required_to_associate_proteins" xml:space="preserve">
+    <value>Se requiere un proteoma de fondo para asociar proteínas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_EnsureDigested_An_error_occurred_while_trying_to_process_the_file__0__" xml:space="preserve">
+    <value>Se produjo un error al intentar procesar el archivo {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_EnsureDigested_Copying_database" xml:space="preserve">
+    <value>Copiando base de datos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_EnsureDigested_The_background_proteome___0___is_in_an_older_format___In_order_to_be_able_to_efficiently_find_peptide_sequences__the_background_proteome_should_be_upgraded_to_the_latest_version___Do_you_want_to_upgrade_the_background_proteome_now_" xml:space="preserve">
+    <value>El proteoma de fondo '{0}' tiene un formato antiguo.  Para poder buscar secuencias peptídicas de forma eficiente, el proteoma de fondo debe actualizarse a la versión más reciente.  ¿Desea actualizar el proteoma de fondo ahora?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_MatchModifications_Add_modifications" xml:space="preserve">
+    <value>Agregar modificaciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_MatchModifications_No" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="ViewLibraryDlg_MatchModifications_Yes" xml:space="preserve">
+    <value>Sí</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_UpdateListPeptide_Updating_list_of_peptides" xml:space="preserve">
+    <value>Actualizando lista de péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_UpdateStatusArea_Molecules__0__through__1__of__2__total_" xml:space="preserve">
+    <value>Moléculas {0} a {1} de un total de {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_UpdateStatusArea_Page__0__of__1__" xml:space="preserve">
+    <value>Página {0} de {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_UpdateStatusArea_Peptides__0__through__1__of__2__total" xml:space="preserve">
+    <value>Péptidos {0} a {1} de un total de {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_UpdateUI_CCS__" xml:space="preserve">
+    <value>CCS: </value>
+    <comment>CCS is abbreviation for Collision Cross Section</comment>
+  </data>
+  <data name="ViewLibraryDlg_UpdateUI_Failure_loading_spectrum_Library_may_be_corrupted" xml:space="preserve">
+    <value>Error al cargar el espectro. Es posible que la biblioteca esté dañada.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_UpdateUI_File" xml:space="preserve">
+    <value>Archivo: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_UpdateUI_IM__" xml:space="preserve">
+    <value>IM: </value>
+    <comment>&gt;IM is abbreviation for Ion Mobility</comment>
+  </data>
+  <data name="ViewLibraryDlg_UpdateUI_RT" xml:space="preserve">
+    <value>RT</value>
+  </data>
+  <data name="ViewLibraryDlg_UpdateUI_Unauthorized_access_attempting_to_read_from_library_" xml:space="preserve">
+    <value>Acceso no autorizado al intentar leer de la biblioteca.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_ViewLibraryDlg_Activated_The_library__0__is_no_longer_available_in_the_Skyline_settings__Reload_the_library_explorer_" xml:space="preserve">
+    <value>La biblioteca {0} ya no está disponible en la configuración de Skyline. ¿Desea volver a cargar el explorador de bibliotecas?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryDlg_ViewLibraryDlg_Activated_There_are_no_libraries_in_the_current_settings" xml:space="preserve">
+    <value>No hay bibliotecas en la configuración actual.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Molecules" xml:space="preserve">
+    <value>Moléculas de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Peptides" xml:space="preserve">
+    <value>Péptidos de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibraryPepMatching_AddProteomePeptides_Skipping__0__already_present" xml:space="preserve">
+    <value>Se omite {0}, ya presente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewLibSpectrumGraphItem_Title__0__1_" xml:space="preserve">
+    <value>{0}{1} m/z</value>
+  </data>
+  <data name="ViewLibSpectrumGraphItem_Title__0__1__Charge__2__" xml:space="preserve">
+    <value>{0}{1}, carga {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WindowMargin_ASYMMETRIC_Asymmetric" xml:space="preserve">
+    <value>Asimétrico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WindowMargin_NONE_None" xml:space="preserve">
+    <value>Ninguno</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WindowMargin_SYMMETRIC_Symmetric" xml:space="preserve">
+    <value>Simétrico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WindowType_EXTRACTION_Extraction" xml:space="preserve">
+    <value>Extracción</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WindowType_MEASUREMENT_Measurement" xml:space="preserve">
+    <value>Medición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumGraphItem_library_entry_provides_only_precursor_values" xml:space="preserve">
+    <value>
+
+Esta entrada de la biblioteca solo contiene información
+del precursor; no hay ningún espectro que mostrar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanSettingsControl_Initialize_minutes_of_detected_features" xml:space="preserve">
+    <value>minutos de las características detectadas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanSettingsControl_InitializeFeatureDetectionUI_Hardklor_looks_for_isotope_envelopes_representing_charges_1__0___The_library_will_contain_only_ions_with_the_charges_listed_here_" xml:space="preserve">
+    <value>Hardklor busca envolventes isotópicas que representen las cargas 1-{0}. La biblioteca resultante solo contendrá iones con las cargas indicadas aquí.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanSettingsControl_InitializeFeatureDetectionUI_This_is_the_value_assumed_by_Hardklor__it_cannot_be_adjusted_" xml:space="preserve">
+    <value>Este es el valor que supone Hardklor; no se puede ajustar.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanSettingsControl_InitializeMs1FilterUI_Sets_the_MS_data_type_for_Hardklor_s_FWHM_calculation__Normally_set_to_Centroided_" xml:space="preserve">
+    <value>Establece el tipo de datos de MS para el cálculo de FWHM de Hardklor. Normalmente se establece en Centroide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanSettingsControl_InitializeMs1FilterUI_Sets_the_mass_analyzer_type_for_Hardklor_s_FWHM_calculation_" xml:space="preserve">
+    <value>Establece el tipo de analizador de masas para el cálculo de FWHM de Hardklor.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanSettingsControl_ModifyOptionsForImportPeptideSearchWizard_Instrument_Values" xml:space="preserve">
+    <value>Valores del &amp;instrumento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanSettingsControl_ModifyOptionsForImportPeptideSearchWizard_Instrument_Values_from_Full_Scan_Settings" xml:space="preserve">
+    <value>Valores del instrumento (de la configuración de barrido completo)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanSettingsControl_GetRetentionTimeFilterWarning_EncourageFullGradient" xml:space="preserve">
+    <value>Los métodos {0} suelen especificar el intervalo de tiempo en el que el espectrómetro de masas adquiere espectros.
+
+Normalmente no es necesario aplicar el filtrado por tiempo de retención en Skyline, y puede dar lugar a cromatogramas de iones extraídos truncados.
+
+Use esta opción solo si su método de adquisición incluye varias dianas con el mismo m/z.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModel_ExplictPeakBoundsWarning" xml:space="preserve">
+    <value>¿Está seguro de que desea entrenar un modelo de puntuación de picos para este documento?
+      
+Este documento usa límites de pico procedentes de bibliotecas espectrales. Cuando se usan estos límites, Skyline no realiza su propia detección de picos.
+
+Antes de entrenar un modelo de puntuación de picos, se recomienda seguir estos pasos:
+
+1. Vaya a la pestaña "Configuración &gt; Configuración de péptidos - Bibliotecas" y haga clic en "Editar lista".
+2. Seleccione una biblioteca, haga clic en "Editar" y desactive la casilla "Usar límites de pico explícitos".
+3. Vaya a "Edición &gt; Administrar resultados" y haga clic en el botón "Volver a puntuar".
+
+Así Skyline dispondrá de diversos picos candidatos para evaluar la calidad de los picos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditPeakScoringModelDlg_ShowEditPeakScoringModelDlg_Train_Model" xml:space="preserve">
+    <value>Entrenar modelo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_ValidateBuilder_You_must_specify_a_valid_path_to_a_Skyline_document_to_learn_from_" xml:space="preserve">
+    <value>Debe especificar una ruta válida a un documento de Skyline del que aprender.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_GetDocumentToPredict_Digesting__0__with_the_document_settings" xml:space="preserve">
+    <value>Digiriendo {0} con la configuración del documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_GetDocumentToPredict_Digesting_FASTA" xml:space="preserve">
+    <value>Digiriendo FASTA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_GetDocumentToPredict_Failed_digesting_the_FASTA_file__0__" xml:space="preserve">
+    <value>No se pudo digerir el archivo FASTA {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_GetDocumentToPredict_The_FASTA_file__0__gave_no_peptides_with_the_document_settings_" xml:space="preserve">
+    <value>El archivo FASTA {0} no produjo ningún péptido con la configuración del documento.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_ValidatePage_Choose_the_protein_FASTA_file_to_predict_the_library_for_" xml:space="preserve">
+    <value>Elija el archivo FASTA de proteínas para el que se predecirá la biblioteca.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_ValidatePage_The_FASTA_file__0__does_not_exist_" xml:space="preserve">
+    <value>El archivo FASTA {0} no existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_ValidatePage_Choose_the_FASTA_file_of_the_entrapment_peptides_" xml:space="preserve">
+    <value>Elija el archivo FASTA de los péptidos de entrapment.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsUI_EditSpectrumFilter_MS1_or_MS_MS_filtering_must_be_enabled_on_the_Full_Scan_tab_in_order_to_use_this_feature_" xml:space="preserve">
+    <value>Para usar esta función, el filtrado de MS1 o de MS/MS debe estar habilitado en la pestaña Barrido completo.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_CreateCarafeBuilder_Add_peptide_precursors_to_the_document_to_build_a_library_from_Carafe_predictions_" xml:space="preserve">
+    <value>Agregue precursores de péptidos al documento para crear una biblioteca a partir de las predicciones de Carafe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCarafeModelDlg_ValidateModelPath_The_file__0__does_not_exist_" xml:space="preserve">
+    <value>El archivo {0} no existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCarafeModelDlg_ValidateModelPath_The_file__0__is_not_a_valid_fine_tuned_Carafe_model_" xml:space="preserve">
+    <value>El archivo {0} no es un modelo de Carafe con ajuste fino válido.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCarafeModelDlg_OkDialog_The_model__0__already_exists_" xml:space="preserve">
+    <value>El modelo {0} ya existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCarafeModelDlg_GetModelPath_Fine_tuned_Carafe_models" xml:space="preserve">
+    <value>Modelos de Carafe con ajuste fino</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CarafeModelChoice_GetDetails__0__min_gradient" xml:space="preserve">
+    <value>gradiente de {0} min</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CarafeModelChoice_PrecursorMzRange__0___1_" xml:space="preserve">
+    <value>{0}-{1}</value>
+  </data>
+  <data name="CarafeModelChoice_GetDetails_NCE__0_" xml:space="preserve">
+    <value>NCE {0}</value>
+  </data>
+  <data name="BuildLibraryDlg_InstallCudaRuntime_Predicting_on_the_GPU_needs_the_NVIDIA_CUDA_runtime" xml:space="preserve">
+    <value>La predicción en la GPU necesita el entorno de ejecución NVIDIA CUDA, una descarga de {0} GB desde nuget.org que ocupa aproximadamente el doble en disco.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_InstallCudaRuntime_Download" xml:space="preserve">
+    <value>Descargar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_UpdateUseGpu_Looking_for_an_NVIDIA_GPU" xml:space="preserve">
+    <value>Buscando una GPU NVIDIA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_UpdateModificationWarning_Limited_or_no_support_for__0_" xml:space="preserve">
+    <value>Compatibilidad limitada o nula para: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_InstallCudaRuntime_Failed_to_download_the_NVIDIA_CUDA_runtime_" xml:space="preserve">
+    <value>No se pudo descargar el entorno de ejecución NVIDIA CUDA.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSettingsUI_UpdateAlignmentDropdown_Tooltip" xml:space="preserve">
+    <value>Elija la estrategia de alineación de tiempos de retención para asignar los tiempos de retención de las identificaciones MS/MS de las bibliotecas a los archivos de resultados del documento,
+y entre los archivos de resultados del documento para la imputación de límites de pico.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_BuildLibraryDlg_A_reverse_sequence_decoy_of_every_peptide__paired_with_its_target_in_the_library" xml:space="preserve">
+    <value>Un señuelo de secuencia inversa de cada péptido, emparejado con su diana en la biblioteca.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryDlg_BuildLibraryDlg_Peptides_not_expected_in_the_sample__flagged_as_entrapment_in_the_library_to_measure_the_false_discovery_rate" xml:space="preserve">
+    <value>Péptidos que no se esperan en la muestra, marcados como entrapment en la biblioteca, para medir la tasa de falsos descubrimientos de una búsqueda.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EntrapmentPercentControls_SetToolTips_Shuffled_peptides_on_entrapment_proteins_of_their_own__as_a_percentage_of_the_targets__to_measure_the_true_false_discovery_rate_of_a_search_" xml:space="preserve">
+    <value>Péptidos barajados en proteínas de entrapment propias, como porcentaje de las dianas, para medir la tasa real de falsos descubrimientos de una búsqueda.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EntrapmentPercentControls_SetToolTips_Shuffled_peptides_placed_on_real_target_proteins__as_a_percentage_of_the_targets__so_protein_aware_scoring_is_audited_too__With_the_entrapment_percentage__the_total_entrapment_added_" xml:space="preserve">
+    <value>Péptidos barajados colocados en proteínas diana reales, como porcentaje de las dianas, para auditar también la puntuación que tiene en cuenta las proteínas. Junto con el porcentaje de entrapment, da el total de entrapment agregado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EntrapmentPercentControls_Validate_The_entrapment_percentages_together_must_be_at_least__0___and_at_most__1___" xml:space="preserve">
+    <value>Los porcentajes de entrapment deben sumar como mínimo {0}% y como máximo {1}%.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>
