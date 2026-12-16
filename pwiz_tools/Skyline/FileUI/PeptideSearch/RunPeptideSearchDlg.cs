@@ -485,10 +485,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 DecoysInLibrary = !predictsLibrary && OspreyHelpers.LibraryHasDecoyPairs(libraryPath),
                 EntrapmentRatio = ConverterSettingsControl.PredictsEntrapment
                     ? EntrapmentPercentControls.ToRatio(ConverterSettingsControl.EntrapmentPercent)
-                    : (double?) null,
+                    : null,
                 EntrapmentInTargetsRatio = ConverterSettingsControl.PredictsEntrapment
                     ? EntrapmentPercentControls.ToRatio(ConverterSettingsControl.EntrapmentInTargetsPercent)
-                    : (double?) null,
+                    : null,
                 ModelPath = model != null && !model.IsDefault ? model.FilePath : null,
                 TrainingInputs = predictsLibrary && !LibraryModelControl.UseExistingModel ? LibraryModelControl.TuningFiles : new List<string>(),
                 TorchRuntimesDirectory = LibraryModelControl.TorchRuntimes.RuntimesDirectory,
