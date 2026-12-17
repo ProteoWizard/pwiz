@@ -25,7 +25,7 @@ using pwiz.Skyline.Model.DocSettings;
 namespace pwiz.Skyline.Model
 {
     /// <summary>
-    /// Ion Mobility and Collisional Cross Section information for Transition Groups
+    /// Ion Mobility and Collision Cross Section information for Transition Groups
     /// </summary>
     public sealed class TransitionGroupIonMobilityInfo : Immutable, IEquatable<TransitionGroupIonMobilityInfo>
     {

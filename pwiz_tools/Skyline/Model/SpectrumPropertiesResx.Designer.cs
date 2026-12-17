@@ -142,7 +142,7 @@ namespace pwiz.Skyline.Model {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Collisional cross section (CCS) of the ion isolated to acquire the spectrum.
+        ///   Looks up a localized string similar to Collision cross section (CCS) of the ion isolated to acquire the spectrum.
         /// </summary>
         internal static string Description_CCS {
             get {

@@ -1228,7 +1228,7 @@ namespace pwiz.Skyline.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Missing collisional cross section value on line {0}..
+        ///   Looks up a localized string similar to Missing collision cross section value on line {0}..
         /// </summary>
         public static string CollisionalCrossSectionGridViewDriverBase_ValidateRow_Missing_collisional_cross_section_value_on_line__0__ {
             get {
@@ -1258,7 +1258,7 @@ namespace pwiz.Skyline.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The pasted text must at a minimum contain columns for peptide and adduct, along with collisional cross section and/or ion mobility..
+        ///   Looks up a localized string similar to The pasted text must at a minimum contain columns for peptide and adduct, along with collision cross section and/or ion mobility..
         /// </summary>
         public static string CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_pasted_text_must_at_a_minimum_contain_columns_for_peptide_and_adduct__along_with_collisional_cross_section_and_or_ion_mobility_ {
             get {
@@ -6109,7 +6109,7 @@ namespace pwiz.Skyline.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Collisional cross section values must be greater than 0..
+        ///   Looks up a localized string similar to Collision cross section values must be greater than 0..
         /// </summary>
         public static string MeasuredCollisionalCrossSection_Validate_Collisional_cross_section_values_must_be_greater_than_0_ {
             get {
@@ -10688,7 +10688,7 @@ namespace pwiz.Skyline.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid collisional cross section value {0}.
+        ///   Looks up a localized string similar to Invalid collision cross section value {0}.
         /// </summary>
         public static string SmallMoleculeTransitionListReader_ReadPrecursorOrProductColumns_Invalid_collisional_cross_section_value__0_ {
             get {
@@ -11662,7 +11662,7 @@ namespace pwiz.Skyline.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Measured collisional cross section values must be valid decimal numbers greater than zero..
+        ///   Looks up a localized string similar to Measured collision cross section values must be valid decimal numbers greater than zero..
         /// </summary>
         public static string ValidatingIonMobilityPeptide_ValidateCollisionalCrossSection_Measured_collisional_cross_section_values_must_be_valid_decimal_numbers_greater_than_zero_ {
             get {

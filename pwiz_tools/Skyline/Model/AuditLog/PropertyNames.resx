@@ -1065,7 +1065,7 @@
     <value>Retention time window</value>
   </data>
   <data name="ExplicitTransitionGroupValues_CollisionalCrossSectionSqA" xml:space="preserve">
-    <value>Collisional Cross Section (sqA)</value>
+    <value>Collision Cross Section (sqA)</value>
   </data>
   <data name="ExplicitTransitionGroupValues_CollisionEnergy" xml:space="preserve">
     <value>Collision energy</value>

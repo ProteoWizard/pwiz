@@ -913,6 +913,8 @@ namespace pwiz.Skyline.Model
                     transitionPeak.IonMobility = transitionChromInfo.IonMobility.IonMobility.Mobility;
                     transitionPeak.IonMobilityWindow = transitionChromInfo.IonMobility.IonMobilityExtractionWindowWidth;
                     transitionPeak.IonMobilityCollisionCrossSection = transitionChromInfo.IonMobility.CollisionalCrossSectionSqA;
+                    transitionPeak.ObservedIonMobility = transitionChromInfo.ObservedIonMobility;
+                    transitionPeak.ObservedCollisionCrossSection = transitionChromInfo.ObservedCcs;
                     transitionPeak.Area = transitionChromInfo.Area;
                     transitionPeak.BackgroundArea = transitionChromInfo.BackgroundArea;
                     transitionPeak.Height = transitionChromInfo.Height;
@@ -1007,10 +1009,10 @@ namespace pwiz.Skyline.Model
                         
                         // If the target peak is exactly the same as the proposed change and userSet is not overriding,
                         // simply return the original node unchanged
-                        if (chromInfo.EquivalentTolerant(fileId, step, peak) && !chromInfo.UserSet.IsOverride(userSet))
+                        if (chromInfo.EquivalentTolerant(fileId, step, peak, ionMobility) && !chromInfo.UserSet.IsOverride(userSet))
                             return this;
 
-                        listChromInfoNew.Add(chromInfo.ChangePeak(peak, userSet));
+                        listChromInfoNew.Add(chromInfo.ChangePeak(peak, userSet, ionMobility));
                         peakAdded = true;
                     }
                     else

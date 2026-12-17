@@ -319,7 +319,7 @@
     <value>155, 17</value>
   </metadata>
   <data name="btnImportFromLibrary.ToolTip" xml:space="preserve">
-    <value>Import collisional cross section data from external files</value>
+    <value>Import collision cross section data from external files</value>
   </data>
   <data name="&gt;&gt;btnImportFromLibrary.Name" xml:space="preserve">
     <value>btnImportFromLibrary</value>
@@ -475,7 +475,7 @@
     <value>True</value>
   </metadata>
   <data name="columnCollisionalCrossSection.HeaderText" xml:space="preserve">
-    <value>Collisional Cross Section (sqA)</value>
+    <value>Collision Cross Section (sqA)</value>
   </data>
   <data name="columnCollisionalCrossSection.Width" type="System.Int32, mscorlib">
     <value>135</value>
