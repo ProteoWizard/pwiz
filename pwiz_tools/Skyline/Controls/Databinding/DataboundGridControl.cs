@@ -597,7 +597,7 @@ namespace pwiz.Skyline.Controls.Databinding
             _boundDataGridViewPasteHandler.PerformUndoableOperation(DatabindingResources.DataboundGridControl_FillDown_Fill_Down,
                 longWaitBroker => DoFillDown(longWaitBroker, propertyDescriptors, firstRowIndex, lastRowIndex),
                 new DataGridViewPasteHandler.BatchModifyInfo(DataGridViewPasteHandler.BatchModifyAction.FillDown,
-                    BindingListSource.ViewInfo.Name, BindingListSource.RowFilter));
+                    BindingListSource.ViewInfo.Name, SkylineViewContext.GetViewNameLogText(BindingListSource), BindingListSource.RowFilter));
             return false;
         }
         

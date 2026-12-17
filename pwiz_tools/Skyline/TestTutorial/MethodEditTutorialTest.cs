@@ -35,6 +35,7 @@ using pwiz.Skyline.Controls.SeqNode;
 using pwiz.Skyline.EditUI;
 using pwiz.Skyline.FileUI;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
@@ -51,6 +52,19 @@ namespace pwiz.SkylineTestTutorial
     {
         private const string YEAST_ATLAS = "Yeast (Atlas)"; // Not L10N
         private const string YEAST_GPM = "Yeast (GPM)"; // Not L10N
+
+        /// <summary>
+        /// The pasted peptide list gets a default name, which is in the language the test runs in,
+        /// so the logs show the default name of each language.
+        /// </summary>
+        protected override AuditLogEntry PrepareAuditLogEntry(AuditLogEntry entry)
+        {
+            const string fastaNamePrefix = @">>";
+            var defaultNameLogText = AuditLogFormat.Format(ModelResources.ResourceManager,
+                nameof(ModelResources.SrmDocument_GetPeptideGroupId_peptides));
+            return ReplaceAuditLogText(entry, fastaNamePrefix + ModelResources.SrmDocument_GetPeptideGroupId_peptides,
+                fastaNamePrefix + defaultNameLogText);
+        }
 
         [TestMethod]
         public void TestMethodEditTutorial()

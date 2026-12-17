@@ -443,10 +443,37 @@ namespace pwiz.Skyline.Controls.Databinding
         }
 
         /// <summary>
-        /// Audit log text for a view name, which names a built-in view of the Document Grid
-        /// independent of language.
+        /// Audit log text for the name of the view a grid shows, or null if it shows none.
         /// </summary>
-        public static string GetViewNameLogText(string viewName)
+        public static string GetViewNameLogText(BindingListSource bindingListSource)
+        {
+            var viewInfo = bindingListSource?.ViewInfo;
+            if (viewInfo == null)
+                return null;
+            return bindingListSource.ViewContext is SkylineViewContext viewContext
+                ? viewContext.GetViewNameLogText(viewInfo)
+                : viewInfo.Name;
+        }
+
+        /// <summary>
+        /// Audit log text for the name of a view, independent of language for a view whose name
+        /// Skyline gave it in the current language: a built-in view, or a report Skyline added to
+        /// the main reports. Any other name is logged as it is.
+        /// </summary>
+        public virtual string GetViewNameLogText(ViewInfo viewInfo)
+        {
+            var viewGroupId = viewInfo.ViewGroup.Id;
+            if (Equals(viewGroupId, ViewGroup.BUILT_IN.Id))
+                return GetBuiltInViewNameLogText(viewInfo.Name);
+            if (Equals(viewGroupId, PersistedViews.MainGroup.Id) &&
+                PersistedViews.GetLocalizedReportNames().Values.Any(viewName => Equals(viewName, viewGroupId.ViewName(viewInfo.Name))))
+            {
+                return AuditLogTokens.FromLocalizedText(viewInfo.Name, Resources.ResourceManager, ModelResources.ResourceManager);
+            }
+            return viewInfo.Name;
+        }
+
+        private static string GetBuiltInViewNameLogText(string viewName)
         {
             var builtInNames = new[]
             {

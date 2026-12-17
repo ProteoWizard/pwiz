@@ -34,6 +34,7 @@ using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.AuditLog.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
+using pwiz.Skyline.Model.Results.Spectra;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
@@ -126,6 +127,16 @@ namespace pwiz.SkylineTestFunctional
 
             // A resource a later version may have added displays as its name
             VerifyStringLocalization(@"NoSuchKey", @"{8:Skyline.Model.ModelResources:NoSuchKey}");
+
+            // A spectrum filter is stored as its invariant filter string and displays as the filter
+            // editor shows it
+            var filter = SpectrumClassFilter.ParseFilterString(@"MsLevel = 2 and CollisionEnergy = 20.5");
+            AssertEx.Contains(filter.AuditLogText, @"20.5");
+            VerifyStringLocalization(filter.GetText(false), filter.AuditLogText);
+
+            // A value of a type a later version may have added displays as its invariant text
+            const string valueText = @"a|b{c}\d";
+            VerifyStringLocalization(valueText, AuditLogFormat.Value(@"no_such_type", valueText));
         }
 
         /// <summary>

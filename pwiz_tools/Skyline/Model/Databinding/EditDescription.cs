@@ -74,10 +74,11 @@ namespace pwiz.Skyline.Model.Databinding
         /// Returns an EditDescription with a message from resources, shown in the current language
         /// and logged independent of language.
         /// </summary>
-        public static EditDescription Message(ElementRef elementRef, ResourceManager resourceManager, string key)
+        public static EditDescription Message(ElementRef elementRef, ResourceManager resourceManager, string key, params object[] args)
         {
-            return new EditDescription(null, AuditLogFormat.Format(resourceManager, key), elementRef, null)
-                { _message = resourceManager.GetString(key) };
+            var format = resourceManager.GetString(key);
+            return new EditDescription(null, AuditLogFormat.Format(resourceManager, key, args), elementRef, null)
+                { _message = args.Length == 0 ? format : string.Format(format, args) };
         }
 
         public IColumnCaption ColumnCaption { get; private set; }

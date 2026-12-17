@@ -344,6 +344,7 @@ namespace pwiz.Skyline.Model.AuditLog
 
         private const int MIN_EXPR_LEN = 3; // i + : + x...
         private const int EXTRA_SPACE = 2; // { + }
+        private const int MAX_PARSE_INDEX_DIGITS = 2;
 
         // These are referred to by index in log strings.
         // For instance, the string "{2:Missing}" (above) would get localized by
@@ -359,7 +360,8 @@ namespace pwiz.Skyline.Model.AuditLog
             (s,l,c,t) => ParseEnum(s, c, t),
             (s,l,c,t) => AuditLogTokens.ParseNumber(s, c),
             (s,l,c,t) => AuditLogTokens.ParseFormat(s, l, c, t),
-            (s,l,c,t) => AuditLogTokens.ParseList(s, l, c, t)
+            (s,l,c,t) => AuditLogTokens.ParseList(s, l, c, t),
+            (s,l,c,t) => AuditLogTokens.ParseValue(s, c)
         };
 
         public LogMessage(LogLevel level, MessageInfo info, bool expanded)
@@ -557,10 +559,13 @@ namespace pwiz.Skyline.Model.AuditLog
                             if (expr.Length >= MIN_EXPR_LEN)
                             {
                                 var expression = expr.ToString();
-                                // TODO: replace with meaningful constants. Consider allowing n-digit parse indices
-                                if (expression[1] == ':' && int.TryParse(expression[0].ToString(), out var index))
-                                    yield return new ExpansionToken(i - expression.Length - 1, expression.Length + EXTRA_SPACE, index,
-                                        expression.Substring(2));
+                                var indexLength = GetParseIndexLength(expression, 0);
+                                if (indexLength > 0)
+                                {
+                                    yield return new ExpansionToken(i - expression.Length - 1, expression.Length + EXTRA_SPACE,
+                                        int.Parse(expression.Substring(0, indexLength), CultureInfo.InvariantCulture),
+                                        expression.Substring(indexLength + 1));
+                                }
                             }
 
                             expr.Clear();
@@ -584,22 +589,33 @@ namespace pwiz.Skyline.Model.AuditLog
             /// </summary>
             private static ExpansionToken GetEscapedToken(string str, int start)
             {
-                if (start + 2 >= str.Length || str[start + 2] != ':' ||
-                    !AuditLogFormat.IsEscapedParseIndex(str[start + 1] - '0'))
-                {
+                var indexLength = GetParseIndexLength(str, start + 1);
+                if (indexLength == 0)
                     return null;
-                }
-                for (var i = start + 3; i < str.Length; i++)
+                var parseIndex = int.Parse(str.Substring(start + 1, indexLength), CultureInfo.InvariantCulture);
+                if (!AuditLogFormat.IsEscapedParseIndex(parseIndex))
+                    return null;
+                var inputStart = start + indexLength + 2;
+                for (var i = inputStart; i < str.Length; i++)
                 {
                     if (str[i] == AuditLogFormat.ESCAPE)
                         i++;
                     else if (str[i] == '}')
-                    {
-                        return new ExpansionToken(start, i - start + 1, str[start + 1] - '0',
-                            str.Substring(start + 3, i - start - 3));
-                    }
+                        return new ExpansionToken(start, i - start + 1, parseIndex, str.Substring(inputStart, i - inputStart));
                 }
                 return null;
+            }
+
+            /// <summary>
+            /// The number of digits in the parse index at <paramref name="start"/>, which a colon
+            /// must follow, or 0 if there is no parse index there.
+            /// </summary>
+            private static int GetParseIndexLength(string str, int start)
+            {
+                var end = start;
+                while (end < str.Length && end - start < MAX_PARSE_INDEX_DIGITS && str[end] >= '0' && str[end] <= '9')
+                    end++;
+                return end > start && end < str.Length && str[end] == ':' ? end - start : 0;
             }
 
             public string Parse(string s, LogLevel logLevel, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)

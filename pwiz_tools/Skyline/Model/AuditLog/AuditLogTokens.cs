@@ -27,9 +27,11 @@ using System.Linq;
 using System.Reflection;
 using System.Resources;
 using System.Text.RegularExpressions;
+using System.Threading;
 using pwiz.BiblioSpec;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model.Results.Spectra;
 using pwiz.Skyline.Util.Extensions;
 
 namespace pwiz.Skyline.Model.AuditLog
@@ -55,6 +57,16 @@ namespace pwiz.Skyline.Model.AuditLog
 
         private static readonly ConcurrentDictionary<string, ResourceManager[]> RESOURCE_MANAGERS =
             new ConcurrentDictionary<string, ResourceManager[]>();
+
+        /// <summary>
+        /// The types a value token may hold, by the name written in the token, each with the
+        /// function that turns the invariant text of a value into the text shown for it in the
+        /// current language. The names are written into audit logs and cannot be changed.
+        /// </summary>
+        private static readonly IDictionary<string, Func<string, string>> VALUE_TYPES = new Dictionary<string, Func<string, string>>
+        {
+            { SpectrumClassFilter.AUDIT_LOG_VALUE_TYPE, SpectrumClassFilter.GetAuditLogDisplayText }
+        };
 
         /// <summary>
         /// Log text for delimited text a user pasted or typed, such as a transition list, read with
@@ -172,6 +184,32 @@ namespace pwiz.Skyline.Model.AuditLog
                 return string.Empty;
             var items = AuditLogFormat.SplitEscaped(input).Select(item => LogMessage.ParseLogString(item, logLevel, cultureUI, docType));
             return items.ToDsvLine(TextUtil.GetCsvSeparator(GetFormatCulture(cultureUI)));
+        }
+
+        /// <summary>
+        /// Text for a value token, as its type shows the value in the language of
+        /// <paramref name="cultureUI"/>, or the invariant text for a type this version does not have.
+        /// </summary>
+        public static string ParseValue(string input, CultureInfo cultureUI)
+        {
+            var parts = AuditLogFormat.SplitEscaped(input);
+            var invariantText = parts[parts.Count - 1];
+            if (parts.Count != 2 || !VALUE_TYPES.TryGetValue(parts[0], out var getDisplayText))
+                return invariantText;
+            var thread = Thread.CurrentThread;
+            var originalCulture = thread.CurrentCulture;
+            var originalUICulture = thread.CurrentUICulture;
+            try
+            {
+                thread.CurrentUICulture = cultureUI;
+                thread.CurrentCulture = GetFormatCulture(cultureUI);
+                return getDisplayText(invariantText);
+            }
+            finally
+            {
+                thread.CurrentCulture = originalCulture;
+                thread.CurrentUICulture = originalUICulture;
+            }
         }
 
         /// <summary>

@@ -34,7 +34,8 @@ namespace pwiz.Common.SystemUtil
     /// number formatted in the current culture: use these tokens instead, so that the same change
     /// reads correctly in every language.
     /// <para>The format and list tokens hold other log text, which may itself contain tokens, so
-    /// their input is escaped and runs to the first unescaped closing brace.</para>
+    /// their input is escaped and runs to the first unescaped closing brace. The value token's
+    /// input is escaped the same way, because the text a type is written as may hold braces.</para>
     /// </summary>
     public static class AuditLogFormat
     {
@@ -93,6 +94,16 @@ namespace pwiz.Common.SystemUtil
         }
 
         /// <summary>
+        /// Log text for a value of a type that Skyline knows how to display, stored as the text the
+        /// type is written as independent of language and displayed as the type shows itself in the
+        /// language showing the log. Shows the invariant text where the type is not known.
+        /// </summary>
+        public static string Value(string typeName, string invariantText)
+        {
+            return GetEscapedParseString(ParseStringType.value, new[] { typeName, invariantText });
+        }
+
+        /// <summary>
         /// Log text for the list separator alone, as between charges in "++, +5".
         /// </summary>
         public static string ListSeparator()
@@ -125,7 +136,8 @@ namespace pwiz.Common.SystemUtil
 
         public static bool IsEscapedParseIndex(int parseIndex)
         {
-            return parseIndex == (int) ParseStringType.format || parseIndex == (int) ParseStringType.list;
+            return parseIndex == (int) ParseStringType.format || parseIndex == (int) ParseStringType.list ||
+                   parseIndex == (int) ParseStringType.value;
         }
 
         /// <summary>

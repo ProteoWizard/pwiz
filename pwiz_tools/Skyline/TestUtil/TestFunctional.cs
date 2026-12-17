@@ -2785,13 +2785,49 @@ namespace pwiz.SkylineTestUtil
             }
 
             LogNewEntries(entry.Parent);
+            var preparedEntry = PrepareAuditLogEntry(entry);
+            var preparedLastLoggedEntry = lastLoggedEntry == null ? null : PrepareAuditLogEntry(lastLoggedEntry);
             foreach (var culture in AuditLogCultures)
             {
-                var text = LocalizationHelper.CallWithCulture(culture, () => lastLoggedEntry == null
-                    ? AuditLogEntryToString(entry) + Environment.NewLine
-                    : AuditLogEntryDiffToString(entry, lastLoggedEntry));
+                var text = LocalizationHelper.CallWithCulture(culture, () => preparedLastLoggedEntry == null
+                    ? AuditLogEntryToString(preparedEntry) + Environment.NewLine
+                    : AuditLogEntryDiffToString(preparedEntry, preparedLastLoggedEntry));
                 AppendToLogFile(GetLogFilePath(AuditLogDir, culture), text);
             }
+        }
+
+        /// <summary>
+        /// Changes an audit log entry before it is written to the log of each language. A test
+        /// overrides this when it knows that text in an entry depends on the language the test runs
+        /// in, such as a default name Skyline gave something, and can replace that text with a token
+        /// that shows it in each language (see <see cref="ReplaceAuditLogText"/>). The entry in the
+        /// document is not changed.
+        /// </summary>
+        protected virtual AuditLogEntry PrepareAuditLogEntry(AuditLogEntry entry)
+        {
+            return entry;
+        }
+
+        /// <summary>
+        /// Returns the entry with every occurrence of <paramref name="oldText"/> in its messages and
+        /// extra info replaced by <paramref name="newText"/>.
+        /// </summary>
+        protected static AuditLogEntry ReplaceAuditLogText(AuditLogEntry entry, string oldText, string newText)
+        {
+            string Replace(string text) => text?.Replace(oldText, newText);
+            MessageInfo ReplaceInMessage(LogMessage message) => new MessageInfo(message.Type, message.DocumentType,
+                message.Names.Select(name => (object) Replace(name)).ToArray());
+
+            var allInfo = entry.InsertUndoRedoIntoAllInfo ? entry.AllInfo.Skip(1) : entry.AllInfo;
+            var result = entry;
+            if (entry.UndoRedo != null)
+                result = result.ChangeUndoRedo(ReplaceInMessage(entry.UndoRedo));
+            if (entry.Summary != null)
+                result = result.ChangeSummary(ReplaceInMessage(entry.Summary));
+            return result
+                .ChangeAllInfo(allInfo.Select(message =>
+                    new DetailLogMessage(message.Level, ReplaceInMessage(message), message.Reason, message.Expanded)).ToList())
+                .ChangeExtraInfo(Replace(entry.ExtraInfo));
         }
 
         private AuditLogEntry GetLastLogged(AuditLogEntry entry)

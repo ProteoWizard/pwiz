@@ -289,7 +289,7 @@ namespace pwiz.Common.SystemUtil
     }
 
     // These values get written into audit logs by index and can therefore
-    // not be changed. The index is a single digit, so 9 is the last one available.
+    // not be changed.
     public enum ParseStringType
     {
         property_names,
@@ -301,7 +301,8 @@ namespace pwiz.Common.SystemUtil
         enum_fn,
         number,
         format,
-        list
+        list,
+        value
     }
 
     public class AuditLogParseHelper
