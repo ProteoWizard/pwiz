@@ -152,7 +152,7 @@
     <extension id="PROJECT_EXT_1356" type="CloudImage">
       <parameters>
         <param name="agent_pool_id" value="-2" />
-        <param name="amazon-id" value="ami-0070d3b6582cdf6a8" />
+        <param name="amazon-id" value="ami-0c7eac4f08469a032" />
         <param name="image-instances-limit" value="3" />
         <param name="image-name-prefix" value="pwiz-linux" />
         <param name="instance-type" value="m8i.2xlarge" />
