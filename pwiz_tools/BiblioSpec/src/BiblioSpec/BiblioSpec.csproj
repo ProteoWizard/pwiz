@@ -56,8 +56,12 @@
          prebuilt shim is supplied), as in the cpp build. Otherwise a no-vendor build would
          depend on whether an earlier vendor build left msparser extracted. Pass
          -p:MascotSupport=false (or build.bat 'without-mascot') to compile the Mascot reader
-         out of BiblioSpec. BiblioSpec.Tests.csproj repeats this default. -->
-    <MascotSupport Condition="'$(MascotSupport)' == '' AND ('$(IAgreeToVendorLicenses)' == 'true' OR '$(PwizPrebuiltNativeShimDir)' != '')">true</MascotSupport>
+         out of BiblioSpec. BiblioSpec.Tests.csproj repeats this default.
+
+         Builds for Linux never have it: the Linux libmsparser.a is not position-independent
+         code, so it cannot be linked into the shared library P/Invoke needs. The cpp build
+         linked it into an executable without PIE. -->
+    <MascotSupport Condition="'$(MascotSupport)' == '' AND '$(PwizTargetIsWindows)' == 'true' AND ('$(IAgreeToVendorLicenses)' == 'true' OR '$(PwizPrebuiltNativeShimDir)' != '')">true</MascotSupport>
     <MascotSupport Condition="'$(MascotSupport)' == ''">false</MascotSupport>
 
     <!-- $(PwizPrebuiltNativeShimDir): a directory holding MascotShim.dll, msparser.dll and
@@ -71,7 +75,7 @@
          to fall back on, only a prebuilt.
 
          Windows-targeted builds only: the bundle is Windows binaries, so a Linux-targeted build
-         ignores it and compiles libMascotShim.so from source as before. -->
+         ignores it. -->
     <_MascotShimPrebuilt Condition="'$(MascotSupport)' == 'true' AND '$(PwizPrebuiltNativeShimDir)' != '' AND '$(PwizTargetIsWindows)' == 'true'">true</_MascotShimPrebuilt>
 
     <!-- Same defaults the cpp Jamfile's msparser-path resolver uses
@@ -171,9 +175,9 @@
     <Error Condition="'$(PwizTargetIsWindows)' == 'true' AND '$(OS)' != 'Windows_NT'"
            Code="PWIZ0004"
            Text="Mascot support targets Windows but this build is running on $(OS). MascotShim is a native library compiled by cmake, which cannot cross-compile here. Build it on Windows, or pass --without-mascot (-p:MascotSupport=false) to compile the Mascot reader out." />
-    <Error Condition="'$(PwizTargetIsWindows)' != 'true' AND '$(OS)' == 'Windows_NT'"
+    <Error Condition="'$(PwizTargetIsWindows)' != 'true'"
            Code="PWIZ0004"
-           Text="Mascot support targets Linux but this build is running on Windows. MascotShim is a native library compiled by cmake, which cannot cross-compile here. Build it on Linux, or pass --without-mascot (-p:MascotSupport=false) to compile the Mascot reader out." />
+           Text="Mascot support is not available for Linux: libmsparser.a is not position-independent code and cannot be linked into libMascotShim.so. Leave MascotSupport unset, or pass -p:MascotSupport=false." />
   </Target>
 
   <!-- 3. Configure + build MascotShim. The VS multi-config generator emits

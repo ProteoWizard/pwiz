@@ -16,7 +16,8 @@
 #       Fail if vendor support isn't enabled, instead of silently building a
 #       stripped artifact.
 #   --without-mascot
-#       Skip the MascotShim native wrapper (needs CMake + msparser).
+#       Accepted as build.bat does. Builds for Linux never have Mascot support
+#       (see MascotSupport in BiblioSpec.csproj).
 #   --automated
 #       Tag InformationalVersion "(automated build)".
 #
@@ -82,13 +83,6 @@ fi
 MSBUILD_PROPS=(-p:Configuration="$CONFIG")
 [ "$IAGREE" = 1 ]          && MSBUILD_PROPS+=(-p:IAgreeToVendorLicenses=true)
 [ "$AUTOMATED" = 1 ]       && MSBUILD_PROPS+=(-p:AutomatedBuild=true)
-# Mascot support compiles a native wrapper with cmake (BiblioSpec.csproj, BuildMascotShim), and
-# Skyline's tests build BiblioSpec. A machine without cmake builds without the Mascot reader
-# rather than failing: nothing here tests it, and the vendor readers do not depend on it.
-if [ "$IAGREE" = 1 ] && [ "$WITHOUT_MASCOT" = 0 ] && ! command -v cmake >/dev/null 2>&1; then
-    echo "##teamcity[message text='cmake not found; building without Mascot support (as --without-mascot)' status='WARNING']"
-    WITHOUT_MASCOT=1
-fi
 [ "$WITHOUT_MASCOT" = 1 ]  && MSBUILD_PROPS+=(-p:MascotSupport=false)
 
 if [ "$IAGREE" = 1 ]; then
