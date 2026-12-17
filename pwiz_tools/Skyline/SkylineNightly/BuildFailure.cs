@@ -55,6 +55,10 @@ namespace SkylineNightly
 
         private static readonly Regex BANNER_RULE = new Regex(@"^\s*={10,}\s*$");
 
+        // Terminal color and cursor codes, as in ESC[31;1m. XML 1.0 cannot carry their escape
+        // character, so a description with one in it could not be posted.
+        private static readonly Regex TERMINAL_CODE = new Regex(@"\x1B\[[0-9;?]*[A-Za-z]");
+
         // git log -1 --format=%ci, as in "2026-12-16 15:04:50 -0800"
         private static readonly Regex COMMIT_DATE = new Regex(@"^\s*(\d{4})-(\d{2})-(\d{2})\b");
 
@@ -92,7 +96,7 @@ namespace SkylineNightly
             // ("> ..."), or blank lines
             var output = log.Substring(buildStart)
                 .Split(new[] { "\r\n", "\n" }, StringSplitOptions.None)
-                .Select(line => line.TrimEnd())
+                .Select(line => TERMINAL_CODE.Replace(line, string.Empty).TrimEnd())
                 .Where(line => line.Length > 0 && line[0] != '#' && line[0] != '>')
                 .ToList();
 

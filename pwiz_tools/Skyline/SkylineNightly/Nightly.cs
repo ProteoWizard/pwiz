@@ -329,6 +329,7 @@ namespace SkylineNightly
             var processInfo = CreateSkylineTesterProcessInfo(skylineNightlySkytr);
 
             Process skylineTesterProcess;
+            string unretryableFailure = null;
             do
             {
                 using var logMonitor = new LogFileMonitor(_logDir, LogFileName, _runSpec);
@@ -346,13 +347,17 @@ namespace SkylineNightly
                     return result;
                 }
             }
-            while (RetryTester(skylineTesterProcess, 60));
+            while (RetryTester(skylineTesterProcess, 60, out unretryableFailure));
 
-            return string.Empty;
+            // Reported as an error, so that "indefinitely" stops instead of starting the same
+            // failing build over and over
+            return unretryableFailure ?? string.Empty;
         }
 
-        private bool RetryTester(Process skylineTesterProcess, int maxRetryMinutes)
+        private bool RetryTester(Process skylineTesterProcess, int maxRetryMinutes, out string unretryableFailure)
         {
+            unretryableFailure = null;
+
             // No retry if the wait time is already exceeded
             var actualDuration = DateTime.UtcNow - skylineTesterProcess.StartTime.ToUniversalTime();
             if (actualDuration.TotalMinutes > maxRetryMinutes)
@@ -367,10 +372,11 @@ namespace SkylineNightly
             }
 
             // Nor if the build stopped for a reason no later attempt can fix
-            var unretryableFailure = BuildFailure.FindUnretryableFailure(log);
-            if (unretryableFailure != null)
+            var stopLine = BuildFailure.FindUnretryableFailure(log);
+            if (stopLine != null)
             {
-                Log("No tests run, and retrying cannot fix the build: " + unretryableFailure);
+                unretryableFailure = "No tests run, and retrying cannot fix the build: " + stopLine;
+                Log(unretryableFailure);
                 return false;
             }
 
@@ -1079,6 +1085,10 @@ namespace SkylineNightly
                 : RunType.standard;
             if (runType == RunType.leak)
                 CheckLeakSweepComplete(log);
+            // TestRunner logs the key phrases, so a build that stopped leaves none: post its failure
+            // with the run that was asked for, where its absence would otherwise show
+            else if (testCount == 0 && _runSpec != null)
+                runType = _runSpec.RunType;
             // The working directory in the clone command names the branch (see RunSpec.ShortName)
             var matchBranch = new Regex(@"git\.exe.*clone.*-b.*SkylineTesterForNightly_([a-z]+)").Match(log);
             var branch = !matchBranch.Success ? Branch.master
@@ -1313,7 +1323,8 @@ namespace SkylineNightly
             failure["pass"] = "0";
             failure["test"] = "0";
             failure["language"] = "en";
-            failure.Set(Environment.NewLine + description + Environment.NewLine);
+            // Any other character XML cannot carry would make Post fail to read the XML back
+            failure.Set(Environment.NewLine + ReplaceInvalidXmlChars(description) + Environment.NewLine);
         }
 
         private void ParseFailures(string log)

@@ -288,6 +288,11 @@ namespace pwiz.SkylineTest
             Assert.IsTrue(compileDescription.Split('\n').Length <= BuildFailure.MAX_DESCRIPTION_LINES, compileDescription);
             Assert.IsFalse(compileDescription.Contains(@"# Process cmd had nonzero exit code"), compileDescription);
 
+            // Without terminal color codes, whose escape character the posted XML cannot carry
+            var esc = ((char)27).ToString();
+            var coloredDescription = BuildFailure.Describe(FailedBuildLog(esc + @"[31;1m" + COMPILE_ERROR + esc + @"[0m"));
+            Assert.AreEqual(COMPILE_ERROR, coloredDescription);
+
             // Nothing to describe when the build finished, or never started
             Assert.IsNull(BuildFailure.Describe(SucceededBuildLog()));
             Assert.IsNull(BuildFailure.Describe(@"# Nightly started Wednesday, December 16, 2026 9:00 PM"));
