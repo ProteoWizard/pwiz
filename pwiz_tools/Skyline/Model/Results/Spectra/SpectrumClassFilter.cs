@@ -406,19 +406,37 @@ namespace pwiz.Skyline.Model.Results.Spectra
         }
 
         /// <summary>
-        /// The text shown in the current language for a filter stored in an audit log, or the stored
-        /// filter string if it cannot be read.
+        /// A filter stored in an audit log, read from its invariant filter string, as an object
+        /// whose ToString shows the filter in the current language, or the stored filter string
+        /// if it cannot be read.
         /// </summary>
-        public static string GetAuditLogDisplayText(string invariantFilterString)
+        public static object ParseAuditLogValue(string invariantFilterString)
         {
             try
             {
-                var filter = new SpectrumClassFilter(CreateSerializer(DataSchemaLocalizer.INVARIANT).ParseFilterString(invariantFilterString));
-                return filter.GetText(false);
+                return new AuditLogValue(new SpectrumClassFilter(CreateSerializer(DataSchemaLocalizer.INVARIANT).ParseFilterString(invariantFilterString)));
             }
             catch (FormatException)
             {
                 return invariantFilterString;
+            }
+        }
+
+        /// <summary>
+        /// A filter in an audit log message, shown as <see cref="GetText(bool)"/> shows it.
+        /// </summary>
+        private class AuditLogValue
+        {
+            public AuditLogValue(SpectrumClassFilter filter)
+            {
+                Filter = filter;
+            }
+
+            private SpectrumClassFilter Filter { get; }
+
+            public override string ToString()
+            {
+                return Filter.GetText(false);
             }
         }
 

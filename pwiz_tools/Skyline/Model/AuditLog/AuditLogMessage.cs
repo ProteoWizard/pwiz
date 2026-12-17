@@ -24,6 +24,7 @@ using System.Globalization;
 using System.Linq;
 using System.Resources;
 using System.Text;
+using System.Threading;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Util;
@@ -34,8 +35,11 @@ namespace pwiz.Skyline.Model.AuditLog
     /// <summary>
     /// A message in an audit log: an English template and the arguments that fill its placeholders.
     /// A placeholder is "{0}" for a string, or names the type of its argument, as in "{0:int}", or
-    /// "{0:message}" for a nested message. The message is shown in a language by formatting the
-    /// localized string of the template, or the template itself when no resource has it.
+    /// "{0:message}" for a nested message. The types say how to read the arguments; localized
+    /// templates do not repeat them. The message is shown in a language by giving the localized
+    /// string of the template, or the template itself when no resource has it, with the types
+    /// removed, to <see cref="string.Format(IFormatProvider, string, object[])"/> while the
+    /// thread's cultures are those of the language.
     /// </summary>
     public class AuditLogMessage
     {
@@ -73,10 +77,17 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public string ToString(AuditLogFormatContext context)
         {
-            var template = Resource?.GetString(context.CultureUI) ?? Template;
-            if (Resource != null && Resource.PeptideToMolecule)
-                template = Helpers.PeptideToMoleculeTextMapper.Translate(template, context.DocumentType);
-            return Format(template, Arguments, context);
+            return context.CallInCulture(() =>
+            {
+                var template = Resource?.GetString(context.CultureUI) ?? Template;
+                if (Resource != null && Resource.PeptideToMolecule)
+                    template = Helpers.PeptideToMoleculeTextMapper.Translate(template, context.DocumentType);
+                // A resource with nothing to fill in is shown as it is
+                if (Resource != null && Arguments.Count == 0)
+                    return template;
+                var formatArguments = Arguments.Select(argument => argument.GetFormatArgument(context)).ToArray();
+                return string.Format(CultureInfo.CurrentCulture, RemovePlaceholderTypes(template), formatArguments);
+            });
         }
 
         public override string ToString()
@@ -85,30 +96,35 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         /// <summary>
-        /// Fills the placeholders of a template with the text of its arguments. A placeholder is an
-        /// argument index, optionally followed by a colon and the argument type, which the argument
-        /// itself determines. Doubled braces stand for a single brace. Any other brace is shown as
-        /// it is.
+        /// A template for <see cref="string.Format(IFormatProvider, string, object[])"/>: each
+        /// placeholder without the type of its argument, e.g. "{0}" for "{0:int}", and "{0:0.##}"
+        /// for "{0:double:0.##}". A placeholder whose second part is not a type, such as "{0:G}",
+        /// is kept as it is.
         /// </summary>
-        public static string Format(string template, IList<AuditLogArgument> arguments, AuditLogFormatContext context)
+        public static string RemovePlaceholderTypes(string template)
         {
+            if (template.IndexOf(':') < 0)
+                return template;
             var result = new StringBuilder(template.Length);
             for (int i = 0; i < template.Length; i++)
             {
                 var c = template[i];
                 if ((c == '{' || c == '}') && i + 1 < template.Length && template[i + 1] == c)
                 {
-                    result.Append(c);
+                    result.Append(c).Append(c);
                     i++;
                     continue;
                 }
                 if (c == '{')
                 {
                     int end = template.IndexOf('}', i + 1);
-                    if (end > i && TryGetArgumentIndex(template.Substring(i + 1, end - i - 1), out int index) &&
-                        index < arguments.Count)
+                    if (end > i && TryParsePlaceholder(template.Substring(i + 1, end - i - 1), out var index, out var typeName, out var format) &&
+                        typeName != null)
                     {
-                        result.Append(arguments[index].ToString(context));
+                        result.Append('{').Append(index);
+                        if (format != null)
+                            result.Append(':').Append(format);
+                        result.Append('}');
                         i = end;
                         continue;
                     }
@@ -136,11 +152,66 @@ namespace pwiz.Skyline.Model.AuditLog
             return text.Replace(@"{", @"{{").Replace(@"}", @"}}");
         }
 
-        private static bool TryGetArgumentIndex(string placeholder, out int index)
+        /// <summary>
+        /// The type named in each placeholder of a template that has one, e.g. "int" for "{0:int}".
+        /// </summary>
+        public static IEnumerable<string> GetPlaceholderTypeNames(string template)
         {
-            var typeStart = placeholder.IndexOfAny(new[] { ':', ',' });
+            for (int i = 0; i < template.Length; i++)
+            {
+                var c = template[i];
+                if ((c == '{' || c == '}') && i + 1 < template.Length && template[i + 1] == c)
+                {
+                    i++;
+                    continue;
+                }
+                if (c != '{')
+                    continue;
+                int end = template.IndexOf('}', i + 1);
+                if (end < 0)
+                    yield break;
+                var placeholder = template.Substring(i + 1, end - i - 1);
+                if (TryParsePlaceholder(placeholder, out _, out _, out _))
+                {
+                    var typeStart = placeholder.IndexOf(':');
+                    if (typeStart >= 0)
+                    {
+                        var typeEnd = placeholder.IndexOf(':', typeStart + 1);
+                        yield return typeEnd < 0
+                            ? placeholder.Substring(typeStart + 1)
+                            : placeholder.Substring(typeStart + 1, typeEnd - typeStart - 1);
+                    }
+                }
+                i = end;
+            }
+        }
+
+        /// <summary>
+        /// Reads a placeholder (without its braces): the argument index, then the type of the
+        /// argument if the part after the first colon is a type, then any format after that.
+        /// </summary>
+        private static bool TryParsePlaceholder(string placeholder, out int index, out string typeName, out string format)
+        {
+            typeName = null;
+            format = null;
+            var typeStart = placeholder.IndexOf(':');
             var indexText = typeStart < 0 ? placeholder : placeholder.Substring(0, typeStart);
-            return int.TryParse(indexText, NumberStyles.None, CultureInfo.InvariantCulture, out index);
+            if (!int.TryParse(indexText, NumberStyles.None, CultureInfo.InvariantCulture, out index))
+                return false;
+            if (typeStart < 0)
+                return true;
+            var rest = placeholder.Substring(typeStart + 1);
+            var typeEnd = rest.IndexOf(':');
+            var candidate = typeEnd < 0 ? rest : rest.Substring(0, typeEnd);
+            if (!AuditLogArgument.IsKnownTypeName(candidate))
+            {
+                format = rest;
+                return true;
+            }
+            typeName = candidate;
+            if (typeEnd >= 0)
+                format = rest.Substring(typeEnd + 1);
+            return true;
         }
 
         private class AuditLogTemplateResource
@@ -180,13 +251,30 @@ namespace pwiz.Skyline.Model.AuditLog
         public SrmDocument.DOCUMENT_TYPE DocumentType { get; }
 
         /// <summary>
-        /// The culture numbers are formatted in. Text for the invariant culture (the English text
-        /// stored in the document and hashed) always uses invariant numbers. Otherwise the
-        /// thread's format culture, as for any other number Skyline displays.
+        /// Calls a function with the thread's UI culture set to <see cref="CultureUI"/>, so that
+        /// arguments show their text in that language. Text for the invariant culture (the English
+        /// text stored in the document and hashed) also formats numbers in the invariant culture.
+        /// Otherwise numbers keep the thread's format culture, as any other number Skyline shows.
         /// </summary>
-        public CultureInfo FormatCulture
+        public T CallInCulture<T>(Func<T> func)
         {
-            get { return Equals(CultureUI, CultureInfo.InvariantCulture) ? CultureInfo.InvariantCulture : CultureInfo.CurrentCulture; }
+            var thread = Thread.CurrentThread;
+            var formatCulture = Equals(CultureUI, CultureInfo.InvariantCulture) ? CultureInfo.InvariantCulture : thread.CurrentCulture;
+            var originalUICulture = thread.CurrentUICulture;
+            var originalCulture = thread.CurrentCulture;
+            if (Equals(originalUICulture, CultureUI) && Equals(originalCulture, formatCulture))
+                return func();
+            try
+            {
+                thread.CurrentUICulture = CultureUI;
+                thread.CurrentCulture = formatCulture;
+                return func();
+            }
+            finally
+            {
+                thread.CurrentCulture = originalCulture;
+                thread.CurrentUICulture = originalUICulture;
+            }
         }
     }
 
@@ -201,7 +289,30 @@ namespace pwiz.Skyline.Model.AuditLog
         /// </summary>
         public abstract string TypeName { get; }
 
-        public abstract string ToString(AuditLogFormatContext context);
+        /// <summary>
+        /// The object given to <see cref="string.Format(IFormatProvider, string, object[])"/> for
+        /// this argument, whose text is right for the thread's cultures.
+        /// </summary>
+        public abstract object GetFormatArgument(AuditLogFormatContext context);
+
+        public string ToString(AuditLogFormatContext context)
+        {
+            return context.CallInCulture(() => Convert.ToString(GetFormatArgument(context), CultureInfo.CurrentCulture));
+        }
+
+        /// <summary>
+        /// The types a placeholder may name: those of the arguments here and of the values whose
+        /// types Skyline knows how to show.
+        /// </summary>
+        public static bool IsKnownTypeName(string typeName)
+        {
+            return BASIC_TYPE_NAMES.Contains(typeName) || AuditLogTokens.IsValueTypeName(typeName);
+        }
+
+        private static readonly ICollection<string> BASIC_TYPE_NAMES = new HashSet<string>
+        {
+            @"message", @"int", @"double", @"bool", @"path", @"column_caption", @"list"
+        };
 
         /// <summary>
         /// The argument for log text written with the tokens of earlier versions, such as
@@ -318,7 +429,7 @@ namespace pwiz.Skyline.Model.AuditLog
         public string Text { get; }
         public override string TypeName => null;
 
-        public override string ToString(AuditLogFormatContext context)
+        public override object GetFormatArgument(AuditLogFormatContext context)
         {
             return Text;
         }
@@ -334,7 +445,7 @@ namespace pwiz.Skyline.Model.AuditLog
         public AuditLogMessage Message { get; }
         public override string TypeName => @"message";
 
-        public override string ToString(AuditLogFormatContext context)
+        public override object GetFormatArgument(AuditLogFormatContext context)
         {
             return Message.ToString(context);
         }
@@ -350,15 +461,16 @@ namespace pwiz.Skyline.Model.AuditLog
         public int Value { get; }
         public override string TypeName => @"int";
 
-        public override string ToString(AuditLogFormatContext context)
+        public override object GetFormatArgument(AuditLogFormatContext context)
         {
-            return Value.ToString(context.FormatCulture);
+            return Value;
         }
     }
 
     /// <summary>
     /// A decimal number, kept as the invariant text it was written with so that it shows the same
-    /// digits in every language and on every version of .NET.
+    /// digits in every language and on every version of .NET, with the separators of the thread's
+    /// culture.
     /// </summary>
     public class DoubleArgument : AuditLogArgument
     {
@@ -370,13 +482,18 @@ namespace pwiz.Skyline.Model.AuditLog
         public string InvariantText { get; }
         public override string TypeName => @"double";
 
-        public override string ToString(AuditLogFormatContext context)
+        public override object GetFormatArgument(AuditLogFormatContext context)
         {
-            var text = AuditLogTokens.LocalizeNumberText(InvariantText, context.FormatCulture);
+            return this;
+        }
+
+        public override string ToString()
+        {
+            var text = AuditLogTokens.LocalizeNumberText(InvariantText, CultureInfo.CurrentCulture);
             if (text != null)
                 return text;
             return double.TryParse(InvariantText, NumberStyles.Any, CultureInfo.InvariantCulture, out var value)
-                ? value.ToString(context.FormatCulture)
+                ? value.ToString(CultureInfo.CurrentCulture)
                 : InvariantText;
         }
     }
@@ -391,7 +508,7 @@ namespace pwiz.Skyline.Model.AuditLog
         public bool Value { get; }
         public override string TypeName => @"bool";
 
-        public override string ToString(AuditLogFormatContext context)
+        public override object GetFormatArgument(AuditLogFormatContext context)
         {
             return AuditLogStrings.ResourceManager.GetString(
                 Value ? @"LogMessage_LocalizeValue_True" : @"LogMessage_LocalizeValue_False", context.CultureUI);
@@ -411,7 +528,7 @@ namespace pwiz.Skyline.Model.AuditLog
         public string Path { get; }
         public override string TypeName => @"path";
 
-        public override string ToString(AuditLogFormatContext context)
+        public override object GetFormatArgument(AuditLogFormatContext context)
         {
             return LogMessage.GetPathText(Path, context.LogLevel);
         }
@@ -427,7 +544,7 @@ namespace pwiz.Skyline.Model.AuditLog
         public string InvariantCaption { get; }
         public override string TypeName => @"column_caption";
 
-        public override string ToString(AuditLogFormatContext context)
+        public override object GetFormatArgument(AuditLogFormatContext context)
         {
             return LogMessage.GetColumnCaptionText(InvariantCaption, context.CultureUI, context.DocumentType);
         }
@@ -446,17 +563,18 @@ namespace pwiz.Skyline.Model.AuditLog
         public ImmutableList<AuditLogArgument> Items { get; }
         public override string TypeName => @"list";
 
-        public override string ToString(AuditLogFormatContext context)
+        public override object GetFormatArgument(AuditLogFormatContext context)
         {
             if (Items.Count == 0)
                 return string.Empty;
-            return Items.Select(item => item.ToString(context)).ToDsvLine(TextUtil.GetCsvSeparator(context.FormatCulture));
+            return Items.Select(item => item.ToString(context)).ToDsvLine(TextUtil.GetCsvSeparator(CultureInfo.CurrentCulture));
         }
     }
 
     /// <summary>
     /// A value of a type that Skyline knows how to show, such as a spectrum filter, kept as the
-    /// text the type is written as independent of language.
+    /// text the type is written as independent of language, and read into an object whose text is
+    /// right for the thread's cultures.
     /// </summary>
     public class ValueArgument : AuditLogArgument
     {
@@ -470,9 +588,9 @@ namespace pwiz.Skyline.Model.AuditLog
         public string InvariantText { get; }
         public override string TypeName => ValueTypeName;
 
-        public override string ToString(AuditLogFormatContext context)
+        public override object GetFormatArgument(AuditLogFormatContext context)
         {
-            return AuditLogTokens.GetValueDisplayText(ValueTypeName, InvariantText, context.CultureUI);
+            return AuditLogTokens.ParseValue(ValueTypeName, InvariantText);
         }
     }
 }

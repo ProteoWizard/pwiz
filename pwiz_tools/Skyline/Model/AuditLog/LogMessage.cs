@@ -36,7 +36,7 @@ using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Model.AuditLog
 {
-    // Each type has a corresponding string in AuditLogStrings.resx
+    // Each type has a corresponding string in AuditLogMessages.resx
     public enum MessageType
     {
         none,
@@ -449,13 +449,13 @@ namespace pwiz.Skyline.Model.AuditLog
                 return new AuditLogMessage(AuditLogMessage.EscapeTemplateText(_enExpanded), Array.Empty<AuditLogArgument>());
 
             var arguments = Names.Select(AuditLogArgument.FromLogText).ToArray();
-            if (AuditLogStrings.ResourceManager.GetString(MessageInfo.TypeName, CultureInfo.InvariantCulture) == null)
+            if (AuditLogMessages.ResourceManager.GetString(MessageInfo.TypeName, CultureInfo.InvariantCulture) == null)
             {
                 // If the string could not be found, list the names in brackets and separated by commas
                 var template = @"[" + string.Join(@", ", arguments.Select((argument, i) => AuditLogMessage.Placeholder(i, argument.TypeName))) + @"]";
                 return new AuditLogMessage(template, arguments);
             }
-            return AuditLogMessage.FromResource(AuditLogStrings.ResourceManager, MessageInfo.TypeName, true, arguments);
+            return AuditLogMessage.FromResource(AuditLogMessages.ResourceManager, MessageInfo.TypeName, true, arguments);
         }
 
         public override string ToString()

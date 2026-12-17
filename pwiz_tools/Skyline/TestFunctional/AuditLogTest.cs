@@ -90,7 +90,11 @@ namespace pwiz.SkylineTestFunctional
 
             var unlocalizedMessageTypes = GetUnlocalizedMessageTypes();
             if (unlocalizedMessageTypes.Any())
-                Assert.Fail("The following message types are unlocalized (not found in AuditLogStrings.ResourceManager):\n" + string.Join("\n", unlocalizedMessageTypes));
+                Assert.Fail("The following message types are unlocalized (not found in AuditLogMessages.ResourceManager):\n" + string.Join("\n", unlocalizedMessageTypes));
+
+            var unknownPlaceholderTypes = GetUnknownPlaceholderTypes();
+            if (unknownPlaceholderTypes.Any())
+                Assert.Fail("The following message types have placeholders of unknown types, or localized placeholders with types:\n" + string.Join("\n", unknownPlaceholderTypes));
 
             //var unlocalized = GetUnlocalizedProperties(RootProperty.Create(typeof(SrmSettings), "Settings"), PropertyPath.Root);
             var unlocalized = GetAllUnlocalizedProperties(typeof(AuditLogEntry))
@@ -316,13 +320,45 @@ namespace pwiz.SkylineTestFunctional
             return unlocalizedProperties;
         }
 
+        /// <summary>
+        /// Message types whose English template has a placeholder naming a type that is not an
+        /// argument type, e.g. "{0:integer}" instead of "{0:int}", or whose localized template
+        /// names an argument type, which only the English template gives.
+        /// </summary>
+        private static List<string> GetUnknownPlaceholderTypes()
+        {
+            var result = new List<string>();
+            var localizedCultures = new[] { CultureInfo.GetCultureInfo(@"ja"), CultureInfo.GetCultureInfo(@"zh-Hans") };
+            foreach (var enumVal in Enum.GetValues(typeof(MessageType)).Cast<MessageType>().Skip(1)) // Skip "none"
+            {
+                var template = AuditLogMessages.ResourceManager.GetString(enumVal.ToString(), CultureInfo.InvariantCulture);
+                if (template == null)
+                    continue;
+                var unknownTypes = AuditLogMessage.GetPlaceholderTypeNames(template)
+                    .Where(typeName => !AuditLogArgument.IsKnownTypeName(typeName)).ToList();
+                if (unknownTypes.Any())
+                    result.Add(string.Format("{0}: {1}", enumVal, string.Join(", ", unknownTypes)));
+                foreach (var culture in localizedCultures)
+                {
+                    var localized = AuditLogMessages.ResourceManager.GetString(enumVal.ToString(), culture);
+                    if (localized == null || Equals(localized, template))
+                        continue;
+                    var localizedTypes = AuditLogMessage.GetPlaceholderTypeNames(localized)
+                        .Where(AuditLogArgument.IsKnownTypeName).ToList();
+                    if (localizedTypes.Any())
+                        result.Add(string.Format("{0} ({1}): {2}", enumVal, culture.Name, string.Join(", ", localizedTypes)));
+                }
+            }
+            return result;
+        }
+
         private List<UnlocalizedProperty> GetUnlocalizedMessageTypes()
         {
             var result = new List<UnlocalizedProperty>();
             var values = Enum.GetValues(typeof(MessageType)).Cast<MessageType>().Skip(1); // Skip "none"
             foreach (var enumVal in values)
             {
-                var str = AuditLogStrings.ResourceManager.GetString(enumVal.ToString());
+                var str = AuditLogMessages.ResourceManager.GetString(enumVal.ToString());
                 if (str == null)
                     result.Add(new UnlocalizedProperty(enumVal.ToString()));
             }

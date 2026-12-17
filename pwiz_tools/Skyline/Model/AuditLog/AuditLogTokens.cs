@@ -27,7 +27,6 @@ using System.Linq;
 using System.Reflection;
 using System.Resources;
 using System.Text.RegularExpressions;
-using System.Threading;
 using pwiz.BiblioSpec;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
@@ -60,12 +59,12 @@ namespace pwiz.Skyline.Model.AuditLog
 
         /// <summary>
         /// The types a value token may hold, by the name written in the token, each with the
-        /// function that turns the invariant text of a value into the text shown for it in the
-        /// current language. The names are written into audit logs and cannot be changed.
+        /// function that reads the invariant text of a value into an object whose ToString shows
+        /// it in the thread's language. The names are written into audit logs and cannot be changed.
         /// </summary>
-        private static readonly IDictionary<string, Func<string, string>> VALUE_TYPES = new Dictionary<string, Func<string, string>>
+        private static readonly IDictionary<string, Func<string, object>> VALUE_TYPES = new Dictionary<string, Func<string, object>>
         {
-            { SpectrumClassFilter.AUDIT_LOG_VALUE_TYPE, SpectrumClassFilter.GetAuditLogDisplayText }
+            { SpectrumClassFilter.AUDIT_LOG_VALUE_TYPE, SpectrumClassFilter.ParseAuditLogValue }
         };
 
         /// <summary>
@@ -160,38 +159,18 @@ namespace pwiz.Skyline.Model.AuditLog
                 .Replace(@"-", numberFormat.NegativeSign);
         }
 
-        /// <summary>
-        /// Text for a value of a type, as the type shows it in the language of
-        /// <paramref name="cultureUI"/>, or the invariant text for a type this version does not have.
-        /// </summary>
-        public static string GetValueDisplayText(string typeName, string invariantText, CultureInfo cultureUI)
+        public static bool IsValueTypeName(string typeName)
         {
-            if (!VALUE_TYPES.TryGetValue(typeName, out var getDisplayText))
-                return invariantText;
-            var thread = Thread.CurrentThread;
-            var originalCulture = thread.CurrentCulture;
-            var originalUICulture = thread.CurrentUICulture;
-            try
-            {
-                thread.CurrentUICulture = cultureUI;
-                thread.CurrentCulture = GetFormatCulture(cultureUI);
-                return getDisplayText(invariantText);
-            }
-            finally
-            {
-                thread.CurrentCulture = originalCulture;
-                thread.CurrentUICulture = originalUICulture;
-            }
+            return VALUE_TYPES.ContainsKey(typeName);
         }
 
         /// <summary>
-        /// The culture numbers are formatted in. Text for the invariant culture (the English text
-        /// stored in the document and hashed) always uses invariant numbers. Otherwise the
-        /// thread's format culture, as for any other number Skyline displays.
+        /// The value of a type read from its invariant text, as an object whose ToString shows it
+        /// in the thread's language, or the invariant text for a type this version does not have.
         /// </summary>
-        private static CultureInfo GetFormatCulture(CultureInfo cultureUI)
+        public static object ParseValue(string typeName, string invariantText)
         {
-            return Equals(cultureUI, CultureInfo.InvariantCulture) ? CultureInfo.InvariantCulture : CultureInfo.CurrentCulture;
+            return VALUE_TYPES.TryGetValue(typeName, out var parse) ? parse(invariantText) : invariantText;
         }
 
         /// <summary>
