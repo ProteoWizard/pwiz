@@ -130,7 +130,7 @@
     <value>3, 3</value>
   </data>
   <data name="cbGroupProteins.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
-    <value>3, 3, 0, 3</value>
+    <value>0, 3, 0, 3</value>
   </data>
   <data name="cbGroupProteins.Size" type="System.Drawing.Size, System.Drawing">
     <value>15, 14</value>
@@ -229,7 +229,7 @@
     <value>3, 23</value>
   </data>
   <data name="cbGeneLevel.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
-    <value>3, 3, 0, 3</value>
+    <value>0, 3, 0, 3</value>
   </data>
   <data name="cbGeneLevel.Size" type="System.Drawing.Size, System.Drawing">
     <value>15, 14</value>
@@ -295,7 +295,7 @@
     <value>NoControl</value>
   </data>
   <data name="lblSharedPeptides.Location" type="System.Drawing.Point, System.Drawing">
-    <value>0, 46</value>
+    <value>3, 46</value>
   </data>
   <data name="lblSharedPeptides.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
     <value>0, 6, 0, 3</value>
@@ -308,9 +308,6 @@
   </data>
   <data name="lblSharedPeptides.Text" xml:space="preserve">
     <value>&amp;Shared peptides are:</value>
-  </data>
-  <data name="lblSharedPeptides.TextAlign" type="System.Drawing.ContentAlignment, System.Drawing">
-    <value>TopRight</value>
   </data>
   <data name="lblSharedPeptides.ToolTip" xml:space="preserve">
     <value>Many peptides are contained in more than one protein in the FASTA or background proteome. Choose below how Skyline should assign these peptides.</value>
@@ -340,7 +337,7 @@
     <value>105, 40</value>
   </data>
   <data name="lnkHelpSharedPeptides.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
-    <value>0, 0, 3, 0</value>
+    <value>0, 3, 3, 0</value>
   </data>
   <data name="lnkHelpSharedPeptides.Size" type="System.Drawing.Size, System.Drawing">
     <value>11, 9</value>
@@ -373,7 +370,7 @@
     <value>3, 95</value>
   </data>
   <data name="cbMinimalProteinList.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
-    <value>3, 6, 0, 3</value>
+    <value>0, 6, 0, 3</value>
   </data>
   <data name="cbMinimalProteinList.Size" type="System.Drawing.Size, System.Drawing">
     <value>15, 14</value>
@@ -442,7 +439,7 @@
     <value>250, 89</value>
   </data>
   <data name="lnkHelpFindMinimalProteinList.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
-    <value>0, 0, 3, 0</value>
+    <value>0, 3, 3, 0</value>
   </data>
   <data name="lnkHelpFindMinimalProteinList.Size" type="System.Drawing.Size, System.Drawing">
     <value>11, 9</value>
@@ -475,7 +472,7 @@
     <value>3, 115</value>
   </data>
   <data name="cbRemoveSubsetProteins.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
-    <value>3, 3, 0, 3</value>
+    <value>0, 3, 0, 3</value>
   </data>
   <data name="cbRemoveSubsetProteins.Size" type="System.Drawing.Size, System.Drawing">
     <value>15, 14</value>
@@ -577,7 +574,7 @@
     <value>NoControl</value>
   </data>
   <data name="lblMinPeptides.Location" type="System.Drawing.Point, System.Drawing">
-    <value>0, 138</value>
+    <value>3, 138</value>
   </data>
   <data name="lblMinPeptides.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
     <value>0, 6, 3, 3</value>
@@ -590,9 +587,6 @@
   </data>
   <data name="lblMinPeptides.Text" xml:space="preserve">
     <value>Mi&amp;n peptides per protein:</value>
-  </data>
-  <data name="lblMinPeptides.TextAlign" type="System.Drawing.ContentAlignment, System.Drawing">
-    <value>MiddleRight</value>
   </data>
   <data name="lblMinPeptides.ToolTip" xml:space="preserve">
     <value>The minimum number of peptides a protein must have to be added to the document.</value>
@@ -613,7 +607,7 @@
     <value>3, 155</value>
   </data>
   <data name="numMinPeptides.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
-    <value>3, 0, 3, 3</value>
+    <value>0, 0, 0, 0</value>
   </data>
   <data name="numMinPeptides.Size" type="System.Drawing.Size, System.Drawing">
     <value>63, 20</value>
@@ -639,6 +633,9 @@
   <data name="flowLayoutPanel.Location" type="System.Drawing.Point, System.Drawing">
     <value>3, 16</value>
   </data>
+  <data name="flowLayoutPanel.Padding" type="System.Windows.Forms.Padding, System.Windows.Forms">
+    <value>3, 0, 0, 0</value>
+  </data>
   <data name="flowLayoutPanel.Size" type="System.Drawing.Size, System.Drawing">
     <value>477, 182</value>
   </data>
@@ -659,6 +656,9 @@
   </data>
   <data name="comboSharedPeptides.Location" type="System.Drawing.Point, System.Drawing">
     <value>3, 65</value>
+  </data>
+  <data name="comboSharedPeptides.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
+    <value>0, 0, 3, 3</value>
   </data>
   <data name="comboSharedPeptides.Size" type="System.Drawing.Size, System.Drawing">
     <value>341, 21</value>

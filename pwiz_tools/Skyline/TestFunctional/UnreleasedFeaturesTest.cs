@@ -21,7 +21,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Skyline.FileUI.PeptideSearch;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.ToolsUI;
 using pwiz.Skyline.Util;
@@ -88,6 +90,11 @@ namespace pwiz.SkylineTestFunctional
                 Assert.IsFalse(toolNames.Contains(SearchToolType.Osprey.ToString()), @"Osprey is a search tool type in a released build");
             });
             OkDialog(editToolDlg, editToolDlg.CancelDialog);
+
+            // Run Peptide Search offers its engines from this list
+            var diaEngines = SearchSettingsControl.GetOfferedEngines(true);
+            Assert.IsTrue(diaEngines.Contains(SearchEngine.DIANN));
+            Assert.IsFalse(diaEngines.Contains(SearchEngine.Osprey), @"Osprey is a search engine of Run Peptide Search in a released build");
         }
 
         private static IEnumerable<ToolStripItem> AllMenuItems(ToolStripItemCollection items)
