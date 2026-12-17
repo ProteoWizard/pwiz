@@ -105,15 +105,9 @@ namespace pwiz.Skyline.Controls.Graphs
 
             public void Draw(int dataIndex, Point cursorPos, CurveItem curve)
             {
-                if (_isVisible)
-                {
-                    if (ReplicateIndex == dataIndex)
-                        return;
-                    Hide();
-                }
-                if (_table == null || _table.Count == 0 || !TargetCurves.Any()) return;
+                if (!TargetCurves.Any() || !PrepareToShow(dataIndex))
+                    return;
 
-                ReplicateIndex = dataIndex;
                 var basePoint = new UserPoint(dataIndex + 1,
                     (float)(YPosition ?? (curve.Points[ReplicateIndex].Y)) / _parent.YScale, _parent, curve.GetYAxis(_parent) ?? _parent.YAxis);
 
@@ -121,10 +115,42 @@ namespace pwiz.Skyline.Controls.Graphs
                 {
                     var size = _table.CalcDimensions(g);
                     var offset = new Size(0, -(int)(size.Height + size.Height / _table.Count));
-                    if (_tip == null)
-                        _tip = new NodeTip(_parent) { AutoHideDelay = 10000 };
-                    _tip.SetTipProvider(TipProvider, new Rectangle(basePoint.Screen(offset), new Size()), cursorPos);
+                    ShowTip(new Rectangle(basePoint.Screen(offset), new Size()), cursorPos);
                 }
+            }
+
+            /// <summary>
+            /// Shows the tooltip beside the cursor, for a replicate column whose bars are not under it.
+            /// </summary>
+            public void DrawAtCursor(int dataIndex, Point cursorPos)
+            {
+                if (PrepareToShow(dataIndex))
+                    ShowTip(new Rectangle(cursorPos, Cursors.Hand.Size), cursorPos);
+            }
+
+            /// <summary>
+            /// Returns false if there is nothing to show, or the tooltip of this data index is already visible.
+            /// </summary>
+            private bool PrepareToShow(int dataIndex)
+            {
+                if (_isVisible)
+                {
+                    if (ReplicateIndex == dataIndex)
+                        return false;
+                    Hide();
+                }
+                if (_table == null || _table.Count == 0)
+                    return false;
+
+                ReplicateIndex = dataIndex;
+                return true;
+            }
+
+            private void ShowTip(Rectangle rectItem, Point cursorPos)
+            {
+                if (_tip == null)
+                    _tip = new NodeTip(_parent) { AutoHideDelay = 10000 };
+                _tip.SetTipProvider(TipProvider, rectItem, cursorPos);
                 _isVisible = true;
             }
 

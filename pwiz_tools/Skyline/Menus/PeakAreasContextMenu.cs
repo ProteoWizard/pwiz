@@ -23,6 +23,7 @@ using System.Linq;
 using System.Windows.Forms;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Results;
@@ -130,11 +131,14 @@ namespace pwiz.Skyline.Menus
                         menuStrip.Items.Insert(iInsert++, showDotProductToolStripMenuItem);
                     }
 
-                    var resultLocation = areaReplicateGraphPane.FindResultLocation(mousePt);
-                    if (resultLocation != null)
+                    foreach (var resultLocation in areaReplicateGraphPane.FindResultLocations(mousePt))
                     {
+                        bool isTransition = resultLocation.GetAnnotationTarget(DocumentUI) ==
+                                            AnnotationDef.AnnotationTarget.transition_result;
                         menuStrip.Items.Insert(iInsert++, new ToolStripMenuItem(
-                            MenusResources.PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Note, null,
+                            isTransition
+                                ? MenusResources.PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Transition_Note
+                                : MenusResources.PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Precursor_Note, null,
                             (sender, args) => SkylineWindow.EditMenu.EditResultNote(resultLocation)));
                     }
                 }

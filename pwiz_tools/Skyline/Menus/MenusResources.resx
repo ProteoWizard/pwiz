@@ -151,8 +151,11 @@
   <data name="EditMenu_SetSynchronizedIntegration_Change_synchronized_integration_to__0_" xml:space="preserve">
     <value>Change synchronized integration to {0}</value>
   </data>
-  <data name="PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Note" xml:space="preserve">
-    <value>Edit Note...</value>
+  <data name="PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Precursor_Note" xml:space="preserve">
+    <value>Edit Precursor Note...</value>
+  </data>
+  <data name="PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Transition_Note" xml:space="preserve">
+    <value>Edit Transition Note...</value>
   </data>
   <data name="SkylineWindow_acceptPeptidesMenuItem_Click_Accept_peptides" xml:space="preserve">
     <value>Accept peptides</value>

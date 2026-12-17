@@ -23,11 +23,14 @@ using System.Runtime.CompilerServices;
 using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
+using System.Windows.Forms;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Common.SystemUtil.Caching;
 using pwiz.Skyline.Controls.SeqNode;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Results;
@@ -164,6 +167,8 @@ namespace pwiz.Skyline.Controls.Graphs
         // The precursor or transition whose results each curve shows
         private readonly Dictionary<CurveItem, IdentityPath> _curveResultPaths = new Dictionary<CurveItem, IdentityPath>();
         private ImmutableList<IdentityPath> _resultNodePaths = ImmutableList<IdentityPath>.EMPTY;
+        // Zero-based positions on the X-axis of the replicate columns with a marker
+        private readonly HashSet<int> _annotatedColumns = new HashSet<int>();
         public AreaReplicateGraphPane(GraphSummary graphSummary, PaneKey paneKey)
             : base(graphSummary)
         {
@@ -287,6 +292,7 @@ namespace pwiz.Skyline.Controls.Graphs
             _columnResultPath = null;
             _curveResultPaths.Clear();
             _resultNodePaths = ImmutableList<IdentityPath>.EMPTY;
+            _annotatedColumns.Clear();
 
             if (!resultsAvailable)
             {
@@ -558,6 +564,8 @@ namespace pwiz.Skyline.Controls.Graphs
             ToolTip.TargetCurves.Clear();
             if (parentGroupNode != null && !IsMultiSelect)
                 _columnResultPath = identityPath;
+            else if (parentNode is TransitionDocNode && !IsMultiSelect)
+                _columnResultPath = identityPath.Parent;
             for (int i = 0; i < countNodes; i++)
             {
                 var docNode = graphData.DocNodes[i];
@@ -790,7 +798,9 @@ namespace pwiz.Skyline.Controls.Graphs
 
                 ToolTip.ClearData();
                 ToolTip.AddLine(GraphsResources.AreaReplicateGraphPane_Tooltip_Replicate, XAxis.Scale.TextLabels[index]);
-                var total = CurveList.OfType<BarItem>().Sum(curve => curve.Points[index].Y);
+                // A column without a visible bar can have a tooltip for its annotations
+                var bars = CurveList.OfType<BarItem>().Where(curve => !curve.Points[index].IsInvalid).ToList();
+                var total = bars.Sum(curve => curve.Points[index].Y);
 
                 var dataFormat = @"0.###";
                 if (Settings.Default.UsePowerOfTen)
@@ -799,7 +809,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 var selectedTreeNode = GraphSummary.StateProvider.SelectedNode as SrmTreeNode;
 
 
-                foreach (var ion in CurveList.OfType<BarItem>())
+                foreach (var ion in bars)
                 {
                     var dataPoint = "";
                     if (NormalizeOption.DEFAULT.Equals(normalizeOption) || NormalizationMethod.EQUALIZE_MEDIANS.Equals(normalizeOption.NormalizationMethod))
@@ -823,14 +833,14 @@ namespace pwiz.Skyline.Controls.Graphs
 
                     ToolTip.AddLine(ion.Label.Text,dataPoint);
                 }
-                if (!(normalizeOption.NormalizationMethod is NormalizationMethod.RatioToLabel) && !NormalizeOption.TOTAL.Equals(normalizeOption))
+                if (bars.Count > 0 && !(normalizeOption.NormalizationMethod is NormalizationMethod.RatioToLabel) && !NormalizeOption.TOTAL.Equals(normalizeOption))
                     ToolTip.AddLine(GraphsResources.AreaReplicateGraphPane_Tooltip_Total, total.ToString(dataFormat, CultureInfo.CurrentCulture));
                 AddResultAnnotationsToTooltip(index - FirstDataIndex);
 
                 if (BarSettings.Type == BarType.Stack || BarSettings.Type == BarType.PercentStack)
                     ToolTip.YPosition = total;
                 else
-                    ToolTip.YPosition = CurveList.OfType<BarItem>().Max(curve => curve.Points[index].Y);
+                    ToolTip.YPosition = bars.Select(curve => curve.Points[index].Y).DefaultIfEmpty().Max();
             }
         }
 
@@ -860,36 +870,85 @@ namespace pwiz.Skyline.Controls.Graphs
         }
 
         /// <summary>
-        /// Returns the single result whose note the user can edit at a point in the graph: the transition or
-        /// precursor of a bar under the point, or else the precursor of the replicate column. Returns null when
-        /// the column holds more than one replicate or file, or no one precursor stands for the column.
+        /// Lists the results whose notes the user can edit at a point in the graph: the precursor the replicate
+        /// column stands for, and the precursor or transition of a bar under the point. The list is empty when
+        /// the column holds more than one replicate or file, and over empty space when the bars are not all of
+        /// one precursor.
         /// </summary>
-        public NodeResultLocation FindResultLocation(PointF pt)
+        public IList<NodeResultLocation> FindResultLocations(PointF pt)
         {
+            var columnIndex = FindColumnIndex(pt, out var nearestCurve);
+            if (!columnIndex.HasValue)
+                return Array.Empty<NodeResultLocation>();
+            var replicateGroup = _replicateGroups[columnIndex.Value - FirstDataIndex];
+            if (replicateGroup.ReplicateIndexes.Count() != 1)
+                return Array.Empty<NodeResultLocation>();
+            IdentityPath curveResultPath = null;
+            if (nearestCurve != null)
+                _curveResultPaths.TryGetValue(nearestCurve, out curveResultPath);
+            var document = GraphSummary.DocumentUIContainer.DocumentUI;
+            return new[] { _columnResultPath, curveResultPath }.Distinct()
+                .Select(nodePath => NodeResultLocation.Find(document, nodePath,
+                    replicateGroup.ReplicateIndexes.First(), replicateGroup.FileInfo))
+                .Where(location => location != null).ToList();
+        }
+
+        /// <summary>
+        /// Shows the tooltip anywhere in a column marked as having annotations, because the marker is above
+        /// the bars, and the bars of a failed injection may be too small to find with the mouse.
+        /// </summary>
+        public override bool HandleMouseMoveEvent(ZedGraphControl sender, MouseEventArgs mouseEventArgs)
+        {
+            if (mouseEventArgs.Button == MouseButtons.None)
+            {
+                var columnIndex = FindColumnIndex(mouseEventArgs.Location, out var nearestCurve);
+                if (columnIndex.HasValue && _annotatedColumns.Contains(columnIndex.Value) &&
+                    !ToolTip.TargetCurves.IsTarget(nearestCurve))
+                {
+                    PopulateColumnTooltip(columnIndex.Value);
+                    ToolTip.DrawAtCursor(columnIndex.Value, mouseEventArgs.Location);
+                    if (nearestCurve == null)
+                        return false;
+                    sender.Cursor = Cursors.Hand;
+                    return true;
+                }
+            }
+            return base.HandleMouseMoveEvent(sender, mouseEventArgs);
+        }
+
+        /// <summary>
+        /// Returns the zero-based position on the X-axis of the replicate column at a point, or null if there
+        /// is none, along with the curve that has a bar or point there, if any.
+        /// </summary>
+        private int? FindColumnIndex(PointF pt, out CurveItem nearestCurve)
+        {
+            nearestCurve = null;
             if (_replicateGroups == null || !Chart.Rect.Contains(pt))
                 return null;
-            var nodePath = _columnResultPath;
-            int xIndex;
-            if (FindNearestPoint(pt, out var nearestCurve, out var iNearest) &&
-                _curveResultPaths.TryGetValue(nearestCurve, out var curveResultPath))
+            if (!FindNearestPoint(pt, out nearestCurve, out var columnIndex))
             {
-                nodePath = curveResultPath;
-                xIndex = iNearest;
-            }
-            else
-            {
+                nearestCurve = null;
                 // X-axis text labels are at 1, 2, 3, ...
                 ReverseTransform(pt, out double x, out _);
-                xIndex = (int) Math.Round(x) - 1;
+                columnIndex = (int) Math.Round(x) - 1;
             }
-            int replicateGroupIndex = xIndex - FirstDataIndex;
-            if (nodePath == null || replicateGroupIndex < 0 || replicateGroupIndex >= _replicateGroups.Count)
+            int replicateGroupIndex = columnIndex - FirstDataIndex;
+            if (replicateGroupIndex < 0 || replicateGroupIndex >= _replicateGroups.Count)
                 return null;
-            var replicateGroup = _replicateGroups[replicateGroupIndex];
-            if (replicateGroup.ReplicateIndexes.Count() != 1)
-                return null;
-            return NodeResultLocation.Find(GraphSummary.DocumentUIContainer.DocumentUI, nodePath,
-                replicateGroup.ReplicateIndexes.First(), replicateGroup.FileInfo);
+            return columnIndex;
+        }
+
+        private void PopulateColumnTooltip(int columnIndex)
+        {
+            var barItem = CurveList.OfType<BarItem>().FirstOrDefault();
+            if (barItem != null)
+            {
+                PopulateTooltip(columnIndex, barItem);
+                return;
+            }
+            ToolTip.ClearData();
+            ToolTip.AddLine(GraphsResources.AreaReplicateGraphPane_Tooltip_Replicate, XAxis.Scale.TextLabels[columnIndex]);
+            AddResultAnnotationsToTooltip(columnIndex - FirstDataIndex);
         }
 
         private static IdentityPath GetResultNodePath(DocNode docNode, IdentityPath docNodePath)
@@ -914,7 +973,9 @@ namespace pwiz.Skyline.Controls.Graphs
                 if (resultAnnotations.Count == 0)
                     continue;
                 var color = ((SolidBrush) resultAnnotations[0].Value.ColorBrush).Color;
-                double x = i + FirstDataIndex + 1;
+                int columnIndex = i + FirstDataIndex;
+                _annotatedColumns.Add(columnIndex);
+                double x = columnIndex + 1;
                 var marker = new PolyObj(new[]
                 {
                     new PointD(x - RESULT_MARKER_HALF_WIDTH, 0),
@@ -954,7 +1015,26 @@ namespace pwiz.Skyline.Controls.Graphs
                 if (annotations.Note != null)
                     AddTooltipLine(nodeTitle, GraphsResources.AreaReplicateGraphPane_Tooltip_Note, annotations.Note);
                 foreach (var annotation in annotations.ListAnnotations())
-                    AddTooltipLine(nodeTitle, annotation.Key, annotation.Value);
+                    AddTooltipLine(nodeTitle, annotation.Key, FormatAnnotationValue(document, annotation));
+            }
+        }
+
+        private static string FormatAnnotationValue(SrmDocument document, KeyValuePair<string, string> annotation)
+        {
+            var annotationDef = document.Settings.DataSettings.AnnotationDefs.FirstOrDefault(def =>
+                def.Name == annotation.Key);
+            switch (annotationDef?.Type)
+            {
+                case AnnotationDef.AnnotationType.true_false:
+                    // The stored value of a checked annotation is its name
+                    return AuditLogStrings.True;
+                case AnnotationDef.AnnotationType.number:
+                    var number = AnnotationDef.ParseNumber(annotation.Value);
+                    return number.HasValue && !double.IsNaN(number.Value)
+                        ? number.Value.ToString(CultureInfo.CurrentCulture)
+                        : annotation.Value;
+                default:
+                    return annotation.Value;
             }
         }
 

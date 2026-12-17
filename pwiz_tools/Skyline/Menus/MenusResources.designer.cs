@@ -190,11 +190,20 @@ namespace pwiz.Skyline.Menus {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Edit Note....
+        ///   Looks up a localized string similar to Edit Precursor Note....
         /// </summary>
-        public static string PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Note {
+        public static string PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Precursor_Note {
             get {
-                return ResourceManager.GetString("PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Note", resourceCulture);
+                return ResourceManager.GetString("PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Precursor_Note", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Edit Transition Note....
+        /// </summary>
+        public static string PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Transition_Note {
+            get {
+                return ResourceManager.GetString("PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Transition_Note", resourceCulture);
             }
         }
 

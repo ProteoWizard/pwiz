@@ -22,13 +22,16 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
+using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.SeqNode;
 using pwiz.Skyline.EditUI;
+using pwiz.Skyline.Menus;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
@@ -46,6 +49,7 @@ namespace pwiz.SkylineTestFunctional
     public class PeakAreaResultAnnotationsTest : AbstractFunctionalTestEx
     {
         private const string ANNOTATION_NAME = "Problem";
+        private const string FLAG_ANNOTATION_NAME = "Outlier";
         private const string PRECURSOR_NOTE = "Bad injection";
         private const string PRECURSOR_PROBLEM = "Clogged emitter";
         private const string TRANSITION_NOTE = "Interference";
@@ -68,7 +72,7 @@ namespace pwiz.SkylineTestFunctional
                 Settings.Default.PeakAreaDotpDisplay = DotProductDisplayOption.none.ToString();
                 SkylineWindow.ShowPeakAreaReplicateComparison();
             });
-            AddResultAnnotationDef();
+            AddResultAnnotationDefs();
             FindNode((600.8278).ToString(LocalizationHelper.CurrentCulture) + "++");
             WaitForPaneShowingSelection();
             IdentityPath precursorPath = null;
@@ -77,9 +81,11 @@ namespace pwiz.SkylineTestFunctional
             // The CPTAC document already annotates some of these results, as its authors did by hand
             VerifyExistingAnnotationsShown(precursorPath);
             ClearResultAnnotations(precursorPath);
-            VerifyEditPrecursorNote(precursorPath, 1);
-            var transitionPath = VerifyEditTransitionNote(precursorPath, 0);
-            VerifyUndoTransitionNote(precursorPath, transitionPath, 0);
+            int transitionReplicate = FindTallestReplicate();
+            Assert.AreNotEqual(0, transitionReplicate);
+            VerifyEditPrecursorNote(precursorPath, 0);
+            var transitionPath = VerifyEditTransitionNote(precursorPath, transitionReplicate);
+            VerifyUndoTransitionNote(precursorPath, transitionPath, transitionReplicate);
             VerifyGroupedColumnIsReadOnly(precursorPath);
         }
 
@@ -105,22 +111,28 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// Above the bars, a replicate column stands for the result of the selected precursor.
+        /// Above the bars, a replicate column stands for the result of the selected precursor, and once it has
+        /// a note, hovering there shows it.
         /// </summary>
         private void VerifyEditPrecursorNote(IdentityPath precursorPath, int replicateIndex)
         {
             var markerCount = GetAnnotatedReplicates(precursorPath).Count;
-            NodeResultLocation location = null;
-            RunUI(() => location = GetPane().FindResultLocation(GetPointAboveBars(GetPane(), replicateIndex)));
-            Assert.IsNotNull(location);
-            Assert.AreEqual(precursorPath, location.NodePath);
-            Assert.AreEqual(replicateIndex, location.ReplicateIndex);
+            RunUI(() =>
+            {
+                var pane = GetPane();
+                var location = pane.FindResultLocations(GetPointAboveBars(pane, replicateIndex)).Single();
+                Assert.AreEqual(precursorPath, location.NodePath);
+                Assert.AreEqual(replicateIndex, location.ReplicateIndex);
+                Assert.IsFalse(IsTipShownAt(pane, GetPointAboveBars(pane, replicateIndex)));
+            });
 
-            var editNoteDlg = ShowDialog<EditNoteDlg>(() => SkylineWindow.EditMenu.EditResultNote(location));
+            var editNoteDlg = ShowEditNoteDlg(pane => GetPointAboveBars(pane, replicateIndex),
+                MenusResources.PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Precursor_Note);
             RunUI(() =>
             {
                 editNoteDlg.NoteText = PRECURSOR_NOTE;
                 SetAnnotationValue(editNoteDlg, ANNOTATION_NAME, PRECURSOR_PROBLEM);
+                SetAnnotationValue(editNoteDlg, FLAG_ANNOTATION_NAME, true);
             });
             OkDialog(editNoteDlg, editNoteDlg.OkDialog);
 
@@ -138,23 +150,31 @@ namespace pwiz.SkylineTestFunctional
                 var tipLines = GetTipLines(pane, replicateIndex);
                 AssertEx.Contains(tipLines, TipLine(GraphsResources.AreaReplicateGraphPane_Tooltip_Note, PRECURSOR_NOTE));
                 AssertEx.Contains(tipLines, TipLine(ANNOTATION_NAME, PRECURSOR_PROBLEM));
+                AssertEx.Contains(tipLines, TipLine(FLAG_ANNOTATION_NAME, AuditLogStrings.True));
+                Assert.IsTrue(IsTipShownAt(pane, GetPointAboveBars(pane, replicateIndex)));
             });
         }
 
         /// <summary>
-        /// A transition bar stands for the result of that transition.
+        /// A transition bar stands for the result of that transition, as well as of its precursor.
         /// </summary>
         private IdentityPath VerifyEditTransitionNote(IdentityPath precursorPath, int replicateIndex)
         {
             var markerCount = GetAnnotatedReplicates(precursorPath).Count;
             NodeResultLocation location = null;
-            RunUI(() => location = GetPane().FindResultLocation(GetPointInBottomBar(GetPane(), replicateIndex)));
-            Assert.IsNotNull(location);
+            RunUI(() =>
+            {
+                var locations = GetPane().FindResultLocations(GetPointInTallestBar(GetPane(), replicateIndex));
+                Assert.AreEqual(2, locations.Count);
+                Assert.AreEqual(precursorPath, locations[0].NodePath);
+                location = locations[1];
+            });
             Assert.AreEqual(precursorPath, location.NodePath.Parent);
             Assert.AreEqual(replicateIndex, location.ReplicateIndex);
             var nodeTran = (TransitionDocNode) SkylineWindow.Document.FindNode(location.NodePath);
 
-            var editNoteDlg = ShowDialog<EditNoteDlg>(() => SkylineWindow.EditMenu.EditResultNote(location));
+            var editNoteDlg = ShowEditNoteDlg(pane => GetPointInTallestBar(pane, replicateIndex),
+                MenusResources.PeakAreasContextMenu_BuildAreaGraphMenu_Edit_Transition_Note);
             RunUI(() => editNoteDlg.NoteText = TRANSITION_NOTE);
             OkDialog(editNoteDlg, editNoteDlg.OkDialog);
 
@@ -197,7 +217,7 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() =>
             {
                 var pane = GetPane();
-                Assert.IsNull(pane.FindResultLocation(GetPointAboveBars(pane, annotatedGroups[0])));
+                Assert.AreEqual(0, pane.FindResultLocations(GetPointAboveBars(pane, annotatedGroups[0])).Count);
                 Assert.AreNotEqual(0, pane.GetResultAnnotations(annotatedGroups[0]).Count);
                 Assert.AreEqual(annotatedGroups.Count, GetMarkers(pane).Count);
                 SummaryReplicateGraphPane.GroupByReplicateAnnotation = null;
@@ -205,15 +225,18 @@ namespace pwiz.SkylineTestFunctional
             });
         }
 
-        private void AddResultAnnotationDef()
+        private void AddResultAnnotationDefs()
         {
-            var annotationDef = new AnnotationDef(ANNOTATION_NAME,
-                AnnotationDef.AnnotationTargetSet.OfValues(AnnotationDef.AnnotationTarget.precursor_result,
-                    AnnotationDef.AnnotationTarget.transition_result),
-                AnnotationDef.AnnotationType.text, new string[0]);
-            RunUI(() => SkylineWindow.ModifyDocument(@"Add result annotation", doc =>
+            var targets = AnnotationDef.AnnotationTargetSet.OfValues(AnnotationDef.AnnotationTarget.precursor_result,
+                AnnotationDef.AnnotationTarget.transition_result);
+            var annotationDefs = new[]
+            {
+                new AnnotationDef(ANNOTATION_NAME, targets, AnnotationDef.AnnotationType.text, new string[0]),
+                new AnnotationDef(FLAG_ANNOTATION_NAME, targets, AnnotationDef.AnnotationType.true_false, new string[0])
+            };
+            RunUI(() => SkylineWindow.ModifyDocument(@"Add result annotations", doc =>
                 doc.ChangeSettings(doc.Settings.ChangeDataSettings(doc.Settings.DataSettings.ChangeAnnotationDefs(
-                    ImmutableList.ValueOf(doc.Settings.DataSettings.AnnotationDefs.Append(annotationDef)))))));
+                    ImmutableList.ValueOf(doc.Settings.DataSettings.AnnotationDefs.Concat(annotationDefs)))))));
         }
 
         private void AddReplicateAnnotation(string name, IDictionary<string, string> valuesByReplicate)
@@ -297,6 +320,34 @@ namespace pwiz.SkylineTestFunctional
             return pane.GraphObjList.OfType<PolyObj>().ToList();
         }
 
+        /// <summary>
+        /// Chooses an item from the menu that a right-click at a point in the graph shows.
+        /// </summary>
+        private EditNoteDlg ShowEditNoteDlg(Func<AreaReplicateGraphPane, PointF> getPoint, string menuItemText)
+        {
+            return ShowDialog<EditNoteDlg>(() =>
+            {
+                using var menuStrip = new ContextMenuStrip();
+                using var contextMenu = new PeakAreasContextMenu(SkylineWindow, SkylineWindow.GraphPeakArea);
+                contextMenu.BuildAreaGraphMenu(menuStrip, Point.Round(getPoint(GetPane())));
+                menuStrip.Items.OfType<ToolStripMenuItem>().Single(item => item.Text == menuItemText).PerformClick();
+            });
+        }
+
+        /// <summary>
+        /// Moves the mouse to a point in the graph, and returns whether that filled in the tooltip.
+        /// </summary>
+        private static bool IsTipShownAt(AreaReplicateGraphPane pane, PointF point)
+        {
+            pane.ToolTip.ClearData();
+            var location = Point.Round(point);
+            pane.HandleMouseMoveEvent(SkylineWindow.GraphPeakArea.GraphControl,
+                new MouseEventArgs(MouseButtons.None, 0, location.X, location.Y, 0));
+            bool isShown = pane.ToolTip.TipTable?.Count > 0;
+            pane.HandleMouseOutEvent(null, EventArgs.Empty);
+            return isShown;
+        }
+
         private static PointF GetPointAboveBars(AreaReplicateGraphPane pane, int replicateGroupIndex)
         {
             var columnCenter = pane.GeneralTransform(replicateGroupIndex + 1, 0, CoordType.AxisXYScale);
@@ -304,14 +355,28 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// Returns the middle of the bottom segment of a stacked replicate column.
+        /// Returns the middle of the tallest transition bar of a stacked replicate column, because others
+        /// may be less than a pixel high.
         /// </summary>
-        private static PointF GetPointInBottomBar(AreaReplicateGraphPane pane, int replicateGroupIndex)
+        private static PointF GetPointInTallestBar(AreaReplicateGraphPane pane, int replicateGroupIndex)
         {
-            var bottomBar = pane.CurveList.OfType<BarItem>().First();
             Assert.AreEqual(BarType.Stack, pane.BarSettings.Type);
-            return pane.GeneralTransform(replicateGroupIndex + 1, bottomBar.Points[replicateGroupIndex].Y / 2,
+            var areas = pane.CurveList.OfType<BarItem>().Select(bar => bar.Points[replicateGroupIndex].Y).ToList();
+            var tallest = areas.IndexOf(areas.Max());
+            return pane.GeneralTransform(replicateGroupIndex + 1, areas.Take(tallest).Sum() + areas[tallest] / 2,
                 CoordType.AxisXYScale);
+        }
+
+        private static int FindTallestReplicate()
+        {
+            int replicateIndex = -1;
+            RunUI(() =>
+            {
+                var bars = GetPane().CurveList.OfType<BarItem>().ToList();
+                replicateIndex = Enumerable.Range(0, bars[0].Points.Count)
+                    .OrderByDescending(i => bars.Sum(bar => bar.Points[i].Y)).First();
+            });
+            return replicateIndex;
         }
 
         private static string GetTipLines(AreaReplicateGraphPane pane, int replicateGroupIndex)
@@ -325,7 +390,7 @@ namespace pwiz.SkylineTestFunctional
             return TextUtil.AppendColon(caption) + TextUtil.SEPARATOR_TSV_STR + value;
         }
 
-        private static void SetAnnotationValue(EditNoteDlg editNoteDlg, string annotationName, string value)
+        private static void SetAnnotationValue(EditNoteDlg editNoteDlg, string annotationName, object value)
         {
             var row = Enumerable.Range(0, editNoteDlg.DataGridView.Rows.Count)
                 .Select(i => editNoteDlg.DataGridView.Rows[i])
