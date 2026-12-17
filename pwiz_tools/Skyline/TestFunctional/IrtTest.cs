@@ -829,6 +829,9 @@ namespace pwiz.SkylineTestFunctional
             OkDialog(calibrateIrtDlg, calibrateIrtDlg.OkDialog);
             OkDialog(editIrtCalcDlg, editIrtCalcDlg.OkDialog);
             OkDialog(peptideSettingsDlg, peptideSettingsDlg.OkDialog);
+            // The iRT loader reads the results of this document in the background. Closing the document
+            // while it does leaves the .skyd file open.
+            WaitForDocumentLoaded();
 
             RunUI(() =>
             {

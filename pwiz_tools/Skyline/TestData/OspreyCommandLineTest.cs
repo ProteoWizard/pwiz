@@ -30,7 +30,6 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
-using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineTestUtil;
@@ -61,6 +60,22 @@ namespace pwiz.SkylineTestData
         private const string DIANN_DOCUMENT_NAME = "DiannCommandLineTest.sky";
         private const string DIANN_REPORT_NAME = "DiannCommandLineTest.csv";
         private const string FASTA_NAME = "stellar-subset-proteins.fasta";
+        private const string REPORT_DEFINITION_NAME = "OspreyCommandLineTest.skyr";
+        // The columns of Skyline's own Peptide Quantification report
+        private const string REPORT_TITLE = "Pipeline Peptide Quantification";
+        private const string REPORT_DEFINITION = @"<views>
+  <view name='" + REPORT_TITLE + @"' rowsource='pwiz.Skyline.Model.Databinding.Entities.Peptide' sublist='Results!*'>
+    <column name='' />
+    <column name='Protein' />
+    <column name='ModifiedSequence' />
+    <column name='StandardType' />
+    <column name='InternalStandardConcentration' />
+    <column name='ConcentrationMultiplier' />
+    <column name='NormalizationMethod' />
+    <column name='CalibrationCurve' />
+    <column name='Note' />
+  </view>
+</views>";
         private const int RUN_COUNT = 3;
 
         // Carafe's numbers for trypsin and for Carbamidomethyl (C), as the wizard gives them for a default document
@@ -113,7 +128,7 @@ namespace pwiz.SkylineTestData
             AssertEx.FileExists(docLibPath, ospreyOutput);
 
             // SkylineCmd: Osprey's results are the document library as they are, with nothing to build
-            string skylineOutput = RunSkylineCmd(docPath, docLibPath, fastaPath, reportPath);
+            string skylineOutput = RunSkylineCmd(docPath, docLibPath, fastaPath, reportPath, dataPaths[0]);
             AssertEx.Contains(skylineOutput, string.Format(
                 SkylineResources.CommandLine_ImportSearchInternal_Using_the_search_results__0__as_the_document_library_,
                 Path.GetFileName(docLibPath)));
@@ -144,7 +159,7 @@ namespace pwiz.SkylineTestData
             string searchFilePath = diannFilesDir.GetTestPath(DiannHelpers.OUTPUT_LIB_NAME);
             AssertEx.FileExists(diannFilesDir.GetTestPath(DiannHelpers.OUTPUT_REPORT_NAME));
 
-            string skylineOutput = RunSkylineCmd(docPath, searchFilePath, fastaPath, reportPath);
+            string skylineOutput = RunSkylineCmd(docPath, searchFilePath, fastaPath, reportPath, dataPaths[0]);
             AssertEx.FileExists(docLibPath, skylineOutput);
             VerifyDocument(docPath, reportPath, dataPaths, skylineOutput);
         }
@@ -153,15 +168,20 @@ namespace pwiz.SkylineTestData
         /// Runs SkylineCmd as a workflow manager would: a new document for the DIA runs with the
         /// search results as its document library, the library's peptides under the FASTA's
         /// proteins, the runs the library names imported, and a report.
+        /// It names nothing that comes from Skyline's saved settings: the names of the default isolation
+        /// schemes and reports are in whichever language they were first saved in, and the workers of a
+        /// parallel test run share one settings file.
         /// </summary>
-        private string RunSkylineCmd(string docPath, string searchFilePath, string fastaPath, string reportPath)
+        private string RunSkylineCmd(string docPath, string searchFilePath, string fastaPath, string reportPath, string isolationSchemePath)
         {
+            string reportDefinitionPath = Path.Combine(Path.GetDirectoryName(docPath) ?? string.Empty, REPORT_DEFINITION_NAME);
+            File.WriteAllText(reportDefinitionPath, REPORT_DEFINITION);
             var skylineArgs = new List<string>
             {
                 "--new=" + docPath.Quote(),
                 "--overwrite",
                 "--full-scan-acquisition-method=DIA",
-                "--full-scan-isolation-scheme=" + PropertiesResources.IsolationSchemeList_GetDefaults_Results_only.Quote(),
+                "--full-scan-isolation-scheme=" + isolationSchemePath.Quote(),
                 "--full-scan-product-analyzer=qit",
                 "--full-scan-product-res=0.7",
                 "--tran-precursor-ion-charges=" + "2,3".Quote(),
@@ -169,13 +189,15 @@ namespace pwiz.SkylineTestData
                 "--tran-product-ion-types=" + "y,b".Quote(),
                 "--import-search-file=" + searchFilePath.Quote(),
                 "--import-fasta=" + fastaPath.Quote(),
-                "--report-name=" + Resources.Resources_ReportSpecList_GetDefaults_Peptide_Quantification.Quote(),
+                "--report-add=" + reportDefinitionPath.Quote(),
+                "--report-conflict-resolution=overwrite",
+                "--report-name=" + REPORT_TITLE.Quote(),
                 "--report-file=" + reportPath.Quote(),
                 "--report-invariant"
             };
-            // SkylineCmd starts in the computer's language, not the test's, and knows the isolation scheme
-            // and the report above only by their names in its own. This also makes it write UTF-8.
-            // The name is empty on a Linux computer with no language set, where both are in English.
+            // SkylineCmd starts in the computer's language, but the test checks for messages in its own.
+            // This also makes SkylineCmd write UTF-8. The name is empty on a Linux computer with no
+            // language set, where both are in English.
             string cultureName = CultureInfo.CurrentUICulture.Name;
             if (!string.IsNullOrEmpty(cultureName))
                 skylineArgs.Insert(0, "--culture=" + cultureName);
