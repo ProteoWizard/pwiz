@@ -26,6 +26,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.CarafeSharp.Proteome;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Model.DocSettings;
@@ -124,7 +125,8 @@ namespace pwiz.SkylineTestData
             };
             // The collision energy the wizard's test sets among its additional settings: at Osprey's
             // default too few of this small subset's precursors pass the FDR for a search to go on
-            string ospreyArgs = OspreyHelpers.BuildCommandLine(config) + @" --nce " + OSPREY_NCE;
+            string ospreyArgs = TextUtil.SpaceSeparate(OspreyHelpers.BuildCommandLine(config),
+                CarafeCommandLine.ARG_NCE.ArgumentText, OSPREY_NCE.ToString(CultureInfo.InvariantCulture));
             string ospreyOutput = RunProcess(ospreyPath, ospreyArgs, TestFilesDir.FullPath);
             AssertEx.FileExists(docLibPath, ospreyOutput);
 
@@ -177,34 +179,33 @@ namespace pwiz.SkylineTestData
         {
             string reportDefinitionPath = Path.Combine(Path.GetDirectoryName(docPath) ?? string.Empty, REPORT_DEFINITION_NAME);
             File.WriteAllText(reportDefinitionPath, REPORT_DEFINITION);
-            // The resolution is in the number format of the language passed to SkylineCmd below. Where a
-            // period separates thousands, as in Turkish, SkylineCmd reads 0.7 as 7.
-            var skylineArgs = new List<string>
-            {
-                "--new=" + docPath.Quote(),
-                "--overwrite",
-                "--full-scan-acquisition-method=DIA",
-                "--full-scan-isolation-scheme=" + isolationSchemePath.Quote(),
-                "--full-scan-product-analyzer=qit",
-                "--full-scan-product-res=" + PRODUCT_RESOLUTION.ToString(CultureInfo.CurrentUICulture),
-                "--tran-precursor-ion-charges=" + "2,3".Quote(),
-                "--tran-product-ion-charges=" + "1,2".Quote(),
-                "--tran-product-ion-types=" + "y,b".Quote(),
-                "--import-search-file=" + searchFilePath.Quote(),
-                "--import-fasta=" + fastaPath.Quote(),
-                "--report-add=" + reportDefinitionPath.Quote(),
-                "--report-conflict-resolution=overwrite",
-                "--report-name=" + REPORT_TITLE.Quote(),
-                "--report-file=" + reportPath.Quote(),
-                "--report-invariant"
-            };
+            var skylineArgs = new List<string>();
             // SkylineCmd starts in the computer's language, but the test checks for messages in its own.
             // This also makes SkylineCmd write UTF-8. The name is empty on a Linux computer with no
             // language set, where both are in English.
             string cultureName = CultureInfo.CurrentUICulture.Name;
             if (!string.IsNullOrEmpty(cultureName))
-                skylineArgs.Insert(0, "--culture=" + cultureName);
-            return RunProcess(GetSkylineCmdPath(), string.Join(" ", skylineArgs), Path.GetDirectoryName(docPath), Encoding.UTF8);
+                skylineArgs.Add(CommandArgs.ARG_CULTURE + cultureName);
+            skylineArgs.AddRange(new string[]
+            {
+                CommandArgs.ARG_NEW + docPath,
+                CommandArgs.ARG_OVERWRITE,
+                CommandArgs.ARG_FULL_SCAN_ACQUISITION_METHOD + FullScanAcquisitionMethod.DIA.Name,
+                CommandArgs.ARG_FULL_SCAN_PRODUCT_ISOLATION_SCHEME + isolationSchemePath,
+                CommandArgs.ARG_FULL_SCAN_PRODUCT_ANALYZER + FullScanMassAnalyzerType.qit,
+                CommandArgs.ARG_FULL_SCAN_PRODUCT_RES + PRODUCT_RESOLUTION,
+                CommandArgs.ARG_TRAN_PRECURSOR_ION_CHARGES + "2,3",
+                CommandArgs.ARG_TRAN_FRAGMENT_ION_CHARGES + "1,2",
+                CommandArgs.ARG_TRAN_FRAGMENT_ION_TYPES + "y,b",
+                CommandArgs.ARG_IMPORT_PEPTIDE_SEARCH_FILE + searchFilePath,
+                CommandArgs.ARG_IMPORT_FASTA + fastaPath,
+                CommandArgs.ARG_REPORT_ADD + reportDefinitionPath,
+                CommandArgs.ARG_REPORT_CONFLICT_RESOLUTION + CommandArgs.ARG_VALUE_OVERWRITE,
+                CommandArgs.ARG_REPORT_NAME + REPORT_TITLE,
+                CommandArgs.ARG_REPORT_FILE + reportPath,
+                CommandArgs.ARG_REPORT_INVARIANT
+            });
+            return RunProcess(GetSkylineCmdPath(), CommandLine.JoinArgs(skylineArgs.ToArray()), Path.GetDirectoryName(docPath), Encoding.UTF8);
         }
 
         /// <summary>
