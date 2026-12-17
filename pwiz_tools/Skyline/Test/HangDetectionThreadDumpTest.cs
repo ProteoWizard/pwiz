@@ -141,7 +141,11 @@ namespace pwiz.SkylineTest
             }
             finally
             {
-                child.Kill(true);
+                // Only the child, not its tree. BlibBuild -s starts no processes of its own, but
+                // reading its stacks puts transient snapshot clones under it, and on loaded nightly
+                // machines a tree kill caught something there it could not terminate (Access
+                // Denied). Nothing in that tree other than the child is the test's to kill.
+                child.Kill();
                 child.WaitForExit();
                 FileEx.SafeDelete(libraryPath, true);
             }

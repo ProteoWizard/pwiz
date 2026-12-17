@@ -27,6 +27,7 @@ using System.Xml.Serialization;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Model.DdaSearch
@@ -39,7 +40,8 @@ namespace pwiz.Skyline.Model.DdaSearch
         Comet,
         Tide,
         Hardklor,
-        DIANN
+        DIANN,
+        Osprey
     }
 
     public enum SearchWorkflowType
@@ -71,6 +73,12 @@ namespace pwiz.Skyline.Model.DdaSearch
         /// null when the preset leaves that page as it is (a DDA preset, or one saved before it had one).
         /// </summary>
         public DiaWorkflowPreset DiaWorkflow { get; private set; }
+
+        /// <summary>
+        /// For Osprey, the values of its own settings page (resolution, fragment tolerance, FDRs and the
+        /// additional settings), in place of the tolerances and cutoff above; null for other engines.
+        /// </summary>
+        public OspreySettingsPreset OspreySettings { get; private set; }
 
         // FASTA settings
         public string FastaFilePath { get; private set; }
@@ -164,6 +172,11 @@ namespace pwiz.Skyline.Model.DdaSearch
         public SearchSettingsPreset ChangeDiaWorkflow(DiaWorkflowPreset diaWorkflow)
         {
             return ChangeProp(ImClone(this), im => im.DiaWorkflow = diaWorkflow);
+        }
+
+        public SearchSettingsPreset ChangeOspreySettings(OspreySettingsPreset ospreySettings)
+        {
+            return ChangeProp(ImClone(this), im => im.OspreySettings = ospreySettings);
         }
 
         public MzTolerance PrecursorTolerance => new MzTolerance(PrecursorToleranceValue, PrecursorToleranceUnit);
@@ -375,6 +388,10 @@ namespace pwiz.Skyline.Model.DdaSearch
                     {
                         DiaWorkflow = DiaWorkflowPreset.ReadXml(reader);
                     }
+                    else if (reader.IsStartElement(OSPREY_SETTINGS_ELEMENT))
+                    {
+                        OspreySettings = OspreySettingsPreset.Deserialize(reader);
+                    }
                     else
                     {
                         reader.Skip();
@@ -437,7 +454,13 @@ namespace pwiz.Skyline.Model.DdaSearch
             }
 
             DiaWorkflow?.WriteXml(writer);
+
+            if (OspreySettings != null)
+                writer.WriteElement(OspreySettings);
         }
+
+        // The element an OspreySettingsPreset writes itself as
+        private const string OSPREY_SETTINGS_ELEMENT = @"osprey_settings_preset";
 
         #endregion
 
@@ -457,6 +480,7 @@ namespace pwiz.Skyline.Model.DdaSearch
                    CutoffScore.Equals(other.CutoffScore) &&
                    AdditionalSettingsXml == other.AdditionalSettingsXml &&
                    Equals(DiaWorkflow, other.DiaWorkflow) &&
+                   Equals(OspreySettings, other.OspreySettings) &&
                    FastaFilePath == other.FastaFilePath &&
                    EnzymeName == other.EnzymeName &&
                    MaxMissedCleavages == other.MaxMissedCleavages &&
@@ -493,6 +517,7 @@ namespace pwiz.Skyline.Model.DdaSearch
                 hashCode = (hashCode * 397) ^ CutoffScore.GetHashCode();
                 hashCode = (hashCode * 397) ^ (AdditionalSettingsXml?.GetHashCode() ?? 0);
                 hashCode = (hashCode * 397) ^ (DiaWorkflow?.GetHashCode() ?? 0);
+                hashCode = (hashCode * 397) ^ (OspreySettings?.GetHashCode() ?? 0);
                 hashCode = (hashCode * 397) ^ (FastaFilePath?.GetHashCode() ?? 0);
                 hashCode = (hashCode * 397) ^ (EnzymeName?.GetHashCode() ?? 0);
                 hashCode = (hashCode * 397) ^ MaxMissedCleavages;
