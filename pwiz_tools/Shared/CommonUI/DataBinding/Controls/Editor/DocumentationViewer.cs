@@ -141,8 +141,11 @@ namespace pwiz.Common.DataBinding.Controls.Editor
 
             try
             {
-                // Execute JavaScript to get the document's HTML content
-                var task = webView2.CoreWebView2.ExecuteScriptAsync(@"document.documentElement.outerHTML");
+                // Execute JavaScript to get the document's HTML content, once all of it has been parsed.
+                // A document still being parsed serializes as well-formed HTML with its later elements
+                // missing, and the result is kept, so a caller would see the partial content from then on.
+                var task = webView2.CoreWebView2.ExecuteScriptAsync(
+                    @"document.readyState === 'complete' ? document.documentElement.outerHTML : ''");
                 CommonActionUtil.RunAsync(() =>
                 {
                     try
