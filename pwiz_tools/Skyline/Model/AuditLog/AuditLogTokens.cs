@@ -145,11 +145,6 @@ namespace pwiz.Skyline.Model.AuditLog
             return null;
         }
 
-        public static string ParseNumber(string invariantText, CultureInfo cultureUI)
-        {
-            return LocalizeNumberText(invariantText, GetFormatCulture(cultureUI)) ?? invariantText;
-        }
-
         /// <summary>
         /// A decimal number written in the invariant culture, written with the separators of
         /// another culture but the same digits. Reformatting the parsed value instead would make
@@ -165,36 +160,13 @@ namespace pwiz.Skyline.Model.AuditLog
                 .Replace(@"-", numberFormat.NegativeSign);
         }
 
-        public static string ParseFormat(string input, LogLevel logLevel, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            var parts = AuditLogFormat.SplitEscaped(input);
-            var format = GetResourceString(parts[0], cultureUI);
-            if (format == null)
-            {
-                // A resource this version does not have, written by a later version
-                return parts[0].Substring(parts[0].IndexOf(AuditLogFormat.KEY_SEPARATOR) + 1);
-            }
-            var args = parts.Skip(1).Select(arg => (object) LogMessage.ParseLogString(arg, logLevel, cultureUI, docType)).ToArray();
-            return args.Length == 0 ? format : string.Format(format, args);
-        }
-
-        public static string ParseList(string input, LogLevel logLevel, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            if (input.Length == 0)
-                return string.Empty;
-            var items = AuditLogFormat.SplitEscaped(input).Select(item => LogMessage.ParseLogString(item, logLevel, cultureUI, docType));
-            return items.ToDsvLine(TextUtil.GetCsvSeparator(GetFormatCulture(cultureUI)));
-        }
-
         /// <summary>
-        /// Text for a value token, as its type shows the value in the language of
+        /// Text for a value of a type, as the type shows it in the language of
         /// <paramref name="cultureUI"/>, or the invariant text for a type this version does not have.
         /// </summary>
-        public static string ParseValue(string input, CultureInfo cultureUI)
+        public static string GetValueDisplayText(string typeName, string invariantText, CultureInfo cultureUI)
         {
-            var parts = AuditLogFormat.SplitEscaped(input);
-            var invariantText = parts[parts.Count - 1];
-            if (parts.Count != 2 || !VALUE_TYPES.TryGetValue(parts[0], out var getDisplayText))
+            if (!VALUE_TYPES.TryGetValue(typeName, out var getDisplayText))
                 return invariantText;
             var thread = Thread.CurrentThread;
             var originalCulture = thread.CurrentCulture;
@@ -223,18 +195,19 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         /// <summary>
-        /// Looks up a resource named like "Skyline.Model.ModelResources:Key", or returns null if
-        /// there is no such resource.
+        /// Finds the resource manager with a resource named like "Skyline.Model.ModelResources:Key",
+        /// or returns null if there is no such resource.
         /// </summary>
-        private static string GetResourceString(string resourceKey, CultureInfo cultureUI)
+        public static ResourceManager FindResourceManager(string resourceKey, out string key)
         {
+            key = null;
             var keyStart = resourceKey.IndexOf(AuditLogFormat.KEY_SEPARATOR);
             if (keyStart <= 0)
                 return null;
             var resourceManagers = RESOURCE_MANAGERS.GetOrAdd(AuditLogFormat.RESOURCE_PREFIX + resourceKey.Substring(0, keyStart), FindResourceManagers);
-            var key = resourceKey.Substring(keyStart + 1);
-            return resourceManagers.Select(resourceManager => resourceManager.GetString(key, cultureUI))
-                .FirstOrDefault(text => text != null);
+            var resourceName = resourceKey.Substring(keyStart + 1);
+            key = resourceName;
+            return resourceManagers.FirstOrDefault(resourceManager => resourceManager.GetString(resourceName, CultureInfo.InvariantCulture) != null);
         }
 
         /// <summary>

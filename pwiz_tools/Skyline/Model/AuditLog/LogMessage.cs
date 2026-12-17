@@ -346,24 +346,6 @@ namespace pwiz.Skyline.Model.AuditLog
         private const int EXTRA_SPACE = 2; // { + }
         private const int MAX_PARSE_INDEX_DIGITS = 2;
 
-        // These are referred to by index in log strings.
-        // For instance, the string "{2:Missing}" (above) would get localized by
-        // passing "Missing" into the function at index 2.
-        private static readonly Func<string, LogLevel, CultureInfo, SrmDocument.DOCUMENT_TYPE, string>[] PARSE_FUNCTIONS =
-        {
-            (s,l,c,t) => ParsePropertyName(s, c, t),
-            (s,l,c,t) => ParsePropertyElementName(s, c, t),
-            (s,l,c,t) => ParseAuditLogString(s, c, t),
-            (s,l,c,t) => ParsePrimitive(s, c, t),
-            (s,l,c,t) => ParsePath(s, l),
-            (s,l,c,t) => ParseColumnCaption(s, c, t),
-            (s,l,c,t) => ParseEnum(s, c, t),
-            (s,l,c,t) => AuditLogTokens.ParseNumber(s, c),
-            (s,l,c,t) => AuditLogTokens.ParseFormat(s, l, c, t),
-            (s,l,c,t) => AuditLogTokens.ParseList(s, l, c, t),
-            (s,l,c,t) => AuditLogTokens.ParseValue(s, c)
-        };
-
         public LogMessage(LogLevel level, MessageInfo info, bool expanded)
         {
             Level = level;
@@ -398,6 +380,16 @@ namespace pwiz.Skyline.Model.AuditLog
             return ChangeProp(ImClone(this), im => im.EnExpanded = null);
         }
 
+        public static string GetPathText(string path, LogLevel logLevel)
+        {
+            return ParsePath(path, logLevel);
+        }
+
+        public static string GetColumnCaptionText(string invariantCaption, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
+        {
+            return ParseColumnCaption(invariantCaption, cultureUI, docType);
+        }
+
         private static string ParsePath(string s, LogLevel logLevel)
         {
             if (logLevel == LogLevel.all_info && !AuditLogEntry.ConvertPathsToFileNames)
@@ -415,12 +407,6 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             var val =  new DataSchemaLocalizer(CultureInfo.CurrentCulture, cultureUI, ColumnCaptions.ResourceManager)
                 .LookupColumnCaption(new ColumnCaption(s));
-            return Helpers.PeptideToMoleculeTextMapper.Translate(val, docType); // Perform "peptide"->"molecule" translation as needed
-        }
-
-        private static string ParseEnum(string s, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            var val = EnumNames.ResourceManager.GetString(s, cultureUI);
             return Helpers.PeptideToMoleculeTextMapper.Translate(val, docType); // Perform "peptide"->"molecule" translation as needed
         }
 
@@ -450,20 +436,26 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public string ToString(CultureInfo cultureUI)
         {
+            return ToAuditLogMessage().ToString(new AuditLogFormatContext(cultureUI, Level, DocumentType));
+        }
+
+        /// <summary>
+        /// The message as an English template with an argument for each name.
+        /// </summary>
+        public AuditLogMessage ToAuditLogMessage()
+        {
             // A type from a later version has no text here, but the English text written with it
             if (!MessageInfo.IsKnownType && _enExpanded != null)
-                return _enExpanded;
+                return new AuditLogMessage(AuditLogMessage.EscapeTemplateText(_enExpanded), Array.Empty<AuditLogArgument>());
 
-            var names = Names.Select(s => (object)ParseLogString(s, Level, cultureUI, DocumentType)).ToArray();
-
-            // If the string could not be found, list the names in brackets and separated by commas
-            // TODO: consider throwing exception instead
-            var format = AuditLogStrings.ResourceManager.GetString(MessageInfo.TypeName, cultureUI);
-            format = Helpers.PeptideToMoleculeTextMapper.Translate(format, DocumentType); // Give it the "peptide" -> "molecule" treatment if document type requires it
-
-            return string.IsNullOrEmpty(format)
-                ? string.Format(@"[" + string.Join(@", ", Enumerable.Range(0, names.Length).Select(i => @"{" + i + @"}")) + @"]", names)
-                : string.Format(format, names);
+            var arguments = Names.Select(AuditLogArgument.FromLogText).ToArray();
+            if (AuditLogStrings.ResourceManager.GetString(MessageInfo.TypeName, CultureInfo.InvariantCulture) == null)
+            {
+                // If the string could not be found, list the names in brackets and separated by commas
+                var template = @"[" + string.Join(@", ", arguments.Select((argument, i) => AuditLogMessage.Placeholder(i, argument.TypeName))) + @"]";
+                return new AuditLogMessage(template, arguments);
+            }
+            return AuditLogMessage.FromResource(AuditLogStrings.ResourceManager, MessageInfo.TypeName, true, arguments);
         }
 
         public override string ToString()
@@ -482,39 +474,6 @@ namespace pwiz.Skyline.Model.AuditLog
         public static string RoundDecimal<T>(T d, int decimalPlaces = 1) where T : IFormattable
         {
             return AuditLogFormat.Number(d.ToString(@"0." + new string('0', decimalPlaces), CultureInfo.InvariantCulture));
-        }
-
-        // bools, ints and doubles are localized
-        private static string ParsePrimitive(string s, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            var result = s;
-
-            if (bool.TryParse(s, out bool b))
-                return AuditLogStrings.ResourceManager.GetString(
-                    b ? @"LogMessage_LocalizeValue_True" : @"LogMessage_LocalizeValue_False", cultureUI); // Don't quote
-            else if (int.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out int i))
-                result = i.ToString(cultureUI);
-            else if (double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out double d))
-                result = AuditLogTokens.LocalizeNumberText(s, cultureUI) ?? d.ToString(cultureUI);
-
-            return Quote(result);
-        }
-
-        private static string ParsePropertyName(string s, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            var result = PropertyNames.ResourceManager.GetString(s, cultureUI);
-            return Helpers.PeptideToMoleculeTextMapper.Translate(result, docType);
-        }
-
-        private static string ParsePropertyElementName(string s, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            var result = PropertyElementNames.ResourceManager.GetString(s, cultureUI);
-            return Helpers.PeptideToMoleculeTextMapper.Translate(result, docType);
-        }
-        private static string ParseAuditLogString(string s, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-        {
-            var result = AuditLogStrings.ResourceManager.GetString(s, cultureUI);
-            return Helpers.PeptideToMoleculeTextMapper.Translate(result, docType);
         }
 
         public class ExpansionToken
@@ -618,18 +577,6 @@ namespace pwiz.Skyline.Model.AuditLog
                 return end > start && end < str.Length && str[end] == ':' ? end - start : 0;
             }
 
-            public string Parse(string s, LogLevel logLevel, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
-            {
-                if (ParseIndex >= 0 && ParseIndex < PARSE_FUNCTIONS.Length)
-                {
-                    // A resource name this version does not have, written by a later version,
-                    // is shown as the name itself
-                    return PARSE_FUNCTIONS[ParseIndex](ParseInput, logLevel, cultureUI, docType) ?? ParseInput;
-                }
-
-                return s.Substring(StartIndex, Length);
-            }
-
             public int StartIndex { get; private set; }
             public int Length { get; private set; }
             public int ParseIndex { get; private set; }
@@ -652,35 +599,9 @@ namespace pwiz.Skyline.Model.AuditLog
         /// <returns>localized string</returns>
         public static string ParseLogString(string str, LogLevel logLevel, CultureInfo cultureUI, SrmDocument.DOCUMENT_TYPE docType)
         {
-            var result = new StringBuilder();
-
-            var tokens = new Queue<ExpansionToken>(ExpansionToken.EnumerateTokens(str));
-            if (tokens.Count == 0)
-                return str;
-       
-            var token = tokens.Dequeue();
-
-            // Append text before first token
-            result.Append(str.Substring(0, token.StartIndex));
-
-            result.Append(token.Parse(str, logLevel, cultureUI, docType));
-
-            while (tokens.Count > 0)
-            {
-                var prevToken = token;
-                token = tokens.Dequeue();
-
-                // Append text between tokens
-                var start = prevToken.StartIndex + prevToken.Length;
-                result.Append(str.Substring(start, token.StartIndex - start));
-
-                result.Append(token.Parse(str, logLevel, cultureUI, docType));
-                
-            }
-
-            // Append text after last token
-            result.Append(str.Substring(token.StartIndex + token.Length));
-            return result.ToString();
+            if (str == null)
+                return null;
+            return AuditLogArgument.FromLogText(str).ToString(new AuditLogFormatContext(cultureUI, logLevel, docType));
         }
 
         public static string ParseLogString(string str, LogLevel logLevel, SrmDocument.DOCUMENT_TYPE docType)
