@@ -309,7 +309,8 @@ namespace pwiz.Skyline.Util
                 DirectoryEx.SafeDelete(tempDir);
                 Directory.CreateDirectory(toolsDirectory);
                 DirectoryEx.DirectoryCopy(toolDirPath, tempDir, true);
-                Directory.Move(tempDir, newDir);
+                // Another process, such as a virus scanner, may still have a file just copied open
+                TryHelper.TryTwice(() => Directory.Move(tempDir, newDir), $@"Directory.Move({tempDir}, {newDir})");
             }
             return newDir;
         }
