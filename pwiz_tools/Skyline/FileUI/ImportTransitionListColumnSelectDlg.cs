@@ -36,7 +36,6 @@ using System.Linq;
 using System.Resources;
 using System.Windows.Forms;
 using pwiz.Common.Controls;
-using pwiz.Skyline.Model.AuditLog;
 using pwiz.Common.SystemUtil;
 using Protein = pwiz.ProteomeDatabase.API.Protein;
 using ColumnCaptions = pwiz.Skyline.Model.Databinding.Entities.ColumnCaptions;

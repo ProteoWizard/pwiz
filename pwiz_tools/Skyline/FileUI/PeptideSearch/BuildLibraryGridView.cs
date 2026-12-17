@@ -654,7 +654,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             public ScoreType ScoreType { get; set; }
             [Track(logValueProperty: nameof(ScoreTypeNameLogText))]
             public string ScoreTypeName => ScoreType?.ToString();
-            public string ScoreTypeNameLogText => AuditLogTokens.FromLocalizedText(pwiz.BiblioSpec.Properties.Resources.ResourceManager, ScoreTypeName);
+            public string ScoreTypeNameLogText => AuditLogTokens.FromLocalizedText(BiblioSpec.Properties.Resources.ResourceManager, ScoreTypeName);
             public bool CanSetScore => ScoreType != null && ScoreType.CanSet;
             [Track]
             public double? ScoreThreshold { get; set; }

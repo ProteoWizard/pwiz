@@ -25,6 +25,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline;
 using pwiz.Common.CommandLine;
+using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using Argument = pwiz.Common.CommandLine.Argument<pwiz.Skyline.CommandArgs>;
 using pwiz.Skyline.Model;
@@ -195,11 +196,13 @@ namespace pwiz.SkylineTestData
             IsResultsState(OutPath, 18, 18, 176, output);
 
             // Filter for dot product, ignoring nodes without results
-            string minDotp = Statistics.AngleToNormalizedContrastAngle(0.9).ToString(CultureInfo.CurrentCulture);
+            double minDotpValue = Statistics.AngleToNormalizedContrastAngle(0.9);
+            string minDotp = minDotpValue.ToString(CultureInfo.CurrentCulture);
             args[1] = CommandArgs.ARG_REFINE_MIN_DOTP.GetArgumentTextWithValue(minDotp);
             output = Run(args.ToArray());
             parts[3] = PropertyNames.RefinementSettings_DotProductThreshold;
-            parts.Add(LogMessage.Quote(minDotp));
+            // The audit log keeps the digits of the round-trip text it stored
+            parts.Add(LogMessage.Quote(RoundTripFormat.FormatOrNull(minDotpValue, @"R", CultureInfo.CurrentCulture)));
             AssertEx.Contains(output, parts.ToArray());
             IsDocumentState(OutPath, 1, 4, 32, 0, 35, 281, output);
 
