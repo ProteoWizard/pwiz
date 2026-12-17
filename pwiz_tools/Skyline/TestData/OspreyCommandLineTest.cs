@@ -21,8 +21,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
@@ -167,11 +169,17 @@ namespace pwiz.SkylineTestData
                 "--tran-product-ion-types=" + "y,b".Quote(),
                 "--import-search-file=" + searchFilePath.Quote(),
                 "--import-fasta=" + fastaPath.Quote(),
-                "--report-name=" + "Peptide Quantification".Quote(),
+                "--report-name=" + Resources.Resources_ReportSpecList_GetDefaults_Peptide_Quantification.Quote(),
                 "--report-file=" + reportPath.Quote(),
                 "--report-invariant"
             };
-            return RunProcess(GetSkylineCmdPath(), string.Join(" ", skylineArgs), Path.GetDirectoryName(docPath));
+            // SkylineCmd starts in the computer's language, not the test's, and knows the isolation scheme
+            // and the report above only by their names in its own. This also makes it write UTF-8.
+            // The name is empty on a Linux computer with no language set, where both are in English.
+            string cultureName = CultureInfo.CurrentUICulture.Name;
+            if (!string.IsNullOrEmpty(cultureName))
+                skylineArgs.Insert(0, "--culture=" + cultureName);
+            return RunProcess(GetSkylineCmdPath(), string.Join(" ", skylineArgs), Path.GetDirectoryName(docPath), Encoding.UTF8);
         }
 
         /// <summary>
@@ -276,7 +284,7 @@ namespace pwiz.SkylineTestData
         /// Runs a program to its end in a working folder and returns what it wrote. A program that
         /// exits with an error fails the test with its output.
         /// </summary>
-        private static string RunProcess(string programPath, string arguments, string workingDirectory)
+        private static string RunProcess(string programPath, string arguments, string workingDirectory, Encoding outputEncoding = null)
         {
             var processStartInfo = new ProcessStartInfo(programPath, arguments)
             {
@@ -287,7 +295,7 @@ namespace pwiz.SkylineTestData
             IProgressStatus status = new ProgressStatus(string.Empty);
             try
             {
-                new ProcessRunner().Run(processStartInfo, null, null, ref status, outputWriter);
+                new ProcessRunner { OutputEncoding = outputEncoding }.Run(processStartInfo, null, null, ref status, outputWriter);
             }
             catch (Exception)
             {
