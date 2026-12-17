@@ -390,13 +390,15 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--grid);pa
     <h2>Entrapment FDP by protein placement</h2>
     <p class="desc">The FDP of the whole list, estimated from each half of the entrapment on its own: the half on
       <b>entrapment proteins of its own</b> (the standard design, which no protein-aware step can boost, so the
-      <b>lower reading</b> and what a standard entrapment library sees) and the half on <b>target proteins</b>
-      (entrapment that can receive the protein evidence a false target would, so the <b>upper reading</b>). Each
+      <b>lower reading</b> under such a step, and what a standard entrapment library sees) and the half on
+      <b>target proteins</b> (entrapment that can receive the protein evidence a false target would, so the
+      <b>upper reading</b> under such a step). Each
       half is scaled to the whole list with the other half left in it, so a random half of any size gives the
       combined value on average. A step that uses no protein information gives the same curve for both; a
       protein-aware step shows as the target-protein half rising above the other. The <b>coverage-weighted</b>
-      estimate lies between them: a hit on a target protein stands for false targets only in proportion to the
-      share of that protein's library precursors the search did not report. The expected count is what a
+      estimate discounts the target-protein half: a hit on a target protein stands for false targets only in
+      proportion to the share of that protein's library precursors the search did not report. With no
+      protein-aware step it reads near both halves, and can read slightly under them. The expected count is what a
       calibrated q would let through at that threshold, with a Poisson interval, so a thin entrapment arm's
       noise reads as noise.</p>
     <div class="kpis" id="placementKpis"></div>
@@ -1079,7 +1081,8 @@ function buildRunModelTable(host,b,rowClick){
       deltaMu:one.deltaMu[j],coefficient:one.coefficient?one.coefficient[j]:x.r.coefficient,
       percent:100*one.importance[j],unexpected:false,runName:one.name}):x.r);
     // Red: alone, the feature passes more than the model does - the safeguard's condition.
-    const beats=one?(x.share>1):(x.shareR&&x.shareR[1]>1);
+    // Counts, not the share: a model passing nothing has no share, and any feature count beats it.
+    const beats=one?(x.alone>=0&&x.alone>one.modelPassing):(x.shareR&&x.shareR[1]>1);
     const tr=H(tb,"tr",{class:(one&&beats?"neg ":"")+(handler?"clk":"")});
     featureLabelCell(tr,x.r);
     const ti=H(tr,"td",{class:"num bar"});
@@ -1677,7 +1680,7 @@ function drawPlacementCard(b){
   kpi(kp,"on entrapment proteins @1% q (lower reading)",fmt(f.nEntrapmentOnEntrapmentProteins[i1],0)+" / FDP "+pct(f.combinedOnEntrapmentProteins[i1],2),cls(f.combinedOnEntrapmentProteins[i1],0.01));
   kpi(kp,"on target proteins @1% q (upper reading)",fmt(f.nEntrapmentOnTargetProteins[i1],0)+" / FDP "+pct(f.combinedOnTargetProteins[i1],2),cls(f.combinedOnTargetProteins[i1],0.01));
   if(f.coverageWeighted)
-    kpi(kp,"coverage-weighted FDP @1% q (best estimate)",pct(f.coverageWeighted[i1],2),cls(f.coverageWeighted[i1],0.01));
+    kpi(kp,"coverage-weighted FDP @1% q",pct(f.coverageWeighted[i1],2),cls(f.coverageWeighted[i1],0.01));
   const ratio=(f.combinedOnEntrapmentProteins[i1]>0)?f.combinedOnTargetProteins[i1]/f.combinedOnEntrapmentProteins[i1]:NaN;
   kpi(kp,"target-protein / own-protein FDP @1% q",isNaN(ratio)?"-":fmt(ratio,2)+"x",isNaN(ratio)?"":(ratio<=1.25?"good":ratio<=2?"warn":"bad"));
   const over=f.combinedOnTargetProteins[i1]>0.01*1.15;
