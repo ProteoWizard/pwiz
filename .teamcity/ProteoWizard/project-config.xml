@@ -424,7 +424,7 @@
         <param name="cloud-code" value="amazon" />
         <param name="description" value="" />
         <param name="enabled" value="true" />
-        <param name="max-running-instances" value="7" />
+        <param name="max-running-instances" value="6" />
         <param name="name" value="Pwiz Agents on MacCoss" />
         <param name="profileId" value="amazon-9" />
         <param name="profileServerUrl" value="https://teamcity.int.labkey.org" />
