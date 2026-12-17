@@ -77,6 +77,7 @@ namespace pwiz.SkylineTestData
   </view>
 </views>";
         private const int RUN_COUNT = 3;
+        private const double PRODUCT_RESOLUTION = 0.7;
 
         // Carafe's numbers for trypsin and for Carbamidomethyl (C), as the wizard gives them for a default document
         private const int CARAFE_ENZYME_TRYPSIN = 1;
@@ -176,6 +177,8 @@ namespace pwiz.SkylineTestData
         {
             string reportDefinitionPath = Path.Combine(Path.GetDirectoryName(docPath) ?? string.Empty, REPORT_DEFINITION_NAME);
             File.WriteAllText(reportDefinitionPath, REPORT_DEFINITION);
+            // The resolution is in the number format of the language passed to SkylineCmd below. Where a
+            // period separates thousands, as in Turkish, SkylineCmd reads 0.7 as 7.
             var skylineArgs = new List<string>
             {
                 "--new=" + docPath.Quote(),
@@ -183,7 +186,7 @@ namespace pwiz.SkylineTestData
                 "--full-scan-acquisition-method=DIA",
                 "--full-scan-isolation-scheme=" + isolationSchemePath.Quote(),
                 "--full-scan-product-analyzer=qit",
-                "--full-scan-product-res=0.7",
+                "--full-scan-product-res=" + PRODUCT_RESOLUTION.ToString(CultureInfo.CurrentUICulture),
                 "--tran-precursor-ion-charges=" + "2,3".Quote(),
                 "--tran-product-ion-charges=" + "1,2".Quote(),
                 "--tran-product-ion-types=" + "y,b".Quote(),
