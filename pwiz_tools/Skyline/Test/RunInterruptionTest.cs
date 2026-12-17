@@ -60,6 +60,8 @@ namespace pwiz.SkylineTest
             TestParseRuntimes();
             TestReadMachineState();
             TestMissingSdkStopsRetry();
+            TestDescribeBuildFailure();
+            TestRevisionFromCommitDate();
         }
 
         private static void TestWindowsUpdateRestart()
@@ -243,48 +245,108 @@ namespace pwiz.SkylineTest
             @"========================================================================================"
         };
 
+        private const string COMPILE_ERROR =
+            @"C:\Nightly\pwiz\pwiz_tools\Skyline\Model\Foo.cs(12,5): error CS0103: The name 'bar' does not exist in the current context";
+
         private static void TestMissingSdkStopsRetry()
         {
             // No retry for a missing SDK: nothing a later attempt does can install one on an
             // unattended machine
-            var missingSdk = BuildLog(SDK_MISSING_BANNER);
-            AssertEx.Contains(BuildRetry.FindUnretryableFailure(missingSdk), @"BUILD STOPPED: .NET 10 SDK MISSING");
-            var notOnPath = BuildLog(@"  BUILD STOPPED: dotnet IS NOT ON PATH");
-            AssertEx.Contains(BuildRetry.FindUnretryableFailure(notOnPath), @"BUILD STOPPED: dotnet IS NOT ON PATH");
-            var stillMissing = BuildLog(@"  BUILD STOPPED: .NET 10 SDK STILL MISSING after winget (exit code 1)");
-            AssertEx.Contains(BuildRetry.FindUnretryableFailure(stillMissing), @"BUILD STOPPED: .NET 10 SDK STILL MISSING");
+            var missingSdk = FailedBuildLog(SDK_MISSING_BANNER);
+            AssertEx.Contains(BuildFailure.FindUnretryableFailure(missingSdk), @"BUILD STOPPED: .NET 10 SDK MISSING");
+            var notOnPath = FailedBuildLog(@"  BUILD STOPPED: dotnet IS NOT ON PATH");
+            AssertEx.Contains(BuildFailure.FindUnretryableFailure(notOnPath), @"BUILD STOPPED: dotnet IS NOT ON PATH");
+            var stillMissing = FailedBuildLog(@"  BUILD STOPPED: .NET 10 SDK STILL MISSING after winget (exit code 1)");
+            AssertEx.Contains(BuildFailure.FindUnretryableFailure(stillMissing), @"BUILD STOPPED: .NET 10 SDK STILL MISSING");
 
             // Everything else is retried: a commit pushed in the meantime can fix the source or
             // global.json, and a network or file lock failure can pass on its own
-            Assert.IsNull(BuildRetry.FindUnretryableFailure(BuildLog(
-                @"C:\Nightly\pwiz\pwiz_tools\Skyline\Model\Foo.cs(12,5): error CS0103: The name 'bar' does not exist in the current context")));
-            Assert.IsNull(BuildRetry.FindUnretryableFailure(BuildLog(
+            Assert.IsNull(BuildFailure.FindUnretryableFailure(FailedBuildLog(COMPILE_ERROR)));
+            Assert.IsNull(BuildFailure.FindUnretryableFailure(FailedBuildLog(
                 @"  BUILD STOPPED: no global.json in C:\Nightly\pwiz")));
-            Assert.IsNull(BuildRetry.FindUnretryableFailure(BuildLog(
+            Assert.IsNull(BuildFailure.FindUnretryableFailure(FailedBuildLog(
                 @"C:\Nightly\pwiz\pwiz_tools\Skyline\Skyline.csproj : error NU1301: Unable to load the service index for source https://api.nuget.org/v3/index.json.")));
-            Assert.IsNull(BuildRetry.FindUnretryableFailure(BuildLog()));
-            Assert.IsNull(BuildRetry.FindUnretryableFailure(string.Empty));
-            Assert.IsNull(BuildRetry.FindUnretryableFailure(null));
+            Assert.IsNull(BuildFailure.FindUnretryableFailure(FailedBuildLog()));
+            Assert.IsNull(BuildFailure.FindUnretryableFailure(string.Empty));
+            Assert.IsNull(BuildFailure.FindUnretryableFailure(null));
         }
+
+        private static void TestDescribeBuildFailure()
+        {
+            // A missing SDK is described by its whole banner, which says what to install
+            var sdkDescription = BuildFailure.Describe(FailedBuildLog(SDK_MISSING_BANNER));
+            AssertEx.Contains(sdkDescription, @"BUILD STOPPED: .NET 10 SDK MISSING",
+                @"Not installing: no one is present", @"winget install --id Microsoft.DotNet.SDK.10");
+
+            // Any other failure by the end of the build output, where the errors are, and no more
+            // of it than a results page can show
+            var filler = Enumerable.Range(1, 3 * BuildFailure.MAX_DESCRIPTION_LINES)
+                .Select(i => string.Format(@"  Project{0} -> C:\Nightly\pwiz\bin\Project{0}.dll", i)).ToArray();
+            var compileDescription = BuildFailure.Describe(FailedBuildLog(filler.Concat(new[] { COMPILE_ERROR }).ToArray()));
+            AssertEx.Contains(compileDescription, COMPILE_ERROR);
+            Assert.IsFalse(compileDescription.Contains(filler[0]), compileDescription);
+            Assert.IsTrue(compileDescription.Split('\n').Length <= BuildFailure.MAX_DESCRIPTION_LINES, compileDescription);
+            Assert.IsFalse(compileDescription.Contains(@"# Process cmd had nonzero exit code"), compileDescription);
+
+            // Nothing to describe when the build finished, or never started
+            Assert.IsNull(BuildFailure.Describe(SucceededBuildLog()));
+            Assert.IsNull(BuildFailure.Describe(@"# Nightly started Wednesday, December 16, 2026 9:00 PM"));
+            Assert.IsNull(BuildFailure.Describe(string.Empty));
+            Assert.IsNull(BuildFailure.Describe(null));
+        }
+
+        private static void TestRevisionFromCommitDate()
+        {
+            // The same number PwizVersion.targets builds into the version banner: two-digit year
+            // and three-digit day of year of the commit date, as git's %ci gives it
+            Assert.AreEqual(@"26350", BuildFailure.RevisionFromCommitDate(@"2026-12-16 15:04:50 -0800"));
+            Assert.AreEqual(@"26005", BuildFailure.RevisionFromCommitDate(@"2026-01-05 09:00:00 +0000"));
+            Assert.AreEqual(@"24366", BuildFailure.RevisionFromCommitDate(@"2024-12-31 23:59:59 -0800"));
+            Assert.AreEqual(@"26350", BuildFailure.RevisionFromCommitDate(" 2026-12-16 15:04:50 -0800\r\n"));
+            Assert.IsNull(BuildFailure.RevisionFromCommitDate(@"fatal: not a git repository"));
+            Assert.IsNull(BuildFailure.RevisionFromCommitDate(string.Empty));
+            Assert.IsNull(BuildFailure.RevisionFromCommitDate(null));
+        }
+
+        private static readonly string[] NIGHTLY_LOG_START =
+        {
+            @"# Nightly started Wednesday, December 16, 2026 9:00 PM",
+            string.Empty,
+            @"# Building Skyline...",
+            @"> ""C:\Nightly\pwiz\pwiz_tools\Skyline\build.bat"" Release --i-agree-to-the-vendor-licenses --no-tests --no-warnings-as-errors"
+        };
 
         /// <summary>
         /// A nightly log that stopped during the build, with <paramref name="buildOutput"/> where
         /// build.bat's output goes.
         /// </summary>
-        private static string BuildLog(params string[] buildOutput)
+        private static string FailedBuildLog(params string[] buildOutput)
         {
-            var lines = new[]
-                {
-                    @"# Nightly started Wednesday, December 16, 2026 9:00 PM",
-                    @"# Building Skyline...",
-                    @"""C:\Nightly\pwiz\pwiz_tools\Skyline\build.bat"" Release --i-agree-to-the-vendor-licenses --no-tests --no-warnings-as-errors"
-                }
+            var lines = NIGHTLY_LOG_START
                 .Concat(buildOutput)
                 .Concat(new[]
                 {
                     string.Empty,
                     @"# Process cmd had nonzero exit code 1",
+                    string.Empty,
                     @"# Stopped Wednesday, December 16, 2026 9:05 PM"
+                });
+            return string.Join(Environment.NewLine, lines);
+        }
+
+        /// <summary>
+        /// A nightly log whose build finished, stopped before any test ran.
+        /// </summary>
+        private static string SucceededBuildLog()
+        {
+            var lines = NIGHTLY_LOG_START
+                .Concat(new[]
+                {
+                    @"  Skyline -> C:\Nightly\pwiz\pwiz_tools\Skyline\bin\x64\Release\Skyline.dll",
+                    string.Empty,
+                    @"# Build done.",
+                    string.Empty,
+                    @"# Stopped Wednesday, December 16, 2026 9:45 PM"
                 });
             return string.Join(Environment.NewLine, lines);
         }

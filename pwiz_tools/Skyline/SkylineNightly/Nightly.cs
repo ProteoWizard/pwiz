@@ -367,7 +367,7 @@ namespace SkylineNightly
             }
 
             // Nor if the build stopped for a reason no later attempt can fix
-            var unretryableFailure = BuildRetry.FindUnretryableFailure(log);
+            var unretryableFailure = BuildFailure.FindUnretryableFailure(log);
             if (unretryableFailure != null)
             {
                 Log("No tests run, and retrying cannot fix the build: " + unretryableFailure);
@@ -1070,6 +1070,10 @@ namespace SkylineNightly
             // Extract leaks.
             ParseLeaks(log);
 
+            // A build that stopped before any test ran
+            if (testCount == 0)
+                AddBuildFailure(log);
+
             var runType = log.Contains("# Perf tests") ? RunType.perf
                 : log.Contains("# Leak checking only") ? RunType.leak
                 : RunType.standard;
@@ -1118,7 +1122,7 @@ namespace SkylineNightly
             _nightly["os"] = Environment.OSVersion;
             var buildroot = ParseBuildRoot(log);
             _nightly["revision"] = revisionInfo ?? GetRevision(buildroot);
-            _nightly["git_hash"] = gitHash ?? string.Empty;
+            _nightly["git_hash"] = gitHash ?? GitCommand(buildroot, @"rev-parse --short HEAD");
             _nightly["start"] = _startTime;
             int durationMinutes = (int)parsedDuration.TotalMinutes;
             // Round down or up by 1 minute to report even hours in this common case
@@ -1293,6 +1297,25 @@ namespace SkylineNightly
                         Environment.NewLine);
         }
 
+        /// <summary>
+        /// A build that stopped is reported as a failure, so the results page says why the machine
+        /// ran no tests. Without one there is nothing to post, and the machine just appears to be
+        /// missing.
+        /// </summary>
+        private void AddBuildFailure(string log)
+        {
+            var description = BuildFailure.Describe(log);
+            if (description == null)
+                return;
+            var failure = _failures.Append("failure");
+            failure["name"] = "BuildFailed";
+            failure["timestamp"] = _startTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+            failure["pass"] = "0";
+            failure["test"] = "0";
+            failure["language"] = "en";
+            failure.Set(Environment.NewLine + description + Environment.NewLine);
+        }
+
         private void ParseFailures(string log)
         {
             var startFailure = new Regex(@"\r\n!!! (\S+) FAILED\r\n", RegexOptions.Compiled);
@@ -1416,7 +1439,8 @@ namespace SkylineNightly
                 Log(string.Format("No log {0} to post with the results", logFile));
             }
 
-            if (string.IsNullOrEmpty(xml) || !xml.Contains("<test id"))
+            // A run with no tests is posted only for its failures, such as a build that stopped
+            if (string.IsNullOrEmpty(xml) || (!xml.Contains("<test id") && !xml.Contains("<failure ")))
             {
                 return @"No tests found in log. No results posted";
             }
@@ -1592,12 +1616,15 @@ namespace SkylineNightly
             return gitOutput.Trim();
         }
 
+        /// <summary>
+        /// The revision for a run whose log has no version banner, as when the build stopped before
+        /// printing it. Computed the way the banner's is, because skyline.ms rejects a run without a
+        /// numeric revision.
+        /// </summary>
         private string GetRevision(string pwizDir)
         {
-
-            var revisionHash = GitCommand(pwizDir, @"rev-parse --short HEAD");
-            var revision = "unknownDate." + revisionHash;
-            return revision;
+            var revision = BuildFailure.RevisionFromCommitDate(GitCommand(pwizDir, @"log -1 --format=%ci HEAD"));
+            return revision ?? "unknownDate." + GitCommand(pwizDir, @"rev-parse --short HEAD");
         }
 
         /// <summary>
