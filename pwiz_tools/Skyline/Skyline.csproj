@@ -209,6 +209,7 @@
   <ItemGroup>
     <!-- Shared dep tree - all multi-targeted in the same session as this csproj.
          Each follows the same net472/net10.0-windows split internally. -->
+    <ProjectReference Include="..\Shared\Algorithms\Algorithms.csproj" />
     <ProjectReference Include="..\Shared\BiblioSpec\BiblioSpec.IO\BiblioSpec.IO.csproj" />
     <ProjectReference Include="..\Shared\BiblioSpec\BiblioSpecUtil\BiblioSpecUtil.csproj" />
     <ProjectReference Include="..\Shared\CommonFileDialogs\CommonFileDialogs.csproj" />

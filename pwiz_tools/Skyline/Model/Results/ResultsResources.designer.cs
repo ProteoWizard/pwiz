@@ -418,6 +418,24 @@ namespace pwiz.Skyline.Model.Results {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Measures each transition between the peak boundaries after moving them to the nearest points. The background is the area under the lower of the two boundary intensities..
+        /// </summary>
+        public static string DefaultPeakIntegrationAlgorithm_Description {
+            get {
+                return ResourceManager.GetString("DefaultPeakIntegrationAlgorithm_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Skyline default.
+        /// </summary>
+        public static string DefaultPeakIntegrationAlgorithm_DisplayName_Skyline_default {
+            get {
+                return ResourceManager.GetString("DefaultPeakIntegrationAlgorithm_DisplayName_Skyline_default", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to MS/MS.
         /// </summary>
         public static string GraphFullScan_GraphFullScan_MS_MS {

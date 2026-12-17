@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- pwiz.Algorithms - the contract between a mass spectrometry application (the host) and
+       externally implemented data-processing algorithms: peak detection, background estimation,
+       peak integration, peak scoring, normalization and rollup. Plain data records and interfaces only: no host
+       types, no UI, no dependencies. netstandard2.0 so an implementation can be built from any
+       .NET the host runs on; LangVersion latest so the contract can use records (the small
+       IsExternalInit shim makes init-only setters compile on netstandard2.0). The host references
+       this project and loads implementations at runtime; implementers reference only the built
+       pwiz.Algorithms.dll. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>pwiz.Algorithms</RootNamespace>
+    <AssemblyName>pwiz.Algorithms</AssemblyName>
+    <Company>University of Washington</Company>
+    <Product>ProteoWizard</Product>
+    <Copyright>Copyright (c) University of Washington 2026</Copyright>
+    <!-- The assembly version is the contract version. Bump the major part for any change
+         that breaks an existing implementation (see AlgorithmContract.cs). -->
+    <Version>0.2.0</Version>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1591: the XML file is for implementers; record members and ToString are documented
+         by their types and do not need their own summary. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>
