@@ -546,6 +546,12 @@ internal sealed class Wiff2Experiment : AbstractWiffExperiment
 
     public override WiffPolarity Polarity => _exp.IsPositivePolarityScan ? WiffPolarity.Positive : WiffPolarity.Negative;
 
+    /// <inheritdoc/>
+    public override (double Low, double High)? IsolationBounds =>
+        _exp.MassRanges is { Length: > 0 } ranges && ranges[0]?.IsolationWindow is IScanWindow iw && iw.End > iw.Start
+            ? (iw.Start, iw.End)
+            : null;
+
     public override double StartMass => ScanRange?.Start ?? 0;
 
     public override double EndMass => ScanRange?.End ?? 0;
@@ -672,6 +678,49 @@ internal sealed class Wiff2Experiment : AbstractWiffExperiment
         if (!reader.MoveNext() || reader.GetCurrent() is not { } xic)
             return (Array.Empty<double>(), Array.Empty<double>());
         return (xic.XValues ?? Array.Empty<double>(), xic.YValues ?? Array.Empty<double>());
+    }
+
+    /// <summary>
+    /// One metadata-only <c>GetSpectraInfo</c> request over the experiment's cycles. The SDK takes
+    /// the precursor from the scan records with the same rules <c>GetSpectra</c> uses, so this
+    /// matches <see cref="Wiff2Spectrum.HasPrecursorInfo"/> without reading the spectra.
+    /// </summary>
+    public override bool[]? GetHasPrecursorInfoByCycle()
+    {
+        EnsureCyclesLoaded();
+        if (_cyclesCache is not { } c || c.Cycles.Length == 0 || c.RetentionTimes.Length != c.Cycles.Length)
+            return null;
+        try
+        {
+            var positions = new Dictionary<int, int>(c.Cycles.Length);
+            for (int i = 0; i < c.Cycles.Length; i++)
+                positions[c.Cycles[i]] = i;
+            var req = _api.RequestFactory.CreateSpectraInfoReadRequest();
+            req.SampleId = _sample.Id;
+            req.ExperimentId = _exp.Id;
+            req.Range.Start = c.RetentionTimes[0];
+            req.Range.End = c.RetentionTimes[^1];
+            var result = new bool[c.Cycles.Length];
+            var answered = new bool[c.Cycles.Length];
+            var reader = _api.GetSpectraInfo(req);
+            while (reader.MoveNext())
+            {
+                if (reader.GetCurrent() is not { } info
+                    || !int.TryParse(info.Id, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int cycle)
+                    || !positions.TryGetValue(cycle, out int index))
+                    continue;
+                result[index] = info.Precursor?.IsolationWindow is { } iso && iso.IsolationWindowTarget != 0;
+                answered[index] = true;
+            }
+            // Every cycle must have its own answer; otherwise the caller reads the spectra, rather
+            // than dropping the cycles this request left out.
+            return Array.TrueForAll(answered, a => a) ? result : null;
+        }
+        catch (Exception e)
+        {
+            System.Diagnostics.Trace.TraceWarning($"[Wiff2File] reading precursor info failed, reading spectra instead: {e.Message}");
+            return null;
+        }
     }
 
     // wiff2 SDK doesn't surface per-cycle base-peak metadata; cpp's WiffFile2 path

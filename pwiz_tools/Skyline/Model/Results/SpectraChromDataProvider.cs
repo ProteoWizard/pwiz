@@ -824,20 +824,12 @@ namespace pwiz.Skyline.Model.Results
             _isDisposing = true;
             lock (_disposeLock)
             {
-                try
+                _spectra.Dispose();
+                _spectrumMetadatas = null;
+                if (_chromGroups != null)
                 {
-                    _spectra.Dispose();
-                }
-                finally
-                {
-                    _spectrumMetadatas = null;
-                    // Closes the spill files and releases their buffers from the shared budget, even when
-                    // closing the data file fails
-                    if (_chromGroups != null)
-                    {
-                        _chromGroups.Dispose();
-                        _chromGroups = null;
-                    }
+                    _chromGroups.Dispose();
+                    _chromGroups = null;
                 }
             }
             _collectors = null;

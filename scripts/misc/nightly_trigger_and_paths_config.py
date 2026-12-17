@@ -39,6 +39,8 @@ matchPaths = [
     ("libraries/.*", targets['All']),
     ("pwiz/.*", targets['All']),
     ("build/.*", targets['All']),
+    # Developer tools that cut vendor files down to test fixtures: no build or test uses them.
+    ("scripts/vendorcut/.*", {}),
     ("scripts/.*", targets['All']),
     ("pwiz_tools/BiblioSpec/.*", merge(targets['Core'], targets['Skyline'], targets['Container'])),
     ("pwiz_tools/Commandline/.*", merge(targets['Core'], targets['Skyline'], targets['Container'])),

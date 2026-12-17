@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Cuts a Sciex .wiff2 + .wiff.scan down to a range of cycles (see ../README.md). Builds with no
+       vendor references: at run time it loads the SCIEX SDK from a ProteoWizard vendor SDK cache.
+       A standalone developer tool, so it takes nothing from the repo's
+       Directory.Build.props/.targets. -->
+  <PropertyGroup>
+    <ImportDirectoryBuildProps>false</ImportDirectoryBuildProps>
+    <ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>WiffCut</AssemblyName>
+  </PropertyGroup>
+
+</Project>
