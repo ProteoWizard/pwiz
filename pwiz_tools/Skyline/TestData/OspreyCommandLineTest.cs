@@ -32,7 +32,6 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
-using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
@@ -251,9 +250,8 @@ namespace pwiz.SkylineTestData
         public void TestOspreyPackageServerUnavailable()
         {
             const string revision = "0123456789abcdef";
-            string cacheDirectory = TestContext.GetTestPath("OspreyPackageCache");
-            DirectoryEx.SafeDelete(cacheDirectory);
-            Directory.CreateDirectory(cacheDirectory);
+            TestContext.EnsureTestResultsDir();
+            string cacheDirectory = TestContext.GetTestResultsPath();
             using var helper = HttpClientTestHelper.SimulateHttpError(503, "Service Unavailable");
             AssertEx.ThrowsException<NetworkRequestException>(() => OspreyPackageTestUtil.GetDownloadInfo(null, cacheDirectory));
 
