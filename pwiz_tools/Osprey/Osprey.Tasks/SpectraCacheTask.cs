@@ -221,10 +221,9 @@ namespace pwiz.Osprey.Tasks
             // time for a measurement, not a second report of the same numbers.
             // The cache the search will read: the .spectra.bin, or the demultiplexed cache.
             string cachePath = index.CachePath;
-            var cacheInfo = new FileInfo(cachePath);
             ctx.LogInfo(LogTag.TIMING, @"Spectra cache {0}: ms2={1} ms1={2} {3:F2} GB in {4:F1}s",
                 Path.GetFileName(cachePath), index.Ms2Count, index.Ms1Spectra.Count,
-                cacheInfo.Length / (1024.0 * 1024.0 * 1024.0), swFile.Elapsed.TotalSeconds);
+                PathEx.GetTargetFileLength(cachePath) / (1024.0 * 1024.0 * 1024.0), swFile.Elapsed.TotalSeconds);
             return true;
         }
 

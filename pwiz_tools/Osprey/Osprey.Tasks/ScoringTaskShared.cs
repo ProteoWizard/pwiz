@@ -27,6 +27,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
+using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.FDR;
@@ -108,14 +109,18 @@ namespace pwiz.Osprey.Tasks
         /// to the run's log sink and (optional) diagnostics seam, and computing only
         /// the core features and the families of the PIN features the scores parquet records
         /// (<see cref="PinFeatureSelection.IsComputed"/>); the writer drops the rest of each family.
+        /// The rows carry their reference XIC only in a run that writes it
+        /// (<see cref="ParquetScoreCache.WritesReferenceXic"/>).
         /// Cheap: the pipeline only carries those references, so constructing one per
         /// scoring call matches the former per-call construction inside the base
         /// class forwarders exactly.
         /// </summary>
         internal static ScoringPipeline Pipeline(PipelineContext ctx)
         {
+            var features = PinFeatureMask.For(ctx.Config);
             return new ScoringPipeline(ctx, ctx.Diagnostics as IScoringDiagnostics,
-                PinFeatureMask.For(ctx.Config).ComputedFeatureFlags());
+                features.ComputedFeatureFlags(),
+                ParquetScoreCache.WritesReferenceXic(ctx.Config), features.VectorSlots());
         }
 
         /// <summary>
@@ -183,6 +188,15 @@ namespace pwiz.Osprey.Tasks
         internal static void ReleasePrefetched(string inputFile, PipelineContext ctx)
         {
             ctx.RunPlan.Prefetcher?.Release(inputFile);
+        }
+
+        /// <summary>
+        /// Gives back the spectra the reader holds for <paramref name="inputFile"/> while its lane
+        /// goes on working on the file; <see cref="ReleasePrefetched"/> still ends the lane's hold.
+        /// </summary>
+        internal static void ReleasePrefetchedSpectra(string inputFile, PipelineContext ctx)
+        {
+            ctx.RunPlan.Prefetcher?.ReleaseSpectra(inputFile);
         }
 
         /// <summary>
@@ -325,16 +339,7 @@ namespace pwiz.Osprey.Tasks
                 // log, and nothing says WHERE it landed - which matters because --work-dir
                 // redirects this path away from the data directory (ArtifactPaths.ResolveCacheDir),
                 // so a run can rebuild caches that already exist beside the mzML.
-                long cacheBytes = 0;
-                try
-                {
-                    if (File.Exists(cachePath))
-                        cacheBytes = new FileInfo(cachePath).Length;
-                }
-                catch
-                {
-                    cacheBytes = 0;
-                }
+                long cacheBytes = PathEx.GetTargetFileLength(cachePath);
                 ctx.LogInfo(string.Format(OspreyTasksResources.ScoringTaskShared_EnsureSpectraCache_Saved_spectra_cache___0__MS2____1__MS1___2__GB__to___3__,
                     mzmlResult.Ms2Spectra.Count, mzmlResult.Ms1Spectra.Count,
                     cacheBytes / 1024.0 / 1024.0 / 1024.0, cachePath));

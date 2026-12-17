@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -28,6 +29,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using Newtonsoft.Json;
 using pwiz.Common.Pipeline;
 using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Chromatography;
@@ -157,7 +159,7 @@ namespace pwiz.Osprey.Tasks
         // Defaults are non-null empty collections so callers querying
         // outputs from a not-yet-run task never NPE on the accessor.
         private List<LibraryEntry> _fullLibrary = new List<LibraryEntry>();
-        private Dictionary<uint, LibraryEntry> _libraryById = new Dictionary<uint, LibraryEntry>();
+        private IReadOnlyDictionary<uint, LibraryEntry> _libraryById = new Dictionary<uint, LibraryEntry>();
 
         // The validity stamp every per-file output of this run embeds (the parquet in its footer,
         // the calibration JSON as its first property). Set once in Run, before any file is scored.
@@ -631,8 +633,7 @@ namespace pwiz.Osprey.Tasks
 
             var perFileEntries = new List<KeyValuePair<string, List<FdrEntry>>>();
             var perFileCalibrations = new ConcurrentDictionary<string, RTCalibration>();
-            // Rehydrated from calibration.json's isolation_scheme by
-            // LoadJoinOnlyScores (SecondPassFDR has no mzML to extract from).
+            // PerFileRescoring uses the isolation_scheme from calibration.json for gap-fill.
             var perFileIsolationMz = new ConcurrentDictionary<string, IReadOnlyList<(double Lo, double Hi)>>();
             // fileName -> .scores.parquet path; LoadJoinOnlyScores already
             // knows each input parquet path and fills this in.
@@ -787,7 +788,7 @@ namespace pwiz.Osprey.Tasks
                             ctx.ExitCode = 1;
                             return false;
                         }
-                        LoadCalibrationAndIsolation(scoresPath, fileName, perFileCalibrations, perFileIsolationMz, ctx);
+                        LoadCalibrationAndIsolation(inputFile, fileName, perFileCalibrations, perFileIsolationMz, ctx);
                         // The SCAN does not happen here any more. It used to stream every row
                         // of every parquet into the projection builder, and on the path that
                         // reaches this code - a resume - the only consumer of that projection
@@ -1253,9 +1254,7 @@ namespace pwiz.Osprey.Tasks
             }
 
             // Build library lookup by ID for fast access
-            var libraryById = new Dictionary<uint, LibraryEntry>(fullLibrary.Count);
-            foreach (var entry in fullLibrary)
-                libraryById[entry.Id] = entry;
+            var libraryById = LibraryIndex.Create(fullLibrary);
 
             _fullLibrary = fullLibrary;
             _libraryById = libraryById;
@@ -1345,8 +1344,8 @@ namespace pwiz.Osprey.Tasks
         /// <summary>
         /// The disk load for a task that starts after Stage 4: each run's
         /// <c>.scores.parquet</c>, derived from its input stem, read as footer row counts
-        /// (or, on the per-run arms, not read at all until its run comes up), plus a
-        /// best-effort calibration-JSON load per file for Stage 6 reconciliation.
+        /// (or, on the per-run arms, not read at all until its run comes up), plus
+        /// the calibration required by FirstPassFDR and PerFileRescoring.
         /// Validates the parquet group's
         /// hashes against the current library/search params first (throws
         /// <see cref="InvalidDataException"/> on mismatch). Populates
@@ -1376,9 +1375,8 @@ namespace pwiz.Osprey.Tasks
             // --task FirstPassFDR: load per-file FdrEntry stubs directly from
             // each run's .scores.parquet, derived from its input stem. Skips the
             // per-file Stage 2-4 scoring (Stage 1 library load already ran
-            // in Run). Also loads a best-effort calibration JSON sibling
-            // per file (the loop below) for Stage 6 reconciliation, like
-            // the Rust impl.
+            // in Run). The cross-run consensus needs the calibration
+            // written alongside each run's scores.
             // Guard: hash check against current --library and search params.
             // Aborts with a clear, file-named error if the operator points
             // SecondPassFDR at parquets from a different scoring run.
@@ -1487,7 +1485,7 @@ namespace pwiz.Osprey.Tasks
                     joinLeanCounts.Add(RowCountAsInt(probe.RowCount, parquetPath));
                     perFileEntries.Add(new KeyValuePair<string, List<FdrEntry>>(fileName, new List<FdrEntry>()));
                     perFileParquetPaths[fileName] = parquetPath;
-                    LoadJoinOnlyCalibration(fileName, parquetPath, perFileCalibrations,
+                    LoadCalibrationAndIsolation(config.InputFiles[fileIdx], fileName, perFileCalibrations,
                         perFileIsolationMz, ctx);
                     loadProgress.Report(fileIdx + 1);
                 }
@@ -1500,7 +1498,7 @@ namespace pwiz.Osprey.Tasks
         /// <summary>
         /// Publish the run-count-independent state the per-run rescore loop indexes by: one
         /// EMPTY entry list per run (keyed by stem, in input order), each run's parquet path,
-        /// and its best-effort calibration sibling. No parquet rows are read.
+        /// and its calibration for rescoring. No parquet rows are read.
         ///
         /// <para>The empty lists are the shared backing store the loop refills and drains one
         /// run at a time - the same list OBJECTS the <c>ScoredEntries</c> / <c>CompactedEntries</c>
@@ -1541,68 +1539,69 @@ namespace pwiz.Osprey.Tasks
                     config.InputFiles[i]) ?? string.Empty;
                 perFileEntries.Add(new KeyValuePair<string, List<FdrEntry>>(fileName, new List<FdrEntry>()));
                 perFileParquetPaths[fileName] = parquetPath;
-                LoadJoinOnlyCalibration(fileName, parquetPath, perFileCalibrations,
+                LoadCalibrationAndIsolation(config.InputFiles[i], fileName, perFileCalibrations,
                     perFileIsolationMz, ctx);
             }
         }
 
         /// <summary>
-        /// Best-effort per-file calibration JSON load for Stage 6 reconciliation: the refined
-        /// RT calibration plus the isolation-window coverage the gap-fill m/z filter needs.
-        /// Mirrors osprey/src/pipeline.rs:2573-2588. A read failure is logged and swallowed -
-        /// a SecondPassFDR node with no calibration sibling still runs, with the filter disabled for
-        /// that file.
+        /// Load the same RT calibration and isolation windows for a staged task, a full
+        /// resume and a run reused during partial scoring. FirstPassFDR needs them for the
+        /// consensus and PerFileRescoring for its plan, even if the plan moves no peaks.
+        /// SecondPassFDR consumes that plan and does not require the calibration file.
         /// </summary>
-        private static void LoadJoinOnlyCalibration(
+        private static void LoadCalibrationAndIsolation(
+            string inputFile,
             string fileName,
-            string parquetPath,
             ConcurrentDictionary<string, RTCalibration> perFileCalibrations,
             ConcurrentDictionary<string, IReadOnlyList<(double Lo, double Hi)>> perFileIsolationMz,
             PipelineContext ctx)
         {
+            // Use the original input path, as the writer does. Stripping the extension
+            // from an already bare stem would lose the last part of a name like run.1.
+            string calPath = CalibrationIO.CalibrationPathForInput(inputFile, ArtifactPaths.ResolveOutputDir(inputFile));
+            bool required = ScoringTaskShared.Includes<FirstPassFdrTask>(ctx.Config) ||
+                            ScoringTaskShared.Includes<PerFileRescoreTask>(ctx.Config);
+            if (!required && !File.Exists(calPath))
+                return;
+            RTModelParamsJson mp;
             try
             {
-                string parquetDir = Path.GetDirectoryName(Path.GetFullPath(parquetPath));
-                if (parquetDir != null)
+                var calParams = CalibrationIO.LoadCalibration(calPath);
+                // An explicit failed fit is valid. An absent outcome is not a failed fit.
+                mp = calParams?.RtCalibration?.ModelParams;
+                if (calParams == null || (required && (calParams.Metadata?.HasCalibrationOutcome != true ||
+                                                      (calParams.IsCalibrated && mp == null))))
                 {
-                    // fileName is the bare input stem (the scores / reconciled-scores suffix
-                    // was stripped by SyntheticInputFromParquet), so combining it with
-                    // parquetDir yields the same input-stem path ProcessFile passes to
-                    // CalibrationPathForInput.
-                    string calStemPath = Path.Combine(parquetDir, fileName);
-                    string calPath = CalibrationIO.CalibrationPathForInput(calStemPath, parquetDir);
-                    if (File.Exists(calPath))
-                    {
-                        var calParams = CalibrationIO.LoadCalibration(calPath);
-                        if (calParams.RtCalibration != null && calParams.RtCalibration.ModelParams != null)
-                        {
-                            var mp = calParams.RtCalibration.ModelParams;
-                            if (ctx.Diagnostics?.DumpCalibration ?? false)
-                            {
-                                ctx.Diagnostics?.WriteStage6CalibrationDump(
-                                    fileName, mp.LibraryRts, mp.FittedRts);
-                            }
-                            var rtCal = RTCalibration.FromModelParams(
-                                mp.LibraryRts, mp.FittedRts, mp.AbsResiduals,
-                                calParams.RtCalibration.ResidualSD);
-                            perFileCalibrations[fileName] = rtCal;
-                        }
-
-                        // Isolation-window coverage for the gap-fill m/z filter -- read
-                        // independent of RT calibration from the isolation_scheme block, so
-                        // a SecondPassFDR node with no mzML still gets per-file coverage. Mirrors
-                        // Rust's isolation_intervals_from_cal (pipeline.rs).
-                        var isoIntervals = IsolationIntervalsFromWindows(
-                            calParams.Metadata?.IsolationScheme?.Windows);
-                        if (isoIntervals != null)
-                            perFileIsolationMz[fileName] = isoIntervals;
-                    }
+                    throw new InvalidDataException(
+                        OspreyTasksResources.Stage6ConsensusFile_Load_the_file_is_incomplete_or_from_another_build);
                 }
+                if (mp != null)
+                {
+                    perFileCalibrations[fileName] = RTCalibration.FromModelParams(
+                        mp.LibraryRts, mp.FittedRts, mp.AbsResiduals, calParams.RtCalibration.ResidualSD);
+                }
+
+                // Isolation-window coverage for the gap-fill m/z filter is independent of the RT fit.
+                var isoIntervals = IsolationIntervalsFromWindows(calParams.Metadata?.IsolationScheme?.Windows);
+                if (isoIntervals != null)
+                    perFileIsolationMz[fileName] = isoIntervals;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+                                       ex is JsonException || ex is InvalidDataException || ex is ArgumentException)
             {
-                ctx.LogWarning(TextUtil.GetIndentation(1) + string.Format(OspreyTasksResources.PerFileScoringTask_LoadJoinOnlyCalibration___Failed_to_load_calibration_for__0____1_, fileName, ex.Message));
+                string message = string.Format(
+                    OspreyTasksResources.PerFileScoringTask_LoadCalibrationAndIsolation___Failed_to_load_calibration_for__0____1_,
+                    required ? calPath : fileName, ex.Message);
+                if (required)
+                    throw new InvalidDataException(message, ex);
+                ctx.LogWarning(TextUtil.GetIndentation(1) + message);
+                return;
             }
+
+            if (mp != null && (ctx.Diagnostics?.DumpCalibration ?? false) &&
+                ScoringTaskShared.StartsAfterPerFileScoring(ctx.Config))
+                ctx.Diagnostics.WriteStage6CalibrationDump(fileName, mp.LibraryRts, mp.FittedRts);
         }
 
         /// <summary>
@@ -1631,7 +1630,7 @@ namespace pwiz.Osprey.Tasks
         /// <summary>
         /// Phase B per-file resume: if every output this task writes for the file - the
         /// <c>.scores.parquet</c> and the <c>.calibration.json</c> - carries a current validity
-        /// stamp (<see cref="IsFileCurrent"/>), load the stubs + PIN features + best-effort
+        /// stamp (<see cref="IsFileCurrent"/>), load the stubs, PIN features and
         /// calibration from disk and skip <see cref="ProcessFile"/>. Otherwise run
         /// <see cref="ProcessFile"/>, whose writes embed this run's stamp. Nothing is cleared
         /// first: each output commits atomically with its own stamp, so a crash between the two
@@ -1657,9 +1656,10 @@ namespace pwiz.Osprey.Tasks
             string scoresPath = ParquetScoreCache.GetScoresPath(inputFile);
             if (IsFileCurrent(inputFile, validityKey, ctx) && StubServesThisRun(scoresPath, ctx))
             {
-                var loaded = TryLoadStubsAndCalibration(scoresPath, fileName, perFileCalibrations, perFileIsolationMz, ctx);
+                var loaded = TryLoadStubs(scoresPath, ctx);
                 if (loaded != null)
                 {
+                    LoadCalibrationAndIsolation(inputFile, fileName, perFileCalibrations, perFileIsolationMz, ctx);
                     ctx.LogInfo(string.Format(
                         OspreyTasksResources.PerFileScoringTask_ScoreOrLoadForFile_File__0___1____2__was_already_scored__keeping_it_,
                         fileIdx + 1, totalFiles, fileName));
@@ -1750,8 +1750,9 @@ namespace pwiz.Osprey.Tasks
                 if (stubRow.EntryId != entry.EntryId)
                     throw RowMismatch(fileName, scoresPath, entries.Count);
                 scores[r] = stubRow.Score;
-                entry.Features = new double[ParquetScoreCache.NUM_PIN_FEATURES];
-                entry.Features[0] = entry.CoelutionSum;
+                var features = new double[featureMask.VectorLength];
+                features[0] = entry.CoelutionSum;
+                entry.Features = features;
             }
             var ids = entries.Select(e => e.EntryId).ToArray();
             var labels = entries.Select(e => e.IsDecoy).ToArray();
@@ -1774,7 +1775,7 @@ namespace pwiz.Osprey.Tasks
             MultiProgressReporter.Current?.BeginSegment(SEGMENT_WRITE);
             WriteStubScores(entries, inputFile, fileName, parquetFooterMetadata, featureMask,
                 ProteinBestRunValues.FromRows(ids, runModel.ProteinBonusColumn, 0), ctx);
-            LoadCalibrationAndIsolation(scoresPath, fileName, perFileCalibrations, perFileIsolationMz, ctx);
+            LoadCalibrationAndIsolation(inputFile, fileName, perFileCalibrations, perFileIsolationMz, ctx);
             // The lean path keeps no rows; the caller needs only a scored file.
             return new List<FdrEntry>();
         }
@@ -1818,8 +1819,7 @@ namespace pwiz.Osprey.Tasks
             var proteinBest = TrainOwnModelFromEntries(entries, inputFile, fileName, featureMask, ctx);
             MultiProgressReporter.Current?.BeginSegment(SEGMENT_WRITE);
             WriteStubScores(entries, inputFile, fileName, parquetFooterMetadata, featureMask, proteinBest, ctx);
-            string scoresPath = ParquetScoreCache.GetScoresPath(inputFile);
-            LoadCalibrationAndIsolation(scoresPath, fileName, perFileCalibrations, perFileIsolationMz, ctx);
+            LoadCalibrationAndIsolation(inputFile, fileName, perFileCalibrations, perFileIsolationMz, ctx);
             // The lean path keeps no rows; the caller needs only a scored file.
             return new List<FdrEntry>();
         }
@@ -1856,11 +1856,20 @@ namespace pwiz.Osprey.Tasks
         /// go to the run's model file (<see cref="FirstPassModelIO.RunModelPathFor"/>), which its
         /// second pass scores moved rows with. Returns the run's protein-best column by entry_id,
         /// for the stub, or null when the model has none.
+        ///
+        /// <para>The entries give up their heavy arrays here: each row's features are copied for
+        /// the model and the entry's <see cref="FdrEntry.Features"/> and reference XIC are dropped
+        /// as they are, so the run trains with one copy of its features rather than two. Whatever
+        /// is to be written from those arrays (the features checkpoint) is written before this is
+        /// called; the stub that follows needs only the entry's scalars (issue #4355: the entries
+        /// then have the stub shape a parquet load gives them).</para>
         /// </summary>
         private ProteinBestRunValues TrainOwnModelFromEntries(List<FdrEntry> entries, string inputFile, string fileName,
             PinFeatureSelection featureMask, PipelineContext ctx)
         {
             var swModel = Stopwatch.StartNew();
+            IDisposable memoryPhase = null;
+            MemoryPhases.Next(ref memoryPhase, ctx, @"model rows " + fileName);
             int n = entries.Count;
             var byRow = new FdrEntry[n];
             foreach (var entry in entries)
@@ -1874,19 +1883,43 @@ namespace pwiz.Osprey.Tasks
                 byRow[entry.ParquetIndex.Value] = entry;
             }
             int[] fdrIndices = featureMask.FdrFeatureIndices;
-            var rows = new OwnModelRows { FeatureRows = new List<double[]>(n) };
+            var rows = new OwnModelRows { FeatureRows = new List<FeatureRow>(n) };
             foreach (var entry in byRow)
             {
-                var features = new double[fdrIndices.Length];
-                if (entry.Features != null && entry.Features.Length == ParquetScoreCache.NUM_PIN_FEATURES)
+                // A row scored under this selection usually is the model's vector already (the
+                // recorded features are the ones the classifier uses), and the entry gives it up
+                // below, so the model takes the row itself and nothing is copied.
+                FeatureRow features;
+                int[] slots = featureMask.SlotsOf(entry.Features);
+                if (slots == null)
                 {
-                    for (int i = 0; i < fdrIndices.Length; i++)
-                        features[i] = FiniteOrZero(entry.Features[fdrIndices[i]]);
+                    // Exception text for internal diagnostics, not displayed to user
+                    throw new InvalidOperationException(string.Format(
+                        @"{0}: entry_id {1} reached its first-pass model with no features.", fileName, entry.EntryId));
                 }
-                double coelutionSum = entry.Features != null && entry.Features.Length > 0 ? FiniteOrZero(entry.Features[0]) : 0.0;
+                if (featureMask.RowsAreFdrVectors && entry.Features.Length == fdrIndices.Length)
+                {
+                    features = entry.Features;
+                    for (int i = 0; i < features.Length; i++)
+                        features[i] = FiniteOrZero(features[i]);
+                }
+                else
+                {
+                    features = new double[fdrIndices.Length];
+                    for (int i = 0; i < fdrIndices.Length; i++)
+                        features[i] = FiniteOrZero(entry.Features[slots[fdrIndices[i]]]);
+                }
+                double coelutionSum = FiniteOrZero(entry.Features[0]);
                 rows.Add(entry.EntryId, entry.Charge, entry.IsDecoy, coelutionSum, entry.ModifiedSequence ?? string.Empty);
                 rows.FeatureRows.Add(features);
+                entry.Features = null;
+                entry.ReferenceXicRts = null;
+                entry.ReferenceXicIntensities = null;
             }
+            MemoryPhases.End(ref memoryPhase);
+            // What the model starts from, with the scoring phase released: the library, the
+            // entries as stubs, the model's rows and whatever the reader holds of the next file.
+            ProfilerHooks.CaptureRetentionSnapshot(@"perfile-model-start");
             double[] scores = ScoreWithOwnModel(rows, fileName, ctx, out double[] runPrecursorQ, out double[] runPeptideQ,
                 out var runModel);
             for (int r = 0; r < n; r++)
@@ -1976,7 +2009,7 @@ namespace pwiz.Osprey.Tasks
             public readonly List<bool> IsDecoys = new List<bool>();
             public readonly List<double> CoelutionSums = new List<double>();
             public readonly List<string> Peptides = new List<string>();
-            public List<double[]> FeatureRows;
+            public List<FeatureRow> FeatureRows;
 
             public void Add(uint entryId, byte charge, bool isDecoy, double coelutionSum, string peptide)
             {
@@ -2085,84 +2118,24 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
-        /// Load a resumed file's RT calibration + gap-fill isolation m/z coverage from its
-        /// sibling <c>calibration.json</c> into the shared maps, so a cached-calibration
-        /// file gets the same filter input a fresh ProcessFile computes (mirrors Rust's
-        /// isolation_intervals_from_cal). Independent of the stub/projection load, so both
-        /// <see cref="TryLoadStubsAndCalibration"/> and the lean resume path reuse it.
-        /// A failure is logged and swallowed -- calibration is an enrichment, not a gate.
-        /// </summary>
-        private static void LoadCalibrationAndIsolation(
-            string scoresPath,
-            string fileName,
-            ConcurrentDictionary<string, RTCalibration> perFileCalibrations,
-            ConcurrentDictionary<string, IReadOnlyList<(double Lo, double Hi)>> perFileIsolationMz,
-            PipelineContext ctx)
-        {
-            try
-            {
-                string parquetDir = Path.GetDirectoryName(Path.GetFullPath(scoresPath));
-                if (parquetDir != null)
-                {
-                    string calStemPath = Path.Combine(parquetDir, fileName);
-                    string calPath = CalibrationIO.CalibrationPathForInput(calStemPath, parquetDir);
-                    if (File.Exists(calPath))
-                    {
-                        var calParams = CalibrationIO.LoadCalibration(calPath);
-                        if (calParams.RtCalibration != null && calParams.RtCalibration.ModelParams != null)
-                        {
-                            var mp = calParams.RtCalibration.ModelParams;
-                            var rtCal = RTCalibration.FromModelParams(
-                                mp.LibraryRts, mp.FittedRts, mp.AbsResiduals,
-                                calParams.RtCalibration.ResidualSD);
-                            perFileCalibrations[fileName] = rtCal;
-                        }
-
-                        // Rehydrate the gap-fill m/z coverage from the isolation_scheme
-                        // block too (independent of RT cal), so a resumed / cached-
-                        // calibration file gets the same filter input a fresh ProcessFile
-                        // computes. Mirrors Rust's isolation_intervals_from_cal (pipeline.rs).
-                        var isoIntervals = IsolationIntervalsFromWindows(
-                            calParams.Metadata?.IsolationScheme?.Windows);
-                        if (isoIntervals != null)
-                            perFileIsolationMz[fileName] = isoIntervals;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                ctx.LogWarning(TextUtil.GetIndentation(1) + string.Format(OspreyTasksResources.PerFileScoringTask_LoadCalibrationAndIsolation___Failed_to_load_calibration_for__0____1_, fileName, ex.Message));
-            }
-        }
-
-        /// <summary>
         /// Best-effort load of one file's stubs + PIN features from a
-        /// <c>.scores.parquet</c> plus the calibration sibling. Returns
+        /// <c>.scores.parquet</c>. Returns
         /// the stub list on success or <c>null</c> on a stub/feature read
         /// failure, which the caller (<see cref="ScoreOrLoadForFile"/>) answers by
         /// rescoring the file, so a failure logs a "will rescore" warning. No sequence
         /// pool: the result is one file's own scoring output on its way to that file's
         /// parquet, so pooling it would canonicalize strings nothing holds afterwards.
         /// </summary>
-        private static List<FdrEntry> TryLoadStubsAndCalibration(
-            string scoresPath,
-            string fileName,
-            ConcurrentDictionary<string, RTCalibration> perFileCalibrations,
-            ConcurrentDictionary<string, IReadOnlyList<(double Lo, double Hi)>> perFileIsolationMz,
-            PipelineContext ctx)
+        private static List<FdrEntry> TryLoadStubs(string scoresPath, PipelineContext ctx)
         {
-            List<FdrEntry> stubs;
             try
             {
                 // A stub carries no feature vectors to check, and the caller has already found it
                 // serves this run. Its rows are not loaded: the lean path keeps none of them, and a
                 // stub's peptides come only from the library.
                 if (ParquetScoreCache.IsStubScoresParquet(scoresPath))
-                {
-                    LoadCalibrationAndIsolation(scoresPath, fileName, perFileCalibrations, perFileIsolationMz, ctx);
                     return new List<FdrEntry>();
-                }
-                stubs = ParquetScoreCache.LoadFdrStubsFromParquet(scoresPath, null, null);
+                var stubs = ParquetScoreCache.LoadFdrStubsFromParquet(scoresPath, null, null);
                 var features = ParquetScoreCache.LoadPinFeaturesFromParquet(scoresPath, PinFeatureMask.For(ctx.Config));
                 if (features.Count != stubs.Count)
                 {
@@ -2173,6 +2146,7 @@ namespace pwiz.Osprey.Tasks
                 }
                 for (int j = 0; j < stubs.Count; j++)
                     stubs[j].Features = features[j];
+                return stubs;
             }
             catch (Exception ex)
             {
@@ -2181,9 +2155,6 @@ namespace pwiz.Osprey.Tasks
                     scoresPath, ex.Message));
                 return null;
             }
-
-            LoadCalibrationAndIsolation(scoresPath, fileName, perFileCalibrations, perFileIsolationMz, ctx);
-            return stubs;
         }
 
         /// <summary>
@@ -2222,6 +2193,111 @@ namespace pwiz.Osprey.Tasks
                 config.NThreads = perFileThreads;
             }
 
+            // The scoring phase, in a method of its own so that what it holds - the run's spectra
+            // index and MS1, the calibration, the scorer's context - is out of scope before the
+            // run's model trains. Only the scored entries come back.
+            var scoredEntries = ScoreSpectra(inputFile, fileName, fullLibrary, config,
+                perFileCalibrationsOut, perFileIsolationMzOut, ctx);
+            if (scoredEntries == null || OspreyEnvironment.ExitAfterCalibration)
+                return scoredEntries;
+            // The reader's account of this file's spectra closes here rather than when the lane
+            // is done with the file: nothing after this point reads them. The lane's hold on the
+            // file stays until then, which is what keeps the reader within its budget.
+            ScoringTaskShared.ReleasePrefetchedSpectra(inputFile, ctx);
+            // What the reader holds of the files after this one, which the model phase inherits.
+            if (OspreyEnvironment.LogMemory && ctx.RunPlan.Prefetcher != null)
+            {
+                ctx.LogInfo(LogTag.Mem(@"read-ahead"), @"{0:F2} GB of spectra peaks resident for the files after {1}",
+                    ctx.RunPlan.Prefetcher.ResidentBytes / (1024.0 * 1024.0 * 1024.0), fileName);
+            }
+
+            // Retention snapshot at the in-scoring PEAK -- this is the moment the memory
+            // work targets. Here scoredEntries still hold every heavy per-entry array
+            // (Features / ReferenceXic*) and the library is still resident, but the resident MS2 is
+            // gone on the streaming path (dropped above), which is the reduction this
+            // snapshot exists to confirm. Those per-entry arrays are dropped a few lines
+            // below, as the run's model takes its rows (TrainOwnModelFromEntries), so the later
+            // perfile-model-start and perfile-scored-live probes capture only the post-release
+            // floor and CANNOT show them -- a forced-GC snapshot never captures unreferenced objects.
+            // Deliberately a direct SnapshotReady-gated capture (NOT via a forced-GC [MEM]
+            // boundary): a no-op on the batch (no profiler attached), fires only under
+            // Profile-Osprey.ps1 -MemoryProfile, and dotMemory forces its own GC so the
+            // captured live set is the true retained peak (arrays are live here, so kept).
+            ProfilerHooks.CaptureRetentionSnapshot(@"perfile-scoring-peak");
+
+            // Persist the full FdrEntry results (with features) to
+            // {stem}.scores.parquet so (a) Stage 5 and 6 can reload each file's
+            // rows, and (b) a subsequent --task FirstPassFDR
+            // invocation can pick them up without re-running Stages 1-4.
+            // Same path convention as Rust (`scores_path_for_input`).
+            // Snappy-compressed; cross-impl ZSTD/Snappy compatibility tracked
+            // as a Phase 4 follow-up. The metadata dictionary is precomputed
+            // in Run() against the original (un-mutated) outer config - see
+            // Run() for why. Skipped only in --task FirstPassFDR mode (no Stages 1-4
+            // ran here, so there is nothing fresh to persist).
+            // Segments 4-6 (features checkpoint, the run's own model, stub write): the parquet
+            // build/write reporters in ParquetScoreCache feed the writes, and the training its
+            // own reporter (PerFileFirstPassModel).
+            MultiProgressReporter.Current?.BeginSegment();
+            if (parquetFooterMetadata != null)
+            {
+                // Each step below as its own memory phase (OSPREY_LOG_MEMORY): what it starts
+                // from and what it adds, apart from what scoring left behind.
+                IDisposable memoryPhase = null;
+                // Reuse the entry-id -> LibraryEntry map Run() built once
+                // before the per-file fan-out (WriteScoresParquet needs
+                // it to pull sequence / precursor_mz / protein_ids from
+                // the library since FdrEntry doesn't carry these).
+                var featureMask = PinFeatureMask.For(config);
+                // The features checkpoint first, when it is kept - everything Stages 1-4
+                // produced, before the run's own model - then the model, on the rows the stub
+                // will hold, then the stub that carries its scores.
+                if (WritesFeaturesCheckpoint(config))
+                {
+                    MemoryPhases.Next(ref memoryPhase, ctx, @"features checkpoint " + fileName);
+                    string featuresPath = ParquetScoreCache.GetFeaturesPath(inputFile);
+                    var swFeatures = Stopwatch.StartNew();
+                    ParquetScoreCache.WriteScoresParquet(featuresPath, scoredEntries, parquetFooterMetadata,
+                        _libraryById, fileName, ParquetScoreCache.WritesReferenceXic(config), featureMask);
+                    ctx.LogInfo(string.Format(
+                        OspreyTasksResources.PerFileScoringTask_ProcessFile_Wrote__0__precursor_candidate_peaks_to__1____2_s_,
+                        scoredEntries.Count, featuresPath, swFeatures.Elapsed.TotalSeconds));
+                }
+                int[] rowOrder = ParquetScoreCache.RowOrder(scoredEntries);
+                for (int row = 0; row < rowOrder.Length; row++)
+                    scoredEntries[rowOrder[row]].ParquetIndex = (uint)row;
+                MultiProgressReporter.Current?.BeginSegment(SEGMENT_TRAIN);
+                MemoryPhases.End(ref memoryPhase);
+                var proteinBest = TrainOwnModelFromEntries(scoredEntries, inputFile, fileName, featureMask, ctx);
+                MultiProgressReporter.Current?.BeginSegment(SEGMENT_WRITE);
+                MemoryPhases.Next(ref memoryPhase, ctx, @"stub write " + fileName);
+                WriteStubScores(scoredEntries, inputFile, fileName, parquetFooterMetadata, featureMask, proteinBest, ctx);
+                MemoryPhases.End(ref memoryPhase);
+                // The entries are stubs from here (issue #4355): the model took their features
+                // and dropped the reference XIC (TrainOwnModelFromEntries), which is the shape
+                // LoadFdrStubsFromParquet produces. All N files' entries are held at once for
+                // FirstPassFDR, where those arrays would dominate.
+            }
+
+            return scoredEntries;
+        }
+
+        /// <summary>
+        /// The scoring phase of one file: its spectra, its calibration, the coelution scoring and
+        /// the two dedup passes. Returns the scored entries, each with its features and reference
+        /// XIC; null when the file has no spectra, and an empty list under
+        /// <c>OSPREY_EXIT_AFTER_CALIBRATION</c>. Everything else the phase held is unreferenced
+        /// when it returns. Extracted from <see cref="ProcessFile"/> as pure code motion.
+        /// </summary>
+        private List<FdrEntry> ScoreSpectra(
+            string inputFile, string fileName,
+            List<LibraryEntry> fullLibrary, OspreyConfig config,
+            ConcurrentDictionary<string, RTCalibration> perFileCalibrationsOut,
+            ConcurrentDictionary<string, IReadOnlyList<(double Lo, double Hi)>> perFileIsolationMzOut,
+            PipelineContext ctx)
+        {
+            IDisposable memoryPhase = null;
+            MemoryPhases.Next(ref memoryPhase, ctx, @"read and calibrate " + fileName);
             var context = new ScoringContext(config, fileName);
 
             // Per-candidate rank-term capture (OSPREY_PICK_DUMP_CANDIDATES): attach a
@@ -2242,16 +2318,7 @@ namespace pwiz.Osprey.Tasks
                 inputFile, ctx.RunPlan.ScoringFileParallelism > 1, out int unsortedCount, ctx);
             swParse.Stop();
 
-            long inputBytes = 0;
-            try
-            {
-                if (File.Exists(inputFile))
-                    inputBytes = new FileInfo(inputFile).Length;
-            }
-            catch
-            {
-                inputBytes = 0;
-            }
+            long inputBytes = PathEx.GetTargetFileLength(inputFile);
 
             double parseSeconds = swParse.Elapsed.TotalSeconds;
             if (inputBytes > 0 && parseSeconds > 0.001)
@@ -2268,6 +2335,7 @@ namespace pwiz.Osprey.Tasks
             if (windowIndex == null || windowIndex.Ms2Count == 0)
             {
                 ctx.LogWarning(string.Format(OspreyTasksResources.PerFileScoringTask_ProcessFile_No_spectra_found_in__0_, inputFile));
+                MemoryPhases.End(ref memoryPhase);
                 return null;
             }
 
@@ -2334,6 +2402,7 @@ namespace pwiz.Osprey.Tasks
             if (OspreyEnvironment.ExitAfterCalibration)
             {
                 ctx.LogInfo(LogTag.BENCH, @"OSPREY_EXIT_AFTER_CALIBRATION set - exiting after Stage 3 (calibration done)");
+                MemoryPhases.End(ref memoryPhase);
                 return new List<FdrEntry>();
             }
 
@@ -2361,6 +2430,7 @@ namespace pwiz.Osprey.Tasks
             // in ScoringPipeline feeds this slice -- the long phase that shows the
             // bulk of a file's motion on the aggregate line.
             MultiProgressReporter.Current?.BeginSegment();
+            MemoryPhases.Next(ref memoryPhase, ctx, @"score " + fileName);
 
             // Scoring streams each isolation window's peaks from the same index built at load
             // (Stage 3 calibration used it too), so the full MS2 list is never resident.
@@ -2373,6 +2443,7 @@ namespace pwiz.Osprey.Tasks
             var scoredEntries = ScoreAndDeduplicate(
                 fullLibrary, spectraProvider, ms1Spectra, isolationWindows,
                 rtCalibration, ms2Cal, ms1Cal, context, config, fileName, ctx);
+            MemoryPhases.End(ref memoryPhase);
 
             // Per-candidate rank-term dump (OSPREY_PICK_DUMP_CANDIDATES): the parallel per-window
             // scoring above accumulated one row per CWT candidate into context.PickDump; write it
@@ -2384,78 +2455,6 @@ namespace pwiz.Osprey.Tasks
                     fileName + @".pick_candidates.tsv");
                 context.PickDump.Flush(pickPath);
                 ctx.LogInfo(string.Format(@"Wrote per-candidate pick dump to {0}", pickPath));
-            }
-
-            // Retention snapshot at the in-scoring PEAK -- this is the moment the memory
-            // work targets. Here scoredEntries still hold every heavy per-entry array
-            // (Features / ReferenceXic*) and the library is still resident, but the resident MS2 is
-            // gone on the streaming path (dropped above), which is the reduction this
-            // snapshot exists to confirm. Those per-entry arrays are dropped a few lines
-            // below (the #4355 write-then-null), so the later
-            // perfile-scored-live probe captures only the post-release floor and CANNOT
-            // show them -- a forced-GC snapshot never captures unreferenced objects.
-            // Deliberately a direct SnapshotReady-gated capture (NOT via a forced-GC [MEM]
-            // boundary): a no-op on the batch (no profiler attached), fires only under
-            // Profile-Osprey.ps1 -MemoryProfile, and dotMemory forces its own GC so the
-            // captured live set is the true retained peak (arrays are live here, so kept).
-            ProfilerHooks.CaptureRetentionSnapshot(@"perfile-scoring-peak");
-
-            // Persist the full FdrEntry results (with features) to
-            // {stem}.scores.parquet so (a) Stage 5 and 6 can reload each file's
-            // rows, and (b) a subsequent --task FirstPassFDR
-            // invocation can pick them up without re-running Stages 1-4.
-            // Same path convention as Rust (`scores_path_for_input`).
-            // Snappy-compressed; cross-impl ZSTD/Snappy compatibility tracked
-            // as a Phase 4 follow-up. The metadata dictionary is precomputed
-            // in Run() against the original (un-mutated) outer config - see
-            // Run() for why. Skipped only in --task FirstPassFDR mode (no Stages 1-4
-            // ran here, so there is nothing fresh to persist).
-            // Segments 4-6 (features checkpoint, the run's own model, stub write): the parquet
-            // build/write reporters in ParquetScoreCache feed the writes, and the training its
-            // own reporter (PerFileFirstPassModel).
-            MultiProgressReporter.Current?.BeginSegment();
-            if (parquetFooterMetadata != null)
-            {
-                // Reuse the entry-id -> LibraryEntry map Run() built once
-                // before the per-file fan-out (WriteScoresParquet needs
-                // it to pull sequence / precursor_mz / protein_ids from
-                // the library since FdrEntry doesn't carry these).
-                var featureMask = PinFeatureMask.For(config);
-                // The features checkpoint first, when it is kept - everything Stages 1-4
-                // produced, before the run's own model - then the model, on the rows the stub
-                // will hold, then the stub that carries its scores.
-                if (WritesFeaturesCheckpoint(config))
-                {
-                    string featuresPath = ParquetScoreCache.GetFeaturesPath(inputFile);
-                    var swFeatures = Stopwatch.StartNew();
-                    ParquetScoreCache.WriteScoresParquet(featuresPath, scoredEntries, parquetFooterMetadata,
-                        _libraryById, fileName, ParquetScoreCache.WritesReferenceXic(config), featureMask);
-                    ctx.LogInfo(string.Format(
-                        OspreyTasksResources.PerFileScoringTask_ProcessFile_Wrote__0__precursor_candidate_peaks_to__1____2_s_,
-                        scoredEntries.Count, featuresPath, swFeatures.Elapsed.TotalSeconds));
-                }
-                int[] rowOrder = ParquetScoreCache.RowOrder(scoredEntries);
-                for (int row = 0; row < rowOrder.Length; row++)
-                    scoredEntries[rowOrder[row]].ParquetIndex = (uint)row;
-                MultiProgressReporter.Current?.BeginSegment(SEGMENT_TRAIN);
-                var proteinBest = TrainOwnModelFromEntries(scoredEntries, inputFile, fileName, featureMask, ctx);
-                MultiProgressReporter.Current?.BeginSegment(SEGMENT_WRITE);
-                WriteStubScores(scoredEntries, inputFile, fileName, parquetFooterMetadata, featureMask, proteinBest, ctx);
-
-                // Phase 1 (issue #4355): the heavy per-entry arrays are now persisted in
-                // the parquet above and are reloadable by ParquetIndex, so drop them from
-                // the retained buffer to bound memory -- all N files' entries are held at
-                // once for FirstPassFDR, and these arrays dominate. Features is reloaded before
-                // first-pass Percolator (FirstPassFdrTask); ref-XIC is
-                // reloaded from parquet in Stage 6 / 7. This brings the cold buffer to the
-                // same stub shape LoadFdrStubsFromParquet produces (see the FdrEntry field
-                // docs, which already document these as null on parquet-loaded stubs).
-                foreach (var entry in scoredEntries)
-                {
-                    entry.Features = null;
-                    entry.ReferenceXicRts = null;
-                    entry.ReferenceXicIntensities = null;
-                }
             }
 
             return scoredEntries;
@@ -2621,9 +2620,8 @@ namespace pwiz.Osprey.Tasks
                             : 0,
                         NumSampledPrecursors = numSampledPrecursorsForMetadata,
                         Timestamp = DateTime.UtcNow.ToString(@"o"),
-                        // DIA isolation scheme (from the first MS2 cycle) so an HPC
-                        // SecondPassFDR node with no mzML can rehydrate the gap-fill m/z
-                        // filter's per-file coverage. Mirrors Rust's
+                        // PerFileRescoring uses the first MS2 cycle's isolation scheme
+                        // for the gap-fill m/z filter's per-file coverage. Mirrors Rust's
                         // CalibrationMetadata.isolation_scheme (pipeline.rs).
                         IsolationScheme = BuildIsolationScheme(isolationWindows)
                     },
@@ -2659,9 +2657,8 @@ namespace pwiz.Osprey.Tasks
 
         /// <summary>
         /// Build the DIA <see cref="IsolationSchemeJson"/> block persisted in
-        /// calibration.json from a file's isolation windows, so an HPC
-        /// SecondPassFDR node (which has no mzML) can rehydrate the gap-fill m/z filter's
-        /// coverage. Windows are stored as <c>[center, width]</c> pairs; the scalar
+        /// calibration.json from a file's isolation windows, so PerFileRescoring can
+        /// restore the gap-fill m/z filter's coverage. Windows are stored as <c>[center, width]</c> pairs; the scalar
         /// summary fields (num_windows / mz_min / mz_max / typical_width /
         /// uniform_width) mirror Rust's IsolationScheme (osprey/src/pipeline.rs
         /// extract_isolation_scheme). Returns <c>null</c> for an empty window list

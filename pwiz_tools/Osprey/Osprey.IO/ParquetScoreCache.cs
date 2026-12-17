@@ -366,6 +366,7 @@ namespace pwiz.Osprey.IO
                     ReferenceXicIntensities = new DataField(COLUMN_REFERENCE_XIC_INTENSITIES, typeof(byte[]), isNullable: true, isArray: false);
                 }
                 ScoreIndex = reconciled ? new DataField<uint>(COLUMN_SCORE_INDEX) : null;
+                Selection = features;
                 // A column for each recorded feature only: a feature scoring did not compute has
                 // none, rather than a column of zeros a reader could take for values.
                 Features = new DataField[NUM_PIN_FEATURES];
@@ -435,6 +436,8 @@ namespace pwiz.Osprey.IO
             public DataField ScoreIndex { get; }
             /// <summary>Per PIN feature, its field, or null for a feature that is not recorded (<see cref="PinFeatureSelection.IsRecorded"/>).</summary>
             public DataField[] Features { get; }
+            /// <summary>The selection the fields were chosen by, which lays out a row's feature vector.</summary>
+            public PinFeatureSelection Selection { get; }
             /// <summary>Null, with the two run q-value fields, unless the write is a stub.</summary>
             public DataField Score { get; }
             public DataField RunPrecursorQ { get; }
@@ -1046,13 +1049,21 @@ namespace pwiz.Osprey.IO
                 }
 
                 var featureVec = entry.Features;
-                if (featureVec != null && featureVec.Length == NUM_PIN_FEATURES)
+                int[] slots = fields.Selection.SlotsOf(featureVec);
+                if (slots != null)
                 {
                     for (int f = 0; f < NUM_PIN_FEATURES; f++)
                     {
-                        if (featureArrays[f] != null)
-                            featureArrays[f][j] = Finite(featureVec[f]);
+                        if (featureArrays[f] != null && slots[f] >= 0)
+                            featureArrays[f][j] = Finite(featureVec[slots[f]]);
                     }
+                }
+                else if (featureVec == null && fields.Score != null && scoreIndices == null &&
+                         featureArrays[0] != null)
+                {
+                    // A stub records the coelution sum alone, and the entry carries it: its
+                    // features went to the run's model before the stub was written.
+                    featureArrays[0][j] = Finite(entry.CoelutionSum);
                 }
                 // else: leave zeros (entries without features can't drive Stage 5+).
             }
@@ -2955,11 +2966,14 @@ namespace pwiz.Osprey.IO
                     double[] features = null;
                     if (!scalarsOnly)
                     {
-                        features = new double[NUM_PIN_FEATURES];
+                        features = new double[selection.VectorLength];
+                        int[] slots = selection.SlotsOf(features);
                         for (int f = 0; f < NUM_PIN_FEATURES; f++)
                         {
-                            double v = featureCols[f] != null ? featureCols[f][row] : 0.0;
-                            features[f] = double.IsNaN(v) || double.IsInfinity(v) ? 0.0 : v;
+                            if (featureCols[f] == null || slots[f] < 0)
+                                continue;
+                            double v = featureCols[f][row];
+                            features[slots[f]] = double.IsNaN(v) || double.IsInfinity(v) ? 0.0 : v;
                         }
                     }
 
@@ -3002,9 +3016,9 @@ namespace pwiz.Osprey.IO
         /// mask is applied. A masked column is not read at all, and a file lacking an unmasked one
         /// (scored under a narrower recorded set, <see cref="PinFeatureSelection.IsRecorded"/>) is refused.
         /// </summary>
-        public static List<double[]> LoadPinFeaturesFromParquet(string path, PinFeatureSelection selection)
+        public static List<FeatureRow> LoadPinFeaturesFromParquet(string path, PinFeatureSelection selection)
         {
-            var allFeatures = new List<double[]>();
+            var allFeatures = new List<FeatureRow>();
             int[] featureIndices = selection.FdrFeatureIndices;
             int nFeatures = featureIndices.Length;
 

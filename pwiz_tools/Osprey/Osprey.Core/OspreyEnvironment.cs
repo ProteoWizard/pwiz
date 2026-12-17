@@ -242,6 +242,41 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public static readonly bool LogMemory = IsSetAndNotZero(ENV_LOG_MEMORY);
 
+        private static readonly EnvVar ENV_HEAP_REPORT_EXE = new EnvVar(@"OSPREY_HEAP_REPORT_EXE", EnvVarGroup.diagnostic,
+            @"Path of HeapReport.exe (pwiz_tools/Skyline/Executables/DevTools/HeapReport). Each memory probe " +
+            @"boundary then writes what the managed heap holds, by type and by holding field, as a text file.");
+
+        private static readonly EnvVar ENV_HEAP_REPORT_DIR = new EnvVar(@"OSPREY_HEAP_REPORT_DIR", EnvVarGroup.diagnostic,
+            @"Folder for the OSPREY_HEAP_REPORT_EXE reports. Default: the current directory.");
+
+        private static readonly EnvVar ENV_HEAP_REPORT_AT = new EnvVar(@"OSPREY_HEAP_REPORT_AT", EnvVarGroup.diagnostic,
+            @"Comma-separated text: only boundaries whose label contains one of them write a heap report.");
+
+        private static readonly EnvVar ENV_HEAP_REPORT_DELAY = new EnvVar(@"OSPREY_HEAP_REPORT_DELAY", EnvVarGroup.diagnostic,
+            @"Seconds into a memory phase (OSPREY_LOG_MEMORY) at which to write a heap report of what the " +
+            @"phase holds while it works. Unset: phases write none.");
+
+        /// <summary>
+        /// DIAGNOSTIC. The path of the HeapReport developer tool. When set, every boundary that would
+        /// take a dotMemory snapshot (<c>ProfilerHooks.CaptureRetentionSnapshot</c>) collects and then
+        /// runs the tool on this process, which writes the heap by type and by holding field as text:
+        /// the held-memory breakdown of a dotMemory workspace without its GUI. Each report walks the
+        /// whole heap, so it takes as long as a snapshot does.
+        /// </summary>
+        public static string HeapReportExe => ENV_HEAP_REPORT_EXE.Value;
+
+        /// <summary>The folder <see cref="HeapReportExe"/>'s reports are written to; null for the current directory.</summary>
+        public static string HeapReportDir => ENV_HEAP_REPORT_DIR.Value;
+
+        /// <summary>Limits <see cref="HeapReportExe"/>'s reports to boundaries whose label contains one of these, comma-separated.</summary>
+        public static string HeapReportAt => ENV_HEAP_REPORT_AT.Value;
+
+        /// <summary>
+        /// Seconds into a memory phase at which <see cref="HeapReportExe"/> reports what the phase
+        /// holds while it works, which a report at a boundary cannot show; null for none.
+        /// </summary>
+        public static int? HeapReportDelay => ParseIntOrNull(ENV_HEAP_REPORT_DELAY);
+
         /// <summary>
         /// The name of <see cref="Diagnostics"/>, for a test that turns it on.
         /// </summary>
@@ -458,6 +493,23 @@ namespace pwiz.Osprey.Core
         /// a little faster for up to one more file's spectra resident.
         /// </summary>
         public static double ReadAhead { get; set; } = ParseDoubleOrNull(ENV_READ_AHEAD) ?? 0;
+
+        private static readonly EnvVar ENV_READ_DEFER = new EnvVar(@"OSPREY_READ_DEFER", EnvVarGroup.performance,
+            @"When the reader of input files without a .spectra.bin starts a file: 0 as soon as there is room " +
+            @"for one spectrum, 1 once fewer files hold spectra than it may keep resident, 2 only when no " +
+            @"lane is working on a file.")
+            { Values = new[] { @"0", @"1", @"2" }, DefaultValue = @"0" };
+
+        /// <summary>
+        /// DIAGNOSTIC. When <c>SpectraPrefetcher</c> starts a file. <c>OSPREY_READ_DEFER=1</c> starts it
+        /// only once fewer files hold spectra than its budget counts (lanes + <see cref="ReadAhead"/>),
+        /// so with one lane the next file's read starts when the current file's scoring ends and runs
+        /// while its model trains. <c>2</c> starts it only when no lane is working on a file, which
+        /// with one lane is no reading ahead at all: the lane waits for the whole read. The default
+        /// of 0 lets the next file fill the budget as scoring frees it, which keeps a whole file's
+        /// spectra resident to the end of scoring. The A/B arms for memory and time.
+        /// </summary>
+        public static int ReadDeferMode { get; set; } = ParseIntOrNull(ENV_READ_DEFER) ?? 0;
 
         private static readonly EnvVar ENV_RESCORE_READ_AHEAD = new EnvVar(@"OSPREY_RESCORE_READ_AHEAD", EnvVarGroup.performance,
             @"OSPREY_READ_AHEAD for the second-pass re-score, when larger: how many files' spectra its reader of " +

@@ -2,6 +2,7 @@
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on Carafe (https://github.com/maccoss/carafe) src/main/resources/py/v2/models.py,
  *   itself extracted from AlphaPeptDeep peptdeep/model/ms2.py
@@ -23,6 +24,7 @@
  */
 
 using pwiz.CarafeSharp.Core;
+using TorchSharp;
 using TorchSharp.Modules;
 using TorchSharp.Utils;
 using static TorchSharp.torch;
@@ -92,7 +94,9 @@ namespace pwiz.CarafeSharp.Models.Modules
             var meta = _metaNn.call(charges, nces, metaFeatures).unsqueeze(1).repeat(1, inX.shape[1], 1);
             inX = cat(new[] { inX, meta }, 2);
 
-            var hiddenX = _dropout.call(_hiddenNn.call(inX) + inX * RESIDUAL_SCALE);
+            using Scalar alpha = 1;
+            using Scalar scale = RESIDUAL_SCALE;
+            var hiddenX = _dropout.call(_hiddenNn.call(inX).add(inX * scale, alpha));
             var outX = _outputNn.call(hiddenX);
 
             var modloss = zeros(outX.shape[0], outX.shape[1], PeptdeepConstants.NUM_MODLOSS_FRAG_TYPES,
