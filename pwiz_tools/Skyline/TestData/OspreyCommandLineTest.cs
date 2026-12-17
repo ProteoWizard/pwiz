@@ -23,6 +23,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -186,7 +187,7 @@ namespace pwiz.SkylineTestData
             string cultureName = CultureInfo.CurrentUICulture.Name;
             if (!string.IsNullOrEmpty(cultureName))
                 skylineArgs.Add(CommandArgs.ARG_CULTURE + cultureName);
-            skylineArgs.AddRange(new string[]
+            skylineArgs.AddRange(new[]
             {
                 CommandArgs.ARG_NEW + docPath,
                 CommandArgs.ARG_OVERWRITE,
@@ -243,6 +244,42 @@ namespace pwiz.SkylineTestData
         }
 
         /// <summary>
+        /// The Osprey package the tests install while TeamCity does not answer: the newest one an
+        /// earlier test downloaded, or the server's own error when there is none.
+        /// </summary>
+        [TestMethod]
+        public void TestOspreyPackageServerUnavailable()
+        {
+            const string revision = "0123456789abcdef";
+            string cacheDirectory = TestContext.GetTestPath("OspreyPackageCache");
+            DirectoryEx.SafeDelete(cacheDirectory);
+            Directory.CreateDirectory(cacheDirectory);
+            using var helper = HttpClientTestHelper.SimulateHttpError(503, "Service Unavailable");
+            AssertEx.ThrowsException<NetworkRequestException>(() => OspreyPackageTestUtil.GetDownloadInfo(null, cacheDirectory));
+
+            // The package of a TeamCity revision has it in the zip's name, but not in its folder's
+            const string newestFolder = "Osprey-26.1.1.2-win-x64";
+            const string newestZip = "Osprey-26.1.1.2-01234567-win-x64.zip";
+            CreatePackage(cacheDirectory, "Osprey-26.1.1.1-win-x64.zip", "Osprey-26.1.1.1-win-x64", DateTime.UtcNow.AddDays(-1));
+            CreatePackage(cacheDirectory, newestZip, newestFolder, DateTime.UtcNow);
+            foreach (var testRevision in new[] { null, revision })
+            {
+                var downloadInfo = OspreyPackageTestUtil.GetDownloadInfo(testRevision, cacheDirectory);
+                AssertEx.AreEqual(newestZip, downloadInfo.MirrorFilename);
+                AssertEx.AreEqual(newestFolder, downloadInfo.Filename);
+                AssertEx.AreEqual(newestFolder, Path.GetFileName(Path.GetDirectoryName(downloadInfo.ToolPath)));
+            }
+        }
+
+        private static void CreatePackage(string cacheDirectory, string zipName, string folderName, DateTime modified)
+        {
+            string zipPath = Path.Combine(cacheDirectory, zipName);
+            using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+                archive.CreateEntry(folderName + "/" + OspreyHelpers.OSPREY_EXE);
+            File.SetLastWriteTimeUtc(zipPath, modified);
+        }
+
+        /// <summary>
         /// The Osprey to run: the one <see cref="ENV_OSPREY_EXE"/> names, else a build in the Osprey
         /// project beside the Skyline source, else on Windows a build downloaded from TeamCity, as
         /// TestFunctional's Osprey tests use. Null when there is none to be had: a test pass that
@@ -279,21 +316,7 @@ namespace pwiz.SkylineTestData
             if (!AllowInternetAccess)
                 return null;
 
-            var downloadInfo = OspreyHelpers.GetLatestBuildDownloadInfo();
-            Console.WriteLine(@"# Osprey for this test: {0}", downloadInfo.DownloadUrl);
-            bool savedUseOriginalUrls = ProgramContext.UseOriginalURLs;
-            try
-            {
-                ProgramContext.UseOriginalURLs = true;
-                AssertEx.IsTrue(SimpleFileDownloader.DownloadRequiredFiles(new[] { downloadInfo }, new SilentProgressMonitor()),
-                    @"failed to download Osprey from " + downloadInfo.DownloadUrl);
-            }
-            finally
-            {
-                ProgramContext.UseOriginalURLs = savedUseOriginalUrls;
-            }
-            AssertEx.FileExists(downloadInfo.ToolPath);
-            return downloadInfo.ToolPath;
+            return OspreyPackageTestUtil.Install();
         }
 
         /// <summary>SkylineCmd beside SkylineCore: SkylineCmd.exe on Windows, and elsewhere the executable .NET names without an extension.</summary>

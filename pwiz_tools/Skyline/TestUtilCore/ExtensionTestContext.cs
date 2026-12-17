@@ -214,7 +214,7 @@ namespace pwiz.SkylineTestUtil
                                 continue; 
                             }
                             if (IsPersistent(persistentFiles, zipEntry.FileName))
-                                zipEntry.Extract(persistentFilesDir, ExtractExistingFileAction.DoNotOverwrite);  // leave persistent files alone                        
+                                ExtractPersistentFile(zipEntry, persistentFilesDir);
                             else
                                 zipEntry.Extract(destDir, ExtractExistingFileAction.OverwriteSilently);
                         }
@@ -238,6 +238,26 @@ namespace pwiz.SkylineTestUtil
             {
                 throw new ApplicationException(string.Format(
                     "Test zip file {0} and test folder {1} do not exist", pathZip, dataFolderName));
+            }
+        }
+
+        /// <summary>
+        /// Extracts a file that stays in the downloads folder for later tests, leaving any existing one
+        /// alone. Tests running in parallel share that folder, and another one may extract the same file
+        /// while this one does. The file is renamed into place once complete, so the failed rename means
+        /// the other test's copy is ready to use. Checking for the file instead can get a stale answer
+        /// in a container.
+        /// </summary>
+        private static void ExtractPersistentFile(ZipEntry zipEntry, string persistentFilesDir)
+        {
+            const int hresultAlreadyExists = unchecked((int) 0x800700B7); // ERROR_ALREADY_EXISTS
+            try
+            {
+                zipEntry.Extract(persistentFilesDir, ExtractExistingFileAction.DoNotOverwrite);
+            }
+            catch (IOException x) when (x.HResult == hresultAlreadyExists)
+            {
+                Console.WriteLine(@"# Another test extracted {0}", zipEntry.FileName);
             }
         }
 
