@@ -1399,6 +1399,8 @@ namespace pwiz.SkylineTestFunctional
                 Assert.AreEqual(notWrittenBySkyline, File.ReadAllText(searchFastaPath));
                 replaceDlg = ShowDialog<MultiButtonMsgDlg>(() => importPeptideSearchDlg.ClickNextButton()); // Run
                 OkDialog(replaceDlg, replaceDlg.ClickYes); // Overwrite, which starts the run
+                // The file is written on a background thread after the question closes, and then the run page opens
+                WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.dda_search_page);
                 StringAssert.StartsWith(File.ReadAllText(searchFastaPath), File.ReadAllText(fastaPath));
             }
             else
