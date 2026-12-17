@@ -92,16 +92,22 @@ public static class ExecuteBlib
     /// <summary>
     /// Maps a <see cref="BlibTool"/> to the canonical exe filename. The cpp
     /// build emits <c>BlibBuild.exe</c> (Pascal-case) and the pwiz-sharp tool
-    /// projects will follow the same convention so existing scripts keep working.
+    /// projects follow the same convention so existing scripts keep working.
+    /// Off Windows the SDK's apphost has no extension (<c>BlibBuild</c>), so the
+    /// <c>.exe</c> suffix applies on Windows only.
     /// </summary>
-    public static string ToolExeName(BlibTool tool) => tool switch
+    public static string ToolExeName(BlibTool tool)
     {
-        BlibTool.BlibBuild => "BlibBuild.exe",
-        BlibTool.BlibFilter => "BlibFilter.exe",
-        BlibTool.BlibSearch => "BlibSearch.exe",
-        BlibTool.BlibToMs2 => "BlibToMs2.exe",
-        _ => throw new ArgumentOutOfRangeException(nameof(tool)),
-    };
+        string baseName = tool switch
+        {
+            BlibTool.BlibBuild => "BlibBuild",
+            BlibTool.BlibFilter => "BlibFilter",
+            BlibTool.BlibSearch => "BlibSearch",
+            BlibTool.BlibToMs2 => "BlibToMs2",
+            _ => throw new ArgumentOutOfRangeException(nameof(tool)),
+        };
+        return OperatingSystem.IsWindows() ? baseName + ".exe" : baseName;
+    }
 
     /// <summary>
     /// Resolve the absolute path of the tool exe by walking up from the test

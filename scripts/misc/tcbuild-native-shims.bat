@@ -81,18 +81,18 @@ if errorlevel 1 (set EXIT=1 & set "ERROR_TEXT=MSBuild Hardklor.vcxproj failed" &
 echo ##teamcity[progressMessage 'staging artifacts/native-shims']
 call :stage "%ROOT%\pwiz_tools\BiblioSpec\native\MascotShim\build\%CONFIG%\MascotShim.dll"
 if %EXIT% NEQ 0 goto error
-call :stage "%ROOT%\libraries\msparser_3_1_0_x86_win64\vs2015\lib\msparser.dll"
+call :stage "%ROOT%\libraries\msparser_3_2_0_x86_win64\vs2019\lib\msparser.dll"
 if %EXIT% NEQ 0 goto error
 REM # msparser resolves these by path at runtime (MascotResultsReader hands the directory to
 REM # mascot_dat_set_quant_config_dir), and they come out of the same encrypted archive as the
 REM # DLL - so a consumer that cannot extract the Windows archive cannot get them either. They
 REM # ship in the bundle for exactly the same reason the vendor DLLs do.
 mkdir "%STAGE%\msparser-config"
-call :stage_to "%ROOT%\libraries\msparser_3_1_0_x86_win64\config\unimod_2.xsd" "%STAGE%\msparser-config"
+call :stage_to "%ROOT%\libraries\msparser_3_2_0_x86_win64\config\unimod_2.xsd" "%STAGE%\msparser-config"
 if %EXIT% NEQ 0 goto error
-call :stage_to "%ROOT%\libraries\msparser_3_1_0_x86_win64\config\quantitation_1.xsd" "%STAGE%\msparser-config"
+call :stage_to "%ROOT%\libraries\msparser_3_2_0_x86_win64\config\quantitation_1.xsd" "%STAGE%\msparser-config"
 if %EXIT% NEQ 0 goto error
-call :stage_to "%ROOT%\libraries\msparser_3_1_0_x86_win64\config\quantitation_2.xsd" "%STAGE%\msparser-config"
+call :stage_to "%ROOT%\libraries\msparser_3_2_0_x86_win64\config\quantitation_2.xsd" "%STAGE%\msparser-config"
 if %EXIT% NEQ 0 goto error
 call :stage "%ROOT%\pwiz\data\vendor_readers\Mobilion\MobilionShim\bin\%CONFIG%\MobilionShim.dll"
 if %EXIT% NEQ 0 goto error
