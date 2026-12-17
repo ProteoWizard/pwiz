@@ -4126,7 +4126,7 @@ namespace pwiz.Skyline.Controls.Graphs
             var imFilter = transition.IonMobilityInfo;
             return new ObservedIonMobilityValues(chromInfo.ObservedIonMobility, chromInfo.ObservedCcs,
                 imFilter?.IonMobility?.Mobility, imFilter?.CollisionalCrossSectionSqA,
-                chromInfo.IsEmpty ? (double?)null : chromInfo.RetentionTime);
+                chromInfo.IsEmpty ? null : chromInfo.RetentionTime);
         }
 
         private TableDesc GetSpectrumTooltipTable(PointF pt, MSGraphPane spectrumPane = null)
