@@ -59,6 +59,7 @@ namespace pwiz.SkylineTest
             TestRuntimeChangeOnly();
             TestParseRuntimes();
             TestReadMachineState();
+            TestMissingSdkStopsRetry();
         }
 
         private static void TestWindowsUpdateRestart()
@@ -220,6 +221,72 @@ namespace pwiz.SkylineTest
                 Assert.AreEqual(@"none", runtimes);
             }
             MachineState.IsRestartPending();
+        }
+
+        /// <summary>
+        /// The banner scripts\Ensure-DotnetSdk.ps1 writes when no installed SDK satisfies global.json,
+        /// as SkylineTester's log receives it from a nightly (captured from a CreateNoWindow launch with
+        /// redirected output: plain text, no color codes).
+        /// </summary>
+        private static readonly string[] SDK_MISSING_BANNER =
+        {
+            @"========================================================================================",
+            @"  BUILD STOPPED: .NET 10 SDK MISSING",
+            @"  global.json asks for 10.0.100 (rollForward latestFeature).",
+            @"  Installed SDKs: 9.0.316, 11.0.101",
+            @"  A Visual Studio update can remove a separately installed .NET SDK.",
+            @"  ",
+            @"  Not installing: no one is present to approve an install (nightly, or no visible console).",
+            @"  ",
+            @"  To fix, run:",
+            @"      winget install --id Microsoft.DotNet.SDK.10 --exact --source winget",
+            @"========================================================================================"
+        };
+
+        private static void TestMissingSdkStopsRetry()
+        {
+            // No retry for a missing SDK: nothing a later attempt does can install one on an
+            // unattended machine
+            var missingSdk = BuildLog(SDK_MISSING_BANNER);
+            AssertEx.Contains(BuildRetry.FindUnretryableFailure(missingSdk), @"BUILD STOPPED: .NET 10 SDK MISSING");
+            var notOnPath = BuildLog(@"  BUILD STOPPED: dotnet IS NOT ON PATH");
+            AssertEx.Contains(BuildRetry.FindUnretryableFailure(notOnPath), @"BUILD STOPPED: dotnet IS NOT ON PATH");
+            var stillMissing = BuildLog(@"  BUILD STOPPED: .NET 10 SDK STILL MISSING after winget (exit code 1)");
+            AssertEx.Contains(BuildRetry.FindUnretryableFailure(stillMissing), @"BUILD STOPPED: .NET 10 SDK STILL MISSING");
+
+            // Everything else is retried: a commit pushed in the meantime can fix the source or
+            // global.json, and a network or file lock failure can pass on its own
+            Assert.IsNull(BuildRetry.FindUnretryableFailure(BuildLog(
+                @"C:\Nightly\pwiz\pwiz_tools\Skyline\Model\Foo.cs(12,5): error CS0103: The name 'bar' does not exist in the current context")));
+            Assert.IsNull(BuildRetry.FindUnretryableFailure(BuildLog(
+                @"  BUILD STOPPED: no global.json in C:\Nightly\pwiz")));
+            Assert.IsNull(BuildRetry.FindUnretryableFailure(BuildLog(
+                @"C:\Nightly\pwiz\pwiz_tools\Skyline\Skyline.csproj : error NU1301: Unable to load the service index for source https://api.nuget.org/v3/index.json.")));
+            Assert.IsNull(BuildRetry.FindUnretryableFailure(BuildLog()));
+            Assert.IsNull(BuildRetry.FindUnretryableFailure(string.Empty));
+            Assert.IsNull(BuildRetry.FindUnretryableFailure(null));
+        }
+
+        /// <summary>
+        /// A nightly log that stopped during the build, with <paramref name="buildOutput"/> where
+        /// build.bat's output goes.
+        /// </summary>
+        private static string BuildLog(params string[] buildOutput)
+        {
+            var lines = new[]
+                {
+                    @"# Nightly started Wednesday, December 16, 2026 9:00 PM",
+                    @"# Building Skyline...",
+                    @"""C:\Nightly\pwiz\pwiz_tools\Skyline\build.bat"" Release --i-agree-to-the-vendor-licenses --no-tests --no-warnings-as-errors"
+                }
+                .Concat(buildOutput)
+                .Concat(new[]
+                {
+                    string.Empty,
+                    @"# Process cmd had nonzero exit code 1",
+                    @"# Stopped Wednesday, December 16, 2026 9:05 PM"
+                });
+            return string.Join(Environment.NewLine, lines);
         }
 
         private static SystemEventRecord Update(DateTime time, string title)

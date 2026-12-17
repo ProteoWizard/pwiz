@@ -360,9 +360,17 @@ namespace SkylineNightly
 
             // And not if there is a log file with tests run in it
             string logFile = GetLatestLog();
-            if (logFile != null && File.Exists(logFile) &&
-                ParseTests(File.ReadAllText(logFile), false) > 0)
+            var log = logFile != null && File.Exists(logFile) ? File.ReadAllText(logFile) : null;
+            if (log != null && ParseTests(log, false) > 0)
             {
+                return false;
+            }
+
+            // Nor if the build stopped for a reason no later attempt can fix
+            var unretryableFailure = BuildRetry.FindUnretryableFailure(log);
+            if (unretryableFailure != null)
+            {
+                Log("No tests run, and retrying cannot fix the build: " + unretryableFailure);
                 return false;
             }
 

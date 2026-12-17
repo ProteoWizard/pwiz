@@ -129,6 +129,10 @@ function Get-SdkHelp {
 
 # Frames the lines in rules of '=' so the message stands out in a plain log (tee, TeamCity),
 # where color is lost, and colors it on a console.
+# SkylineNightly reads three of these banners from the nightly log - "BUILD STOPPED: .NET <n> SDK
+# MISSING", "... SDK STILL MISSING" and "BUILD STOPPED: dotnet IS NOT ON PATH" - and does not retry
+# a run that stopped on one (pwiz_tools\Skyline\SkylineNightly\BuildRetry.cs). Change their wording
+# there too.
 function Write-Banner([string[]] $lines, [ConsoleColor] $color) {
     $rule = '=' * 88
     Write-Host ''
