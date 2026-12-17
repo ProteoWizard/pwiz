@@ -1,0 +1,2297 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema
+
+    Version 1.3
+
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+
+    Example:
+
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">1.3</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1">this is my long string</data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+      [base64 mime encoded serialized .NET Framework object]
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+      [base64 mime encoded string representing a byte array form of the .NET Framework object]
+    </data>
+
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+      : System.Serialization.Formatters.Binary.BinaryFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+      : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+      : using a System.ComponentModel.TypeConverter
+      : and then encoded with base64 encoding.
+  -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AbsFoldChange">
+    <value>Абсолютное значение кратного изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbsLog2FoldChange">
+    <value>Абсолютное значение двоичного логарифма кратного изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Abundance">
+    <value>Значение для этого повтора, использованное при расчете кратного изменения. Число зависит от метода нормализации, а также от того, на каком уровне рассчитывается кратное изменение: белков или пептидов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Accuracy">
+    <value>Отношение рассчитанной концентрации к заданной концентрации аналита</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AcquiredTime">
+    <value>Последние дата и время, когда масс-спектрометр начал сбор данных этого
+повтора. Или #N/A, если файл был импортирован версией старше 1.1.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AdjustedPValue">
+    <value>P-значение, скорректированное на множественные сравнения в рамках этого сравнения групп по нескольким пептидам или белкам. Корректировка выполняется методом Бенджамини-Хохберга.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AllInfoMessage">
+    <value>Подробное описание изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalyteConcentration">
+    <value>Известное количество аналита, добавленного во внешний стандарт или стандарт контроля качества.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Analyzer">
+    <value>Тип анализатора, использованного для получения спектра.
+Если использовалось несколько анализаторов, их имена разделяются косой чертой.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexAnalyteIonCount">
+    <value>Произведение суммарной интенсивности переходов и времени накопления спектра с наибольшей интенсивностью переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexAnalyteIonCountFragment">
+    <value>Произведение суммарной интенсивности переходов и времени накопления спектра MS2 с наибольшей интенсивностью переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexAnalyteIonCountMS1">
+    <value>Произведение суммарной интенсивности прекурсоров и времени накопления спектра MS1 с наибольшей интенсивностью прекурсоров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexSpectrumId">
+    <value>Идентификатор спектра с наибольшей интенсивностью переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexSpectrumIdFragment">
+    <value>Идентификатор спектра MS2 с наибольшей интенсивностью переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexSpectrumIdMS1">
+    <value>Идентификатор спектра MS1 с наибольшей интенсивностью прекурсоров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTotalIonCount">
+    <value>Произведение полного ионного тока и времени накопления спектра MS2 с наибольшей интенсивностью переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTotalIonCountFragment">
+    <value>Произведение полного ионного тока и времени накопления спектра MS2 с наибольшей интенсивностью переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTotalIonCountMS1">
+    <value>Произведение суммарной интенсивности прекурсоров и времени накопления спектра MS1 с наибольшей интенсивностью прекурсоров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTransitionIonCount">
+    <value>Произведение интенсивности и времени накопления спектра с наибольшей интенсивностью выделенного иона для перехода</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Area">
+    <value>Площадь под кривой (AUC) за вычетом фона для пика перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaNormalized">
+    <value>Площадь, нормализованная на сумму значений площади всех переходов
+в документе.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaRatio">
+    <value>Отношение площади этого перехода к площади соответствующего перехода с
+первым типом метки внутреннего стандарта; до версии 0.7 это всегда было отношение легкий/тяжелый, и
+оно отображалось у тяжелых переходов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AttributeAreaProportion">
+    <value>Отношение нормализованной площади к сумме нормализованных площадей всех остальных пептидов или молекул в документе с той же долей площади атрибута.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AttributeGroupId">
+    <value>Влияет на группировку пептидов или молекул при расчете доли площади атрибута.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogDetailRowId">
+    <value>Идентификатор подробного сообщения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogRow">
+    <value>Строка сведений журнала аудита</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogRowId">
+    <value>Идентификатор записи</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectMolecules">
+    <value>Если значение истинно, Skyline будет автоматически добавлять молекулы в список молекул или удалять их из него на основе текущих настроек.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectPeptides">
+    <value>Если значение истинно, Skyline будет автоматически добавлять или удалять пептиды на основе фильтра настроек пептидов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectPrecursors">
+    <value>Если значение истинно, Skyline будет автоматически добавлять или удалять прекурсоры на основе фильтра настроек переходов, спектральной библиотеки и т. д.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectTransitions">
+    <value>Если значение истинно, Skyline будет автоматически добавлять или удалять переходы прекурсора в зависимости от фильтра настроек переходов, спектральной библиотеки и т. д.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AverageMassErrorPPM">
+    <value>Взвешенное по площади среднее для всех переходов разности между ожидаемым и измеренным значениями m/z, выраженной в миллионных долях (ppm)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AverageMasses">
+    <value>Модифицированная последовательность, в которой модификации указаны их средними массами, например "C[+57.05162]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AverageMeasuredRetentionTime">
+    <value>Среднее время удерживания пептида по всем повторам</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Background">
+    <value>Площадь прямоугольника, образованного границами интегрирования,
+базовой линией и линией, перпендикулярной точке минимальной интенсивности пересечения
+границ интегрирования с хроматограммой пика перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchFiguresOfMerit">
+    <value>Аналитические характеристики, рассчитанные по подмножеству повторов внешних стандартов с тем же именем серии, что и у этого повтора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchLimitOfDetection">
+    <value>Нижний предел обнаружения, рассчитанный по подмножеству повторов внешних стандартов с тем же именем серии, что и у этого повтора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchLimitOfQuantification">
+    <value>Нижний предел количественного определения, рассчитанный по подмножеству повторов внешних стандартов с тем же именем серии, что и у этого повтора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchName">
+    <value>Имя серии, к которой принадлежит этот повтор. Калибровочная кривая для конкретного повтора
+рассчитывается по подмножеству внешних стандартов с тем же именем серии.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchTargetQualitativeIonRatio">
+    <value>Целевое отношение качественных ионов, рассчитанное по подмножеству повторов внешних стандартов с тем же именем серии, что и у этого повтора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BeginPos">
+    <value>Позиция (начиная с нуля) первой (N-концевой) аминокислоты пептида в
+последовательности содержащего его белка или #N/A, если последовательность белка недоступна.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BestReplicate">
+    <value>Истинно, если у этого повтора наибольшая общая оценка пика пептида.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BestRetentionTime">
+    <value>Значение RetentionTime перехода с наибольшей
+максимальной интенсивностью для прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentration">
+    <value>Концентрация аналита, рассчитанная одним из способов:
+1. По калибровочной кривой (если в разделе "Настройки пептидов" &gt; "Количественное определение" задана модель регрессии)
+2. По отношению к внутреннему (или суррогатному) стандарту, умноженному на концентрацию внутреннего стандарта</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentrationMessage">
+    <value>Предупреждение, если отсутствующие данные влияют на сравнение значений "Рассчитанная концентрация" между повторами</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentrationRaw">
+    <value>Значение рассчитанной концентрации доступно, даже если отсутствующие данные влияют на сравнение между повторами</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentrationStrict">
+    <value>Значение рассчитанной концентрации недоступно, если отсутствующие данные влияют на сравнение между повторами</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurve">
+    <value>Калибровочная кривая, рассчитанная по повторам с типом образца "Стандарт" и заданным значением "Концентрация аналита".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CandidatePeakGroup">
+    <value>Набор пиков с одинаковым временем начала и окончания на хроматограммах переходов набора прекурсоров, относящихся к одному пептиду или молекуле.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CAS" xml:space="preserve">
+    <value>Стандартизированный идентификатор молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Chosen">
+    <value>Истинно, если границы пика-кандидата совпадают с границами интегрирования, используемыми для всех переходов группы пиков.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Chromatogram">
+    <value>Хроматограмма для перехода и повтора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramEndTime">
+    <value>Последнее время удерживания на хроматограмме</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramExtractionWidth">
+    <value>Полная ширина канала, в котором суммировались интенсивности спектра</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramIonMobility">
+    <value>Центр окна ионной подвижности, использованного для фильтрации спектров при извлечении хроматограмм</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramIonMobilityExtractionWidth">
+    <value>Полная ширина окна ионной подвижности, использованного для фильтрации спектров при извлечении хроматограмм</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramIonMobilityUnits">
+    <value>Единицы ионной подвижности хроматограммы и ширины окна извлечения по ионной подвижности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramPrecursorMz">
+    <value>m/z прекурсора хроматограммы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramProductMz">
+    <value>m/z продукта хроматограммы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramSource">
+    <value>Тип сканов, из которых извлечена хроматограмма: "fragment" (фрагментные), "sim" (мониторинг выбранных ионов), "ms1" или "unknown" (неизвестно)</value>
+    <comment>Keep the english form of "fragment", "sim", "ms1", or "unknown" because that is what users see in the Document Grid. However, maybe put the localized translation in parentheses: "fragment" (translation of fragment), "sim" (translation of selected ion monitoring), etc. 
+Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramStartTime">
+    <value>Первое время удерживания на хроматограмме</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CleavageAa">
+    <value>Конкретный аминокислотный остаток пептида, после которого (с C-конца)
+пептид расщепился при фрагментации. (например, P, M, S, T и т. д.)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Coeluting">
+    <value>Истинно, если пик этого перехода имеет такую же вершину и границы, как другие переходы группы пиков.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionalCrossSection">
+    <value>Мера ионной подвижности в квадратных ангстремах, которая обычно преобразуется в соответствующие единицы (например, время дрейфа, inverseK0) и используется для извлечения хроматограмм из масс-спектров с ионной подвижностью.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionCrossSection">
+    <value>Сечение столкновения прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionEnergy">
+    <value>Энергия соударений для иона-прекурсора согласно стандартному уравнению энергии соударений
+для конкретного прибора/производителя в Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CompensationVoltage">
+    <value>Напряжение, приложенное при получении спектра FAIMS</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConcentrationMultiplier">
+    <value>Значение, на которое умножается "концентрация аналита" повтора, чтобы получить конкретную концентрацию данного пептида или молекулы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfidenceLevel">
+    <value>Доверительная вероятность, использованная для определения доверительного интервала кратного изменения.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConstantNeutralLoss">
+    <value>Смещение анализатора для сканирования постоянной нейтральной потери; для нейтрального присоединения используйте отрицательное значение.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CountTruncated">
+    <value>Число переходов прекурсора, для которых интегрируемый пик имеет
+границу на одном из краев диапазона времени сбора данных, а интенсивность на этом краю
+превышает другой край более чем на 25% высоты пика за вычетом фона.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvArea">
+    <value>Коэффициент вариации (CV) значений Area перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvAreaNormalized">
+    <value>Коэффициент вариации (CV) значений AreaNormalized
+перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvAreaRatio">
+    <value>Коэффициент вариации (CV) значений AreaRatio перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvBestRetentionTime">
+    <value>Коэффициент вариации (CV) значений
+BestRetentionTime прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvFwhm">
+    <value>Коэффициент вариации (CV) значений Fwhm (ширина пика) перехода</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvMaxFwhm">
+    <value>Коэффициент вариации (CV) значений MaxFwhm (ширина пика)
+прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvMaxHeight">
+    <value>CV макс. высоты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvRetentionTime">
+    <value>Коэффициент вариации (CV) значений RetentionTime перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvTotalArea">
+    <value>Коэффициент вариации (CV) значений TotalArea прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvTotalAreaNormalized">
+    <value>Коэффициент вариации (CV) значений TotalAreaNormalized прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvTotalAreaRatio">
+    <value>Коэффициент вариации (CV) значений TotalAreaRatio прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CycleTimeAcrossPeak">
+    <value>Время цикла (в секундах) на протяжении интегрированного пика.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DeclusteringPotential">
+    <value>Потенциал декластеризации для иона-прекурсора согласно стандартному
+уравнению потенциала декластеризации для конкретного прибора/производителя в Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DecoyMzShift">
+    <value>Сдвиг m/z, применяемый к прекурсору для получения
+ложного m/z</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DegreesOfFreedom">
+    <value>Число степеней свободы, использованное для расчета доверительного интервала t-критерия.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetailReason">
+    <value>Подробная причина изменения, указанная пользователем</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Details">
+    <value>Список подробных сообщений об изменениях и причин</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionQValue">
+    <value>Оценка доли ложноположительных идентификаций (FDR), присваиваемая каждому выбранному пику целевого объекта после применения модели mProphet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionZScore">
+    <value>Нормализованная оценка mProphet, присваиваемая каждому выбранному пику (целевому и ложному) после применения модели mProphet, выраженная числом стандартных отклонений (SD) от средней оценки ложных пиков.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DissociationMethod">
+    <value>Метод фрагментации (например, CID, HCD, ETD)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DriftTimeFragment">
+    <value>Время дрейфа ионной подвижности (в миллисекундах) для фрагментных ионов, которые обычно движутся быстрее из-за более энергичных соударений. (Только для обратной совместимости: предпочтительны термины IonMobilityFragment и IonMobilityUnits.)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DriftTimeMS1">
+    <value>Время дрейфа ионной подвижности (в миллисекундах) для ионов-прекурсоров, которые обычно движутся немного медленнее фрагментных ионов, так как обладают меньшей энергией. (Только для обратной совместимости: предпочтительны термины IonMobilityMS1 и IonMobilityUnits.)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DriftTimeWindow">
+    <value>Окно времени дрейфа ионной подвижности (в миллисекундах), используемое при извлечении хроматограмм. (Только для обратной совместимости: предпочтительны термины IonMobilityWindow и IonMobilityUnits.)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EndPos">
+    <value>Позиция (начиная с нуля) последней (C-концевой) аминокислоты пептида в
+последовательности содержащего его белка или #N/A, если последовательность белка недоступна</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EndTime">
+    <value>Время удерживания на конечной границе интегрирования пика перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ErrorMessage">
+    <value>Текст сообщения об ошибке, возникшей при попытке вычислить это значение (если была).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EstimatedValue">
+    <value>Наклон линейной регрессии.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExcludeFromCalibration">
+    <value>Следует ли исключить результаты этого повтора из расчета калибровочной кривой пептида.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryEndTime">
+    <value>Нормализованное время удерживания конца пика из повтора или файла библиотеки с наилучшей оценкой</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryFilePath">
+    <value>Путь к файлу результатов с пиком, имеющим наилучшую оценку</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryLibraryName">
+    <value>Имя библиотеки с пиком, имеющим наилучшую оценку</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryPeak">
+    <value>Пик с наилучшей оценкой из одного из повторов документа или одних из явных границ пика из библиотеки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryReplicateName">
+    <value>Имя повтора с пиком, имеющим наилучшую оценку</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryRetentionTime">
+    <value>Нормализованное время удерживания вершины пика с наилучшей оценкой</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryScore">
+    <value>Оценка пика с наилучшей оценкой в повторе или библиотеке</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryStartTime">
+    <value>Нормализованное время удерживания начала пика из повтора или файла библиотеки с наилучшей оценкой</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitAnalyteConcentration">
+    <value>Концентрация данной молекулы или пептида в данном повторе.
+Если явная концентрация аналита не задана, концентрация аналита считается равной 
+концентрации аналита для повтора, умноженной на множитель концентрации пептида или молекулы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitCollisionalCrossSection">
+    <value>Точное требуемое сечение столкновения (в квадратных ангстремах), которое преобразуется в ионную подвижность и используется для извлечения хроматограмм из масс-спектров с ионной подвижностью; переопределяет все значения модели. </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitCollisionEnergy">
+    <value>Точная требуемая энергия соударений для целевого объекта в методах SRM или списках переходов; переопределяет все значения модели, библиотеки оптимизации или явные значения для прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitCompensationVoltage">
+    <value>Точное требуемое компенсирующее напряжение (фильтр ионной подвижности) для целевого объекта в методах SRM или списках переходов; переопределяет все значения модели и библиотеки оптимизации.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitConeVoltage">
+    <value>Точное требуемое напряжение на конусе (только для приборов Waters) для целевого объекта в методах SRM или списках переходов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitDeclusteringPotential">
+    <value>Точный требуемый потенциал декластеризации (только для приборов SCIEX) для целевого объекта в методах SRM или списках переходов; переопределяет все значения модели.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitDriftTimeHighEnergyOffsetMsec">
+    <value>Точное требуемое высокоэнергетическое смещение времени дрейфа (в миллисекундах) для извлечения хроматограмм из высокоэнергетических масс-спектров с ионной подвижностью; переопределяет все значения модели.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitDriftTimeMsec">
+    <value>Точное требуемое время дрейфа (в миллисекундах) для извлечения хроматограмм из масс-спектров с ионной подвижностью; переопределяет все значения модели.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitGlobalStandardArea">
+    <value>Значение, используемое при расчете значения "Отношение к глобальным стандартам". 
+    Используйте его, если нужно нормализовать площади пиков в конкретном повторе делением на значение, рассчитанное вне Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitIonMobility">
+    <value>Значение ионной подвижности в центре окна фильтра, используемого при извлечении хроматограмм</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitIonMobilityHighEnergyOffset">
+    <value>Высокоэнергетическое смещение ионной подвижности, используемое при извлечении хроматограмм</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitIonMobilityUnits">
+    <value>Единицы явных значений ионной подвижности.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitRetentionTime">
+    <value>Точное предсказанное время удерживания (в минутах) для целевого объекта; переопределяет все остальные методы предсказания.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitRetentionTimeWindow">
+    <value>Точное требуемое окно времени удерживания (в минутах) для целевого объекта; переопределяет все остальные настройки, используемые для вычисления этого значения.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitSLens">
+    <value>Точное требуемое значение S-линзы (только для приборов Thermo) для целевого объекта в методах SRM или списках переходов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Features">
+    <value>Набор свойств группы пиков, которым можно присвоить числовую оценку для оценки качества пика.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FiguresOfMerit">
+    <value>Пределы обнаружения и количественного определения для пептида или молекулы. Метод их расчета можно выбрать на вкладке "Количественное определение" в настройках пептидов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileIndex">
+    <value>Индекс файла</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileName">
+    <value>Имя файла, из которого импортированы данные</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilePath">
+    <value>Полный путь и имя файла, из которого импортированы данные.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Files">
+    <value>Файлы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPosition">
+    <value>Позиция первой (N-концевой) аминокислоты пептида в
+последовательности содержащего его белка или #N/A, если последовательность белка недоступна.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChange">
+    <value>Значение кратного изменения. Кратное изменение - это отношение нормализованной интенсивности опытной группы к нормализованной интенсивности контрольной группы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeResult">
+    <value>Результат сравнения значений между двумя группами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentIon">
+    <value>Название фрагмента пептида иона-продукта (например, y8, y10, b7 и т. д.).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentIonOrdinal">
+    <value>Позиция аминокислоты в пептиде, после которой (с C-конца)
+пептид расщепился при фрагментации. (например, 8, 10, 7 и т. д.)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentIonType">
+    <value>Тип иона-продукта (y, b, c, z, a, x, прекурсор)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullNames">
+    <value>Модифицированная последовательность, в которой модификации указаны полными названиями, например "C[Carbamidomethyl (C)]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanFilterWidth">
+    <value>Ширина фильтра полного сканирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Fwhm">
+    <value>Ширина пика перехода на половине высоты (FWHM).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FwhmDegenerate">
+    <value>FWHM вырожденная</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Group">
+    <value>Значение аннотации повторов, сравниваемых с контрольной группой.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparison">
+    <value>Имя сравнения групп</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Height">
+    <value>Максимальная интенсивность точек между границами интегрирования
+пика перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HMDB" xml:space="preserve">
+    <value>Стандартизированный идентификатор молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Identified">
+    <value>Истинно, если для файла результатов существует идентификация пептида по MS/MS в момент времени
+между границами интегрирования пика.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputedEndTime">
+    <value>Время окончания пика из повтора с наилучшей оценкой, перенесенное на этот повтор с помощью выравнивания времени удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputedPeak">
+    <value>Границы пика из повтора с наилучшей оценкой, перенесенные на этот повтор с помощью выравнивания времени удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputedStartTime">
+    <value>Время начала пика из повтора с наилучшей оценкой, перенесенное на этот повтор с помощью выравнивания времени удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InChI" xml:space="preserve">
+    <value>Стандартизированный идентификатор молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InChiKey" xml:space="preserve">
+    <value>Стандартизированный идентификатор молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InstrumentSerialNumber" xml:space="preserve">
+    <value>Серийный номер прибора, прочитанный из импортированного файла результатов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Intensities">
+    <value>Список интенсивностей хроматограммы через запятую.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Intercept">
+    <value>Свободный член аппроксимирующей прямой или кривой</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InternalStandardConcentration">
+    <value>Количество внутреннего стандарта в образце.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedData">
+    <value>Данные хроматограммы, интерполированные по времени так, чтобы времена удерживания были равномерно распределены, а все переходы пептида или молекулы имели одинаковое число точек.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedIntensities">
+    <value>Интенсивности хроматограммы из интерполированных данных.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedMassErrors">
+    <value>Ошибки массы хроматограммы из интерполированных данных.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedNumberOfPoints">
+    <value>Число точек интерполированной хроматограммы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedSpectrumIds">
+    <value>Идентификаторы спектров, давших вклад в точки интерполированной хроматограммы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedTimes">
+    <value>Времена удерживания на интерполированной хроматограмме.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonFormula">
+    <value>Элементная химическая формула полностью заряженного (и, возможно, меченного изотопами) иона, измеряемого на масс-спектрометре.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityFragment">
+    <value>Центр окна фильтра ионной подвижности, используемого при извлечении хроматограмм для фрагментного иона. Это значение может отличаться от значения для ионов-прекурсоров , так как фрагментные ионы могут двигаться быстрее из-за более энергичных соударений,</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityHighEnergyOffset">
+    <value>Высокоэнергетическое смещение для прекурсора из библиотеки ионной подвижности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityMS1">
+    <value>Центр окна фильтра ионной подвижности, используемого при извлечении хроматограмм для иона-прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityUnits">
+    <value>Единицы ионной подвижности, используемые при извлечении хроматограмм.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityValue">
+    <value>Ионная подвижность прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityWindow">
+    <value>Ширина окна фильтра ионной подвижности, используемого при извлечении хроматограмм.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonName">
+    <value>Имя прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsDecoy">
+    <value>Истинно, если это ложный прекурсор.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWindowWidth">
+    <value>Ширина окна m/z, в котором изолирован прекурсор. 
+Если было изолировано несколько прекурсоров, ширина окна изоляции равна сумме окон вокруг каждого прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDistIndex">
+    <value>Ноль для моноизотопного пика, 1 для M+1, 2 для M+2 и т. д. </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDistProportion">
+    <value>Доля всего изотопного распределения, предсказанная для
+этого изотопного пика. В настоящее время доступна только для переходов прекурсоров, отфильтрованных из сканов MS1
+высокого разрешения.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDistRank">
+    <value>Ранг на основе IsotopeDistProportion среди всех изотопных
+пиков предсказанного изотопного распределения; в интерфейсе отображается как “(irank #)”.
+В настоящее время доступен только для переходов прекурсоров, отфильтрованных из сканов MS1
+высокого разрешения.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDotProduct">
+    <value>Вычисление скалярного произведения, описанное выше, но между
+отдельными площадями пиков прекурсора (M, M+1, M+2 и т. д.) и интенсивностями
+предсказанного изотопного распределения или #N/A, если переход не является изотопом прекурсора
+или хроматограмма не извлечена из данных MS1 высокого разрешения.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeLabelType">
+    <value>Имя типа метки, связанного с ионом-прекурсором (легкий/тяжелый),
+указывающее, какие изотопные модификации применены</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="KEGG" xml:space="preserve">
+    <value>Стандартизированный идентификатор молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Key">
+    <value>Ключ</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Kurtosis">
+    <value>Мера "тяжести хвостов" пика хроматограммы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LastPosition">
+    <value>Позиция последней (C-концевой) аминокислоты пептида в
+последовательности содержащего его белка или #N/A, если последовательность белка недоступна</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakAnalyteIonCount">
+    <value>Сумма произведений интенсивностей переходов на время накопления спектров между границами интегрирования пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakAnalyteIonCountFragment">
+    <value>Сумма произведений интенсивностей переходов на время накопления спектров MS2 между границами интегрирования пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakAnalyteIonCountMS1">
+    <value>Сумма произведений суммарной интенсивности прекурсоров на время накопления спектров MS1 между границами интегрирования пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakIonMetricsFragment">
+    <value>Значения, связанные с числом ионов в масс-спектрометре при получении спектров MS2 между границами интегрирования пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakIonMetricsMS1">
+    <value>Значения, связанные с числом ионов в масс-спектрометре при получении спектров MS1 между границами интегрирования пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCount">
+    <value>Сумма произведений полного ионного тока на время накопления спектров между границами интегрирования пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCountFragment">
+    <value>Сумма произведений полного ионного тока на время накопления спектров MS2 между границами интегрирования пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCountMS1">
+    <value>Сумма произведений полного ионного тока на время накопления спектров MS1 между границами интегрирования пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCurrentArea">
+    <value>Интеграл полного ионного тока между границами интегрирования пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCurrentAreaFragment">
+    <value>Интеграл полного ионного тока спектров MS2 между границами интегрирования пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCurrentAreaMS1">
+    <value>Интеграл полного ионного тока спектров MS1 между границами интегрирования пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTransitionIonCount">
+    <value>Сумма произведений интенсивностей на время накопления спектров MS2 между границами интегрирования пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryCollisionCrossSection">
+    <value>Сечение столкновения прекурсора из библиотеки ионной подвижности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryDotProduct">
+    <value>Соответствует значению "dotp", отображаемому в интерфейсе. Скалярное произведение площадей пиков отдельных переходов
+прекурсора и интенсивностей соответствующих ионных пиков в сопоставленном спектре спектральной библиотеки MS/MS
+(Примечание: начиная с версии 1.4 это 1 – Arcos(dotp)/(Pi/2), где dotp
+- описанное выше значение; также называется нормализованным спектральным контрастным углом) или #N/A, если у
+прекурсора нет соответствующего библиотечного спектра или у него менее 4 переходов. Это
+полезное значение для уточнения метода. Лучше всего оно работает при наличии 6 или более
+переходов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIntensity">
+    <value>Интенсивность пика MS/MS, соответствующая иону-продукту перехода
+в соответствующем библиотечном спектре.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobility">
+    <value>Сведения об ионной подвижности прекурсора из библиотеки ионной подвижности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobilityHighEnergyOffset">
+    <value>Высокоэнергетическое смещение для прекурсора из библиотеки ионной подвижности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobilityUnits">
+    <value>Единицы значения ионной подвижности из библиотеки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobilityValue">
+    <value>Ионная подвижность прекурсора из библиотеки ионной подвижности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryName">
+    <value>Имя спектральной библиотеки MS/MS, если с ионом-прекурсором
+связан спектр спектральной библиотеки MS/MS.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryProbabilityScore">
+    <value>Вероятностная оценка, присвоенная этому совпадению во входных файлах, по которым построена спектральная библиотека.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryRank">
+    <value>Ранг этого перехода по LibraryIntensity среди всех переходов,
+разрешенных настройками фильтра переходов; в интерфейсе отображается как “(rank #)”.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryScore1">
+    <value>Исходная оценка пептида в библиотеке, которая может использоваться или не использоваться для ранжирования
+прекурсоров белка.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryScore2">
+    <value>Исходная оценка пептида в библиотеке, которая может использоваться или не использоваться для ранжирования
+прекурсоров белка.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryScore3">
+    <value>Исходная оценка пептида в библиотеке, которая может использоваться или не использоваться для ранжирования
+прекурсоров белка.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryType">
+    <value>Тип спектральной библиотеки MS/MS (BiblioSpec, GPM, NIST), если с ионом-прекурсором
+связан спектр спектральной библиотеки MS/MS.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LimitOfDetection">
+    <value> Нижний предел концентрации, при котором аналит можно надежно отличить от нулевого образца.
+      Параметры расчета нижнего предела обнаружения можно задать на вкладке "Количественное определение" в настройках пептидов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LimitOfQuantification">
+    <value>Нижний предел концентрации, при котором аналит считается поддающимся количественному определению.
+Параметры определения этого значения можно задать на вкладке "Количественное определение" в настройках пептидов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LinearFit">
+    <value>Результат линейной регрессии для определения кратного изменения.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Log2FoldChange">
+    <value>Двоичный логарифм значения кратного изменения.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Losses">
+    <value>Список всех нейтральных потерь этого фрагмента через запятую</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossFormulas">
+    <value>Список химических формул всех нейтральных потерь этого фрагмента через запятую или пусто, если не для всех потерь есть формулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossNeutralMass">
+    <value>Общая масса всех нейтральных потерь этого фрагмента.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorPPM">
+    <value>Разность между ожидаемым и измеренным значениями m/z, выраженная в миллионных долях (ppm)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrors">
+    <value>Ошибки массы хроматограммы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MatchingPrecursors">
+    <value>Подмножество выбранных прекурсоров, m/z которых совпадает с каким-либо из спектров, представленных строкой в таблице спектров.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Max">
+    <value>Максимум</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxBestRetentionTime">
+    <value>Максимум значений BestRetentionTime прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxDetectionQValue" xml:space="preserve">
+    <value>Максимум оценки доли ложноположительных идентификаций (FDR), присвоенной каждому выбранному пику целевого объекта после применения
+модели mProphet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxEndTime">
+    <value>Максимальное значение EndTime среди всех переходов прекурсора. Если границы не изменены
+вручную, все переходы прекурсора используют одинаковые границы интегрирования.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxFoldChange">
+    <value>Верхняя граница доверительного интервала кратного изменения.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxFwhm">
+    <value>Максимальная ширина пика на половине высоты (FWHM) среди переходов
+прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxHeight">
+    <value>Макс. высота</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxRetentionTime">
+    <value>Максимум значений RetentionTime перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Mean">
+    <value>Среднее</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanArea">
+    <value>Среднее значений Area перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanAreaNormalized">
+    <value>Среднее значений AreaNormalized перехода</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanAreaRatio">
+    <value>Среднее значений AreaRatio перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanBestRetentionTime">
+    <value>Среднее значений BestRetentionTime прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanFwhm">
+    <value>Среднее значений Fwhm (ширина пика) перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanMaxFwhm">
+    <value>Среднее значений MaxFwhm (ширина пика) прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanMaxHeight">
+    <value>Средняя макс. высота</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanRetentionTime">
+    <value>Среднее значений RetentionTime перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanTotalArea">
+    <value>Среднее значений TotalArea прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanTotalAreaNormalized">
+    <value>Среднее значений TotalAreaNormalized прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanTotalAreaRatio">
+    <value> Среднее значений TotalAreaRatio прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Median">
+    <value>Медиана</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MedianDetectionQValue" xml:space="preserve">
+    <value>Медиана оценки доли ложноположительных идентификаций (FDR), присвоенной каждому выбранному пику целевого объекта после применения модели mProphet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MedianPeakArea">
+    <value>Медианная площадь пика перехода среди результатов переходов в данном файле результатов.
+Эта медианная площадь пика используется, если метод нормализации - "Выравнивание медиан".
+Если есть тип метки внутреннего стандарта, медианная площадь пика рассчитывается только по площадям пиков переходов, у прекурсоров которых тип метки - внутренний стандарт.
+Если площадей пиков внутреннего стандарта нет, медианная площадь пика перехода рассчитывается по площадям пиков всех переходов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Message">
+    <value>Предупреждение (если есть) о пропущенных значениях, которые могут повлиять на сравнение значения "Необработанные" между повторами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Min">
+    <value>Минимум</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinBestRetentionTime">
+    <value>Минимум значений BestRetentionTime прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinDetectionQValue" xml:space="preserve">
+    <value>Минимум оценки доли ложноположительных идентификаций (FDR), присвоенной каждому выбранному пику целевого объекта после применения модели mProphet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinFoldChange">
+    <value>Нижняя граница доверительного интервала кратного изменения.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinRetentionTime">
+    <value>Минимум значений RetentionTime перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinStartTime">
+    <value>Минимальное значение StartTime среди всех переходов прекурсора. Если границы не изменены
+вручную, все переходы прекурсора используют одинаковые границы интегрирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MissedCleavages">
+    <value>Число пропущенных сайтов расщепления в последовательности пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelScore">
+    <value>Сумма значений признаков, взвешенных в соответствии с текущей выбранной моделью оценки пиков.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedAreaProportion">
+    <value>Нормализованная площадь результата этого пептида, деленная на сумму результатов всех пептидов этого белка и повтора с той же немодифицированной последовательностью.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequence">
+    <value>Последовательность пептида, включая любые модификации аминокислот, например
+алкилирование цистеина. (пример: AGLC[+57]QTFVYGGC[+57]R)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceAverageMasses">
+    <value>Модифицированная последовательность прекурсора, в которой модификации указаны их средними массами, например "C[+57.05162]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceFullNames">
+    <value>Модифицированная последовательность прекурсора, в которой модификации указаны полными названиями, например "C[Carbamidomethyl (C)]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceMonoisotopicMasses">
+    <value>Модифицированная последовательность прекурсора, в которой модификации указаны их моноизотопными массами, например "C[+57.021464]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceThreeLetterCodes">
+    <value>Модифицированная последовательность прекурсора, в которой модификации указаны трехбуквенными кодами, например "C[CAM]". Если у модификации нет трехбуквенного кода, используется ее полное название.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceUnimodIds">
+    <value>Модифицированная последовательность прекурсора, в которой модификации указаны идентификаторами Unimod, например "C(unimod:4)". Если у модификации нет идентификатора Unimod, используется ее полное название.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedTime">
+    <value>Последние дата и время изменения исходного файла масс-спектрометра
+на диске</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Molecule">
+    <value>Молекулы входят в списки молекул и содержат прекурсоры.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeFormula">
+    <value>Элементная химическая формула нейтральной немеченой молекулы, измеряемой на масс-спектрометре.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeList">
+    <value>Группа молекул в документе Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundance">
+    <value>Число, отражающее содержание списка молекул.
+Обычно это сумма площадей пиков переходов, но значение может отличаться в зависимости от метода нормализации, заданного в настройках количественного определения молекул.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceMessage">
+    <value>Предупреждение, если отсутствующие данные влияют на сравнение значений "Содержание списка молекул" между повторами</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceRaw">
+    <value>Число, отражающее содержание списка молекул.
+Обычно это сумма площадей пиков переходов, но значение может отличаться в зависимости от метода нормализации, заданного в настройках количественного определения молекул.
+Доступно, даже если отсутствующие данные влияют на сравнение между повторами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceStrict">
+    <value>Число, отражающее содержание списка молекул.
+Обычно это сумма площадей пиков переходов, но значение может отличаться в зависимости от метода нормализации, заданного в настройках количественного определения молекул.
+Недоступно, если отсутствующие данные влияют на сравнение между повторами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceTransitionAveraged">
+    <value>Устарело: используйте вместо этого "Содержание списка молекул (необработанное)".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceTransitionSummed">
+    <value>Устарело: равно значению "Содержание списка молекул (необработанное)", умноженному на число переходов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListLocator">
+    <value>Уникальный идентификатор списка молекул в документе. Начинается с "MoleculeGroup:".</value>
+    <comment>Do not translate "MoleculeGroup:".
+Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListName">
+    <value>Имя списка молекул.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListNote">
+    <value>Произвольное текстовое примечание к списку молекул.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListResult">
+    <value>Результат списка молекул</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListResults">
+    <value>Результаты списка молекул</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeLists">
+    <value>Набор верхнего уровня, группирующий все молекулы в документе Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeLocator">
+    <value>Уникальный идентификатор молекулы в документе. Начинается с "Molecule:".</value>
+    <comment>Do not translate "Molecule:".
+Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeName">
+    <value>Общее название, которое может быть присвоено молекуле в нейтральной немеченой форме.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeNote">
+    <value>Произвольное текстовое примечание к молекуле.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculePeakFoundRatio">
+    <value>Доля найденных пиков молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeResult">
+    <value>Результат молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeResultLocator">
+    <value>Уникальный идентификатор результата молекулы в документе. Начинается с "MoleculeResult:" и содержит имя молекулы и имя повтора.</value>
+    <comment>Do not translate "MoleculeResult:"
+Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeResults">
+    <value>Результаты, связанные с молекулой.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeRetentionTime">
+    <value>Среднее значений лучшего времени удерживания прекурсоров в конкретном повторе.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Molecules">
+    <value>Молекулы в списке молекул.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MonoisotopicMasses">
+    <value>Модифицированная последовательность, в которой модификации указаны их моноизотопными массами, например "C[+57.021464]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Ms1Precursors">
+    <value>Значения m/z изолированных прекурсоров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Ms2Precursors">
+    <value>Для спектров MS уровня 3 и выше - значения m/z прекурсоров, изолированных после фрагментации прекурсоров первого уровня</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MsLevel">
+    <value>Указывает, получен ли результат только по интенсивностям прекурсоров (MS уровня 1) или по интенсивностям продуктов (MS уровня 2).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NextAa">
+    <value>Аминокислотный остаток, расположенный в последовательности белка непосредственно после пептида.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationDivisor">
+    <value>Число, на которое делятся наблюдаемые значения при использовании метода нормализации по умолчанию.
+Метод нормализации по умолчанию задается на вкладке "Количественное определение" в диалоговом окне настроек пептидов или молекул.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationMethod">
+    <value>Переопределение метода нормализации, используемого для данной молекулы при абсолютном количественном определении и сравнении групп.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedArea">
+    <value>Значение, полученное нормализацией интенсивности пептида/молекулы либо согласно
+явно заданному для пептида/молекулы свойству "Метод нормализации" 
+либо согласно методу нормализации, заданному в разделе "Настройки" &gt; "Настройки пептидов" &gt; "Количественное определение"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedAreaMessage">
+    <value>Предупреждение, если отсутствующие данные влияют на значение "Нормализованная площадь" при сравнении повторов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedAreaRaw">
+    <value>Значение, полученное нормализацией интенсивности пептида/молекулы либо согласно
+явно заданному для пептида/молекулы свойству "Метод нормализации"
+либо согласно методу нормализации, заданному в разделе "Настройки" &gt; "Настройки пептидов" &gt; "Количественное определение".
+Доступно, даже если отсутствующие данные влияют на сравнение между повторами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedAreaStrict">
+    <value>Значение, полученное нормализацией интенсивности пептида/молекулы либо согласно
+явно заданному для пептида/молекулы свойству "Метод нормализации"
+либо согласно методу нормализации, заданному в разделе "Настройки" &gt; "Настройки пептидов" &gt; "Количественное определение".
+Недоступно, если отсутствующие данные влияют на сравнение между повторами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NumberOfPoints">
+    <value>Число точек хроматограммы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptCollisionEnergy">
+    <value>Значение энергии соударений, соответствующее OptStep, если
+выполняется оптимизация энергии соударений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptCompensationVoltage">
+    <value>Значение компенсирующего напряжения (для фильтрации по ионной подвижности), соответствующее OptStep, если выполняется оптимизация компенсирующего напряжения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptDeclusteringPotential">
+    <value>Значение потенциала декластеризации, соответствующее
+OptStep, если выполняется оптимизация потенциала декластеризации</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptStep">
+    <value>Значение шага оптимизации, указывающее отклонение от значения по умолчанию для
+оптимизируемого параметра; 0 для значения параметра по умолчанию или если оптимизация
+в повторе не выполняется.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalEndTime">
+    <value>Время удерживания конца пика, выбранного Skyline при извлечении хроматограмм</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalPeak">
+    <value>Границы пика, выбранные Skyline при извлечении хроматограмм</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalRetentionTime">
+    <value>Время удерживания вершины пика, выбранного Skyline при начальном извлечении хроматограмм</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalScore">
+    <value>Оценка пика, присвоенная Skyline при извлечении хроматограмм</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalStartTime">
+    <value>Время удерживания начала пика, выбранного Skyline при извлечении хроматограмм</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakGroupEndTime">
+    <value>Максимальное время окончания отдельных пиков в группе пиков.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakGroupRetentionTime">
+    <value>Время удерживания пика с максимальной высотой среди всех переходов группы пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakGroupStartTime">
+    <value>Минимальное время начала отдельных пиков в группе пиков.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakQValue">
+    <value>Расчетное q-значение (доля ложноположительных идентификаций), которое получил бы пик с такой оценкой, если бы он был выбран Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakRank">
+    <value>Ранг этого перехода по площади среди всех остальных переходов
+того же прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakRankByLevel">
+    <value>Ранг площади пика в конкретном повторе по уровню MS (т. е. MS1 и MS/MS ранжируются отдельно)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakScores">
+    <value>Признаки и их оценки для группы пиков.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakStandardDeviation">
+    <value>Стандартное отклонение хроматографического пика.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Peptide">
+    <value>Пептид</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideDocumentLocation">
+    <value>Уникальный идентификатор пептида в документе Skyline. Может использоваться при написании внешних инструментов, которые обращаются к Skyline для изменения выделения и т. п.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLocator">
+    <value>Уникальный идентификатор пептида в документе Skyline. Всегда начинается с "Molecule:" и обычно заканчивается модифицированной последовательностью пептида или именем молекулы.</value>
+    <comment>Do not translate "Molecule:"
+Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequence">
+    <value>Аминокислотная последовательность с указанием только разностей масс
+структурных модификаций (например, AC[+57]GR).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceAverageMasses">
+    <value>Модифицированная последовательность пептида, в которой модификации указаны их средними массами, например "C[+57.05162]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceFullNames">
+    <value>Модифицированная последовательность пептида, в которой модификации указаны полными названиями, например "C[Carbamidomethyl (C)]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceMonoisotopicMasses">
+    <value>Модифицированная последовательность пептида, в которой модификации указаны их моноизотопными массами, например "C[+57.021464]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceThreeLetterCodes">
+    <value>Модифицированная последовательность пептида, в которой модификации указаны трехбуквенными кодами, например "C[CAM]". Если у модификации нет трехбуквенного кода, используется ее полное название.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceUnimodIds">
+    <value>Модифицированная последовательность пептида, в которой модификации указаны идентификаторами Unimod, например "C(unimod:4)". Если у модификации нет идентификатора Unimod, используется ее полное название.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideNote">
+    <value>Произвольное текстовое примечание к пептиду, добавленное командой "Изменить примечание" в меню
+"Правка"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePeakFoundRatio">
+    <value>Доля найденных пиков пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResult">
+    <value>Результат пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResultDocumentLocation">
+    <value>Уникальный идентификатор результата пептида в документе. Может использоваться при написании интерактивных внешних инструментов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResultLocator">
+    <value>Уникальный идентификатор результата пептида в документе. Начинается с "MoleculeResult:" и содержит модифицированную последовательность пептида и имя повтора.</value>
+    <comment>Do not translate "MoleculeResult:"
+Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResults">
+    <value>Результаты пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideRetentionTime">
+    <value>Время удерживания пептида в каждом повторе.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Peptides">
+    <value>Пептиды</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSequence">
+    <value>Аминокислотная последовательность пептида.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSequenceLength">
+    <value>Число аминокислот в последовательности пептида.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSpectrumMatchCount">
+    <value>Число спектров в спектральной библиотеке, соответствующих пептиду и файлу результатов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointCount">
+    <value>Число точек данных, использованных при аппроксимации кривой.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointsAcrossPeak">
+    <value>Число точек хроматограммы между временем начала и окончания интегрированного пика.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Precursor">
+    <value>Прекурсор</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorAccuracy">
+    <value>Отношение рассчитанной концентрации прекурсора к концентрации прекурсора, заданной для прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorAdduct">
+    <value>Аддукт, применяемый к молекуле для получения прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentration">
+    <value>Концентрация результата прекурсора, рассчитанная по кривой отклика изотопологов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentrationMessage">
+    <value>Предупреждение, если отсутствующие данные влияют на сравнение значений "Рассчитанная концентрация прекурсора" между повторами</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentrationRaw">
+    <value>Концентрация результата прекурсора, рассчитанная по кривой отклика изотопологов.
+Доступно, даже если отсутствующие данные влияют на сравнение между повторами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentrationStrict">
+    <value>Концентрация результата прекурсора, рассчитанная по кривой отклика изотопологов.
+Недоступно, если отсутствующие данные влияют на сравнение между повторами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCharge">
+    <value>Заряд иона-прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorConcentration">
+    <value>Концентрация, в которой этот прекурсор был добавлен в образец. Используется для построения кривых отклика изотопологов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorExplicitCollisionEnergy" xml:space="preserve">
+    <value>Точная требуемая энергия соударений для целевого объекта в методах SRM или списках переходов; переопределяет все значения модели и библиотеки оптимизации. В свою очередь может быть переопределена явной энергией соударений для отдельного перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorIonFormula">
+    <value>Формула иона-прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorIonName">
+    <value>Имя прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorLocator">
+    <value>Уникальный идентификатор прекурсора в документе. Начинается с "Precursor:" и обычно заканчивается типом метки прекурсора, за которым следует его аддукт.</value>
+    <comment>Do not translate "Precursor:"
+Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorMz">
+    <value>Отношение массы к заряду (m/z) иона-прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNeutralFormula">
+    <value>Формула иона-прекурсора. Устарело; вместо этого следует использовать "PrecursorIonFomula".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNeutralMass">
+    <value>Нейтральная масса прекурсора в дальтонах</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedArea">
+    <value>Нормализованная площадь результата прекурсора.
+Равна общей площади результата прекурсора, нормализованной согласно методу нормализации пептида.
+Если метод нормализации пептида - "Нет" или отношение к метке, нормализованная площадь прекурсора равна общей площади прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedAreaMessage">
+    <value>Предупреждение, если пропущенные значения влияют на сравнение значения "Нормализованная площадь прекурсора" между повторами</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedAreaRaw">
+    <value>Нормализованная площадь результата прекурсора.
+Равна общей площади результата прекурсора, нормализованной согласно методу нормализации пептида.
+Если метод нормализации пептида - "Нет" или отношение к метке, нормализованная площадь прекурсора равна общей площади прекурсора.
+Доступно, даже если отсутствующие данные влияют на сравнение между повторами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedAreaStrict">
+    <value>Нормализованная площадь результата прекурсора.
+Равна общей площади результата прекурсора, нормализованной согласно методу нормализации пептида.
+Если метод нормализации пептида - "Нет" или отношение к метке, нормализованная площадь прекурсора равна общей площади прекурсора.
+Недоступно, если отсутствующие данные влияют на сравнение между повторами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNote">
+    <value>Произвольное текстовое примечание к прекурсору, добавленное командой "Изменить примечание" в
+меню "Правка"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorPeakFoundRatio">
+    <value>Отношение числа переходов, для которых измерен пик, к
+общему числу переходов пептида. Индикаторы пиков в дереве пептидов
+соответствуют: зеленый = 1.0 (все переходы интегрированы), оранжевый &gt;= 0.5, красный &lt; 0.5.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorQuantification">
+    <value>Значения, связанные с использованием кривой отклика изотопологов для количественного определения результата прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorReplicateNote">
+    <value>Произвольное текстовое примечание к набору результатов прекурсора,
+добавленное в таблице результатов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResult">
+    <value>Результат прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResultLocator">
+    <value>Уникальный идентификатор результата прекурсора в документе. Начинается с "PrecursorResult:" и обычно заканчивается именем повтора, но может содержать дополнительные атрибуты для шага оптимизации и файла результатов.</value>
+    <comment>Do not translate "PrecursorResult:".
+Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResults">
+    <value>Результаты прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResultsSummary">
+    <value>Сводка результатов прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Precursors">
+    <value>Прекурсоры</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PredictedResultRetentionTime">
+    <value>Время удерживания пептида в каждом повторе.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PredictedRetentionTime">
+    <value>Время удерживания, предсказанное регрессией времени удерживания
+между набором измеренных результатов и калькулятором времени удерживания (в настоящее время доступен только
+SSRCalc 3.0), или #N/A, если регрессия времени удерживания не назначена.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PresetScanConfiguration">
+    <value>Число, представляющее настройки, примененные к спектру</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PreviousAa">
+    <value>Предыдущая аминокислота</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductAdduct">
+    <value>Аддукт, примененный к иону-продукту.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductCharge">
+    <value>Заряд (z) иона-продукта.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductDecoyMzShift">
+    <value>Сдвиг m/z, применяемый к иону-продукту для получения
+ложного m/z.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductIonFormula">
+    <value>Формула иона-продукта.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductMz">
+    <value>Отношение массы к заряду (m/z) иона-продукта.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductNeutralFormula">
+    <value>Формула иона-продукта. Устарело; вместо этого следует использовать "ProductIonFormula".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductNeutralMass">
+    <value>Нейтральная масса пептидного фрагмента иона-продукта в дальтонах.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProportionTruncated">
+    <value>Взвешенное по площади среднее (от 0 до 1.0) переходов прекурсора, для которых интегрируемый пик имеет
+границу на одном из краев диапазона времени сбора данных, а интенсивность на этом краю
+превышает другой край более чем на 25% высоты пика за вычетом фона.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Protein">
+    <value>Белок</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundance">
+    <value>Число, отражающее содержание списка молекул.
+Обычно это сумма площадей пиков переходов, но значение может отличаться в зависимости от метода нормализации, заданного в настройках количественного определения молекул.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceMessage">
+    <value>Предупреждение, если отсутствующие данные влияют на сравнение значений "Содержание белка" между повторами</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceRaw">
+    <value>Число, отражающее содержание списка молекул.
+Обычно это сумма площадей пиков переходов, но значение может отличаться в зависимости от метода нормализации, заданного в настройках количественного определения молекул.
+Доступно, даже если отсутствующие данные влияют на сравнение между повторами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceStrict">
+    <value>Число, отражающее содержание списка молекул.
+Обычно это сумма площадей пиков переходов, но значение может отличаться в зависимости от метода нормализации, заданного в настройках количественного определения молекул.
+Недоступно, если отсутствующие данные влияют на сравнение между повторами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceTransitionAveraged">
+    <value>Устарело: используйте вместо этого "Содержание белка (необработанное)".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceTransitionSummed">
+    <value>Устарело: равно значению "Содержание белка (необработанное)", умноженному на число переходов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAccession">
+    <value>Идентификатор белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinDescription">
+    <value>При импорте белков в Skyline из общедоступных файлов последовательностей
+FASTA предоставляется описание белка. Описание белка также можно увидеть,
+наведя указатель мыши на имя белка в дереве пептидов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinGene">
+    <value>Ген белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinLocator">
+    <value>Уникальный идентификатор белка в документе. Начинается с "MoleculeGroup:" и обычно заканчивается именем белка, но может содержать дополнительные атрибуты, если имя белка в документе не уникально.</value>
+    <comment>Do not translate "MoleculeGroup:".
+Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinName">
+    <value>Имя белка, заданное или введенное в Skyline (в некоторых случаях вместе
+с идентификатором)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinNote">
+    <value>Произвольное текстовое примечание к белку, добавленное командой "Изменить примечание" в меню
+"Правка"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinPreferredName">
+    <value>Предпочтительное имя белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinResult">
+    <value>Результат белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinResults">
+    <value>Результаты белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Proteins">
+    <value>Белки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinSequence">
+    <value>При импорте белков в Skyline из общедоступных файлов последовательностей
+FASTA доступна полная последовательность белка. Последовательность белка также можно увидеть,
+наведя указатель мыши на имя белка в дереве пептидов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinSequenceCoverage">
+    <value>Доля аминокислот в последовательности белка, которые могут входить в последовательность одного или нескольких дочерних пептидов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinSpecies">
+    <value>Вид белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PValue">
+    <value>P-значение, указывающее вероятность того, что случайность могла дать результат, столь же экстремальный, как наблюдаемый.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuadraticCoefficient">
+    <value>Коэффициент при члене x в квадрате в квадратичной регрессии.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QualitativeIonRatio">
+    <value>Отношение суммы площадей пиков неколичественных переходов к сумме площадей пиков количественных переходов этой молекулы или пептида.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QualitativeIonRatioStatus">
+    <value>Описание того, как отношение качественных ионов соотносится с целевым отношением качественных ионов.
+Если в настройках количественного определения задан порог отношения качественных ионов, статус отношения качественных ионов будет "Пройдено" или "Не пройдено".
+Если порог не задан, статус будет "Равно", "Низкое" или "Высокое" в зависимости от сравнения с целевым отношением качественных ионов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Quantification">
+    <value>Значения, связанные с использованием калибровочной кривой или метода нормализации для количественного определения аналита.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Quantitative">
+    <value>Следует ли учитывать площадь пика перехода при количественном определении пептидов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Range">
+    <value>Диапазон</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RangeBestRetentionTime">
+    <value>Разность между MaxBestRetentionTime и
+MinBestRetentionTime, позволяющая оценить разброс измеренных
+времен удерживания.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RangeRetentionTime">
+    <value>Разность между MaxRetentionTime и
+MinRetentionTime, позволяющая оценить разброс измеренных
+времен удерживания.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RatioDotProduct">
+    <value>Соответствует значению "rdotp", отображаемому в интерфейсе. Вычисление скалярного произведения, описанное для столбца "Скалярное произведение с библиотекой", но между площадями пиков прекурсора (например, легкого) и площадями пиков прекурсора стандартного типа (например, тяжелого), или #N/A, если стандартного типа нет или прекурсор сам относится к стандартному типу.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RatioToStandard">
+    <value>Отношение площадей пептида легкий/тяжелый</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Raw">
+    <value>Рассчитанное значение доступно, даже если отсутствующие данные влияют на сравнение между повторами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawData">
+    <value>Исходные (неинтерполированные) данные хроматограммы. Времена на хроматограммах распределены неравномерно, а хроматограммы разных переходов могут иметь разное число точек.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawIntensities">
+    <value>Интенсивности исходной (неинтерполированной) хроматограммы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawMassErrors">
+    <value>Ошибки массы исходной (неинтерполированной) хроматограммы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawNumberOfPoints">
+    <value>Число точек исходной (неинтерполированной) хроматограммы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawSpectrumIds">
+    <value>Идентификаторы спектров, давших вклад в точки исходной (неинтерполированной) хроматограммы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawTimes">
+    <value>Времена удерживания на исходной (неинтерполированной) хроматограмме.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Reason">
+    <value>Причина изменения, указанная пользователем</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedEndTime">
+    <value>Время удерживания конца пика, выбранного при повторном интегрировании с обученной моделью оценки пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedPeak">
+    <value>Границы пика, выбранного при повторном интегрировании с обученной моделью оценки пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedRetentionTime">
+    <value>Время удерживания вершины пика, выбранного при повторном интегрировании с обученной моделью оценки пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedScore">
+    <value>Оценка, присвоенная пику, выбранному при повторном интегрировании с обученной моделью оценки пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedStartTime">
+    <value>Время удерживания начала пика, выбранного при повторном интегрировании с обученной моделью оценки пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Replicate">
+    <value>Повтор</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateAbundance">
+    <value>Сведения о значениях повтора, использованных для расчета кратного изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateAbundances">
+    <value>Набор значений отдельных повторов, использованных для расчета кратного изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateCalibrationCurve">
+    <value>Калибровочная кривая, построенная по повторам с тем же именем серии, что и у этого повтора.
+Если для какого-либо прекурсора этого пептида задана концентрация прекурсора, калибровочная кривая будет кривой отклика изотопологов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateCount">
+    <value>Число повторов с допустимыми интенсивностями, давших вклад в результат.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateErrorMessage">
+    <value>Текст сообщения об ошибке, возникшей при попытке аппроксимации калибровочной кривой повтора (если была)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateGroup">
+    <value>Когорта, к которой относится содержание в повторе</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateIndex">
+    <value>Индекс повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateIntercept">
+    <value>Свободный член калибровочной кривой повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateLocator">
+    <value>Уникальный идентификатор повтора в документе. Всегда состоит из "Replicate:/" и имени повтора.</value>
+    <comment>Do not translate "Replicate:/".
+Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateName">
+    <value>Имя повтора, присвоенное данным при импорте.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicatePath">
+    <value>Путь повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicatePointCount">
+    <value>Число точек данных, по которым аппроксимирована калибровочная кривая повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateQuadraticCoefficient">
+    <value>Коэффициент при члене x в квадрате калибровочной кривой повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateRSquared">
+    <value>Коэффициент детерминации калибровочной кривой повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Replicates">
+    <value>Повторы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateSampleIdentity">
+    <value>Биологический повтор для содержания в повторе</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateSlope">
+    <value>Наклон калибровочной кривой повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateTurningPoint">
+    <value>Точка излома билинейной калибровочной кривой повтора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ResultFile">
+    <value>Файл результатов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ResultFileLocator">
+    <value>Уникальный идентификатор файла результатов в документе. Начинается с "ResultFile:/", за которым следует имя повтора. 
+Обычно заканчивается именем файла результатов, но может содержать дополнительные атрибуты, например полный путь, если имя файла в повторе не уникально.</value>
+    <comment>Do not translate "ResultFile:/".
+Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTime">
+    <value>Время удерживания в точке максимальной интенсивности пика перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeCalculatorScore">
+    <value>Исходная оценка пептида, полученная текущим
+калькулятором времени удерживания, если он используется (например, SSRCalc или оценка iRT)
+    </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RSquared">
+    <value>Коэффициент детерминации</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleDilutionFactor">
+    <value>Степень разбавления образца перед анализом. 
+Внешние стандарты обычно имеют коэффициент разбавления 1, а неизвестные образцы могут быть разбавлены с коэффициентом больше 1, чтобы попасть в диапазон количественного определения прибора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleId" xml:space="preserve">
+    <value>Произвольный текстовый идентификатор образца (может быть общим для нескольких файлов). Считывается из атрибута "sample id" импортированного файла результатов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleName">
+    <value>Имя образца, если данные импортированы из многообразцового файла WIFF,
+или повторно имя файла для других типов файлов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleType">
+    <value>Тип образца. Одно из следующих значений: 
+      Неизвестно (измеряемый образец)
+      Стандарт (внешний стандарт с известным количеством аналита для калибровочной кривой)
+      Контроль качества (с известным количеством аналита для проверки калибровки)
+      Растворитель
+      Нулевой образец
+      Холостой образец</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScanDescription">
+    <value>Текстовое описание, добавленное к спектру методом прибора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScanWindowWidth">
+    <value>Разность между верхним и нижним значениями m/z, для которых спектр может содержать значения интенсивности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Score">
+    <value>Числовое значение конкретного признака.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShapeCorrelation">
+    <value>Корреляция Пирсона хроматографического пика этого перехода с медианной формой пика всех переходов того же прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Skewness">
+    <value>Мера асимметрии пика хроматограммы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineVersion">
+    <value>Версия Skyline, в которой было внесено изменение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Slope">
+    <value>Коэффициент при линейном члене аппроксимирующей кривой или прямой.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SMILES" xml:space="preserve">
+    <value>Стандартизированный идентификатор молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SourceOffsetVoltage">
+    <value>Разность потенциалов между двумя соседними напряжениями интерфейса, влияющая на диссоциацию, индуцированную соударениями в источнике</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumFilter">
+    <value>Дополнительные критерии, которым должны удовлетворять спектры для включения в экстрагированную ионную хроматограмму</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumIds">
+    <value>Идентификаторы спектров, давших вклад в хроматограмму.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StandardError">
+    <value>Стандартная ошибка оценочного значения в линейной аппроксимации.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StandardType">
+    <value>Тип стандарта</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StartTime">
+    <value>Время удерживания на начальной границе интегрирования для пика перехода</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevArea">
+    <value>Стандартное отклонение значений Area перехода</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevAreaNormalized">
+    <value>Стандартное отклонение значений AreaNormalized перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevAreaRatio">
+    <value>Стандартное отклонение значений AreaRatio перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevBestRetentionTime">
+    <value>Стандартное отклонение значений BestRetentionTime
+      прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevFwhm">
+    <value>Стандартное отклонение значений Fwhm (ширина пика) перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevMaxFwhm">
+    <value>Стандартное отклонение значений MaxFwhm (ширина пика) прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevMaxHeight">
+    <value>Stdev максимальной высоты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevRetentionTime">
+    <value>Стандартное отклонение значений RetentionTime перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevTotalArea">
+    <value>Стандартное отклонение значений TotalArea прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevTotalAreaNormalized">
+    <value>Stdev нормализованной общей площади</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevTotalAreaRatio">
+    <value>Стандартное отклонение значений TotalAreaNormalized
+прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Strict">
+    <value>Вычисленное значение недоступно, если отсутствующие данные могут повлиять на сравнение между повторами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SummaryMessage">
+    <value>Описание изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SurrogateExternalStandard">
+    <value>Имя другого пептида или молекулы, аппроксимированная калибровочная кривая которого будет использоваться для количественного определения этого пептида или молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TargetQualitativeIonRatio">
+    <value>Среднее значений отношения качественных ионов по всем повторам внешних стандартов, не исключенным из калибровки.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ThreeLetterCodes">
+    <value>Модифицированная последовательность, в которой модификации обозначены трехбуквенными кодами, например "C[CAM]". Если у модификации нет трехбуквенного кода, вместо него используется ее полное название.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TicArea">
+    <value>Интеграл полного ионного тока по всему прогону.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Time">
+    <value>Время внесения изменения в текущем местном часовом поясе</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Times">
+    <value>Времена удерживания хроматограммы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TimeStamp">
+    <value>Время внесения изменения, выраженное как местное время изменения со смещением относительно UTC</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalArea">
+    <value>Сумма значений Area всех отдельных переходов данного
+прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaFragment">
+    <value>Общая площадь фрагментов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaMs1">
+    <value>Общая площадь MS1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaNormalized">
+    <value>Значение TotalArea, нормализованное на сумму значений TotalArea
+всех пептидных прекурсоров в документе</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaRatio">
+    <value>Отношение TotalArea этого прекурсора к первому типу метки
+внутреннего стандарта; до версии 0.7 это всегда было отношение легкий/тяжелый и отображалось для
+тяжелого прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalBackground">
+    <value>Сумма значений Background всех отдельных переходов
+данного прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalBackgroundFragment">
+    <value>Общий фон фрагментов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalBackgroundMs1">
+    <value>Общий фон MS1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transition">
+    <value>Переход</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionCount">
+    <value>Число переходов в этом прекурсоре.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionIonMetrics">
+    <value>Значения, связанные с числом ионов в масс-спектрометре</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionIsDecoy">
+    <value>True, если это ложный переход</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLocator">
+    <value>Уникальный идентификатор перехода в документе. Начинается с "Transition:".</value>
+    <comment>Do not translate "Transition:"
+Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionNote">
+    <value>Произвольное текстовое примечание к переходу, добавленное командой "Изменить примечание" в
+меню "Правка"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionReplicateNote">
+    <value>Произвольное текстовое примечание к набору результатов перехода,
+добавленное в таблице результатов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResult">
+    <value>Результат перехода</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultIsMs1">
+    <value>Получен ли этот результат из скана MS1.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultIsQuantitative">
+    <value>Считается ли этот результат количественным с учетом изменяемого пользователем свойства Quantitative перехода, а также того, является ли метод сбора данных полного сканирования MS/MS методом DDA, при котором все фрагментные ионы считаются неколичественными.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultLocator">
+    <value>Уникальный идентификатор результата перехода в документе. Начинается с "TransitionResult:" и обычно заканчивается именем повтора, но может содержать дополнительные атрибуты для шага оптимизации и файла результатов.</value>
+    <comment>Do not translate "TransitionResult:".
+Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResults">
+    <value>Результаты переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultsSummary">
+    <value>Сводка результатов переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transitions">
+    <value>Переходы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Truncated">
+    <value>True, если граница интегрированного пика находится на одном из концов временного диапазона
+сбора данных, где интенсивность на этом конце более чем на 25% высоты пика за вычетом фона
+выше, чем на другом конце.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TurningPoint">
+    <value>Для билинейной регрессии - координата X точки пересечения двух прямых.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TValue">
+    <value>Оценка параметра линейной аппроксимации, деленная на стандартную ошибку.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UndoRedoMessage">
+    <value>Описание изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UnimodIds">
+    <value>Модифицированная последовательность, в которой модификации обозначены идентификаторами unimod, например "C(unimod:4)". Если у модификации нет идентификатора unimod, вместо него используется ее полное название.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="User">
+    <value>Пользователь, внесший изменение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UserSetPeak">
+    <value>True, если выбранный по умолчанию пик или его границы были изменены вручную</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UserSetTotal">
+    <value>True, если выбранный по умолчанию пик или его границы были изменены вручную.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UTCTime">
+    <value>Время внесения изменения во всемирном времени (GMT)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Weight">
+    <value>Числовой вес признака, назначенный моделью оценки пиков.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WeightedFeature">
+    <value>Сочетание оценки признака и его веса.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WeightedFeatures">
+    <value>Набор признаков, которым модель оценки пиков назначила веса.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WeightedScore">
+    <value>Произведение оценки признака на вес признака</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

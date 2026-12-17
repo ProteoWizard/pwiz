@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
+  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="lblSettingsPreset.Text" xml:space="preserve">
+    <value>&amp;Préréglage :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnSavePreset.Text" xml:space="preserve">
+    <value>&amp;Enregistrer...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblResolution.Text" xml:space="preserve">
+    <value>&amp;Résolution MS/MS :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblFragmentTolerance.Text" xml:space="preserve">
+    <value>&amp;Tolérance des fragments :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblRunFdr.Text" xml:space="preserve">
+    <value>&amp;FDR par analyse :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblExperimentFdr.Text" xml:space="preserve">
+    <value>FDR de l'e&amp;xpérience :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblProteinFdr.Text" xml:space="preserve">
+    <value>FDR des pr&amp;otéines :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblThreads.Text" xml:space="preserve">
+    <value>T&amp;hreads :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnAdditionalSettings.Text" xml:space="preserve">
+    <value>Paramètres &amp;supplémentaires...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+</root>

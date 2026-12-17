@@ -1,0 +1,949 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="BackgroundWorker_UpdateStatistics_After_minimizing_the_cache_file_will_be_reduced_to__0__its_current_size" xml:space="preserve">
+    <value>После минимизации файл кэша уменьшится до {0:0%} от текущего размера</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BackgroundWorker_UpdateStatistics_Computing_space_savings__0__complete" xml:space="preserve">
+    <value>Вычисление экономии места (выполнено {0}%)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BackgroundWorker_UpdateStatistics_The_current_size_of_the_cache_file_is__0__fs" xml:space="preserve">
+    <value>Текущий размер файла кэша: {0:fs}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptides_ImportTextFile_Import_Transition_List__iRT_standards_" xml:space="preserve">
+    <value>Импорт списка переходов (стандарты iRT)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptides_ImportTextFile_Transition_List" xml:space="preserve">
+    <value>Список переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptides_OkDialog_Transition_list_field_must_contain_a_path_to_a_valid_file_" xml:space="preserve">
+    <value>Поле списка переходов должно содержать путь к допустимому файлу.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptidesDlg_OkDialog_Known_iRTs" xml:space="preserve">
+    <value>Известные iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptidesDlg_OkDialog_Library_iRTs" xml:space="preserve">
+    <value>Библиотечные iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptidesDlg_OkDialog_Linear_regression" xml:space="preserve">
+    <value>Линейная регрессия</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptidesDlg_OkDialog_Please_select_a_protein_containing_the_list_of_standard_peptides_for_the_iRT_calculator_" xml:space="preserve">
+    <value>Выберите белок, содержащий список стандартных пептидов для калькулятора iRT.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseSchedulingReplicatesDlg_btnOk_Click_The_set_of_replicates_in_this_document_has_changed___Please_choose_again_which_replicates_to_use_for_the_retention_time_filter_" xml:space="preserve">
+    <value>Набор повторов в этом документе изменился. Выберите заново повторы для фильтра по времени удерживания.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseSchedulingReplicatesDlg_btnOk_Click_You_must_choose_at_least_one_replicate" xml:space="preserve">
+    <value>Необходимо выбрать хотя бы один повтор</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateIrtCalculatorDlg_OkDialog_Cannot_read_the_database_file__0_" xml:space="preserve">
+    <value>Не удалось прочитать файл базы данных {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateIrtCalculatorDlg_OkDialog_Please_select_a_protein_containing_the_list_of_standard_peptides_for_the_iRT_calculator_" xml:space="preserve">
+    <value>Выберите белок, содержащий список стандартных пептидов для калькулятора iRT.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportChromatogramDlg_OkDialog_Chromatogram_Export_Files" xml:space="preserve">
+    <value>Файлы экспорта хроматограмм</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportChromatogramDlg_OkDialog_Export_Chromatogram" xml:space="preserve">
+    <value>Экспорт хроматограмм</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportChromatogramDlg_OkDialog_Exporting_Chromatograms" xml:space="preserve">
+    <value>Экспорт хроматограмм</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportChromatogramDlg_OkDialog_Failed_attempting_to_save_chromatograms_to__0__" xml:space="preserve">
+    <value>Не удалось сохранить хроматограммы в {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportDlgProperties_PerformLongExport_An_error_occurred_attempting_to_export" xml:space="preserve">
+    <value>При попытке экспорта произошла ошибка.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportDlgProperties_PerformLongExport_Exporting_Methods" xml:space="preserve">
+    <value>Экспорт методов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_ACCUMULATION_TIME_TXT" xml:space="preserve">
+    <value>Время накопления (sec):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_btnBrowseTemplate_Click_The_chosen_folder_does_not_appear_to_contain_a_Bruker_TOF_method_template___The_folder_is_expected_to_have_a__m_extension__and_contain_the_file_submethods_xml_" xml:space="preserve">
+    <value>Выбранная папка, по-видимому, не содержит шаблон метода Bruker TOF. Папка должна иметь расширение .m и содержать файл submethods.xml.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_btnBrowseTemplate_Click_The_chosen_folder_does_not_appear_to_contain_an_Agilent_MassHunter_12_method_template__The_folder_is_expected_to_have_a__m_extension_" xml:space="preserve">
+    <value>Выбранная папка, по-видимому, не содержит шаблон метода Agilent MassHunter 12. Папка должна иметь расширение .m.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_btnBrowseTemplate_Click_The_chosen_folder_does_not_appear_to_contain_an_Agilent_QQQ_method_template_The_folder_is_expected_to_have_a_m_extension_and_contain_the_file_qqqacqmethod_xsd" xml:space="preserve">
+    <value>Методы для приборов Agilent серии 6400 должны иметь расширение .m и содержать файл qqqacqmethod.xsd. Если это метод Agilent TQ, выберите "Agilent MassHunter 12 or higher" в качестве типа прибора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_btnGraph_Click_An_error_occurred_" xml:space="preserve">
+    <value>Произошла ошибка.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_cbIgnoreProteins_CheckedChanged_Grouping_peptides_by_protein_has_not_yet_been_implemented_for_scheduled_methods_" xml:space="preserve">
+    <value>Группировка пептидов по белкам для методов с расписанием пока не реализована.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboInstrument_SelectedIndexChanged_Export_of_DIA_isolation_lists_is_not_yet_supported_for__0__" xml:space="preserve">
+    <value>Экспорт списков изоляции DIA для {0} пока не поддерживается.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboOptimizing_SelectedIndexChanged_Export_a_method_with_extra_transitions_for_finding_an_optimal_value_" xml:space="preserve">
+    <value>Экспортировать метод с дополнительными переходами для поиска оптимального значения.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboOptimizing_SelectedIndexChanged_Optimizing_for__0__will_produce_an_additional__1__transitions_per_transition_" xml:space="preserve">
+    <value>Оптимизация {0} добавит по {1} переход(ов) на каждый переход.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_Check_the_calculator_settings" xml:space="preserve">
+    <value>Проверьте настройки калькулятора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_Check_to_make_sure_the_document_contains_times_for_all_of_the_required_standard_peptides" xml:space="preserve">
+    <value>Убедитесь, что документ содержит времена для всех необходимых стандартных пептидов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_Retention_time_prediction_calculator_is_unable_to_score" xml:space="preserve">
+    <value>Калькулятору предсказания времени удерживания не удается выполнить оценку.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_Retention_time_predictor_is_unable_to_auto_calculate_a_regression" xml:space="preserve">
+    <value>Предиктору времени удерживания не удается автоматически рассчитать регрессию.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_Sched_Not_Supported_Err_Text" xml:space="preserve">
+    <value>Методы с расписанием не поддерживаются для выбранного прибора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_To_export_a_scheduled_list_you_must_first_choose_a_retention_time_predictor_in_Peptide_Settings_Prediction" xml:space="preserve">
+    <value>Чтобы экспортировать метод с расписанием, сначала выберите предиктор времени удерживания в разделе "Настройки пептидов / Предсказание".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_To_export_a_scheduled_list_you_must_first_import_results_for_all_peptides_in_the_document" xml:space="preserve">
+    <value>Чтобы экспортировать метод с расписанием, сначала импортируйте результаты для всех пептидов документа.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_CONCUR_PREC_TXT" xml:space="preserve">
+    <value>Ма&amp;кс. число одновременных прекурсоров:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_CONCUR_TRANS_TXT" xml:space="preserve">
+    <value>Ма&amp;кс. число одновременных переходов:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_DWELL_TIME_TXT" xml:space="preserve">
+    <value>&amp;Время накопления сигнала (ms):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_ExportMethodDlg_Export_Isolation_List" xml:space="preserve">
+    <value>Экспорт списка изоляции</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_ExportMethodDlg_Export_Transition_List" xml:space="preserve">
+    <value>Экспорт списка переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_A_template_file_is_required_to_export_a_method" xml:space="preserve">
+    <value>Для экспорта метода требуется файл шаблона.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Are_you_sure_you_want_to_continue" xml:space="preserve">
+    <value>Вы действительно хотите продолжить?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Are_you_sure_you_want_to_continue_" xml:space="preserve">
+    <value>Вы действительно хотите продолжить?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Collision_Energy" xml:space="preserve">
+    <value>Энергия соударений:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Declustering_Potential" xml:space="preserve">
+    <value>Потенциал декластеризации:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Export__0__Method" xml:space="preserve">
+    <value>Экспорт метода {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Isolation_List" xml:space="preserve">
+    <value>Список изоляции</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Method_File" xml:space="preserve">
+    <value>Файл метода</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_None" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Provide_transition_ranking_information_through_imported_results__a_spectral_library__or_choose_only_one_target_transition_per_precursor_" xml:space="preserve">
+    <value>Предоставьте информацию о ранжировании переходов с помощью импортированных результатов или спектральной библиотеки либо выберите только один целевой переход на прекурсор.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_document_does_not_contain_all_of_the_retention_time_standard_peptides" xml:space="preserve">
+    <value>Документ содержит не все стандартные пептиды времени удерживания.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_folder__0__does_not_appear_to_contain_a_Bruker_TOF_method_template___The_folder_is_expected_to_have_a__m_extension__and_contain_the_file_submethods_xml_" xml:space="preserve">
+    <value>Папка {0}, по-видимому, не содержит шаблон метода Bruker TOF. Папка должна иметь расширение .m и содержать файл submethods.xml.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_folder__0__does_not_appear_to_contain_an_Agilent_MassHunter_12_method_template__The_folder_is_expected_to_have_a__m_extension_" xml:space="preserve">
+    <value>Папка {0}, по-видимому, не содержит шаблон метода Agilent MassHunter 12. Папка должна иметь расширение .m.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_folder__0__does_not_appear_to_contain_an_Agilent_QQQ_method_template_The_folder_is_expected_to_have_a_m_extension_and_contain_the_file_qqqacqmethod_xsd" xml:space="preserve">
+    <value>Папка {0}, по-видимому, не содержит шаблон метода Agilent QQQ. Папка должна иметь расширение .m и содержать файл qqqacqmethod.xsd.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_product_mass_analyzer_type_is_not_set_to__0__in_Transition_Settings_under_the_Full_Scan_tab" xml:space="preserve">
+    <value>Тип масс-анализатора продуктов в настройках переходов (вкладка "Полное сканирование") не установлен на {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_settings_for_this_document_do_not_match_the_instrument_type__0__" xml:space="preserve">
+    <value>Настройки этого документа не соответствуют типу прибора {0}:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_template_file__0__does_not_exist" xml:space="preserve">
+    <value>Файл шаблона {0} не существует.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_transition_prediction_settings_for_this_document_are_set_to_use_optimized_values_by_transition_" xml:space="preserve">
+    <value>Настройки предсказания переходов в этом документе предусматривают использование оптимизированных значений для каждого перехода.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Transition_List" xml:space="preserve">
+    <value>Список переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Using_optimized_values_by_transition_is_invalid_for_this_instrument_type__Would_you_like_to_use_optimized_values_by_precursor_instead_" xml:space="preserve">
+    <value>Использование оптимизированных значений по переходам недопустимо для этого типа прибора. Использовать вместо этого оптимизированные значения по прекурсорам?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Would_you_like_to_use_the_defaults_instead" xml:space="preserve">
+    <value>Использовать вместо этого значения по умолчанию?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_You_are_missing_any_optimized_compensation_voltages_for_the_following_" xml:space="preserve">
+    <value>Отсутствуют оптимизированные компенсирующие напряжения для следующих элементов:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_You_are_missing_compensation_voltages_for_the_following_" xml:space="preserve">
+    <value>Отсутствуют компенсирующие напряжения для следующих элементов:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_You_are_missing_medium_tune_optimized_compensation_voltages_for_the_following_" xml:space="preserve">
+    <value>Отсутствуют компенсирующие напряжения, оптимизированные средней настройкой, для следующих элементов:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_You_can_set_explicit_compensation_voltages_for_these__or_add_their_values_to_a_document_optimization_library_in_Transition_Settings_under_the_Prediction_tab_" xml:space="preserve">
+    <value>Для них можно задать явные компенсирующие напряжения или добавить их значения в библиотеку оптимизации документа в окне "Настройки переходов" на вкладке "Предсказание".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_You_will_not_be_able_to_use_retention_time_prediction_with_acquired_results" xml:space="preserve">
+    <value>Невозможно будет использовать предсказание времени удерживания с полученными результатами.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_PREC_PER_SAMPLE_INJ_TXT" xml:space="preserve">
+    <value>&amp;Макс. число прекурсоров на ввод пробы:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_RUN_DURATION_TXT" xml:space="preserve">
+    <value>&amp;Длительность прогона (мин):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_SetMethodType_Scheduled" xml:space="preserve">
+    <value>С расписанием</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_SetMethodType_Standard" xml:space="preserve">
+    <value>Стандарт</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_StrategyCheckChanged_Multiple_methods_is_not_yet_supported_for__0__" xml:space="preserve">
+    <value>Несколько методов пока не поддерживаются для {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_StrategyCheckChanged_Only_one_method_can_be_exported_in_DIA_mode" xml:space="preserve">
+    <value>В режиме DIA можно экспортировать только один метод.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_TRANS_PER_SAMPLE_INJ_TXT" xml:space="preserve">
+    <value>Ма&amp;кс. число переходов на ввод пробы:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_UpdateThermoSureQuantControls_Absolute_relative_intensity_threshold_value_" xml:space="preserve">
+    <value>Абсолютное значение порога относительной интенсивности.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_UpdateThermoSureQuantControls_Percentage_of_peak_max_height_to_use_as_intensity_threshold_" xml:space="preserve">
+    <value>Процент от максимальной высоты пика, используемый в качестве порога интенсивности.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_ValidatePrecursorFit_The_precursor__0__for__1__has__2__transitions__which_exceeds_the_current_maximum__3__" xml:space="preserve">
+    <value>Прекурсор {0} для {1} содержит переходов: {2}, что превышает текущий максимум {3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_ValidatePrecursorFit_The_precursor__0__for__1__requires__2__transitions_to_optimize__which_exceeds_the_current_maximum__3__" xml:space="preserve">
+    <value>Для оптимизации прекурсора {0} для {1} требуется переходов: {2}, что превышает текущий максимум {3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_ValidateSettings__0__must_contain_a_value" xml:space="preserve">
+    <value>{0} должно содержать значение.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_VerifySchedulingAllowed_The_instrument_type__0__does_not_support_triggered_acquisition_" xml:space="preserve">
+    <value>Тип прибора {0} не поддерживает сбор данных по триггеру.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_CanCreateMultiInjectionMethods_The_current_document_does_not_appear_to_have_enough_transitions_to_require_multiple_injections" xml:space="preserve">
+    <value>Похоже, в текущем документе недостаточно переходов, чтобы требовалось несколько вводов проб.
+Вы действительно хотите продолжить?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_GetDataSourcePathsDir_No_results_found_in_the_folder__0__" xml:space="preserve">
+    <value>В папке {0} результаты не найдены.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_GetDataSourcePathsDir_Results_Directory" xml:space="preserve">
+    <value>Каталог результатов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_GetDataSourcePathsFile_Import_Results_Files" xml:space="preserve">
+    <value>Импорт файлов результатов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_GetWiffSubPaths_An_error_occurred_attempting_to_read_sample_information_from_the_file__0__" xml:space="preserve">
+    <value>При попытке прочитать сведения об образце из файла {0} произошла ошибка.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_GetWiffSubPaths_Reading_sample_names_from__0__" xml:space="preserve">
+    <value>Чтение имен образцов из {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_GetWiffSubPaths_Sample_Names" xml:space="preserve">
+    <value>Имена образцов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_GetWiffSubPaths_The_file_may_be_corrupted_missing_or_the_correct_libraries_may_not_be_installed" xml:space="preserve">
+    <value>Возможно, файл поврежден или отсутствует либо не установлены необходимые библиотеки.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_OkDialog_A_result_name_may_not_contain_any_of_the_characters___0___" xml:space="preserve">
+    <value>Имя результата не может содержать ни один из символов '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_OkDialog_The_specified_name_already_exists_for_this_document" xml:space="preserve">
+    <value>Указанное имя уже существует в этом документе.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_OkDialog_You_must_select_an_existing_set_of_results_to_which_to_append_new_data" xml:space="preserve">
+    <value>Необходимо выбрать существующий набор результатов, к которому будут добавлены новые данные.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsNameDlg_CommonPrefix_and_Suffix" xml:space="preserve">
+    <value>Выбранные файлы имеют общий префикс и суффикс.
+Удалить часть или весь префикс или суффикс, чтобы сократить имена, используемые в Skyline?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsNameDlg_CommonSuffix" xml:space="preserve">
+    <value>Выбранные файлы имеют общий суффикс.
+Удалить часть или весь этот суффикс, чтобы сократить имена, используемые в Skyline?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsNameDlg_OkDialog_The_text__0__is_not_a_prefix_of_the_files_chosen" xml:space="preserve">
+    <value>Текст '{0}' не является префиксом выбранных файлов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsNameDlg_OkDialog_The_text__0__is_not_a_suffix_of_the_files_chosen" xml:space="preserve">
+    <value>Текст '{0}' не является суффиксом выбранных файлов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_CheckForErrors_Checking_for_errors___" xml:space="preserve">
+    <value>Проверка на ошибки...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Molecular_Formula_and_or_Precursor_m_z" xml:space="preserve">
+    <value>Молекулярная формула и/или m/z прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Precursor_Adduct_and_or_Precursor_Charge" xml:space="preserve">
+    <value>Аддукт прекурсора и/или заряд прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_DisplayData_Column__0_" xml:space="preserve">
+    <value>Столбец {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_DisplayData_The_input_text_did_not_appear_to_contain_column_headers__Use_the_dropdown_control_to_assign_column_meanings_for_import_" xml:space="preserve">
+    <value>Похоже, входной текст не содержит заголовков столбцов. Используйте раскрывающийся список, чтобы задать назначение столбцов для импорта.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_DisplayData_This_column_is_labeled_with_the_header___0___in_the_input_text__Use_the_dropdown_control_to_assign_its_meaning_for_import_" xml:space="preserve">
+    <value>Этот столбец во входном тексте имеет заголовок '{0}'. Используйте раскрывающийся список, чтобы задать его назначение для импорта.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_Import_Assay_Library__Identify_Columns" xml:space="preserve">
+    <value>Импорт библиотеки методик: определение столбцов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity" xml:space="preserve">
+    <value>Интенсивность в библиотеке</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Description" xml:space="preserve">
+    <value>Описание белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_ResolveMatchedProteins_Associate_Proteins" xml:space="preserve">
+    <value>Связать белки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListErrorDlg_ImportTransitionListErrorDlg_A_transition_contained_an_error_" xml:space="preserve">
+    <value>Переход содержит ошибку.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListErrorDlg_ImportTransitionListErrorDlg_A_transition_contained_an_error__Skip_this_transition_and_import_the_rest_" xml:space="preserve">
+    <value>Переход содержит ошибку. Пропустить этот переход и импортировать остальные?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListErrorDlg_ImportTransitionListErrorDlg_All__0__transitions_contained_errors___Please_check_the_transition_list_for_errors_and_try_importing_again_" xml:space="preserve">
+    <value>Все переходы ({0}) содержат ошибки.  Проверьте список переходов на наличие ошибок и повторите импорт.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListErrorDlg_ImportTransitionListErrorDlg_The_imported_transition_contains_an_error__Please_check_the_transition_list_and_the_Skyline_settings_and_try_importing_again_" xml:space="preserve">
+    <value>Импортированный переход содержит ошибку. Проверьте список переходов и настройки Skyline и повторите импорт.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ManageResultsDlg_ReimportResults_All_results_must_be_completely_imported_before_any_can_be_re_imported" xml:space="preserve">
+    <value>Прежде чем повторно импортировать результаты, необходимо полностью завершить импорт всех результатов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ManageResultsDlg_ReimportResults_Unable_to_find_the_following_files_either_in_their_original_locations_or_in_the_folder_of_the_current_document" xml:space="preserve">
+    <value>Не удалось найти следующие файлы ни в исходном расположении, ни в папке текущего документа:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinimizeResultsDlg_ChromCacheMinimizer_The_cache_file_has_not_been_loaded_yet" xml:space="preserve">
+    <value>Файл кэша еще не загружен.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinimizeResultsDlg_Minimize_All_results_must_be_completely_imported_before_any_can_be_minimized" xml:space="preserve">
+    <value>Прежде чем минимизировать результаты, необходимо полностью завершить импорт всех результатов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinimizeResultsDlg_Minimize_You_have_not_chosen_any_options_to_minimize_your_cache_file_Are_you_sure_you_want_to_continue" xml:space="preserve">
+    <value>Не выбраны параметры минимизации файла кэша. Вы действительно хотите продолжить?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinimizeResultsDlg_MinimizeToFile_An_unexpected_error_occurred_while_saving_the_data_cache_file__0__" xml:space="preserve">
+    <value>При сохранении файла кэша данных {0} произошла непредвиденная ошибка.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinimizeResultsDlg_MinimizeToFile_Saving_new_cache_file" xml:space="preserve">
+    <value>Сохранение нового файла кэша</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinimizeResultsDlg_tbxNoiseTimeRange_Leave_The_noise_time_limit_must_be_a_positive_decimal_number" xml:space="preserve">
+    <value>Предел времени шума должен быть положительным десятичным числом.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinimizeResultsDlg_tbxNoiseTimeRange_Leave_The_noise_time_limit_must_be_a_valid_decimal_number" xml:space="preserve">
+    <value>Предел времени шума должен быть допустимым десятичным числом.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MProphetFeaturesDlg_OkDialog_Export_mProphet_Features" xml:space="preserve">
+    <value>Экспорт признаков mProphet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MProphetFeaturesDlg_OkDialog_Failed_attempting_to_save_mProphet_features_to__0__" xml:space="preserve">
+    <value>Не удалось сохранить признаки mProphet в {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MProphetFeaturesDlg_OkDialog_mProphet_Feature_Files" xml:space="preserve">
+    <value>Файлы признаков mProphet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MProphetFeaturesDlg_OkDialog_To_export_MProphet_features_first_train_an_MProphet_model_" xml:space="preserve">
+    <value>Чтобы экспортировать признаки MProphet, сначала обучите модель MProphet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_Open_Please_select_one_or_more_data_sources" xml:space="preserve">
+    <value>Выберите один или несколько источников данных.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_OpenDataSourceDialog_Any_spectra_format" xml:space="preserve">
+    <value>Любой формат спектров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_OpenDataSourceDialog_Desktop" xml:space="preserve">
+    <value>Рабочий стол</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_OpenDataSourceDialog_My_Computer" xml:space="preserve">
+    <value>Мой компьютер</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_OpenDataSourceDialog_My_Documents" xml:space="preserve">
+    <value>Мои документы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_OpenDataSourceDialog_Remote_Accounts" xml:space="preserve">
+    <value>Удаленные учетные записи</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateComboBoxFromDirectory_access_failure" xml:space="preserve">
+    <value>ошибка доступа</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateComboBoxFromDirectory_Local_Drive" xml:space="preserve">
+    <value>Локальный диск</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateComboBoxFromDirectory_Network_Share" xml:space="preserve">
+    <value>Сетевая папка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateComboBoxFromDirectory_Optical_Drive" xml:space="preserve">
+    <value>Оптический дисковод</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateComboBoxFromDirectory_Removable_Drive" xml:space="preserve">
+    <value>Съемный диск</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateListViewFromDirectory_access_failure" xml:space="preserve">
+    <value>ошибка доступа</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateListViewFromDirectory_An_error_occurred_attempting_to_retrieve_the_contents_of_this_directory" xml:space="preserve">
+    <value>При попытке получить содержимое этого каталога произошла ошибка.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateListViewFromDirectory_Local_Drive" xml:space="preserve">
+    <value>Локальный диск</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateListViewFromDirectory_Network_Share" xml:space="preserve">
+    <value>Сетевая папка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateListViewFromDirectory_Optical_Drive" xml:space="preserve">
+    <value>Оптический дисковод</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateListViewFromDirectory_Removable_Drive" xml:space="preserve">
+    <value>Съемный диск</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateListViewFromDirectory_Retry" xml:space="preserve">
+    <value>Повторить</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_Continue_peak_boundary_import_ignoring_these_charge_states_" xml:space="preserve">
+    <value>Продолжить импорт границ пиков, игнорируя эти зарядовые состояния?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_Continue_peak_boundary_import_ignoring_this_charge_state_" xml:space="preserve">
+    <value>Продолжить импорт границ пиков, игнорируя это зарядовое состояние?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_The_following__0__peptide__file__and_charge_state_combinations_were_not_recognized_" xml:space="preserve">
+    <value>Следующие комбинации пептида, файла и зарядового состояния не распознаны ({0}):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_The_following_peptide__file__and_charge_state_combination_was_not_recognized_" xml:space="preserve">
+    <value>Следующая комбинация пептида, файла и зарядового состояния не распознана:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_addSubFolders_Error_retrieving_server_folders" xml:space="preserve">
+    <value>Ошибка получения папок сервера:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_btnBrowse_Click_Skyline_Shared_Documents" xml:space="preserve">
+    <value>Общие документы Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_btnBrowse_Click_Upload_Document" xml:space="preserve">
+    <value>Отправить документ</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_PublishDocumentDlg_Load_Retrieving_information_on_servers" xml:space="preserve">
+    <value>Загрузка папок удаленного сервера</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_PublishDocumentDlgLoad_Failed_attempting_to_retrieve_information_from_the_following_servers_" xml:space="preserve">
+    <value>Не удалось получить информацию со следующих серверов:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_PublishDocumentDlgLoad_Go_to_Tools___Options___Panorama_tab_to_update_the_username_and_password_" xml:space="preserve">
+    <value>Чтобы изменить имя пользователя и пароль, перейдите в меню Сервис &gt; Параметры &gt; вкладка Panorama.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_Panorama_ServerFolders" xml:space="preserve">
+    <value>Папки Panorama:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_UploadSharedZipFile_Error_obtaining_server_information" xml:space="preserve">
+    <value>Ошибка получения сведений о сервере.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RenameResultDlg_OkDialog_Please_use_a_different_name" xml:space="preserve">
+    <value>Используйте другое имя.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RenameResultDlg_ReplicateName_The_name__0__is_already_in_use" xml:space="preserve">
+    <value>Имя {0} уже используется.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RescoreResultsDlg_Rescore_All_results_must_be_completely_imported_before_they_can_be_re_scored_" xml:space="preserve">
+    <value>Прежде чем повторно оценить результаты, необходимо полностью завершить их импорт.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RescoreResultsDlg_Rescore_There_are_not_results_in_this_document" xml:space="preserve">
+    <value>В этом документе нет результатов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RescoreResultsDlg_RescoreResultsDlg_In_certain_cases__you_may_want_to_have_Skyline_re_calculate_peaks_and_re_score_them_based_on_the_existing_chromatogram_data___Chromatograms_will_not_be_re_imported_from_raw_data_files__but_peak_integration_information_may_change_" xml:space="preserve">
+    <value>В некоторых случаях может потребоваться, чтобы Skyline пересчитал пики и повторно оценил их на основе существующих данных хроматограмм. Хроматограммы не будут повторно импортированы из файлов необработанных данных, но информация об интегрировании пиков может измениться.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SchedulingOptionsDlg_OkDialog_The_replicate__0__contains_peptides_without_enough_information_to_rank_transitions_for_triggered_acquisition_" xml:space="preserve">
+    <value>Повтор {0} содержит пептиды, для которых недостаточно информации, чтобы ранжировать переходы для сбора данных по триггеру.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SchedulingOptionsDlg_TrendsError_Using_trends_in_scheduling_requires_at_least__0__replicates" xml:space="preserve">
+    <value>Для использования трендов при составлении расписания требуется не менее {0} повтор(ов).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShareListDlg_ImportFile_Do_you_want_to_replace_them" xml:space="preserve">
+    <value>Заменить их?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShareListDlg_ImportFile_The_following_names_already_exist" xml:space="preserve">
+    <value>Следующие имена уже существуют:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShareListDlg_ImportFile_The_name__0__already_exists_Do_you_want_to_replace_it" xml:space="preserve">
+    <value>Имя '{0}' уже существует. Заменить его?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShareListDlg_Label_Save__0__" xml:space="preserve">
+    <value>Сохранить {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShareListDlg_Label_Select_the__0__you_want_to_save_to_a_file" xml:space="preserve">
+    <value>Выберите {0} для сохранения в файл.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShareListDlg_ShareListDlg_Skyline_Settings" xml:space="preserve">
+    <value>Настройки Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList__0__transitions_contained_errors_" xml:space="preserve">
+    <value>Переходы с ошибками: {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList__0__transitions_contained_errors__Skip_these__0__transitions_and_import_the_rest_" xml:space="preserve">
+    <value>Переходы с ошибками: {0}. Пропустить эти переходы ({0}) и импортировать остальные?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportPeakBoundaries_Continue_peak_boundary_import_ignoring_these_files_" xml:space="preserve">
+    <value>Продолжить импорт границ пиков, игнорируя эти файлы?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportPeakBoundaries_Continue_peak_boundary_import_ignoring_these_peptides_" xml:space="preserve">
+    <value>Продолжить импорт границ пиков, игнорируя эти пептиды?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportPeakBoundaries_The_following__0__file_names_in_the_peak_boundaries_file_were_not_recognized_" xml:space="preserve">
+    <value>Следующие имена файлов в файле границ пиков не распознаны ({0}):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportPeakBoundaries_The_following__0__peptides_in_the_peak_boundaries_file_were_not_recognized__" xml:space="preserve">
+    <value>Следующие пептиды в файле границ пиков не распознаны ({0}):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkypSupport_Download_Downloading__0__from__1_" xml:space="preserve">
+    <value>Скачивание {0} из {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkypSupport_Open_Downloading_Skyline_Document_Archive" xml:space="preserve">
+    <value>Скачивание архива документа Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkypSupport_Open_Failure_opening_skyp_file_" xml:space="preserve">
+    <value>Ошибка при открытии файла skyp.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkypSupport_ShowDownloadError_There_was_an_error_downloading_the_Skyline_document__0__from__1__" xml:space="preserve">
+    <value>При скачивании документа Skyline {0} из {1} произошла ошибка.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptidesDlg_ChooseIrtStandardPeptidesDlg_Unavailable__no_matching_iRT_standards_found" xml:space="preserve">
+    <value>Недоступно: соответствующие стандарты iRT не найдены</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Instrument_Type_is_Waters_Connect_but_Template_file_is_not" xml:space="preserve">
+    <value>Тип прибора — waters_connect, но файл шаблона выбран не из waters_connect.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Selected_folder_is_on_a_different_Waters_Connect_account_than_the_template" xml:space="preserve">
+    <value>Выбранная папка находится в другой учетной записи waters_connect, чем шаблон. Выберите папку в той же учетной записи.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenFileDialogNEWatersConnectMethod_Select_Template" xml:space="preserve">
+    <value>Выбор шаблона для {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_ItemSelected_The_method_file__0__already_exists" xml:space="preserve">
+    <value>Файл метода {0} уже существует. Выберите другой.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_SaveButtonText" xml:space="preserve">
+    <value>Экспорт</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_OpenButtonText" xml:space="preserve">
+    <value>Открыть</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_SourcePathLabelText" xml:space="preserve">
+    <value>Имя метода:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSelectMethodFileDialog_ItemSelected_Method__0__does_not_exist" xml:space="preserve">
+    <value>Метод {0} не существует на этом сервере waters_connect. Выберите существующий метод.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSelectMethodFileDialog_SelectButtonText" xml:space="preserve">
+    <value>Выбрать</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BaseFileDialogNE_populateListViewFromDirectory_Add_Edit_Account___" xml:space="preserve">
+    <value>Добавить/изменить учетную запись...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_WC_Upload_Successful" xml:space="preserve">
+    <value>Отправка выполнена успешно. Ответ сервера: 
+</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_ItemSelected_The_name__0__conflicts_with_the_existing_method__1__since_this_is_a_multiple_file_upload_" xml:space="preserve">
+    <value>Имя {0} конфликтует с существующим методом {1}, поскольку выполняется отправка нескольких файлов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_btnBrowseTemplate_Click_Selected_account_does_not_support_method_development__Please__create_or_select_another_account_" xml:space="preserve">
+    <value>Выбранная учетная запись не поддерживает разработку методов. Создайте или выберите другую учетную запись.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_btnBrowseTemplate_Click_Account_for_this_template_does_not_support_method_development_" xml:space="preserve">
+    <value>Учетная запись для этого шаблона не поддерживает разработку методов.
+Причина: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Cannot_find_waters_connect_account_for_the_selected_URL_" xml:space="preserve">
+    <value>Не удается найти учетную запись waters_connect для выбранного URL.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportDlgProperties_PerformLongExport_The_server_returns_the_following_message" xml:space="preserve">
+    <value>
+Сервер вернул следующее сообщение об ошибке"{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportDlgProperties_PerformLongExport_and_0_other_Click_More_Info" xml:space="preserve">
+    <value>
+Еще {1}: {0}. Нажмите кнопку "Подробнее", чтобы просмотреть их.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportDlgProperties_PerformLongExport_messages" xml:space="preserve">
+    <value>сообщения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportDlgProperties_PerformLongExport_message" xml:space="preserve">
+    <value>сообщение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BaseFileDialogNE_Authentication_exception_message" xml:space="preserve">
+    <value>Не удается выполнить проверку подлинности учетной записи {0}. Тип ошибки: {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BaseFileDialogNE_Authentication_exception_server_response" xml:space="preserve">
+    <value>Ответ сервера: {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectMethodFileDialog_ListViewPostprocessing_Reason" xml:space="preserve">
+    <value>
+Причина: </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_There_is_no_valid_account_for_this_template_that_would_support_method_development_" xml:space="preserve">
+    <value>Для этого шаблона нет действительной учетной записи, поддерживающей разработку методов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_CreateNewFolder_Creating_folder" xml:space="preserve">
+    <value>Создание папки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_CreateNewFolder_Created_by__0__using_Skyline" xml:space="preserve">
+    <value>Создано пользователем {0} с помощью Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_CreateNewFolder_You_do_not_have_permission_to_create_folders_in_this_location_" xml:space="preserve">
+    <value>У вас нет разрешения на создание папок в этом расположении.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_CreateNewFolder_You_do_not_have_permission_to_create_the_folder__0__" xml:space="preserve">
+    <value>У вас нет разрешения на создание папки '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_CreateNewFolder_A_folder_named__0__already_exists_" xml:space="preserve">
+    <value>Папка с именем '{0}' уже существует.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_CreateNewFolder_Could_not_create_the_folder__0__" xml:space="preserve">
+    <value>Не удалось создать папку '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

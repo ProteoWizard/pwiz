@@ -66,7 +66,7 @@ namespace pwiz.Osprey.Test
             }
             // The prefix Osprey WRITES in each shipped language must be one the detector reads,
             // or a translated run would fail with an exit code its log does not explain.
-            foreach (var language in new[] { @"en", @"ja", @"zh-Hans" })
+            foreach (var language in new[] { @"en", @"ja", @"zh-Hans", @"ru", @"de", @"fr", @"es" })
             {
                 using (new CultureScope(CultureInfo.GetCultureInfo(language)))
                 {

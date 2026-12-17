@@ -1,0 +1,1399 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="_add_library_name" xml:space="preserve">
+    <value>Nom à donner à la bibliothèque spectrale lors d'une opération –-add-library-path.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_add_library_path" xml:space="preserve">
+    <value>Spécifie une bibliothèque spectrale à ajouter au document ouvert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_ionmobility_library_create" xml:space="preserve">
+    <value>Ajoute une bibliothèque de mobilité ionique au document ouvert, à partir de ses chromatogrammes actuellement chargés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_ionmobility_library_name" xml:space="preserve">
+    <value>Nom à donner à la bibliothèque de mobilité ionique lors d'une opération –-ionmobility-library-create.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_batch_commands" xml:space="preserve">
+    <value>Exécute un fichier ligne par ligne, en traitant chaque ligne comme une entrée de SkylineRunner/Cmd. Utile pour automatiser l'exécution de plusieurs commandes.  Le fichier Skyline ouvert reste actif pendant toutes les commandes.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_chromatogram_base_peaks" xml:space="preserve">
+    <value>Exporte les chromatogrammes du pic de base. Nécessite l'argument --chromatogram-file.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_chromatogram_file" xml:space="preserve">
+    <value>Chemin du fichier délimité par des tabulations vers lequel exporter les chromatogrammes. Par défaut, les précurseurs et les produits sont exportés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_chromatogram_precursors" xml:space="preserve">
+    <value>Exporte les chromatogrammes des ions précurseurs. Nécessite l'argument --chromatogram-file.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_chromatogram_products" xml:space="preserve">
+    <value>Exporte les chromatogrammes des ions produits. Nécessite l'argument --chromatogram-file.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_chromatogram_tics" xml:space="preserve">
+    <value>Exporte les chromatogrammes du courant ionique total. Nécessite l'argument --chromatogram-file.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_decoys_add" xml:space="preserve">
+    <value>Ajoute des leurres à un document modèle pour générer un modèle de réintégration avec mProphet. (la méthode de génération des leurres est facultative ; la valeur par défaut est “reverse”)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_decoys_add_count" xml:space="preserve">
+    <value>Nombre de leurres à ajouter. (facultatif – par défaut, autant de leurres que de cibles sont générés)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_dir" xml:space="preserve">
+    <value>Permet de spécifier un répertoire racine par défaut pour tous les autres arguments de chemin, autre que le répertoire dans lequel la commande est exécutée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_file" xml:space="preserve">
+    <value>Chemin du fichier de méthode ou de liste de transitions (ou du répertoire) vers lequel exporter. Cette option est obligatoire pour l'exportation de méthodes et de listes de transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_ignore_proteins" xml:space="preserve">
+    <value>Ignore les limites des protéines lors de la création des méthodes.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_isolationlist_instrument" xml:space="preserve">
+    <value>Exporte une liste d'isolement. Cette option est obligatoire pour exporter une liste d'isolement et n'a pas de valeur par défaut. Cette option ne peut pas être utilisée avec -–exp-translist-instrument ou –exp-method-instrument, car il est impossible d'exporter simultanément une liste d'isolement et une liste de transitions ou une méthode.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_max_trans" xml:space="preserve">
+    <value>Nombre maximal de transitions par injection pour les stratégies d'exportation “protein” et “buckets” OU nombre maximal de transitions simultanées pour les méthodes programmées. La valeur par défaut est 100.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_method_instrument" xml:space="preserve">
+    <value>Exporte une méthode. Cette option est obligatoire pour exporter une méthode et n'a pas de valeur par défaut. Cette option ne peut pas être utilisée avec --exp-isolationlist-instrument ou --exp-translist-instrument, car il est impossible d'exporter simultanément une méthode et une liste d'isolement ou de transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_method_type" xml:space="preserve">
+    <value>Définit une méthode standard, programmée ou déclenchée. La valeur par défaut est “standard”.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_optimizing" xml:space="preserve">
+    <value>Exporte une méthode avec des transitions supplémentaires pour déterminer l'énergie de collision ou le potentiel de déclusterisation optimal.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_polarity" xml:space="preserve">
+    <value>Contrôle l'exportation des documents contenant à la fois des transitions positives et négatives. Permet de n'exporter que les transitions positives ou que les transitions négatives, ou de créer des sorties distinctes pour chaque polarité. La valeur par défaut est all ; l'option est ignorée pour les documents à polarité unique.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_primary_count" xml:space="preserve">
+    <value>Pour --exp-method-type=triggered, spécifie le nombre de transitions à rendre primaires.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_scheduling_replicate" xml:space="preserve">
+    <value>À utiliser uniquement pour créer une méthode programmée ou déclenchée. Par défaut, la programmation se fonde sur la moyenne de tous les réplicats ; si vous en spécifiez un, la méthode sera programmée en fonction de ce réplicat.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_strategy" xml:space="preserve">
+    <value>Stratégie de répartition d'une méthode en injections. La valeur par défaut est “single”.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_template" xml:space="preserve">
+    <value>Chemin du modèle de méthode. Il peut s'agir d'un fichier ou d'un répertoire selon votre instrument. Cette option est obligatoire pour l'exportation de méthodes.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_translist_instrument" xml:space="preserve">
+    <value>Exporte une liste de transitions. Cette option est obligatoire pour exporter une liste de transitions et n'a pas de valeur par défaut. Cette option ne peut pas être utilisée avec --exp-isolation-list ou --exp-method-instrument, car il est impossible d'exporter simultanément une liste de transitions et une liste d'isolement ou une méthode.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_help" xml:space="preserve">
+    <value>Affiche ce texte.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_culture" xml:space="preserve">
+    <value>Exécute la ligne de commande dans la langue et les formats de nombres et de dates spécifiés, quels que soient les paramètres du système d'exploitation. Les nombres des arguments suivants doivent alors utiliser le séparateur décimal de cette culture. Les arguments étant traités dans l'ordre indiqué, celui-ci doit précéder les arguments qu'il affecte.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_ignore_transition_errors" xml:space="preserve">
+    <value>Si présent, importe toutes les transitions reconnues d'une liste de transitions ou d'une bibliothèque d'essais, les lignes en erreur étant signalées comme des avertissements.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_all" xml:space="preserve">
+    <value>Importe d'un dossier tous les fichiers ou sous-dossiers qui ne figurent pas déjà dans le document, en nommant chacun d'après le nom de base du fichier ou du sous-dossier, sauf si le paramètre --import-naming-pattern est également fourni. Si --import-replicate-name est fourni, tous les fichiers sont ajoutés à un seul réplicat multi-injection.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_all_files" xml:space="preserve">
+    <value>Importe d'un dossier tous les fichiers, mais pas les sous-dossiers, qui ne figurent pas déjà dans le document, en nommant chacun d'après le nom de base du fichier, sauf si le paramètre --import-naming-pattern est également fourni. Si --import-replicate-name est fourni, tous les fichiers sont ajoutés à un seul réplicat multi-injection.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_append" xml:space="preserve">
+    <value>Ajoute le fichier import-file au réplicat indiqué. Il s'agit d'une confirmation d'intention, au cas où le document contiendrait déjà un réplicat portant ce nom. La valeur par défaut est false. Cette option ne fonctionne qu'avec l'option -–import-file.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_assay_library" xml:space="preserve">
+    <value>Importe une liste de transitions de bibliothèque d'essais comportant des colonnes pour l'iRT et l'abondance relative des ions produits, afin de créer un calculateur iRT et une bibliothèque spectrale pour une meilleure sélection des pics.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_before" xml:space="preserve">
+    <value>Lors de l'importation depuis un dossier, n'importe que les fichiers dont la date de modification est antérieure à la date indiquée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_document" xml:space="preserve">
+    <value>Importe un autre fichier de document Skyline dans le document ouvert. Peut être spécifié plusieurs fois pour plusieurs fichiers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_document_merge_peptides" xml:space="preserve">
+    <value>Les peptides correspondants sont fusionnés si cette option est utilisée ; sinon, ils ne le sont pas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_document_results" xml:space="preserve">
+    <value>Détermine le traitement des résultats éventuels du document importé. Par défaut, ils sont supprimés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_fasta" xml:space="preserve">
+    <value>Importe un fichier FASTA dans le document ouvert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_file" xml:space="preserve">
+    <value>Associe un réplicat au document ouvert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_lockmass_negative" xml:space="preserve">
+    <value>m/z de correction lockmass Waters pour les scans d'ions négatifs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_lockmass_positive" xml:space="preserve">
+    <value>m/z de correction lockmass Waters pour les scans d'ions positifs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_lockmass_tolerance" xml:space="preserve">
+    <value>Tolérance de m/z de la correction lockmass Waters.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_naming_pattern" xml:space="preserve">
+    <value>Expression régulière dont le premier groupe sert à nommer les réplicats lors d'une opération --import-all (p. ex. [^_]_(.*) pour tout ce qui suit le premier trait de soulignement).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_no_join" xml:space="preserve">
+    <value>Importe les fichiers de résultats dans des fichiers .skyd individuels sans les joindre au fichier .skyd principal du document. Utile pour le traitement distribué, par exemple sur un cluster HPC.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_on_or_after" xml:space="preserve">
+    <value>Lors de l'importation depuis un dossier, n'importe que les fichiers dont la date de modification est identique ou postérieure à la date indiquée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_optimizing" xml:space="preserve">
+    <value>Indique que les données importées contiennent des transitions supplémentaires pour déterminer l'énergie de collision ou le potentiel de déclusterisation optimal.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_peak_boundaries" xml:space="preserve">
+    <value>Lit les limites des pics à partir d'un fichier séparé par des virgules ou des tabulations. Les lignes sont associées aux résultats par une colonne FileName, ou à défaut par une colonne ReplicateName ; pour un réplicat contenant plusieurs fichiers, ajoutez une colonne SampleName afin d'identifier un fichier unique.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_process_count" xml:space="preserve">
+    <value>Plusieurs sous-processus seront exécutés pour l'importation de chaque fichier, après quoi les résultats de chaque fichier seront joints par le processus principal. Dans de bonnes conditions, cela peut multiplier les performances par 10 sur des serveurs NUMA à 24 cœurs, et par 3 à 4 même sur des processeurs i7. Veillez à faire des tests sur votre système.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_replicate_name" xml:space="preserve">
+    <value>Nom à donner au nouveau réplicat lors d'une opération –import-file.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_search_add_mods" xml:space="preserve">
+    <value>Ajoute au document ouvert toutes les modifications trouvées dans les fichiers de résultats de recherche de peptides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_search_cutoff_score" xml:space="preserve">
+    <value>Définit un score seuil (entre 0 et 1) à utiliser lors de la création d'une bibliothèque spectrale à partir de fichiers de résultats de recherche de peptides, 1 correspondant aux correspondances les plus fiables et 0 incluant tout. [par défaut 0.95]</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_search_irts" xml:space="preserve">
+    <value>Nom du standard iRT à utiliser lors de la création d'une bibliothèque spectrale.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_search_num_cirts" xml:space="preserve">
+    <value>Spécifie le nombre de peptides CiRT à utiliser comme standards iRT lors de la création d'une bibliothèque spectrale avec des peptides CiRT comme standards iRT.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_search_recalibrate_irts" xml:space="preserve">
+    <value>Lors de la création d'une bibliothèque spectrale avec des standards iRT, réétalonne les valeurs des standards iRT par rapport aux peptides ajoutés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_search_file" xml:space="preserve">
+    <value>Importe un fichier de résultats de recherche de peptides dans le document ouvert, en créant une bibliothèque spectrale propre au document. Peut être spécifié plusieurs fois pour plusieurs fichiers. Utilisez l'argument –import-fasta pour ajouter les peptides correspondants comme cibles.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_search_include_ambiguous" xml:space="preserve">
+    <value>Empêche l'élimination des spectres ayant plusieurs correspondances de peptides ambiguës lors de la création de la bibliothèque spectrale.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_search_prefer_embedded_spectra" xml:space="preserve">
+    <value>Pour les fichiers msms.txt de MaxQuant, force l'utilisation des spectres du fichier au lieu d'ouvrir les fichiers bruts pour obtenir les spectres d'origine. Les fichiers msms.txt de MaxQuant contiennent des spectres déconvolués en état de charge, qui peuvent ne pas convenir à la sélection des cibles.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_threads" xml:space="preserve">
+    <value>Plusieurs fichiers seront importés en parallèle à l'aide de threads du processus principal (équivalent de « Fichiers à importer simultanément » dans l'interface utilisateur), après quoi les résultats de chaque fichier seront joints. Dans de bonnes conditions, cela peut multiplier les performances par 2 à 4. Veillez à faire des tests sur votre système.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_pep_list" xml:space="preserve">
+    <value>Importe une liste de peptides ou de précurseurs de peptides (avec état de charge), avec un nom de liste facultatif spécifié par --import-pep-list-name.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_pep_list_name" xml:space="preserve">
+    <value>Nom de la liste de peptides importée spécifiée par --import-pep-list.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_transition_list" xml:space="preserve">
+    <value>Importe une liste de transitions simple avec Q1, Q3 et la séquence du peptide.  Prend également en charge les listes de transitions de molécules au format CSV avec des en-têtes appropriés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_warn_on_failure" xml:space="preserve">
+    <value>Si l'importation d'un fichier échoue avec une erreur, le message est émis comme avertissement, le réplicat est supprimé et l'importation se poursuit jusqu'à la fin.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_in" xml:space="preserve">
+    <value>Ouvre un fichier Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_irt_calc_name" xml:space="preserve">
+    <value>Nom du calculateur iRT créé lors de l'importation de la bibliothèque d'essais. (facultatif) Le nom par défaut est le nom de base du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_irt_database_path" xml:space="preserve">
+    <value>Chemin d'un calculateur iRT existant (fichier .irtdb) à utiliser avec une bibliothèque d'essais importée. Ou, si -–irt-standards-group-name ou -–irt-standards-file sont utilisés, chemin de sortie du fichier .irtdb créé. (facultatif) Le chemin par défaut du calculateur iRT est path/to/document.irtdb</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_irt_standards_file" xml:space="preserve">
+    <value>Chemin d'une bibliothèque d'essais distincte contenant les standards iRT à appliquer à une bibliothèque d'essais importée. (facultatif)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_irt_standards_group_name" xml:space="preserve">
+    <value>Nom d'une protéine ou d'une liste de peptides contenant les standards iRT dans une bibliothèque d'essais importée. (facultatif)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_keep_empty_proteins" xml:space="preserve">
+    <value>Conserve les protéines vides dans le document ouvert après l'importation d'un fichier FASTA.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_log_file" xml:space="preserve">
+    <value>Envoie toute la sortie du journal vers un fichier.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_memstamp" xml:space="preserve">
+    <value>Chaque sortie du journal sera précédée de deux valeurs d'utilisation de la mémoire, mémoire managée et octets privés du processus, en Mo, arrondies au Mo le plus proche.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_open" xml:space="preserve">
+    <value>Synonyme de --in. Ouvre un fichier Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_out" xml:space="preserve">
+    <value>Comme save, mais écrit dans le fichier spécifié</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_reintegrate_create_model" xml:space="preserve">
+    <value>Cette option crée un nouveau modèle à l'aide de l'algorithme mProphet, avec tous les scores disponibles pour les résultats du document. (nécessite --reintegrate-model-name)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_reintegrate_exclude_feature" xml:space="preserve">
+    <value>Permet d'exclure du modèle le score d'une caractéristique donnée, par son nom. Les noms figurent dans l'interface utilisateur. Cet argument peut être utilisé plusieurs fois pour exclure plusieurs caractéristiques.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_reintegrate_log_training" xml:space="preserve">
+    <value>Consigne dans le journal des informations détaillées sur l'entraînement du modèle.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_reintegrate_model_both" xml:space="preserve">
+    <value>Force l'utilisation à la fois des leurres et des deuxièmes meilleurs pics lors de la réintégration. Par défaut, seuls les leurres sont utilisés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_reintegrate_model_iteration_count" xml:space="preserve">
+    <value>Permet de contrôler le nombre d'itérations effectuées lors de la création du modèle. Par défaut, jusqu'à 10 itérations sont autorisées, et elles s'arrêtent lorsqu'un nouveau modèle produit moins de détections.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_reintegrate_model_name" xml:space="preserve">
+    <value>Nom d'un modèle de score à utiliser pour l'opération de réintégration. Le modèle peut être prédéfini (p. ex. avec le formulaire Édition &gt; Affiner &gt; Réintégrer) ou créé automatiquement pendant cette opération avec --reintegrate-create-model.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_reintegrate_model_second_best" xml:space="preserve">
+    <value>Force l'utilisation des deuxièmes meilleurs pics lors de la réintégration. Par défaut, seuls les leurres sont utilisés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_reintegrate_overwrite_peaks" xml:space="preserve">
+    <value>Les pics existants intégrés manuellement seront remplacés par les pics choisis par le modèle de réintégration. (nécessite --reintegrate-model-name)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_remove_all" xml:space="preserve">
+    <value>Supprime tous les résultats du document ouvert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_remove_before" xml:space="preserve">
+    <value>Supprime du document ouvert tous les résultats dont l'heure d'acquisition est antérieure à la date indiquée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_reorder_replicates" xml:space="preserve">
+    <value>Réordonne les réplicats de résultats à l'aide d'un fichier texte UTF-8 contenant un nom de réplicat existant par ligne. Les réplicats listés sont placés en premier ; les autres conservent leur ordre relatif.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_report_add" xml:space="preserve">
+    <value>Ajoute au programme en cours d'exécution les rapports d'un fichier de modèles de rapports enregistré.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_report_conflict_resolution" xml:space="preserve">
+    <value>Spécifie comment résoudre les conflits de noms de rapports, en les remplaçant ou en les ignorant, lors de l'utilisation de --report-add (par défaut, un message d'erreur est affiché en cas de conflit)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_report_file" xml:space="preserve">
+    <value>Chemin vers lequel exporter le rapport. Obligatoire si --report-name est spécifié.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_report_format" xml:space="preserve">
+    <value>CSV pour des rapports séparés par des virgules (ou par des points-virgules, selon vos paramètres régionaux), TSV pour des rapports séparés par des tabulations, ou PARQUET pour des fichiers Apache Parquet. Si cet argument est omis, le format est CSV, sauf si le nom de --report-file se termine par ".parquet" [par défaut CSV]</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_report_invariant" xml:space="preserve">
+    <value>Exporte le rapport avec le paramètre de langue “Invariant”, en utilisant les formats de nombres anglais (États-Unis) et des en-têtes sans espaces, idéal pour l'environnement de programmation statistique R. Spécifiez --report-invariant=False pour obtenir du texte localisé. Si cet argument est omis, les rapports PARQUET sont invariants et les autres formats sont localisés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_report_name" xml:space="preserve">
+    <value>Nom d'un rapport à exporter, tel qu'il apparaît dans le formulaire « Exporter un rapport » de Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_save" xml:space="preserve">
+    <value>Enregistre toutes les modifications dans le fichier</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_save_as" xml:space="preserve">
+    <value>Synonyme de --out. Enregistre dans le fichier spécifié.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_save_compact_format" xml:space="preserve">
+    <value>Définit la manière dont les transitions sont écrites lors de l'enregistrement du document pendant cette exécution : 'never' écrit des éléments de transition individuels, 'always' écrit un blob base64 compact, et 'largefilesonly' n'utilise le blob compact que pour les documents volumineux. S'applique uniquement à cette invocation et remplace le paramètre CompactFormatOption enregistré dans user.config ; si cet argument est omis, ce paramètre enregistré (dont la valeur par défaut est 'largefilesonly') est utilisé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_share_type" xml:space="preserve">
+    <value>Spécifie le type d'archive à partager, 'minimal' ou 'complete', lorsque --share-zip est spécifié. Minimal est la valeur par défaut : elle tente de réduire la taille de l'archive au minimum nécessaire pour représenter les cibles du document, tandis que 'complete' conserve fidèlement tous les fichiers du projet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_share_zip" xml:space="preserve">
+    <value>Enregistre l'ensemble du projet (document, résultats, bibliothèques, etc.) dans une archive ZIP. Par défaut, une archive minimale est créée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_timestamp" xml:space="preserve">
+    <value>Chaque sortie du journal sera précédée de l'heure et de la date.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgGroup_ToString_Argument" xml:space="preserve">
+    <value>Argument</value>
+  </data>
+  <data name="CommandArgGroup_ToString_Description" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="CommandArgs_GROUP_GENERAL_IO_General_input_output" xml:space="preserve">
+    <value>Entrée/sortie générales</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_IMPORT_Importing_results_replicates" xml:space="preserve">
+    <value>Importation des réplicats de résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_CREATE_IMSDB_Ion_Mobility_Library" xml:space="preserve">
+    <value>Création d'une bibliothèque de mobilité ionique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_MANAGE_REPLICATES_Managing_results_replicates" xml:space="preserve">
+    <value>Gestion des réplicats de résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_IMPORT_DOC_Importing_other_Skyline_documents" xml:space="preserve">
+    <value>Importation d'autres documents Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_FASTA_Importing_FASTA_files" xml:space="preserve">
+    <value>Importation de fichiers FASTA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_IMPORT_LIST_Importing_transition_lists_and_assay_libraries" xml:space="preserve">
+    <value>Importation de listes de transitions et de bibliothèques d'essais</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_ADD_LIBRARY_Adding_spectral_libraries" xml:space="preserve">
+    <value>Ajout de bibliothèques spectrales</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_REINTEGRATE_Reintegrate_with_advanced_peak_picking_models" xml:space="preserve">
+    <value>Réintégration avec des modèles avancés de sélection des pics</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_REPORT_Exporting_reports" xml:space="preserve">
+    <value>Exportation de rapports</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_CHROMATOGRAM_Exporting_chromatograms" xml:space="preserve">
+    <value>Exportation de chromatogrammes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_IMPORT_SEARCH_Importing_peptide_searches" xml:space="preserve">
+    <value>Importation de recherches de peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_LISTS_Exporting_isolation_transition_lists" xml:space="preserve">
+    <value>Exportation de listes d'isolement/de transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_METHOD_Exporting_native_instrument_methods" xml:space="preserve">
+    <value>Exportation de méthodes natives d'instrument</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_EXP_GENERAL_Method_and_transition_list_options" xml:space="preserve">
+    <value>Options de méthode et de liste de transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_Usage_To_access_the_command_line_interface_for_Skyline_you_can_use_either_SkylineRunner_exe_or_SkylineCmd_exe_" xml:space="preserve">
+    <value>Pour accéder à l'interface en ligne de commande de Skyline, vous pouvez utiliser SkylineRunner.exe ou SkylineCmd.exe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_Usage_" xml:space="preserve">
+    <value>SkylineRunner.exe est un minuscule exécutable intermédiaire de moins de 10 Ko.  Il nécessite une installation de Skyline, effectuée avec les programmes d'installation web à mise à jour automatique, sur l'ordinateur sur lequel SkylineRunner est exécuté.  SkylineRunner démarre simplement un processus Skyline distinct qui s'exécute sans interface utilisateur, transmet les options de la ligne de commande à l'instance Skyline en cours d'exécution et affiche la sortie de son instance Skyline dans la console. Vous pouvez tout de même exécuter plusieurs instances de SkylineRunner, qui démarreront plusieurs instances de Skyline. L'instance Skyline démarrée par SkylineRunner est indépendante de toute autre instance déjà en cours d'exécution sur la même machine.  Il n'est pas nécessaire qu'une instance visible de Skyline soit ouverte sur votre ordinateur pour que SkylineRunner fonctionne.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_Usage_para2" xml:space="preserve">
+    <value>SkylineRunner.exe est un minuscule exécutable intermédiaire de moins de 10 Ko.  Il nécessite une installation de Skyline, effectuée avec les programmes d'installation web à mise à jour automatique, sur l'ordinateur sur lequel SkylineRunner est exécuté.  SkylineRunner démarre simplement un processus Skyline distinct qui s'exécute sans interface utilisateur, transmet les options de la ligne de commande à l'instance Skyline en cours d'exécution et affiche la sortie de son instance Skyline dans la console. Vous pouvez tout de même exécuter plusieurs instances de SkylineRunner, qui démarreront plusieurs instances de Skyline. L'instance Skyline démarrée par SkylineRunner est indépendante de toute autre instance déjà en cours d'exécution sur la même machine.  Il n'est pas nécessaire qu'une instance visible de Skyline soit ouverte sur votre ordinateur pour que SkylineRunner fonctionne.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_Usage_para3" xml:space="preserve">
+    <value>SkylineCmd.exe est un exécutable beaucoup plus simple, toujours installé à côté de Skyline.exe. Il utilise le module Skyline.exe comme DLL, ce qui offre une implémentation de la ligne de commande bien plus propre que SkylineRunner.exe, mais vous devez savoir où SkylineCmd.exe se trouve sur le disque pour l'exécuter, ce qui n'est généralement pas le cas avec le programme d'installation web. En général, vous utiliserez le programme d'installation « Unplugged » ou le programme d'installation Administrateur (ou, plus récemment, le conteneur Docker Wine pour les systèmes Linux) si vous voulez utiliser SkylineCmd.exe. Le programme d'installation « Unplugged » est fourni sous forme de fichier ZIP : il suffit de le décompresser, de trouver SkylineCmd.exe et de l'exécuter sur place. Le programme d'installation Administrateur place SkylineCmd.exe dans C:\Program Files\Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_Usage_para4" xml:space="preserve">
+    <value>L'interface en ligne de commande de Skyline est destinée à automatiser des tâches telles que le contrôle qualité, la programmation et l'affinage pendant l'acquisition.  Avec l'interface en ligne de commande de Skyline, vous pouvez ouvrir un document Skyline, importer un fichier de données nouvellement acquis et exporter un rapport ou une nouvelle méthode. Vous pouvez également effectuer à grande échelle l'extraction de chromatogrammes et la sélection des pics pour des expériences DIA et DDA à l'échelle du protéome, plus rapidement et avec moins de mémoire qu'avec l'interface graphique complète. (Voir le webinaire 14 : https://skyline.ms/webinar14.url)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_Usage_No_help_section_matching___0___found__Use___help_sections_to_list_available_sections_" xml:space="preserve">
+    <value>Aucune section d'aide correspondant à '{0}' n'a été trouvée. Utilisez --help=sections pour afficher la liste des sections disponibles.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_Usage_Until_the_section_titled_Settings_Customization_all_other_command_line_arguments_rely_on_the____in__argument_because_they_all_rely_on_having_a_Skyline_document_open_" xml:space="preserve">
+    <value>Jusqu'à la section intitulée Settings Customization, tous les autres arguments de ligne de commande dépendent de l'argument '--in', car ils nécessitent tous qu'un document Skyline soit ouvert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_PANORAMA_Publishing_to_Panorama" xml:space="preserve">
+    <value>Publication sur Panorama</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_PANORAMA_postamble" xml:space="preserve">
+    <value>Si les arguments ci-dessus sont utilisés avec des arguments d'importation de fichiers de résultats dans le document (--import-file ou -–import-all), le document Skyline ne sera chargé sur le serveur Panorama indiqué que si de nouveaux résultats sont ajoutés au document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_full_scan_precursor_res" xml:space="preserve">
+    <value>Pouvoir de résolution de l'analyseur de masse des précurseurs. Si l'analyseur de masse est 'Centroided', la valeur est en ppm.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_full_scan_precursor_res_mz" xml:space="preserve">
+    <value>Valeur de m/z à laquelle le pouvoir de résolution de l'analyseur de masse des précurseurs est spécifié. (s'applique uniquement aux analyseurs de masse orbitrap et ft_icr)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_full_scan_product_res" xml:space="preserve">
+    <value>Pouvoir de résolution de l'analyseur de masse des produits. Si l'analyseur de masse est 'Centroided', la valeur est en PPM.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_full_scan_product_res_mz" xml:space="preserve">
+    <value>Valeur de m/z à laquelle le pouvoir de résolution de l'analyseur de masse des produits est spécifié. (s'applique uniquement aux analyseurs de masse orbitrap et ft_icr)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_full_scan_rt_filter_tolerance" xml:space="preserve">
+    <value>Nombre de minutes de part et d'autre du temps prédit ou des ID MS/MS, c.-à-d. ± minutes.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_panorama_folder" xml:space="preserve">
+    <value>Chemin d'un dossier du serveur Panorama dans lequel le fichier doit être publié (par ex. MyProject/MyFolder).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_panorama_password" xml:space="preserve">
+    <value>Mot de passe d'un utilisateur autorisé à publier sur le serveur Panorama.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_panorama_server" xml:space="preserve">
+    <value>URL du serveur Panorama sur lequel le fichier --in doit être publié. L'URL doit contenir le protocole (http ou https), le nom d'hôte et, si nécessaire, le port. Exemples :
+https://panoramaweb.org
+ou
+http://localhost:8080</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_panorama_username" xml:space="preserve">
+    <value>Nom d'utilisateur/adresse e-mail d'un utilisateur autorisé à publier sur le serveur Panorama.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tool_add" xml:space="preserve">
+    <value>Nom d'un outil à ajouter à partir de ses paramètres plutôt que d'un fichier ZIP d'installation.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tool_add_zip" xml:space="preserve">
+    <value>Importe des outils à partir d'un fichier ZIP d'installation d'outils.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tool_arguments" xml:space="preserve">
+    <value>Arguments de ligne de commande facultatifs de l'outil à ajouter, utilisés lors de son exécution. (Ne s'applique pas aux commandes à URL web)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tool_command" xml:space="preserve">
+    <value>Commande ou URL de page web à exécuter pour une commande ajoutée à partir de ses paramètres plutôt que d'un fichier ZIP d'installation.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tool_conflict_resolution" xml:space="preserve">
+    <value>Indique comment résoudre un conflit de nom d'outil : soit en remplaçant l'installation existante, soit en ignorant l'installation du nouvel outil.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tool_ignore_required_packages" xml:space="preserve">
+    <value>Ignorer les packages requis lors de l'installation d'un outil à partir d'un fichier ZIP.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tool_initial_dir" xml:space="preserve">
+    <value>Répertoire initial facultatif de l'outil à ajouter, utilisé lors de son exécution.  (Ne s'applique pas aux commandes à URL web)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tool_list_export" xml:space="preserve">
+    <value>Exporte tous les outils du menu Outils dans un fichier texte, sous forme de listes d'arguments pour --batch-commands séparées par des sauts de ligne.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tool_output_to_immediate_window" xml:space="preserve">
+    <value>Si présent, la sortie de l'outil est redirigée vers la fenêtre Exécution pendant l'exécution.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tool_program_macro" xml:space="preserve">
+    <value>Spécifie un titre et une version de programme à utiliser avec la commande -–tool-program-path. Ensemble, ces commandes servent à importer à partir d'un fichier ZIP des outils qui utilisent la macro $(ProgramPath()) comme commande. Pour plus d'informations, consultez la documentation sur les outils externes. Par ex. :
+--tool-program-macro=R,2.15.2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tool_program_path" xml:space="preserve">
+    <value>Spécifie le chemin d'un exécutable sur l'ordinateur local pour le titre et la version de programme spécifiés par l'option --tool-program-macro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tool_report" xml:space="preserve">
+    <value>Nom d'un rapport des paramètres à utiliser comme rapport d'entrée de l'outil.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tool_zip_conflict_resolution" xml:space="preserve">
+    <value>Indiquer si les conflits d'outils du fichier ZIP fourni doivent être résolus par remplacement ou par installation en parallèle. Concerne les conflits liés aux versions des outils et aux noms des rapports.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tool_zip_overwrite_annotations" xml:space="preserve">
+    <value>Indiquer si les annotations personnalisées en conflit du fichier ZIP fourni doivent remplacer (true) les annotations existantes ou être ignorées (false).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_SETTINGS_Transition_Settings" xml:space="preserve">
+    <value>Paramètres des transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_SETTINGS_Peptide_Settings" xml:space="preserve">
+    <value>Paramètres des peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_PATH_TO_FILE_path_to_file" xml:space="preserve">
+    <value>path/to/file</value>
+  </data>
+  <data name="CommandArgs_PATH_TO_FOLDER" xml:space="preserve">
+    <value>path/to/folder</value>
+  </data>
+  <data name="CommandArgs_DATE_VALUE" xml:space="preserve">
+    <value>&lt;date&gt;</value>
+  </data>
+  <data name="CommandArgs_INT_VALUE" xml:space="preserve">
+    <value>&lt;entier&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_NUM_VALUE" xml:space="preserve">
+    <value>&lt;nombre&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_NAME_VALUE" xml:space="preserve">
+    <value>&lt;nom&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_FEATURE_NAME_VALUE" xml:space="preserve">
+    <value>&lt;nom de caractéristique&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_REPORT_NAME_VALUE" xml:space="preserve">
+    <value>&lt;nom du rapport&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_PIPE_NAME_VALUE" xml:space="preserve">
+    <value>&lt;nom du canal&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_REGEX_VALUE" xml:space="preserve">
+    <value>&lt;expr-rég&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_RP_VALUE" xml:space="preserve">
+    <value>&lt;pouvoir de résolution&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_MZ_VALUE" xml:space="preserve">
+    <value>&lt;valeur m/z&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_MINUTES_VALUE" xml:space="preserve">
+    <value>&lt;minutes&gt;</value>
+  </data>
+  <data name="CommandArgs_MILLIS_VALE" xml:space="preserve">
+    <value>&lt;millisecondes&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_SERVER_URL_VALUE" xml:space="preserve">
+    <value>&lt;url du serveur&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_USERNAME_VALUE" xml:space="preserve">
+    <value>&lt;nom d'utilisateur&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_PASSWORD_VALUE" xml:space="preserve">
+    <value>&lt;mot de passe&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_COMMAND_VALUE" xml:space="preserve">
+    <value>&lt;commande | url&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_COMMAND_ARGUMENTS_VALUE" xml:space="preserve">
+    <value>"&lt;arguments&gt;"</value>
+  </data>
+  <data name="CommandArgs_PROGRAM_MACRO_VALUE" xml:space="preserve">
+    <value>&lt;titre du programme&gt;[,&lt;version du programme&gt;]</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_ANNOTATIONS_Importing_annotations" xml:space="preserve">
+    <value>Importation des annotations</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgGroup_ToString_Applies_To" xml:space="preserve">
+    <value>S'applique à</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ARG_EXP_DWELL_TIME_AppliesTo" xml:space="preserve">
+    <value>Agilent
+SCIEX</value>
+  </data>
+  <data name="CommandArgs_ARG_EXP_Thermo" xml:space="preserve">
+    <value>Thermo</value>
+  </data>
+  <data name="CommandArgs_ARG_EXP_RUN_LENGTH_AppliesTo" xml:space="preserve">
+    <value>Thermo
+Waters</value>
+  </data>
+  <data name="CommandArgs_GROUP_EXP_INSTRUMENT_Vendor_specific_method_and_transition_list_options" xml:space="preserve">
+    <value>Options de méthode et de liste de transitions propres au constructeur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_add_energy_ramp" xml:space="preserve">
+    <value>Ajoute à la liste de transitions une colonne supplémentaire pour la rampe d'énergie.  Facultatif. Valeur par défaut : false.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_dwell_time" xml:space="preserve">
+    <value>Dwell time par transition. Cette option est obligatoire pour les listes de transitions non programmées.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_run_length" xml:space="preserve">
+    <value>Durée d'analyse de l'ensemble du gradient, en minutes. Cette option est obligatoire pour les expériences non programmées.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_use_s_lens" xml:space="preserve">
+    <value>Ajoute à la liste de transitions une colonne supplémentaire pour la SLens (valeur par défaut : 50).  Facultatif. Valeur par défaut : false.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_annotations" xml:space="preserve">
+    <value>Importe dans le document des annotations à partir d'un fichier CSV. Utilisez Fichier &gt; Exporter &gt; Annotations pour créer des fichiers d'exemple au format requis, avec les chemins qui associent les annotations aux éléments du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_DECOYS" xml:space="preserve">
+    <value>Ajout de peptides leurres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_decoys_discard" xml:space="preserve">
+    <value>Force la suppression de tous les leurres existants lorsque --decoys-add est utilisé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_INTERNAL" xml:space="preserve">
+    <value>Usage interne uniquement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_REFINEMENT" xml:space="preserve">
+    <value>Affinage de la liste des cibles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_add_label_type" xml:space="preserve">
+    <value>Rajouter les précurseurs d'un type de marquage isotopique.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_auto_select_peptides" xml:space="preserve">
+    <value>Toutes les protéines seront réinitialisées pour sélectionner automatiquement les peptides qu'elles contiennent.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_auto_select_precursors" xml:space="preserve">
+    <value>Tous les peptides seront réinitialisés pour sélectionner automatiquement les précurseurs qu'ils contiennent.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_auto_select_transitions" xml:space="preserve">
+    <value>Tous les précurseurs seront réinitialisés pour sélectionner automatiquement les transitions qu'ils contiennent.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_label_type" xml:space="preserve">
+    <value>Les précurseurs du type de marquage isotopique spécifié seront supprimés (par défaut), ou ajoutés si --refine-add-label-type est également utilisé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_min_peptides" xml:space="preserve">
+    <value>Les protéines ayant moins de peptides que ce nombre seront supprimées du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_min_transitions" xml:space="preserve">
+    <value>Les précurseurs ayant moins de transitions que ce nombre seront supprimés du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_missing_library" xml:space="preserve">
+    <value>Toutes les cibles sans correspondance dans une bibliothèque seront supprimées.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_remove_duplicates" xml:space="preserve">
+    <value>Tous les peptides qui ne sont pas uniques dans le document seront supprimés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_remove_repeats" xml:space="preserve">
+    <value>Tous les peptides répétés seront supprimés pour ne conserver que la première occurrence de chaque peptide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_LABEL_VALUE" xml:space="preserve">
+    <value>&lt;type de marquage&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_max_peak_found_ratio" xml:space="preserve">
+    <value>Tous les éléments dont le rapport de pics trouvés est supérieur à ce nombre seront supprimés du document :
+
+Vert = 1.0
+Orange &gt;= 0.5
+Rouge &lt; 0.5</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_max_peptide_peak_rank" xml:space="preserve">
+    <value>Toutes les transitions dont le rang moyen de pic par aire est supérieur à ce nombre seront supprimées du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_max_transition_peak_rank" xml:space="preserve">
+    <value>Toutes les transitions dont le rang moyen de pic par aire est supérieur à ce nombre seront supprimées du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_min_dotp" xml:space="preserve">
+    <value>Tous les précurseurs dont le produit scalaire entre les aires des pics des ions produits et le spectre de la bibliothèque est inférieur à ce seuil seront supprimés du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_min_idotp" xml:space="preserve">
+    <value>Tous les précurseurs dont le produit scalaire entre les aires des pics MS1 du précurseur et la distribution isotopique attendue est inférieur à ce seuil seront supprimés du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_min_peak_found_ratio" xml:space="preserve">
+    <value>Tous les éléments dont le rapport de pics trouvés est inférieur à ce nombre seront supprimés du document :
+
+Vert = 1.0
+Orange &gt;= 0.5
+Rouge &lt; 0.5</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_min_time_correlation" xml:space="preserve">
+    <value>Les précurseurs seront supprimés du document jusqu'à ce que la valeur cible du coefficient de corrélation d'une régression linéaire avec le calculateur de temps de rétention optimal dépasse ce seuil.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_missing_results" xml:space="preserve">
+    <value>Tous les éléments sans résultats mesurés seront supprimés du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_prefer_larger_products" xml:space="preserve">
+    <value>Amène l'affinage à choisir des ions produits plus grands lorsque des ions plus petits et moins sélectifs ne donnent qu'une aire de pic légèrement supérieure.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_use_best_result" xml:space="preserve">
+    <value>Utiliser uniquement le meilleur réplicat de chaque peptide dans les calculs des valeurs d'affinage. (à utiliser pour le fractionnement)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_REFINEMENT_W_RESULTS" xml:space="preserve">
+    <value>Affinage de la liste des cibles d'après les résultats importés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tran_precursor_ion_charges" xml:space="preserve">
+    <value>Liste, séparée par des virgules, des états de charge des ions précurseurs à appliquer aux molécules de peptide pour générer les précurseurs cibles. Modifie les paramètres de filtre des transitions du document ouvert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tran_product_ion_charges" xml:space="preserve">
+    <value>Liste, séparée par des virgules, des états de charge des ions produits à appliquer aux fragments de peptide pour générer les transitions d'ions produits. Modifie les paramètres de filtre des transitions du document ouvert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tran_product_ion_types" xml:space="preserve">
+    <value>Liste, séparée par des virgules, des types d'ions produits attendus lors de la fragmentation des peptides, pour générer les transitions d'ions produits. Modifie les paramètres de filtre des transitions du document ouvert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_max_precursor_only" xml:space="preserve">
+    <value>Seul l'état de charge du précurseur ayant l'aire de pic maximale sera conservé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_cv_remove_above_cutoff" xml:space="preserve">
+    <value>Tous les précurseurs cibles dont le CV de l'aire du pic dépasse le seuil seront supprimés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_cv_global_normalize" xml:space="preserve">
+    <value>Les aires utilisées dans les calculs de CV sont normalisées de la manière spécifiée. (par défaut, aucune normalisation)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_cv_reference_normalize" xml:space="preserve">
+    <value>Les aires utilisées dans les calculs de CV sont normalisées par rapport à un type de référence, par ex. "heavy".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_qvalue_cutoff" xml:space="preserve">
+    <value>Tous les précurseurs cibles dont la valeur q de détection maximale dépasse le seuil seront supprimés. Si --refine-minimum-detections est utilisé, au moins le nombre spécifié de réplicats doit avoir une valeur q de détection inférieure au seuil.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_minimum_detections" xml:space="preserve">
+    <value>Tous les précurseurs cibles pour lesquels moins de réplicats que le nombre spécifié ont une valeur q de détection inférieure à --refine-qvalue-cutoff sont supprimés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_filename_pattern" xml:space="preserve">
+    <value>Expression régulière appliquée aux noms de fichiers pour sélectionner ceux qui seront importés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_samplename_pattern" xml:space="preserve">
+    <value>Expression régulière appliquée aux noms d'échantillons (par ex. dans un fichier .wiff à injections multiples) pour sélectionner ceux qui seront importés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_order_by_mz" xml:space="preserve">
+    <value>Trier la méthode exportée par valeurs de m/z croissantes (m/z du précurseur, puis m/z du produit le cas échéant) pour optimiser la commutation du quadripôle.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tran_predict_ce" xml:space="preserve">
+    <value>Remplace le paramètre de prédiction de l'énergie de collision des paramètres des transitions par l'une des options définies précédemment.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tran_predict_cov" xml:space="preserve">
+    <value>Remplace le paramètre de prédiction de la tension de compensation des paramètres des transitions par l'une des options définies précédemment.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tran_predict_dp" xml:space="preserve">
+    <value>Remplace le paramètre de prédiction du potentiel de déclusterisation des paramètres des transitions par l'une des options définies précédemment.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tran_predict_optdb" xml:space="preserve">
+    <value>Remplace la bibliothèque d'optimisation des paramètres des transitions, utilisée pour prédire les paramètres de l'instrument, par l'une des options définies précédemment.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_version" xml:space="preserve">
+    <value>Affiche les informations de version de l'installation en cours d'exécution</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_save_settings" xml:space="preserve">
+    <value>Enregistre dans le fichier de configuration du programme les modifications apportées aux paramètres de l'environnement global, par ex. rapports, bibliothèques, enzymes ajoutés, etc.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_cv_transitions" xml:space="preserve">
+    <value>Spécifie les transitions dont les aires des pics sont additionnées et utilisées dans les calculs de CV pour l'affinage par CV. (toutes, ou une seule meilleure transition)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_cv_transitions_count" xml:space="preserve">
+    <value>Spécifie le nombre de transitions, sélectionnées selon leur rang dans la bibliothèque (isotopes pour les précurseurs et bibliothèque pour les fragments), dont les aires des pics sont additionnées et utilisées dans les calculs de CV pour l'affinage par CV.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_cv_ms_level" xml:space="preserve">
+    <value>Niveau MS utilisé dans les calculs de CV. Valeur par défaut : "products", qui présentent généralement des CV plus faibles que les précurseurs dans des méthodes comme PRM et DIA.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_reintegrate_model_type" xml:space="preserve">
+    <value>Type de modèle de score des pics à entraîner pour produire les scores z et les valeurs q. (par défaut mProphet) Skyline - met simplement à l'échelle les coefficients du modèle Skyline par défaut pour estimer une loi normale centrée réduite à partir des leurres. SkylineML - utilise l'algorithme d'apprentissage automatique de mProphet pour entraîner un modèle sur le seul ensemble par défaut de scores de caractéristiques.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_NUM_LIST_VALUE" xml:space="preserve">
+    <value>&lt;liste de nombres&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_ims_library_res" xml:space="preserve">
+    <value>Pouvoir de résolution de la dimension de mobilité ionique, utilisé pour filtrer autour des valeurs de mobilité ionique issues des bibliothèques spectrales.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_gc_fold_change_cutoff" xml:space="preserve">
+    <value>Ne conserver que les cibles dont le fold change de la comparaison de groupes dépasse ce seuil. (facultatif pour l'affinage par comparaison de groupes)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_gc_ms_level" xml:space="preserve">
+    <value>Niveau MS (1 ou 2) à utiliser pour calculer les aires des pics lors d'un affinage par comparaison de groupes. Valeur par défaut : niveau 2 si les deux niveaux sont présents ; sinon, le niveau présent est utilisé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_gc_name" xml:space="preserve">
+    <value>Nom d'une comparaison de groupes définie précédemment, à utiliser pour l'affinage sur les cibles variant significativement. Spécifiez l'argument plusieurs fois avec plusieurs noms pour conserver l'union de plusieurs comparaisons.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_refine_gc_p_value_cutoff" xml:space="preserve">
+    <value>Ne conserver que les cibles dont la valeur p ajustée de la comparaison de groupes est inférieure au seuil spécifié. (obligatoire pour l'affinage par comparaison de groupes)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_MINIMIZE_RESULTS_Minimizing_results_file_size" xml:space="preserve">
+    <value>Réduction de la taille du fichier de résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_chromatograms_discard_unused" xml:space="preserve">
+    <value>Supprimer du document tous les chromatogrammes inutilisés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_chromatograms_limit_noise" xml:space="preserve">
+    <value>Limite la longueur des chromatogrammes à un nombre de minutes autour du pic du chromatogramme, c.-à-d. ± minutes.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_full_scan_acquisition_method" xml:space="preserve">
+    <value>Méthode d'acquisition (None, DIA, PRM, DDA, SureQuant) pour l'extraction à partir de données en balayage complet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_full_scan_isolation_scheme" xml:space="preserve">
+    <value>Nom d'un schéma d'isolement prédéfini, ou chemin d'un fichier de données à partir duquel importer le schéma d'isolement utilisé pour l'extraction à partir de données DIA en balayage complet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_full_scan_precursor_analyzer" xml:space="preserve">
+    <value>Analyseur de masse des spectres de précurseurs (MS1), ou "centroided" pour utiliser des spectres en mode centroïde (et une erreur de masse en PPM) au lieu de spectres en mode profil (et un pouvoir de résolution).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_full_scan_precursor_ignore_sim" xml:space="preserve">
+    <value>Ignorer les scans SIM lors de l'extraction à partir des spectres MS1 en balayage complet. À utiliser lorsque des scans MS1 de survol et des scans SIM sont tous deux présents, afin d'éviter des chromatogrammes extraits des deux.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_full_scan_precursor_isotopes" xml:space="preserve">
+    <value>Signification de la valeur de seuil du précurseur appliquée lors du choix des transitions d'isotopes du précurseur pour l'extraction à partir de spectres de masse à haute résolution. Count indique un nombre constant à partir du précurseur monoisotopique. Percent indique un pourcentage minimal de l'espèce de précurseur la plus intense, c.-à-d. le pic de base. Valeur par défaut : Count.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_full_scan_precursor_isotope_enrichment" xml:space="preserve">
+    <value>Nom de paramètres d'enrichissement isotopique prédéfinis à utiliser pour l'extraction à partir de données en balayage complet. S'il n'en existe aucun, utilisez le formulaire Paramètres des transitions de l'interface utilisateur pour ajouter de nouveaux paramètres d'enrichissement isotopique.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_full_scan_precursor_threshold" xml:space="preserve">
+    <value>Nombre constant d'isotopes (à partir du précurseur monoisotopique) ou pourcentage de l'intensité de l'isotope de base à extraire des spectres à haute résolution.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_full_scan_product_analyzer" xml:space="preserve">
+    <value>Analyseur de masse des spectres de produits, ou "centroided" pour utiliser des spectres en mode centroïde (et une erreur de masse en PPM) au lieu de spectres en mode profil (et un pouvoir de résolution).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_import_search_exclude_library_sources" xml:space="preserve">
+    <value>Exclure de l'extraction des chromatogrammes les fichiers de résultats utilisés pour construire une bibliothèque. Cela peut être utile lorsque les fichiers utilisés pour l'appariement peptide-spectre ont subi une conversion et un prétraitement qui peuvent ne pas convenir à l'extraction des chromatogrammes.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_new" xml:space="preserve">
+    <value>Créer un nouveau document avec les paramètres actuels de Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_overwrite" xml:space="preserve">
+    <value>Remplacer le fichier spécifié par --new s'il existe déjà, au lieu de produire une erreur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tran_product_end_ion" xml:space="preserve">
+    <value>Plus grand ion produit pour lequel une transition est autorisée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tran_product_start_ion" xml:space="preserve">
+    <value>Plus petit ion produit pour lequel une transition est autorisée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_full_scan_rt_filter" xml:space="preserve">
+    <value>Définit si les temps de début et de fin des chromatogrammes sont limités à une plage autour des temps de rétention prédits ou des temps de rétention des ID MS/MS.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_library_match_tolerance" xml:space="preserve">
+    <value>Écart maximal autorisé pour la correspondance entre les valeurs de m/z prédites des ions produits et les valeurs de m/z des pics de la bibliothèque spectrale MS/MS mesurée. L'écart peut être spécifié en unités m/z ou PPM.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_library_min_product_ions" xml:space="preserve">
+    <value>Ne conserver que les précurseurs ayant au moins ce nombre de transitions de produits correspondant à des pics d'un spectre de la bibliothèque.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_library_product_ions" xml:space="preserve">
+    <value>Nombre maximal de transitions de produits, par précurseur, correspondant à des pics d'un spectre de la bibliothèque, classées par rang d'intensité de pic.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_associate_proteins_group_proteins" xml:space="preserve">
+    <value>Les protéines correspondant au même ensemble de peptides seront regroupées en une seule cible dans le document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_associate_proteins_minimal_protein_list" xml:space="preserve">
+    <value>Appliquer un algorithme pour trouver le plus petit ensemble (parcimonieux) de protéines qui explique tous les peptides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_associate_proteins_min_peptides" xml:space="preserve">
+    <value>Nombre minimal de peptides qu'une protéine doit avoir pour être ajoutée au document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_associate_proteins_remove_subsets" xml:space="preserve">
+    <value>Supprimer les protéines sous-ensembles, mais conserver les protéines non parcimonieuses qui ne sont pas des sous-ensembles.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_associate_proteins_shared_peptides" xml:space="preserve">
+    <value>Définit comment attribuer les peptides contenus dans plusieurs protéines du fichier FASTA ou du protéome de fond.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_instrument_dynamic_min_mz" xml:space="preserve">
+    <value>Si défini, la valeur de m/z minimale des ions produits est calculée dynamiquement à partir du m/z du précurseur, à l'aide d'une équation spécifique fournie par Thermo-Scientific pour les instruments LTQ.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_instrument_max_mz" xml:space="preserve">
+    <value>Valeur de m/z maximale mesurable par l'instrument cible, pour éviter d'ajouter des précurseurs et des transitions impossibles à mesurer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_instrument_max_time" xml:space="preserve">
+    <value>Temps maximal autorisé dans les chromatogrammes, quelle que soit la façon dont ils ont été acquis. Ce paramètre permet d'économiser la mémoire et l'espace disque qui pourraient être utilisés pour des portions sans intérêt du gradient.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_instrument_method_mz_tolerance" xml:space="preserve">
+    <value>Écart maximal pour la correspondance entre les valeurs de m/z des transitions de la méthode d'instrument et les valeurs de m/z prédites des transitions. (S'applique uniquement aux valeurs de m/z isolées en SRM et PRM.)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_instrument_min_mz" xml:space="preserve">
+    <value>Valeur de m/z minimale mesurable par l'instrument cible, pour éviter d'ajouter des précurseurs et des transitions impossibles à mesurer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_instrument_min_time" xml:space="preserve">
+    <value>Temps minimal autorisé dans les chromatogrammes, quelle que soit la façon dont ils ont été acquis. Ce paramètre permet d'économiser la mémoire et l'espace disque qui pourraient être utilisés pour des portions sans intérêt du gradient.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_instrument_triggered_chromatograms" xml:space="preserve">
+    <value>Indique que les temps de rétention peuvent présenter de grands intervalles sans acquisition de spectres pour certains analytes. Les pics seront tronqués pour ne pas chevaucher ces intervalles et la soustraction du bruit de fond ne sera pas effectuée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_library_pick_product_ions" xml:space="preserve">
+    <value>Ensemble des ions produits à considérer pour choisir les transitions correspondant aux valeurs de m/z des pics du spectre de la bibliothèque. (all : toutes les charges et tous les types d'ions spécifiés, filter : filtre basé sur les transitions de début et de fin et les ions spéciaux, ou all_plus : union des deux autres options)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tran_product_add_special_ion" xml:space="preserve">
+    <value>Ajouter un ion spécial prédéfini nommé, tel que spécifié dans le formulaire Paramètres des transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tran_product_clear_special_ions" xml:space="preserve">
+    <value>Supprimer tous les ions spéciaux des paramètres de filtre des transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_tran_use_dia_window_exclusion" xml:space="preserve">
+    <value>Exclure les transitions d'ions produits dont les valeurs de m/z se situent dans la plage de la fenêtre d'isolement du précurseur. Recommandé pour les données DIA/SWATH, où le signal des précurseurs non fragmentés peut augmenter la probabilité d'interférence.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ARG_FULL_SCAN_PRODUCT_ISOLATION_SCHEME_path_to_result_file_to_import_the_isolation_scheme" xml:space="preserve">
+    <value>path/to/result-file à partir duquel importer le schéma d'isolement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_OTHER_FILE_TYPES" xml:space="preserve">
+    <value>Exportation d'autres types de fichiers</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_speclib_file" xml:space="preserve">
+    <value>Exporter les données expérimentales du document actuel dans un fichier de bibliothèque spectrale. Les aires des pics sont utilisées comme intensités du spectre, les temps d'apex des pics comme temps de rétention et, si le document contient des valeurs iRT, elles sont aussi enregistrées dans la bibliothèque.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_mprophet_exclude_feature" xml:space="preserve">
+    <value>Permet d'exclure du fichier exporté un score de caractéristique précis, désigné par son nom. Les noms figurent dans l'interface utilisateur. Cet argument peut être utilisé plusieurs fois pour exclure plusieurs caractéristiques. Nécessite l'argument --exp-mprophet-features.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_mprophet_features" xml:space="preserve">
+    <value>Exporter tous les scores de caractéristiques individuels de chaque peptide, ainsi que le score composite, la valeur p et la valeur q, au format mProphet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_mprophet_best_peaks_only" xml:space="preserve">
+    <value>Inclure les scores de caractéristiques uniquement pour les pics ayant le meilleur score. Nécessite l'argument --exp-mprophet-features.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_mprophet_targets_only" xml:space="preserve">
+    <value>Inclure les scores de caractéristiques uniquement pour les cibles. Nécessite l'argument --exp-mprophet-features.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_annotations" xml:space="preserve">
+    <value>Exporter toutes les annotations du document dans un fichier texte comportant un champ ElementLocator, au format requis par --import-annotations. Utilisez --exp-annotations-include-properties pour inclure également les propriétés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_annotations_remove_blank_rows" xml:space="preserve">
+    <value>Permet de supprimer les lignes vides des annotations exportées. Nécessite l'argument --exp-annotations.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_annotations_include_object" xml:space="preserve">
+    <value>Permet de spécifier les types d'objets à inclure dans les annotations exportées. Par défaut, tous les types d'objets sont inclus. Cet argument peut être utilisé plusieurs fois pour spécifier plusieurs types d'objets. Nécessite l'argument --exp-annotations.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_exp_annotations_include_properties" xml:space="preserve">
+    <value>Permet d'inclure toutes les propriétés dans les annotations exportées. Par défaut, aucune propriété n'est incluse. Nécessite l'argument --exp-annotations.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pep_exclude_nterminal_aas" xml:space="preserve">
+    <value>Exclure tous les peptides commençant avant cette position d'acide aminé dans chaque protéine.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pep_exclude_potential_ragged_ends" xml:space="preserve">
+    <value>Exclure les peptides issus de sites de clivage immédiatement précédés ou suivis d'autres sites de clivage, p. ex. RR, KK, RK, KR pour la trypsine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pep_max_length" xml:space="preserve">
+    <value>Longueur maximale d'un peptide à ajouter au document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pep_min_length" xml:space="preserve">
+    <value>Longueur minimale d'un peptide à ajouter au document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_discard_changes" xml:space="preserve">
+    <value>Permet à --new ou --in de s'exécuter lorsque le document actuel comporte des modifications non enregistrées. Sans cette option, la commande échoue avec une erreur s'il existe des modifications non enregistrées.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_doc_settings_name" xml:space="preserve">
+    <value>Nom d'un jeu de paramètres à appliquer au document, tel qu'il apparaît dans le menu Paramètres.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_doc_settings_add" xml:space="preserve">
+    <value>Ajouter au programme en cours d'exécution des jeux de paramètres provenant d'un fichier de paramètres enregistré.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_doc_settings_conflict_resolution" xml:space="preserve">
+    <value>Spécifie comment résoudre les conflits de noms de paramètres, en les remplaçant ou en les ignorant, lors de l'utilisation de --doc-settings-add (par défaut, un message d'erreur est affiché en cas de conflit)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_SETTINGS_PRESETS" xml:space="preserve">
+    <value>Jeux de paramètres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_GROUP_DOCUMENT_SETTINGS" xml:space="preserve">
+    <value>Paramètres du document</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_annotation_name" xml:space="preserve">
+    <value>Ajouter au document une annotation portant le nom spécifié. Les annotations existantes portant le même nom seront remplacées.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_annotation_targets" xml:space="preserve">
+    <value>Liste, séparée par des virgules, des types de cibles auxquels appliquer l'annotation dans une opération --annotation-name.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_annotation_type" xml:space="preserve">
+    <value>Définir le type de données de l'annotation dans une opération --annotation-name. Valeur par défaut : text.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_annotation_values" xml:space="preserve">
+    <value>Liste, séparée par des virgules, des valeurs d'une annotation de type value_list dans une opération --annotation-name. Obligatoire uniquement dans une opération --annotation-type=value_list.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_ANNOTATION_VALUES_VALUE" xml:space="preserve">
+    <value>"&lt;valeur&gt;, &lt;valeur&gt;, &lt;valeur&gt;..."</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_annotation_conflict_resolution" xml:space="preserve">
+    <value>Spécifie comment résoudre les conflits de noms d'annotations, en les remplaçant ou en les ignorant, lors de l'utilisation de --annotation-name, --annotation-file ou --annotation-add-from-environment (par défaut, un message d'erreur est affiché en cas de conflit).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_annotation_file" xml:space="preserve">
+    <value>Ajouter une annotation au document et à l'environnement à partir d'un fichier au format XML. Pour un exemple de fichier au format XML, consultez le fichier user.config indiqué dans la fenêtre Outils &gt; Options &gt; Divers de l'interface utilisateur. Les annotations existantes portant le même nom seront remplacées.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_background_proteome_file" xml:space="preserve">
+    <value>Chemin du fichier de protéome de fond (protdb) à appliquer au document ouvert. Le nom peut éventuellement être spécifié par --background-proteome-name ; sinon, il correspond par défaut au nom du fichier.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_background_proteome_name" xml:space="preserve">
+    <value>Nom d'un protéome de fond à appliquer au document ouvert. Le protéome de fond spécifie l'ensemble complet des protéines susceptibles d'être présentes dans la matrice de l'échantillon injecté dans le spectromètre de masse. Si ce nom n'est pas encore défini dans Skyline, le chemin du fichier protdb doit aussi être défini par --background-proteome-file.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pep_digest_enzyme" xml:space="preserve">
+    <value>Définition de l'enzyme protéase utilisée pour extraire les séquences peptidiques des séquences protéiques ajoutées comme cibles au document. Les listes de peptides ajoutées comme cibles ignorent ce paramètre, sauf pour le comptage des clivages manqués.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pep_max_missed_cleavages" xml:space="preserve">
+    <value>Nombre maximal de clivages manqués autorisés dans un peptide lors de la digestion des protéines.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pep_unique_by" xml:space="preserve">
+    <value>"Protein" exclut tout peptide présent dans plusieurs protéines du protéome de fond.  
+"Gene" exclut tout peptide présent dans des protéines de plusieurs gènes du protéome de fond.  
+"Species" exclut tout peptide présent dans des protéines de plusieurs espèces du protéome de fond.
+Utile pour les mélanges d'échantillons comprenant plusieurs espèces.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_verbose_errors" xml:space="preserve">
+    <value>Ajoute à la sortie du programme, en cas d'erreur, des informations supplémentaires qui peuvent être utiles aux développeurs de Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_associate_proteins_gene_level_parsimony" xml:space="preserve">
+    <value>Associer les peptides à des gènes (ou groupes de gènes) au lieu de protéines, et appliquer les options de parcimonie à cette association.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_MOD_NAME_VALUE_full_name__e_g___Oxidation__M______short_name__Oxi_" xml:space="preserve">
+    <value>nom complet (par ex. "Oxidation (M)") | nom court (Oxi)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_MOD_UNIMOD_VALUE_UniMod_ID__e_g___35__" xml:space="preserve">
+    <value>ID UniMod (par ex. "35")</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_integrate_all" xml:space="preserve">
+    <value>Si défini, toutes les transitions apportant un signal quelconque entre les limites d'intégration sont considérées comme trouvées. Sinon, seules les transitions qui coéluent sont considérées comme trouvées. Quel que soit ce paramètre, tout le signal des transitions quantitatives entre les limites d'intégration est additionné pour produire la TotalArea du précurseur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pep_add_mod" xml:space="preserve">
+    <value>Ajouter une modification UniMod au document. La modification doit être spécifiée par son nom PSI-MS et son site ("Oxidation (M)").</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pep_add_unimod_aa" xml:space="preserve">
+    <value>Fournit la spécificité d'acide aminé de la dernière modification de peptide ajoutée par --pep-add-unimod.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pep_add_unimod_term" xml:space="preserve">
+    <value>Fournit la spécificité d'extrémité de la dernière modification de peptide ajoutée par --pep-add-unimod.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pep_add_unimod" xml:space="preserve">
+    <value>Ajouter une modification UniMod au document par son ID UniMod. Si la modification a plusieurs spécificités, vous devez utiliser --pep-add-unimod-aa ou --pep-add-unimod-term pour choisir la spécificité à ajouter au document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pep_clear_mods" xml:space="preserve">
+    <value>Supprime toutes les modifications de peptides du document actuellement ouvert.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pep_max_losses" xml:space="preserve">
+    <value>Nombre maximal de pertes de neutre pouvant se combiner sur une même instance de fragment.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pep_max_variable_mods" xml:space="preserve">
+    <value>Nombre maximal de modifications variables pouvant se combiner sur une même instance de peptide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandArgs_BOOL_VALUE__0__or__1_" xml:space="preserve">
+    <value>{0} ou {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ValueInvalidException_ValueInvalidException_The_value___0___is_not_valid_for_the_argument__1___Use_one_of__2_" xml:space="preserve">
+    <value>La valeur '{0}' n'est pas valide pour l'argument {1}. Utilisez l'une des valeurs suivantes : {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ValueInvalidModException_ValueInvalidModException_Unable_to_add_peptide_modification___0_____1_" xml:space="preserve">
+    <value>Impossible d'ajouter la modification de peptide '{0}' : {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ValueInvalidBoolException_ValueInvalidBoolException_The_value___0___is_not_valid_for_the_argument___1____it_must_be__2_" xml:space="preserve">
+    <value>La valeur '{0}' n'est pas valide pour l'argument '{1}' : elle doit être {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_associate_proteins_fasta" xml:space="preserve">
+    <value>Associer les peptides du document aux protéines du fichier FASTA indiqué. Si cet argument n'est pas fourni mais que d'autres options --associate-proteins le sont, le fichier FASTA de --import-fasta est utilisé. Si --import-fasta n'est pas fourni non plus, le dernier fichier FASTA utilisé pour l'association des protéines est utilisé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="_pep_add_mod_variable" xml:space="preserve">
+    <value>Ajoute une modification comme variable si 'true' ou comme fixe si 'false'. Valide uniquement pour les modifications structurales, sauf les modifications constituées uniquement de pertes (par ex. Ammonia et Water Loss).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

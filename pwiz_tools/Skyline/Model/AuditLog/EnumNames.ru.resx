@@ -1,0 +1,844 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AnnotationType_number" xml:space="preserve">
+    <value>Число</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnnotationType_text" xml:space="preserve">
+    <value>Текст</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnnotationType_value_list" xml:space="preserve">
+    <value>Список значений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="eIonMobilityUnits_drift_time_msec" xml:space="preserve">
+    <value>Время дрейфа (ms)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="eIonMobilityUnits_none" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="eIonMobilityUnits_unknown" xml:space="preserve">
+    <value>Неизвестно</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_None" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_Targeted" xml:space="preserve">
+    <value>Таргетный (устаревший)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanMassAnalyzerType_centroided" xml:space="preserve">
+    <value>Центроидный</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanMassAnalyzerType_none" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanPrecursorIsotopes_Count" xml:space="preserve">
+    <value>Количество</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanPrecursorIsotopes_None" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanPrecursorIsotopes_Percent" xml:space="preserve">
+    <value>Процент</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSimultaneousFileOptions_many" xml:space="preserve">
+    <value>Много</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSimultaneousFileOptions_one_at_a_time" xml:space="preserve">
+    <value>По одному</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsSimultaneousFileOptions_several" xml:space="preserve">
+    <value>Несколько</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWidthType_fixed_width" xml:space="preserve">
+    <value>Фиксированная</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWidthType_none" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWidthType_results" xml:space="preserve">
+    <value>Результаты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWidthType_results_with_margin" xml:space="preserve">
+    <value>Результаты с запасом</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LodCalculation_blank_plus_2_sd" xml:space="preserve">
+    <value>Нулевой образец плюс 2 * SD</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LodCalculation_blank_plus_3_sd" xml:space="preserve">
+    <value>Нулевой образец плюс 3 * SD</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LodCalculation_none" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LodCalculation_turning_point" xml:space="preserve">
+    <value>Точка перегиба билинейной модели</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossInclusion_Always" xml:space="preserve">
+    <value>Всегда</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossInclusion_Library" xml:space="preserve">
+    <value>Соответствие библиотеке</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossInclusion_Never" xml:space="preserve">
+    <value>Никогда</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassType_Average" xml:space="preserve">
+    <value>Среднее</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassType_Monoisotopic" xml:space="preserve">
+    <value>Моноизотопная</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SingletonNormalizationMethod_equalize_medians" xml:space="preserve">
+    <value>Выравнивание медиан</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SingletonNormalizationMethod_global_standards" xml:space="preserve">
+    <value>Отношение к глобальным стандартам</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SingletonNormalizationMethod_none" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SingletonNormalizationMethod_quantile" xml:space="preserve">
+    <value>Квантиль</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SingletonNormalizationMethod_tic" xml:space="preserve">
+    <value>Полный ионный ток</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizedMethodType_None" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizedMethodType_Precursor" xml:space="preserve">
+    <value>Прекурсор</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizedMethodType_Transition" xml:space="preserve">
+    <value>Переход</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePick_both" xml:space="preserve">
+    <value>Библиотека и фильтр</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePick_either" xml:space="preserve">
+    <value>Библиотека или фильтр</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePick_filter" xml:space="preserve">
+    <value>Фильтр</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePick_library" xml:space="preserve">
+    <value>Библиотека</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointSize_large" xml:space="preserve">
+    <value>Большой</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointSize_normal" xml:space="preserve">
+    <value>Обычный</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointSize_small" xml:space="preserve">
+    <value>Маленький</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointSize_x_large" xml:space="preserve">
+    <value>Очень большой</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointSize_x_small" xml:space="preserve">
+    <value>Очень маленький</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointSymbol_Circle" xml:space="preserve">
+    <value>Круг</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointSymbol_Diamond" xml:space="preserve">
+    <value>Ромб</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointSymbol_Plus" xml:space="preserve">
+    <value>Плюс</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointSymbol_Square" xml:space="preserve">
+    <value>Квадрат</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointSymbol_Star" xml:space="preserve">
+    <value>Звезда</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointSymbol_Triangle" xml:space="preserve">
+    <value>Треугольник</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointSymbol_TriangleDown" xml:space="preserve">
+    <value>Перевернутый треугольник</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointSymbol_XCross" xml:space="preserve">
+    <value>Косой крест</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BilinearFit_bilinear" xml:space="preserve">
+    <value>Билинейная</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SimpleRegressionFit_linear" xml:space="preserve">
+    <value>Линейная</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LinearInLogSpace_linear_in_log_space" xml:space="preserve">
+    <value>Линейная в логарифмическом пространстве</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SimpleRegressionFit_linear_through_zero" xml:space="preserve">
+    <value>Линейная через ноль</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SimpleRegressionFit_none" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuadraticFit_quadratic" xml:space="preserve">
+    <value>Квадратичная</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionWeighting_none" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeFilterType_ms2_ids" xml:space="preserve">
+    <value>Использовать только сканы в пределах времени MS/MS-идентификаций</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeFilterType_none" xml:space="preserve">
+    <value>Включать все соответствующие сканы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeFilterType_scheduling_windows" xml:space="preserve">
+    <value>Использовать только сканы в пределах предсказанного RT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="String1FullScanMassAnalyzerType_centroided" xml:space="preserve">
+    <value>Центроидный</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SummarizationMethod_averaging" xml:space="preserve">
+    <value>Сумма площадей переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SummarizationMethod_medianpolish" xml:space="preserve">
+    <value>Медианная полировка Тьюки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SummarizationMethod_regression" xml:space="preserve">
+    <value>Регрессия</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLibraryPick_all" xml:space="preserve">
+    <value>По отфильтрованным зарядам и типам ионов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLibraryPick_all_plus" xml:space="preserve">
+    <value>По отфильтрованным зарядам и типам ионов, а также отфильтрованным ионам-продуктам</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLibraryPick_filter" xml:space="preserve">
+    <value>По отфильтрованным ионам-продуктам</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Workflow_dda" xml:space="preserve">
+    <value>DDA с фильтрацией MS1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Workflow_feature_detection" xml:space="preserve">
+    <value>Обнаружение признаков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLibraryPick_none" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="eIonMobilityUnits_compensation_V" xml:space="preserve">
+    <value>Компенсирующее напряжение (V)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleType_blank" xml:space="preserve">
+    <value>Нулевой образец</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleType_double_blank" xml:space="preserve">
+    <value>Холостой образец</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleType_qc" xml:space="preserve">
+    <value>Контроль качества</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleType_solvent" xml:space="preserve">
+    <value>Растворитель</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleType_standard" xml:space="preserve">
+    <value>Стандарт</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleType_unknown" xml:space="preserve">
+    <value>Неизвестно</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFontSize_10" xml:space="preserve">
+    <value>Маленький</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFontSize_12" xml:space="preserve">
+    <value>Обычный</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFontSize_14" xml:space="preserve">
+    <value>Большой</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFontSize_16" xml:space="preserve">
+    <value>Очень большой</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFontSize_8" xml:space="preserve">
+    <value>Очень маленький</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RatioToLabel_ratio_to_heavy" xml:space="preserve">
+    <value>Отношение к тяжелому</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RatioToLabel_ratio_to_light" xml:space="preserve">
+    <value>Отношение к легкому</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListSortDirection_Ascending" xml:space="preserve">
+    <value>По возрастанию</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListSortDirection_Descending" xml:space="preserve">
+    <value>По убыванию</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CountDistinctImpl_CountDistinct" xml:space="preserve">
+    <value>Число уникальных</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CountImpl_Count" xml:space="preserve">
+    <value>Количество</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NumericAggregate_Cv" xml:space="preserve">
+    <value>Коэффициент вариации</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NumericAggregate_Mean" xml:space="preserve">
+    <value>Среднее</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NumericAggregate_StdDev" xml:space="preserve">
+    <value>Стандартное отклонение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NumericAggregate_Sum" xml:space="preserve">
+    <value>Сумма</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NumericAggregate_Median" xml:space="preserve">
+    <value>Медиана</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SelectOne_Max" xml:space="preserve">
+    <value>Максимум</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SelectOne_Min" xml:space="preserve">
+    <value>Минимум</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ViewGroup_" xml:space="preserve">
+    <value>Встроенные представления</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OrdinalFragmentFinder_ion_1" xml:space="preserve">
+    <value>ион 1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OrdinalFragmentFinder_ion_2" xml:space="preserve">
+    <value>ион 2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OrdinalFragmentFinder_ion_3" xml:space="preserve">
+    <value>ион 3</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OrdinalFragmentFinder_ion_4" xml:space="preserve">
+    <value>ион 4</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DeltaFragmentFinder_1_ion" xml:space="preserve">
+    <value>1 ион</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DeltaFragmentFinder_2_ions" xml:space="preserve">
+    <value>2 иона</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DeltaFragmentFinder_3_ions" xml:space="preserve">
+    <value>3 иона</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DeltaFragmentFinder_4_ions" xml:space="preserve">
+    <value>4 иона</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DeltaFragmentFinder_5_ions" xml:space="preserve">
+    <value>5 ионов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DeltaFragmentFinder_6_ions" xml:space="preserve">
+    <value>6 ионов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LastFragmentFinder_last_ion" xml:space="preserve">
+    <value>последний ион</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LastFragmentFinder_last_ion__minus__1" xml:space="preserve">
+    <value>последний ион - 1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LastFragmentFinder_last_ion__minus__2" xml:space="preserve">
+    <value>последний ион - 2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LastFragmentFinder_last_ion__minus__3" xml:space="preserve">
+    <value>последний ион - 3</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MzFragmentFinder_m_z__gt__precursor" xml:space="preserve">
+    <value>m/z &gt; прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MzFragmentFinder__m_z__gt__precursor___minus__1" xml:space="preserve">
+    <value>(m/z &gt; прекурсора) - 1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MzFragmentFinder__m_z__gt__precursor___minus__2" xml:space="preserve">
+    <value>(m/z &gt; прекурсора) - 2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MzFragmentFinder__m_z__gt__precursor___plus__1" xml:space="preserve">
+    <value>(m/z &gt; прекурсора) + 1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MzFragmentFinder__m_z__gt__precursor___plus__2" xml:space="preserve">
+    <value>(m/z &gt; прекурсора) + 2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideUniquenessConstraint_none" xml:space="preserve">
+    <value>нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideUniquenessConstraint_protein" xml:space="preserve">
+    <value>белок</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideUniquenessConstraint_gene" xml:space="preserve">
+    <value>ген</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideUniquenessConstraint_species" xml:space="preserve">
+    <value>вид</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVNormalizationMethod_global_standards" xml:space="preserve">
+    <value>Глобальные стандарты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVNormalizationMethod_medians" xml:space="preserve">
+    <value>Медианы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVNormalizationMethod_none" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVNormalizationMethod_ratio" xml:space="preserve">
+    <value>Отношение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVNormalizationMethod_tic" xml:space="preserve">
+    <value>Полный ионный ток</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVMsLevel_precursors" xml:space="preserve">
+    <value>Прекурсоры</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVMsLevel_products" xml:space="preserve">
+    <value>Ионы-продукты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVTransitions_all" xml:space="preserve">
+    <value>Все</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVTransitions_best" xml:space="preserve">
+    <value>Лучший</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVTransitions_count" xml:space="preserve">
+    <value>Количество</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IrtRegressionType_linear" xml:space="preserve">
+    <value>Линейная</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IrtRegressionType_logarithmic" xml:space="preserve">
+    <value>Логарифмическая</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityWindowWidthType_linear_range" xml:space="preserve">
+    <value>Линейный диапазон</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityWindowWidthType_resolving_power" xml:space="preserve">
+    <value>Разрешающая способность</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityWindowWidthType_fixed_width" xml:space="preserve">
+    <value>Фиксированная ширина</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityWindowWidthType_none" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ClusterMetricType_chebyshev" xml:space="preserve">
+    <value>Чебышев</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ClusterMetricType_manhattan" xml:space="preserve">
+    <value>Манхэттенское расстояние</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ClusterMetricType_pearson" xml:space="preserve">
+    <value>Пирсон</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ClusterMetricType_euclidean" xml:space="preserve">
+    <value>Евклидово</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InputFile_dda_raw" xml:space="preserve">
+    <value>Необработанные данные DDA (поиск и построение библиотеки)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InputFile_dia_raw" xml:space="preserve">
+    <value>Необработанные данные DIA (поиск и построение библиотеки)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InputFile_search_result" xml:space="preserve">
+    <value>Результаты поиска (прямое построение библиотеки)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Protocol_none" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SharedPeptides_AssignedToBestProtein" xml:space="preserve">
+    <value>Присвоены белку с наибольшим числом пептидов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SharedPeptides_AssignedToFirstProtein" xml:space="preserve">
+    <value>Присвоены первому белку</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SharedPeptides_DuplicatedBetweenProteins" xml:space="preserve">
+    <value>Дублируются между белками</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SharedPeptides_Removed" xml:space="preserve">
+    <value>Удалены (пептиды должны быть уникальны для одного белка)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SharedPeptidesGroup_AssignedToBestProtein" xml:space="preserve">
+    <value>Присвоены группе белков с наибольшим числом пептидов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SharedPeptidesGroup_AssignedToFirstProtein" xml:space="preserve">
+    <value>Присвоены первой группе белков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SharedPeptidesGroup_DuplicatedBetweenProteins" xml:space="preserve">
+    <value>Дублируются между группами белков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SharedPeptidesGroup_Removed" xml:space="preserve">
+    <value>Удалены (пептиды должны быть уникальны для одной группы белков)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeRT_Matching" xml:space="preserve">
+    <value>Совпадающие</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeRT_Overlapping" xml:space="preserve">
+    <value>Перекрывающиеся</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeRT_Preceding" xml:space="preserve">
+    <value>Предшествующие</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeRT_Unknown" xml:space="preserve">
+    <value>Неизвестно</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MsLevelOption_" xml:space="preserve">
+    <value>Все</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MsLevelOption_default" xml:space="preserve">
+    <value>По умолчанию</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Special_maximum" xml:space="preserve">
+    <value>Максимум</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Special_total" xml:space="preserve">
+    <value>Сумма</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Special_default" xml:space="preserve">
+    <value>Метод нормализации по умолчанию</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Special_calibrated" xml:space="preserve">
+    <value>Калибровочная кривая</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Simple_equalize_medians" xml:space="preserve">
+    <value>Выравнивание медиан</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Simple_global_standards" xml:space="preserve">
+    <value>Отношение к глобальным стандартам</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Simple_none" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Simple_quantile" xml:space="preserve">
+    <value>Квантиль</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Simple_tic" xml:space="preserve">
+    <value>Полный ионный ток</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Simple_ratio_to_heavy" xml:space="preserve">
+    <value>Отношение к тяжелому</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Simple_ratio_to_light" xml:space="preserve">
+    <value>Отношение к легкому</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LodCalculation_turning_point_stderr" xml:space="preserve">
+    <value>Стандартная ошибка точки перегиба билинейной модели</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BilinearRegressionFit_bilinear" xml:space="preserve">
+    <value>Билинейная</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SharedPeptidesGene_AssignedToBestProtein" xml:space="preserve">
+    <value>Присвоены гену с наибольшим числом пептидов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SharedPeptidesGene_AssignedToFirstProtein" xml:space="preserve">
+    <value>Присвоены первому гену</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SharedPeptidesGene_DuplicatedBetweenProteins" xml:space="preserve">
+    <value>Дублируются между генами</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SharedPeptidesGene_Removed" xml:space="preserve">
+    <value>Удалены (пептиды должны быть уникальны для одного гена)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GlobalQValueLevel_protein" xml:space="preserve">
+    <value>q-значение белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GlobalQValueLevel_peptide" xml:space="preserve">
+    <value>q-значение пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GlobalQValueLevel_precursor" xml:space="preserve">
+    <value>q-значение прекурсора</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

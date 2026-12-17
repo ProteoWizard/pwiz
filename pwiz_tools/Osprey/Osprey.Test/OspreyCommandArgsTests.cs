@@ -855,7 +855,7 @@ namespace pwiz.Osprey.Test
             // Japanese and Chinese: a CJK character fills two console columns, so every line must fit
             // the table width in display columns, and a flag inside CJK text (which has no spaces to
             // break at) must never be split across lines, where a user copying it gets a broken one.
-            foreach (var language in new[] { @"ja", @"zh-Hans" })
+            foreach (var language in new[] { @"ja", @"zh-Hans", @"ru", @"de", @"fr", @"es" })
             {
                 string localized;
                 using (new CultureScope(CultureInfo.GetCultureInfo(language)))
@@ -884,14 +884,14 @@ namespace pwiz.Osprey.Test
         /// differ it overwrites the committed file with the freshly generated content and then
         /// fails, so the fix is simply to review and commit the regenerated file. (CI fails the same
         /// way, flagging an argument or generated-prose change that was not regenerated.) As in
-        /// Skyline's Documentation/Help, there is one page per shipped language: en, ja, zh-Hans.
+        /// Skyline's Documentation/Help, there is one page per shipped language.
         /// </summary>
         [TestMethod]
         public void TestCommandLineHelpDocumentation()
         {
             // Each page is generated in its own language, whatever culture the suite runs in.
             var rewritten = new List<string>();
-            foreach (var language in new[] { @"en", @"ja", @"zh-Hans" })
+            foreach (var language in new[] { @"en", @"ja", @"zh-Hans", @"ru", @"de", @"fr", @"es" })
             {
                 string path = UpdateHelpPage(language);
                 if (path != null)

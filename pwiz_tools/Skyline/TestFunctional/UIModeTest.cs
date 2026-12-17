@@ -19,6 +19,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
@@ -264,12 +265,13 @@ namespace pwiz.SkylineTestFunctional
 
         public void TestPeptideToMoleculeText()
         {
-
-            // The basics
-            TestTranslate("Protein", "Molecule List");
-            TestTranslate("Proteins", "Molecule Lists");
-            TestTranslate("Modified Sequence", "Molecule");
-            TestTranslate("Peptide Sequence", "Molecule");
+            // English text is checked in English: where a language spells a word as English does,
+            // such as French "Peptide" or German "Protein", that language's replacement wins
+            LocalizationHelper.CallWithCulture(CultureInfo.GetCultureInfo("en-US"), () =>
+            {
+                TestEnglishPeptideToMoleculeText();
+                return 0;
+            });
 
             // Can't test "Modified Peptide Sequence" translation until L10N
             if (Resources.PeptideToMoleculeText_Molecule.Equals("Molecule") || !Resources.PeptideToMoleculeText_Modified_Peptide_Sequence.Equals("Modified Peptide Sequence")) 
@@ -280,8 +282,6 @@ namespace pwiz.SkylineTestFunctional
                 TestTranslate("modified peptide sequence", "molecule");
             }
 
-            TestTranslate("Peptide List", "Molecule List");
-            TestTranslate("Ion charges", "Ion adducts");
             TestTranslate(Resources.PeptideToMoleculeText_Peptide, Resources.PeptideToMoleculeText_Molecule);
             TestTranslate(Resources.PeptideToMoleculeText_Peptides, Resources.PeptideToMoleculeText_Molecules);
             TestTranslate(Resources.PeptideToMoleculeText_Protein, Resources.PeptideToMoleculeText_Molecule_List);
@@ -290,6 +290,22 @@ namespace pwiz.SkylineTestFunctional
             TestTranslate(Resources.PeptideToMoleculeText_Modified_Sequence, Resources.PeptideToMoleculeText_Molecule);
             TestTranslate(Resources.PeptideToMoleculeText_Peptide_Sequence, Resources.PeptideToMoleculeText_Molecule);
             TestTranslate(Resources.PeptideToMoleculeText_Ion_charges, Resources.PeptideToMoleculeText_Ion_adducts);
+
+            var withBoth = string.Format("{0} {1}",
+                Resources.PeptideToMoleculeText_Modified_Sequence, Resources.PeptideToMoleculeText_Molecule);
+            TestTranslate(withBoth, withBoth);
+
+        }
+
+        private void TestEnglishPeptideToMoleculeText()
+        {
+            // The basics
+            TestTranslate("Protein", "Molecule List");
+            TestTranslate("Proteins", "Molecule Lists");
+            TestTranslate("Modified Sequence", "Molecule");
+            TestTranslate("Peptide Sequence", "Molecule");
+            TestTranslate("Peptide List", "Molecule List");
+            TestTranslate("Ion charges", "Ion adducts");
 
             // Preserve keyboard accelerators where we can
             TestTranslate("&Modified Sequence:", "&Molecule:");
@@ -309,10 +325,6 @@ namespace pwiz.SkylineTestFunctional
 
             // Don't want to accidentally change a prompt "Protein Molecule" to "Molecule List Molecule"
             TestTranslate("Protein Molecule", "Protein Molecule");
-            var withBoth = string.Format("{0} {1}",
-                Resources.PeptideToMoleculeText_Modified_Sequence, Resources.PeptideToMoleculeText_Molecule);
-            TestTranslate(withBoth, withBoth);
-
         }
 
         private void TestTranslate(string input, string expected)

@@ -1204,15 +1204,6 @@ namespace pwiz.Skyline.FileUI {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Spectrum Filter.
-        /// </summary>
-        public static string ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter {
-            get {
-                return ResourceManager.GetString("ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Import Assay Library: Identify Columns.
         /// </summary>
         public static string ImportTransitionListColumnSelectDlg_Import_Assay_Library__Identify_Columns {

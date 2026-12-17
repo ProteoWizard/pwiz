@@ -1,0 +1,1072 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="AbstractChromGraphItem_CustomizeXAxis_Retention_Time" xml:space="preserve">
+    <value>Tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractChromGraphItem_CustomizeYAxis_Intensity" xml:space="preserve">
+    <value>Intensidad</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractMSGraphItem_CustomizeXAxis_MZ" xml:space="preserve">
+    <value>m/z</value>
+  </data>
+  <data name="AbstractMSGraphItem_CustomizeYAxis_Intensity" xml:space="preserve">
+    <value>Intensidad</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AggregateOp_AxisTitleCv" xml:space="preserve">
+    <value>{0} CV</value>
+  </data>
+  <data name="AggregateOp_AxisTitleCvPercent" xml:space="preserve">
+    <value>{0} CV (%)</value>
+  </data>
+  <data name="AlignmentForm_UpdateGraph_Aligned_Time" xml:space="preserve">
+    <value>Tiempo alineado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AlignmentForm_UpdateGraph_Alignment_of__0__to__1_" xml:space="preserve">
+    <value>Alineación de {0} con {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AlignmentForm_UpdateGraph_Regression_line" xml:space="preserve">
+    <value>Línea de regresión</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AlignmentForm_UpdateGraph_Time_from_Regression" xml:space="preserve">
+    <value>Tiempo de la regresión</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AlignmentForm_UpdateGraph_Waiting_for_retention_time_alignment" xml:space="preserve">
+    <value>Esperando la alineación de tiempos de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AllChromatogramsGraph_btnCancel_Click_Cancel_import" xml:space="preserve">
+    <value>Cancelar importación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AllChromatogramsGraph_Cancel_Cancel_file_import" xml:space="preserve">
+    <value>Cancelar importación de archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AllChromatogramsGraph_Finish_Close" xml:space="preserve">
+    <value>Cerrar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AllChromatogramsGraph_RemoveFailedFile_Remove_failed_file" xml:space="preserve">
+    <value>Quitar archivo con error</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AllChromatogramsGraph_Retry_Retry_import_results" xml:space="preserve">
+    <value>Reintentar importación de resultados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AllChromatogramsGraph_UpdateStatus_Hide" xml:space="preserve">
+    <value>Ocultar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaChartPropertyDlg_ValidateDotpRange__0__must_be_betwen_0_and_1" xml:space="preserve">
+    <value>El valor de corte de {0} debe ser mayor o igual que 0 y menor o igual que 1.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVHistogram2DGraphPane_Draw_Not_enough_data" xml:space="preserve">
+    <value>Datos insuficientes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVHistogram2DGraphPane_UpdateGraph_Calculating____" xml:space="preserve">
+    <value>Calculando ...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVHistogram2DGraphPane_UpdateGraph_CV" xml:space="preserve">
+    <value>CV</value>
+  </data>
+  <data name="AreaCvHistogram2DGraphPane_UpdateGraph_Log10_Mean_Area" xml:space="preserve">
+    <value>Log10 del área media</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVHistogram2DGraphPane_UpdateGraph_Median___0_" xml:space="preserve">
+    <value>Mediana: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVHistogramGraphPane_AddLabels_Calculating____" xml:space="preserve">
+    <value>Calculando ...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVHistogramGraphPane_AddLabels_Median___0_" xml:space="preserve">
+    <value>Mediana: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVHistogramGraphPane_AddLabels_Not_enough_data" xml:space="preserve">
+    <value>Datos insuficientes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVHistogramGraphPane_UpdateGraph_Below__0____1_" xml:space="preserve">
+    <value>Por debajo de {0}: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVHistogramGraphPane_UpdateGraph_CV" xml:space="preserve">
+    <value>CV</value>
+  </data>
+  <data name="AreaCVHistogramGraphPane_UpdateGraph_Frequency" xml:space="preserve">
+    <value>Frecuencia</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaCVToolbarProperties_btnOk_Click_The_maximum_log10_area_has_to_be_greater_than_the_minimum_log10_area" xml:space="preserve">
+    <value>El valor máximo de log10 del área debe ser mayor que el valor mínimo de log10 del área</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaPeptideGraphPane_UpdateAxes_Peak_Area" xml:space="preserve">
+    <value>Área del pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaReplicateGraphPane_Dotp_Cutoff_Line_Label" xml:space="preserve">
+    <value>Valor de corte de {0} - {1:F2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaReplicateGraphPane_InitFromData_Library" xml:space="preserve">
+    <value>Biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaReplicateGraphPane_Replicates_Count_Above_Below_Cutoff" xml:space="preserve">
+    <value>Réplicas por encima del valor de corte de {2}: {0}, por debajo: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaReplicateGraphPane_Tooltip_Dotp" xml:space="preserve">
+    <value>{0}:</value>
+  </data>
+  <data name="AreaReplicateGraphPane_Tooltip_Replicate" xml:space="preserve">
+    <value>Réplica:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaReplicateGraphPane_UpdateGraph_No_results_available" xml:space="preserve">
+    <value>No hay resultados disponibles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaReplicateGraphPane_UpdateGraph_Peak_Area_Normalized" xml:space="preserve">
+    <value>Área del pico normalizada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaReplicateGraphPane_UpdateGraph_Peak_Area_Percentage" xml:space="preserve">
+    <value>Porcentaje del área del pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaReplicateGraphPane_UpdateGraph_Percent_of_Regression_Peak_Area" xml:space="preserve">
+    <value>Porcentaje del área del pico de regresión</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaReplicateGraphPane_UpdateGraph_Select_a_peptide_to_see_the_peak_area_graph" xml:space="preserve">
+    <value>Seleccione un péptido para ver el gráfico de área del pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaReplicateGraphPane_UpdateGraph_Step__0_" xml:space="preserve">
+    <value>Paso {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaReplicateGraphPane_Tooltip_Total" xml:space="preserve">
+    <value>Total:</value>
+  </data>
+  <data name="AsyncChromatogramsGraph_AsyncChromatogramsGraph_Intensity" xml:space="preserve">
+    <value>Intensidad</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AsyncChromatogramsGraph_AsyncChromatogramsGraph_Retention_Time" xml:space="preserve">
+    <value>Tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AsyncChromatogramsGraph2_AsyncChromatogramsGraph2_Canceled" xml:space="preserve">
+    <value>Cancelado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromGraphItem_AddAnnotations_Explicit" xml:space="preserve">
+    <value>Explícito</value>
+    <comment>used for displaying explicit retention times in chromatogram graphs
+Needs Review:New resource</comment>
+  </data>
+  <data name="ChromGraphItem_AddAnnotations_ID" xml:space="preserve">
+    <value>ID</value>
+  </data>
+  <data name="ChromGraphItem_AddAnnotations_Predicted" xml:space="preserve">
+    <value>Predicho</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromGraphItem_Title__0____base_peak" xml:space="preserve">
+    <value>{0} - pico base</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromGraphItem_Title__0____TIC" xml:space="preserve">
+    <value>{0} - TIC</value>
+  </data>
+  <data name="ChromGraphItem_Title_Step__0_" xml:space="preserve">
+    <value>Paso {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionHistogramPane_XAxis_Name" xml:space="preserve">
+    <value>Número de réplicas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionHistogramPane_YAxis_Name" xml:space="preserve">
+    <value>Frecuencia</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlot_TargetType_Peptide" xml:space="preserve">
+    <value>Péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlot_TargetType_Precursor" xml:space="preserve">
+    <value>Precursor</value>
+  </data>
+  <data name="DetectionPlot_YScale_One" xml:space="preserve">
+    <value>Recuento de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlot_YScale_Percent" xml:space="preserve">
+    <value>% del total ({0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotData_DataRetrieved_Label" xml:space="preserve">
+    <value>"Datos recuperados correctamente."</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotData_InvalidQValue_Label" xml:space="preserve">
+    <value>Valor q no válido. No puede ser 0 ni 1.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotData_NoDataLoaded_Label" xml:space="preserve">
+    <value>No se cargaron datos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotData_NoQValuesInDocument_Label" xml:space="preserve">
+    <value>El documento no tiene valores q. Entrene el modelo mProphet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotData_NoResults_Label" xml:space="preserve">
+    <value>El documento no tiene péptidos ni cromatogramas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotData_UsePropertiesDialog_Label" xml:space="preserve">
+    <value>Use el cuadro de diálogo de propiedades o modifique el documento para actualizar el gráfico.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotData_WaitingForDocumentLoad_Label" xml:space="preserve">
+    <value>"Esperando a que se cargue el documento."</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotPane_AllRunsLine_Name" xml:space="preserve">
+    <value>todos los análisis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotPane_AtLeastLine_Name" xml:space="preserve">
+    <value>al menos {0} (de {1}) - {2:#,##0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotPane_CumulativeLine_Name" xml:space="preserve">
+    <value>acumulado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotPane_EmptyPlot_Label" xml:space="preserve">
+    <value>No hay datos disponibles para este gráfico.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotPane_EmptyPlotCanceled_Label" xml:space="preserve">
+    <value>Operación cancelada.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotPane_EmptyPlotError_Label" xml:space="preserve">
+    <value>Error al recuperar los datos del gráfico.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotPane_Label_Mean" xml:space="preserve">
+    <value>  Media: {0:#,##0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotPane_Label_Stddev" xml:space="preserve">
+    <value>  Desv. est.:{1:#,##0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotPane_WaitingForData_Label" xml:space="preserve">
+    <value>Calculando (Esc para cancelar)...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotPane_XAxis_Name" xml:space="preserve">
+    <value>Réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionPlotPane_YAxis_Name" xml:space="preserve">
+    <value>Detecciones ({0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionToolbarProperties_AtLeastNReplicates" xml:space="preserve">
+    <value>Al menos {0} réplicas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DotpDisplayOption_label" xml:space="preserve">
+    <value>Etiquetas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DotpDisplayOption_line" xml:space="preserve">
+    <value>Línea</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DotpDisplayOption_None" xml:space="preserve">
+    <value>Ninguno</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodScheduleGraph_ExportMethodScheduleGraph_Concurrent_frames" xml:space="preserve">
+    <value>Frames simultáneos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodScheduleGraph_ExportMethodScheduleGraph_Max_sampling_times" xml:space="preserve">
+    <value>Tiempos de muestreo máx.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodScheduleGraph_ExportMethodScheduleGraph_Mean_sampling_times" xml:space="preserve">
+    <value>Tiempos de muestreo medios</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodScheduleGraph_ExportMethodScheduleGraph_Redundancy_of_targets" xml:space="preserve">
+    <value>Redundancia de dianas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodScheduleGraph_ExportMethodScheduleGraph_Target_table" xml:space="preserve">
+    <value>Tabla de dianas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodScheduleGraph_ExportMethodScheduleGraph_Targets_per_frame" xml:space="preserve">
+    <value>Dianas por frame</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Extensions_CustomToString__2D_Histogram" xml:space="preserve">
+    <value>Histograma 2D</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Extensions_CustomToString_CV_2D_Histogram" xml:space="preserve">
+    <value>Histograma 2D de CV</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Extensions_CustomToString_CV_Histogram" xml:space="preserve">
+    <value>Histograma de CV</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Extensions_CustomToString_Detections_Histogram" xml:space="preserve">
+    <value>Histograma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Extensions_CustomToString_Detections_Replicates" xml:space="preserve">
+    <value>Réplicas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Extensions_CustomToString_Histogram" xml:space="preserve">
+    <value>Histograma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Extensions_CustomToString_Peptide_Comparison" xml:space="preserve">
+    <value>Comparación de péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Extensions_CustomToString_Replicate_Comparison" xml:space="preserve">
+    <value>Comparación de réplicas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Extensions_CustomToString_Run_To_Run_Regression" xml:space="preserve">
+    <value>Regresión entre análisis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Extensions_CustomToString_Scheduling" xml:space="preserve">
+    <value>Programación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Extensions_CustomToString_Score_To_Run_Regression" xml:space="preserve">
+    <value>Regresión de puntuación a análisis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FailedChromGraphItem_FailedChromGraphItem__0__load_failed__1__" xml:space="preserve">
+    <value>{0} (error de carga: {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileProgressControl_btnRetry_Click_Graph" xml:space="preserve">
+    <value>Gráfico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileProgressControl_btnRetry_Click_Log" xml:space="preserve">
+    <value>Log</value>
+  </data>
+  <data name="FileProgressControl_Finish_imported" xml:space="preserve">
+    <value>importado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileProgressControl_GetErrorLog_" xml:space="preserve">
+    <value>Hubo {0} intentos de importación fallidos.
+</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileProgressControl_GetErrorLog_2" xml:space="preserve">
+    <value>
+Estos son los 3 últimos errores:
+</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileProgressControl_Number__0____1_" xml:space="preserve">
+    <value>{0}. {1}</value>
+    <comment>3. path/to/file (in English(US))</comment>
+  </data>
+  <data name="FileProgressControl_SetStatus_" xml:space="preserve">
+    <value>En {0}:
+{1}
+</value>
+    <comment>used for user-facing error messages when importing results
+Needs Review:New resource</comment>
+  </data>
+  <data name="FileProgressControl_SetStatus_Cancel" xml:space="preserve">
+    <value>Cancelar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileProgressControl_SetStatus_canceled" xml:space="preserve">
+    <value>cancelado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileProgressControl_SetStatus_failed" xml:space="preserve">
+    <value>con error</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileProgressControl_SetStatus_Retry" xml:space="preserve">
+    <value>Reintentar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileProgressControl_SetStatus_warning" xml:space="preserve">
+    <value>advertencia</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FontSize_LARGE_large" xml:space="preserve">
+    <value>grande</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FontSize_NORMAL_normal" xml:space="preserve">
+    <value>normal</value>
+  </data>
+  <data name="FontSize_SMALL_small" xml:space="preserve">
+    <value>pequeño</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FontSize_XLARGE_x_large" xml:space="preserve">
+    <value>muy grande</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FontSize_XSMALL_x_small" xml:space="preserve">
+    <value>muy pequeño</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphChromatogram_UpdateToolbar_All" xml:space="preserve">
+    <value>Todo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphChromatogram_UpdateUI_No_base_peak_chromatogram_found" xml:space="preserve">
+    <value>No se encontró el cromatograma de pico base</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphChromatogram_UpdateUI_No_MS1_spectra_found_in_base_peak_chromatogram" xml:space="preserve">
+    <value>No se encontraron espectros MS1 en el cromatograma de pico base</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphChromatogram_UpdateUI_No_MS1_spectra_found_in_TIC_chromatogram" xml:space="preserve">
+    <value>No se encontraron espectros MS1 en el cromatograma TIC</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphChromatogram_UpdateUI_No_precursor_ion_chromatograms_found" xml:space="preserve">
+    <value>No se encontraron cromatogramas de iones precursores</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphChromatogram_UpdateUI_No_product_ion_chromatograms_found" xml:space="preserve">
+    <value>No se encontraron cromatogramas de iones producto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphChromatogram_UpdateUI_No_QC_chromatogram_found" xml:space="preserve">
+    <value>No se encontró el cromatograma de QC correspondiente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphChromatogram_UpdateUI_No_TIC_chromatogram_found" xml:space="preserve">
+    <value>No se encontró el cromatograma TIC</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphChromatogram_UpdateUI_Select_a_peptide__precursor_or_transition_to_view_its_chromatograms" xml:space="preserve">
+    <value>Seleccione un péptido, precursor o transición para ver sus cromatogramas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphData_CorrelationLabel_Measured_Time___0__" xml:space="preserve">
+    <value>Tiempo medido ({0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphData_Graph_Outliers" xml:space="preserve">
+    <value>Valores atípicos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphData_Graph_Peptides" xml:space="preserve">
+    <value>Péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphData_Graph_Peptides_Refined" xml:space="preserve">
+    <value>Péptidos refinados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphData_Graph_Predictor" xml:space="preserve">
+    <value>Predictor</value>
+  </data>
+  <data name="GraphData_Graph_Regression" xml:space="preserve">
+    <value>Regresión</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphData_Graph_Regression_Refined" xml:space="preserve">
+    <value>Regresión refinada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphData_GraphData_The_database_for_the_calculator__0__could_not_be_opened__Check_that_the_file__1__was_not_moved_or_deleted_" xml:space="preserve">
+    <value>No se pudo abrir la base de datos de la calculadora {0}. Compruebe que el archivo {1} no se haya movido ni eliminado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphData_GraphResiduals_Time_from_Prediction" xml:space="preserve">
+    <value>Diferencia con la predicción</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphData_ResidualsLabel_Time_from_Regression___0__" xml:space="preserve">
+    <value>Diferencia con la regresión ({0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFullScan_Filter_Button_Tooltip_Filter_Quadrupole_Scan_Range" xml:space="preserve">
+    <value>Filtrar intervalo de barrido del cuadrupolo</value>
+    <comment>replaces 3D graph filter button's tooltip when "ion mobility" data is actually Waters SONAR
+Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFullScan_LoadScan_Loading___" xml:space="preserve">
+    <value>Cargando...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFullScan_LoadScan_Spectrum_unavailable" xml:space="preserve">
+    <value>Espectro no disponible</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFullScan_SetSpectraUI__peak_type_not_available" xml:space="preserve">
+    <value>Los espectros {0} no están disponibles en este archivo de datos. Se muestran {1} en su lugar.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFullScan_ToolTip_mz" xml:space="preserve">
+    <value>m/z</value>
+  </data>
+  <data name="GraphFullScan_ToolTip_Intensity" xml:space="preserve">
+    <value>Intensidad</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFullScan_ToolTip_Transition" xml:space="preserve">
+    <value>Transición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFullScan_ToolTip_Summed_Intensity" xml:space="preserve">
+    <value>Intensidad sumada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphSpectrum_DoUpdate_dotp___0_0_0000_" xml:space="preserve">
+    <value>{0:0.0000}</value>
+  </data>
+  <data name="GraphSpectrum_UpdateUI_Failure_loading_spectrum__Library_may_be_corrupted" xml:space="preserve">
+    <value>Error al cargar el espectro. Es posible que la biblioteca esté dañada.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphSpectrum_ToolTip_mz">
+    <value>m/z observado:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphSpectrum_ToolTip_Intensity">
+    <value>Intensidad:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphSpectrum_ToolTip_MatchedIons">
+    <value>Iones coincidentes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphSpectrum_ToolTip_Rank">
+    <value>Rango:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphValues_Log_AxisTitle" xml:space="preserve">
+    <value>Log {0}</value>
+  </data>
+  <data name="MassErrorHistogram2DGraphPane_Graph_Mz" xml:space="preserve">
+    <value>m/z</value>
+  </data>
+  <data name="MassErrorHistogram2DGraphPane_Graph_Retention_Time" xml:space="preserve">
+    <value>Tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorHistogram2DGraphPane_ToolTip_Count_Format" xml:space="preserve">
+    <value>{0} en {1} réplicas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorHistogram2DGraphPane_ToolTip_Peptides" xml:space="preserve">
+    <value>Péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorHistogram2DGraphPane_ToolTip_Plus_N_More" xml:space="preserve">
+    <value> +{0} más</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorHistogram2DGraphPane_ToolTip_Transitions" xml:space="preserve">
+    <value>Transiciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorHistogramGraphPane_AddLabels_Mass_Errors_Unavailable" xml:space="preserve">
+    <value>Errores de masa no disponibles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorHistogramGraphPane_AddLabels_mean" xml:space="preserve">
+    <value>Media</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorHistogramGraphPane_AddLabels_standard_deviation" xml:space="preserve">
+    <value>Desviación estándar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorHistogramGraphPane_UpdateGraph_Count" xml:space="preserve">
+    <value>Recuento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorReplicateGraphPane_UpdateGraph_Mass_Error" xml:space="preserve">
+    <value>Error de masa (ppm)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorReplicateGraphPane_UpdateGraph_Mass_Error_No_Ppm" xml:space="preserve">
+    <value>Error de masa</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NotFoundChromGraphItem_NotFoundChromGraphItem__0__not_found" xml:space="preserve">
+    <value>{0} (no encontrado)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideAnnotationPairFinder_DisplayName_Peptides" xml:space="preserve">
+    <value>Péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideAnnotationPairFinder_GetDisplayText__0__CV" xml:space="preserve">
+    <value>{0} CV</value>
+  </data>
+  <data name="PeptideAnnotationPairFinder_GetDisplayText__0__CV_in__1_" xml:space="preserve">
+    <value>{0} CV en {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorBinFinder_DisplayName_Peptides" xml:space="preserve">
+    <value>Péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorBinFinder_GetDisplayText_Mass_Error" xml:space="preserve">
+    <value>{0} ppm</value>
+  </data>
+  <data name="PeptideRegressionTipProvider_RenderTip_Peptide" xml:space="preserve">
+    <value>Péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionGraphPane_RegressionGraphPane__0___at__1__points_minimum_" xml:space="preserve">
+    <value>{0} (mínimo {1} puntos)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionGraphPane_RegressionGraphPane_Current" xml:space="preserve">
+    <value>Actual</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionGraphPane_RegressionGraphPane_Missing" xml:space="preserve">
+    <value>Faltante</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionGraphPane_RegressionGraphPane_Outliers" xml:space="preserve">
+    <value>Valores atípicos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionGraphPane_RegressionGraphPane_Regression" xml:space="preserve">
+    <value>Regresión</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionGraphPane_RegressionGraphPane_Values" xml:space="preserve">
+    <value>Valores</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionUnconversion_CalculatorScoreFormat" xml:space="preserve">
+    <value>Puntuación {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RegressionUnconversion_CalculatorScoreValueFormat" xml:space="preserve">
+    <value>Puntuación {0} ({1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateGroupOp_ReplicateAxisTitle" xml:space="preserve">
+    <value>Réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RtAlignment_AxisTitleAlignedTo" xml:space="preserve">
+    <value>{0} alineado con {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTLinearRegressionGraphPane_RTLinearRegressionGraphPane_Score" xml:space="preserve">
+    <value>Puntuación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTPeptideGraphPane_UpdateAxes_Retention_Time" xml:space="preserve">
+    <value>Tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTPeptideGraphPane_UpdateAxes_Time" xml:space="preserve">
+    <value>Tiempo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTReplicateGraphPane_RTReplicateGraphPane_Measured_Time" xml:space="preserve">
+    <value>Tiempo medido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTReplicateGraphPane_UpdateGraph_No_results_available" xml:space="preserve">
+    <value>No hay resultados disponibles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTReplicateGraphPane_UpdateGraph_Select_a_peptide_to_see_the_retention_time_graph" xml:space="preserve">
+    <value>Seleccione un péptido para ver el gráfico de tiempos de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTReplicateGraphPane_UpdateGraph_Step__0__" xml:space="preserve">
+    <value>Paso {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTScheduleGraphPane_AddCurve__0__Minute_Window" xml:space="preserve">
+    <value>Ventana de {0} minutos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTScheduleGraphPane_RTScheduleGraphPane_Scheduled_Time" xml:space="preserve">
+    <value>Tiempo programado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTScheduleGraphPane_UpdateGraph_Concurrent_Accumulations" xml:space="preserve">
+    <value>Acumulaciones simultáneas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTScheduleGraphPane_UpdateGraph_Concurrent_frames" xml:space="preserve">
+    <value>Frames simultáneos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTScheduleGraphPane_UpdateGraph_Concurrent_Precursors" xml:space="preserve">
+    <value>Precursores simultáneos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTScheduleGraphPane_UpdateGraph_Concurrent_Transitions" xml:space="preserve">
+    <value>Transiciones simultáneas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTScheduleGraphPane_UpdateGraph_Max_sampling_times" xml:space="preserve">
+    <value>Tiempos de muestreo máx. (segundos)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTScheduleGraphPane_UpdateGraph_Mean_sampling_times" xml:space="preserve">
+    <value>Tiempos de muestreo medios (segundos)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTScheduleGraphPane_UpdateGraph_Redundancy_of_targets" xml:space="preserve">
+    <value>Redundancia de dianas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTScheduleGraphPane_UpdateGraph_Target" xml:space="preserve">
+    <value>Rango de la diana</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTScheduleGraphPane_UpdateGraph_Targets_per_frame" xml:space="preserve">
+    <value>Dianas por frame</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_CreateGraphDetections_Counts" xml:space="preserve">
+    <value>Detección</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_CreateGraphMassError_Mass_Errors" xml:space="preserve">
+    <value>Errores de masa</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_CreateGraphPeakArea_Peak_Areas" xml:space="preserve">
+    <value>Áreas de pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_CreateGraphRetentionTime_Retention_Times" xml:space="preserve">
+    <value>Tiempos de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumGraphItem_GetTitle__0__spectrum_for__1_" xml:space="preserve">
+    <value>Espectro {0} de {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumGraphItem_GetTitle__0__spectrum_for__1___charge__2_" xml:space="preserve">
+    <value>Espectro {0} de {1}, carga {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumGraphItem_GetTitle__0__spectrum_for_charge__1_" xml:space="preserve">
+    <value>Espectro {0} para la carga {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumGraphItem_GetTitle_spectrum_for_charge__0_" xml:space="preserve">
+    <value>espectro para la carga {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumGraphItem_Title__0__1__Charge__2__" xml:space="preserve">
+    <value>{0}{1}, carga {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumGraphItem_Title__0__1__Charge__2__3__" xml:space="preserve">
+    <value>{0}{1}, carga {2} ({3})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SummaryPeptideGraphPane_SummaryPeptideGraphPane_Peptide" xml:space="preserve">
+    <value>Péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SummaryPeptideGraphPane_UpdateAxes_Log" xml:space="preserve">
+    <value>Log</value>
+  </data>
+  <data name="SummaryReplicateGraphPane_SummaryReplicateGraphPane_Replicate" xml:space="preserve">
+    <value>Réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UnavailableChromGraphItem_UnavailableChromGraphItem_Chromatogram_information_unavailable" xml:space="preserve">
+    <value>Información del cromatograma no disponible</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UnavailableMSGraphItem_UnavailableMSGraphItem_Spectrum_information_unavailable" xml:space="preserve">
+    <value>Información del espectro no disponible</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaPeptideGraphPane_UpdateAxes_Peptide_Rank" xml:space="preserve">
+    <value>Rango del péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Extensions_CustomToString_Relative_Abundance" xml:space="preserve">
+    <value>Abundancia relativa</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Extensions_CustomToString_Relative_Abundance_Comparison" xml:space="preserve">
+    <value>Comparación de abundancia relativa</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaAbundanceComparisonGraphPane_XAxis_Replicate" xml:space="preserve">
+    <value>Réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaAbundanceComparisonGraphPane_Outliers" xml:space="preserve">
+    <value>Valores atípicos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SummaryIntensityGraphPane_SummaryIntensityGraphPane_Protein_Rank" xml:space="preserve">
+    <value>Rango de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SummaryRelativeAbundanceGraphPane_UpdateAxes_Molecule_Rank" xml:space="preserve">
+    <value>Rango de la molécula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeVolcanoPlot_BuildContextMenu_Auto_Arrange_Labels" xml:space="preserve">
+    <value>Organizar etiquetas automáticamente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeVolcanoPlot_BuildContextMenu_PauseLabelLayout" xml:space="preserve">
+    <value>Suspender colocación de etiquetas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeVolcanoPlot_BuildContextMenu_RestartLabelLayout" xml:space="preserve">
+    <value>Reanudar colocación de etiquetas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AlignmentForm_UpdateGraph_Peptides" xml:space="preserve">
+    <value>Péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeAbundanceGraph_ToolTip_PeakArea" xml:space="preserve">
+    <value>Área del pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeAbundanceGraph_ToolTip_LogPeakArea" xml:space="preserve">
+    <value>Log del área del pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeAbundanceGraph_ToolTip_Rank" xml:space="preserve">
+    <value>Rango</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeAbundanceGraph_ToolTip_Replicate_All" xml:space="preserve">
+    <value>Todo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphChromatogram_UpdateUI_No_quantitative_chromatograms_found" xml:space="preserve">
+    <value>No se encontraron cromatogramas cuantitativos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolTipImplementation_RenderTip_Calculated_Mass" xml:space="preserve">
+    <value>m/z del ion (calculado)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphChromatogram_SetRetentionTimeIdIndicators_Libraries_are_still_loading" xml:space="preserve">
+    <value>Las bibliotecas aún se están cargando</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphChromatogram_SetRetentionTimeIdIndicators_Waiting_for_retention_time_alignment" xml:space="preserve">
+    <value>Esperando la alineación de tiempos de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTLinearRegressionGraphPane_UpdateGraph_Calculating___" xml:space="preserve">
+    <value>Calculando...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphChromatogram_ShowImputedPeakBounds_Exemplary_Replicate" xml:space="preserve">
+    <value>Réplica ejemplar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LabelLayoutRunner_Start_Label_layout" xml:space="preserve">
+    <value>Colocación de etiquetas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFullScan_MobilogramRequiresHeatmap" xml:space="preserve">
+    <value>El mapa de calor debe estar visible para mostrar el movilograma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFullScan_ToggleSonarHeatmap" xml:space="preserve">
+    <value>Mostrar mapa de calor SONAR</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RulerGroupKey_ToString__0__terminal_z__1_" xml:space="preserve">
+    <value>{0}-terminal z={1}</value>
+  </data>
+  <data name="SequenceRulerMenu_DisableRulers" xml:space="preserve">
+    <value>Desactivar reglas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SequenceRulerMenu_EnableRulers" xml:space="preserve">
+    <value>Activar reglas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SequenceRulerMenu_PinRuler" xml:space="preserve">
+    <value>Anclar regla</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SequenceRulerMenu_UnpinRuler" xml:space="preserve">
+    <value>Desanclar regla</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SequenceRulerMenu_UnpinAllRulers" xml:space="preserve">
+    <value>Desanclar todas las reglas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

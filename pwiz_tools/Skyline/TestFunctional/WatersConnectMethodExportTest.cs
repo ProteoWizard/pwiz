@@ -107,14 +107,14 @@ namespace pwiz.SkylineTestFunctional
                 Assert.IsFalse(string.IsNullOrEmpty(originalToolTip), "Expected a non-empty designer tooltip.");
 
                 // The tooltip is genuinely localized: Japanese is translated (ExportMethodDlg.ja.resx)
-                // while French has no resx and falls back to invariant English, so the two differ. This
+                // while Turkish has no resx and falls back to invariant English, so the two differ. This
                 // makes the capture assertion below non-vacuous - it proves the captured value tracks
                 // the running culture rather than just echoing a single same-culture resx lookup.
                 var resources = new ComponentResourceManager(typeof(ExportMethodDlg));
-                var frenchToolTip = resources.GetString(toolTipKey, new CultureInfo("fr"));
+                var turkishToolTip = resources.GetString(toolTipKey, new CultureInfo("tr"));
                 var japaneseToolTip = resources.GetString(toolTipKey, new CultureInfo("ja"));
-                Assert.AreNotEqual(frenchToolTip, japaneseToolTip,
-                    "Expected the template-file tooltip to differ between French and Japanese.");
+                Assert.AreNotEqual(turkishToolTip, japaneseToolTip,
+                    "Expected the template-file tooltip to differ between Turkish and Japanese.");
 
                 // The captured live tooltip must equal the resx value for the culture this test runs in.
                 Assert.AreEqual(resources.GetString(toolTipKey, CultureInfo.CurrentUICulture), originalToolTip,

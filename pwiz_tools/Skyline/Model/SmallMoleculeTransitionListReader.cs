@@ -3083,6 +3083,7 @@ namespace pwiz.Skyline.Model
                     Tuple.Create(neutralLossProduct, Resources.PasteDlg_UpdateMoleculeType_Product_Neutral_Loss),
                     Tuple.Create(libraryIntensity, ModelResources.PasteDlg_UpdateMoleculeType_Library_Intensity),
                     Tuple.Create(spectrumFilter, spectrumFilter),
+                    Tuple.Create(spectrumFilter, ColumnCaptions.SpectrumFilter),
                     Tuple.Create(ignoreColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Ignore_Column),
                     // ReSharper restore StringLiteralTypo
                 })
@@ -3092,8 +3093,11 @@ namespace pwiz.Skyline.Model
                     AddSynonym(pair.Item1, pair.Item2.Replace(@"m/z", @"mz")); // Accept either m/z or mz
 
                     // Be willing to match "Ion Mobility" as well as "Explicit Ion Mobility"
-                    var strExplicit = Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility.Replace(Resources.PeptideTipProvider_RenderTip_Ion_Mobility, string.Empty);
-                    if (pair.Item2.Contains(strExplicit))
+                    var explicitIonMobility = Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility;
+                    var strExplicit = explicitIonMobility.Replace(Resources.PeptideTipProvider_RenderTip_Ion_Mobility, string.Empty);
+                    // A language that does not write "Ion Mobility" the same way inside "Explicit Ion Mobility"
+                    // leaves nothing to remove, and removing the whole header would match empty headers
+                    if (strExplicit != explicitIonMobility && pair.Item2.Contains(strExplicit))
                     {
                         AddSynonym(pair.Item1, pair.Item2.Replace(strExplicit, String.Empty));
                     }

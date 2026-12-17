@@ -1,0 +1,334 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema
+
+    Version 1.3
+
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+
+    Example:
+
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">1.3</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1">this is my long string</data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+      [base64 mime encoded serialized .NET Framework object]
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+      [base64 mime encoded string representing a byte array form of the .NET Framework object]
+    </data>
+
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+      : System.Serialization.Formatters.Binary.BinaryFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+      : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+      : using a System.ComponentModel.TypeConverter
+      : and then encoded with base64 encoding.
+  -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Category_AcquisitionInfo" xml:space="preserve">
+    <value>Medido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Category_FileInfo" xml:space="preserve">
+    <value>Archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Category_MatchInfo" xml:space="preserve">
+    <value>Coincidencia</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Category_PrecursorInfo" xml:space="preserve">
+    <value>Precursor</value>
+  </data>
+  <data name="Category_SpectrumInfo" xml:space="preserve">
+    <value>Estadísticas del espectro</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CCS" xml:space="preserve">
+    <value>CCS</value>
+  </data>
+  <data name="Charge" xml:space="preserve">
+    <value>Carga</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_CCS" xml:space="preserve">
+    <value>Sección eficaz de colisión (CCS) del ion aislado para adquirir el espectro</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_Charge" xml:space="preserve">
+    <value>Carga del precursor del ion seleccionado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_Adduct" xml:space="preserve">
+    <value>Aducto del ion seleccionado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_FileName" xml:space="preserve">
+    <value>Nombre del archivo y, posiblemente, ruta completa del archivo del que procede el espectro</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_Formula" xml:space="preserve">
+    <value>Fórmula química neutra del ion seleccionado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_IdFileName" xml:space="preserve">
+    <value>Nombre del archivo y, posiblemente, ruta completa del archivo que asignó el ion diana al espectro</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_Ion Mobility" xml:space="preserve">
+    <value>Valor sin procesar de movilidad iónica del ion aislado para adquirir el espectro (p. ej., msec, Vs/cm^2, V)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_LibraryName" xml:space="preserve">
+    <value>Nombre de la biblioteca que contiene esta coincidencia de espectro</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_PrecursorMz" xml:space="preserve">
+    <value>m/z del precursor usado para seleccionar el ion</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_RetentionTime" xml:space="preserve">
+    <value>Tiempo de retención de la adquisición del espectro</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_Score" xml:space="preserve">
+    <value>Puntuación de probabilidad usada para elegir el espectro con mejor coincidencia</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_ScoreType" xml:space="preserve">
+    <value>Tipo de la puntuación de probabilidad usada para elegir el espectro con mejor coincidencia (p. ej., valor q, probabilidad de error posterior)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_SpecIdInFile" xml:space="preserve">
+    <value>ID del espectro en el archivo de origen de los espectros</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_SpectrumCount" xml:space="preserve">
+    <value>Número de espectros medidos para este péptido en la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_PeakCount">
+    <value>Número de picos en el espectro de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_TotalIC">
+    <value>Suma de las intensidades de todos los picos del espectro de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_MirrorPeakCount">
+    <value>Número de picos distintos de cero en el espectro espejo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_MirrorTotalIC">
+    <value>Suma de las intensidades de todos los picos del espectro espejo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_KoinaDotpMatch" xml:space="preserve">
+    <value>Producto escalar (en realidad, un ángulo de contraste de raíz cuadrada normalizado; vea un ejemplo aquí: https://doi.org/10.1007/s13361-016-1408-y) entre los picos anotados de los espectros de la biblioteca y de Koina. El usuario controla qué tipos de ion se anotan y, por tanto, se incluyen en el cálculo. </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_KoinaDotpMatchFull" xml:space="preserve">
+    <value>Producto escalar (en realidad, un ángulo de contraste de raíz cuadrada normalizado) entre todos los picos del espectro de Koina y los picos del espectro de la biblioteca que coinciden con ellos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Adduct" xml:space="preserve">
+    <value>Aducto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileName" xml:space="preserve">
+    <value>Nombre de archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilePath" xml:space="preserve">
+    <value>Ruta del archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Formula" xml:space="preserve">
+    <value>Fórmula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IdFileName" xml:space="preserve">
+    <value>Nombre del archivo de ID</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobility" xml:space="preserve">
+    <value>Movilidad iónica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Label" xml:space="preserve">
+    <value>Marcaje</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryName" xml:space="preserve">
+    <value>Nombre de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorMz" xml:space="preserve">
+    <value>m/z del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTime" xml:space="preserve">
+    <value>Tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Score" xml:space="preserve">
+    <value>Puntuación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScoreType" xml:space="preserve">
+    <value>Tipo de puntuación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpecIdInFile" xml:space="preserve">
+    <value>ID del espectro en el archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumCount" xml:space="preserve">
+    <value>Recuento de espectros</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakCount">
+    <value>Recuento de picos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalIC">
+    <value>Corriente iónica total</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MirrorPeakCount">
+    <value>Recuento de picos del espectro espejo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MirrorTotalIC">
+    <value>Corriente iónica total del espectro espejo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="KoinaDotpMatch" xml:space="preserve">
+    <value>Producto escalar de Koina</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="KoinaDotpMatchFull" xml:space="preserve">
+    <value>Producto escalar completo de Koina</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_PeptidePep" xml:space="preserve">
+    <value>Probabilidad de error posterior de este péptido en todo el experimento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_PeptideQValue" xml:space="preserve">
+    <value>Valor q de este péptido en todo el experimento, el mismo para todos sus estados de carga</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_PrecursorPep" xml:space="preserve">
+    <value>Probabilidad de error posterior de este precursor en todo el experimento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_PrecursorQValue" xml:space="preserve">
+    <value>Valor q de este precursor en todo el experimento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_ProteinPep" xml:space="preserve">
+    <value>Probabilidad de error posterior en todo el experimento del grupo de proteínas con el valor q de proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_ProteinQValue" xml:space="preserve">
+    <value>Valor q en todo el experimento del grupo de proteínas de este péptido; el menor si está en más de un grupo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePep" xml:space="preserve">
+    <value>PEP del péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideQValue" xml:space="preserve">
+    <value>Valor q del péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorPep" xml:space="preserve">
+    <value>PEP del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorQValue" xml:space="preserve">
+    <value>Valor q del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinPep" xml:space="preserve">
+    <value>PEP de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinQValue" xml:space="preserve">
+    <value>Valor q de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

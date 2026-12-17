@@ -57,7 +57,7 @@ namespace pwiz.SkylineTestData
 
         private void VerifyResourceManager(ResourceManager resourceManager)
         {
-            var cultureInfos = new[] { "ja", "zh-Hans" }.Select(CultureInfo.GetCultureInfo).ToList();
+            var cultureInfos = new[] { "ja", "zh-Hans", "ru", "de", "fr", "es" }.Select(CultureInfo.GetCultureInfo).ToList();
             foreach (DictionaryEntry invariantEntry in resourceManager.GetResourceSet(CultureInfo.InvariantCulture, true, true).Cast<DictionaryEntry>().OrderBy(entry=>entry.Key))
             {
                 foreach (var cultureInfo in cultureInfos)
@@ -261,6 +261,26 @@ namespace pwiz.SkylineTestData
             if (cultureInfo.TwoLetterISOLanguageName == "zh")
             {
                 return "错误";
+            }
+
+            if (cultureInfo.TwoLetterISOLanguageName == "ru")
+            {
+                return "Ошибка";
+            }
+
+            if (cultureInfo.TwoLetterISOLanguageName == "de")
+            {
+                return "Fehler";
+            }
+
+            if (cultureInfo.TwoLetterISOLanguageName == "fr")
+            {
+                return "Erreur";
+            }
+
+            if (cultureInfo.TwoLetterISOLanguageName == "es")
+            {
+                return "Error";
             }
 
             if (string.IsNullOrEmpty(cultureInfo.Name) || cultureInfo.TwoLetterISOLanguageName == "en")

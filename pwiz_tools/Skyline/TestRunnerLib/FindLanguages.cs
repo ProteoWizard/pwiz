@@ -18,6 +18,7 @@
  */
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace TestRunnerLib
 {
@@ -37,11 +38,20 @@ namespace TestRunnerLib
                 if (file.ToLowerInvariant().StartsWith("skyline"))
                 {
                     var language = Path.GetFileName(Path.GetDirectoryName(resourcesDll));
-                    if (!_languages.Contains(language))
+                    if (!_languages.Any(listed => IsSameLanguage(listed, language)))
                         _languages.Add(language);
                 }
             }
 
+        }
+
+        /// <summary>
+        /// True if the culture already listed, such as "fr-FR", is the language
+        /// of a satellite folder, such as "fr", or that language itself.
+        /// </summary>
+        private static bool IsSameLanguage(string listed, string language)
+        {
+            return listed == language || listed.StartsWith(language + @"-");
         }
 
         public IEnumerable<string> Enumerate()

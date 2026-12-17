@@ -10,7 +10,10 @@ namespace pwiz.SkylineRunner
         private static readonly string[] INTL_ERROR_PREFIXES =
         {
             "エラー：", // ja
-            "错误："    // zh-CHS
+            "错误：",   // zh-CHS
+            "Ошибка:",  // ru
+            "Fehler:",  // de
+            "Erreur\u00A0:"  // fr, no-break space before the colon (es writes "Error:" as English does)
         };
 
         public static bool IsErrorLine(string line)

@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+		Microsoft ResX Schema
+
+		Version 1.3
+
+		The primary goals of this format is to allow a simple XML format 
+		that is mostly human readable. The generation and parsing of the 
+		various data types are done through the TypeConverter classes 
+		associated with the data types.
+
+		Example:
+
+		... ado.net/XML headers & schema ...
+		<resheader name="resmimetype">text/microsoft-resx</resheader>
+		<resheader name="version">1.3</resheader>
+		<resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+		<resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+		<data name="Name1">this is my long string</data>
+		<data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+		<data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+			[base64 mime encoded serialized .NET Framework object]
+		</data>
+		<data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+			[base64 mime encoded string representing a byte array form of the .NET Framework object]
+		</data>
+
+		There are any number of "resheader" rows that contain simple 
+		name/value pairs.
+
+		Each data row contains a name, and value. The row also contains a 
+		type or mimetype. Type corresponds to a .NET class that support 
+		text/value conversion through the TypeConverter architecture. 
+		Classes that don't support this are serialized and stored with the 
+		mimetype set.
+
+		The mimetype is used for serialized objects, and tells the 
+		ResXResourceReader how to depersist the object. This is currently not 
+		extensible. For a given mimetype the value must be set accordingly:
+
+		Note - application/x-microsoft.net.object.binary.base64 is the format 
+		that the ResXResourceWriter will generate, however the reader can 
+		read any of the formats listed below.
+
+		mimetype: application/x-microsoft.net.object.binary.base64
+		value   : The object must be serialized with 
+			: System.Serialization.Formatters.Binary.BinaryFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.soap.base64
+		value   : The object must be serialized with 
+			: System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.bytearray.base64
+		value   : The object must be serialized into a byte array 
+			: using a System.ComponentModel.TypeConverter
+			: and then encoded with base64 encoding.
+	-->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="FeatureContributions_ToReportLines_Model_sanity_check___feature_share_of_target_decoy_separation__trained_linear_model__coefficients_standardized__" xml:space="preserve">
+    <value>Comprobación de coherencia del modelo - contribución de cada característica a la separación diana-señuelo (modelo lineal entrenado, coeficientes estandarizados):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FeatureContributions_ToReportLines__unexpected_direction_" xml:space="preserve">
+    <value>(dirección inesperada)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FeatureContributions_ToReportLines_coefficient" xml:space="preserve">
+    <value>coeficiente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FeatureContributions_ToReportLines_feature" xml:space="preserve">
+    <value>característica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FeatureContributions_ToReportLines_share____" xml:space="preserve">
+    <value>proporción (%)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsData_BuildPass2_Building_1_second_pass_diagnostics_panel" xml:space="preserve">
+    <value>Creando 1 panel de diagnóstico de segunda pasada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsData_BuildPass2_Building__0__second_pass_diagnostics_panels" xml:space="preserve">
+    <value>Creando {0:N0} paneles de diagnóstico de segunda pasada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsData_ReduceToPrecs_Finding_the_best_peak_of_each_precursor_across__0__files" xml:space="preserve">
+    <value>Buscando el mejor pico de cada precursor en {0:N0} archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelDiagnosticsData_ReduceToPrecs_Finding_the_best_peak_of_each_precursor_in_1_file" xml:space="preserve">
+    <value>Buscando el mejor pico de cada precursor en 1 archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorEngine_AppendProteinBestToRows_Computing_the_protein_best_column_from_1_file" xml:space="preserve">
+    <value>Calculando la columna del mejor valor por proteína a partir de 1 archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorEngine_AppendProteinBestToRows_Computing_the_protein_best_column_from__0__files" xml:space="preserve">
+    <value>Calculando la columna del mejor valor por proteína a partir de {0:N0} archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorEngine_PassDisplayName_First_pass" xml:space="preserve">
+    <value>Primera pasada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorEngine_RunPercolatorFdr_Running__0__Percolator_on__1__precursor_candidate_peaks___" xml:space="preserve">
+    <value>Ejecutando Percolator ({0}) con {1:N0} picos candidatos de precursores...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorEngine_RunStreamingIntoProjection_Loading_Percolator_training_features_from_1_file" xml:space="preserve">
+    <value>Cargando características de entrenamiento de Percolator desde 1 archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorEngine_RunStreamingIntoProjection_Loading_Percolator_training_features_from__0__files" xml:space="preserve">
+    <value>Cargando características de entrenamiento de Percolator desde {0:N0} archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorEngine_RunStreamingIntoProjection_Selecting_training_peaks_from__0__precursor_candidate_peaks___" xml:space="preserve">
+    <value>Seleccionando picos de entrenamiento entre {0:N0} picos candidatos de precursores...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorQValues_ComputeExperimentPeptideQMap_Experiment_peptide_q_values" xml:space="preserve">
+    <value>Valores q de péptidos a nivel de experimento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorQValues_ComputeExperimentPrecursorQMap_Experiment_precursor_q_values" xml:space="preserve">
+    <value>Valores q de precursores a nivel de experimento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorQValues_ComputePepWinnerMap_Population_target_decoy_competition" xml:space="preserve">
+    <value>Competición diana-señuelo en la población</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorQValues_ComputePerRunPeptideQvalues_Per_run_peptide_q_values" xml:space="preserve">
+    <value>Valores q de péptidos por análisis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorQValues_ComputePerRunPrecursorQvalues_Per_run_precursor_q_values" xml:space="preserve">
+    <value>Valores q de precursores por análisis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorScorer_RunStreamingFirstPass_Assigning_q_values_to__0__precursor_candidate_peaks" xml:space="preserve">
+    <value>Asignando valores q a {0:N0} picos candidatos de precursores</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorScorer_RunStreamingFirstPass_Ignoring_the_saved_first_pass_model__it_has__0__features_and_this_run_scores__1___" xml:space="preserve">
+    <value>Se ignora el modelo de primera pasada guardado: tiene {0:N0} características y esta ejecución puntúa {1:N0}. Entrenando un modelo nuevo.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorScorer_RunStreamingFirstPass_Loading_Percolator_training_features_from_1_file" xml:space="preserve">
+    <value>Cargando características de entrenamiento de Percolator desde 1 archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorScorer_RunStreamingFirstPass_Loading_Percolator_training_features_from__0__files" xml:space="preserve">
+    <value>Cargando características de entrenamiento de Percolator desde {0:N0} archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorScorer_RunStreamingFirstPass_Reading_precursor_candidate_peaks_for_Percolator_from_1_file" xml:space="preserve">
+    <value>Leyendo picos candidatos de precursores para Percolator desde 1 archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorScorer_RunStreamingFirstPass_Reading_precursor_candidate_peaks_for_Percolator_from__0__files" xml:space="preserve">
+    <value>Leyendo picos candidatos de precursores para Percolator desde {0:N0} archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorScorer_RunStreamingFirstPass_Reusing_the_saved_first_pass_model_" xml:space="preserve">
+    <value>Reutilizando el modelo de primera pasada guardado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PerFileFirstPassModel_TrainAndScore_Training_the_run_s_first_pass_model_on__0__precursor_candidate_peaks" xml:space="preserve">
+    <value>Entrenando el modelo de primera pasada del análisis con {0:N0} picos candidatos de precursores</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorScorer_RunStreamingFirstPass_Scoring__0__precursor_candidate_peaks" xml:space="preserve">
+    <value>Puntuando {0:N0} picos candidatos de precursores</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorScorer_ScoreProjectionAndComputeFdrInPlace_Per_run_q_value_floors" xml:space="preserve">
+    <value>Mínimos de valor q por análisis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorScorer_ScoreProjectionAndComputeFdrInPlace_Scoring__0__precursor_candidate_peaks" xml:space="preserve">
+    <value>Puntuando {0:N0} picos candidatos de precursores</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorTrainer_DescribeCSelection_most_regularized_within__0___of_the_best" xml:space="preserve">
+    <value>el más regularizado dentro del {0:G6}% del mejor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorTrainer_DescribeCSelection_strict_maximum" xml:space="preserve">
+    <value>máximo estricto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorTrainer_TrainFoldModels_Gradient_boosted_trees___0__trees__max_depth__1__learning_rate__2__subsample__3__colsample__4_" xml:space="preserve">
+    <value>Árboles potenciados por gradiente: {0} árboles, profundidad máx. {1}, tasa de aprendizaje {2}, subsample {3}, colsample {4}, lambda {5}, alpha {6}, gamma {7}, peso mín. de nodo hijo {8}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorTrainer_TrainFoldModels_SVM_regularization_C__swept_over__0___chosen_by_cross_validation_per_fold__" xml:space="preserve">
+    <value>Regularización C de SVM (barrido sobre {0}, elegida por validación cruzada en cada partición, {1}):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorTrainer_TrainFoldModels__0__fold_cross_validation_on__1__training_peaks___2__targets_" xml:space="preserve">
+    <value>Validación cruzada de {0} particiones con {1:N0} picos de entrenamiento ({2:N0} dianas)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorTrainer_TrainFoldModels_fold__0___1___C____2_" xml:space="preserve">
+    <value>partición {0}/{1}: C = {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorTrainer_TrainProgressReporter_ReportIteration_Percolator_fold__0___1___iteration__2__of__3____4__of__5__targets___6____at__7__FDR_" xml:space="preserve">
+    <value>Percolator, partición {0}/{1}: iteración {2} de {3} ({4:N0} de {5:N0} dianas, {6:F1}% con FDR de {7:P0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PercolatorTrainer_TrainProgressReporter_ReportIteration_Percolator_iteration__0__of__1____2____of_training_targets_at__3__FDR_" xml:space="preserve">
+    <value>Percolator: iteración {0} de {1} ({2:F1}% de las dianas de entrenamiento con FDR de {3:P0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinFdrEngine_LogFirstPassSummary_First_pass_protein_FDR___0__target_groups_at__1__FDR" xml:space="preserve">
+    <value>FDR de proteínas de primera pasada: {0:N0} grupos diana con FDR de {1:P1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinFdrEngine_RunSecondPass_Protein_parsimony___0__groups" xml:space="preserve">
+    <value>Parsimonia de proteínas: {0:N0} grupos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinFdrEngine_RunSecondPass__0__of__1__scored_target_peptides_detected_at__2__experiment_level__3__FDR_" xml:space="preserve">
+    <value>{0:N0} de {1:N0} péptidos diana puntuados detectados con FDR de {3} del {2:P1} a nivel de experimento.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinFdrEngine_RunSecondPass__0__protein_groups_pass__1__protein_FDR" xml:space="preserve">
+    <value>{0:N0} grupos de proteínas superan la FDR de proteínas de {1:P1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReconciliationPlanner_Plan_Planning_cross_run_reconciliation_across__0__files" xml:space="preserve">
+    <value>Planificando la reconciliación entre análisis de {0:N0} archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReconciliationPlanner_Plan_Planning_cross_run_reconciliation_for_1_file" xml:space="preserve">
+    <value>Planificando la reconciliación entre análisis para 1 archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>
