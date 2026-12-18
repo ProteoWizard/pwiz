@@ -175,9 +175,20 @@ try {
     }
 
     # ----- smoke: the installed SkylineCmd runs on the installed runtime and reports its version -----
-    #        An install with a private runtime must use it, which the host's trace reports.
+    #        Which runtime the install must have is decided by the installer, not by what it
+    #        left behind: SkylineCmd falls back to the machine's .NET when {app}\dotnet is
+    #        missing, so an installer that lost its runtime would otherwise pass here. One with
+    #        a private runtime must have it, and SkylineCmd must use it, which the host's trace
+    #        reports; the NoNetRuntime one must leave none.
     $cmd = Join-Path $installDir 'SkylineCmd.exe'
-    $privateRuntime = Test-Path (Join-Path $installDir 'dotnet\host\fxr')
+    $runtimeDir = Join-Path $installDir 'dotnet'
+    $privateRuntime = (Split-Path -Leaf $SetupPath) -notlike '*NoNetRuntime*'
+    if ($privateRuntime -and -not (Test-Path (Join-Path $runtimeDir 'host\fxr'))) {
+        throw "The install has no private .NET runtime in $runtimeDir."
+    }
+    if (-not $privateRuntime -and (Test-Path $runtimeDir)) {
+        throw "The NoNetRuntime installer left a .NET runtime in $runtimeDir."
+    }
     $traceFile = Join-Path ([System.IO.Path]::GetTempPath()) "$appName-$version-hosttrace.txt"
     if ($privateRuntime) {
         $env:COREHOST_TRACE = '1'

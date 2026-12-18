@@ -10,9 +10,16 @@ carries the runtime as plain files in a dotnet\ folder beside the application, a
 executables look there, so the installer made from it only copies files: no administrator
 rights, nothing to wait for, and nothing already on the machine is needed or changed.
 
+The executables are written once, to look in that folder first and for a machine-wide
+runtime when it is absent, so one signed copy of them serves both the installer that
+carries the runtime and the one that does not. The folder is the only difference:
+
     . (Join-Path $PSScriptRoot 'common\PrivateDotNetRuntime.ps1')
-    $rewritten = Add-PrivateDotNetRuntime -StageDir $stage -CacheDir $cache -SdkProjectDir $repoRoot
-    Assert-PrivateDotNetRuntimeUsed -Exe (Join-Path $stage 'msconvert.exe') -Arguments '--help' `
+    $rewritten = Update-PrivateDotNetRuntimeAppHosts -StageDir $stage -CacheDir $cache -SdkProjectDir $repoRoot
+    # ... sign $stage ...
+    Copy-Item $stage $privateStage -Recurse
+    Add-PrivateDotNetRuntime -StageDir $privateStage -CacheDir $cache
+    Assert-PrivateDotNetRuntimeUsed -Exe (Join-Path $privateStage 'msconvert.exe') -Arguments '--help' `
         -ExpectedOutput 'Usage: msconvert' -TraceFile (Join-Path $outDir 'privateruntime-hosttrace.txt')
 #>
 
@@ -71,29 +78,26 @@ function Test-WindowsGuiExe([string] $Path) {
 
 <#
 .SYNOPSIS
-Puts the pinned .NET runtime in <StageDir>\dotnet and makes every framework-dependent
-executable in the stage look for its runtime there. Returns the executables it rewrote,
+Writes every framework-dependent executable in the stage again so that it looks for its
+runtime in <StageDir>\dotnet first and, when that folder is absent, where a built executable
+looks: DOTNET_ROOT, then the machine-wide install. Returns the executables it rewrote,
 relative to the stage, for the caller to check against the ones it expects. Call it before
-signing: a rewritten executable is a new file.
+signing, since a rewritten executable is a new file, and before the stage is copied for the
+installer that carries the runtime, so that both installers ship the same signed files.
 
 .PARAMETER SdkProjectDir
 A folder under the repository's global.json, so that the .NET SDK that writes the
 executables is the one that built the stage.
 #>
-function Add-PrivateDotNetRuntime {
+function Update-PrivateDotNetRuntimeAppHosts {
     param(
         [Parameter(Mandatory = $true)] [string] $StageDir,
         [Parameter(Mandatory = $true)] [string] $CacheDir,
         [Parameter(Mandatory = $true)] [string] $SdkProjectDir
     )
     Add-Type -AssemblyName System.IO.Compression.FileSystem
+    # The folder need not exist yet: only its path relative to each executable is written.
     $runtimeDir = Join-Path $StageDir $PrivateDotNetRuntimeFolder
-    if (Test-Path $runtimeDir) { Remove-Item $runtimeDir -Recurse -Force }
-    foreach ($download in $PrivateDotNetRuntimeZips) {
-        [System.IO.Compression.ZipFile]::ExtractToDirectory((Get-VerifiedDotNetDownload $download $CacheDir), $runtimeDir, $true)
-    }
-    Set-Content -Path (Join-Path $runtimeDir $PrivateDotNetRuntimeMarker) `
-        -Value "The .NET $PrivateDotNetRuntimeVersion runtime this application runs on, installed with it."
 
     # The apphost template, taken out of the verified pack each time: it is small, and a
     # copy left in the cache by an interrupted build would otherwise never be checked again.
@@ -145,11 +149,40 @@ function Add-PrivateDotNetRuntime {
 
 <#
 .SYNOPSIS
+Puts the pinned .NET runtime in <StageDir>\dotnet, with the marker that says an installer of
+ours put it there. The stage's executables must already have been written by
+Update-PrivateDotNetRuntimeAppHosts; this adds files and changes none.
+#>
+function Add-PrivateDotNetRuntime {
+    param(
+        [Parameter(Mandatory = $true)] [string] $StageDir,
+        [Parameter(Mandatory = $true)] [string] $CacheDir
+    )
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $runtimeDir = Join-Path $StageDir $PrivateDotNetRuntimeFolder
+    if (Test-Path $runtimeDir) { Remove-Item $runtimeDir -Recurse -Force }
+    foreach ($download in $PrivateDotNetRuntimeZips) {
+        [System.IO.Compression.ZipFile]::ExtractToDirectory((Get-VerifiedDotNetDownload $download $CacheDir), $runtimeDir, $true)
+    }
+    Set-Content -Path (Join-Path $runtimeDir $PrivateDotNetRuntimeMarker) `
+        -Value "The .NET $PrivateDotNetRuntimeVersion runtime this application runs on, installed with it."
+}
+
+<#
+.SYNOPSIS
 Runs an executable from a private-runtime stage and throws unless it ran, printed what it
-should, and the .NET host's own trace says it used the runtime beside it. A rewritten
-executable that still found a machine-wide runtime would fail only on a machine without
-one, which a build machine never is. The trace names the runtime folder before the runtime
-starts, so the exit code and output are what show the runtime in that folder is complete.
+should, and the .NET host's own trace says it used the runtime beside it.
+
+.DESCRIPTION
+This is the one check that the runtime folder is really used. The executables fall back to
+a machine-wide runtime when the folder is absent, by design, so that the same signed files
+serve the installer without a runtime. (A folder that exists is used even when incomplete,
+and the program then fails to start.) The cost is that a packaging mistake
+(the folder missing from the stage, or an executable not rewritten) no longer fails: it runs
+on the build machine's .NET, and on every test machine's, and fails only for a user without
+one, as "install .NET". The host writes 'app-relative location' to its trace only when it
+took the runtime from the folder. The trace names the folder before the runtime starts, so
+the exit code and output are what show the runtime in that folder is complete.
 #>
 function Assert-PrivateDotNetRuntimeUsed {
     param(

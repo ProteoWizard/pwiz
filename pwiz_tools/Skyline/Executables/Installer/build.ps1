@@ -16,9 +16,11 @@ Packaging pipeline on top of the Skyline build (build.bat):
      is the update manifest, the small JSON file Skyline's startup check reads to
      learn the published version, and <ProductName>-Setup-<version>.exe is that
      version's installer. Write the manifest and name the installer accordingly.
-  4. Make a second stage with a private .NET runtime: the stage plus the pinned
-     runtime from Microsoft's zips in a dotnet\ folder, and every .NET executable
-     rewritten to look for the runtime there.
+  4. Rewrite every .NET executable in the stage to look for its runtime in a dotnet\
+     folder beside it first, and for a machine-wide one without it. Make a second stage
+     with a private .NET runtime: a copy of the stage plus the pinned runtime from
+     Microsoft's zips in that dotnet\ folder. Sign Skyline's executables once and copy
+     them signed into the second stage.
   5. Zip each stage, the installed tree under a <ProductName> folder, for running
      Skyline without installing it: <ProductName>-<version>.zip with the private
      runtime, <ProductName>-NoNetRuntime-<version>.zip without. Copy
@@ -45,10 +47,11 @@ projects Skyline references are all rebuilt here.
 
 .PARAMETER SignKeyAlias
 The KeyLocker key alias to sign with; given together with -SignCertFile. Skyline's own
-executables are then signed in both stages, before the zips and the installers are made
-from them, and Inno signs each uninstaller and Setup.exe as it compiles, all through
-scripts\misc\Sign-WithKeyLocker.ps1. Each file signed uses one KeyLocker signature: ten
-for a release (three executables in each stage, two uninstallers, two installers).
+executables are then signed once, before the private-runtime stage is copied from the stage
+and the zips and the installers are made from them, and Inno signs each uninstaller and
+Setup.exe as it compiles, all through scripts\misc\Sign-WithKeyLocker.ps1. Each file signed
+uses one KeyLocker signature: seven for a release (three executables, two uninstallers,
+two installers).
 Unsigned when omitted.
 
 .PARAMETER SignCertFile
@@ -128,10 +131,11 @@ if ($Official -and $informationalVersion -match '\(.* build\)') {
 # ...) and our DLLs are not signed yet, to keep the signature count low, and third-party
 # files (7za.exe, the .NET runtime, which Microsoft signed) are left as they came.
 $signScript = Join-Path $repoRoot 'scripts\misc\Sign-WithKeyLocker.ps1'
+$signedExecutables = @($channelExe, 'SkylineCmd.exe', 'SkylineProcessRunner.exe')
 function Sign-StageExecutables([string] $stageDir) {
     if (-not $sign) { return }
     Write-Host "`n==> sign Skyline's executables in $stageDir" -ForegroundColor Cyan
-    $toSign = @($channelExe, 'SkylineCmd.exe', 'SkylineProcessRunner.exe') | ForEach-Object {
+    $toSign = $signedExecutables | ForEach-Object {
         $path = Join-Path $stageDir $_
         if (-not (Test-Path $path)) { throw "expected $_ in $stageDir to sign it, but it is missing" }
         $path
@@ -247,35 +251,43 @@ Write-Host "    product  $productName"
 Write-Host "    folder   $installUrl"
 Write-Host "    manifest $manifestPath"
 
-# 4. Private-runtime stage: the stage plus the .NET runtime in a dotnet\ folder beside
-#    Skyline, with every .NET executable written again to look there
+# 4a. Every .NET executable in the stage is written again to look for its runtime in a
+#    dotnet\ folder beside it, and for a machine-wide runtime when there is none
 #    (scripts\installer\common\PrivateDotNetRuntime.ps1, shared with the ProteoWizard
-#    installer, which also pins the runtime version). Made before anything is signed,
-#    because writing an executable again drops its signature.
+#    installer, which also pins the runtime version). Every zip and installer carries these
+#    same files; the private-runtime ones add the folder. Writing an executable again drops
+#    its signature, so this comes before signing (4c).
 . (Join-Path $pwizSharpInstaller 'common\PrivateDotNetRuntime.ps1')
-Write-Host "`n==> private-runtime stage (.NET $PrivateDotNetRuntimeVersion)" -ForegroundColor Cyan
-$privateStageDir = Join-Path $OutputDir 'stage-privateruntime'
-if (Test-Path $privateStageDir) { Remove-Item $privateStageDir -Recurse -Force }
-Copy-Item $stagingDir $privateStageDir -Recurse
-$rewritten = Add-PrivateDotNetRuntime -StageDir $privateStageDir -CacheDir $cacheDir -SdkProjectDir $skylineDir
-Write-Host "    runtime in $privateStageDir\$PrivateDotNetRuntimeFolder; looking there: $($rewritten -join ', ')"
-# One left as built would still look for a machine-wide runtime, and only its user would
-# find out.
+Write-Host "`n==> point the executables at a private .NET runtime" -ForegroundColor Cyan
+$rewritten = Update-PrivateDotNetRuntimeAppHosts -StageDir $stagingDir -CacheDir $cacheDir -SdkProjectDir $skylineDir
+Write-Host "    rewritten: $($rewritten -join ', ')"
+# One left as built would ignore the runtime folder and look only for a machine-wide runtime,
+# and only a user without one would find out.
 $mustLookThere = @($channelExe, 'SkylineCmd.exe', 'SkylineProcessRunner.exe', 'msconvert.exe', 'BlibBuild.exe', 'BlibFilter.exe')
 $notRewritten = $mustLookThere | Where-Object { $_ -notin $rewritten }
 if ($notRewritten) {
     throw "Not pointed at the private runtime: $($notRewritten -join ', '). Each needs its .dll and .runtimeconfig.json beside it in the stage."
 }
-# A rewritten executable that still found the machine-wide runtime would fail only on a
-# machine without one, so SkylineCmd must run and the host's own trace must say it used
-# the private one.
+
+# 4b. Private-runtime stage: the stage plus the .NET runtime in dotnet\. The executables
+#    would run on the build machine's .NET without it, so SkylineCmd must run and the host's
+#    own trace must say it used the runtime in the folder. Checked before signing, so a
+#    failed build spends no signatures.
+Write-Host "`n==> private-runtime stage (.NET $PrivateDotNetRuntimeVersion)" -ForegroundColor Cyan
+$privateStageDir = Join-Path $OutputDir 'stage-privateruntime'
+if (Test-Path $privateStageDir) { Remove-Item $privateStageDir -Recurse -Force }
+Copy-Item $stagingDir $privateStageDir -Recurse
+Add-PrivateDotNetRuntime -StageDir $privateStageDir -CacheDir $cacheDir
+Write-Host "    runtime in $privateStageDir\$PrivateDotNetRuntimeFolder"
 Assert-PrivateDotNetRuntimeUsed -Exe (Join-Path $privateStageDir 'SkylineCmd.exe') -Arguments '--version' `
     -ExpectedOutput $appVersion -TraceFile (Join-Path $OutputDir 'privateruntime-hosttrace.txt')
 
-# The private stage was copied from the plain one before either was signed, because writing
-# an executable again from the template drops its signature. Both are complete now.
-Sign-StageExecutables $privateStageDir
-Sign-StageExecutables $stagingDir
+# 4c. Sign Skyline's executables once, in the stage, and copy them signed into the
+#    private-runtime stage, so that every zip and installer ships the same signed files.
+if ($sign) {
+    Sign-StageExecutables $stagingDir
+    $signedExecutables | ForEach-Object { Copy-Item (Join-Path $stagingDir $_) (Join-Path $privateStageDir $_) -Force }
+}
 
 # 5. Portable zips: the tree the installer puts in {app}, under a top-level <product>\
 #    folder, to extract and run <channel>.exe without installing (what the ClickOnce

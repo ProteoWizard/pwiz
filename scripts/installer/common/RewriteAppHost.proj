@@ -11,6 +11,19 @@
     the SDK's HostModel assembly into PowerShell, keeps it independent of which .NET the
     PowerShell running the installer build is itself on.
 
+    The executable searches AppRelative, EnvironmentVariable and Global. The host takes the
+    app-relative folder whenever it exists, ahead of DOTNET_ROOT, and fails if it is
+    incomplete; only when the folder is absent does it fall back to what a built executable
+    searches: DOTNET_ROOT, then the machine-wide install. So
+    one written executable serves the installer that carries the runtime and the one that
+    does not, and is signed once.
+
+    The list is a literal in DotNetSearchLocations below because it cannot be passed on the
+    MSBuild command line: in -p:DotNetSearchLocations=AppRelative;Global the semicolon ends
+    the property and Global is read as a switch, and escaped as %3B the semicolon is kept
+    literally and the second flag is dropped. Neither is an error; the executable is simply
+    written with AppRelative alone.
+
       dotnet msbuild RewriteAppHost.proj -t:RewriteAppHost
           -p:AppHostTemplate=<apphost.exe from the apphost pack>
           -p:AppHostDestination=<executable to write>
@@ -41,7 +54,7 @@
                    RetryDelayMilliseconds="500"
                    EnableMacOSCodeSign="false"
                    DisableCetCompat="false"
-                   DotNetSearchLocations="AppRelative"
+                   DotNetSearchLocations="AppRelative;EnvironmentVariable;Global"
                    AppRelativeDotNet="$(AppRelativeDotNet)" />
   </Target>
 
