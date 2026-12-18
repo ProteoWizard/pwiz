@@ -50,6 +50,7 @@ namespace pwiz.Osprey.Test
             TestPairedEstimator();
             TestPairedSuppressedForPartialEntrapment();
             TestFdpViewPlacementSplit();
+            TestFdpViewHalfEstimators();
             TestProteinEntrapmentView();
             TestClassCountsAndDegrade();
             TestWinFractionCoinVsSignal();
@@ -1929,8 +1930,11 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(2, exp.NEntrapmentOnTargetProteins[last]);
             Assert.AreEqual(2, exp.NEntrapmentOnEntrapmentProteins[last]);
             Assert.AreEqual(1.0, exp.Combined[last], 1e-9);                 // (1 + 1/0.5) * 4 / 12
-            Assert.AreEqual(1.0, exp.CombinedOnTargetProteins[last], 1e-9); // (1 + 1/0.25) * 2 / 10
+            Assert.AreEqual(1.0, exp.CombinedOnTargetProteins[last], 1e-9); // 2 * (1 + 0.5) / 0.25 / 12
             Assert.AreEqual(1.0, exp.CombinedOnEntrapmentProteins[last], 1e-9);
+            // No host proteins recorded: no coverage-weighted estimate.
+            Assert.IsNull(exp.CoverageWeighted);
+            Assert.IsNull(exp.CoverageWeightOnTargetProteins);
             Assert.AreEqual(0.008 * 12 * r / (1 + r), exp.ExpectedEntrapment[last], 1e-12);
             // The first target (q 0.001) admits no entrapment: every count and estimate is zero.
             Assert.AreEqual(0, exp.NEntrapmentAccepted[0]);
@@ -2007,11 +2011,106 @@ namespace pwiz.Osprey.Test
             Assert.IsTrue(batch2.FdpViews.All(v => v.HasPlacementSplit));
         }
 
+        // The two per-half estimators. A half's estimate keeps the other half in the list, so
+        // random halves of one entrapment set give the whole set's estimate on average at any
+        // half size: here every k-th entrapment precursor is the half, and the mean over the k
+        // offsets is the whole set's combined value exactly. The coverage-weighted estimate
+        // counts every accepted entrapment and scales each hit on a target protein by the
+        // share of its host the view did not accept.
+        private static void TestFdpViewHalfEstimators()
+        {
+            const int nTargets = 400, nEntrap = 100;
+            const double r = (double)nEntrap / nTargets;
+            var entries = new List<FdrEntry>();
+            var cls = new Dictionary<uint, EntrapmentClass>();
+            for (int i = 0; i < nTargets; i++)
+            {
+                entries.Add(Entry((uint)(1000 + i), false, 1000 - i, 0.00002 * (i + 1), "T" + i, 2));
+                cls[(uint)(1000 + i)] = EntrapmentClass.Target;
+            }
+            // Entrapment bunched toward the low-score end, as a calibrated search leaves it.
+            for (int i = 0; i < nEntrap; i++)
+                AddEntrap(entries, cls, (uint)(5000 + i), 300 - i, 0.004 + 0.00004 * i + 0.000001, "P" + i);
+
+            foreach (int k in new[] { 2, 5, 10 })
+            {
+                double sumOnTarget = 0, sumOnOwn = 0, whole = double.NaN;
+                for (int offset = 0; offset < k; offset++)
+                {
+                    var placement = new EntrapmentPlacement
+                    {
+                        RatioOnTargetProteins = r / k,
+                        RatioOnEntrapmentProteins = r - r / k,
+                    };
+                    for (int i = offset; i < nEntrap; i += k)
+                        placement.OnTargetProteinBaseIds.Add((uint)(5000 + i));
+                    var view = ModelDiagnosticsData.Build(Wrap(entries), null, cls, null, r, 0.01, FdrLevel.Peptide,
+                        null, placement).FdpViews.Single(v => v.Scope == "experiment");
+                    AssertPlacementSplit(view, r, r / k, r - r / k);
+                    // A mid-sweep threshold, where the halves hold different counts.
+                    int at = view.Q.Length * 3 / 4;
+                    Assert.IsTrue(view.NEntrapmentAccepted[at] > 0 && view.NEntrapmentAccepted[at] < nEntrap);
+                    sumOnTarget += view.CombinedOnTargetProteins[at];
+                    sumOnOwn += view.CombinedOnEntrapmentProteins[at];
+                    whole = view.Combined[at];
+                }
+                Assert.AreEqual(whole, sumOnTarget / k, 1e-12, @"half of 1/" + k);
+                Assert.AreEqual(whole, sumOnOwn / k, 1e-12, @"complement of 1/" + k);
+            }
+
+            // Coverage weights. Two host proteins: protein 0 has 1600 library target precursors,
+            // of which the search holds these 400; protein 1 has 50 and none in the search. Half
+            // the entrapment sits on each.
+            var hosted = new EntrapmentPlacement
+            {
+                RatioOnTargetProteins = r,
+                RatioOnEntrapmentProteins = 0,
+                TargetPrecursorsByProtein = new[] { 1600, 50 },
+            };
+            for (int i = 0; i < nTargets; i++)
+                hosted.HostProteinByBaseId[(uint)(1000 + i)] = 0;
+            for (int i = 0; i < nEntrap; i++)
+            {
+                hosted.OnTargetProteinBaseIds.Add((uint)(5000 + i));
+                hosted.HostProteinByBaseId[(uint)(5000 + i)] = i % 2;
+            }
+            Assert.IsTrue(hosted.HasHostProteins);
+            Assert.AreEqual(1, hosted.HostProteinOf(5001));
+            Assert.AreEqual(EntrapmentPlacement.NO_HOST_PROTEIN, hosted.HostProteinOf(9999));
+            var data = ModelDiagnosticsData.Build(Wrap(entries), null, cls, null, r, 0.01, FdrLevel.Peptide,
+                null, hosted);
+            foreach (var view in data.FdpViews)
+            {
+                Assert.IsNotNull(view.CoverageWeighted, view.Label);
+                Assert.AreEqual(view.Q.Length, view.CoverageWeighted.Length, view.Label);
+                // All 400 targets are at q <= 0.008 <= COVERAGE_Q, so protein 0's weight is
+                // 1 - 400/1600 = 0.75 and protein 1's, with nothing accepted, is 1.
+                for (int i = 0; i < view.Q.Length; i++)
+                {
+                    int nP = view.NEntrapmentAccepted[i];
+                    // Entrapment is accepted in index order, even indices on protein 0.
+                    int onFirst = (nP + 1) / 2, onSecond = nP - onFirst;
+                    double weightSum = 0.75 * onFirst + onSecond;
+                    Assert.AreEqual(weightSum, view.CoverageWeightOnTargetProteins[i], 1e-9, view.Label);
+                    Assert.AreEqual((nP + weightSum / r) / (view.NTargetAccepted[i] + nP), view.CoverageWeighted[i],
+                        1e-12, view.Label);
+                    // Never above the plain half estimate, which gives every hit the weight 1.
+                    Assert.IsTrue(view.CoverageWeighted[i] <= view.CombinedOnTargetProteins[i] + 1e-12, view.Label);
+                }
+            }
+            // A host with no accepted targets and full weight on every hit reproduces the plain estimate.
+            hosted.TargetPrecursorsByProtein = new[] { 0, 0 };
+            var unweighted = ModelDiagnosticsData.Build(Wrap(entries), null, cls, null, r, 0.01, FdrLevel.Peptide,
+                null, hosted).FdpViews.Single(v => v.Scope == "experiment");
+            for (int i = 0; i < unweighted.Q.Length; i++)
+                Assert.AreEqual(unweighted.Combined[i], unweighted.CoverageWeighted[i], 1e-12);
+        }
+
         /// <summary>
         /// The split's invariants at every threshold of <paramref name="view"/>: the two halves
-        /// sum to the entrapment accepted, each half's combined estimate follows the FDRBench
-        /// formula at its own ratio, and the expectation is the combined estimator at FDP = q
-        /// solved for the entrapment count.
+        /// sum to the entrapment accepted, each half's estimate is its count scaled to the whole
+        /// list (the other half left in it), and the expectation is the combined estimator at
+        /// FDP = q solved for the entrapment count.
         /// </summary>
         private static void AssertPlacementSplit(ModelDiagnosticsData.FdpView view, double r, double rOnTarget, double rOnOwn)
         {
@@ -2038,8 +2137,9 @@ namespace pwiz.Osprey.Test
                 int nOnOwn = view.NEntrapmentOnEntrapmentProteins[i];
                 Assert.AreEqual(nP, nOnTarget + nOnOwn, at);
                 Assert.AreEqual((1.0 + 1.0 / r) * nP / (nT + nP), view.Combined[i], 1e-12, at);
-                Assert.AreEqual((1.0 + 1.0 / rOnTarget) * nOnTarget / (nT + nOnTarget), view.CombinedOnTargetProteins[i], 1e-12, at);
-                Assert.AreEqual((1.0 + 1.0 / rOnOwn) * nOnOwn / (nT + nOnOwn), view.CombinedOnEntrapmentProteins[i], 1e-12, at);
+                Assert.AreEqual(nOnTarget * (1.0 + r) / rOnTarget / (nT + nP), view.CombinedOnTargetProteins[i], 1e-12, at);
+                if (rOnOwn > 0)
+                    Assert.AreEqual(nOnOwn * (1.0 + r) / rOnOwn / (nT + nP), view.CombinedOnEntrapmentProteins[i], 1e-12, at);
                 Assert.AreEqual(view.Q[i] * (nT + nP) * r / (1.0 + r), view.ExpectedEntrapment[i], 1e-12, at);
             }
         }
