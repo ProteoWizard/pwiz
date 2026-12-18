@@ -114,6 +114,7 @@ namespace pwiz.Skyline
         public static readonly Func<string> NUM_VALUE = () => CommandArgUsage.CommandArgs_NUM_VALUE;
         public static readonly Func<string> NUM_LIST_VALUE = () => CommandArgUsage.CommandArgs_NUM_LIST_VALUE;
         public static readonly Func<string> NAME_VALUE = () => CommandArgUsage.CommandArgs_NAME_VALUE;
+        public static readonly Func<string> ALGORITHM_VALUE = () => CommandArgUsage.CommandArgs_ALGORITHM_VALUE;
         public static readonly Func<string> ANNOTATION_VALUES_VALUE = () => CommandArgUsage.CommandArgs_ANNOTATION_VALUES_VALUE;
         public static readonly Func<string> FEATURE_NAME_VALUE = () => CommandArgUsage.CommandArgs_FEATURE_NAME_VALUE;
         public static readonly Func<string> REPORT_NAME_VALUE = () => CommandArgUsage.CommandArgs_REPORT_NAME_VALUE;
@@ -156,7 +157,7 @@ namespace pwiz.Skyline
         {
             FEATURE_NAME_VALUE, REPORT_NAME_VALUE, PIPE_NAME_VALUE, REGEX_VALUE, SERVER_URL_VALUE, USERNAME_VALUE,
             PASSWORD_VALUE, COMMAND_VALUE, COMMAND_ARGUMENTS_VALUE, PROGRAM_MACRO_VALUE, LABEL_VALUE, NAME_VALUE,
-            ANNOTATION_TARGET_LIST_VALUE, ANNOTATION_VALUES_VALUE
+            ANNOTATION_TARGET_LIST_VALUE, ANNOTATION_VALUES_VALUE, ALGORITHM_VALUE
         }.Concat(PATH_TYPE_VALUES));
 
         // For value examples that should wrap but do not contain '|' characters
@@ -1315,9 +1316,38 @@ namespace pwiz.Skyline
             (c, p) => c.IntegrateAll = p.ValueBool)
             { OptionalValue = true };
 
+        // The value which sets an algorithm setting back to what Skyline does on its own
+        public const string ARG_VALUE_ALGORITHM_DEFAULT = "default";
+
+        public static readonly Argument ARG_ALGORITHM_LIBRARY = new Argument(@"algorithm-library", PATH_TO_FILE,
+            (c, p) => c.AlgorithmLibraryPaths.Add(p.ValueFullPath));
+        public static readonly Argument ARG_PEAK_DETECTOR = new DocArgument(@"peak-detector", ALGORITHM_VALUE,
+            (c, p) => c.PeakDetector = p.Value) { WrapValue = true };
+        public static readonly Argument ARG_PEAK_SCORER = new DocArgument(@"peak-scorer", ALGORITHM_VALUE,
+            (c, p) => c.PeakScorer = p.Value) { WrapValue = true };
+        public static readonly Argument ARG_BACKGROUND_ESTIMATOR = new DocArgument(@"background-estimator", ALGORITHM_VALUE,
+            (c, p) => c.BackgroundEstimator = p.Value) { WrapValue = true };
+        public static readonly Argument ARG_PEAK_INTEGRATOR = new DocArgument(@"peak-integrator", ALGORITHM_VALUE,
+            (c, p) => c.PeakIntegrator = p.Value) { WrapValue = true };
+
+        public List<string> AlgorithmLibraryPaths { get; } = new List<string>();
+        public string PeakDetector { get; private set; }
+        public string PeakScorer { get; private set; }
+        public string BackgroundEstimator { get; private set; }
+        public string PeakIntegrator { get; private set; }
+
+        public bool AlgorithmSettings
+        {
+            get
+            {
+                return AlgorithmLibraryPaths.Count > 0 || PeakDetector != null || PeakScorer != null ||
+                       BackgroundEstimator != null || PeakIntegrator != null;
+            }
+        }
+
         public static readonly ArgumentGroup GROUP_DOCUMENT_SETTINGS = new ArgumentGroup(() => CommandArgUsage.CommandArgs_GROUP_DOCUMENT_SETTINGS, false,
                 ARG_ADD_ANNOTATIONS_NAME, ARG_ADD_ANNOTATIONS_TARGETS, ARG_ADD_ANNOTATIONS_TYPE, ARG_ADD_ANNOTATIONS_VALUES, ARG_ADD_ANNOTATIONS_FILE, ARG_ADD_ANNOTATIONS_CONFLICT_RESOLUTION,
-                ARG_INTEGRATE_ALL) 
+                ARG_INTEGRATE_ALL, ARG_ALGORITHM_LIBRARY, ARG_PEAK_DETECTOR, ARG_PEAK_SCORER, ARG_BACKGROUND_ESTIMATOR, ARG_PEAK_INTEGRATOR) 
             { LeftColumnWidth = 36, Validate = c => c.ValidateAddAnnotationsArgs()};
         public string AddAnnotationsFile { get; private set; }
         public bool AddingAnnotationsFile { get { return !string.IsNullOrEmpty(AddAnnotationsFile) || !string.IsNullOrEmpty(AddAnnotationsName); } }

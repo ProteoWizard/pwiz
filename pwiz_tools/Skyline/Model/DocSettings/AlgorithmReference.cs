@@ -163,6 +163,47 @@ namespace pwiz.Skyline.Model.DocSettings
             }
         }
 
+        public const char NAME_SEPARATOR = '/';
+        public const char PARAMETER_SEPARATOR = ':';
+        public const char VALUE_SEPARATOR = '=';
+
+        /// <summary>
+        /// Returns the reference which a piece of text of the form
+        /// "library/algorithm:name=value:name=value" stands for.
+        /// </summary>
+        /// <exception cref="FormatException">The text does not have that form</exception>
+        public static AlgorithmReference Parse(string text)
+        {
+            var parts = (text ?? string.Empty).Split(PARAMETER_SEPARATOR);
+            var names = parts[0].Split(NAME_SEPARATOR);
+            bool valid = names.Length == 2 && !names.Any(string.IsNullOrWhiteSpace);
+            var parameters = new List<KeyValuePair<string, string>>();
+            foreach (var part in parts.Skip(1))
+            {
+                int valueIndex = part.IndexOf(VALUE_SEPARATOR);
+                if (valueIndex <= 0)
+                    valid = false;
+                else
+                    parameters.Add(new KeyValuePair<string, string>(part.Substring(0, valueIndex), part.Substring(valueIndex + 1)));
+            }
+            if (!valid || parameters.Select(parameter => parameter.Key).Distinct().Count() != parameters.Count)
+            {
+                throw new FormatException(string.Format(
+                    DocSettingsResources.AlgorithmReference_Parse___0___does_not_name_an_algorithm__Use_the_form_library_algorithm_name_value_,
+                    text));
+            }
+            return new AlgorithmReference(names[0], names[1], parameters);
+        }
+
+        /// <summary>
+        /// Returns the text which <see cref="Parse"/> reads.
+        /// </summary>
+        public string ToParsableString()
+        {
+            return string.Concat(new[] { Library + NAME_SEPARATOR + Algorithm }.Concat(Parameters.Select(parameter =>
+                PARAMETER_SEPARATOR + parameter.Key + VALUE_SEPARATOR + parameter.Value)));
+        }
+
         public override string ToString()
         {
             string name = Library + '/' + Algorithm;

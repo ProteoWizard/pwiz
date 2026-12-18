@@ -481,6 +481,15 @@ namespace pwiz.Skyline.Model.Results {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The algorithm &apos;{0}&apos; has no parameter named &apos;{1}&apos;..
+        /// </summary>
+        public static string AlgorithmRegistry_ValidateReference_The_algorithm___0___has_no_parameter_named___1___ {
+            get {
+                return ResourceManager.GetString("AlgorithmRegistry_ValidateReference_The_algorithm___0___has_no_parameter_named___1___", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Adds up the area under the points between the peak boundaries and takes away the area under the baseline from the background method..
         /// </summary>
         public static string BaselinePeakIntegrationAlgorithm_Description {

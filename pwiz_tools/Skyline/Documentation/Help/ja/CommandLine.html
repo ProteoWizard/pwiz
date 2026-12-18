@@ -311,6 +311,11 @@ http://localhost:8080</td></tr>
 <tr><td><nobr>--annotation-type</nobr>=&lt;text | number | true_false | value_list&gt;</td><td><nobr>--annotation-name操作の注釈のデータタイプを定義します</nobr>。デフォルトはテキストです。</td></tr>
 <tr><td><nobr>--annotation-values</nobr>=「&lt;value&gt;、&lt;value&gt;、&lt;value&gt;...」</td><td><nobr>--annotation-name操作でvalue_listタイプの注釈で使う値のカンマ区切りリスト</nobr>。<nobr>--annotation-type</nobr>=value_list操作でのみ必須となります。</td></tr>
 <tr><td><nobr>--integrate-all</nobr>[=True&nbsp;または&nbsp;False]</td><td>設定すると、積分領域間のシグナルに寄与するすべてのトランジションが検出されたと見なされます。設定しない場合、共溶出しているトランジションのみが検出されたと見なされます。設定にかかわらず、積分領域間の定量的トランジションのシグナルはすべて合計され、プリカーサーの [総面積] となります。</td></tr>
+<tr><td><nobr>--algorithm-library</nobr>=path/to/file（ファイル）</td><td>Load the algorithms for finding, scoring and measuring peaks which are in an algorithm library (a .dll file). The library stays loaded until Skyline closes.</td></tr>
+<tr><td><nobr>--peak-detector</nobr>=<br/>&lt;library/algorithm[:name=value]&gt;</td><td>The algorithm which finds the candidate peaks of each peptide when results are imported: the name of its library and its own name, then a value for any of its parameters (e.g. &quot;example/highest_point:width=0.5&quot;). Use &quot;default&quot; for Skyline&#39;s own peak finding.</td></tr>
+<tr><td><nobr>--peak-scorer</nobr>=<br/>&lt;library/algorithm[:name=value]&gt;</td><td>The peak score which chooses the best of the candidate peaks when results are imported. Use &quot;default&quot; for Skyline&#39;s default scoring model.</td></tr>
+<tr><td><nobr>--background-estimator</nobr>=<br/>&lt;library/algorithm[:name=value]&gt;</td><td>The algorithm which decides how much of the signal under a peak is background. Use &quot;default&quot; for the background of the peak integration algorithm.</td></tr>
+<tr><td><nobr>--peak-integrator</nobr>=<br/>&lt;library/algorithm[:name=value]&gt;</td><td>The algorithm which measures the area of a peak between its boundaries. Use &quot;default&quot; for Skyline&#39;s own integration.</td></tr>
 </table>
 <div class="RowType">ペプチド設定</div>
 <table>

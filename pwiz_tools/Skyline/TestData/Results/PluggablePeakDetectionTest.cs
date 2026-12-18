@@ -21,8 +21,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.IO;
 using pwiz.Algorithms;
+using pwiz.Algorithms.Example;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
@@ -37,7 +40,7 @@ namespace pwiz.SkylineTestData.Results
     /// and verifies that the peaks in the document are the ones the algorithm found.
     /// </summary>
     [TestClass]
-    public class PluggablePeakDetectionTest : AbstractUnitTest
+    public class PluggablePeakDetectionTest : AbstractUnitTestEx
     {
         private const string ZIP_FILE = @"TestData\Results\AsymDIA.zip";
 
@@ -142,6 +145,97 @@ namespace pwiz.SkylineTestData.Results
             }
             Assert.IsNull(FeatureNames.CalculatorFromTypeName(
                 AlgorithmPeakFeatureCalculator.MakeName(TestLibrary.NAME, EarlyPeakScore.NAME)));
+        }
+
+        /// <summary>
+        /// Loads an algorithm library and sets the algorithms of a document from the command
+        /// line, and imports results with them.
+        /// </summary>
+        [TestMethod]
+        public void TestPluggableAlgorithmCommandLine()
+        {
+            TestFilesDir = new TestFilesDir(TestContext, ZIP_FILE);
+            string docPath = TestFilesDir.GetTestPath("Asym_DIA.sky");
+            string outPath = TestFilesDir.GetTestPath("Asym_DIA_out.sky");
+            string rawPath = TestFilesDir.GetTestPath("Asym_DIA_data.mzML");
+            string libraryFolder = TestFilesDir.GetTestPath("AlgorithmLibrary");
+            Directory.CreateDirectory(libraryFolder);
+            string sourcePath = typeof(ExampleAlgorithmLibrary).Assembly.Location;
+            string assemblyPath = Path.Combine(libraryFolder, Path.GetFileName(sourcePath));
+            File.Copy(sourcePath, assemblyPath, true);
+            const string width = "0.6";
+            string detectorName = ExampleAlgorithmLibrary.NAME + AlgorithmReference.NAME_SEPARATOR +
+                                  HighestPointPeakDetectionAlgorithm.NAME;
+            string backgroundName = ExampleAlgorithmLibrary.NAME + AlgorithmReference.NAME_SEPARATOR +
+                                    LinearBackgroundAlgorithm.NAME;
+            try
+            {
+                RunCommand(true, "--in=" + docPath,
+                    "--algorithm-library=" + assemblyPath,
+                    "--peak-detector=" + detectorName + AlgorithmReference.PARAMETER_SEPARATOR +
+                    HighestPointPeakDetectionAlgorithm.PARAM_WIDTH + AlgorithmReference.VALUE_SEPARATOR + width,
+                    "--background-estimator=" + backgroundName,
+                    "--import-file=" + rawPath,
+                    "--out=" + outPath);
+                var doc = ResultsUtil.DeserializeDocument(outPath);
+                var integration = doc.Settings.TransitionSettings.Integration;
+                var detectorReference = new AlgorithmReference(ExampleAlgorithmLibrary.NAME,
+                    HighestPointPeakDetectionAlgorithm.NAME,
+                    new[] { new KeyValuePair<string, string>(HighestPointPeakDetectionAlgorithm.PARAM_WIDTH, width) });
+                Assert.AreEqual(detectorReference, integration.PeakDetector);
+                Assert.AreEqual(detectorReference, AlgorithmReference.Parse(detectorReference.ToParsableString()));
+                Assert.AreEqual(new AlgorithmReference(ExampleAlgorithmLibrary.NAME, LinearBackgroundAlgorithm.NAME),
+                    integration.BackgroundEstimator);
+                Assert.IsNull(integration.PeakScorer);
+                Assert.IsNull(integration.PeakIntegrator);
+                Assert.AreEqual(2, doc.MoleculeTransitionGroupCount);
+                foreach (var nodeGroup in doc.MoleculeTransitionGroups)
+                {
+                    // The peak has the width which the detector was told to give it
+                    var chromInfo = nodeGroup.Results[0][0];
+                    Assert.IsNotNull(chromInfo.StartRetentionTime);
+                    Assert.AreEqual(0.6, chromInfo.EndRetentionTime.Value - chromInfo.StartRetentionTime.Value, 0.04);
+                    Assert.IsNotNull(chromInfo.Area);
+                }
+
+                // Text which does not name an algorithm
+                const string nonsense = "nonsense";
+                CheckRunCommandOutputContains(string.Format(
+                        DocSettingsResources.AlgorithmReference_Parse___0___does_not_name_an_algorithm__Use_the_form_library_algorithm_name_value_,
+                        nonsense),
+                    RunCommand(false, "--in=" + outPath, "--peak-detector=" + nonsense));
+                // An algorithm of the wrong kind
+                CheckRunCommandOutputContains(string.Format(
+                        ResultsResources.AlgorithmRegistry_GetAlgorithm_The_algorithm___0___from___1___is_not_available__Install_the_tool_that_provides_it_,
+                        LinearBackgroundAlgorithm.NAME, ExampleAlgorithmLibrary.NAME),
+                    RunCommand(false, "--in=" + outPath, "--peak-detector=" + backgroundName));
+                // A parameter which the algorithm does not have
+                const string badParameter = "bogus";
+                CheckRunCommandOutputContains(string.Format(
+                        ResultsResources.AlgorithmRegistry_ValidateReference_The_algorithm___0___has_no_parameter_named___1___,
+                        HighestPointPeakDetectionAlgorithm.NAME, badParameter),
+                    RunCommand(false, "--in=" + outPath, "--peak-detector=" + detectorName +
+                                                         AlgorithmReference.PARAMETER_SEPARATOR + badParameter +
+                                                         AlgorithmReference.VALUE_SEPARATOR + "1"));
+                // A file which is not an algorithm library
+                CheckRunCommandOutputContains(string.Format(
+                        ResultsResources.AlgorithmLibraryLoader_Load_Failed_to_load_the_algorithm_library___0___, rawPath),
+                    RunCommand(false, "--in=" + outPath, "--algorithm-library=" + rawPath));
+
+                // Back to what Skyline does on its own
+                RunCommand(true, "--in=" + outPath,
+                    "--peak-detector=" + CommandArgs.ARG_VALUE_ALGORITHM_DEFAULT,
+                    "--background-estimator=" + CommandArgs.ARG_VALUE_ALGORITHM_DEFAULT,
+                    "--save");
+                doc = ResultsUtil.DeserializeDocument(outPath);
+                Assert.AreEqual(new TransitionIntegration().ChangeIntegrateAll(
+                        doc.Settings.TransitionSettings.Integration.IsIntegrateAll),
+                    doc.Settings.TransitionSettings.Integration);
+            }
+            finally
+            {
+                AlgorithmRegistry.Unregister(ExampleAlgorithmLibrary.NAME);
+            }
         }
 
         private class TestLibrary : IAlgorithmLibrary

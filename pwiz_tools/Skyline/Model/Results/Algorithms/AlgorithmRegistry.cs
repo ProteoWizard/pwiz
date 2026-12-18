@@ -17,6 +17,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -131,6 +132,28 @@ namespace pwiz.Skyline.Model.Results.Algorithms
                 peakIntegrators[reference] = peakIntegrator;
             }
             return peakIntegrator;
+        }
+
+        /// <summary>
+        /// Returns the algorithm of the given kind that a reference names, after checking that
+        /// every parameter the reference gives a value to is a parameter of the algorithm.
+        /// </summary>
+        /// <exception cref="InvalidDataException">The algorithm is not available, or has no such parameter</exception>
+        public static T ValidateReference<T>(AlgorithmReference reference) where T : class, IAlgorithm
+        {
+            var algorithm = GetAlgorithm<T>(reference);
+            var parameterNames = new HashSet<string>((algorithm.Parameters ?? Array.Empty<AlgorithmParameter>())
+                .Select(parameter => parameter.Name));
+            foreach (var parameter in reference.Parameters)
+            {
+                if (!parameterNames.Contains(parameter.Key))
+                {
+                    throw new InvalidDataException(string.Format(
+                        ResultsResources.AlgorithmRegistry_ValidateReference_The_algorithm___0___has_no_parameter_named___1___,
+                        reference.Algorithm, parameter.Key));
+                }
+            }
+            return algorithm;
         }
 
         /// <summary>

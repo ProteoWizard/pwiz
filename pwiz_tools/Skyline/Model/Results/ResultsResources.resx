@@ -362,6 +362,9 @@ It is recommended that you delete this file so that Skyline can create a new fil
   <data name="AlgorithmRegistry_Register_The_algorithm_library___0___was_built_for_version__1__of_the_algorithm_interface__but_this_version_of_Skyline_uses_version__2__" xml:space="preserve">
     <value>The algorithm library '{0}' was built for version {1} of the algorithm interface, but this version of Skyline uses version {2}.</value>
   </data>
+  <data name="AlgorithmRegistry_ValidateReference_The_algorithm___0___has_no_parameter_named___1___" xml:space="preserve">
+    <value>The algorithm '{0}' has no parameter named '{1}'.</value>
+  </data>
   <data name="BaselinePeakIntegrationAlgorithm_Description" xml:space="preserve">
     <value>Adds up the area under the points between the peak boundaries and takes away the area under the baseline from the background method.</value>
   </data>

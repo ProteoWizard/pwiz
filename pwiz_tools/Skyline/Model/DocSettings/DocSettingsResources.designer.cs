@@ -61,6 +61,15 @@ namespace pwiz.Skyline.Model.DocSettings {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; does not name an algorithm. Use the form library/algorithm:name=value..
+        /// </summary>
+        public static string AlgorithmReference_Parse___0___does_not_name_an_algorithm__Use_the_form_library_algorithm_name_value_ {
+            get {
+                return ResourceManager.GetString("AlgorithmReference_Parse___0___does_not_name_an_algorithm__Use_the_form_library_algorithm_name_value_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Precursor Results.
         /// </summary>
         public static string AnnotationDef_AnnotationTarget_PrecursorResults {

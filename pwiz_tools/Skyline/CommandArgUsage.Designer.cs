@@ -1132,6 +1132,60 @@ namespace pwiz.Skyline {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to &lt;library/algorithm[:name=value]&gt;.
+        /// </summary>
+        public static string CommandArgs_ALGORITHM_VALUE {
+            get {
+                return ResourceManager.GetString("CommandArgs_ALGORITHM_VALUE", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Load the algorithms for finding, scoring and measuring peaks which are in an algorithm library (a .dll file). The library stays loaded until Skyline closes..
+        /// </summary>
+        public static string _algorithm_library {
+            get {
+                return ResourceManager.GetString("_algorithm_library", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The algorithm which finds the candidate peaks of each peptide when results are imported: the name of its library and its own name, then a value for any of its parameters (e.g. "example/highest_point:width=0.5"). Use "default" for Skyline&apos;s own peak finding..
+        /// </summary>
+        public static string _peak_detector {
+            get {
+                return ResourceManager.GetString("_peak_detector", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The peak score which chooses the best of the candidate peaks when results are imported. Use "default" for Skyline&apos;s default scoring model..
+        /// </summary>
+        public static string _peak_scorer {
+            get {
+                return ResourceManager.GetString("_peak_scorer", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The algorithm which decides how much of the signal under a peak is background. Use "default" for the background of the peak integration algorithm..
+        /// </summary>
+        public static string _background_estimator {
+            get {
+                return ResourceManager.GetString("_background_estimator", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The algorithm which measures the area of a peak between its boundaries. Use "default" for Skyline&apos;s own integration..
+        /// </summary>
+        public static string _peak_integrator {
+            get {
+                return ResourceManager.GetString("_peak_integrator", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to When set all transitions contributing any signal between the integration boundaries are considered found. When not set, only transitions that are coeluting are considered found. Regardless of the setting all signal from the quantitative transitions between the integration boundaries is summed to produce the TotalArea for the precursor..
         /// </summary>
         public static string _integrate_all {

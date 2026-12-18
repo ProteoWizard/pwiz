@@ -28,6 +28,7 @@ using System.Threading;
 using System.Xml;
 using System.Xml.Serialization;
 using pwiz.PanoramaClient;
+using pwiz.Algorithms;
 using pwiz.Common.Collections;
 using pwiz.Common.CommandLine;
 using pwiz.Common.DataBinding;
@@ -50,6 +51,7 @@ using pwiz.Skyline.Model.Lib.BlibData;
 using pwiz.Skyline.Model.Optimization;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Results.Algorithms;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Model.Results.Spectra;
 using pwiz.Skyline.Model.Serialization;
@@ -448,6 +450,11 @@ namespace pwiz.Skyline
                     ModifyDocumentWithLogging(doc => doc.ChangeSettings(doc.Settings.ChangeTransitionIntegration(i => i.ChangeIntegrateAll(commandArgs.IntegrateAll.Value))),
                         AuditLogEntry.SettingsLogFunction);
                 }
+            }
+
+            if (commandArgs.AlgorithmSettings && !SetAlgorithmSettings(commandArgs))
+            {
+                return false;
             }
 
             WaitForDocumentLoaded();
@@ -1176,6 +1183,68 @@ namespace pwiz.Skyline
             LogDocumentDelta(docOriginal, Document);
             if (!docOriginal.Settings.DataSettings.AuditLogging)
                 _doc = AuditLogList.ToggleAuditLogging(_doc, false);
+        }
+
+        /// <summary>
+        /// Loads algorithm libraries, and sets which algorithms the document uses to find,
+        /// score and measure peaks.
+        /// </summary>
+        private bool SetAlgorithmSettings(CommandArgs commandArgs)
+        {
+            try
+            {
+                foreach (var libraryPath in commandArgs.AlgorithmLibraryPaths)
+                {
+                    AlgorithmLibraryLoader.Load(libraryPath);
+                }
+                var integration = Document.Settings.TransitionSettings.Integration;
+                var newIntegration = integration;
+                if (commandArgs.PeakDetector != null)
+                {
+                    newIntegration = newIntegration.ChangePeakDetector(
+                        GetAlgorithmReference<IPeakDetectionAlgorithm>(commandArgs.PeakDetector));
+                }
+                if (commandArgs.PeakScorer != null)
+                {
+                    newIntegration = newIntegration.ChangePeakScorer(
+                        GetAlgorithmReference<IPeakScoreAlgorithm>(commandArgs.PeakScorer));
+                }
+                if (commandArgs.BackgroundEstimator != null)
+                {
+                    newIntegration = newIntegration.ChangeBackgroundEstimator(
+                        GetAlgorithmReference<IBackgroundAlgorithm>(commandArgs.BackgroundEstimator));
+                }
+                if (commandArgs.PeakIntegrator != null)
+                {
+                    newIntegration = newIntegration.ChangePeakIntegrator(
+                        GetAlgorithmReference<IPeakIntegrationAlgorithm>(commandArgs.PeakIntegrator));
+                }
+                if (!Equals(integration, newIntegration))
+                {
+                    ModifyDocumentWithLogging(doc => doc.ChangeSettings(
+                            doc.Settings.ChangeTransitionIntegration(i => newIntegration)),
+                        AuditLogEntry.SettingsLogFunction);
+                }
+                return true;
+            }
+            catch (Exception x) when (x is InvalidDataException || x is FormatException)
+            {
+                _out.WriteLine(Resources.Error___0_, x.Message);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Returns the reference to an algorithm which the value of an argument names, or null
+        /// if the value says to use what Skyline does on its own.
+        /// </summary>
+        private static AlgorithmReference GetAlgorithmReference<T>(string value) where T : class, IAlgorithm
+        {
+            if (Equals(value, CommandArgs.ARG_VALUE_ALGORITHM_DEFAULT))
+                return null;
+            var reference = AlgorithmReference.Parse(value);
+            AlgorithmRegistry.ValidateReference<T>(reference);
+            return reference;
         }
 
         private bool SetPredictTranSettings(CommandArgs commandArgs)

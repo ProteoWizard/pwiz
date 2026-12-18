@@ -307,6 +307,11 @@ http://localhost:8080</td></tr>
 <tr><td><nobr>--annotation-type</nobr>=&lt;text | number | true_false | value_list&gt;</td><td>在 <nobr>--annotation-name</nobr> 操作中定义注释的数据类型。默认为文本。</td></tr>
 <tr><td><nobr>--annotation-values</nobr>=&quot;&lt;value&gt;,&nbsp;&lt;value&gt;,&nbsp;&lt;value&gt;...&quot;</td><td>在 <nobr>--annotation-name</nobr> 操作中为 value_list 类型注释提供的逗号分隔值列表。仅在 <nobr>--annotation-type</nobr>=value_list 操作中需要使用。</td></tr>
 <tr><td><nobr>--integrate-all</nobr>[=True&nbsp;或&nbsp;False]</td><td>如果设置，所有在积分边界之间贡献任何信号的离子对都会被视为找到的离子对。如未设置，只有共洗脱的离子对才视为找到的离子对。无论设置与否，积分边界之间的所有定量离子对信号都会相加，从而得出母离子的总面积。</td></tr>
+<tr><td><nobr>--algorithm-library</nobr>=路径/到/文件</td><td>Load the algorithms for finding, scoring and measuring peaks which are in an algorithm library (a .dll file). The library stays loaded until Skyline closes.</td></tr>
+<tr><td><nobr>--peak-detector</nobr>=<br/>&lt;library/algorithm[:name=value]&gt;</td><td>The algorithm which finds the candidate peaks of each peptide when results are imported: the name of its library and its own name, then a value for any of its parameters (e.g. &quot;example/highest_point:width=0.5&quot;). Use &quot;default&quot; for Skyline&#39;s own peak finding.</td></tr>
+<tr><td><nobr>--peak-scorer</nobr>=<br/>&lt;library/algorithm[:name=value]&gt;</td><td>The peak score which chooses the best of the candidate peaks when results are imported. Use &quot;default&quot; for Skyline&#39;s default scoring model.</td></tr>
+<tr><td><nobr>--background-estimator</nobr>=<br/>&lt;library/algorithm[:name=value]&gt;</td><td>The algorithm which decides how much of the signal under a peak is background. Use &quot;default&quot; for the background of the peak integration algorithm.</td></tr>
+<tr><td><nobr>--peak-integrator</nobr>=<br/>&lt;library/algorithm[:name=value]&gt;</td><td>The algorithm which measures the area of a peak between its boundaries. Use &quot;default&quot; for Skyline&#39;s own integration.</td></tr>
 </table>
 <div class="RowType">肽段设置</div>
 <table>

@@ -1046,6 +1046,24 @@ Useful in sample mixtures including multiple species.</value>
   <data name="CommandArgs_MOD_UNIMOD_VALUE_UniMod_ID__e_g___35__" xml:space="preserve">
     <value>UniMod ID (e.g. "35")</value>
   </data>
+  <data name="CommandArgs_ALGORITHM_VALUE" xml:space="preserve">
+    <value>&lt;library/algorithm[:name=value]&gt;</value>
+  </data>
+  <data name="_algorithm_library" xml:space="preserve">
+    <value>Load the algorithms for finding, scoring and measuring peaks which are in an algorithm library (a .dll file). The library stays loaded until Skyline closes.</value>
+  </data>
+  <data name="_peak_detector" xml:space="preserve">
+    <value>The algorithm which finds the candidate peaks of each peptide when results are imported: the name of its library and its own name, then a value for any of its parameters (e.g. "example/highest_point:width=0.5"). Use "default" for Skyline's own peak finding.</value>
+  </data>
+  <data name="_peak_scorer" xml:space="preserve">
+    <value>The peak score which chooses the best of the candidate peaks when results are imported. Use "default" for Skyline's default scoring model.</value>
+  </data>
+  <data name="_background_estimator" xml:space="preserve">
+    <value>The algorithm which decides how much of the signal under a peak is background. Use "default" for the background of the peak integration algorithm.</value>
+  </data>
+  <data name="_peak_integrator" xml:space="preserve">
+    <value>The algorithm which measures the area of a peak between its boundaries. Use "default" for Skyline's own integration.</value>
+  </data>
   <data name="_integrate_all" xml:space="preserve">
     <value>When set all transitions contributing any signal between the integration boundaries are considered found. When not set, only transitions that are coeluting are considered found. Regardless of the setting all signal from the quantitative transitions between the integration boundaries is summed to produce the TotalArea for the precursor.</value>
   </data>

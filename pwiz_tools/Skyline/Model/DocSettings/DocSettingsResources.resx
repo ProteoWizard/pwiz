@@ -118,6 +118,9 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="AlgorithmReference_Parse___0___does_not_name_an_algorithm__Use_the_form_library_algorithm_name_value_" xml:space="preserve">
+    <value>'{0}' does not name an algorithm. Use the form library/algorithm:name=value.</value>
+  </data>
   <data name="AnnotationDef_AnnotationTarget_PrecursorResults" xml:space="preserve">
     <value>Precursor Results</value>
   </data>
