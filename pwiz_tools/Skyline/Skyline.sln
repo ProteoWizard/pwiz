@@ -68,6 +68,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SkylineTool", "SkylineTool\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Algorithms", "..\Shared\Algorithms\Algorithms.csproj", "{7B1E3C5A-4D2F-4E8B-9A61-2C0F5D8E4B17}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AlgorithmsExample", "..\Shared\AlgorithmsExample\AlgorithmsExample.csproj", "{5C2D9E71-83A4-4F0B-B6D3-1E7A94C0F258}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SkylineNightly", "SkylineNightly\SkylineNightly.csproj", "{32A40878-3053-4FFA-96C1-23FC27D46B65}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TestConnected", "TestConnected\TestConnected.csproj", "{5D4E9180-FD66-4C11-8C16-11921865EDBD}"
@@ -258,6 +260,14 @@ Global
 		{7B1E3C5A-4D2F-4E8B-9A61-2C0F5D8E4B17}.Release|x64.Build.0 = Release|Any CPU
 		{7B1E3C5A-4D2F-4E8B-9A61-2C0F5D8E4B17}.Release|x86.ActiveCfg = Release|Any CPU
 		{7B1E3C5A-4D2F-4E8B-9A61-2C0F5D8E4B17}.Release|x86.Build.0 = Release|Any CPU
+		{5C2D9E71-83A4-4F0B-B6D3-1E7A94C0F258}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5C2D9E71-83A4-4F0B-B6D3-1E7A94C0F258}.Debug|x64.Build.0 = Debug|Any CPU
+		{5C2D9E71-83A4-4F0B-B6D3-1E7A94C0F258}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5C2D9E71-83A4-4F0B-B6D3-1E7A94C0F258}.Debug|x86.Build.0 = Debug|Any CPU
+		{5C2D9E71-83A4-4F0B-B6D3-1E7A94C0F258}.Release|x64.ActiveCfg = Release|Any CPU
+		{5C2D9E71-83A4-4F0B-B6D3-1E7A94C0F258}.Release|x64.Build.0 = Release|Any CPU
+		{5C2D9E71-83A4-4F0B-B6D3-1E7A94C0F258}.Release|x86.ActiveCfg = Release|Any CPU
+		{5C2D9E71-83A4-4F0B-B6D3-1E7A94C0F258}.Release|x86.Build.0 = Release|Any CPU
 		{32A40878-3053-4FFA-96C1-23FC27D46B65}.Debug|x64.ActiveCfg = Debug|x64
 		{32A40878-3053-4FFA-96C1-23FC27D46B65}.Debug|x64.Build.0 = Debug|x64
 		{32A40878-3053-4FFA-96C1-23FC27D46B65}.Debug|x86.ActiveCfg = Debug|x86

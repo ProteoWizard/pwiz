@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- pwiz.Algorithms.Example - a small algorithm library, as a model for anyone writing one and
+       as the library which the tests of loading a library use. It depends on nothing but the
+       contract assembly. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>pwiz.Algorithms.Example</RootNamespace>
+    <AssemblyName>pwiz.Algorithms.Example</AssemblyName>
+    <Company>University of Washington</Company>
+    <Product>ProteoWizard</Product>
+    <Copyright>Copyright (c) University of Washington 2026</Copyright>
+    <Version>1.0.0</Version>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Algorithms\Algorithms.csproj" />
+  </ItemGroup>
+</Project>

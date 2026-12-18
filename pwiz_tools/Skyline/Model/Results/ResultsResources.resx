@@ -347,6 +347,12 @@ It is recommended that you delete this file so that Skyline can create a new fil
   <data name="AlgorithmIntegration_Integrate_The_peak_integration_algorithm___0___returned__1__results_for__2__transitions_" xml:space="preserve">
     <value>The peak integration algorithm '{0}' returned {1} results for {2} transitions.</value>
   </data>
+  <data name="AlgorithmLibraryLoader_Load_Failed_to_load_the_algorithm_library___0___" xml:space="preserve">
+    <value>Failed to load the algorithm library '{0}'.</value>
+  </data>
+  <data name="AlgorithmLibraryLoader_Load_The_file___0___is_not_an_algorithm_library_" xml:space="preserve">
+    <value>The file '{0}' is not an algorithm library.</value>
+  </data>
   <data name="AlgorithmPeakDetection_DetectPeaks_The_peak_detection_algorithm___0___returned_a_peak_for__1__precursors_of_a_peptide_with__2__precursors_" xml:space="preserve">
     <value>The peak detection algorithm '{0}' returned a peak for {1} precursors of a peptide with {2} precursors.</value>
   </data>

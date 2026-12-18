@@ -24,6 +24,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Algorithms;
+using pwiz.Algorithms.Example;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Properties;
@@ -411,6 +412,79 @@ namespace pwiz.SkylineTest
             {
                 Assert.IsTrue(AlgorithmRegistry.Unregister(TestAlgorithmLibrary.NAME));
             }
+        }
+
+        /// <summary>
+        /// Tests loading an algorithm library from an assembly which is not part of Skyline, and
+        /// measuring a peak with one of its algorithms.
+        /// </summary>
+        [TestMethod]
+        public void TestAlgorithmLibraryLoader()
+        {
+            // The library is loaded from a copy of the assembly in a folder of its own, as a
+            // library which a user installed would be
+            TestContext.EnsureTestResultsDir();
+            string libraryFolder = TestContext.GetTestResultsPath(@"AlgorithmLibrary");
+            Directory.CreateDirectory(libraryFolder);
+            string sourcePath = typeof(ExampleAlgorithmLibrary).Assembly.Location;
+            string assemblyPath = Path.Combine(libraryFolder, Path.GetFileName(sourcePath));
+            File.Copy(sourcePath, assemblyPath, true);
+
+            Assert.IsNull(AlgorithmRegistry.FindAlgorithm<IBackgroundAlgorithm>(ExampleAlgorithmLibrary.NAME,
+                LinearBackgroundAlgorithm.NAME));
+            var library = AlgorithmLibraryLoader.Load(assemblyPath);
+            try
+            {
+                Assert.AreEqual(ExampleAlgorithmLibrary.NAME, library.Name);
+                // The library came from the copy, so its types are not the ones this test was compiled with
+                Assert.AreNotSame(typeof(ExampleAlgorithmLibrary), library.GetType());
+                Assert.AreEqual(typeof(ExampleAlgorithmLibrary).FullName, library.GetType().FullName);
+                CollectionAssert.Contains(AlgorithmRegistry.Libraries.ToList(), library);
+                var backgroundAlgorithm = AlgorithmRegistry.FindAlgorithm<IBackgroundAlgorithm>(
+                    ExampleAlgorithmLibrary.NAME, LinearBackgroundAlgorithm.NAME);
+                Assert.IsNotNull(backgroundAlgorithm);
+                Assert.IsNotNull(AlgorithmRegistry.FindAlgorithm<IPeakDetectionAlgorithm>(
+                    ExampleAlgorithmLibrary.NAME, HighestPointPeakDetectionAlgorithm.NAME));
+                // The file is not in use, so the library can be updated or removed while Skyline is running
+                File.Delete(assemblyPath);
+
+                // Measure a peak with the background of the library: a line between the boundaries
+                var settings = SrmSettingsList.GetDefault();
+                settings = settings.ChangeTransitionSettings(settings.TransitionSettings.ChangeIntegration(
+                    settings.TransitionSettings.Integration.ChangeBackgroundEstimator(
+                        new AlgorithmReference(ExampleAlgorithmLibrary.NAME, LinearBackgroundAlgorithm.NAME))));
+                var timeIntensities = MakeTimeIntensities(0);
+                float startTime = timeIntensities.Times[40];
+                float endTime = timeIntensities.Times[80];
+                var chromPeak = IntegratePeak(settings, timeIntensities, startTime, endTime);
+                double totalArea = GetTotalArea(timeIntensities, 40, 80);
+                double backgroundArea = (timeIntensities.Intensities[40] + timeIntensities.Intensities[80]) / 2.0 *
+                                        (endTime - startTime);
+                // The background is a little less than the area under the line, because it is never more than the signal
+                double tolerance = backgroundArea * AlgorithmAdapters.AREA_UNITS_PER_MINUTE * 0.01;
+                Assert.AreEqual(backgroundArea * AlgorithmAdapters.AREA_UNITS_PER_MINUTE, chromPeak.BackgroundArea, tolerance);
+                Assert.AreEqual((totalArea - backgroundArea) * AlgorithmAdapters.AREA_UNITS_PER_MINUTE, chromPeak.Area, tolerance);
+            }
+            finally
+            {
+                Assert.IsTrue(AlgorithmRegistry.Unregister(ExampleAlgorithmLibrary.NAME));
+            }
+
+            // A file which is not an assembly, and an assembly which is not an algorithm library
+            string textPath = Path.Combine(libraryFolder, @"NotAnAssembly.dll");
+            File.WriteAllText(textPath, @"text");
+            AssertEx.ThrowsException<InvalidDataException>(() => AlgorithmLibraryLoader.Load(textPath),
+                string.Format(ResultsResources.AlgorithmLibraryLoader_Load_Failed_to_load_the_algorithm_library___0___,
+                    textPath));
+            string contractPath = Path.Combine(libraryFolder, @"NotALibrary.dll");
+            File.Copy(typeof(IAlgorithmLibrary).Assembly.Location, contractPath, true);
+            AssertEx.ThrowsException<InvalidDataException>(() => AlgorithmLibraryLoader.Load(contractPath),
+                string.Format(ResultsResources.AlgorithmLibraryLoader_Load_The_file___0___is_not_an_algorithm_library_,
+                    contractPath));
+            string missingPath = Path.Combine(libraryFolder, @"Missing.dll");
+            AssertEx.ThrowsException<InvalidDataException>(() => AlgorithmLibraryLoader.Load(missingPath),
+                string.Format(ResultsResources.AlgorithmLibraryLoader_Load_Failed_to_load_the_algorithm_library___0___,
+                    missingPath));
         }
 
         private static ChromPeak IntegratePeak(SrmSettings settings, TimeIntensities timeIntensities, float startTime,

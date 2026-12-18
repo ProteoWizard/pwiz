@@ -436,6 +436,24 @@ namespace pwiz.Skyline.Model.Results {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Failed to load the algorithm library &apos;{0}&apos;..
+        /// </summary>
+        public static string AlgorithmLibraryLoader_Load_Failed_to_load_the_algorithm_library___0___ {
+            get {
+                return ResourceManager.GetString("AlgorithmLibraryLoader_Load_Failed_to_load_the_algorithm_library___0___", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The file &apos;{0}&apos; is not an algorithm library..
+        /// </summary>
+        public static string AlgorithmLibraryLoader_Load_The_file___0___is_not_an_algorithm_library_ {
+            get {
+                return ResourceManager.GetString("AlgorithmLibraryLoader_Load_The_file___0___is_not_an_algorithm_library_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The peak detection algorithm &apos;{0}&apos; returned a peak for {1} precursors of a peptide with {2} precursors..
         /// </summary>
         public static string AlgorithmPeakDetection_DetectPeaks_The_peak_detection_algorithm___0___returned_a_peak_for__1__precursors_of_a_peptide_with__2__precursors_ {
