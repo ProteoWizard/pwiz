@@ -134,7 +134,7 @@ namespace pwiz.Skyline.Model.Lib
 
         public static BiblioSpecLiteLibrary Load(BiblioSpecLiteSpec spec, ILoadMonitor loader)
         {
-            if (File.Exists(spec.FilePath) && new FileInfo(spec.FilePath).Length > 0)
+            if (PathEx.GetTargetFileLength(spec.FilePath) > 0)
             {
                 var library = new BiblioSpecLiteLibrary(spec);
                 if (library.Load(loader))

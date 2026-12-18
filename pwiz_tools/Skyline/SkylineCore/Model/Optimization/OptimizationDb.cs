@@ -73,7 +73,7 @@ namespace pwiz.Skyline.Model.Optimization
             // Set the modified time to the modified time for the database path
             try
             {
-                _modifiedTime = File.GetLastWriteTime(_path);
+                _modifiedTime = PathEx.GetTargetLastWriteTime(_path);
             }
             catch (Exception)
             {
