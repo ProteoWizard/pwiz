@@ -94,8 +94,8 @@ scripts/installer/
 ├── Setup.iss              ← one Inno script; the source of truth
 ├── common/                ← pieces shared with the Osprey and Skyline installers
 │   ├── DotNetDesktopRuntime.iss   the NoNetRuntime check for an installed runtime
-│   ├── PrivateDotNetRuntime.ps1   puts the pinned runtime in a stage and makes
-│   │                              its executables look there
+│   ├── PrivateDotNetRuntime.ps1   makes a stage's executables look for a runtime
+│   │                              beside them, and puts the pinned runtime there
 │   ├── RewriteAppHost.proj        the step that rewrites one executable
 │   └── InstallType.iss            standard vs version-specific install page
 ├── build.ps1              ← orchestrator: refresh pins → dotnet build →
@@ -114,8 +114,9 @@ scripts/installer/
     ├── ProteoWizard-Sharp-Setup-<ver>.exe              (~66 MB)
     ├── ProteoWizard-Sharp-NoNetRuntime-Setup-<ver>.exe (~10 MB)
     ├── installer-version.txt
-    ├── stage/             ← filtered copy of the dotnet build output
-    └── stage-privateruntime/  ← stage/ plus dotnet\, executables rewritten
+    ├── stage/             ← filtered copy of the dotnet build output,
+    │                        executables rewritten and signed
+    └── stage-privateruntime/  ← stage/ plus dotnet\
 ```
 
 ### Shared with the Osprey and Skyline installers
@@ -167,20 +168,41 @@ a full progress bar and did not respond.
 
 `ProteoWizard-Setup` now carries the runtime as plain files in `{app}\dotnet`
 (`common/PrivateDotNetRuntime.ps1`; the Skyline installer is moving to the
-same arrangement). Installing only copies files. Two details make it work:
+same arrangement). Installing only copies files. How it works, and what it costs:
 
-- **The executables are written again.** A built executable looks for a
+- **The executables are written again, once.** A built executable looks for a
   machine-wide runtime, and the SDK writes one that looks beside itself
-  (`AppHostDotNetSearch=AppRelative`) only when publishing. `Add-PrivateDotNetRuntime`
+  (`AppHostDotNetSearch`) only when publishing. `Update-PrivateDotNetRuntimeAppHosts`
   rewrites each framework-dependent executable in the stage from the apphost
   template with the SDK's own `CreateAppHost` task (`common/RewriteAppHost.proj`),
-  the one its publish target runs. This happens before signing, since a
-  rewritten executable is a new file, so the two stages are signed separately.
-- **The build proves it.** A rewritten executable that still found the machine's
-  runtime would work on every build and test machine and fail only for a user
-  without .NET. `build.ps1` runs the staged msconvert with the .NET host's trace
-  on and fails unless it reports the app-relative runtime; Installer.Tests does
-  the same for the installed one.
+  the one its publish target runs, to search `AppRelative;EnvironmentVariable;Global`:
+  `{app}\dotnet` whenever it exists, ahead of `DOTNET_ROOT`, and otherwise where a
+  built executable looks. So `stage-privateruntime/` is a copy of the stage plus
+  the runtime folder (`Add-PrivateDotNetRuntime`), the executables are signed once
+  and copied signed into it, and every installer ships the same signed files: four
+  executable signatures, plus an uninstaller and a Setup.exe per installer (eight
+  for the two default installers, ten with `-WithVendorSdks`).
+- **The cost: a missing runtime folder no longer fails.** An executable in
+  `ProteoWizard-Setup` whose `dotnet` folder is missing runs on the machine's .NET
+  when there is one, instead of refusing to start. For a user that beats a dead
+  program, but a packaging mistake stops announcing itself: it works on every
+  build and test machine, which all have .NET, and fails only for a user without
+  it, as "install .NET". Only an absent folder falls back. One that exists but is
+  incomplete (no `host\fxr`, or no .NET 10 framework) is still the one the host
+  uses, and the program fails to start even with .NET 10 installed.
+- **And the NoNetRuntime installer uses a `dotnet` folder too.** Its executables
+  are the same files, so one installed into a folder that already has a `dotnet`
+  directory runs on that, not on the machine's .NET. Our installers leave none
+  behind: `[InstallDelete]` removes ours before every install, NoNetRuntime
+  included. The case left is installing into a folder holding someone else's
+  `dotnet` without .NET 10 (a portable SDK of another version), which fails to
+  start. That is accepted as too unlikely to design around.
+- **So the build proves it.** `build.ps1` runs the staged msconvert with the .NET
+  host's trace on and fails unless it reports the app-relative runtime, which the
+  host writes only when it took the runtime from the folder; Installer.Tests does
+  the same for the installed one, and Skyline's `Test-Installer.ps1` for an
+  installed SkylineCmd. Those checks are what stand between a packaging mistake
+  and a silent fallback.
 
 `[InstallDelete]` removes `{app}\dotnet` before the files are copied, so an
 upgrade in place never leaves an older runtime version beside the new one. It

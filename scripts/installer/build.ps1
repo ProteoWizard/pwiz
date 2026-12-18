@@ -10,9 +10,10 @@ End-to-end packaging pipeline:
      (transitively builds MsConvert, vendor projects, etc.)
   3. Stage a filtered copy of the build output (strips vendor SDK DLLs +
      debug symbols + cross-platform runtimes + BCL localization satellites)
-  4. Make a second stage with the .NET 10 runtime in a dotnet\ folder beside the
-     programs, whose executables look there (common/PrivateDotNetRuntime.ps1; the
-     runtime zips are cached under scripts/installer/cache/)
+  4. Write the stage's executables again to look for the .NET 10 runtime in a dotnet\
+     folder beside them, and for a machine-wide one without it; sign them; then copy the
+     stage and add the runtime in dotnet\ (common/PrivateDotNetRuntime.ps1; the runtime
+     zips are cached under scripts/installer/cache/)
   5. Compile installer/Setup.iss with Inno Setup's ISCC → installer/build/
      ProteoWizard-Setup.exe from that stage, and ProteoWizard-NoNetRuntime-Setup.exe
      from the stage without a runtime
@@ -25,9 +26,10 @@ runtime installer when .NET 10 was missing, which is per-machine (UAC even for a
 per-user install) and sits for minutes with nothing to show.
 
 Signing (release builds only): with -SignKeyAlias and -SignCertFile, our own executables
-are signed in each stage before ISCC packs it, and ISCC signs each uninstaller and
-Setup.exe as it compiles, all through scripts/misc/Sign-WithKeyLocker.ps1. Each file
-signed uses one KeyLocker signature.
+are signed once and copied signed into the private-runtime stage, and ISCC signs each
+uninstaller and Setup.exe as it compiles, all through scripts/misc/Sign-WithKeyLocker.ps1.
+Each file signed uses one KeyLocker signature: four executables, plus an uninstaller and a
+Setup.exe per installer (eight for the two default installers, ten with -WithVendorSdks).
 
 .USAGE
     pwsh -File scripts/installer/build.ps1
@@ -63,7 +65,8 @@ if ($sign -and -not ($SignKeyAlias -and $SignCertFile)) {
 }
 
 $installerDir = $PSScriptRoot
-# Add-PrivateDotNetRuntime, Assert-PrivateDotNetRuntimeUsed and the pinned runtime version
+# Update-PrivateDotNetRuntimeAppHosts, Add-PrivateDotNetRuntime, Assert-PrivateDotNetRuntimeUsed
+# and the pinned runtime version
 . (Join-Path $installerDir "common/PrivateDotNetRuntime.ps1")
 # Anchor every path off the repo root. Get-PwizSharpRoot uses sentinel
 # discovery (pwiz/+pwiz_tools/+Pwiz.sln), so future tree restructures don't
@@ -84,7 +87,6 @@ $stagingDir     = Join-Path $outDir "stage"
 # The stage plus the .NET runtime; ProteoWizard-Setup and the WithVendorSdks installer pack it
 $privateStageDir = Join-Path $outDir "stage-privateruntime"
 $needPrivateStage = $WithVendorSdks -or ('Bundled' -in $Variants)
-$needPlainStage   = 'NoNetRuntime' -in $Variants
 $cacheDir       = Join-Path $installerDir "cache"
 
 if (-not (Test-Path $outDir))   { New-Item -ItemType Directory $outDir   | Out-Null }
@@ -250,34 +252,48 @@ Build-Payload $stagingDir
 # The programs of ours in the payload: the ones pointed at the private runtime, and signed.
 $ownExecutables = @("MSConvertGUI.exe", "msconvert.exe", "seems.exe", "msdiff.exe")
 
-# 3a. Private-runtime stage: the stage plus the .NET runtime in dotnet\ beside the programs,
-#     with every .NET executable written again to look there. Made before anything is signed,
-#     because writing an executable again drops its signature. The host's own trace must then
-#     say msconvert ran on that runtime: an executable that still found the machine's would
-#     fail only on a machine without one, which a build machine never is.
+# 3a. Write every .NET executable in the stage again to look for its runtime in a dotnet\
+#     folder beside it, and for a machine-wide runtime when there is none. Every installer
+#     packs these same files; only ProteoWizard-Setup and the WithVendorSdks installer add
+#     the folder (3b). Done before signing, because writing an executable again drops its
+#     signature.
+Write-Host "`n==> point the executables at a private .NET runtime" -ForegroundColor Cyan
+$rewritten = Update-PrivateDotNetRuntimeAppHosts -StageDir $stagingDir -CacheDir $cacheDir -SdkProjectDir $pwizSharp
+Write-Host "    rewritten: $($rewritten -join ', ')"
+# One left as built would ignore the runtime folder and look only for a machine-wide runtime,
+# and only a user without one would find out.
+$notRewritten = $ownExecutables | Where-Object { $_ -notin $rewritten }
+if ($notRewritten) {
+    throw "Not pointed at the private runtime: $($notRewritten -join ', '). Each needs its .dll and .runtimeconfig.json beside it in the stage."
+}
+
+# 3b. Private-runtime stage: the stage plus the .NET runtime in dotnet\. The executables
+#     would run on the build machine's .NET without it, so the host's own trace must say
+#     msconvert ran on the runtime in the folder. Without a private stage, the rewritten
+#     msconvert must still run. Both checks come before signing, so a failed build spends no
+#     signatures.
 if ($needPrivateStage) {
     Write-Host "`n==> private-runtime stage (.NET $PrivateDotNetRuntimeVersion)" -ForegroundColor Cyan
     if (Test-Path $privateStageDir) { Remove-Item $privateStageDir -Recurse -Force }
     Copy-Item $stagingDir $privateStageDir -Recurse
-    $rewritten = Add-PrivateDotNetRuntime -StageDir $privateStageDir -CacheDir $cacheDir -SdkProjectDir $pwizSharp
-    Write-Host "    runtime in $privateStageDir\$PrivateDotNetRuntimeFolder; looking there: $($rewritten -join ', ')"
-    # One left as built would still look for a machine-wide runtime, and only its user would
-    # find out.
-    $notRewritten = $ownExecutables | Where-Object { $_ -notin $rewritten }
-    if ($notRewritten) {
-        throw "Not pointed at the private runtime: $($notRewritten -join ', '). Each needs its .dll and .runtimeconfig.json beside it in the stage."
-    }
+    Add-PrivateDotNetRuntime -StageDir $privateStageDir -CacheDir $cacheDir
+    Write-Host "    runtime in $privateStageDir\$PrivateDotNetRuntimeFolder"
     Assert-PrivateDotNetRuntimeUsed -Exe (Join-Path $privateStageDir "msconvert.exe") -Arguments '--help' `
         -ExpectedOutput 'Usage: msconvert' -TraceFile (Join-Path $outDir "privateruntime-hosttrace.txt")
 }
+else {
+    $output = & (Join-Path $stagingDir "msconvert.exe") --help 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0 -or -not $output.Contains('Usage: msconvert')) {
+        throw "The rewritten msconvert.exe --help failed (exit $LASTEXITCODE): $output"
+    }
+}
 
-# 3b. Sign our own executables in each stage (signing builds only), before ISCC packs them.
-#     ProteoWizard-Setup and the WithVendorSdks installer pack the private-runtime stage and
-#     the NoNetRuntime installer the plain one, so each executable is signed once per stage
-#     that ships. Only the executables, to keep each release to a few KeyLocker signatures:
-#     our own DLLs (Pwiz.*, and the assemblies behind these executables) are not signed yet,
-#     and third-party files (7za.exe, NuGet DLLs, the .NET runtime, which Microsoft signed)
-#     are left as their publishers shipped them.
+# 3c. Sign our own executables (signing builds only), once, in the stage, and copy them
+#     signed into the private-runtime stage, so that every installer ships the same signed
+#     files. Only the executables, to keep each release to a few KeyLocker signatures: our
+#     own DLLs (Pwiz.*, and the assemblies behind these executables) are not signed yet, and
+#     third-party files (7za.exe, NuGet DLLs, the .NET runtime, which Microsoft signed) are
+#     left as their publishers shipped them.
 $signScript = Join-Path $pwizSharp "scripts/misc/Sign-WithKeyLocker.ps1"
 function Sign-StageExecutables([string] $stage) {
     Write-Host "`n==> sign our executables in $stage" -ForegroundColor Cyan
@@ -295,11 +311,13 @@ function Sign-StageExecutables([string] $stage) {
         ForEach-Object { Write-Host "    unsigned executable: $($_.FullName.Substring($stage.Length + 1))" }
 }
 if ($sign) {
-    if ($needPrivateStage) { Sign-StageExecutables $privateStageDir }
-    if ($needPlainStage)   { Sign-StageExecutables $stagingDir }
+    Sign-StageExecutables $stagingDir
+    if ($needPrivateStage) {
+        $ownExecutables | ForEach-Object { Copy-Item (Join-Path $stagingDir $_) (Join-Path $privateStageDir $_) -Force }
+    }
 }
 
-# 3c. Vendor SDK cache (only for -WithVendorSdks).
+# 3d. Vendor SDK cache (only for -WithVendorSdks).
 #
 #     Produces one <Vendor>-<Version> directory per Windows pin, laid out exactly as
 #     VendorSdkLoader.EnsureExtracted would have produced it on first use, each with the
