@@ -261,7 +261,7 @@ namespace pwiz.CommonMsData
 
         public override DateTime GetFileLastWriteTime()
         {
-            return File.GetLastWriteTime(FilePath);
+            return PathEx.GetTargetLastWriteTime(FilePath);
         }
 
         public override string GetSampleName()
