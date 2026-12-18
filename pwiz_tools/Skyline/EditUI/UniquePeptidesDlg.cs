@@ -565,14 +565,14 @@ namespace pwiz.Skyline.EditUI
 
         private SrmDocument ExcludePeptidesFromDocument(SrmDocument srmDocument)
         {
-            var excludedPeptides = new HashSet<IdentityPath>();
-            for (int i = 0; i < dataGridView1.Rows.Count; i++)
+            List<DocNode> children = new List<DocNode>();
+            foreach (var docNode in srmDocument.Children)
             {
-                var row = dataGridView1.Rows[i];
-                if (!(bool) row.Cells[PeptideIncludedColumn.Name].Value)
-                    excludedPeptides.Add(((Tuple<IdentityPath, PeptideDocNode>) row.Tag).Item1);
+                children.Add(!PeptideGroupDocNodes.Contains(docNode)
+                                 ? docNode
+                                 : ExcludePeptides((PeptideGroupDocNode) docNode));
             }
-            return srmDocument.ExcludePeptides(excludedPeptides);
+            return (SrmDocument) srmDocument.ChangeChildrenChecked(children);
         }
 
         public class ProteinPeptideSelection : IAuditLogObject
@@ -648,6 +648,26 @@ namespace pwiz.Skyline.EditUI
 
             [TrackChildren]
             public Dictionary<ReferenceValue<PeptideGroup>, ProteinPeptideSelection> ProteinPeptideSelections { get; private set; }
+        }
+
+        private PeptideGroupDocNode ExcludePeptides(PeptideGroupDocNode peptideGroupDocNode)
+        {
+            var excludedPeptides = new HashSet<IdentityPath>();
+            for (int i = 0; i < dataGridView1.Rows.Count; i++)
+            {
+                var row = dataGridView1.Rows[i];
+                var rowTag = (Tuple<IdentityPath, PeptideDocNode>) row.Tag;
+                if (!(bool) row.Cells[PeptideIncludedColumn.Name].Value && ReferenceEquals(rowTag.Item1.GetIdentity(0), peptideGroupDocNode.Id))
+                {
+                    excludedPeptides.Add(rowTag.Item1);
+                }
+            }
+
+            var nodeGroupNew = peptideGroupDocNode.ChangeChildrenChecked(peptideGroupDocNode.Molecules.Where(pep =>
+                !excludedPeptides.Contains(new IdentityPath(peptideGroupDocNode.PeptideGroup, pep.Id))).ToArray());
+            if (!ReferenceEquals(nodeGroupNew, peptideGroupDocNode))
+                nodeGroupNew = nodeGroupNew.ChangeAutoManageChildren(false);
+            return (PeptideGroupDocNode) nodeGroupNew;
         }
 
         private void dataGridView1_CurrentCellDirtyStateChanged(object sender, EventArgs e)

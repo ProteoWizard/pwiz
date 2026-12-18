@@ -85,7 +85,7 @@ namespace pwiz.Osprey.FDR
             var peptides = new string[n];
             for (int i = 0; i < n; i++)
             {
-                Array.Copy(entries[i].Features, 0, featureData, i * nFeatures, nFeatures);
+                entries[i].Features.CopyTo(featureData, i * nFeatures, nFeatures);
                 labels[i] = entries[i].IsDecoy;
                 entryIds[i] = entries[i].EntryId;
                 peptides[i] = entries[i].Peptide;

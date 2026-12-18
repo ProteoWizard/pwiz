@@ -78,9 +78,6 @@ namespace pwiz.Skyline
         // (when true) can also surface the StartPage modally after --opendoc.
         public static bool? StartPageOverride { get; private set; }
 
-        // Parameters for testing. Those code without the UI also needs are on ProgramContext.
-        public static bool StressTest { get; set; }                 // Set true when doing stress testing (i.e. TestRunner).
-
         // TODO(nicksh): Remove this once intermittent failures in these tests are fixed
         public static bool IsVerboseLogging(string name)
         {

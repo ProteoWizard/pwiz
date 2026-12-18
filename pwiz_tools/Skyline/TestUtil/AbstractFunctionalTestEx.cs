@@ -553,7 +553,7 @@ namespace pwiz.SkylineTestUtil
             {
                 Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
 
-                _movedDirectory = new MovedDirectory(ToolDescriptionHelpers.GetToolsDirectory(), Program.StressTest);
+                _movedDirectory = new MovedDirectory(ToolDescriptionHelpers.GetToolsDirectory(), ProgramContext.StressTest);
                 _toolPath = toolPath;
                 RunDlg<ConfigureToolsDlg>(SkylineWindow.ShowConfigureToolsDlg, configureToolsDlg =>
                 {

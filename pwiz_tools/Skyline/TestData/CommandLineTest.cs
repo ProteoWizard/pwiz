@@ -37,7 +37,6 @@ using pwiz.Skyline;
 using pwiz.Common.CommandLine;
 using Argument = pwiz.Common.CommandLine.Argument<pwiz.Skyline.CommandArgs>;
 using ArgumentGroup = pwiz.Common.CommandLine.ArgumentGroup<pwiz.Skyline.CommandArgs>;
-using pwiz.Skyline.Controls.Databinding;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
@@ -1089,11 +1088,16 @@ namespace pwiz.SkylineTestData
             MemoryDocumentContainer memoryDocumentContainer = new MemoryDocumentContainer();
             Assert.IsTrue(memoryDocumentContainer.SetDocument(doc, memoryDocumentContainer.Document));
             SkylineDataSchema skylineDataSchema = new SkylineDataSchema(memoryDocumentContainer, SkylineDataSchema.GetLocalizedSchemaLocalizer());
-            DocumentGridViewContext viewContext = new DocumentGridViewContext(skylineDataSchema);
-            ViewInfo viewInfo = viewContext.GetViewInfo(PersistedViews.MainGroup.Id.ViewName(reportName));
-            StringWriter writer = new StringWriter();
-            viewContext.ExportViewToWriter(viewInfo, writer, TextUtil.GetCsvSeparator(CultureInfo.CurrentCulture));
-            var programmaticReport = writer.ToString();
+            var rowFactories = RowFactories.GetRowFactories(CancellationToken.None, skylineDataSchema);
+            string programmaticReport;
+            using (var reportStream = new MemoryStream())
+            {
+                IProgressStatus status = new ProgressStatus(string.Empty);
+                rowFactories.ExportReport(reportStream, PersistedViews.MainGroup.Id.ViewName(reportName),
+                    ReportExporters.ForFormat(skylineDataSchema.DataSchemaLocalizer, ReportFormat.csv),
+                    new SilentProgressMonitor(), ref status);
+                programmaticReport = new StreamReader(new MemoryStream(reportStream.ToArray())).ReadToEnd();
+            }
 
             RunCommand("--in=" + docPath,
                        "--import-file=" + rawPath,
@@ -1640,6 +1644,7 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void ConsoleMethodTest()
         {
+            RequireWindows(@"Instrument method export runs programs built only for Windows");
             //Here I'll only test Agilent for now
             TestFilesDir = new TestFilesDir(TestContext, COMMAND_FILE);
 
@@ -2209,7 +2214,10 @@ namespace pwiz.SkylineTestData
                            };
 
             //There are no tests. This is for debugging.
-            CommandLineRunner.RunCommand(args, consoleOutput);
+            using (var cmd = new CommandLine(consoleOutput))
+            {
+                cmd.Run(args);
+            }
         }
 
         //[TestMethod]
@@ -2752,6 +2760,10 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void ConsoleSampleNameRegexImportTest()
         {
+            // Several samples in one file is something only the .wiff format has, so there is nothing
+            // to test when the Sciex reader is not available (test pass 0, or not on Windows)
+            if (!ExtensionTestContext.CanImportAbWiff)
+                return;
             TestFilesDir = new TestFilesDir(TestContext, @"TestData\CommandLineWiffTest.zip");
             var docPath = TestFilesDir.GetTestPath("wiffcmdtest.sky");
             var outPath = TestFilesDir.GetTestPath("out.sky");
@@ -3651,7 +3663,7 @@ namespace pwiz.SkylineTestData
         public void TestInstallFromZip()
         {
             // Using clause here overwrites failure exception when it fails
-            var movedDir = new MovedDirectory(ToolDescriptionHelpers.GetToolsDirectory(), Program.StressTest);
+            var movedDir = new MovedDirectory(ToolDescriptionHelpers.GetToolsDirectory(), ProgramContext.StressTest);
             try
             {
                 Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
@@ -4240,7 +4252,11 @@ namespace pwiz.SkylineTestData
 
                 // A specific culture is accepted, not only the languages listed in help. Callers pass names
                 // like "en-US" (see SkylineCmdTest.GetProcessStartInfo), which must not be rejected.
-                string output = RunCommand(false, argCulture + CultureInfo.CurrentCulture.Name,
+                // The invariant culture, which a process has where no locale is set, has no name to pass.
+                string specificCultureName = CultureInfo.CurrentCulture.Name;
+                if (string.IsNullOrEmpty(specificCultureName))
+                    specificCultureName = @"en-US";
+                string output = RunCommand(false, argCulture + specificCultureName,
                     CommandArgs.ARG_IN.ArgumentText);
                 AssertEx.Contains(output, string.Format(
                     Resources.ValueMissingException_ValueMissingException_, CommandArgs.ARG_IN.ArgumentText));
@@ -4265,8 +4281,10 @@ namespace pwiz.SkylineTestData
                 // The deprecated name for Simplified Chinese, which scripts written for .NET Framework pass, is still
                 // accepted where .NET no longer lists it, because its parent culture is known.
                 const string deprecatedChinese = @"zh-CHS";
+                // The expected text is looked up under the current name, since only Windows knows the
+                // deprecated one.
                 string valueMissingChinese = Resources.ResourceManager.GetString(
-                    @"ValueMissingException_ValueMissingException_", new CultureInfo(deprecatedChinese));
+                    @"ValueMissingException_ValueMissingException_", new CultureInfo(@"zh-Hans"));
                 Assert.IsNotNull(valueMissingChinese);
                 AssertEx.AreNotEqual(valueMissingEnglish, valueMissingChinese, "Test requires a translated message");
                 // Built with + so the in-process check of a token is held to the parser's rule: a test run in

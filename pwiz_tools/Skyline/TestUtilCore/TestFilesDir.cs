@@ -231,11 +231,31 @@ namespace pwiz.SkylineTestUtil
             if ((PersistentFiles != null) && (PersistentFiles.Contains(relativePath) || PersistentFiles.Any(relativePath.Contains)))
             {
                 // persistent file - probably so because it's large. 
-                return Path.Combine(PersistentFilesDir, ExtensionTestContext.ToSystemPath(relativePath));
+                return WithLetterCaseOnDisk(Path.Combine(PersistentFilesDir, ExtensionTestContext.ToSystemPath(relativePath)));
             }
             if (!Directory.Exists(FullPath)) // can happen when all files are in the persistant area, but we're creating a new one as part of the test
                 Directory.CreateDirectory(FullPath);
-            return Path.Combine(FullPath, ExtensionTestContext.ToSystemPath(relativePath));
+            return WithLetterCaseOnDisk(Path.Combine(FullPath, ExtensionTestContext.ToSystemPath(relativePath)));
+        }
+
+        /// <summary>
+        /// Tests name their files without regard to letter case ("FullScan.RAW" for FullScan.raw),
+        /// which only a case-insensitive file system forgives. Where the path does not exist but
+        /// its folder has exactly one entry with that name in other letter case, that entry's path
+        /// is returned.
+        /// </summary>
+        private static string WithLetterCaseOnDisk(string path)
+        {
+            if (OperatingSystem.IsWindows() || File.Exists(path) || Directory.Exists(path))
+                return path;
+            string folder = Path.GetDirectoryName(path);
+            string name = Path.GetFileName(path);
+            if (string.IsNullOrEmpty(folder) || string.IsNullOrEmpty(name) || !Directory.Exists(folder))
+                return path;
+            var matches = Directory.EnumerateFileSystemEntries(folder)
+                .Where(entry => string.Equals(Path.GetFileName(entry), name, StringComparison.OrdinalIgnoreCase))
+                .Take(2).ToArray();
+            return matches.Length == 1 ? matches[0] : path;
         }
 
         /// <summary>
@@ -304,7 +324,7 @@ namespace pwiz.SkylineTestUtil
                 }
                 else
                 {
-                    vendorReaderPath = Path.Combine(projectDir, @"..\..\pwiz\data\vendor_readers");
+                    vendorReaderPath = Path.Combine(projectDir, @"..", @"..", @"pwiz", @"data", @"vendor_readers");
                     return Path.Combine(vendorReaderPath, vendorStr, $"Reader_{vendorStr}_Test.data");
                 }
             }

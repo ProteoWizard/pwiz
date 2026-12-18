@@ -42,7 +42,7 @@ namespace pwiz.SkylineTestFunctional
         {
             // Not ready for stress testing yet. Causes intermittent failures at the level we currently test
             // with hundreds of runs a nights
-            if (Program.StressTest)
+            if (ProgramContext.StressTest)
                 return;
             Run(@"TestFunctional\ImportResultsCancelTest.zip");
         }

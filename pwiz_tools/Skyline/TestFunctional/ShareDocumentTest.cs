@@ -68,11 +68,13 @@ namespace pwiz.SkylineTestFunctional
         /// </summary>
         protected override void DoTest()
         {
-            ShareWithRawDirectoriesTest();
+            if (ExtensionTestContext.CanImportAgilentRaw) // Imports an Agilent .d, with no mzML copy of it
+                ShareWithRawDirectoriesTest();
 
             ShareWithRawFilesTest();
 
-            ShareWithWiffFileTest();
+            if (ExtensionTestContext.CanImportAbWiff) // Imports a SCIEX .wiff, with no mzML copy of it
+                ShareWithWiffFileTest();
 
             ShareLibraryWithPeakAnnotationsTest();
 

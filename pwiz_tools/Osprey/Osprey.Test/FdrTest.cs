@@ -524,9 +524,9 @@ namespace pwiz.Osprey.Test
                 int nTarget = 0, nDecoy = 0;
                 foreach (var e in entries)
                 {
-                    var featuresCopy = (double[])e.Features.Clone();
-                    double s = scorer.Score(e.Features);
-                    CollectionAssert.AreEqual(featuresCopy, e.Features,
+                    var featuresCopy = e.Features.ToArray();
+                    double s = scorer.Score(e.Features.AsArray());
+                    CollectionAssert.AreEqual(featuresCopy, e.Features.AsArray(),
                         "Score must not mutate the caller's feature vector");
                     if (e.IsDecoy) { decoySum += s; nDecoy++; } else { targetSum += s; nTarget++; }
                 }
@@ -551,12 +551,12 @@ namespace pwiz.Osprey.Test
             var model = PercolatorTrainer.RunPercolator(entries,
                 new PercolatorConfig { MaxIterations = 3, TrainOnly = true });
             var scorer = FrozenModelScorer.TryCreate(model);
-            var expected = entries.Select(e => scorer.Score(e.Features)).ToArray();
+            var expected = entries.Select(e => scorer.Score(e.Features.AsArray())).ToArray();
             var actual = new double[expected.Length];
             for (int round = 0; round < 50; round++)
             {
                 Parallel.For(0, expected.Length, new ParallelOptions { MaxDegreeOfParallelism = 8 },
-                    i => actual[i] = scorer.Score(entries[i].Features));
+                    i => actual[i] = scorer.Score(entries[i].Features.AsArray()));
                 CollectionAssert.AreEqual(expected, actual, "concurrent scores differ from serial, round " + round);
             }
         }
@@ -624,7 +624,7 @@ namespace pwiz.Osprey.Test
                 entries, new PercolatorConfig { MaxIterations = 3, UseGradientBoostedTrees = true });
             var model = results.FoldGbtModels[0];
 
-            var rows = entries.Select(e => e.Features).ToList();
+            var rows = entries.Select(e => e.Features.AsArray()).ToList();
             var serial = rows.Select(r => model.ScoreSingle(r)).ToArray();
 
             var parallel = new double[rows.Count];
@@ -1142,7 +1142,7 @@ namespace pwiz.Osprey.Test
             {
                 aborted = PercolatorEngine.RunPercolatorFdr(
                     projSet, config, featureInfos, OspreyLog.None, new CapturingSink(), diagnostics,
-                    "First-pass", f => features[f], f => ApexRtsByParquetIndex(fdrStubs, f),
+                    "First-pass", f => FeatureRow.RowsOf(features[f]), f => ApexRtsByParquetIndex(fdrStubs, f),
                     null, r => captured = r);
             }
             finally
@@ -1231,7 +1231,7 @@ namespace pwiz.Osprey.Test
             var sinkRes = new CapturingSink();
             bool abortRes = PercolatorEngine.RunStreamingIntoProjection(
                 projSet.PerFile, projSet.PeptideById, percConfig, OspreyLog.None, "First-pass",
-                f => featuresRes[f], f => ApexRtsByParquetIndex(fixtureRes, f), sinkRes);
+                f => FeatureRow.RowsOf(featuresRes[f]), f => ApexRtsByParquetIndex(fixtureRes, f), sinkRes);
             Assert.IsFalse(abortRes);
 
             // Streaming-from-row-source path (the change under test): identity streamed straight
@@ -1324,7 +1324,7 @@ namespace pwiz.Osprey.Test
             FeatureContributions contributionsRes = null;
             Assert.IsFalse(PercolatorEngine.RunStreamingIntoProjection(
                 projLanes.PerFile, projLanes.PeptideById, lanesConfig, OspreyLog.None, "First-pass",
-                f => featuresLanesRes[f], f => ApexRtsByParquetIndex(fixtureLanesRes, f), sinkLanesRes,
+                f => FeatureRow.RowsOf(featuresLanesRes[f]), f => ApexRtsByParquetIndex(fixtureLanesRes, f), sinkLanesRes,
                 c => contributionsRes = c));
             FeatureContributions contributionsOneLane = null;
             FeatureContributions contributionsLanes = null;
@@ -1352,7 +1352,7 @@ namespace pwiz.Osprey.Test
             var flushes = new RunScopeFlushes();
             PercolatorResults model = null;
             bool abortFlush = PercolatorEngine.RunStreamingFirstPass(
-                fileNames, StreamRowsFrom(fixtureFlush), f => featuresFlush[f], percConfig, OspreyLog.None,
+                fileNames, StreamRowsFrom(fixtureFlush), f => FeatureRow.RowsOf(featuresFlush[f]), percConfig, OspreyLog.None,
                 "First-pass", sinkFlush, captureModel: m => model = m, flushFileRunScope: flushes.Flush);
             Assert.IsFalse(abortFlush);
 
@@ -1455,7 +1455,7 @@ namespace pwiz.Osprey.Test
             var sinkRes = new CapturingSink();
             Assert.IsFalse(PercolatorEngine.RunStreamingIntoProjection(
                 projSet.PerFile, projSet.PeptideById, treeConfig, OspreyLog.None, "First-pass",
-                f => featuresRes[f], f => ApexRtsByParquetIndex(fixtureRes, f), sinkRes,
+                f => FeatureRow.RowsOf(featuresRes[f]), f => ApexRtsByParquetIndex(fixtureRes, f), sinkRes,
                 c => residentContributions = c, m => residentModel = m));
             AssertTreeModel(residentModel, treeConfig.NFolds);
 
@@ -1467,7 +1467,7 @@ namespace pwiz.Osprey.Test
             var flushes = new RunScopeFlushes();
             var sinkStr = new CapturingSink();
             Assert.IsFalse(PercolatorEngine.RunStreamingFirstPass(
-                fileNames, streamRows, f => featuresStr[f], treeConfig, OspreyLog.None, "First-pass",
+                fileNames, streamRows, f => FeatureRow.RowsOf(featuresStr[f]), treeConfig, OspreyLog.None, "First-pass",
                 sinkStr, c => streamedContributions = c, m => streamedModel = m,
                 flushFileRunScope: flushes.Flush));
             AssertTreeModel(streamedModel, treeConfig.NFolds);
@@ -1495,7 +1495,7 @@ namespace pwiz.Osprey.Test
             // disagree about the same discriminant.
             var sinkResumed = new CapturingSink();
             Assert.IsFalse(PercolatorEngine.RunStreamingFirstPass(
-                fileNames, streamRows, f => featuresStr[f], treeConfig, OspreyLog.None, "First-pass",
+                fileNames, streamRows, f => FeatureRow.RowsOf(featuresStr[f]), treeConfig, OspreyLog.None, "First-pass",
                 sinkResumed, pretrainedModel: streamedModel));
             Assert.AreEqual(projSet.TotalRows, AssertSinksIdentical(fixtureStr, sinkStr, sinkResumed));
             AssertResumedFileMatchesFreshRun(fixtureStr, featuresStr, treeConfig, streamedModel, sinkStr, flushes);
@@ -1505,7 +1505,7 @@ namespace pwiz.Osprey.Test
             PercolatorResults linearModel = null;
             var linearConfig = new PercolatorConfig { MaxIterations = 3, FeatureInfos = featureInfos };
             Assert.IsFalse(PercolatorEngine.RunStreamingFirstPass(
-                fileNames, streamRows, f => featuresStr[f], linearConfig, OspreyLog.None, "First-pass",
+                fileNames, streamRows, f => FeatureRow.RowsOf(featuresStr[f]), linearConfig, OspreyLog.None, "First-pass",
                 new CapturingSink(), captureModel: m => linearModel = m));
             Assert.IsNotNull(linearModel);
             Assert.AreEqual(0, linearModel.FoldGbtModels?.Count ?? 0);
@@ -1552,7 +1552,7 @@ namespace pwiz.Osprey.Test
                 PercolatorResults captured = null;
                 var sink = new CapturingSink();
                 Assert.IsFalse(PercolatorEngine.RunStreamingFirstPass(
-                    fileNames, streamRows, f => features[f], config, log, "First-pass",
+                    fileNames, streamRows, f => FeatureRow.RowsOf(features[f]), config, log, "First-pass",
                     sink, captureModel: m => captured = m, pretrainedModel: pretrained));
                 model = captured;
                 return sink;
@@ -1639,7 +1639,7 @@ namespace pwiz.Osprey.Test
                 PercolatorResults captured = null;
                 var sink = new CapturingSink();
                 Assert.IsFalse(PercolatorEngine.RunStreamingFirstPass(
-                    fileNames, streamRows, f => features[f], config, log, "First-pass",
+                    fileNames, streamRows, f => FeatureRow.RowsOf(features[f]), config, log, "First-pass",
                     sink, captureModel: m => captured = m, pretrainedModel: pretrained));
                 model = captured;
                 return sink;
@@ -2105,7 +2105,7 @@ namespace pwiz.Osprey.Test
                     streamRows(name, columns, onRow);
                 };
             var refusal = Assert.ThrowsException<InvalidOperationException>(() => PercolatorEngine.RunStreamingFirstPass(
-                fixture.ConvertAll(kv => kv.Key), countingRows, f => features[f], config, OspreyLog.None,
+                fixture.ConvertAll(kv => kv.Key), countingRows, f => FeatureRow.RowsOf(features[f]), config, OspreyLog.None,
                 "First-pass", new CapturingSink(), pretrainedModel: otherClassifier));
             Assert.AreEqual(0, filesStreamed, "the classifier refusal must precede the ingest");
             Assert.AreNotEqual(config.UseGradientBoostedTrees, otherClassifier.IsGradientBoostedTrees);
@@ -2137,7 +2137,7 @@ namespace pwiz.Osprey.Test
                 f =>
                 {
                     featuresLoaded.Add(f);
-                    return features[f];
+                    return FeatureRow.RowsOf(features[f]);
                 },
                 config, OspreyLog.None, "First-pass", sink, c => resumedContributions = c,
                 tryStreamCompletedScores: (fileName, onScore) =>
@@ -2149,7 +2149,7 @@ namespace pwiz.Osprey.Test
             // report as scoring every file. It once covered only the files scored in the process.
             FeatureContributions scoredContributions = null;
             Assert.IsFalse(PercolatorEngine.RunStreamingFirstPass(
-                fixture.ConvertAll(kv => kv.Key), StreamRowsFrom(fixture), f => features[f],
+                fixture.ConvertAll(kv => kv.Key), StreamRowsFrom(fixture), f => FeatureRow.RowsOf(features[f]),
                 config, OspreyLog.None, "First-pass", new CapturingSink(), c => scoredContributions = c,
                 pretrainedModel: model));
             AssertContributionsEqual(scoredContributions, resumedContributions);
@@ -2157,7 +2157,7 @@ namespace pwiz.Osprey.Test
             bool captured = false;
             FeatureContributions withoutShare = null;
             Assert.IsFalse(PercolatorEngine.RunStreamingFirstPass(
-                fixture.ConvertAll(kv => kv.Key), StreamRowsFrom(fixture), f => features[f],
+                fixture.ConvertAll(kv => kv.Key), StreamRowsFrom(fixture), f => FeatureRow.RowsOf(features[f]),
                 config, OspreyLog.None, "First-pass", new CapturingSink(), c =>
                 {
                     captured = true;
@@ -2402,7 +2402,7 @@ namespace pwiz.Osprey.Test
         {
             var sink = new CapturingSink(foldRows);
             Assert.IsFalse(PercolatorEngine.RunStreamingFirstPass(
-                fixture.ConvertAll(kv => kv.Key), StreamRowsFrom(fixture), f => features[f], config, OspreyLog.None,
+                fixture.ConvertAll(kv => kv.Key), StreamRowsFrom(fixture), f => FeatureRow.RowsOf(features[f]), config, OspreyLog.None,
                 "First-pass", sink, captureContributions, null, sidecar?.Read, null, sidecar?.Write,
                 fileLanes));
             return sink;
@@ -2635,7 +2635,7 @@ namespace pwiz.Osprey.Test
                 foreach (var e in population)
                 {
                     var features = file == 0
-                        ? (double[])e.Features.Clone()
+                        ? e.Features.ToArray()
                         : new[] { e.Features[0] + 0.05, -e.Features[1] };
                     list.Add(new FdrEntry
                     {

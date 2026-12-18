@@ -30,6 +30,13 @@ public sealed class Reader_Mobilion : IReader
     public string TypeName => "Mobilion MBI";
 
     /// <inheritdoc/>
+#if NO_VENDOR_SUPPORT
+    public bool IsReadSupported => false;
+#else
+    public bool IsReadSupported => true;
+#endif
+
+    /// <inheritdoc/>
     public CVID CvType => CVID.MS_Mobilion_MBI_format;
 
     /// <inheritdoc/>

@@ -97,7 +97,7 @@ namespace pwiz.Skyline.Alerts
             var exceptionFile = GetExceptionFile();
             if (File.Exists(exceptionFile))
             {
-                if (forced || !Program.StressTest)
+                if (forced || !ProgramContext.StressTest)
                 {
                     // Ignore unhandled exception if it occurred more than 1 day ago.
                     var fileInfo = new FileInfo(exceptionFile);

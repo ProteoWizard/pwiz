@@ -484,9 +484,9 @@ namespace pwiz.Skyline
             // 
             this.searchStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.runPeptideSearchToolStripMenuItem,
-            this.encyclopeDiaSearchMenuItem,
             this.diannSearchMenuItem,
             this.ospreySearchMenuItem,
+            this.encyclopeDiaSearchMenuItem,
             this.importFeatureDetectionMenuItem});
             this.searchStripMenuItem.Name = "searchStripMenuItem";
             resources.ApplyResources(this.searchStripMenuItem, "searchStripMenuItem");
@@ -500,6 +500,7 @@ namespace pwiz.Skyline
             // 
             // encyclopeDiaSearchMenuItem
             // 
+            this.encyclopeDiaSearchMenuItem.Image = global::pwiz.Skyline.Properties.ImageResources.EncyclopediaIcon;
             this.encyclopeDiaSearchMenuItem.Name = "encyclopeDiaSearchMenuItem";
             resources.ApplyResources(this.encyclopeDiaSearchMenuItem, "encyclopeDiaSearchMenuItem");
             this.modeUIHandler.SetUIMode(this.encyclopeDiaSearchMenuItem, pwiz.Skyline.Util.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
@@ -507,6 +508,7 @@ namespace pwiz.Skyline
             //
             // diannSearchMenuItem
             //
+            this.diannSearchMenuItem.Image = global::pwiz.Skyline.Properties.ImageResources.DiannLogo;
             this.diannSearchMenuItem.Name = "diannSearchMenuItem";
             resources.ApplyResources(this.diannSearchMenuItem, "diannSearchMenuItem");
             this.modeUIHandler.SetUIMode(this.diannSearchMenuItem, pwiz.Skyline.Util.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
@@ -514,6 +516,7 @@ namespace pwiz.Skyline
             //
             // ospreySearchMenuItem
             //
+            this.ospreySearchMenuItem.Image = global::pwiz.Skyline.Properties.ImageResources.OspreyLogo;
             this.ospreySearchMenuItem.Name = "ospreySearchMenuItem";
             resources.ApplyResources(this.ospreySearchMenuItem, "ospreySearchMenuItem");
             this.modeUIHandler.SetUIMode(this.ospreySearchMenuItem, pwiz.Skyline.Util.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);

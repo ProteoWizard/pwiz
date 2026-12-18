@@ -70,6 +70,92 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 UseVisualStyleBackColor = true
             };
             _directDiaPanel.Controls.Add(_cbGpf);
+
+            // For Osprey, the library it searches: one it predicts from the FASTA, with entrapment
+            // peptides if asked for, or an existing one. Each label is above its control, so that its
+            // translated width moves nothing. LayoutPage places the rows.
+            int indent = DpiUtil.Scale(this, 22);
+            _rbPredictLibrary = new RadioButton
+            {
+                AutoSize = true,
+                Checked = true,
+                Left = _cbGpf.Left,
+                Name = @"rbPredictLibrary",
+                Text = PeptideSearchResources.ConverterSettingsControl_ConverterSettingsControl_Predict_the_spectral_library_from_the_FASTA,
+                UseVisualStyleBackColor = true
+            };
+            _cbAddEntrapment = new CheckBox
+            {
+                AutoSize = true,
+                Left = _cbGpf.Left + indent,
+                Name = @"cbAddEntrapment",
+                Text = PeptideSearchResources.ConverterSettingsControl_ConverterSettingsControl_Add_entrapment_peptides_to_the_predicted_library,
+                UseVisualStyleBackColor = true
+            };
+            _lblEntrapmentPercent = new Label
+            {
+                AutoSize = true,
+                Left = _cbGpf.Left + indent * 2,
+                Name = @"lblEntrapmentPercent",
+                Text = PeptideSearchResources.ConverterSettingsControl_ConverterSettingsControl_Entrapment____of_targets__
+            };
+            _tbxEntrapmentPercent = new TextBox
+            {
+                Left = _lblEntrapmentPercent.Left,
+                Name = @"tbxEntrapmentPercent",
+                Width = DpiUtil.Scale(this, 50)
+            };
+            _lblEntrapmentInTargetsPercent = new Label
+            {
+                AutoSize = true,
+                Left = _lblEntrapmentPercent.Left,
+                Name = @"lblEntrapmentInTargetsPercent",
+                Text = PeptideSearchResources.ConverterSettingsControl_ConverterSettingsControl_In_target_proteins____of_targets__
+            };
+            _tbxEntrapmentInTargetsPercent = new TextBox
+            {
+                Left = _lblEntrapmentPercent.Left,
+                Name = @"tbxEntrapmentInTargetsPercent",
+                Width = DpiUtil.Scale(this, 50)
+            };
+            _rbExistingLibrary = new RadioButton
+            {
+                AutoSize = true,
+                Left = _cbGpf.Left,
+                Name = @"rbExistingLibrary",
+                Text = PeptideSearchResources.ConverterSettingsControl_ConverterSettingsControl_Search_an_existing_spectral_library_,
+                UseVisualStyleBackColor = true
+            };
+            _btnBrowseLibrary = new Button
+            {
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Size = new Size(DpiUtil.Scale(this, 75), DpiUtil.Scale(this, 23)),
+                Left = _directDiaPanel.Width - DpiUtil.Scale(this, 78),
+                Name = @"btnBrowseLibrary",
+                Text = PeptideSearchResources.ConverterSettingsControl_ConverterSettingsControl_Browse,
+                UseVisualStyleBackColor = true
+            };
+            _tbxLibraryPath = new TextBox
+            {
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Left = _cbGpf.Left + indent,
+                Name = @"tbxLibraryPath"
+            };
+            // The path fills its row up to the Browse button
+            _tbxLibraryPath.Width = _btnBrowseLibrary.Left - DpiUtil.Scale(this, 6) - _tbxLibraryPath.Left;
+            _directDiaPanel.Controls.AddRange(new Control[]
+            {
+                _rbPredictLibrary, _cbAddEntrapment, _lblEntrapmentPercent, _tbxEntrapmentPercent,
+                _lblEntrapmentInTargetsPercent, _tbxEntrapmentInTargetsPercent,
+                _rbExistingLibrary, _tbxLibraryPath, _btnBrowseLibrary
+            });
+            toolTip.SetToolTip(_cbAddEntrapment, SettingsUIResources.BuildLibraryDlg_BuildLibraryDlg_Peptides_not_expected_in_the_sample__flagged_as_entrapment_in_the_library_to_measure_the_false_discovery_rate);
+            EntrapmentPercentControls.SetToolTips(toolTip, _tbxEntrapmentPercent, _tbxEntrapmentInTargetsPercent);
+            EntrapmentPercentControls.LoadSettings(_tbxEntrapmentPercent, _tbxEntrapmentInTargetsPercent);
+            _rbPredictLibrary.CheckedChanged += (sender, args) => UpdateEngineControls();
+            _cbAddEntrapment.CheckedChanged += (sender, args) => UpdateEngineControls();
+            _btnBrowseLibrary.Click += (sender, args) => BrowseExistingLibrary();
+
             diaUmpireTabPage.Controls.Add(_directDiaPanel);
             // The description panel flows its rows: the description of the engine's workflow first, then
             // the choice of DIA-Umpire and what it does
@@ -83,9 +169,19 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         }
 
         private const int ROW_HEIGHT = 30; // In 96-DPI pixels
+        private const int LABEL_ROW_HEIGHT = 18; // A label above its control
 
         private readonly Panel _directDiaPanel;
         private readonly CheckBox _cbGpf;
+        private readonly RadioButton _rbPredictLibrary;
+        private readonly CheckBox _cbAddEntrapment;
+        private readonly Label _lblEntrapmentPercent;
+        private readonly TextBox _tbxEntrapmentPercent;
+        private readonly Label _lblEntrapmentInTargetsPercent;
+        private readonly TextBox _tbxEntrapmentInTargetsPercent;
+        private readonly RadioButton _rbExistingLibrary;
+        private readonly TextBox _tbxLibraryPath;
+        private readonly Button _btnBrowseLibrary;
         private SearchEngine? _engine;
         private string _engineName;
 
@@ -94,7 +190,86 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// </summary>
         public static bool SearchesDiaDirectly(SearchEngine engine)
         {
-            return engine == SearchEngine.DIANN;
+            return engine == SearchEngine.DIANN || engine == SearchEngine.Osprey;
+        }
+
+        private bool IsOsprey => _engine == SearchEngine.Osprey;
+
+        /// <summary>
+        /// For Osprey, true predicts the library from the FASTA; false searches <see cref="ExistingLibraryPath"/>.
+        /// </summary>
+        public bool PredictLibrary
+        {
+            get => _rbPredictLibrary.Checked;
+            set
+            {
+                _rbPredictLibrary.Checked = value;
+                _rbExistingLibrary.Checked = !value;
+            }
+        }
+
+        /// <summary>
+        /// The library Osprey searches when it does not predict one.
+        /// </summary>
+        public string ExistingLibraryPath
+        {
+            get => _tbxLibraryPath.Text;
+            set => _tbxLibraryPath.Text = value;
+        }
+
+        private void BrowseExistingLibrary()
+        {
+            string newPath = EditLibraryDlg.GetLibraryPath(this, ExistingLibraryPath);
+            if (newPath != null)
+                ExistingLibraryPath = newPath;
+        }
+
+        /// <summary>
+        /// Whether the library Osprey predicts gets entrapment peptides, shuffled from the FASTA's own
+        /// (<c>--entrapment</c>, <c>--entrapment-in-targets</c>), at the percentages the box reveals.
+        /// </summary>
+        public bool AddEntrapment
+        {
+            get => _cbAddEntrapment.Checked;
+            set => _cbAddEntrapment.Checked = value;
+        }
+
+        /// <summary>
+        /// The percentage of the targets that get an entrapment peptide on an entrapment protein of
+        /// its own, for measuring the true FDR of the search.
+        /// </summary>
+        public double EntrapmentPercent
+        {
+            get => EntrapmentPercentControls.GetPercent(_tbxEntrapmentPercent);
+            set => EntrapmentPercentControls.SetPercent(_tbxEntrapmentPercent, value);
+        }
+
+        /// <summary>
+        /// The percentage of the targets that get an entrapment peptide placed on a real target
+        /// protein, so the protein-aware scoring is audited too. With <see cref="EntrapmentPercent"/>
+        /// the total entrapment added.
+        /// </summary>
+        public double EntrapmentInTargetsPercent
+        {
+            get => EntrapmentPercentControls.GetPercent(_tbxEntrapmentInTargetsPercent);
+            set => EntrapmentPercentControls.SetPercent(_tbxEntrapmentInTargetsPercent, value);
+        }
+
+        /// <summary>Entrapment is added to a library Osprey predicts, not to an existing one.</summary>
+        public bool PredictsEntrapment => IsOsprey && PredictLibrary && AddEntrapment;
+
+        /// <summary>
+        /// The entrapment percentages must be ones Osprey builds; validated, they are kept as the user's last.
+        /// </summary>
+        public bool ValidateEntrapment(Form parent)
+        {
+            if (!PredictsEntrapment)
+                return true;
+            if (!EntrapmentPercentControls.Validate(parent, _tbxEntrapmentPercent, _tbxEntrapmentInTargetsPercent,
+                    out double percent, out double inTargetsPercent))
+                return false;
+            EntrapmentPercentControls.SaveSettings(percent, inTargetsPercent);
+            return true;
         }
 
         /// <summary>
@@ -156,7 +331,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             {
                 label2.Text = isMsFragger
                     ? PeptideSearchResources.ConverterSettingsControl_UpdateEngineControls_MSFragger_searches_the_DIA_spectra_directly__or_the_pseudo_DDA_spectra_DIA_Umpire_converts_them_into_
-                    : string.Format(PeptideSearchResources.ConverterSettingsControl_UpdateEngineControls__0__searches_DDA_spectra__so_DIA_Umpire_converts_the_DIA_spectra_into_pseudo_DDA_spectra_for_it_,
+                    : IsOsprey
+                        ? PeptideSearchResources.ConverterSettingsControl_UpdateEngineControls_Osprey_searches_the_DIA_spectra_directly_with_a_spectral_library__one_it_predicts_from_the_FASTA__or_an_existing_library_
+                        : string.Format(PeptideSearchResources.ConverterSettingsControl_UpdateEngineControls__0__searches_DDA_spectra__so_DIA_Umpire_converts_the_DIA_spectra_into_pseudo_DDA_spectra_for_it_,
                         _engineName);
             }
             // An engine of DDA spectra alone always goes through DIA-Umpire; MSFragger may
@@ -174,6 +351,14 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             // DIA-Umpire's settings show while it is used; without it, MSFragger asks about gas phase fractions
             diaUmpireSettingsPanel.Visible = diaUmpireSettingsPanel.Enabled = UseDiaUmpire;
             _cbGpf.Visible = OffersGasPhaseFractionation;
+            // Osprey asks which library it searches, and about entrapment in one it predicts
+            bool isOsprey = IsOsprey;
+            _rbPredictLibrary.Visible = _rbExistingLibrary.Visible = _cbAddEntrapment.Visible =
+                _tbxLibraryPath.Visible = _btnBrowseLibrary.Visible = isOsprey;
+            _cbAddEntrapment.Enabled = PredictLibrary;
+            _tbxLibraryPath.Enabled = _btnBrowseLibrary.Enabled = !PredictLibrary;
+            _lblEntrapmentPercent.Visible = _tbxEntrapmentPercent.Visible =
+                _lblEntrapmentInTargetsPercent.Visible = _tbxEntrapmentInTargetsPercent.Visible = PredictsEntrapment;
             LayoutPage();
         }
 
@@ -191,13 +376,31 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             var rows = new List<Control[]>();
             if (OffersGasPhaseFractionation)
                 rows.Add(new Control[] { _cbGpf });
-            for (int i = 0; i < rows.Count; i++)
+            if (IsOsprey)
             {
-                foreach (var control in rows[i])
-                    control.Top = i * rowHeight + DpiUtil.Scale(this, control is Button ? 1 : control is TextBox ? 3 : 5);
+                rows.Add(new Control[] { _rbPredictLibrary });
+                rows.Add(new Control[] { _cbAddEntrapment });
+                if (PredictsEntrapment)
+                {
+                    rows.Add(new Control[] { _lblEntrapmentPercent });
+                    rows.Add(new Control[] { _tbxEntrapmentPercent });
+                    rows.Add(new Control[] { _lblEntrapmentInTargetsPercent });
+                    rows.Add(new Control[] { _tbxEntrapmentInTargetsPercent });
+                }
+                rows.Add(new Control[] { _rbExistingLibrary });
+                rows.Add(new Control[] { _tbxLibraryPath, _btnBrowseLibrary });
+            }
+            int top = 0;
+            foreach (var row in rows)
+            {
+                // A label sits close above the control it names
+                bool isLabel = row[0] is Label;
+                foreach (var control in row)
+                    control.Top = top + DpiUtil.Scale(this, control is Button ? 1 : control is TextBox ? 3 : isLabel ? 4 : 5);
+                top += isLabel ? DpiUtil.Scale(this, LABEL_ROW_HEIGHT) : rowHeight;
             }
             _directDiaPanel.Top = diaUmpireDescriptionPanel.Bottom;
-            _directDiaPanel.Height = rows.Count * rowHeight;
+            _directDiaPanel.Height = top;
             // DIA-Umpire's settings fill the rest of the page, keeping its Additional Settings button at the bottom
             diaUmpireSettingsPanel.SetBounds(diaUmpireSettingsPanel.Left, _directDiaPanel.Bottom, diaUmpireSettingsPanel.Width,
                 Math.Max(0, diaUmpireTabPage.Height - _directDiaPanel.Bottom));

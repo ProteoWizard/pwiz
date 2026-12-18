@@ -34,7 +34,7 @@ using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineRunner;
 using pwiz.SkylineTestUtil;
 
-namespace pwiz.SkylineTestData
+namespace pwiz.SkylineTest
 {
     [TestClass]
     public class LocalizedResourcesTest : AbstractUnitTest

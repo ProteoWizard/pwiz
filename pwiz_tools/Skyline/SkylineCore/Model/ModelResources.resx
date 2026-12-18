@@ -305,12 +305,6 @@ The file may be truncated or corrupted from an interrupted search. Try running t
   <data name="ExportProperties_ExportFile_Unrecognized_instrument_type__0__" xml:space="preserve">
     <value>Unrecognized instrument type {0}.</value>
   </data>
-  <data name="ExportProperties_ValidatePrecursorFit_The_precursor__0__for__1__has__2__transitions__which_exceeds_the_current_maximum__3__" xml:space="preserve">
-    <value>The precursor {0} for {1} has {2} transitions, which exceeds the current maximum {3}.</value>
-  </data>
-  <data name="ExportProperties_ValidatePrecursorFit_The_precursor__0__for__1__requires__2__transitions_to_optimize__which_exceeds_the_current_maximum__3__" xml:space="preserve">
-    <value>The precursor {0} for {1} requires {2} transitions to optimize, which exceeds the current maximum {3}.</value>
-  </data>
   <data name="ExportSchedulingAlgorithmExtension_LOCALIZED_VALUES_Average" xml:space="preserve">
     <value>Average</value>
   </data>
@@ -503,6 +497,15 @@ The file may be truncated or corrupted from an interrupted search. Try running t
   <data name="MProphetResultsHandler_ChangePeaks_Adjusting_peak_boundaries" xml:space="preserve">
     <value>Adjusting peak boundaries</value>
   </data>
+  <data name="OspreySearchEngine_CopyTunedModel_Failed_copying_the_fine_tuned_model_to__0__" xml:space="preserve">
+    <value>Failed copying the fine-tuned model to {0}.</value>
+  </data>
+  <data name="OspreySearchEngine_CopyTunedModel_Osprey_did_not_write_the_fine_tuned_model__0__" xml:space="preserve">
+    <value>Osprey did not write the fine-tuned model {0}.</value>
+  </data>
+  <data name="OspreySearchEngine_Run_Osprey_did_not_produce_a_spectral_library_" xml:space="preserve">
+    <value>Osprey did not produce a spectral library.</value>
+  </data>
   <data name="PasteDlg_GetMoleculeTransitionGroup_The_precursor_m_z__0__is_not_measureable_with_your_current_instrument_settings_" xml:space="preserve">
     <value>The precursor m/z {0} is not measureable with your current instrument settings.</value>
   </data>
@@ -541,21 +544,6 @@ The file may be truncated or corrupted from an interrupted search. Try running t
   </data>
   <data name="PasteDlg_UpdateMoleculeType_Product_m_z" xml:space="preserve">
     <value>Product m/z</value>
-  </data>
-  <data name="PastedText_CheckFastaSequences_Empty_sequence_found_at_line__0__" xml:space="preserve">
-    <value>Empty sequence found at line {0}.</value>
-  </data>
-  <data name="PastedText_Read_Protein_sequence_not_found" xml:space="preserve">
-    <value>Protein sequence not found.</value>
-  </data>
-  <data name="PastedText_Read_The_protein_sequence_must_be_the_last_value_in_each_line" xml:space="preserve">
-    <value>The protein sequence must be the last value in each line.</value>
-  </data>
-  <data name="PastedText_SequencesToFasta_Unexpected_character_period_found" xml:space="preserve">
-    <value>Unexpected character '.' found.</value>
-  </data>
-  <data name="PastedText_Unexpected_character__0__found_on_line__1__" xml:space="preserve">
-    <value>Unexpected character '{0}' found on line {1}.</value>
   </data>
   <data name="PeakBoundaryImporter_Import_Importing_Peak_Boundaries" xml:space="preserve">
     <value>Importing Peak Boundaries</value>

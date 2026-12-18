@@ -458,80 +458,6 @@ namespace pwiz.Skyline.Model
                 document.CanTrigger(replicateIndex);
         }
 
-        /// <summary>
-        /// Whether the instrument type takes a single dwell time for every transition of an unscheduled method,
-        /// rather than none.
-        /// </summary>
-        public static bool IsSingleDwellInstrumentType(string type)
-        {
-            return Equals(type, AGILENT_TOF) ||
-                   Equals(type, BRUKER_TOF) ||
-                   Equals(type, BRUKER_TIMSTOF) ||
-                   Equals(type, SHIMADZU) ||
-                   Equals(type, THERMO) ||
-                   Equals(type, THERMO_QUANTIVA) ||
-                   Equals(type, THERMO_ALTIS) ||
-                   Equals(type, THERMO_ENDURA) ||
-                   Equals(type, THERMO_FUSION) ||
-                   Equals(type, THERMO_TSQ) ||
-                   Equals(type, THERMO_LTQ) ||
-                   Equals(type, THERMO_Q_EXACTIVE) ||
-                   Equals(type, THERMO_EXPLORIS) ||
-                   Equals(type, THERMO_FUSION_LUMOS) ||
-                   Equals(type, THERMO_ECLIPSE) ||
-                   Equals(type, THERMO_STELLAR) ||
-                   Equals(type, THERMO_ASTRAL) ||
-                   Equals(type, THERMO_ASTRAL_ZOOM) ||
-                   Equals(type, THERMO_ASCEND) ||
-                   Equals(type, WATERS) ||
-                   Equals(type, WATERS_SYNAPT_TRAP) ||
-                   Equals(type, WATERS_SYNAPT_TRANSFER) ||
-                   Equals(type, WATERS_XEVO_TQ_MASS_LYNX) ||
-                   Equals(type, WATERS_XEVO_QTOF) ||
-                   Equals(type, WATERS_QUATTRO_PREMIER) ||
-                   Equals(type, WATERS_XEVO_TQ_WATERS_CONNECT) ||
-                   // For AbSciex's TOF 5600 and QSTAR instruments, the dwell (accumulation) time
-                   // given in the template method is used. So we will not display the 
-                   // "Dwell Time" text box.
-                   Equals(type, ABI_TOF);
-        }
-
-        /// <summary>
-        /// Whether a method for the instrument type always gives each target a time window, when it can be scheduled.
-        /// </summary>
-        public static bool IsAlwaysScheduledInstrumentType(string type, SrmDocument doc)
-        {
-            if (!CanScheduleInstrumentType(type, doc))
-                return false;
-
-            return Equals(type, SHIMADZU) ||
-                   Equals(type, THERMO_TSQ) ||
-                   Equals(type, THERMO_QUANTIVA) ||
-                   Equals(type, THERMO_ALTIS) ||
-                   Equals(type, THERMO_STELLAR) ||
-                   Equals(type, THERMO_ENDURA) ||
-                   Equals(type, THERMO_EXPLORIS) ||
-                   Equals(type, THERMO_FUSION_LUMOS) ||
-                   Equals(type, THERMO_ECLIPSE) ||
-                   Equals(type, THERMO_ASTRAL) ||
-                   Equals(type, THERMO_ASCEND) ||
-                   Equals(type, WATERS) ||
-                   Equals(type, WATERS_SYNAPT_TRAP) ||
-                   Equals(type, WATERS_SYNAPT_TRANSFER) ||
-                   Equals(type, WATERS_XEVO_TQ_MASS_LYNX) ||
-                   Equals(type, WATERS_XEVO_QTOF) ||
-                   Equals(type, WATERS_QUATTRO_PREMIER) ||
-                   Equals(type, BRUKER_TOF) ||
-                   Equals(type, BRUKER_TIMSTOF) ||
-                   // LTQ can only schedule for inclusion lists, but then it always
-                   // requires start and stop times.
-                   Equals(type, THERMO_LTQ);
-                   // This will only happen for ABI TOF with inclusion lists, since
-                   // MRM-HR cannot yet be scheduled, and ABI TOF can either be scheduled
-                   // or unscheduled when exporting inclusion lists.
-                   // Equals(type, ABI_TOF);
-        }
-
         public static bool IsSingleWindowInstrumentType(string type)
         {
             return Equals(type, WATERS) ||
@@ -543,55 +469,6 @@ namespace pwiz.Skyline.Model
 
     public abstract class ExportProperties
     {
-        /// <summary>
-        /// Whether a scheduled method could take its times from more than one replicate, which the user chooses between.
-        /// </summary>
-        public static bool HasMultipleSchedulingOptions(SrmDocument document)
-        {
-            // No scheduling from data, if no data is present
-            if (!document.Settings.HasResults || !document.Settings.PeptideSettings.Prediction.UseMeasuredRTs)
-                return false;
-
-            // If multipe non-optimization data sets are present, allow user to choose.
-            var chromatagrams = document.Settings.MeasuredResults.Chromatograms;
-            int sched = chromatagrams.Count(chromatogramSet => chromatogramSet.OptimizationFunction == null);
-
-            if (sched > 1)
-                return true;
-            // Otherwise, if no non-optimization data is present, but multiple optimization
-            // sets are available, allow user to choose from them.
-            return (sched == 0 && chromatagrams.Count > 1);
-        }
-
-        /// <summary>
-        /// The message saying which precursor has more transitions than fit in one method, each multiplied by the
-        /// steps of what is optimized, or null when every precursor fits.
-        /// </summary>
-        public static string ValidatePrecursorFit(SrmDocument document, int maxTransitions, string optimizeType,
-            int optimizeStepCount, int primaryCount)
-        {
-            foreach (var nodeGroup in document.MoleculeTransitionGroups)
-            {
-                int tranRequired = nodeGroup.Children.Count;
-
-                if ((Equals(optimizeType, ExportOptimize.COV) || ExportOptimize.CompensationVoltageTuneTypes.Contains(optimizeType)) && primaryCount > 0)
-                    tranRequired = primaryCount;
-
-                if (optimizeType != null)
-                    tranRequired *= optimizeStepCount * 2 + 1;
-                if (tranRequired > maxTransitions)
-                {
-                    string messageFormat = optimizeType == null
-                        ? ModelResources.ExportProperties_ValidatePrecursorFit_The_precursor__0__for__1__has__2__transitions__which_exceeds_the_current_maximum__3__
-                        : ModelResources.ExportProperties_ValidatePrecursorFit_The_precursor__0__for__1__requires__2__transitions_to_optimize__which_exceeds_the_current_maximum__3__;
-                    return string.Format(messageFormat,
-                        SequenceMassCalc.PersistentMZ(nodeGroup.PrecursorMz) + Transition.GetChargeIndicator(nodeGroup.TransitionGroup.PrecursorAdduct),
-                        nodeGroup.TransitionGroup.Peptide.TextId, tranRequired, maxTransitions);
-                }
-            }
-            return null;
-        }
-
         public virtual ExportStrategy ExportStrategy { get; set; }
         public virtual bool SortByMz { get; set; }
         public virtual bool IgnoreProteins { get; set; }

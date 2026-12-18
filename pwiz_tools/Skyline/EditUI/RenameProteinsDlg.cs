@@ -175,10 +175,44 @@ namespace pwiz.Skyline.EditUI
         {
             try
             {
-                Dictionary<string, string> dictExistToNewName;
+                var dictExistToNewName = new Dictionary<string, string>();
                 using (var reader = new StreamReader(fastaFile))
                 {
-                    dictExistToNewName = _document.GetMoleculeGroupRenamesFromFasta(reader);
+                    var dictSeqToNames = new Dictionary<string, List<string>>();
+                    foreach (var nodePepGroup in _document.MoleculeGroups)
+                    {
+                        string sequence = nodePepGroup.PeptideGroup.Sequence;
+                        if (string.IsNullOrEmpty(sequence))
+                            continue;
+
+                        List<string> names;
+                        if (!dictSeqToNames.TryGetValue(sequence, out names))
+                        {
+                            names = new List<string>();
+                            dictSeqToNames.Add(sequence, names);
+                        }
+                        if (!names.Contains(nodePepGroup.Name))
+                            names.Add(nodePepGroup.Name);
+                    }
+
+                    foreach (var seq in FastaData.ParseFastaFile(reader))
+                    {
+                        List<string> names;
+                        if (dictSeqToNames.TryGetValue(seq.Sequence, out names))
+                        {
+                            // Ignore multiple occurrances of the same sequence in the FASTA file
+                            dictSeqToNames.Remove(seq.Sequence);
+
+                            foreach (var name in names)
+                            {
+                                if (Equals(name, seq.Name))
+                                    continue;                                
+                                if (dictExistToNewName.ContainsKey(name))
+                                    throw new IOException(string.Format(Resources.RenameProteinsDlg_UseFastaFile_The_document_contains_a_naming_conflict_The_name__0__is_currently_used_by_multiple_protein_sequences, name));
+                                dictExistToNewName.Add(name, seq.Name);
+                            }
+                        }
+                    }
                 }
 
                 _gridViewDriver.Populate(_document.MoleculeGroups

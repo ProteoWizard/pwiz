@@ -800,7 +800,8 @@ namespace pwiz.Skyline.Model.Results
                 return dataFilePath;
             }
 
-            string dataFileName = Path.GetFileName(dataFilePath.FilePath);
+            // The path may have been saved on another system, with its directory separator
+            string dataFileName = PathEx.GetFileNameFromAnyPath(dataFilePath.FilePath);
             // ReSharper disable once ConditionIsAlwaysTrueOrFalse
             if (null != dataFileName)
             {

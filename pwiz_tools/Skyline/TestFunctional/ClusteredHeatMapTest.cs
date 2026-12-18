@@ -125,7 +125,7 @@ namespace pwiz.SkylineTestFunctional
             Assert.IsNotNull(grid);
             var pcaPlot = ShowDialog<PcaPlot>(() => grid.DataboundGridControl.ShowPcaPlot());
             Assert.IsNotNull(pcaPlot);
-            var pcaChoice = new PcaChoice(2, 3, 1);
+            var pcaChoice = new PcaPlot.PcaChoice(2, 3, 1);
             RunUI(()=>pcaPlot.PcaChoiceValue = pcaChoice);
             WaitForConditionUI(() => pcaPlot.IsComplete);
             var expectedPcaPlotTitle = DataboundGraph.MakeTitle(Resources.PcaPlot_RefreshData_PCA_Plot,

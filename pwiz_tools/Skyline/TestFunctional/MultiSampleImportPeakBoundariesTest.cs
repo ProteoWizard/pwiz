@@ -42,6 +42,11 @@ namespace pwiz.SkylineTestFunctional
         [TestMethod]
         public void TestMultiSampleImportPeakBoundaries()
         {
+            // The data is SCIEX's, with no mzML copy of it, so there is nothing to test when the
+            // SCIEX reader is not available (a ProteoWizard built without vendor readers, or not on Windows)
+            if (!ExtensionTestContext.CanImportAbWiff)
+                return;
+
             TestFilesZip = @"TestFunctional\MultiSampleImportPeakBoundariesTest.zip";
             RunFunctionalTest();
         }

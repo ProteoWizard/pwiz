@@ -292,12 +292,6 @@
   <data name="ExportProperties_ExportFile_Unrecognized_instrument_type__0__" xml:space="preserve">
     <value>未识别的仪器类型{0}。</value>
   </data>
-  <data name="ExportProperties_ValidatePrecursorFit_The_precursor__0__for__1__has__2__transitions__which_exceeds_the_current_maximum__3__" xml:space="preserve">
-    <value>针对{1}的母离子{0}拥有 {2} 个离子对，这超过了当前最大数值{3}。</value>
-  </data>
-  <data name="ExportProperties_ValidatePrecursorFit_The_precursor__0__for__1__requires__2__transitions_to_optimize__which_exceeds_the_current_maximum__3__" xml:space="preserve">
-    <value>针对{1}的母离子{0}需要优化 {2} 个离子对，这超过了当前最大数值{3}。</value>
-  </data>
   <data name="ExportSchedulingAlgorithmExtension_LOCALIZED_VALUES_Average" xml:space="preserve">
     <value>平均</value>
   </data>
@@ -525,21 +519,6 @@
   </data>
   <data name="PasteDlg_UpdateMoleculeType_Product_m_z" xml:space="preserve">
     <value>子离子质荷比</value>
-  </data>
-  <data name="PastedText_CheckFastaSequences_Empty_sequence_found_at_line__0__" xml:space="preserve">
-    <value>第 {0} 行发现空序列。</value>
-  </data>
-  <data name="PastedText_Read_Protein_sequence_not_found" xml:space="preserve">
-    <value>未发现蛋白质序列。</value>
-  </data>
-  <data name="PastedText_Read_The_protein_sequence_must_be_the_last_value_in_each_line" xml:space="preserve">
-    <value>蛋白质序列必须是每行的最后一个值。</value>
-  </data>
-  <data name="PastedText_SequencesToFasta_Unexpected_character_period_found" xml:space="preserve">
-    <value>发现意外字符“.”。</value>
-  </data>
-  <data name="PastedText_Unexpected_character__0__found_on_line__1__" xml:space="preserve">
-    <value>第 {1} 行发现意外字符“{0}”。</value>
   </data>
   <data name="PeakBoundaryImporter_Import_Importing_Peak_Boundaries" xml:space="preserve">
     <value>导入峰值边界</value>

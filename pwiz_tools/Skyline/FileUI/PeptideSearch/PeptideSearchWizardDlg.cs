@@ -68,7 +68,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             converter_settings_page,
             dda_search_settings_page,
             dda_search_page,
-            protein_import_page // Added in code by Run Peptide Search
+            protein_import_page, // Added in code by Run Peptide Search
+            library_model_page // Added in code by Run Peptide Search
         }
 
         public enum InputFile
@@ -100,6 +101,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         public class DDASearchSettingsPage : IFormView { }
         public class DDASearchPage : IFormView { }
         public class ProteinImportPage : IFormView { }
+        public class LibraryModelPage : IFormView { }
 
         private static readonly IDictionary<Pages, Func<IFormView>> PAGE_VIEWS = new Dictionary<Pages, Func<IFormView>>
         {
@@ -113,6 +115,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             { Pages.dda_search_settings_page, () => new DDASearchSettingsPage() },
             { Pages.dda_search_page, () => new DDASearchPage() },
             { Pages.protein_import_page, () => new ProteinImportPage() },
+            { Pages.library_model_page, () => new LibraryModelPage() },
         };
 
         private readonly Stack<SrmDocument> _documents;
@@ -1211,8 +1214,23 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
 
             TransitionLibraries libraries = TransitionSettings.Libraries;
-            filter = ImportPeptideSearch.GetSearchFilter(filter, IsDdaWorkflow, FullScanSettingsControl.AcquisitionMethod,
-                ref libraries);
+            if (IsDdaWorkflow)
+            {
+                if (FullScanSettingsControl.AcquisitionMethod == FullScanAcquisitionMethod.None)
+                {
+                    filter = filter.ChangePeptideIonTypes(new[] { IonType.precursor });
+                    if (libraries.MinIonCount > 0)
+                        libraries = libraries.ChangeMinIonCount(0); // Avoid filtering due to lack of product ions
+                }
+                else if (!filter.PeptideIonTypes.Contains(IonType.precursor))
+                {
+                    var listIonTypes = filter.PeptideIonTypes.ToList();
+                    listIonTypes.Add(IonType.precursor);
+                    filter = filter.ChangePeptideIonTypes(listIonTypes);
+                }
+            }
+            if (!filter.AutoSelect)
+                filter = filter.ChangeAutoSelect(true);
             Helpers.AssignIfEquals(ref filter, TransitionSettings.Filter);
 
             if (FullScanSettingsControl.IsDIA() && filter.ExclusionUseDIAWindow && FullScanSettingsControl.IsolationScheme != null)
@@ -1549,9 +1567,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             if (e.MS1Enabled.HasValue &&
                 (TransitionSettingsControl.PeptideIonTypes.Contains(IonType.precursor) != e.MS1Enabled.Value)) // Full-Scan settings adjusted ion types to include or exclude "p"
             {
-                // MS1 full scan isn't possible without precursors enabled, so be helpful and do so
-                var list = TransitionFilter.ChangeIonTypeForFullScan(TransitionSettingsControl.PeptideIonTypes,
-                    IonType.precursor, e.MS1Enabled.Value, TransitionSettingsControl.InitialPeptideIonTypes);
+                var list = TransitionSettingsControl.PeptideIonTypes.ToList();
+                if (e.MS1Enabled.Value)
+                    list.Add(IonType.precursor); // MS1 full scan isn't possible without precursors enabled, so be helpful and do so
+                else if (!TransitionSettingsControl.InitialPeptideIonTypes.Contains(IonType.precursor))
+                    list.Remove(IonType.precursor); // Only remove this if it wasn't there at the start
                 if (list.Count > 0)
                     TransitionSettingsControl.PeptideIonTypes = list.ToArray();
             }

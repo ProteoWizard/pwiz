@@ -205,6 +205,9 @@
   <data name="SkylineWindow_ModifyTransition_Modify_Transition" xml:space="preserve">
     <value>トランジションを修飾</value>
   </data>
+  <data name="SkylineWindow_Paste_Empty_sequence_found_at_line__0__" xml:space="preserve">
+    <value>{0}行目に空のシークエンスが見つかりました。</value>
+  </data>
   <data name="SkylineWindow_Paste_Failed_reading_Skyline_document_from_the_clipboard_" xml:space="preserve">
     <value>クリップボードからのSkylineドキュメントの読み取りに失敗しました。</value>
   </data>
@@ -226,8 +229,17 @@
   <data name="SkylineWindow_Paste_peptides" xml:space="preserve">
     <value>ペプチド</value>
   </data>
+  <data name="SkylineWindow_Paste_Protein_sequence_not_found" xml:space="preserve">
+    <value>タンパク質シークエンスが見つかりません。</value>
+  </data>
   <data name="SkylineWindow_Paste_proteins" xml:space="preserve">
     <value>タンパク質</value>
+  </data>
+  <data name="SkylineWindow_Paste_The_protein_sequence_must_be_the_last_value_in_each_line" xml:space="preserve">
+    <value>タンパク質シークエンスは各行の最後の値でなければなりません。</value>
+  </data>
+  <data name="SkylineWindow_Paste_Unexpected_character_period_found" xml:space="preserve">
+    <value>予期しない文字「.」が見つかりました。</value>
   </data>
   <data name="SkylineWindow_PickPeakInChromatograms_Apply_picked_peak" xml:space="preserve">
     <value>選択したピークを適用</value>
@@ -303,6 +315,9 @@
   </data>
   <data name="SkylineWindow_sortProteinsMenuItem_Click_Sort_proteins_by_name" xml:space="preserve">
     <value>タンパク質を名前別で並べ替え</value>
+  </data>
+  <data name="SkylineWindow_Unexpected_character__0__found_on_line__1__" xml:space="preserve">
+    <value>予期しない文字「{0}」が{1}行目で見つかりました。</value>
   </data>
   <data name="RefineMenu_ShowGenerateDecoysDlg_Are_you_sure_you_want_to_add_decoys_to_this_document_" xml:space="preserve">
     <value>このドキュメントにデコイを追加してもよろしいですか？ 

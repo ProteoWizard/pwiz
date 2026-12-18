@@ -168,6 +168,7 @@ namespace pwiz.Osprey.Scoring
             // log sink + the scoring-diagnostics sink (null when OSPREY_DIAGNOSTICS is off; the
             // scorer invokes it null-conditionally, so this is a no-op then).
             var coelutionScorer = new CoelutionScorer(_diagnostics, _computedFeatures, _keepReferenceXic, _featureSlots);
+            coelutionScorer.HoldFeatureRowsInBlocks();
 
             // Hand windows out largest first, one at a time. A window is the unit of
             // parallel work, and Astral's busiest windows carry about twice the mean

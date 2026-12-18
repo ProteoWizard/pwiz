@@ -270,7 +270,7 @@ namespace TestPerf // Note: tests in the "TestPerf" namespace only run when the 
                 {
                     PointPairList rocPoints;
                     PointPairList qqPoints;
-                    ComparePeakPickingDlg.MakeRocLists(comparePeakBoundaries, RocNormalizeType.frac_manual, out rocPoints);
+                    ComparePeakPickingDlg.MakeRocLists(comparePeakBoundaries, ComparePeakPickingDlg.NormalizeType.frac_manual, out rocPoints);
                     ComparePeakPickingDlg.MakeQValueLists(comparePeakBoundaries, out qqPoints);
                     double peptides01 = GetCurveThreshold(rocPoints, LOW_SIG);
                     double peptides05 = GetCurveThreshold(rocPoints, HIGH_SIG);

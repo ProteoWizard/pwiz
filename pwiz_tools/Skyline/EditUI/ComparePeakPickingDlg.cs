@@ -62,9 +62,11 @@ namespace pwiz.Skyline.EditUI
 
         protected AxisLabelScaler _axisLabelScaler;
 
-        private RocNormalizeType Normalizer;
+        private NormalizeType Normalizer;
          
         public SrmDocument Document { get; private set; }
+
+        public enum NormalizeType {total, frac_manual, frac_all}
 
         public ComparePeakPickingDlg(SrmDocument document)
         {
@@ -181,17 +183,58 @@ namespace pwiz.Skyline.EditUI
             }
         }
 
-        private static PointPairList ToPointPairList(IEnumerable<RocPoint> points)
+        public static double GetScalingFactor(NormalizeType normalizer, IList<PeakBoundsMatch> matches)
         {
-            var rocPoints = new PointPairList();
-            foreach (var point in points)
-                rocPoints.Add(new PointPair(point.FalsePositiveRate, point.CorrectPeaks) { Tag = point.QValue });
-            return rocPoints;
+            if (normalizer == NormalizeType.total)
+            {
+                return 1;
+            }
+            else if (normalizer == NormalizeType.frac_manual)
+            {
+                return matches.Count(match => !match.IsMissingTruePeak);
+            }
+            else if (normalizer == NormalizeType.frac_all)
+            {
+                return matches.Count;
+            }
+            else
+            {
+                throw new InvalidDataException(@"Unrecognized y axis scaling option");
+            }
         }
 
-        public static void MakeRocLists(ComparePeakBoundaries comparer, RocNormalizeType normalizer, out PointPairList rocPoints)
+        public static void RocFromSortedMatches(List<PeakBoundsMatch> matches, NormalizeType normalizer, out PointPairList rocPoints)
         {
-            rocPoints = ToPointPairList(comparer.GetRocPoints(normalizer));
+            double scalingFactor = GetScalingFactor(normalizer, matches);
+            rocPoints = new PointPairList();
+            int truePositives = 0;
+            int falsePositives = 0;
+            foreach (var match in matches)
+            {
+                if (match.IsFalsePositive)
+                    falsePositives++;
+                if (match.IsMatch)
+                    truePositives++;
+                // Null qValues get the worst score
+                double qValue = match.QValue ?? 1.0;
+                var rocPoint = new PointPair(falsePositives / (double)(truePositives + falsePositives), truePositives / scalingFactor)
+                                    {Tag = qValue};
+                rocPoints.Add(rocPoint);
+            }
+        }
+
+        public static void MakeRocLists(ComparePeakBoundaries comparer, NormalizeType normalizer, out PointPairList rocPoints)
+        {
+            var matches = comparer.Matches;
+            if (comparer.HasNoScores)
+            {
+                matches.Sort(PeakBoundsMatch.CompareQValue);
+            }
+            else
+            {
+                matches.Sort(PeakBoundsMatch.CompareScore);
+            }
+            RocFromSortedMatches(matches, normalizer, out rocPoints);
         }
 
         public static void MakeQValueLists(ComparePeakBoundaries comparer, out PointPairList qqPoints)
@@ -223,9 +266,17 @@ namespace pwiz.Skyline.EditUI
             int i = 1;
             foreach (var matchGroup in matchesByFile)
             {
+                PointPairList rocPoints;
                 var matchesInGroup = matchGroup.ToList();
-                comparer.SortBestFirst(matchesInGroup);
-                var rocPoints = ToPointPairList(ComparePeakBoundaries.GetRocPoints(matchesInGroup, Normalizer));
+                if (comparer.HasNoScores)
+                {
+                    matchesInGroup.Sort(PeakBoundsMatch.CompareQValue);
+                }
+                else
+                {
+                    matchesInGroup.Sort(PeakBoundsMatch.CompareScore);
+                }
+                RocFromSortedMatches(matchesInGroup, Normalizer, out rocPoints);
                 var pointThreshold = GetCurveThreshold(rocPoints, falsePositiveCutoff, observed);
                 // Error is 2x the observed error rate, so that wiskers extend above and below bar item
                 // by the number of observed false-positives
@@ -282,9 +333,9 @@ namespace pwiz.Skyline.EditUI
             string selectedItem = (string) comboBox.SelectedItem;
             zedGraphRoc.GraphPane.YAxis.Title.Text = selectedItem;
             zedGraphFiles.GraphPane.YAxis.Title.Text = selectedItem;
-            Normalizer = (selectedItem == EditUIResources.ComparePeakPickingDlg_ComparePeakPickingDlg_Total_Correct_Peaks) ? RocNormalizeType.total :
-                         (selectedItem == Resources.ComparePeakPickingDlg_ComparePeakPickingDlg_Fraction_of_Manual_ID_s) ? RocNormalizeType.frac_manual
-                                                                                                                        : RocNormalizeType.frac_all;
+            Normalizer = (selectedItem == EditUIResources.ComparePeakPickingDlg_ComparePeakPickingDlg_Total_Correct_Peaks) ? NormalizeType.total :
+                         (selectedItem == Resources.ComparePeakPickingDlg_ComparePeakPickingDlg_Fraction_of_Manual_ID_s) ? NormalizeType.frac_manual
+                                                                                                                        : NormalizeType.frac_all;
             comboBoxYAxis.SelectedItem = selectedItem;
             comboBoxFilesYAxis.SelectedItem = selectedItem;
         }

@@ -1262,6 +1262,9 @@ Do you want to save the document now?</value>
   <data name="CommandLine_ImportSearchInternal_Error__Failed_to_build_the_spectral_library_" xml:space="preserve">
     <value>Error: Failed to build the spectral library.</value>
   </data>
+  <data name="CommandLine_ImportSearchInternal_Using_the_search_results__0__as_the_document_library_" xml:space="preserve">
+    <value>Using the search results {0} as the document library.</value>
+  </data>
   <data name="SkylineWindow_ImportAnnotations_Reading_annotations" xml:space="preserve">
     <value>Reading annotations</value>
   </data>

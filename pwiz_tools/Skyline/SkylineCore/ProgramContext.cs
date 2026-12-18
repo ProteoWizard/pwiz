@@ -55,6 +55,7 @@ namespace pwiz.Skyline
         public static string MainToolServiceName { get; set; }
 
         // Parameters for testing.
+        public static bool StressTest { get; set; }                 // Set true when doing stress testing (i.e. TestRunner).
         public static bool UnitTest { get; set; }                   // Set to true by AbstractUnitTest and AbstractFunctionalTest
         public static bool FunctionalTest
         {
