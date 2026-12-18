@@ -135,6 +135,16 @@ namespace pwiz.Skyline.Model.Results.Algorithms
         }
 
         /// <summary>
+        /// Returns a reference, with no parameter values, to each algorithm of the given kind
+        /// in the libraries which are available.
+        /// </summary>
+        public static IList<AlgorithmReference> ListAlgorithms<T>() where T : class, IAlgorithm
+        {
+            return _libraries.SelectMany(entry => entry.Algorithms.OfType<T>()
+                .Select(algorithm => new AlgorithmReference(entry.Library.Name, algorithm.Name))).ToList();
+        }
+
+        /// <summary>
         /// Returns the algorithm of the given kind that a reference names, after checking that
         /// every parameter the reference gives a value to is a parameter of the algorithm.
         /// </summary>

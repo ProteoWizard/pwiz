@@ -427,6 +427,9 @@
     <value>{0} Ratio to Global Standards</value>
     <comment>Example: Peak Area Ratio to Global Standards</comment>
   </data>
+  <data name="NormalizationMethod_Algorithm_GetAxisTitle__0__Normalized_by__1_" xml:space="preserve">
+    <value>{0} Normalized by {1}</value>
+  </data>
   <data name="NormalizationMethod_TIC_TIC_Normalized__0_" xml:space="preserve">
     <value>TIC Normalized {0}</value>
     <comment>Example: TIC Normalized Peak Area</comment>

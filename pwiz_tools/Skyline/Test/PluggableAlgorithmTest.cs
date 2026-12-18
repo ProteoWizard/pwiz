@@ -22,15 +22,18 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Xml.Serialization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Algorithms;
 using pwiz.Algorithms.Example;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Algorithms;
 using pwiz.Skyline.Model.Results.Scoring;
+using pwiz.SkylineTest.MSstats.Normalization;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest
@@ -485,6 +488,163 @@ namespace pwiz.SkylineTest
             AssertEx.ThrowsException<InvalidDataException>(() => AlgorithmLibraryLoader.Load(missingPath),
                 string.Format(ResultsResources.AlgorithmLibraryLoader_Load_Failed_to_load_the_algorithm_library___0___,
                     missingPath));
+        }
+
+        /// <summary>
+        /// Tests normalization by an algorithm from an algorithm library: the abundances the
+        /// algorithm is given, and the normalized values which come back through the two places
+        /// where Skyline normalizes.
+        /// </summary>
+        [TestMethod]
+        public void TestAlgorithmNormalization()
+        {
+            SrmDocument document;
+            using (var stream = typeof(MsStatsNormalizationTest).Assembly.GetManifestResourceStream(
+                       typeof(MsStatsNormalizationTest), @"BrudererSubset.sky"))
+            {
+                document = (SrmDocument)new XmlSerializer(typeof(SrmDocument)).Deserialize(stream);
+            }
+            var reference = new AlgorithmReference(ExampleAlgorithmLibrary.NAME, MedianCenteringNormalizationAlgorithm.NAME);
+            var method = new NormalizationMethod.Algorithm(reference);
+            // The method is saved by a name which says which algorithm it is
+            var methodFromName = NormalizationMethod.FromName(method.Name) as NormalizationMethod.Algorithm;
+            Assert.IsNotNull(methodFromName);
+            Assert.AreEqual(method, methodFromName);
+            Assert.AreEqual(reference, methodFromName.Reference);
+            var quantification = document.Settings.PeptideSettings.Quantification.ChangeNormalizationMethod(method);
+            var quantificationDocument = document.ChangeSettings(document.Settings.ChangePeptideSettings(
+                document.Settings.PeptideSettings.ChangeAbsoluteQuantification(quantification)));
+            // The setting is saved in a document, and is valid against the document schema
+            var defaultSettings = SrmSettingsList.GetDefault();
+            AssertEx.Serializable(new SrmDocument(defaultSettings.ChangePeptideSettings(
+                defaultSettings.PeptideSettings.ChangeAbsoluteQuantification(quantification))));
+
+            var firstPeptide = document.Molecules.First();
+            var firstTransitionGroup = firstPeptide.TransitionGroups.First();
+            var firstChromInfo = firstTransitionGroup.Results[0].First();
+
+            // While the library is not loaded there are no normalized values, and the reason is known
+            CollectionAssert.DoesNotContain(NormalizationMethod.ListNormalizationMethods(document).ToList(), method);
+            Assert.IsNull(new NormalizedValueCalculator(document).GetTransitionGroupValue(method, firstPeptide,
+                firstTransitionGroup, 0, firstChromInfo));
+            Assert.AreEqual(string.Format(
+                    ResultsResources.AlgorithmRegistry_GetAlgorithm_The_algorithm___0___from___1___is_not_available__Install_the_tool_that_provides_it_,
+                    reference.Algorithm, reference.Library),
+                NormalizationData.GetNormalizationData(document, false, null).GetAlgorithmNormalization(reference).ErrorMessage);
+
+            AlgorithmRegistry.Register(new ExampleAlgorithmLibrary());
+            try
+            {
+                // The algorithms of a library which is loaded are offered with the other normalization methods
+                CollectionAssert.Contains(NormalizationMethod.ListNormalizationMethods(document).ToList(), method);
+                Assert.AreEqual(new MedianCenteringNormalizationAlgorithm().DisplayName, method.Label);
+
+                var normalizationData = NormalizationData.GetNormalizationData(document, false, null);
+                var normalization = normalizationData.GetAlgorithmNormalization(reference);
+                Assert.IsNull(normalization.ErrorMessage);
+                Assert.AreSame(normalization, normalizationData.GetAlgorithmNormalization(reference));
+
+                // One row for each peptide and one column for each result file
+                var matrix = normalization.Matrix;
+                Assert.AreEqual(AbundanceLevel.peptide, matrix.Level);
+                Assert.AreEqual(document.MoleculeCount, matrix.FeatureCount);
+                var sampleIndexes = new Dictionary<Tuple<int, int>, int>();
+                var chromatogramSets = document.Settings.MeasuredResults.Chromatograms;
+                for (int replicateIndex = 0; replicateIndex < chromatogramSets.Count; replicateIndex++)
+                {
+                    foreach (var fileInfo in chromatogramSets[replicateIndex].MSDataFileInfos)
+                    {
+                        Assert.AreEqual(chromatogramSets[replicateIndex].Name, matrix.Samples[sampleIndexes.Count].Name);
+                        sampleIndexes.Add(Tuple.Create(replicateIndex, fileInfo.FileId.GlobalIndex), sampleIndexes.Count);
+                    }
+                }
+                Assert.AreEqual(sampleIndexes.Count, matrix.SampleCount);
+                Assert.IsTrue(matrix.SampleCount > 1);
+
+                // After normalization every sample has the same median
+                var normalizedValues = normalization.Result.NormalizedLog2Values;
+                var medians = Enumerable.Range(0, matrix.SampleCount).Select(sampleIndex => GetMedian(
+                    Enumerable.Range(0, matrix.FeatureCount).Select(featureIndex => normalizedValues[featureIndex, sampleIndex])
+                        .Where(value => !double.IsNaN(value)))).ToList();
+                foreach (double median in medians)
+                {
+                    Assert.AreEqual(medians[0], median, 1e-9);
+                }
+                // which they did not have before
+                var shifts = normalization.Result.SampleDiagnostics[MedianCenteringNormalizationAlgorithm.DIAGNOSTIC_SHIFT];
+                Assert.IsTrue(shifts.Max() - shifts.Min() > 1e-3);
+
+                // The normalized area of each precursor is its area multiplied by the factor for the peptide and file
+                var calculator = new NormalizedValueCalculator(document, normalizationData);
+                int valueCount = 0;
+                foreach (var peptideDocNode in document.Molecules)
+                {
+                    foreach (var transitionGroup in peptideDocNode.TransitionGroups)
+                    {
+                        for (int replicateIndex = 0; replicateIndex < chromatogramSets.Count; replicateIndex++)
+                        {
+                            foreach (var chromInfo in transitionGroup.Results[replicateIndex])
+                            {
+                                double? adjustment = normalization.GetLog2Adjustment(peptideDocNode, replicateIndex, chromInfo.FileId);
+                                double? normalizedArea = calculator.GetTransitionGroupValue(method, peptideDocNode,
+                                    transitionGroup, replicateIndex, chromInfo);
+                                if (!adjustment.HasValue || !chromInfo.Area.HasValue)
+                                {
+                                    Assert.IsNull(normalizedArea);
+                                    continue;
+                                }
+                                Assert.AreEqual(shifts[sampleIndexes[Tuple.Create(replicateIndex, chromInfo.FileId.GlobalIndex)]],
+                                    adjustment.Value, 1e-9);
+                                Assert.IsNotNull(normalizedArea);
+                                double expectedArea = chromInfo.Area.Value * Math.Pow(2, adjustment.Value);
+                                Assert.AreEqual(expectedArea, normalizedArea.Value, expectedArea * 1e-6);
+                                valueCount++;
+                            }
+                        }
+                    }
+                }
+                Assert.AreNotEqual(0, valueCount);
+                // A whole result file has no one normalization factor
+                Assert.IsTrue(calculator.TryGetDenominator(method, 0, firstChromInfo.FileId, out double? fileDenominator));
+                Assert.IsNull(fileDenominator);
+
+                // The abundance of a peptide when the method is the one in the quantification settings
+                var peptideGroupDocNode = quantificationDocument.MoleculeGroups.First();
+                var quantifiedPeptide = peptideGroupDocNode.Molecules.First();
+                var normalizedQuantifier = PeptideQuantifier.GetPeptideQuantifier(
+                    NormalizationData.LazyNormalizationData(quantificationDocument), quantificationDocument.Settings,
+                    peptideGroupDocNode.PeptideGroup, quantifiedPeptide);
+                var rawSettings = quantificationDocument.Settings.ChangePeptideSettings(
+                    quantificationDocument.Settings.PeptideSettings.ChangeAbsoluteQuantification(
+                        quantification.ChangeNormalizationMethod(NormalizationMethod.NONE)));
+                var rawQuantifier = PeptideQuantifier.GetPeptideQuantifier(
+                    NormalizationData.LazyNormalizationData(quantificationDocument), rawSettings,
+                    peptideGroupDocNode.PeptideGroup, quantifiedPeptide);
+                double? normalizedAbundance = normalizedQuantifier.SumQuantities(
+                    normalizedQuantifier.GetTransitionIntensities(quantificationDocument.Settings, 0, false).Values);
+                double? rawAbundance = rawQuantifier.SumQuantities(
+                    rawQuantifier.GetTransitionIntensities(quantificationDocument.Settings, 0, false).Values);
+                Assert.IsNotNull(normalizedAbundance);
+                Assert.IsNotNull(rawAbundance);
+                double? peptideAdjustment = normalization.GetLog2Adjustment(quantifiedPeptide, 0,
+                    chromatogramSets[0].MSDataFileInfos[0].FileId);
+                Assert.IsNotNull(peptideAdjustment);
+                Assert.AreEqual(rawAbundance.Value * Math.Pow(2, peptideAdjustment.Value), normalizedAbundance.Value,
+                    normalizedAbundance.Value * 1e-6);
+            }
+            finally
+            {
+                Assert.IsTrue(AlgorithmRegistry.Unregister(ExampleAlgorithmLibrary.NAME));
+            }
+        }
+
+        private static double GetMedian(IEnumerable<double> values)
+        {
+            var sortedValues = values.OrderBy(value => value).ToList();
+            Assert.AreNotEqual(0, sortedValues.Count);
+            return sortedValues.Count % 2 == 1
+                ? sortedValues[sortedValues.Count / 2]
+                : (sortedValues[sortedValues.Count / 2 - 1] + sortedValues[sortedValues.Count / 2]) / 2;
         }
 
         private static ChromPeak IntegratePeak(SrmSettings settings, TimeIntensities timeIntensities, float startTime,

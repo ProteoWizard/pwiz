@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -25,7 +26,9 @@ using MathNet.Numerics.Statistics;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Common.SystemUtil.Caching;
+using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Results.Algorithms;
 
 namespace pwiz.Skyline.Model.GroupComparison
 {
@@ -39,10 +42,13 @@ namespace pwiz.Skyline.Model.GroupComparison
         public static readonly NormalizationData EMPTY = new NormalizationData(new Dictionary<FileDataKey, FileDataValue>());
         private readonly IDictionary<FileDataKey, FileDataValue> _data;
         private readonly double _medianMedians;
-
-        private NormalizationData(IDictionary<FileDataKey, FileDataValue> data)
+        private readonly Parameters _parameters;
+        private readonly ConcurrentDictionary<AlgorithmReference, Lazy<AlgorithmNormalization>> _algorithmNormalizations =
+            new ConcurrentDictionary<AlgorithmReference, Lazy<AlgorithmNormalization>>();
+        private NormalizationData(IDictionary<FileDataKey, FileDataValue> data, Parameters parameters = null)
         {
             _data = data;
+            _parameters = parameters;
             if (data.Count > 0)
             {
                 _medianMedians = data.Values.Select(value => value.Median).Median();
@@ -122,7 +128,34 @@ namespace pwiz.Skyline.Model.GroupComparison
                     }
                 }
             });
-            return new NormalizationData(allFileData);
+            return new NormalizationData(allFileData, parameters);
+        }
+
+        /// <summary>
+        /// Returns the result of running a normalization algorithm from an algorithm library on
+        /// the abundances in the document, or null if the document has no results. The
+        /// algorithm runs the first time its result is asked for.
+        /// </summary>
+        public AlgorithmNormalization GetAlgorithmNormalization(AlgorithmReference reference)
+        {
+            if (_parameters == null)
+                return null;
+            return _algorithmNormalizations.GetOrAdd(reference, key => new Lazy<AlgorithmNormalization>(() =>
+                AlgorithmNormalization.Calculate(_parameters.Document, key, _parameters.TreatMissingValuesAsZero,
+                    _parameters.QValueCutoff, CancellationToken.None))).Value;
+        }
+
+        /// <summary>
+        /// Returns the number to divide a value measured for a peptide in a result file by, to
+        /// get the value normalized by an algorithm from an algorithm library, or null if the
+        /// algorithm has no normalized value for the peptide in that file.
+        /// </summary>
+        public double? GetAlgorithmDenominator(AlgorithmReference reference, PeptideDocNode peptideDocNode,
+            int replicateIndex, ChromFileInfoId chromFileInfoId)
+        {
+            double? log2Adjustment = GetAlgorithmNormalization(reference)
+                ?.GetLog2Adjustment(peptideDocNode, replicateIndex, chromFileInfoId);
+            return log2Adjustment.HasValue ? Math.Pow(2.0, -log2Adjustment.Value) : (double?)null;
         }
 
         public double? NormalizeQuantile(int replicateIndex, ChromFileInfoId chromFileInfoId, double value)

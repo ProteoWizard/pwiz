@@ -174,6 +174,17 @@ namespace pwiz.Skyline.Model.DocSettings
         /// <exception cref="FormatException">The text does not have that form</exception>
         public static AlgorithmReference Parse(string text)
         {
+            return TryParse(text) ?? throw new FormatException(string.Format(
+                DocSettingsResources.AlgorithmReference_Parse___0___does_not_name_an_algorithm__Use_the_form_library_algorithm_name_value_,
+                text));
+        }
+
+        /// <summary>
+        /// Returns the reference which a piece of text stands for (see <see cref="Parse"/>), or
+        /// null if the text does not have the right form.
+        /// </summary>
+        public static AlgorithmReference TryParse(string text)
+        {
             var parts = (text ?? string.Empty).Split(PARAMETER_SEPARATOR);
             var names = parts[0].Split(NAME_SEPARATOR);
             bool valid = names.Length == 2 && !names.Any(string.IsNullOrWhiteSpace);
@@ -188,9 +199,7 @@ namespace pwiz.Skyline.Model.DocSettings
             }
             if (!valid || parameters.Select(parameter => parameter.Key).Distinct().Count() != parameters.Count)
             {
-                throw new FormatException(string.Format(
-                    DocSettingsResources.AlgorithmReference_Parse___0___does_not_name_an_algorithm__Use_the_form_library_algorithm_name_value_,
-                    text));
+                return null;
             }
             return new AlgorithmReference(names[0], names[1], parameters);
         }

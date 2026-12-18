@@ -365,6 +365,16 @@ namespace pwiz.Skyline.Model.GroupComparison
                     }
                     normalizedArea /= Math.Pow(2.0, medianAdjustment.Value);
                 }
+                else if (normalizationMethod is NormalizationMethod.Algorithm algorithmMethod)
+                {
+                    double? algorithmDenominator = _normalizationData?.Value?.GetAlgorithmDenominator(
+                        algorithmMethod.Reference, PeptideDocNode, replicateIndex, chromInfo.FileId);
+                    if (!algorithmDenominator.HasValue)
+                    {
+                        return null;
+                    }
+                    normalizedArea /= algorithmDenominator.Value;
+                }
                 else if (Equals(normalizationMethod, NormalizationMethod.TIC))
                 {
                     var factor = srmSettings.GetTicNormalizationDenominator(replicateIndex, chromInfo.FileId);

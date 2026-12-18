@@ -571,6 +571,15 @@ namespace pwiz.Skyline.Model.GroupComparison {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0} Normalized by {1}.
+        /// </summary>
+        internal static string NormalizationMethod_Algorithm_GetAxisTitle__0__Normalized_by__1_ {
+            get {
+                return ResourceManager.GetString("NormalizationMethod_Algorithm_GetAxisTitle__0__Normalized_by__1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to TIC Normalized {0}.
         /// </summary>
         internal static string NormalizationMethod_TIC_TIC_Normalized__0_ {

@@ -158,7 +158,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 // For median normalization, any target change affects all abundances because the
                 // median is recalculated from all values. Require exact document match.
                 var normMethod = currentDoc.Settings.PeptideSettings.Quantification.NormalizationMethod;
-                if (Equals(normMethod, NormalizationMethod.EQUALIZE_MEDIANS) &&
+                if ((Equals(normMethod, NormalizationMethod.EQUALIZE_MEDIANS) || normMethod is NormalizationMethod.Algorithm) &&
                     !ReferenceEquals(cachedDoc, currentDoc))
                 {
                     keysToRemove.Add(cacheKey);

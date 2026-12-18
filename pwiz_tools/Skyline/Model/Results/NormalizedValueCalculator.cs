@@ -93,7 +93,7 @@ namespace pwiz.Skyline.Model.Results
                 return null;
             }
 
-            if (TryGetDenominator(normalizationMethod, replicateIndex, transitionChromInfo.FileId, out double? denominator))
+            if (TryGetDenominator(normalizationMethod, peptideDocNode, replicateIndex, transitionChromInfo.FileId, out double? denominator))
             {
                 return transitionChromInfo.Area / denominator;
             }
@@ -172,7 +172,7 @@ namespace pwiz.Skyline.Model.Results
                 return null;
             }
 
-            if (TryGetDenominator(normalizationMethod, replicateIndex, transitionGroupChromInfo.FileId, out double? denominator))
+            if (TryGetDenominator(normalizationMethod, peptideDocNode, replicateIndex, transitionGroupChromInfo.FileId, out double? denominator))
             {
                 return transitionGroupChromInfo.Area / denominator;
             }
@@ -393,11 +393,35 @@ namespace pwiz.Skyline.Model.Results
             get { return Document.Settings.PeptideSettings.Modifications.RatioInternalStandardTypes; }
         }
 
+        /// <summary>
+        /// Gets the number to divide a value measured for a peptide in a result file by. Unlike
+        /// the methods built in to Skyline, a normalization algorithm from an algorithm library
+        /// can give a different number for each peptide in the same file.
+        /// </summary>
+        public bool TryGetDenominator(NormalizationMethod normalizationMethod, PeptideDocNode peptideDocNode,
+            int replicateIndex, ChromFileInfoId fileId, out double? denominator)
+        {
+            if (normalizationMethod is NormalizationMethod.Algorithm algorithmMethod)
+            {
+                denominator = _normalizationData.Value.GetAlgorithmDenominator(algorithmMethod.Reference,
+                    peptideDocNode, replicateIndex, fileId);
+                return true;
+            }
+            return TryGetDenominator(normalizationMethod, replicateIndex, fileId, out denominator);
+        }
+
         public bool TryGetDenominator(NormalizationMethod normalizationMethod, int replicateIndex, ChromFileInfoId fileId, out double? denominator)
         {
             if (Equals(normalizationMethod, NormalizationMethod.NONE))
             {
                 denominator = 1;
+                return true;
+            }
+
+            if (normalizationMethod is NormalizationMethod.Algorithm)
+            {
+                // There is no one number for a whole file
+                denominator = null;
                 return true;
             }
 
@@ -553,7 +577,9 @@ namespace pwiz.Skyline.Model.Results
                 var normalizeOption = workParameter.NormalizeOption;
                 SrmDocument document = workParameter.Document;
                 
-                if (Equals(NormalizationMethod.EQUALIZE_MEDIANS, normalizeOption?.NormalizationMethod) || Equals(NormalizationMethod.EQUALIZE_MEDIANS, document.Settings.PeptideSettings.Quantification.NormalizationMethod))
+                if (Equals(NormalizationMethod.EQUALIZE_MEDIANS, normalizeOption?.NormalizationMethod) || Equals(NormalizationMethod.EQUALIZE_MEDIANS, document.Settings.PeptideSettings.Quantification.NormalizationMethod) ||
+                    normalizeOption?.NormalizationMethod is NormalizationMethod.Algorithm ||
+                    document.Settings.PeptideSettings.Quantification.NormalizationMethod is NormalizationMethod.Algorithm)
                 {
                     return ImmutableList.Singleton(NormalizationData.PRODUCER.MakeWorkOrder(new NormalizationData.Parameters(document)));
                 }

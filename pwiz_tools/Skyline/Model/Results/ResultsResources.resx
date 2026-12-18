@@ -353,6 +353,12 @@ It is recommended that you delete this file so that Skyline can create a new fil
   <data name="AlgorithmLibraryLoader_Load_The_file___0___is_not_an_algorithm_library_" xml:space="preserve">
     <value>The file '{0}' is not an algorithm library.</value>
   </data>
+  <data name="AlgorithmNormalization_Calculate_The_normalization_algorithm___0___returned__1__by__2__values_for__3__by__4__abundances_" xml:space="preserve">
+    <value>The normalization algorithm '{0}' returned {1} by {2} values for {3} by {4} abundances.</value>
+  </data>
+  <data name="AlgorithmNormalization_Calculate_The_normalization_algorithm___0___works_on_transition_abundances__which_is_not_supported_" xml:space="preserve">
+    <value>The normalization algorithm '{0}' works on transition abundances, which is not supported.</value>
+  </data>
   <data name="AlgorithmPeakDetection_DetectPeaks_The_peak_detection_algorithm___0___returned_a_peak_for__1__precursors_of_a_peptide_with__2__precursors_" xml:space="preserve">
     <value>The peak detection algorithm '{0}' returned a peak for {1} precursors of a peptide with {2} precursors.</value>
   </data>

@@ -58,6 +58,7 @@ namespace pwiz.Algorithms.Example
         {
             yield return new HighestPointPeakDetectionAlgorithm();
             yield return new LinearBackgroundAlgorithm();
+            yield return new MedianCenteringNormalizationAlgorithm();
         }
     }
 }

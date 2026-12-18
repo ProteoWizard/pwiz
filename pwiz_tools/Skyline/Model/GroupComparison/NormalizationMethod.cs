@@ -22,11 +22,13 @@ using System.Collections.Specialized;
 using System.Globalization;
 using System.Linq;
 using System.Web;
+using pwiz.Algorithms;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Results.Algorithms;
 using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.Model.GroupComparison
@@ -35,6 +37,7 @@ namespace pwiz.Skyline.Model.GroupComparison
     {
         private const string ratio_prefix = "ratio_to_";
         private const string surrogate_prefix = "surrogate_";
+        private const string algorithm_prefix = "algorithm_";
 
         private NormalizationMethod(string name, Func<string> getLabelFunc) : base(name, getLabelFunc)
         {
@@ -74,6 +77,11 @@ namespace pwiz.Skyline.Model.GroupComparison
                 string isotopeLabelTypeName = name.Substring(ratio_prefix.Length);
                 var isotopeLabelType = new IsotopeLabelType(isotopeLabelTypeName, 0);
                 return new RatioToLabel(isotopeLabelType);
+            }
+            if (name.StartsWith(algorithm_prefix))
+            {
+                var reference = AlgorithmReference.TryParse(name.Substring(algorithm_prefix.Length));
+                return reference == null ? NONE : new Algorithm(reference);
             }
             RatioToSurrogate ratioToSurrogate = RatioToSurrogate.ParseRatioToSurrogate(name);
             if (ratioToSurrogate != null)
@@ -170,6 +178,9 @@ namespace pwiz.Skyline.Model.GroupComparison
                     result.Add(GetNormalizationMethod(isotopeLabelType));
                 }
             }
+            // The normalization algorithms of the algorithm libraries which are loaded
+            result.AddRange(AlgorithmRegistry.ListAlgorithms<INormalizationAlgorithm>()
+                .Select(reference => new Algorithm(reference)));
             return result.AsReadOnly();
         }
 
@@ -179,6 +190,51 @@ namespace pwiz.Skyline.Model.GroupComparison
         public virtual bool HideLabelType(SrmSettings settings, IsotopeLabelType labelType)
         {
             return false;
+        }
+
+        /// <summary>
+        /// Normalization by an algorithm from an algorithm library, which is given the abundances
+        /// of the whole document and returns the normalized abundances.
+        /// </summary>
+        public class Algorithm : NormalizationMethod
+        {
+            public Algorithm(AlgorithmReference reference) : base(algorithm_prefix + reference.ToParsableString(), null)
+            {
+                Reference = reference;
+            }
+
+            public AlgorithmReference Reference { get; }
+
+            public override string Label
+            {
+                get
+                {
+                    // The name the library gives the algorithm, when the library is available
+                    string displayName = AlgorithmRegistry.FindAlgorithm<INormalizationAlgorithm>(Reference.Library,
+                        Reference.Algorithm)?.DisplayName;
+                    if (displayName == null)
+                        return Reference.ToString();
+                    return Reference.Parameters.Count == 0
+                        ? displayName
+                        : displayName + Reference.ToString().Substring((Reference.Library + '/' + Reference.Algorithm).Length);
+                }
+            }
+
+            public override string AuditLogText
+            {
+                get { return Reference.ToString(); }
+            }
+
+            public override string GetAxisTitle(string plottedValue)
+            {
+                return string.Format(GroupComparisonStrings.NormalizationMethod_Algorithm_GetAxisTitle__0__Normalized_by__1_,
+                    plottedValue, Label);
+            }
+
+            public override string ToString()
+            {
+                return Label;
+            }
         }
 
         public class RatioToLabel : NormalizationMethod

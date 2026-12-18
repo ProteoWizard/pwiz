@@ -454,6 +454,24 @@ namespace pwiz.Skyline.Model.Results {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The normalization algorithm &apos;{0}&apos; returned {1} by {2} values for {3} by {4} abundances..
+        /// </summary>
+        public static string AlgorithmNormalization_Calculate_The_normalization_algorithm___0___returned__1__by__2__values_for__3__by__4__abundances_ {
+            get {
+                return ResourceManager.GetString("AlgorithmNormalization_Calculate_The_normalization_algorithm___0___returned__1__by__2__values_for__3__by__4__abundances_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The normalization algorithm &apos;{0}&apos; works on transition abundances, which is not supported..
+        /// </summary>
+        public static string AlgorithmNormalization_Calculate_The_normalization_algorithm___0___works_on_transition_abundances__which_is_not_supported_ {
+            get {
+                return ResourceManager.GetString("AlgorithmNormalization_Calculate_The_normalization_algorithm___0___works_on_transition_abundances__which_is_not_supported_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The peak detection algorithm &apos;{0}&apos; returned a peak for {1} precursors of a peptide with {2} precursors..
         /// </summary>
         public static string AlgorithmPeakDetection_DetectPeaks_The_peak_detection_algorithm___0___returned_a_peak_for__1__precursors_of_a_peptide_with__2__precursors_ {
