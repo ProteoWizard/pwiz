@@ -3,7 +3,7 @@ hasEntrapment	True
 nTarget	241561
 nDecoy	241657
 fileCount	3
-featureCount	0
+featureCount	66
 densityRatio.flatnessSlope	0.34369520697020794
 densityRatio.plateauRatio	0.659967436481886
 densityRatio.nullRegionLo	-1.23347513155715
