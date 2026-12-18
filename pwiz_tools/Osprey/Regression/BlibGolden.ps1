@@ -7,7 +7,7 @@
     Dot-source this file to get the blib-projection schema and the capture /
     compare functions used by the Osprey overnight regression
     (regression.ps1). NO dependency on the sibling ai/ checkout: the SQLite
-    access uses the System.Data.SQLite.dll that ships in the Osprey build
+    access uses the Microsoft.Data.Sqlite.dll that ships in the Osprey build
     output, and all comparison logic lives here.
 
     The schema ($BlibTables) is the single source of truth for which .blib
@@ -147,24 +147,29 @@ JOIN RefSpectra r ON p.RefSpectraID = r.id
 '@
 
 # ----------------------------------------------------------------------
-# SQLite access (System.Data.SQLite from the Osprey build output)
+# SQLite access (Microsoft.Data.Sqlite from the Osprey build output)
 # ----------------------------------------------------------------------
 function Initialize-Sqlite {
     <#
-    Load System.Data.SQLite from the Osprey net10.0 build output and make
-    sure its native SQLite.Interop.dll sits beside the managed assembly (the
-    P/Invoke probes the assembly dir directly when loaded via Add-Type). Call
-    once before any Open-Blib. -OspreyBinDir points at the build's net10.0 dir.
+    Load Microsoft.Data.Sqlite and its SQLitePCLRaw layers from the Osprey net10.0
+    build output and make sure the native e_sqlite3 library sits beside the managed
+    assemblies (the P/Invoke probes the assembly dir directly when loaded via
+    Add-Type). Call once before any Open-Blib. -OspreyBinDir points at the build's
+    net10.0 dir.
     #>
     param([Parameter(Mandatory = $true)][string]$OspreyBinDir)
 
-    $dll = Join-Path $OspreyBinDir 'System.Data.SQLite.dll'
+    $dll = Join-Path $OspreyBinDir 'Microsoft.Data.Sqlite.dll'
     if (-not (Test-Path $dll)) {
-        throw "System.Data.SQLite.dll not found at $dll -- build Osprey (net10.0) first."
+        throw "Microsoft.Data.Sqlite.dll not found at $dll -- build Osprey (net10.0) first."
     }
-    $rid = if ($IsLinux) { 'linux-x64' } else { 'win-x64' }
-    $nativeSrc = Join-Path $OspreyBinDir "runtimes/$rid/native/SQLite.Interop.dll"
-    $nativeDst = Join-Path $OspreyBinDir 'SQLite.Interop.dll'
+    if ($IsLinux) {
+        $rid = 'linux-x64'; $nativeName = 'libe_sqlite3.so'
+    } else {
+        $rid = 'win-x64'; $nativeName = 'e_sqlite3.dll'
+    }
+    $nativeSrc = Join-Path $OspreyBinDir "runtimes/$rid/native/$nativeName"
+    $nativeDst = Join-Path $OspreyBinDir $nativeName
     # Copy only when the destination actually differs.
     #
     # This used to overwrite unconditionally, to defend against a previous run on
@@ -201,6 +206,14 @@ function Initialize-Sqlite {
             }
         }
     }
+    # Microsoft.Data.Sqlite finds its SQLite provider by loading SQLitePCLRaw.batteries_v2
+    # by name, which pwsh cannot resolve from outside its own folder; load the layers here
+    # and initialize the provider explicitly.
+    $sqlitePclCore = Join-Path $OspreyBinDir 'SQLitePCLRaw.core.dll'
+    foreach ($name in 'SQLitePCLRaw.core.dll', 'SQLitePCLRaw.provider.e_sqlite3.dll', 'SQLitePCLRaw.batteries_v2.dll') {
+        Add-Type -Path (Join-Path $OspreyBinDir $name)
+    }
+    [SQLitePCL.Batteries_V2]::Init()
     Add-Type -Path $dll
 
     # Compare-BlibFull's comparer: the same source file the subset tests compile, so the
@@ -210,7 +223,7 @@ function Initialize-Sqlite {
     # redefine a type in one session - after editing BlibComparer.cs, start a fresh pwsh.
     if (-not ('pwiz.Osprey.Test.BlibComparer' -as [type])) {
         $comparer = Join-Path (Split-Path -Parent $PSScriptRoot) 'Osprey.Test\BlibComparer.cs'
-        $references = @(Get-ChildItem (Join-Path $PSHOME 'ref\*.dll')).FullName + $dll
+        $references = @(Get-ChildItem (Join-Path $PSHOME 'ref\*.dll')).FullName + $dll + $sqlitePclCore
         Add-Type -Path $comparer -ReferencedAssemblies $references
     }
 }
@@ -228,7 +241,7 @@ function Invoke-BlibQuery {
     # is disposed -- otherwise a pooled handle lingers and a later Remove-Item on
     # the blib (e.g. the mode-2 resume invalidation) fails with "being used by
     # another process".
-    $conn = New-Object System.Data.SQLite.SQLiteConnection "Data Source=$Blib;Read Only=True;Pooling=False"
+    $conn = New-Object Microsoft.Data.Sqlite.SqliteConnection "Data Source=$Blib;Mode=ReadOnly;Pooling=False"
     $conn.Open()
     $cmd = $null; $reader = $null
     try {

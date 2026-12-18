@@ -4,7 +4,6 @@
   <description>Releases last month's last successful Core Windows x86_64 build: rebuilds its commit with the installers signed, pins and tags the build, keeps the signed installers as this build's artifacts, and publishes the download page's monthly release metadata. Each release uses about 10 KeyLocker signatures.</description>
   <settings>
     <options>
-      <!-- The signed installers are published by the release step itself, before it makes the release -->
       <option name="artifactRules" value="releases_out =&gt; releases" />
       <option name="buildNumberPattern" value="%build.counter% (%system.build.vcs.number%)" />
       <option name="checkoutDirectory" value="pwiz-monthly-release" />
@@ -38,7 +37,6 @@ exit /b 0]]></param>
       </runner>
       <runner id="Plan_release" name="Choose the build to release" type="simpleRunner">
         <conditions>
-          <!-- A personal build releases nothing, so it must not sign anything either -->
           <does-not-equal name="env.BUILD_IS_PERSONAL" value="true" />
         </conditions>
         <parameters>
@@ -151,7 +149,6 @@ dotnet test scripts\installer\test\Installer.Tests.csproj -c Release -p:Platform
       <vcs-entry-ref root-id="ProteoWizard_PwizGithubMasterWithPRs" />
     </vcs-settings>
     <requirements>
-      <!-- The KeyLocker tools and credentials are only on this agent -->
       <equals id="RQ_signing_agent" name="teamcity.agent.name" value="MacCoss TeamCity Agent 1" />
     </requirements>
     <build-triggers>
@@ -176,7 +173,6 @@ dotnet test scripts\installer\test\Installer.Tests.csproj -c Release -p:Platform
       </build-trigger>
     </build-triggers>
     <build-extensions>
-      <!-- Default-branch builds hold the signed installers of the releases, which are permanent -->
       <extension id="KEEP_RULE_RELEASES" type="keepRules">
         <parameters>
           <param name="filters.1.pattern" value="+:&lt;default&gt;" />
@@ -200,3 +196,4 @@ dotnet test scripts\installer\test\Installer.Tests.csproj -c Release -p:Platform
     </cleanup>
   </settings>
 </build-type>
+
