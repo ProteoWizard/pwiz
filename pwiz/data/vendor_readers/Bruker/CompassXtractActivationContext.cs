@@ -209,7 +209,7 @@ internal static class CompassXtractActivationContext
     {
         string appDirectory = AppContext.BaseDirectory;
 
-        // The extraction directory is named "<PinName>-<ShortSha>" by EnsureExtracted, so its
+        // The extraction directory is named "<PinName>-<Version>" by EnsureExtracted, so its
         // leaf doubles as the version stamp: a re-pinned SDK extracts elsewhere and therefore
         // looks for (and does not find) a differently-named marker.
         string stamp = Path.GetFileName(Path.TrimEndingDirectorySeparator(sdkDirectory));

@@ -165,7 +165,7 @@ namespace pwiz.Skyline.Util
                 try
                 {
                     using var longWaitDlg = new LongWaitDlg();
-                    longWaitDlg.Text = Program.Name;
+                    longWaitDlg.Text = ProgramContext.Name;
                     longWaitDlg.Message = ToolsUIResources.ToolOptionsUI_ImportSettings_Importing_settings;
                     longWaitDlg.PerformWork(parent, 800, broker => toolsCopied = CopyTools(broker));
                 }
@@ -309,7 +309,8 @@ namespace pwiz.Skyline.Util
                 DirectoryEx.SafeDelete(tempDir);
                 Directory.CreateDirectory(toolsDirectory);
                 DirectoryEx.DirectoryCopy(toolDirPath, tempDir, true);
-                Directory.Move(tempDir, newDir);
+                // Another process, such as a virus scanner, may still have a file just copied open
+                TryHelper.TryTwice(() => Directory.Move(tempDir, newDir), $@"Directory.Move({tempDir}, {newDir})");
             }
             return newDir;
         }

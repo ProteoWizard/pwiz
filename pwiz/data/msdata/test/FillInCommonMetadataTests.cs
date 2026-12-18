@@ -31,6 +31,7 @@ public class FillInCommonMetadataTests
             Assert.AreEqual("metadata-helper", msd.Id);
             Assert.AreEqual("metadata-helper", msd.Run.Id);
         }
+        // ReSharper disable once EmptyGeneralCatchClause
         finally { try { File.Delete(tmp); } catch { } }
     }
 
@@ -53,7 +54,24 @@ public class FillInCommonMetadataTests
             MSDataFile.FillInCommonMetadata(tmp, msd);
             Assert.AreEqual(1, msd.Software.Count, "pwiz software entry should not duplicate");
         }
+        // ReSharper disable once EmptyGeneralCatchClause
         finally { try { File.Delete(tmp); } catch { } }
+    }
+
+    /// <summary>
+    /// The pwiz version written into softwareList must be the major.minor.{YY}{DDD} the build
+    /// stamps on the assembly (Directory.Build.targets), which msconvert also prints as
+    /// "ProteoWizard release:". A literal goes stale: msconvert 4.0.26327 wrote 3.0.26056 (#5072).
+    /// </summary>
+    [TestMethod]
+    public void PwizVersion_IsStampedAssemblyVersion()
+    {
+        var assemblyVersion = typeof(MSData).Assembly.GetName().Version;
+        Assert.IsNotNull(assemblyVersion);
+        Assert.AreEqual(assemblyVersion.ToString(3), MSData.PwizVersion);
+        Assert.AreEqual(MSData.PwizVersion, ProteoWizardVersion.ToString());
+        // An unstamped build falls back to the Directory.Build.props placeholder "4.0.0".
+        StringAssert.Matches(MSData.PwizVersion, new System.Text.RegularExpressions.Regex(@"^\d+\.\d+\.\d{5}$"));
     }
 
     [TestMethod]
@@ -71,6 +89,7 @@ public class FillInCommonMetadataTests
             Assert.AreSame(msd.Software[0], dp.ProcessingMethods[0].Software);
             Assert.IsTrue(msd.DataProcessings.Contains(dp));
         }
+        // ReSharper disable once EmptyGeneralCatchClause
         finally { try { File.Delete(tmp); } catch { } }
     }
 
@@ -96,6 +115,7 @@ public class FillInCommonMetadataTests
             var dp2 = MSDataFile.FillInCommonMetadata(tmp, msd2);
             Assert.IsNotNull(dp2);
         }
+        // ReSharper disable once EmptyGeneralCatchClause
         finally { try { File.Delete(tmp); } catch { } }
     }
 
@@ -132,6 +152,7 @@ public class FillInCommonMetadataTests
             Assert.IsTrue(rt.DataProcessings.Any(d => d.Id == "pwiz_Reader_conversion"),
                 "pwiz_Reader_conversion DataProcessing should be added");
         }
+        // ReSharper disable once EmptyGeneralCatchClause
         finally { try { File.Delete(tmp); } catch { } }
     }
 }

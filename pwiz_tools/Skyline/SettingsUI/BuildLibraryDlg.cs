@@ -57,7 +57,7 @@ namespace pwiz.Skyline.SettingsUI
     {
         public BuildLibraryGridView Grid { get; }
         public static string[] RESULTS_EXTS =>
-            Program.ModeUI == SrmDocument.DOCUMENT_TYPE.small_molecules ? RESULTS_EXTS_SMALL_MOL : RESULTS_EXTS_PEPTIDES;
+            ProgramContext.ModeUI == SrmDocument.DOCUMENT_TYPE.small_molecules ? RESULTS_EXTS_SMALL_MOL : RESULTS_EXTS_PEPTIDES;
 
         public static readonly string[] RESULTS_EXTS_PEPTIDES =
         {
@@ -131,8 +131,11 @@ namespace pwiz.Skyline.SettingsUI
         public BuildLibraryDlg(SkylineWindow skylineWindow)
         {
             InitializeComponent();
+            // On .NET a control anchored to the bottom of a TabPage comes out short at high DPI
+            // (issue #4599): size the grid below its label and left of the buttons by hand.
+            DpiUtil.FillTabPage(tabFiles, gridInputFiles, tabFiles.ClientSize.Width - gridInputFiles.Right);
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
 
             _skylineWindow = skylineWindow;
             _documentUiContainer = skylineWindow;
@@ -155,6 +158,15 @@ namespace pwiz.Skyline.SettingsUI
             comboCarafeModel.Width = cbUseGpu.Left - comboCarafeModel.Left - labelCarafeModel.Left;
             PredictForDocument = true;
             EntrapmentFromFasta = false;
+            if (!Install.ShowUnreleasedFeatures)
+            {
+                // Carafe and Osprey are unreleased, and so is predicting for a FASTA file with
+                // Koina, which digests the FASTA with CarafeSharp. A released build offers the
+                // Files source and Koina for the document's precursors.
+                radioKoinaSource.Top = radioAlphaSource.Top;
+                radioAlphaSource.Visible = false;
+                labelKoinaPredictFor.Visible = comboKoinaPredictFor.Visible = false;
+            }
             helpTip.SetToolTip(cbAddDecoys, SettingsUIResources.BuildLibraryDlg_BuildLibraryDlg_A_reverse_sequence_decoy_of_every_peptide__paired_with_its_target_in_the_library);
             helpTip.SetToolTip(cbAddEntrapment, SettingsUIResources.BuildLibraryDlg_BuildLibraryDlg_Peptides_not_expected_in_the_sample__flagged_as_entrapment_in_the_library_to_measure_the_false_discovery_rate);
             EntrapmentPercentControls.Layout(labelEntrapmentPercent, textEntrapmentPercent, labelEntrapmentInTargetsPercent, textEntrapmentInTargetsPercent);
@@ -212,7 +224,7 @@ namespace pwiz.Skyline.SettingsUI
         {
             if (!Settings.Default.IrtStandardList.Contains(IrtStandard.AUTO))
             {
-                Settings.Default.IrtStandardList.Insert(0, IrtStandard.AUTO);
+                Settings.Default.IrtStandardList = Settings.Default.IrtStandardList.ChangeInsert(0, IrtStandard.AUTO);
             }
         }
 
@@ -604,6 +616,12 @@ namespace pwiz.Skyline.SettingsUI
         public const string DECOY_METHOD_REVERSE = @"reverse";
 
         #region Predict For page
+
+        /// <summary>Whether the Carafe source is offered. Not in a released build until Carafe is released.</summary>
+        public bool IsCarafeSourceOffered => Install.ShowUnreleasedFeatures;
+
+        /// <summary>Whether Koina offers to predict for a protein FASTA file. Not in a released build.</summary>
+        public bool IsKoinaFastaOffered => Install.ShowUnreleasedFeatures;
 
         /// <summary>
         /// True predicts the library for the document's precursors, and Finish is on the first
@@ -1561,12 +1579,12 @@ namespace pwiz.Skyline.SettingsUI
                 tabControlDataSource.SelectedIndex = (int)DataSourcePages.files;
                 if (!Settings.Default.IrtStandardList.Contains(IrtStandard.AUTO))
                 {
-                    Settings.Default.IrtStandardList.Insert(1, IrtStandard.AUTO);
+                    Settings.Default.IrtStandardList = Settings.Default.IrtStandardList.ChangeInsert(1, IrtStandard.AUTO);
                 }
             }
             else
             {
-                Settings.Default.IrtStandardList.Remove(IrtStandard.AUTO);
+                Settings.Default.IrtStandardList = Settings.Default.IrtStandardList.ChangeRemove(IrtStandard.AUTO);
 
                 if (radioAlphaSource.Checked)
                 {

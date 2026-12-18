@@ -52,7 +52,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
         {
             InitializeComponent();
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
 
             _regressionGraphData = new Dictionary<DataGridViewRow, RegressionGraphData[]>();
 
@@ -266,8 +266,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
 
             using (var graph = new GraphRegression(data))
             {
-                graph.Width = 800;
-                graph.Height = 600;
+                graph.SetDialogSize();
                 graph.ShowDialog(this);
             }
         }

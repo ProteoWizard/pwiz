@@ -410,8 +410,8 @@ ASALocalRun/
 /pwiz/data/vendor_readers/*/Reader*Test.data/output/
 
 # Skyline generated files
-/pwiz_tools/Skyline/ProtocolBuffers/GeneratedCode/*.cs
-/pwiz_tools/Skyline/ProtocolBuffers/tmp/*.cs
+/pwiz_tools/Skyline/SkylineCore/ProtocolBuffers/GeneratedCode/*.cs
+/pwiz_tools/Skyline/SkylineCore/ProtocolBuffers/tmp/*.cs
 # Test-run residue. Unanchored on purpose: on net8 these are written from the
 # staging directory and from the test UI's own output directory, not the Skyline
 # root the old entries were pinned to, so anchoring a path just moves the problem.
@@ -443,7 +443,6 @@ DiannSearchControlLog.txt
 /pwiz_tools/Skyline/Executables/AutoQC/AutoQC/Properties/AssemblyInfo.cs
 /pwiz_tools/Skyline/Executables/Tools/SkylineMcp/SkylineAiConnector/Properties/AssemblyInfo.cs
 /pwiz_tools/Skyline/Executables/Tools/SkylineMcp/SkylineMcpServer/Properties/AssemblyInfo.cs
-/pwiz_tools/Skyline/Executables/Installer/FileList64.txt
 /pwiz_tools/Skyline/TestSettings_x??.testsettings
 /pwiz_tools/Skyline/SignAfterPublishPW.bat
 /pwiz_tools/Skyline/Test/ProtocolBuffers/GeneratedCode/*.cs

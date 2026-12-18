@@ -51,6 +51,7 @@ using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
+using pwiz.Skyline.Model.Files;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
@@ -117,7 +118,7 @@ namespace pwiz.Skyline
             }
             catch (Exception x)
             {
-                Program.ReportException(x);
+                ProgramContext.ReportException(x);
             }
         }
 
@@ -310,7 +311,7 @@ namespace pwiz.Skyline
             using (var layoutLock = new DockPanelLayoutLock(dockPanel))
             {
                 bool deserialized = false;
-                string layoutFile = GetViewFile(DocumentFilePath);
+                string layoutFile = SkylineViewFile.GetViewFile(DocumentFilePath);
                 if (docIdChanged && File.Exists(layoutFile))
                 {
                     layoutLock.EnsureLocked();
@@ -554,7 +555,9 @@ namespace pwiz.Skyline
             foreach (var graphChrom in _listGraphChrom.ToArray())
                 DestroyGraphChrom(graphChrom);
             DestroyGraphFullScan();
-            dockPanel.LoadFromXml(layoutStream, DeserializeForm);
+            // Floating-window sizes are persisted in 96-DPI logical units (files from
+            // DPI-unaware builds are logical by definition); scale to the display DPI.
+            dockPanel.LoadFromXml(DpiUtil.DenormalizeDockLayoutStream(this, layoutStream), DeserializeForm);
 
             InsertFilesViewIntoLegacyLayout();
 
@@ -927,7 +930,8 @@ namespace pwiz.Skyline
                     throw new InvalidOperationException(
                         SkylineResources.SkylineWindow_IsGraphUpdatePending_Must_be_called_from_event_thread);
                 }
-                return _timerGraphs.Enabled || (_graphSpectrum != null && _graphSpectrum.IsGraphUpdatePending) || ProductionFacility.DEFAULT.IsWaiting();
+                return _timerGraphs.Enabled || (_graphSpectrum != null && _graphSpectrum.IsGraphUpdatePending) || ProductionFacility.DEFAULT.IsWaiting() ||
+                       LabelLayoutRunner.AnyPending;
             }
         }
 
@@ -960,6 +964,8 @@ namespace pwiz.Skyline
                     pending.Add(@"spectrum graph still updating");
                 if (ProductionFacility.DEFAULT.IsWaiting())
                     pending.Add(@"production facility still waiting");
+                if (LabelLayoutRunner.AnyPending)
+                    pending.Add(@"label layout still running");
                 return pending.Count == 0 ? @"nothing pending" : string.Join(@", ", pending);
             }
         }
@@ -1920,7 +1926,7 @@ namespace pwiz.Skyline
             document = document.ChangePeak(e.GroupPath, e.NameSet, e.FilePath, e.TransitionId, e.RetentionTime.MeasuredTime, UserSet.TRUE);
 
             var activeTransitionGroup = (TransitionGroupDocNode) document.FindNode(e.GroupPath);
-            var activeChromInfo = FindChromInfo(document, activeTransitionGroup, e.NameSet, e.FilePath);
+            var activeChromInfo = TransitionGroupDocNode.FindChromInfo(document, activeTransitionGroup, e.NameSet, e.FilePath);
 
             document = ChangePeakBounds(document, GetSynchronizedPeakBoundChanges(document,
                 new ChangedPeakBoundsEventArgs(e.GroupPath, null, e.NameSet, e.FilePath,
@@ -1945,7 +1951,7 @@ namespace pwiz.Skyline
                 {
                     continue;
                 }
-                var chromInfo = FindChromInfo(document, transitionGroup, e.NameSet, e.FilePath);
+                var chromInfo = TransitionGroupDocNode.FindChromInfo(document, transitionGroup, e.NameSet, e.FilePath);
                 if (null == chromInfo)
                 {
                     continue;
@@ -1954,31 +1960,6 @@ namespace pwiz.Skyline
                     activeChromInfo.StartRetentionTime, activeChromInfo.EndRetentionTime, UserSet.TRUE, activeChromInfo.Identified, true);
             }
             return document;
-        }
-
-        /// <summary>
-        /// Finds the TransitionGroupChromInfo that matches the specified ChromatogramSet name and file path.
-        /// </summary>
-        public static TransitionGroupChromInfo FindChromInfo(SrmDocument document,
-            TransitionGroupDocNode transitionGroupDocNode, string nameChromatogramSet, MsDataFileUri filePath)
-        {
-            ChromatogramSet chromatogramSet;
-            int indexSet;
-            if (!document.Settings.MeasuredResults.TryGetChromatogramSet(nameChromatogramSet, out chromatogramSet, out indexSet))
-            {
-                return null;
-            }
-            var chromFileInfoId = chromatogramSet.FindFile(filePath);
-            if (null == chromFileInfoId)
-            {
-                return null;
-            }
-            var results = transitionGroupDocNode.Results[indexSet];
-            if (results.IsEmpty)
-            {
-                return null;
-            }
-            return results.FirstOrDefault(chromInfo => ReferenceEquals(chromFileInfoId, chromInfo.FileId));
         }
 
         private void graphChromatogram_ChangedPeakBounds(object sender, ChangedMultiPeakBoundsEventArgs eMulti)
@@ -2187,7 +2168,7 @@ namespace pwiz.Skyline
                         {
                             continue;
                         }
-                        if (null == FindChromInfo(document, transitionGroup, change.NameSet, change.FilePath))
+                        if (null == TransitionGroupDocNode.FindChromInfo(document, transitionGroup, change.NameSet, change.FilePath))
                         {
                             continue;
                         }
@@ -2578,7 +2559,7 @@ namespace pwiz.Skyline
             }
 
             // Translate "Peptide" to "Molecule" etc. based on UI mode (recurses into submenus)
-            Helpers.PeptideToMoleculeTextMapper.TranslateMenuItems(menuStrip.Items, Program.ModeUI, null, recurse: true);
+            ModeUIHelpers.FormTextMapper.TranslateMenuItems(menuStrip.Items, ProgramContext.ModeUI, null, recurse: true);
         }
 
         /// <summary>
@@ -2828,7 +2809,7 @@ namespace pwiz.Skyline
                 if (dlg.ShowDialog(this) == DialogResult.OK)
                 {
                     regression = dlg.Regression;
-                    listRegression.Add(regression);
+                    Settings.Default.RetentionTimeList = Settings.Default.RetentionTimeList.ChangeAdd(regression);
 
                     ModifyDocument(string.Format(SkylineResources.SkylineWindow_CreateRegression_Set_regression__0__, regression!.Name),
                                    doc =>
@@ -2863,7 +2844,7 @@ namespace pwiz.Skyline
                 var calcNew = list.EditItem(this, calcOld, list, null);
                 if (calcNew != null && !Equals(calcNew, calcOld))
                 {
-                    list.SetValue(calcNew);
+                    Settings.Default.RTScoreCalculatorList = Settings.Default.RTScoreCalculatorList.ChangeValue(calcNew);
 
                     var regressionRTDoc = DocumentUI.Settings.PeptideSettings.Prediction.RetentionTime;
                     if (regressionRTDoc != null && Equals(calcOld.Name, regressionRTDoc.Calculator.Name) &&
@@ -3140,8 +3121,8 @@ namespace pwiz.Skyline
 
         public void RemoveAboveCVCutoff(GraphSummary graphSummary)
         {
-            var pane = graphSummary.GraphPanes.First() as IAreaCVHistogramInfo;
-            if (pane == null ||
+            var pane = graphSummary.GraphPanes.FirstOrDefault() as IAreaCVHistogramInfo;
+            if (pane?.CurrentData?.IsValid != true ||
                 (graphSummary.Type != GraphTypeSummary.histogram && graphSummary.Type != GraphTypeSummary.histogram2d))
                 return;
 
@@ -3892,6 +3873,33 @@ namespace pwiz.Skyline
 
         #endregion
 
+        #region ISkylineDocumentWindow
+
+        bool ISkylineDocumentWindow.HasSequenceTree => SequenceTree != null;
+
+        void ISkylineDocumentWindow.ShowCalibrationForm(bool singleBatch)
+        {
+            var calibrationForm = ShowCalibrationForm();
+            if (singleBatch && calibrationForm != null && !Settings.Default.CalibrationCurveOptions.SingleBatch)
+            {
+                Settings.Default.CalibrationCurveOptions =
+                    Settings.Default.CalibrationCurveOptions.ChangeSingleBatch(true);
+                calibrationForm.UpdateUI(false);
+            }
+        }
+
+        void ISkylineDocumentWindow.ZoomChromatogramToPeak(string replicateName, double startTime, double endTime)
+        {
+            GetGraphChrom(replicateName)?.ZoomToPeak(startTime, endTime);
+        }
+
+        void ISkylineDocumentWindow.ShowGraphFullScan(IScanProvider scanProvider, int transitionIndex, int scanIndex, int? optStep)
+        {
+            ShowGraphFullScan(scanProvider, transitionIndex, scanIndex, optStep);
+        }
+
+        #endregion
+
         #region Audit Log
 
         public void ShowAuditLog()
@@ -3907,7 +3915,7 @@ namespace pwiz.Skyline
                 {
                     var rectFloat = GetFloatingRectangleForNewWindow();
                     // Ensure the audit log window is wide enough to show the "Enable audit logging" checkbox
-                    rectFloat.Width = Math.Max(800, rectFloat.Width);
+                    rectFloat.Width = Math.Max(DpiUtil.Scale(this, 800), rectFloat.Width);
 
                     _auditLogForm.Show(dockPanel, rectFloat);
                 }

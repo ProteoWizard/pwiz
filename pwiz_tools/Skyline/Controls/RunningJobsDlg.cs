@@ -35,7 +35,7 @@ namespace pwiz.Skyline.Controls
         public RunningJobsDlg()
         {
             InitializeComponent();
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
             RefreshJobs();
         }
 

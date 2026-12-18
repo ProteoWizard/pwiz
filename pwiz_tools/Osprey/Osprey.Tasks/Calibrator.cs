@@ -25,6 +25,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using pwiz.Common.SystemUtil;
@@ -60,6 +61,9 @@ namespace pwiz.Osprey.Tasks
         // Calibration entries of a window whose candidate spectra are found scan-major at once,
         // bounding the candidate lists alive per concurrently scored window.
         private const int CAL_PREFILTER_BLOCK_SIZE = 512;
+
+        // The share of a file's calibration progress given to scoring pass 1; pass 2 has the rest.
+        private const int CAL_PASS1_PROGRESS_PERCENT = 70;
         private const double CAL_FDR_THRESHOLD = 0.01;
         // Hard floor for LOESS refit in the two-pass calibration
         // refinement. Matches Rust's ABSOLUTE_MIN_CALIBRATION_POINTS
@@ -203,9 +207,16 @@ namespace pwiz.Osprey.Tasks
         private long _libTargetSideCount;
         private long _libEntrapmentCount;
 
+        // OSPREY_MS2_CAL_MEAN and OSPREY_MS2_CAL_CURVE_PPM, read once per file rather than per
+        // calibration match.
+        private readonly bool _ms2CalMean;
+        private readonly bool _ms2CalCurvePpm;
+
         internal Calibrator(PipelineContext ctx)
         {
             _ctx = ctx;
+            _ms2CalMean = OspreyEnvironment.Ms2CalMean;
+            _ms2CalCurvePpm = OspreyEnvironment.Ms2CalCurvePpm;
         }
 
         /// <summary>
@@ -262,10 +273,6 @@ namespace pwiz.Osprey.Tasks
             initialRtTolerance = 0.0;
             _ctx.LogInfo(OspreyTasksResources.Calibrator_RunCalibration_Running_RT_calibration___);
 
-            // Calculate library and mzML RT ranges
-            double libMinRt = double.MaxValue, libMaxRt = double.MinValue;
-            double mzmlMinRt = double.MaxValue, mzmlMaxRt = double.MinValue;
-
             // Target count drives the retry ladder's max_attempts derivation below
             // (Rust pipeline.rs:708-714).
             int nTotalTargets = 0;
@@ -283,10 +290,6 @@ namespace pwiz.Osprey.Tasks
                     _libTargetSideCount++;
                     if (EntrapmentLibraryClassifier.IsEntrapment(entry))
                         _libEntrapmentCount++;
-                    if (entry.RetentionTime < libMinRt)
-                        libMinRt = entry.RetentionTime;
-                    if (entry.RetentionTime > libMaxRt)
-                        libMaxRt = entry.RetentionTime;
                 }
             }
             if (_libEntrapmentCount > 0)
@@ -298,33 +301,23 @@ namespace pwiz.Osprey.Tasks
                     _libTargetSideCount, realTargets, _libEntrapmentCount, rLib));
             }
 
-            // MS2 RT range, from the streaming index (every MS2 record's RT in file order).
-            foreach (double rt in windowIndex.AllMs2Rts)
-            {
-                if (rt < mzmlMinRt)
-                    mzmlMinRt = rt;
-                if (rt > mzmlMaxRt)
-                    mzmlMaxRt = rt;
-            }
-
-            double libRtRange = libMaxRt - libMinRt;
-            double mzmlRtRange = mzmlMaxRt - mzmlMinRt;
+            // The library and mzML RT ranges, and the linear mapping between them when the
+            // two scales differ significantly. Stage 6 measures the same to rebuild the
+            // fallback map below for a run whose calibration failed.
+            var rtRanges = RtRangeMapping.Measure(library, windowIndex.AllMs2Rts);
+            double libMinRt = rtRanges.LibMinRt, libMaxRt = rtRanges.LibMaxRt;
+            double mzmlMinRt = rtRanges.MzmlMinRt, mzmlMaxRt = rtRanges.MzmlMaxRt;
+            double mzmlRtRange = rtRanges.MzmlRtRange;
 
             _ctx.LogVerbose(string.Format(
                 OspreyTasksResources.Calibrator_RunCalibration_Library_RT_range___0___1___mzML_RT_range___2___3__min,
                 libMinRt, libMaxRt, mzmlMinRt, mzmlMaxRt));
 
-            // Linear RT mapping when library and mzML scales differ significantly.
-            bool rangesSimilar = libRtRange > 0 && mzmlRtRange > 0 &&
-                Math.Max(libRtRange / mzmlRtRange, mzmlRtRange / libRtRange) < 2.0 &&
-                Math.Abs(libMinRt - mzmlMinRt) < libRtRange * 0.5;
-
-            double rtSlope = 1.0;
-            double rtIntercept = 0.0;
-            if (!rangesSimilar && libRtRange > 0)
+            bool rangesSimilar = rtRanges.RangesSimilar;
+            double rtSlope = rtRanges.Slope;
+            double rtIntercept = rtRanges.Intercept;
+            if (rtRanges.IsMapped)
             {
-                rtSlope = mzmlRtRange / libRtRange;
-                rtIntercept = mzmlMinRt - rtSlope * libMinRt;
                 _ctx.LogInfo(string.Format(OspreyTasksResources.Calibrator_RunCalibration_RT_mapping__slope__0___intercept__1_,
                     rtSlope, rtIntercept));
             }
@@ -339,8 +332,7 @@ namespace pwiz.Osprey.Tasks
             // up uncalibrated still centres its search window on the library/mzML range
             // mapping rather than the raw library RT (issue #4401). Identity, hence a
             // no-op, when the two RT scales already agree.
-            context.FallbackRtMap = RTCalibration.FromLinearMapping(
-                libMinRt, libMaxRt, rtSlope, rtIntercept);
+            context.FallbackRtMap = rtRanges.FallbackRtMap();
 
             // Score each pass by streaming each isolation window's spectra from the on-disk
             // cache -- load, RT-sort, preprocess, score, release -- so the full ~6 GB MS2 is
@@ -1573,6 +1565,13 @@ namespace pwiz.Osprey.Tasks
             // across an 82-file run.
             int windowsDone = 0;
             bool serialReads = OspreyEnvironment.SerialWindowReads;
+            // Pass 1 takes ~70% of calibration's scoring time and pass 2 the rest. Without
+            // a sub-range each, pass 1 filled the file's calibration segment and pass 2 ran
+            // with no visible progress. A retried pass-1 attempt still shows none: the line
+            // never moves back.
+            using var passProgress = MultiProgressReporter.Current?.BeginSubrange(
+                passNumber == 1 ? 0 : CAL_PASS1_PROGRESS_PERCENT,
+                passNumber == 1 ? CAL_PASS1_PROGRESS_PERCENT : 100);
             ProgressReporter.Run(OspreyTasksResources.Calibrator_private_Scoring_calibration_windows, entriesByWindow.Count, progress =>
             {
                 Parallel.ForEach(entriesByWindow, new ParallelOptions
@@ -1789,6 +1788,42 @@ namespace pwiz.Osprey.Tasks
             _ctx.LogVerbose(string.Format(
                 OspreyTasksResources.Calibrator_AggregateMassCalibrations_MS2_calibration__pass__0____mean__1___2___SD__3___2___3_SD__4___2___n__5__fragment_,
                 passNumber, ms2Calibration.Mean, unitText, ms2Calibration.SD, 3.0 * ms2Calibration.SD, allMs2Errors.Count));
+            if (UsesMs2OffsetCurve(config))
+            {
+                // Unit-resolution MS2 (and the experimental ppm curve): the m/z-dependent curve, at any
+                // offset. Too few fragments to fit one: the mean stays, warned about at unit resolution
+                // when the offset is beyond half the fragment tolerance, which the mean cannot see.
+                var peaks = new List<Ms2FragmentPeaks>();
+                foreach (var m in contributingMatches)
+                {
+                    if (m.Ms2FragmentPeaks != null)
+                        peaks.AddRange(m.Ms2FragmentPeaks);
+                }
+                var widths = CurveWidths(config);
+                var curve = Ms2OffsetCurve.Calculate(peaks, widths, out double shift);
+                if (curve != null)
+                {
+                    ms2Calibration = curve;
+                    _ctx.LogVerbose(string.Format(
+                        OspreyTasksResources.Calibrator_AggregateMassCalibrations_MS2_m_z_offset_curve__pass__0____offset__1__to__2___3___SD__4___3___3_SD__5___3___n__6__fragments_,
+                        passNumber, curve.OffsetCurve.Min(), curve.OffsetCurve.Max(), unitText, curve.SD, 3.0 * curve.SD, curve.Count));
+                }
+                else if (!double.IsNaN(shift) && (widths.MeanWindow < 0 || Math.Abs(shift) <= widths.MeanWindow))
+                {
+                    // Too few fragments near the shift to fit the curve: the mean stays, and sees this
+                    // offset (or the curve is the ppm one, which has no such limit).
+                    _ctx.LogVerbose(string.Format(
+                        OspreyTasksResources.Calibrator_AggregateMassCalibrations_MS2_m_z_offset_curve__pass__0____too_few_fragments_near_the__1___2__shift_to_fit_a_curve__the_mean_is_kept,
+                        passNumber, shift, unitText));
+                }
+                else if (!double.IsNaN(shift))
+                {
+                    // An offset the mean cannot see, and too few fragments near it to fit the curve.
+                    _ctx.LogWarning(string.Format(
+                        OspreyTasksResources.Calibrator_AggregateMassCalibrations_MS2_m_z_offset__pass__0____shift__1___2__beyond_half_the__3___2__tolerance__too_few_fragments_to_fit_a_curve,
+                        passNumber, shift, unitText, config.FragmentTolerance.Tolerance));
+                }
+            }
         }
 
         /// <summary>
@@ -2170,8 +2205,11 @@ namespace pwiz.Osprey.Tasks
                 : s_calXcorrScorer.XcorrAtScan(apexSpectrum, entry);
             byte top6Matched = TopFragmentExtractor.CountTop6Matches(entry, apexSpectrum, config);
 
-            // Collect MS2 fragment mass errors at apex for m/z calibration.
+            // Collect MS2 fragment mass errors at apex for m/z calibration, and for unit-resolution
+            // data the peaks around each fragment, which its m/z-dependent calibration is found from.
             var ms2Errors = CollectMs2FragmentErrors(entry, apexSpectrum, config);
+            // Only targets: decoys never reach the calibration, so their peaks would be held for nothing.
+            var ms2Peaks = UsesMs2OffsetCurve(config) && !entry.IsDecoy ? CollectMs2FragmentPeaks(entry, apexSpectrum, config) : null;
 
             // MS1 precursor mass error at apex for MS1 mass calibration.
             double? ms1Error = ComputeMs1MassError(entry, ms1Spectra, apexRt, config);
@@ -2204,6 +2242,7 @@ namespace pwiz.Osprey.Tasks
                 DiscriminantScore = bestCorrSum,
                 QValue = 1.0,
                 Ms2MassErrors = ms2Errors.ToArray(),
+                Ms2FragmentPeaks = ms2Peaks,
                 Ms1Error = ms1Error
             };
         }
@@ -2477,6 +2516,67 @@ namespace pwiz.Osprey.Tasks
                     ms2Errors.Add(config.FragmentTolerance.MassError(frag.Mz, apexSpectrum.Mzs[best]));
             }
             return ms2Errors;
+        }
+
+        /// <summary>
+        /// Whether the MS2 m/z calibration may be the m/z-dependent curve of <see cref="Ms2OffsetCurve"/>:
+        /// unit-resolution data with a Th tolerance, unless OSPREY_MS2_CAL_MEAN asks for Rust's mean.
+        /// The curve's scan and association widths are absolute Th tuned for a unit-resolution
+        /// tolerance, so HRAM data searched with a Th tolerance keeps the mean. A ppm tolerance takes
+        /// the curve only under the experimental OSPREY_MS2_CAL_CURVE_PPM.
+        /// </summary>
+        private bool UsesMs2OffsetCurve(OspreyConfig config)
+        {
+            return OspreyEnvironment.UsesMs2OffsetCurve(config.ResolutionMode, config.FragmentTolerance.Unit, _ms2CalMean,
+                _ms2CalCurvePpm);
+        }
+
+        /// <summary>The widths the offset curve is found with for the search's fragment tolerance.</summary>
+        private static Ms2OffsetCurve.Widths CurveWidths(OspreyConfig config)
+        {
+            var tolerance = config.FragmentTolerance;
+            return tolerance.Unit == ToleranceUnit.Ppm
+                ? Ms2OffsetCurve.Widths.Ppm(tolerance.Tolerance)
+                : Ms2OffsetCurve.Widths.UnitResolution(tolerance.Tolerance);
+        }
+
+        /// <summary>
+        /// The same top fragments as <see cref="CollectMs2FragmentErrors"/>, each with every peak of
+        /// the apex spectrum within the curve's collection half-width of it
+        /// (<see cref="Ms2OffsetCurve.Widths.CollectionHalfWidth"/>), as offsets in the fragment
+        /// tolerance's unit (Th, or ppm of the fragment m/z), for the MS2 m/z offset curve.
+        /// </summary>
+        internal static Ms2FragmentPeaks[] CollectMs2FragmentPeaks(LibraryEntry entry, Spectrum apexSpectrum,
+            OspreyConfig config)
+        {
+            bool ppm = config.FragmentTolerance.Unit == ToleranceUnit.Ppm;
+            double halfWidth = CurveWidths(config).CollectionHalfWidth;
+            int[] topIndices = TopFragmentExtractor.SelectTopFragmentIndices(
+                entry.Fragments, TopFragmentExtractor.CAL_TOP_N_FRAGMENTS);
+            var mzs = apexSpectrum.Mzs;
+            var intensities = apexSpectrum.Intensities;
+            var peaks = new Ms2FragmentPeaks[topIndices.Length];
+            for (int k = 0; k < topIndices.Length; k++)
+            {
+                var fragment = entry.Fragments[topIndices[k]];
+                double fragMz = fragment.Mz;
+                double halfWidthTh = ppm ? fragMz * halfWidth / 1e6 : halfWidth;
+                var offsets = new List<float>();
+                var heights = new List<float>();
+                if (mzs != null && mzs.Length > 0)
+                {
+                    double upper = fragMz + halfWidthTh;
+                    for (int i = apexSpectrum.MzLowerBound(fragMz - halfWidthTh);
+                         i < mzs.Length && mzs[i] <= upper; i++)
+                    {
+                        double offsetTh = mzs[i] - fragMz;
+                        offsets.Add((float)(ppm ? offsetTh / fragMz * 1e6 : offsetTh));
+                        heights.Add(intensities[i]);
+                    }
+                }
+                peaks[k] = new Ms2FragmentPeaks(fragMz, fragment.Annotation.Charge, offsets.ToArray(), heights.ToArray());
+            }
+            return peaks;
         }
 
         /// <summary>

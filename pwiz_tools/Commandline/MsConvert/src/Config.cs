@@ -124,6 +124,10 @@ public sealed class MsConvertConfig
     /// <summary>Continue even when a vendor reader can't identify the instrument model.</summary>
     public bool IgnoreUnknownInstrumentError { get; set; }
 
+    /// <summary>Never download a CV version to resolve a term the built-in CVs don't define;
+    /// such a term reads as unknown.</summary>
+    public bool NoCvUpdate { get; set; }
+
     /// <summary>Strip the file:// location from every sourceFile on output (repro-friendly).</summary>
     public bool StripLocationFromSourceFiles { get; set; }
 
@@ -132,9 +136,6 @@ public sealed class MsConvertConfig
 
     /// <summary>Force single-threaded read+write (0 = auto, 1 = single, >1 = multi).</summary>
     public int SingleThreaded { get; set; }
-
-    /// <summary>Continue processing remaining files after a per-file error.</summary>
-    public bool ContinueOnError { get; set; }
 
     /// <summary>When true, log each file + filter applied to stderr.</summary>
     public bool Verbose { get; set; }

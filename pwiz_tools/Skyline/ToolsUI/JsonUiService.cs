@@ -19,6 +19,7 @@
  */
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
@@ -375,6 +376,83 @@ namespace pwiz.Skyline.ToolsUI
             });
         }
 
+        /// <summary>
+        /// Brings up the chromatogram graph that <see cref="ShowFullScan"/> will click: the replicate's (the active one
+        /// when <paramref name="replicateName"/> is null), with the precursor of <paramref name="transitionLocator"/>
+        /// selected when one is given. The graph redraws a moment later, so wait for the graphs before calling
+        /// <see cref="ShowFullScan"/>.
+        /// </summary>
+        public static void PrepareFullScan(string replicateName, string transitionLocator)
+        {
+            if (replicateName != null)
+                SetReplicate(replicateName);
+            if (transitionLocator != null)
+            {
+                ParseTransitionRef(transitionLocator);
+                SetSelection(transitionLocator, null);
+            }
+            InvokeOnUiThread(() =>
+            {
+                var skylineWindow = RequireMainWindow();
+                if (!skylineWindow.DocumentUI.Settings.HasResults)
+                    throw new InvalidOperationException(@"Document has no results");
+                skylineWindow.ShowGraphChrom(skylineWindow.SelectedGraphChromName, true);
+            });
+        }
+
+        /// <summary>
+        /// Shows the Full-Scan graph at <paramref name="retentionTime"/> in the active replicate, as clicking its
+        /// chromatogram there would, which marks the scan with the selection circle on the chromatogram. The circle
+        /// is on the chromatogram of the given transition, or of the transition most intense at that time, and the
+        /// graph zooms to that transition. Call on the UI thread, after <see cref="PrepareFullScan"/> and a wait
+        /// for the graphs.
+        /// </summary>
+        public static void ShowFullScan(SkylineWindow skylineWindow, double retentionTime, string transitionLocator)
+        {
+            Identity transitionId = null;
+            if (transitionLocator != null)
+            {
+                var path = ParseTransitionRef(transitionLocator).ToIdentityPath(skylineWindow.DocumentUI)
+                           ?? throw NoSuchElement(transitionLocator);
+                transitionId = path.Child;
+            }
+            string replicateName = skylineWindow.SelectedGraphChromName;
+            var graphChrom = skylineWindow.GetGraphChrom(replicateName);
+            if (graphChrom == null || !graphChrom.ShowFullScan(retentionTime, transitionId))
+            {
+                throw new ArgumentException(LlmInstruction.Format(
+                    @"No chromatogram in replicate '{0}' can show a full scan at retention time {1}{2}. The time may be outside the chromatogram, the transition may not be displayed, a protein or several peptides may be selected, or the replicate may have no full-scan chromatograms (PRM, DDA, DIA or MS1 filtering). Select one precursor or peptide with skyline_set_selection and read its chromatogram with skyline_get_graph_data.",
+                    replicateName, retentionTime, transitionLocator != null ? @" for " + transitionLocator : string.Empty));
+            }
+            // Zoomed to the transition the circle is on, the given one or the most intense, so the graph always
+            // shows the m/z the circle marks. A click leaves the zoom as the user last set it.
+            skylineWindow.GraphFullScan?.SetZoom(true);
+        }
+
+        /// <summary>
+        /// What the Full-Scan graph shows once its scan has loaded, so the caller knows without an image: the scan's
+        /// type and time, the transition the selection circle is on, and the m/z range the graph is zoomed to.
+        /// Call on the UI thread.
+        /// </summary>
+        public static string DescribeFullScan(SkylineWindow skylineWindow)
+        {
+            var graphFullScan = skylineWindow.GraphFullScan;
+            var scanHelper = graphFullScan.MsDataFileScanHelper;
+            var xScale = graphFullScan.ZedGraphControl.GraphPane.XAxis.Scale;
+            return LlmInstruction.Format(
+                @"Showing the {0} scan at {1:0.00} minutes from {2}, with the selection circle on the {3} chromatogram; the graph is zoomed to m/z {4:0.0}-{5:0.0}. See it with skyline_get_form_image or skyline_get_graph_image on 'GraphFullScan:Full Scan'.",
+                scanHelper.NameFromSource(scanHelper.Source), skylineWindow.SelectedScanRetentionTime,
+                scanHelper.FileName, scanHelper.CurrentTransition?.Name, xScale.Min, xScale.Max);
+        }
+
+        private static TransitionRef ParseTransitionRef(string transitionLocator)
+        {
+            return ElementRefs.FromObjectReference(ElementLocator.Parse(transitionLocator)) as TransitionRef
+                   ?? throw new ArgumentException(LlmInstruction.Format(
+                       @"'{0}' is not a transition locator. Take one from a report's TransitionLocator column or from skyline_get_selection with a transition selected.",
+                       transitionLocator));
+        }
+
         public static ActionResult InvokeOnMainWindow(Action<SkylineStandaloneForm> action, CancellationToken cancellationToken)
         {
             var mainWindow = RequireMainWindow();
@@ -522,24 +600,80 @@ namespace pwiz.Skyline.ToolsUI
         ///
         /// <para>Built with the CANCELLATION OF THE REQUEST that asked for it, so every marshal and wait the
         /// returned element (and the tree under it) makes can be abandoned when that client disconnects. The token
-        /// comes from the JsonToolServer verb serving the request; in-process callers pass None.</para></summary>
+        /// comes from the JsonToolServer verb serving the request; in-process callers pass None.</para>
+        ///
+        /// <para>A native dialog with the id that is open but not ready to be driven is WAITED for, not reported
+        /// missing. The shell can lay a file dialog out again after it has been shown and reported, and while it
+        /// does, <see cref="NativeDialog.Create"/> rejects it. A caller holding an id it was just given would
+        /// otherwise be told the dialog is gone. The wait ends when the dialog is ready, when it closes, when the
+        /// request is cancelled, or after <see cref="NATIVE_DIALOG_READY_TIMEOUT_MILLIS"/>.</para></summary>
         public static StandaloneWindow ResolveForm(string formId, CancellationToken cancellationToken)
         {
             ValidateFormIdFormat(formId);
-            // The form is the root of its path; record it so get_controls parents the controls onto it.
-            var formPath = new UiElementPath(null, formId, null, @"Form");
-            foreach (var dialog in NativeDialog.GetOpenDialogs(cancellationToken))   // topmost first
-                if (dialog.FormId == formId)
+            var window = TryResolveForm(formId, cancellationToken);
+            if (window == null)
+            {
+                // Never wait on the main window's thread: that is the thread that lays the dialog out.
+                bool canWait = Program.MainWindow == null || Program.MainWindow.InvokeRequired;
+                if (!canWait || !NativeDialog.IsAnyOpenWithId(formId))
                 {
-                    dialog.Path = formPath;
-                    return dialog;
+                    throw new ArgumentException(LlmInstruction.Format(
+                        @"Form not found: {0}. Use skyline_get_open_forms to see available forms.",
+                        formId));
                 }
-            // Otherwise the window the id names, already built (with its handle) by FindFormById; recording its path
-            // is a plain field set, so no UI-thread marshal is needed. It can still be a native dialog: this walk
-            // enumerates both, and a dialog the shell finishes bringing up between the two walks lands here.
-            var formElement = FindFormById(formId, cancellationToken);
-            formElement.Path = formPath;
-            return formElement;
+                window = WaitForNativeDialog(formId, cancellationToken);
+            }
+            // The form is the root of its path; record it so get_controls parents the controls onto it. A plain field
+            // set, so no UI-thread marshal is needed.
+            window.Path = new UiElementPath(null, formId, null, @"Form");
+            return window;
+        }
+
+        // How long ResolveForm waits for a native dialog that is open but not yet ready to be driven, and how often
+        // it looks again.
+        private const int NATIVE_DIALOG_READY_TIMEOUT_MILLIS = 10000;
+        private const int NATIVE_DIALOG_READY_POLL_MILLIS = 30;
+
+        // The window the id names, or null when no window that can be driven has it.
+        private static StandaloneWindow TryResolveForm(string formId, CancellationToken cancellationToken)
+        {
+            foreach (var dialog in NativeDialog.GetOpenDialogs(cancellationToken))   // topmost first
+            {
+                if (dialog.FormId == formId)
+                    return dialog;
+            }
+            // Otherwise the window the id names, already built (with its handle) by FindFormById. It can still be a
+            // native dialog: this walk enumerates both, and a dialog the shell finishes bringing up between the two
+            // walks lands here.
+            return FindFormById(formId, cancellationToken);
+        }
+
+        // Waits for the native dialog with the id, which is open, to be ready to drive. Only the native dialogs are
+        // walked: the window is known to be one, and the full search would take a trip to the main window each time.
+        private static StandaloneWindow WaitForNativeDialog(string formId, CancellationToken cancellationToken)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            while (true)
+            {
+                cancellationToken.WaitHandle.WaitOne(NATIVE_DIALOG_READY_POLL_MILLIS);
+                cancellationToken.ThrowIfCancellationRequested();
+                var dialog = NativeDialog.GetOpenDialogs(cancellationToken)   // topmost first
+                    .FirstOrDefault(d => d.FormId == formId);
+                if (dialog != null)
+                    return dialog;
+                if (!NativeDialog.IsAnyOpenWithId(formId))
+                {
+                    throw new ArgumentException(LlmInstruction.Format(
+                        @"Form not found: {0}. Use skyline_get_open_forms to see available forms.",
+                        formId));
+                }
+                if (stopwatch.ElapsedMilliseconds >= NATIVE_DIALOG_READY_TIMEOUT_MILLIS)
+                {
+                    throw new InvalidOperationException(LlmInstruction.Format(
+                        @"The native dialog {0} is open but did not become ready to use within {1} seconds.",
+                        formId, NATIVE_DIALOG_READY_TIMEOUT_MILLIS / 1000));
+                }
+            }
         }
 
         private const string FORM_FILE_PREFIX = @"skyline-form";
@@ -741,11 +875,10 @@ namespace pwiz.Skyline.ToolsUI
         /// <summary>
         /// Finds a window by its TypeName:Title identifier -- the main window, a form docked in it, an open dialog,
         /// or a native one -- already built, with its window handle captured. Matches the same set
-        /// <see cref="GetOpenForms"/> reports, and may be called from any thread.
+        /// <see cref="GetOpenForms"/> reports, and may be called from any thread. Null when none has the id.
         /// </summary>
         private static StandaloneWindow FindFormById(string formId, CancellationToken cancellationToken)
         {
-            ValidateFormIdFormat(formId);
             // The top-level windows are enumerated from here, off any thread, and that is the whole search for all but
             // a docked form. It matters that this takes NO trip to the main window: the one window Skyline shows on a
             // thread of its own -- the BackgroundThreadLongWaitDlg over a long grid paste -- is up precisely while the
@@ -759,15 +892,7 @@ namespace pwiz.Skyline.ToolsUI
                 Program.MainWindow.Invoke(new Action(() =>
                     window = GetFormWithId(GetDockedForms(cancellationToken), formId)));
             }
-
-            if (window != null)
-            {
-                return window;
-            }
-
-            throw new ArgumentException(LlmInstruction.Format(
-                @"Form not found: {0}. Use skyline_get_open_forms to see available forms.",
-                formId));
+            return window;
         }
 
         private static StandaloneWindow GetFormWithId(IEnumerable<StandaloneWindow> windows, string formId)

@@ -1,4 +1,8 @@
+using Pwiz.Data.Common.Cv;
+using Pwiz.Data.MsData;
+using Pwiz.Data.MsData.Spectra;
 using Pwiz.TestHarness;
+using Pwiz.Util.Misc;
 
 namespace Pwiz.Vendor.Bruker.Tests;
 
@@ -29,6 +33,38 @@ public class ReaderBrukerTests
             dir = Path.GetDirectoryName(dir);
         }
         return null;
+    }
+
+    /// <summary>
+    /// Skyline asks each spectrum for its ms level and start time at instant metadata before it
+    /// reads the data. cpp returns before the peaks below full metadata (SpectrumList_Bruker.cpp:282);
+    /// BAF and TSF decoded them for every such question, so a profile import read each spectrum
+    /// several times. What the early return reports must still agree with a full read, including
+    /// the representation that keeps vendor peak picking from raising the request.
+    /// </summary>
+    [TestMethod]
+    public void Reader_Bruker_InstantMetadata_AgreesWithFullRead()
+    {
+        string? root = FindTestDataRoot();
+        if (root is null) { Assert.Inconclusive("Bruker test data tree not found."); return; }
+        int compared = 0;
+        foreach (var name in new[] { "CsI_Pos_0_G1_000003.d", "timsTOF_autoMSMS_Urine_50s_neg.d", "20percLaser_100fold_1_0_H6_MS.d" })
+        {
+            string d = Path.Combine(root, name);
+            if (!Directory.Exists(d))
+                continue;
+            compared++;
+            IReadOnlyList<string> problems;
+            try { problems = DetailLevelChecks.InstantMetadataMismatches(new Reader_Bruker(), d, 50); }
+            catch (Pwiz.Data.MsData.Readers.VendorSupportNotEnabledException)
+            {
+                Assert.Inconclusive("Bruker SDK not compiled into this build.");
+                return;
+            }
+            Assert.AreEqual(0, problems.Count, name + ":\n" + string.Join("\n", problems.Take(10)));
+        }
+        if (compared == 0)
+            Assert.Inconclusive("None of the instant-metadata fixtures are present.");
     }
 
     [TestMethod]
@@ -165,13 +201,68 @@ public class ReaderBrukerTests
         // YEP fixture (analysis.yep, HCTultra ion trap) - the only coverage of the CompassXtract
         // path for a single-analysis source. 62 spectra, profile data, no chromatogramList
         // (CompassXtract answers getTIC()/getBPC() with null pointers).
-        // Coverage: base. (No centroid reference mzMLs ship for this fixture.)
+        // Coverage: base, plus vendor centroiding by ms level. (No centroid reference mzMLs ship
+        // for this fixture.)
         var ctx = SetUp("Sample_1-A,1_01_985.d");
         if (ctx is null) return;
 
         ctx.Run(new ReaderTestConfig());
 
         ctx.Check();
+
+        AssertVendorCentroidingFollowsMsLevel("Sample_1-A,1_01_985.d");
+    }
+
+    /// <summary>
+    /// Vendor centroiding for one ms level must centroid exactly the spectra at that level: each
+    /// spectrum read with ms1 only or ms2 and up must match the all-levels centroid read when its
+    /// level is in the set, and the plain profile read when it is not. The point counts tell the
+    /// two reads apart, so the fixture must have spectra at ms1 and ms2 whose counts differ.
+    /// </summary>
+    private static void AssertVendorCentroidingFollowsMsLevel(string fixtureFolderName)
+    {
+        string path = Path.Combine(FindTestDataRoot()!, fixtureFolderName);
+        using var msd = new MSData();
+        try { new Reader_Bruker().Read(path, msd); }
+        catch (Pwiz.Data.MsData.Readers.VendorSupportNotEnabledException)
+        {
+            Assert.Inconclusive("Bruker SDK not compiled into this build.");
+            return;
+        }
+        var list = (SpectrumList_Bruker)msd.Run.SpectrumList!;
+        var allLevels = new IntegerSet(1, int.MaxValue);
+        var levelSets = new[] { new IntegerSet(1), new IntegerSet(2, int.MaxValue) };
+        var distinguishableLevels = new HashSet<int>();
+        var problems = new List<string>();
+        for (int i = 0; i < list.Count; i++)
+        {
+            var profile = list.GetSpectrum(i, DetailLevel.FullData);
+            var centroid = list.GetCentroidSpectrum(i, DetailLevel.FullData, allLevels);
+            int msLevel = profile.Params.CvParamValueOrDefault(CVID.MS_ms_level, 0);
+            if (centroid.DefaultArrayLength != profile.DefaultArrayLength)
+                distinguishableLevels.Add(msLevel);
+            foreach (var levels in levelSets)
+            {
+                var expected = levels.Contains(msLevel) ? centroid : profile;
+                var actual = list.GetCentroidSpectrum(i, DetailLevel.FullData, levels);
+                if (actual.DefaultArrayLength != expected.DefaultArrayLength)
+                {
+                    problems.Add($"{profile.Id} (ms{msLevel}) centroiding [{levels}]: {actual.DefaultArrayLength} points, " +
+                                 $"expected {expected.DefaultArrayLength}");
+                }
+                bool actualCentroid = actual.Params.HasCVParam(CVID.MS_centroid_spectrum);
+                bool expectedCentroid = expected.Params.HasCVParam(CVID.MS_centroid_spectrum);
+                if (actualCentroid != expectedCentroid)
+                {
+                    problems.Add($"{profile.Id} (ms{msLevel}) centroiding [{levels}]: centroid term {actualCentroid}, " +
+                                 $"expected {expectedCentroid}");
+                }
+            }
+        }
+        Assert.IsTrue(distinguishableLevels.Contains(1) && distinguishableLevels.Contains(2),
+            $"{fixtureFolderName} needs ms1 and ms2 spectra whose centroid and profile point counts differ; " +
+            $"found them only at ms levels [{string.Join(",", distinguishableLevels)}]");
+        Assert.AreEqual(0, problems.Count, string.Join("\n", problems.Take(10)));
     }
 
     [TestMethod]

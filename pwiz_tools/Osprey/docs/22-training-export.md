@@ -25,7 +25,7 @@ Osprey decides nothing from this evidence. The consumer applies its own masking 
 | Written by | `PerFileRescoring` (`Osprey.Tasks/PerFileRescoreTask.cs`), through `Osprey.Tasks/TrainingExportWriter.cs`. A declared output of that task, not a stage: the pipeline stays four stages (P17 in [00](00-pipeline-architecture.md)) |
 | Shape | per run, inside the fan-out: one run's artifacts at a time, and the spectra of the isolation windows in flight - one per worker thread, so up to `--threads` windows |
 | Enabled | only with `--training-export` (or `--task TrainingExport`, the same request as a selector); never under `--task ModelDiagnostics`. On an HPC chain it is written by the `--task PerFileRescoring` nodes, and the `--task PerFileScoring` nodes need the flag too: it makes them write the reference XIC the export reads (a `PerFileRescoring` node given Stage 4 parquets without it stops with that message). The FDR `--task`s accept the flag, because a wrapper hands every node the same options, and ignore it, and the startup line says where the export is written |
-| Reads | the run's `.scores-reconciled.parquet`, one q-value sidecar (below), `.calibration.json` and `.spectra.bin`; the run's data file for the instrument footer, when it is there; the library, and `<blib-stem>.1st-pass.retained_base_ids.bin` when it loads the library itself |
+| Reads | the run's `.scores-reconciled.parquet`, one q-value sidecar (below), `.calibration.json` and `.spectra.bin` (or, where the run has no cache, its data file); the run's data file for the instrument footer, when it is there; the library, and `<blib-stem>.1st-pass.retained_base_ids.bin` when it loads the library itself |
 | Writes | `<stem>.training.parquet` per run, its validity stamp in its own footer (`osprey.validity`). Nothing else |
 
 **Off means absent.** With the option off the export is not a declared output, so nothing is
@@ -111,10 +111,10 @@ One row per exported precursor per run, in ascending `entry_id` order:
   the **first-pass** run q from `<stem>.1st-pass.fdr_scores.bin` (`TrainingExportWriter.RunQPath`);
   the footer's `osprey.training_export.run_q_pass` records it as `1`. The first pass competes the
   whole run in one pool against every decoy - the undepleted, calibrated null a fine-tune should
-  learn from. The second pass's run q is a different statistic: under `protein-compact` it comes
-  from the protein stratum and its complement competing separately, each with its own conservative
-  `+1`, so on a small run a half accepts nothing at 1% (see [12-second-pass-fdr.md](12-second-pass-fdr.md)).
-  Selecting on it, as the export did until #4993 made that competition stratified, left two of the
+  learn from. The second pass's run q is a different statistic: the first pass's, re-mapped for
+  the peaks cross-run reconciliation moved, so it depends on the cohort the run was searched with
+  (see [12-second-pass-fdr.md](12-second-pass-fdr.md)). Under the since-removed `protein-compact`
+  second pass it was worse still: selecting on it left two of the
   three Stellar subset runs with no training rows at all (0 / 102 / 0 of 193 targets, against
   118 / 111 / 121 at 1% in the first pass), and the RT fine-tune with one test row. The export
   therefore reads a sidecar written before any re-scoring, so an export written while re-scoring

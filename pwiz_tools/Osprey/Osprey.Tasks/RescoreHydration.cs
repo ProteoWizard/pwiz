@@ -89,6 +89,13 @@ namespace pwiz.Osprey.Tasks
         /// <summary>This run's refined RT calibration; null when its refit failed.</summary>
         public RTCalibration RefinedCalibration { get; set; }
 
+        /// <summary>
+        /// This run's plan while its moved survivors still await their new peaks, which the
+        /// rescore chooses from the run's spectra and then saves with the plan; null when the plan
+        /// moved no survivor and was saved as planned.
+        /// </summary>
+        internal RescorePlan Plan { get; set; }
+
         /// <summary>This run's PRE-compaction tally, reduced while its full pool was resident.</summary>
         public PreCompactionTally Tally { get; set; }
     }
@@ -130,7 +137,8 @@ namespace pwiz.Osprey.Tasks
             Action<int, string, FirstPassFoldRows> onRowsJoined,
             IReadOnlyDictionary<uint, FdrExperimentRecord> experimentRecords,
             HashSet<uint> retainedBaseIds,
-            IOspreyLog log = null)
+            IOspreyLog log = null,
+            LibraryIdentity identity = null)
         {
             if (parquetPaths == null)
                 throw new ArgumentNullException(nameof(parquetPaths));
@@ -155,7 +163,7 @@ namespace pwiz.Osprey.Tasks
                             parquetPaths[i]));
                     }
 
-                    LoadFoldRows(rows, fileName, parquetPaths[i], sequencePool);
+                    LoadFoldRows(rows, fileName, parquetPaths[i], sequencePool, identity);
 
                     // Same drift predicate as the stub overlay this replaced: the sidecar was
                     // written over the whole pre-compaction row set, so a record whose base_id
@@ -369,11 +377,11 @@ namespace pwiz.Osprey.Tasks
         /// rather than as an <c>IOException</c> with no exit code.
         /// </summary>
         private static void LoadFoldRows(FirstPassFoldRows rows, string fileName, string parquetPath,
-            LibraryStringInterner sequencePool)
+            LibraryStringInterner sequencePool, LibraryIdentity identity)
         {
             try
             {
-                rows.Load(parquetPath, sequencePool);
+                rows.Load(parquetPath, sequencePool, identity);
             }
             catch (Exception ex)
             {

@@ -29,6 +29,13 @@ public sealed class Reader_Shimadzu : IReader
     public string TypeName => "Shimadzu LCD";
 
     /// <inheritdoc/>
+#if NO_VENDOR_SUPPORT
+    public bool IsReadSupported => false;
+#else
+    public bool IsReadSupported => true;
+#endif
+
+    /// <inheritdoc/>
     public CVID CvType => CVID.MS_Shimadzu_Biotech_LCD_format;
 
     /// <inheritdoc/>
@@ -146,7 +153,7 @@ public sealed class Reader_Shimadzu : IReader
         result.InstrumentConfigurations.Add(ic);
         result.Run.DefaultInstrumentConfiguration = ic;
 
-        // Acquisition timestamp. Encoding (incl. the cpp-equivalent host-tz adjustment) lives
+        // Acquisition timestamp. Encoding (incl. the host-tz adjustment) lives
         // on ReaderConfig so every vendor reader can share the same logic + flag wiring.
         // Shimadzu is one of the three readers where cpp gates the shift on the config flag
         // (Reader_Shimadzu.cpp: getAnalysisDate(config.adjustUnknownTimeZonesToHostTimeZone)).

@@ -66,7 +66,7 @@ namespace pwiz.Osprey.Tasks
             OspreyConfig config,
             IReadOnlyList<string> joinFileStems,
             ArtifactStamp stamp,
-            Action<string> logInfo, Action<string> logWarning)
+            Action<string> logInfo, Action<string> logWarning, bool stub = false, Func<uint, double> stubProteinBestOf = null)
         {
             // 1. Split the re-scored entries into the small resident overlay map
             //    (keyed by original ParquetIndex) + the gap-fill list. No whole-file
@@ -102,6 +102,15 @@ namespace pwiz.Osprey.Tasks
             var keepIdentities = new HashSet<(uint, byte, uint)>(fdrEntries.Count);
             foreach (var entry in fdrEntries)
                 keepIdentities.Add((entry.EntryId, entry.Charge, entry.ScanNumber));
+            // A stub reconciled file is the run's second-pass answer: every row carries the score
+            // and run q-values its entry holds, not only the re-scored rows.
+            Dictionary<(uint, byte, uint), FdrEntry> stubValues = null;
+            if (stub)
+            {
+                stubValues = new Dictionary<(uint, byte, uint), FdrEntry>(fdrEntries.Count);
+                foreach (var entry in fdrEntries)
+                    stubValues[(entry.EntryId, entry.Charge, entry.ScanNumber)] = entry;
+            }
 
             // 5. Stream the reconciled transfer group-by-group: read the original,
             //    overlay re-scored rows, drop the compacted-away rows, merge gap-fill into
@@ -113,7 +122,8 @@ namespace pwiz.Osprey.Tasks
                 var result = ParquetScoreCache.StreamReconciledScoresParquet(
                     originalPath, reconciledPath, overlayByIndex, gapFill,
                     metadata, libraryById, fileName, keepIdentities, PerFileRescoreTask.TASK_NAME,
-                    TextUtil.GetIndentation(1), logWarning, ParquetScoreCache.WritesReferenceXic(config));
+                    TextUtil.GetIndentation(1), logWarning, ParquetScoreCache.WritesReferenceXic(config),
+                    PinFeatureMask.For(config), stubProteinBestOf, stub, stubValues);
                 nReplaced = result.NReplaced;
                 nAppended = result.NAppended;
                 origRowCount = result.OrigRowCount;
@@ -153,7 +163,7 @@ namespace pwiz.Osprey.Tasks
         /// Re-scored rows are detected by <see cref="FdrEntry.Features"/> != null:
         /// hydration's LoadFdrStubsFromParquet does NOT populate Features, so an unchanged
         /// post-compaction stub (Features == null) is skipped, leaving its original parquet
-        /// row (Features + CwtCandidates + the binary blob columns) to stream through
+        /// row (Features + the binary blob columns) to stream through
         /// untouched. A row with no <see cref="FdrEntry.ParquetIndex"/> is a gap-fill
         /// stub (absent from the original parquet) and is appended; every other
         /// re-scored row overlays the original row at its ParquetIndex (last write wins,
@@ -219,6 +229,7 @@ namespace pwiz.Osprey.Tasks
                 // reader treats a MISSING value as "1": back then the file was only written
                 // when there was work, so its existence meant the same thing.
                 { META_RESCORED, rescored ? @"1" : @"0" },
+                { ParquetScoreCache.META_XIC_FRAGMENTS, ParquetScoreCache.XicFragmentsText(config.Scoring.XicFragments) },
             };
         }
     }

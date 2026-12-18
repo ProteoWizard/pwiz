@@ -52,7 +52,8 @@ namespace pwiz.Osprey.IO
         #region PIN Feature Names
 
         /// <summary>
-        /// The 21 PIN feature column names, matching the Rust get_pin_feature_names().
+        /// The PIN feature column names: the 21 of the Rust get_pin_feature_names(), then the
+        /// C#-only runner-up, context, per-fragment-rank and spectrum-across-peak features (masked by default).
         /// </summary>
         public static readonly string[] PIN_FEATURE_NAMES =
         {
@@ -85,9 +86,113 @@ namespace pwiz.Osprey.IO
             @"sg_weighted_cosine",
             @"median_polish_min_fragment_r2",
             @"median_polish_residual_correlation",
+            // Runner-up: the chosen peak against the other candidates in its window (3)
+            @"peak_coelution_margin",
+            @"peak_rank_margin",
+            @"peak_candidate_count",
+            // Context, shared by a target and its decoy (3)
+            @"context_peptide_length",
+            @"context_precursor_charge",
+            @"context_precursor_mz",
+            // Per-fragment-rank: the top 6 library fragments matched at the apex (12)
+            @"frag_rank1_abs_mass_error",
+            @"frag_rank2_abs_mass_error",
+            @"frag_rank3_abs_mass_error",
+            @"frag_rank4_abs_mass_error",
+            @"frag_rank5_abs_mass_error",
+            @"frag_rank6_abs_mass_error",
+            @"frag_rank1_intensity_share",
+            @"frag_rank2_intensity_share",
+            @"frag_rank3_intensity_share",
+            @"frag_rank4_intensity_share",
+            @"frag_rank5_intensity_share",
+            @"frag_rank6_intensity_share",
+            // Spectrum across the peak: library cosine at every scan (2)
+            @"peak_spectrum_cosine_mean",
+            @"peak_spectrum_cosine_sd",
+            // Median-polish top-k: per-fragment R^2 against the robust elution profile (6)
+            @"mp_fragment_r2_rank2",
+            @"mp_fragment_r2_rank3",
+            @"mp_fragment_r2_rank4",
+            @"mp_fragment_r2_top3_mean",
+            @"mp_fragment_r2_median",
+            @"mp_n_fragments_good_fit",
+            // Reference correlation: fragments against the best-correlated fragment (6)
+            @"ref_corr_rank2",
+            @"ref_corr_rank3",
+            @"ref_corr_rank5",
+            @"ref_n_corr_good",
+            @"ref_minfilt_corr_top3_mean",
+            @"apex_log_intensity_excl_top",
+            // Peak profile: width, shape, local correlation, library context, shares (18)
+            @"peak_width",
+            @"shape_bin1",
+            @"shape_bin2",
+            @"shape_bin3",
+            @"shape_bin4",
+            @"shape_bin5",
+            @"local_corr_top3_mean",
+            @"lib_rel_rank2",
+            @"lib_rel_rank3",
+            @"lib_rel_rank4",
+            @"lib_rel_rank5",
+            @"lib_rel_rank6",
+            @"window_share_rank1",
+            @"window_share_rank2",
+            @"window_share_rank3",
+            @"window_share_rank4",
+            @"window_share_rank5",
+            @"window_share_rank6",
+            // Time correlation: against the smoothed reference over apex +/- 0.15 min (9)
+            @"tc_sum6",
+            @"tc_corr_rank1",
+            @"tc_corr_rank2",
+            @"tc_corr_rank3",
+            @"tc_corr_rank4",
+            @"tc_corr_rank5",
+            @"tc_corr_rank6",
+            @"tc_res_sum",
+            @"tc_res_mean",
+            // Re-extracted correlation: M+1 isotopes and tight tolerances against the same reference (5)
+            @"heavy_sum6",
+            @"heavy_n_good",
+            @"tight45_sum6",
+            @"tight20_sum6",
+            @"tc_best_sum6",
+            // Peak dominance: the chosen peak against the other correlated apexes in the XIC range (4)
+            @"dom_best_corr_delta",
+            @"dom_tot_corr_sum",
+            @"dom_apex_count",
+            @"dom_corr_margin",
+            // Top fragment: the 3 most intense library fragments only (4)
+            @"top3_ref_n_corr_good",
+            @"top3_mp_min_r2",
+            @"top3_mp_r2_median",
+            @"top3_coelution_min",
+            // Wide-span coelution: over max(bounds, apex +/- 0.08 min) (4)
+            @"wide_coelution_sum",
+            @"wide_n_coeluting",
+            @"wide_coelution_margin",
+            @"wide_top3_coelution_min",
+            // Shadow isotope: the trace one 13C spacing below each top-6 fragment (2)
+            @"shadow_corr_sum6",
+            @"shadow_frac6",
+            // Cleaned time correlation: interfered scans left out or capped (2)
+            @"tc_clean_sum6",
+            @"tc_clip_sum6",
+            // Library agreement over the co-eluting fragments, HRAM only (3)
+            @"lib_cosine_coel",
+            @"lib_entropy_sim",
+            @"lib_coel_share",
+            // Spectrum match: fragment match probability, projected cosine and hyperscore, apex and peak maximum, HRAM only (5)
+            @"spec_match_prob",
+            @"spec_proj_cosine_xt",
+            @"spec_hyperscore",
+            @"spec_match_prob_max",
+            @"spec_proj_cosine_xt_max",
         };
 
-        public const int NUM_PIN_FEATURES = 21;
+        public const int NUM_PIN_FEATURES = 109;
 
         #endregion
 
@@ -117,9 +222,10 @@ namespace pwiz.Osprey.IO
         private const string COLUMN_BOUNDS_AREA = @"bounds_area";
         private const string COLUMN_BOUNDS_SNR = @"bounds_snr";
         private const string COLUMN_FILE_NAME = @"file_name";
-        // Read only by Stage 6 reconciliation planning, from .scores.parquet, so the
-        // reconciled sibling does not carry it (#5023).
-        private const string COLUMN_CWT_CANDIDATES = @"cwt_candidates";
+        // No cwt_candidates: Rust writes the top-N CWT peak candidates of every row for its
+        // reconciliation planner, which reads them for under 1% of rows. C# recomputes those
+        // rows' candidates from the spectra when it plans them (#5024), so it stopped writing
+        // the column. An older file's column is ignored, since every read is by name.
         // No fragment_mzs / fragment_intensities: Rust writes both, a verbatim copy of the
         // library spectrum per row that nothing reads back, so C# stopped writing them
         // (#5023). An older file's columns are ignored, since every read is by name.
@@ -154,6 +260,28 @@ namespace pwiz.Osprey.IO
         // and as one of the 21 PIN features). Not added to the write
         // schema -- it's already there via the PIN feature fields.
         private const string COLUMN_COELUTION_SUM = @"fragment_coelution_sum";
+        // A stub's scores: each row's score and the two run q-values, of
+        // the pass the file belongs to - the run's own calibrated first-pass score in .scores.parquet,
+        // the second pass's in .scores-reconciled.parquet. The records FdrScoresSidecar otherwise
+        // writes per run and per pass.
+        private const string COLUMN_SCORE = @"score";
+        private const string COLUMN_RUN_PRECURSOR_Q = @"run_precursor_q";
+        private const string COLUMN_RUN_PEPTIDE_Q = @"run_peptide_q";
+        // A stub's protein-best value per row (--protein-boost best): what the row's siblings
+        // scored in round 1 of the run's own model, which the second pass appends when it scores
+        // a moved row of the same entry. The run's floor is in its model file.
+        private const string COLUMN_PROTEIN_BEST = @"protein_best";
+        // A first-pass stub's peak location, coded (see PeakRtTable): each row's apex as an index
+        // into the run's table of retention times, and its boundaries as counts of table rows
+        // before and after the apex. They take the place of scan_number, apex_rt, start_rt and
+        // end_rt, which a reader gets back bit for bit.
+        private const string COLUMN_APEX_INDEX = @"apex_index";
+        private const string COLUMN_START_SPAN = @"start_span";
+        private const string COLUMN_END_SPAN = @"end_span";
+        // The table itself, in the file's leading rows: row i holds the table's i-th retention
+        // time and the scan number of the spectrum acquired then. The rows after the table hold 0.
+        private const string COLUMN_RT_TABLE_RT = @"rt_table_rt";
+        private const string COLUMN_RT_TABLE_SCAN = @"rt_table_scan";
 
         /// <summary>
         /// The <see cref="DataField"/>s of ONE parquet write, attached to that write's schema
@@ -177,40 +305,76 @@ namespace pwiz.Osprey.IO
         /// </summary>
         private sealed class WriteFields
         {
-            /// <param name="reconciled">True for the reconciled write: adds <c>score_index</c>
-            /// and leaves out <c>cwt_candidates</c>, which only the Stage 4 file is read for.</param>
+            /// <param name="reconciled">True for the reconciled write: adds <c>score_index</c>.</param>
             /// <param name="referenceXic">Whether to write <c>reference_xic_*</c>; see
             /// <see cref="WritesReferenceXic"/>.</param>
-            public WriteFields(bool reconciled, bool referenceXic)
+            /// <param name="features">The search's features: a column for each recorded one.</param>
+            /// <param name="stub">True for a stub scores parquet, which leaves out the columns the
+            /// library holds for every entry_id (sequence, modified sequence, precursor m/z, protein
+            /// ids) and the file name, which the file's own name gives.</param>
+            /// <param name="proteinBest">True for a stub that carries the run's protein-best column.</param>
+            /// <param name="codedPeaks">True for a stub whose peak location is coded against the
+            /// run's retention time table (<see cref="PeakRtTable"/>).</param>
+            public WriteFields(bool reconciled, bool referenceXic, PinFeatureSelection features, bool stub = false,
+                bool proteinBest = false, bool codedPeaks = false)
             {
                 EntryId = new DataField<uint>(COLUMN_ENTRY_ID);
                 IsDecoy = new DataField<bool>(COLUMN_IS_DECOY);
-                Sequence = new DataField<string>(COLUMN_SEQUENCE);
-                ModifiedSequence = new DataField<string>(COLUMN_MODIFIED_SEQUENCE);
+                if (!stub)
+                {
+                    Sequence = new DataField<string>(COLUMN_SEQUENCE);
+                    ModifiedSequence = new DataField<string>(COLUMN_MODIFIED_SEQUENCE);
+                    PrecursorMz = new DataField<double>(COLUMN_PRECURSOR_MZ);
+                    ProteinIds = new DataField(COLUMN_PROTEIN_IDS, typeof(string), isNullable: true, isArray: false);
+                    FileName = new DataField<string>(COLUMN_FILE_NAME);
+                }
+                else
+                {
+                    Score = new DataField<double>(COLUMN_SCORE);
+                    RunPrecursorQ = new DataField<double>(COLUMN_RUN_PRECURSOR_Q);
+                    RunPeptideQ = new DataField<double>(COLUMN_RUN_PEPTIDE_Q);
+                    if (proteinBest)
+                        ProteinBest = new DataField<double>(COLUMN_PROTEIN_BEST);
+                }
                 Charge = new DataField<byte>(COLUMN_CHARGE);
-                PrecursorMz = new DataField<double>(COLUMN_PRECURSOR_MZ);
-                ProteinIds = new DataField(COLUMN_PROTEIN_IDS, typeof(string), isNullable: true, isArray: false);
-                ScanNumber = new DataField<uint>(COLUMN_SCAN_NUMBER);
-                ApexRt = new DataField<double>(COLUMN_APEX_RT);
-                StartRt = new DataField<double>(COLUMN_START_RT);
-                EndRt = new DataField<double>(COLUMN_END_RT);
-                BoundsArea = new DataField<double>(COLUMN_BOUNDS_AREA);
-                BoundsSnr = new DataField<double>(COLUMN_BOUNDS_SNR);
-                FileName = new DataField<string>(COLUMN_FILE_NAME);
-                // Binary blobs: the CWT candidates for reconciliation planning, the reference
-                // XIC for the training export.
-                CwtCandidates = reconciled
-                    ? null
-                    : new DataField(COLUMN_CWT_CANDIDATES, typeof(byte[]), isNullable: true, isArray: false);
+                if (codedPeaks)
+                {
+                    ApexIndex = new DataField<uint>(COLUMN_APEX_INDEX);
+                    StartSpan = new DataField<uint>(COLUMN_START_SPAN);
+                    EndSpan = new DataField<uint>(COLUMN_END_SPAN);
+                    RtTableRt = new DataField<double>(COLUMN_RT_TABLE_RT);
+                    RtTableScan = new DataField<uint>(COLUMN_RT_TABLE_SCAN);
+                }
+                else
+                {
+                    ScanNumber = new DataField<uint>(COLUMN_SCAN_NUMBER);
+                    ApexRt = new DataField<double>(COLUMN_APEX_RT);
+                    StartRt = new DataField<double>(COLUMN_START_RT);
+                    EndRt = new DataField<double>(COLUMN_END_RT);
+                }
+                // The peak's area and signal-to-noise are read by the training export alone, from
+                // the features checkpoint, so a stub leaves them out.
+                if (!stub)
+                {
+                    BoundsArea = new DataField<double>(COLUMN_BOUNDS_AREA);
+                    BoundsSnr = new DataField<double>(COLUMN_BOUNDS_SNR);
+                }
+                // Binary blobs: the reference XIC for the training export.
                 if (referenceXic)
                 {
                     ReferenceXicRts = new DataField(COLUMN_REFERENCE_XIC_RTS, typeof(byte[]), isNullable: true, isArray: false);
                     ReferenceXicIntensities = new DataField(COLUMN_REFERENCE_XIC_INTENSITIES, typeof(byte[]), isNullable: true, isArray: false);
                 }
                 ScoreIndex = reconciled ? new DataField<uint>(COLUMN_SCORE_INDEX) : null;
+                Selection = features;
+                // A column for each recorded feature only: a feature scoring did not compute has
+                // none, rather than a column of zeros a reader could take for values.
                 Features = new DataField[NUM_PIN_FEATURES];
                 for (int i = 0; i < NUM_PIN_FEATURES; i++)
-                    Features[i] = new DataField<double>(PIN_FEATURE_NAMES[i]);
+                {
+                    if (features.IsRecorded(i))
+                        Features[i] = new DataField<double>(PIN_FEATURE_NAMES[i]);
+                }
 
                 // Order matches Rust's pipeline.rs build of `write_scores_parquet_with_metadata`.
                 // Field order is informational only -- Parquet is name-indexed.
@@ -219,8 +383,10 @@ namespace pwiz.Osprey.IO
                     EntryId, IsDecoy, Sequence, ModifiedSequence, Charge, PrecursorMz, ProteinIds,
                     ScanNumber, ApexRt, StartRt, EndRt, BoundsArea, BoundsSnr, FileName,
                 };
-                if (CwtCandidates != null)
-                    fields.Add(CwtCandidates);
+                // A stub's absent columns.
+                fields.RemoveAll(field => field == null);
+                if (ApexIndex != null)
+                    fields.AddRange(new[] { ApexIndex, StartSpan, EndSpan, RtTableRt, RtTableScan });
                 if (ReferenceXicRts != null)
                 {
                     fields.Add(ReferenceXicRts);
@@ -231,7 +397,12 @@ namespace pwiz.Osprey.IO
                 // informational. Only the reconciled write asks for it.
                 if (ScoreIndex != null)
                     fields.Add(ScoreIndex);
-                fields.AddRange(Features);
+                fields.AddRange(Features.Where(field => field != null));
+                // A stub's scores, last, where BuildFdrEntryColumns appends their columns.
+                if (Score != null)
+                    fields.AddRange(new[] { Score, RunPrecursorQ, RunPeptideQ });
+                if (ProteinBest != null)
+                    fields.Add(ProteinBest);
                 Schema = new ParquetSchema(fields.ToArray());
             }
 
@@ -243,21 +414,36 @@ namespace pwiz.Osprey.IO
             public DataField Charge { get; }
             public DataField PrecursorMz { get; }
             public DataField ProteinIds { get; }
+            /// <summary>Null, with the three retention times, in a stub with coded peaks.</summary>
             public DataField ScanNumber { get; }
             public DataField ApexRt { get; }
             public DataField StartRt { get; }
             public DataField EndRt { get; }
+            /// <summary>Null, with the four fields after it, unless the write is a stub with coded peaks.</summary>
+            public DataField ApexIndex { get; }
+            public DataField StartSpan { get; }
+            public DataField EndSpan { get; }
+            public DataField RtTableRt { get; }
+            public DataField RtTableScan { get; }
+            /// <summary>Null, with <see cref="BoundsSnr"/>, in a stub.</summary>
             public DataField BoundsArea { get; }
             public DataField BoundsSnr { get; }
             public DataField FileName { get; }
-            /// <summary>Null for a reconciled write; see <see cref="COLUMN_CWT_CANDIDATES"/>.</summary>
-            public DataField CwtCandidates { get; }
             /// <summary>Null, with <see cref="ReferenceXicIntensities"/>, unless the write includes the reference XIC.</summary>
             public DataField ReferenceXicRts { get; }
             public DataField ReferenceXicIntensities { get; }
             /// <summary>Null unless the write is a reconciled one; see <see cref="COLUMN_SCORE_INDEX"/>.</summary>
             public DataField ScoreIndex { get; }
+            /// <summary>Per PIN feature, its field, or null for a feature that is not recorded (<see cref="PinFeatureSelection.IsRecorded"/>).</summary>
             public DataField[] Features { get; }
+            /// <summary>The selection the fields were chosen by, which lays out a row's feature vector.</summary>
+            public PinFeatureSelection Selection { get; }
+            /// <summary>Null, with the two run q-value fields, unless the write is a stub.</summary>
+            public DataField Score { get; }
+            public DataField RunPrecursorQ { get; }
+            public DataField RunPeptideQ { get; }
+            /// <summary>Null unless the write is a stub carrying the run's protein-best column.</summary>
+            public DataField ProteinBest { get; }
         }
 
         #endregion
@@ -295,6 +481,122 @@ namespace pwiz.Osprey.IO
 
         /// <summary>The footer metadata key holding the search settings hash the scores were written under.</summary>
         public const string META_SEARCH_HASH = @"osprey.search_hash";
+
+        /// <summary>
+        /// The footer metadata key holding the XIC count (OSPREY_XIC_FRAGMENTS) the scores were
+        /// computed with. The search hash leaves the count out, so without this a FDR task pointed
+        /// at existing scores could adopt scores from another count and label its output with its own.
+        /// </summary>
+        public const string META_XIC_FRAGMENTS = @"osprey.xic_fragments";
+
+        /// <summary>
+        /// The footer metadata key marking a STUB scores parquet, holding
+        /// <see cref="FEATURE_COLUMNS_STUB"/>: the scalar columns and <c>fragment_coelution_sum</c>,
+        /// without the other feature columns or the reference XIC. Absent on a full parquet.
+        /// </summary>
+        public const string META_FEATURE_COLUMNS = @"osprey.feature_columns";
+
+        /// <summary>The <see cref="META_FEATURE_COLUMNS"/> value of a stub scores parquet.</summary>
+        public const string FEATURE_COLUMNS_STUB = @"stub";
+
+        /// <summary>
+        /// The footer metadata key of a stub whose peak location is coded, holding the number of
+        /// leading rows that carry the run's retention time table (<see cref="PeakRtTable"/>).
+        /// </summary>
+        public const string META_RT_TABLE_ROWS = @"osprey.rt_table_rows";
+
+        /// <summary>
+        /// The footer metadata key of a stub whose peak location is coded, holding
+        /// <see cref="PEAK_CODING_NOTE"/>: how to read the columns, for whoever opens the file
+        /// without this code.
+        /// </summary>
+        public const string META_PEAK_CODING = @"osprey.peak_coding";
+
+        private const string PEAK_CODING_NOTE =
+            @"The first osprey.rt_table_rows rows of rt_table_rt and rt_table_scan are the run's table of " +
+            @"retention times (minutes, ascending) and scan numbers; they are 0 in later rows. For each row: " +
+            @"apex_rt = rt_table_rt[apex_index]; scan_number = rt_table_scan[apex_index]; " +
+            @"start_rt = rt_table_rt[apex_index - start_span]; end_rt = rt_table_rt[apex_index + end_span].";
+
+        /// <summary>
+        /// True when the scores parquet at <paramref name="path"/> is a stub
+        /// (<see cref="META_FEATURE_COLUMNS"/>), so it cannot supply feature vectors. Reads the
+        /// footer only; false for a missing or unreadable file.
+        /// </summary>
+        public static bool IsStubScoresParquet(string path)
+        {
+            // See RequireLibraryForStub for a reader already open on the file.
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return false;
+            try
+            {
+                using (var stream = BlockReadStream.OpenRead(path))
+                using (var reader = OpenReader(stream))
+                {
+                    return reader.CustomMetadata.TryGetValue(META_FEATURE_COLUMNS, out string value) &&
+                           string.Equals(value, FEATURE_COLUMNS_STUB, StringComparison.Ordinal);
+                }
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                return false;
+            }
+        }
+
+        private const string XIC_KEY_TERM = @";xic=";
+
+        /// <summary>
+        /// A stub scores parquet has no peptide column: its readers take each row's peptide from
+        /// the library, by entry_id. A reader that reaches a stub without one (or with an entry the
+        /// library does not hold) would hand every row an empty peptide, so it stops here instead.
+        /// </summary>
+        private static void RequireLibraryForStub(SyncParquetReader reader, string[] modseqCol, string path)
+        {
+            if (modseqCol != null)
+                return;
+            if (reader.CustomMetadata.TryGetValue(META_FEATURE_COLUMNS, out string value) &&
+                string.Equals(value, FEATURE_COLUMNS_STUB, StringComparison.Ordinal))
+            {
+                // Exception text for internal diagnostics, not displayed to user
+                throw new InvalidOperationException(string.Format(
+                    @"{0} is a stub scores parquet, which has no peptide column; read it with the library's identity.", path));
+            }
+        }
+
+        /// <summary>The <see cref="META_XIC_FRAGMENTS"/> value for <paramref name="count"/>.</summary>
+        public static string XicFragmentsText(int count)
+        {
+            return count.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// The XIC count a scores file records: its <see cref="META_XIC_FRAGMENTS"/> footer entry,
+        /// else the <c>;xic=</c> term of its validity stamp (scores written before the entry), else
+        /// <see cref="OspreyEnvironment.DEFAULT_XIC_FRAGMENTS"/> (scores written before the count
+        /// could change). Null when a record is present but does not parse.
+        /// </summary>
+        public static int? RecordedXicFragments(IReadOnlyDictionary<string, string> footer)
+        {
+            if (footer.TryGetValue(META_XIC_FRAGMENTS, out string text))
+                return ParseXicCount(text);
+            if (footer.TryGetValue(ArtifactStamp.PARQUET_KEY, out string stampText))
+            {
+                string key = ArtifactStamp.Parse(stampText)?.Key;
+                int termStart = key != null ? key.IndexOf(XIC_KEY_TERM, StringComparison.Ordinal) : -1;
+                if (key != null && termStart >= 0)
+                {
+                    int valueStart = termStart + XIC_KEY_TERM.Length;
+                    int valueEnd = key.IndexOf(';', valueStart);
+                    return ParseXicCount(valueEnd < 0 ? key.Substring(valueStart) : key.Substring(valueStart, valueEnd - valueStart));
+                }
+            }
+            return OspreyEnvironment.DEFAULT_XIC_FRAGMENTS;
+        }
+
+        private static int? ParseXicCount(string text)
+        {
+            return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int count) ? count : null;
+        }
 
         // Score parquets whose charge column a library-identity walk has already checked
         // (RequireFileCharges) in this process. The check costs a seek per row group on a
@@ -473,7 +775,7 @@ namespace pwiz.Osprey.IO
         /// Metadata key-value pairs are written to the Parquet footer.
         /// </summary>
         public static void WriteScoresParquet(string path, List<CoelutionScoredEntry> entries,
-            Dictionary<string, string> metadata)
+            Dictionary<string, string> metadata, PinFeatureSelection features)
         {
             if (path == null)
                 throw new ArgumentNullException(nameof(path));
@@ -481,7 +783,7 @@ namespace pwiz.Osprey.IO
                 return;
 
             int n = entries.Count;
-            var fields = new WriteFields(reconciled: false, referenceXic: true);
+            var fields = new WriteFields(reconciled: false, referenceXic: true, features);
 
             // Iterate in canonical sorted order (entry_id, charge, scan_number)
             // so per-side parquets have identical physical row order across the
@@ -516,12 +818,9 @@ namespace pwiz.Osprey.IO
                 var boundsAreas = new double[count];
                 var boundsSnrs = new double[count];
                 var fileNames = new string[count];
-                var cwtCandidates = new byte[count][];
                 var refXicRts = new byte[count][];
                 var refXicIntensities = new byte[count][];
-                var featureArrays = new double[NUM_PIN_FEATURES][];
-                for (int f = 0; f < NUM_PIN_FEATURES; f++)
-                    featureArrays[f] = new double[count];
+                var featureArrays = NewFeatureArrays(fields, count);
 
                 for (int j = 0; j < count; j++)
                 {
@@ -549,7 +848,7 @@ namespace pwiz.Osprey.IO
                 return BuildRowGroupColumns(
                     entryIds, isDecoys, sequences, modifiedSequences, charges,
                     precursorMzs, proteinIds, scanNumbers, apexRts, startRts, endRts,
-                    boundsAreas, boundsSnrs, fileNames, cwtCandidates, refXicRts, refXicIntensities,
+                    boundsAreas, boundsSnrs, fileNames, refXicRts, refXicIntensities,
                     fields, featureArrays);
             });
         }
@@ -562,10 +861,20 @@ namespace pwiz.Osprey.IO
         /// Library lookup (by entry_id) supplies the sequence / precursor_mz
         /// / protein_ids columns that Rust expects in the schema.
         /// </summary>
+        /// <param name="path">The file to write.</param>
+        /// <param name="entries">The rows, in any order.</param>
+        /// <param name="metadata">The footer metadata.</param>
+        /// <param name="libraryById">The library, for the columns a full parquet copies from it.</param>
+        /// <param name="fileName">The run.</param>
+        /// <param name="writeReferenceXic">Whether to write the reference XIC (never into a stub).</param>
+        /// <param name="features">The feature columns to write.</param>
+        /// <param name="stub">True for a stub scores parquet.</param>
+        /// <param name="proteinBestOf">A stub's protein-best value of each entry_id, or null for none.</param>
         public static void WriteScoresParquet(string path, List<FdrEntry> entries,
             Dictionary<string, string> metadata,
             IReadOnlyDictionary<uint, LibraryEntry> libraryById,
-            string fileName, bool writeReferenceXic)
+            string fileName, bool writeReferenceXic, PinFeatureSelection features, bool stub = false,
+            Func<uint, double> proteinBestOf = null)
         {
             if (path == null)
                 throw new ArgumentNullException(nameof(path));
@@ -573,7 +882,25 @@ namespace pwiz.Osprey.IO
                 return;
 
             int n = entries.Count;
-            var fields = new WriteFields(reconciled: false, referenceXic: writeReferenceXic);
+            // A stub (see WriteFields) is marked in its footer, so a reader can tell it from a
+            // full parquet without opening a column. It never carries the reference XIC.
+            if (stub)
+            {
+                metadata = new Dictionary<string, string>(metadata ?? new Dictionary<string, string>())
+                {
+                    [META_FEATURE_COLUMNS] = FEATURE_COLUMNS_STUB
+                };
+            }
+            // A stub codes each row's peak location against the run's retention time table, which
+            // is most of what its three retention times cost; null where the rows cannot be coded.
+            var rtTable = stub ? PeakRtTable.TryBuild(entries) : null;
+            if (rtTable != null)
+            {
+                metadata[META_RT_TABLE_ROWS] = rtTable.Count.ToString(CultureInfo.InvariantCulture);
+                metadata[META_PEAK_CODING] = PEAK_CODING_NOTE;
+            }
+            var fields = new WriteFields(reconciled: false, referenceXic: writeReferenceXic && !stub, features, stub,
+                stub && proteinBestOf != null, rtTable != null);
 
             // Iterate in canonical sorted order (entry_id, charge, scan_number)
             // so per-side parquets have identical physical row order across
@@ -583,11 +910,7 @@ namespace pwiz.Osprey.IO
             // pipeline.rs::write_scores_parquet_with_metadata. ParquetIndex is
             // assigned to the post-sort destination row below (the global row
             // position, preserved across the bounded row-group boundaries).
-            var sortedIndices = Enumerable.Range(0, n)
-                .OrderBy(idx => entries[idx].EntryId)
-                .ThenBy(idx => entries[idx].Charge)
-                .ThenBy(idx => entries[idx].ScanNumber)
-                .ToArray();
+            int[] sortedIndices = RowOrder(entries);
 
             // Build and write one bounded row group at a time. Each chunk
             // materializes only its own column arrays (including the heavy blob
@@ -602,7 +925,8 @@ namespace pwiz.Osprey.IO
                 var chunk = new FdrEntry[count];
                 for (int j = 0; j < count; j++)
                     chunk[j] = entries[sortedIndices[start + j]];
-                return BuildFdrEntryColumns(chunk, start, libraryById, fileName, fields);
+                return BuildFdrEntryColumns(chunk, start, libraryById, fileName, fields, proteinBestOf: proteinBestOf,
+                    rtTable: rtTable);
             });
         }
 
@@ -612,14 +936,15 @@ namespace pwiz.Osprey.IO
         /// entry's <see cref="FdrEntry.ParquetIndex"/> is (re)assigned to its global
         /// row position <paramref name="startIndex"/> + j, matching
         /// <see cref="LoadFdrStubsFromParquet(string)"/>'s read-side "ParquetIndex = row"
-        /// convention. Shared by the chunked <see cref="WriteScoresParquet(string,List{FdrEntry},Dictionary{string,string},IReadOnlyDictionary{uint,LibraryEntry},string,bool)"/>
+        /// convention. Shared by the chunked <see cref="WriteScoresParquet(string,List{FdrEntry},Dictionary{string,string},IReadOnlyDictionary{uint,LibraryEntry},string,bool,PinFeatureSelection,bool,Func{uint,double})"/>
         /// write and the Stage-6 streaming reconciled transfer
         /// (<see cref="StreamReconciledScoresParquet"/>) so both emit byte-identical
         /// row groups.
         /// </summary>
         private static List<ColumnWriter> BuildFdrEntryColumns(IReadOnlyList<FdrEntry> entries,
             int startIndex, IReadOnlyDictionary<uint, LibraryEntry> libraryById, string fileName,
-            WriteFields fields, bool writeScoreIndex = false)
+            WriteFields fields, bool writeScoreIndex = false, Func<uint, double> proteinBestOf = null,
+            PeakRtTable rtTable = null)
         {
             // When the score_index column is written, each row carries the Stage 4 ordinal it
             // ALREADY has and is not renumbered - the whole point is that the reconciled file
@@ -643,17 +968,12 @@ namespace pwiz.Osprey.IO
             var fileNames = new string[count];
             // The blob columns below carry per-entry binary payloads
             // matching Rust pipeline.rs:1620-1645's encoding:
-            //   cwt_candidates             = u32 LE count + N×(6×f64 LE)
             //   reference_xic_rts          = K×f64 LE   (no count prefix)
             //   reference_xic_intensities  = K×f64 LE
-            // Length is recovered on read as bytes / sizeof(element). No CWT
-            // candidates for a reconciled write (fields.CwtCandidates is null).
-            var cwtCandidates = fields.CwtCandidates != null ? new byte[count][] : null;
+            // Length is recovered on read as bytes / sizeof(element).
             var refXicRts = fields.ReferenceXicRts != null ? new byte[count][] : null;
             var refXicIntensities = fields.ReferenceXicRts != null ? new byte[count][] : null;
-            var featureArrays = new double[NUM_PIN_FEATURES][];
-            for (int f = 0; f < NUM_PIN_FEATURES; f++)
-                featureArrays[f] = new double[count];
+            var featureArrays = NewFeatureArrays(fields, count);
 
             for (int j = 0; j < count; j++)
             {
@@ -663,11 +983,12 @@ namespace pwiz.Osprey.IO
                 // assigns ParquetIndex = row on read. Without this
                 // assignment, in-memory entries reach Stage 5
                 // ReconciliationPlanner with ParquetIndex = 0 (FdrEntry
-                // default), and every entry's per-file CWT lookup
-                // (fileCwt[entry.ParquetIndex]) grabs the first row's
-                // CwtCandidate list instead of its own -- the planner
-                // then force-integrates almost every entry because the
-                // wrong CWT list has no candidate near the expected RT.
+                // default), and every entry's per-file CWT lookup (then
+                // fileCwt[entry.ParquetIndex], when the candidates were
+                // stored here) grabbed the first row's list instead of its
+                // own -- the planner then force-integrated almost every entry
+                // because the wrong CWT list had no candidate near the
+                // expected RT.
                 // The HPC chain path was unaffected because its entries
                 // are reloaded via LoadFdrStubsFromParquet, which sets
                 // ParquetIndex correctly. Found by C# in-memory vs
@@ -709,34 +1030,6 @@ namespace pwiz.Osprey.IO
                 if (refXicIntensities != null)
                     refXicIntensities[j] = ParquetBlobCodec.EncodeF64Blob(entry.ReferenceXicIntensities);
 
-                // Mirror Rust's invariant: every row carries a cwt_candidates
-                // blob, even when the candidate list is empty. Rust's
-                // pipeline.rs::write_scores_parquet (at the cwt_candidates
-                // serialization site) unconditionally appends a 4-byte
-                // little-endian count prefix, so an entry with zero
-                // candidates becomes a 4-byte zero-length blob, never a
-                // null cell. ~57k post-compaction stubs per Stellar file
-                // had no peaks; without this normalization C# emitted
-                // null cells while Rust emitted empty blobs, producing
-                // a spurious cross-impl parquet diff at end-of-Stage-6.
-                //
-                // TODO(osprey-rust): the proper fix is on the Rust side --
-                // pipeline.rs should write null for empty candidate lists,
-                // which is more parquet-idiomatic and saves 4 bytes per
-                // empty row for downstream consumers. When that lands in
-                // maccoss/osprey, revert this branch to the original
-                // "skip null/empty" form.
-                // Use Array.Empty<>() (not `new List<>()`) on the null
-                // branch so we still emit the 4-byte zero-count blob
-                // without allocating a fresh List per empty row.
-                // CwtCandidateCodec.Encode takes IReadOnlyList<CwtCandidate>
-                // which both List<T> and T[] satisfy.
-                if (cwtCandidates != null)
-                {
-                    cwtCandidates[j] = CwtCandidateCodec.Encode(
-                        entry.CwtCandidates ?? (IReadOnlyList<CwtCandidate>)Array.Empty<CwtCandidate>());
-                }
-
                 LibraryEntry libEntry = null;
                 if (libraryById != null)
                     libraryById.TryGetValue(entry.EntryId, out libEntry);
@@ -756,28 +1049,303 @@ namespace pwiz.Osprey.IO
                 }
 
                 var featureVec = entry.Features;
-                if (featureVec != null && featureVec.Length == NUM_PIN_FEATURES)
+                int[] slots = fields.Selection.SlotsOf(featureVec);
+                if (slots != null)
                 {
                     for (int f = 0; f < NUM_PIN_FEATURES; f++)
-                        featureArrays[f][j] = Finite(featureVec[f]);
+                    {
+                        if (featureArrays[f] != null && slots[f] >= 0)
+                            featureArrays[f][j] = Finite(featureVec[slots[f]]);
+                    }
+                }
+                else if (featureVec == null && fields.Score != null && scoreIndices == null &&
+                         featureArrays[0] != null)
+                {
+                    // A stub records the coelution sum alone, and the entry carries it: its
+                    // features went to the run's model before the stub was written.
+                    featureArrays[0][j] = Finite(entry.CoelutionSum);
                 }
                 // else: leave zeros (entries without features can't drive Stage 5+).
             }
 
-            return BuildRowGroupColumns(
+            var columns = BuildRowGroupColumns(
                 entryIds, isDecoys, sequences, modifiedSequences, charges,
                 precursorMzs, proteinIds, scanNumbers, apexRts, startRts, endRts,
-                boundsAreas, boundsSnrs, fileNames, cwtCandidates, refXicRts, refXicIntensities,
-                fields, featureArrays, scoreIndices);
+                boundsAreas, boundsSnrs, fileNames, refXicRts, refXicIntensities,
+                fields, featureArrays, scoreIndices, rtTable?.EncodeColumns(entries, startIndex, fields));
+            // A stub's scores, last, matching the WriteFields schema order.
+            if (fields.Score != null)
+            {
+                var scores = new double[count];
+                var runPrecursorQs = new double[count];
+                var runPeptideQs = new double[count];
+                for (int j = 0; j < count; j++)
+                {
+                    scores[j] = entries[j].Score;
+                    runPrecursorQs[j] = entries[j].RunPrecursorQvalue;
+                    runPeptideQs[j] = entries[j].RunPeptideQvalue;
+                }
+                columns.Add(Column(fields.Score, scores));
+                columns.Add(Column(fields.RunPrecursorQ, runPrecursorQs));
+                columns.Add(Column(fields.RunPeptideQ, runPeptideQs));
+            }
+            if (fields.ProteinBest != null)
+            {
+                if (proteinBestOf == null)
+                    throw new ArgumentNullException(nameof(proteinBestOf));
+                var proteinBest = new double[count];
+                for (int j = 0; j < count; j++)
+                    proteinBest[j] = proteinBestOf(entries[j].EntryId);
+                columns.Add(Column(fields.ProteinBest, proteinBest));
+            }
+            return columns;
+        }
+
+        /// <summary>
+        /// The order the FdrEntry writer puts <paramref name="entries"/> in, as indices into the
+        /// list: ascending (entry_id, charge, scan_number), ties in list order. Row <c>i</c> of
+        /// the parquet is <c>entries[RowOrder(entries)[i]]</c>, so a caller that must know each
+        /// entry's row BEFORE the write - the stub's own first-pass model, whose scores the
+        /// write carries - gets the rows the write will produce.
+        /// </summary>
+        public static int[] RowOrder(IReadOnlyList<FdrEntry> entries)
+        {
+            return Enumerable.Range(0, entries.Count)
+                .OrderBy(idx => entries[idx].EntryId)
+                .ThenBy(idx => entries[idx].Charge)
+                .ThenBy(idx => entries[idx].ScanNumber)
+                .ToArray();
+        }
+
+        /// <summary>
+        /// Streams a stub layout parquet's score records - entry_id, the run's own score, the
+        /// two run q-values and apex RT - in row order, the records <c>FdrScoresSidecar</c> holds
+        /// for a run whose scores live in its stub. False, with nothing handed over, when the file
+        /// is missing or carries no scores.
+        /// </summary>
+        public static bool ReadScoreRecords(string path, Action<FdrScoreRecord> onRecord)
+        {
+            if (onRecord == null)
+                throw new ArgumentNullException(nameof(onRecord));
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return false;
+            using (var stream = BlockReadStream.OpenRead(path))
+            using (var reader = OpenReader(stream))
+            {
+                var fieldsByName = BuildFieldLookup(reader);
+                if (!fieldsByName.ContainsKey(COLUMN_SCORE))
+                    return false;
+                var rtTable = PeakRtTable.TryLoad(reader, fieldsByName, path);
+                for (int g = 0; g < reader.RowGroupCount; g++)
+                {
+                    using (var groupReader = reader.OpenRowGroupReader(g))
+                    {
+                        var entryIds = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_ENTRY_ID);
+                        var scores = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_SCORE);
+                        var runPrecursorQs = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RUN_PRECURSOR_Q);
+                        var runPeptideQs = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RUN_PEPTIDE_Q);
+                        var apexRts = ReadPeakColumns(groupReader, fieldsByName, rtTable, false, true, false).ApexRts;
+                        for (int row = 0; row < entryIds.Length; row++)
+                            onRecord(new FdrScoreRecord(entryIds[row], scores[row], runPrecursorQs[row], runPeptideQs[row], apexRts[row]));
+                    }
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Streams a stub scores parquet's protein-best column - each row's entry_id and value - in
+        /// row order. False, with nothing handed over, when the file is missing or has no such column.
+        /// </summary>
+        public static bool ReadProteinBestRows(string path, Action<uint, double> onRow)
+        {
+            if (onRow == null)
+                throw new ArgumentNullException(nameof(onRow));
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return false;
+            using (var stream = BlockReadStream.OpenRead(path))
+            using (var reader = OpenReader(stream))
+            {
+                var fieldsByName = BuildFieldLookup(reader);
+                if (!fieldsByName.ContainsKey(COLUMN_PROTEIN_BEST))
+                    return false;
+                for (int g = 0; g < reader.RowGroupCount; g++)
+                {
+                    using (var groupReader = reader.OpenRowGroupReader(g))
+                    {
+                        var entryIds = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_ENTRY_ID);
+                        var values = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_PROTEIN_BEST);
+                        for (int row = 0; row < entryIds.Length; row++)
+                            onRow(entryIds[row], values[row]);
+                    }
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Each row's score of a scores parquet that carries them (a stub, or a reconciled parquet
+        /// in the stub layout), by the row's score_index: the stored ordinal where the file has the
+        /// column, the row's position where it does not. Null when the file has no scores.
+        /// </summary>
+        public static Dictionary<uint, double> LoadScoresByScoreIndex(string path)
+        {
+            return LoadScoresByScoreIndex(path, null);
+        }
+
+        /// <summary>
+        /// <see cref="LoadScoresByScoreIndex(string)"/>, keeping only the rows whose score_index
+        /// <paramref name="keepScoreIndex"/> accepts; null keeps every row.
+        /// </summary>
+        public static Dictionary<uint, double> LoadScoresByScoreIndex(string path, Func<uint, bool> keepScoreIndex)
+        {
+            using (var stream = BlockReadStream.OpenRead(path))
+            using (var reader = OpenReader(stream))
+            {
+                var fieldsByName = BuildFieldLookup(reader);
+                if (!fieldsByName.ContainsKey(COLUMN_SCORE))
+                    return null;
+                var scores = keepScoreIndex == null
+                    ? new Dictionary<uint, double>(checked((int)(reader.Metadata?.NumRows ?? 0L)))
+                    : new Dictionary<uint, double>();
+                int position = 0;
+                for (int g = 0; g < reader.RowGroupCount; g++)
+                {
+                    using (var groupReader = reader.OpenRowGroupReader(g))
+                    {
+                        var scoreIndexCol = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_SCORE_INDEX);
+                        var scoreCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_SCORE);
+                        for (int row = 0; row < scoreCol.Length; row++)
+                        {
+                            uint scoreIndex = scoreIndexCol != null ? scoreIndexCol[row] : (uint)(position + row);
+                            if (keepScoreIndex == null || keepScoreIndex(scoreIndex))
+                                scores[scoreIndex] = scoreCol[row];
+                        }
+                        position += scoreCol.Length;
+                    }
+                }
+                return scores;
+            }
+        }
+
+        /// <summary>True when the scores parquet at <paramref name="path"/> carries scores (a stub layout file).</summary>
+        public static bool HasScores(string path)
+        {
+            return File.Exists(path) && HasColumn(path, COLUMN_SCORE);
+        }
+
+        /// <summary>
+        /// One row of a stub layout scores parquet (a run's stub, or its reconciled stub): the row's
+        /// identity, its score and run q-values, and the scalars that place its peak.
+        /// </summary>
+        public readonly struct StubScoreRow
+        {
+            public StubScoreRow(uint entryId, uint scoreIndex, double score, double runPrecursorQvalue,
+                double runPeptideQvalue, uint scanNumber, double apexRt, double startRt, double endRt,
+                double coelutionSum)
+            {
+                EntryId = entryId;
+                ScoreIndex = scoreIndex;
+                Score = score;
+                RunPrecursorQvalue = runPrecursorQvalue;
+                RunPeptideQvalue = runPeptideQvalue;
+                ScanNumber = scanNumber;
+                ApexRt = apexRt;
+                StartRt = startRt;
+                EndRt = endRt;
+                CoelutionSum = coelutionSum;
+            }
+
+            public uint EntryId { get; }
+            /// <summary>The stored ordinal where the file has the column, the row's position where it does not.</summary>
+            public uint ScoreIndex { get; }
+            public double Score { get; }
+            public double RunPrecursorQvalue { get; }
+            public double RunPeptideQvalue { get; }
+            public uint ScanNumber { get; }
+            public double ApexRt { get; }
+            public double StartRt { get; }
+            public double EndRt { get; }
+            public double CoelutionSum { get; }
+
+            /// <summary>
+            /// Whether <paramref name="other"/> places the same peak, bit for bit: the scan, the
+            /// three retention times and the coelution sum, which are what a stub holds of a
+            /// peak. A row the second pass did not re-score is copied from its stub row verbatim.
+            /// </summary>
+            public bool SamePeakAs(StubScoreRow other)
+            {
+                return ScanNumber == other.ScanNumber && SameBits(ApexRt, other.ApexRt) &&
+                       SameBits(StartRt, other.StartRt) && SameBits(EndRt, other.EndRt) &&
+                       SameBits(CoelutionSum, other.CoelutionSum);
+            }
+
+            private static bool SameBits(double a, double b)
+            {
+                return BitConverter.DoubleToInt64Bits(a) == BitConverter.DoubleToInt64Bits(b);
+            }
+        }
+
+        /// <summary>
+        /// Streams a stub layout scores parquet's rows (<see cref="StubScoreRow"/>) in row order,
+        /// keeping only those whose score_index <paramref name="keepScoreIndex"/> accepts (null keeps
+        /// every row). <paramref name="rowCount"/> receives the number of rows in the file. False,
+        /// with nothing handed over, when the file is missing or carries no scores.
+        /// </summary>
+        public static bool ReadStubScoreRows(string path, Func<uint, bool> keepScoreIndex,
+            Action<StubScoreRow> onRow, out int rowCount)
+        {
+            if (onRow == null)
+                throw new ArgumentNullException(nameof(onRow));
+            rowCount = 0;
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return false;
+            using (var stream = BlockReadStream.OpenRead(path))
+            using (var reader = OpenReader(stream))
+            {
+                var fieldsByName = BuildFieldLookup(reader);
+                if (!fieldsByName.ContainsKey(COLUMN_SCORE))
+                    return false;
+                var rtTable = PeakRtTable.TryLoad(reader, fieldsByName, path);
+                int position = 0;
+                for (int g = 0; g < reader.RowGroupCount; g++)
+                {
+                    using (var groupReader = reader.OpenRowGroupReader(g))
+                    {
+                        var entryIds = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_ENTRY_ID);
+                        var scoreIndexCol = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_SCORE_INDEX);
+                        var scores = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_SCORE);
+                        var runPrecursorQs = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RUN_PRECURSOR_Q);
+                        var runPeptideQs = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RUN_PEPTIDE_Q);
+                        var peaks = ReadPeakColumns(groupReader, fieldsByName, rtTable, true, true, true);
+                        var scans = peaks.Scans;
+                        var apexRts = peaks.ApexRts;
+                        var startRts = peaks.StartRts;
+                        var endRts = peaks.EndRts;
+                        var coelutions = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_COELUTION_SUM);
+                        for (int row = 0; row < scores.Length; row++)
+                        {
+                            uint scoreIndex = scoreIndexCol != null ? scoreIndexCol[row] : (uint)(position + row);
+                            if (keepScoreIndex != null && !keepScoreIndex(scoreIndex))
+                                continue;
+                            onRow(new StubScoreRow(entryIds[row], scoreIndex, scores[row], runPrecursorQs[row],
+                                runPeptideQs[row], scans?[row] ?? 0u, apexRts?[row] ?? 0.0, startRts?[row] ?? 0.0,
+                                endRts?[row] ?? 0.0, coelutions?[row] ?? 0.0));
+                        }
+                        position += scores.Length;
+                    }
+                }
+                rowCount = position;
+            }
+            return true;
         }
 
         /// <summary>
         /// Assemble one row group's columns in the exact physical order
-        /// both <see cref="WriteScoresParquet(string,List{CoelutionScoredEntry},Dictionary{string,string})"/>
+        /// both <see cref="WriteScoresParquet(string,List{CoelutionScoredEntry},Dictionary{string,string},PinFeatureSelection)"/>
         /// overloads write -- the fixed columns followed by the 21 PIN feature columns. The 14
-        /// scalars are always written; <paramref name="cwtCandidates"/> is null for a reconciled
-        /// write and the reference XIC pair for a run without the training export, and a null
-        /// array's column is left out.
+        /// scalars are always written; the reference XIC pair is null for a run without the
+        /// training export, and a null array's column is left out.
         /// Centralizing the order keeps the two overloads identical. Parquet is name-indexed,
         /// so the order is informational for correctness, but it is kept identical to the
         /// prior explicit-call sequence so the within-group column layout is unchanged.
@@ -786,9 +1354,10 @@ namespace pwiz.Osprey.IO
             uint[] entryIds, bool[] isDecoys, string[] sequences, string[] modifiedSequences,
             byte[] charges, double[] precursorMzs, string[] proteinIds, uint[] scanNumbers,
             double[] apexRts, double[] startRts, double[] endRts, double[] boundsAreas,
-            double[] boundsSnrs, string[] fileNames, byte[][] cwtCandidates,
+            double[] boundsSnrs, string[] fileNames,
             byte[][] refXicRts, byte[][] refXicIntensities,
-            WriteFields fields, double[][] featureArrays, uint[] scoreIndices = null)
+            WriteFields fields, double[][] featureArrays, uint[] scoreIndices = null,
+            List<ColumnWriter> codedPeakColumns = null)
         {
             var columns = new List<ColumnWriter>(18 + NUM_PIN_FEATURES)
             {
@@ -807,8 +1376,11 @@ namespace pwiz.Osprey.IO
                 Column(fields.BoundsSnr, boundsSnrs),
                 Column(fields.FileName, fileNames),
             };
-            if (fields.CwtCandidates != null)
-                columns.Add(Column(fields.CwtCandidates, cwtCandidates));
+            // A stub's absent columns, in the order the schema left them out.
+            columns.RemoveAll(column => column == null);
+            // A coded stub's peak location and table, where the WriteFields schema puts them.
+            if (codedPeakColumns != null)
+                columns.AddRange(codedPeakColumns);
             if (fields.ReferenceXicRts != null)
             {
                 columns.Add(Column(fields.ReferenceXicRts, refXicRts));
@@ -818,8 +1390,23 @@ namespace pwiz.Osprey.IO
             if (scoreIndices != null)
                 columns.Add(Column(fields.ScoreIndex, scoreIndices));
             for (int f = 0; f < NUM_PIN_FEATURES; f++)
-                columns.Add(Column(fields.Features[f], featureArrays[f]));
+            {
+                if (fields.Features[f] != null)
+                    columns.Add(Column(fields.Features[f], featureArrays[f]));
+            }
             return columns;
+        }
+
+        /// <summary>One row group's value array for each recorded feature column, null for the rest.</summary>
+        private static double[][] NewFeatureArrays(WriteFields fields, int count)
+        {
+            var featureArrays = new double[NUM_PIN_FEATURES][];
+            for (int f = 0; f < NUM_PIN_FEATURES; f++)
+            {
+                if (fields.Features[f] != null)
+                    featureArrays[f] = new double[count];
+            }
+            return featureArrays;
         }
 
         /// <summary>
@@ -829,13 +1416,18 @@ namespace pwiz.Osprey.IO
         /// </summary>
         private delegate Task<PreparedColumn> ColumnWriter(ParquetRowGroupWriter group);
 
+        // Each Column helper returns null for a field the schema left out (a stub's absent columns).
         private static ColumnWriter Column<T>(DataField field, T[] values) where T : struct
         {
+            if (field == null)
+                return null;
             return group => group.PrepareColumnAsync(field, new ReadOnlyMemory<T>(values), null, null, CancellationToken.None);
         }
 
         private static ColumnWriter Column(DataField field, string[] values)
         {
+            if (field == null)
+                return null;
             return group => PrepareNullableColumn(group, field, values, s => s.AsMemory());
         }
 
@@ -949,6 +1541,17 @@ namespace pwiz.Osprey.IO
             // precursor's candidate peaks, which Parquet.Net 4 dictionary-encoded without being asked
             foreach (var field in schema.GetDataFields().Where(f => f.ClrType == typeof(string)))
                 options.ColumnEncodingHints[field.Path.ToString()] = EncodingHint.Dictionary;
+            // A stub is most of what a run leaves on disk, and a score's bytes compress better
+            // split into streams, which changes no value; a run's reconciled stub has the column
+            // and takes the encoding too. Its rows ascend by entry_id, so the ids pack as small
+            // deltas, about a sixth of their plain size. That needs the patched Parquet.Net from
+            // 6.1.0-osprey4: before it a decoy's id (high bit set) was written as a delta header
+            // other Parquet readers refuse.
+            if (schema.GetDataFields().Any(f => f.Name == COLUMN_SCORE))
+            {
+                options.ColumnEncodingHints[COLUMN_SCORE] = EncodingHint.ByteSplitStream;
+                options.ColumnEncodingHints[COLUMN_ENTRY_ID] = EncodingHint.DeltaBinaryPacked;
+            }
             return options;
         }
 
@@ -998,7 +1601,10 @@ namespace pwiz.Osprey.IO
             if (f == null)
             {
                 for (int i = 0; i < NUM_PIN_FEATURES; i++)
-                    arrays[i][row] = 0.0;
+                {
+                    if (arrays[i] != null)
+                        arrays[i][row] = 0.0;
+                }
                 return;
             }
 
@@ -1135,6 +1741,272 @@ namespace pwiz.Osprey.IO
             return values;
         }
 
+        /// <summary>
+        /// One row group's peak location, whichever way the file holds it: the scan number and
+        /// the three retention times of each row. An array is null when it was not asked for, or
+        /// when the file has no such column.
+        /// </summary>
+        private readonly struct PeakColumns
+        {
+            public PeakColumns(uint[] scans, double[] apexRts, double[] startRts, double[] endRts)
+            {
+                Scans = scans;
+                ApexRts = apexRts;
+                StartRts = startRts;
+                EndRts = endRts;
+            }
+
+            public uint[] Scans { get; }
+            public double[] ApexRts { get; }
+            public double[] StartRts { get; }
+            public double[] EndRts { get; }
+        }
+
+        /// <summary>
+        /// Reads one row group's peak location: decoded through <paramref name="rtTable"/> for a
+        /// stub with coded peaks, from the scan number and retention time columns otherwise.
+        /// </summary>
+        /// <param name="groupReader">The row group.</param>
+        /// <param name="fieldsByName">The file's fields.</param>
+        /// <param name="rtTable">The file's retention time table (<see cref="PeakRtTable.TryLoad"/>), null for a file without one.</param>
+        /// <param name="scans">Whether the scan numbers are wanted.</param>
+        /// <param name="apexRts">Whether the apex retention times are wanted.</param>
+        /// <param name="boundaries">Whether the start and end retention times are wanted.</param>
+        private static PeakColumns ReadPeakColumns(ParquetRowGroupReader groupReader,
+            IReadOnlyDictionary<string, DataField> fieldsByName, PeakRtTable rtTable,
+            bool scans, bool apexRts, bool boundaries)
+        {
+            if (rtTable != null)
+                return rtTable.DecodeColumns(groupReader, fieldsByName, scans, apexRts, boundaries);
+            // Without the table a coded file's rows would read as scan 0 at time 0.
+            if ((scans || apexRts || boundaries) && fieldsByName.ContainsKey(COLUMN_APEX_INDEX))
+                throw new InvalidOperationException(@"A stub with coded peak columns was read without its retention time table.");
+            return new PeakColumns(
+                scans ? ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_SCAN_NUMBER) : null,
+                apexRts ? ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_APEX_RT) : null,
+                boundaries ? ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_START_RT) : null,
+                boundaries ? ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_END_RT) : null);
+        }
+
+        /// <summary>
+        /// A run's retention time table, which a first-pass stub codes its peak locations against.
+        ///
+        /// <para>A scored row's apex, start and end are the retention times of three spectra of
+        /// the run, so across a run's millions of rows they take only as many distinct values as
+        /// the run has spectra. Stored as doubles they were 17 of a stub row's 58 bytes. The
+        /// table lists each distinct retention time once, ascending, with the scan number of the
+        /// spectrum where a row has its apex there. A row then holds its apex as an index into the
+        /// table, and its boundaries as counts of table rows before and after the apex. Every
+        /// value reads back bit for bit.</para>
+        ///
+        /// <para>The table is written into the stub's own leading rows (two columns that hold 0
+        /// after it, <see cref="META_RT_TABLE_ROWS"/> giving its length), so it is committed with
+        /// the rows it decodes and no reader that opens only the footer pays for it.</para>
+        /// </summary>
+        private sealed class PeakRtTable
+        {
+            private readonly double[] _rts;
+            private readonly uint[] _scans;
+
+            private PeakRtTable(double[] rts, uint[] scans)
+            {
+                _rts = rts;
+                _scans = scans;
+            }
+
+            /// <summary>The number of distinct retention times.</summary>
+            public int Count => _rts.Length;
+
+            /// <summary>
+            /// The table of <paramref name="entries"/>, or null when they cannot be coded and the
+            /// stub keeps its retention time columns: a peak whose times are not finite and in
+            /// order, two scan numbers at one apex time, or more distinct times than rows to hold
+            /// the table.
+            /// </summary>
+            public static PeakRtTable TryBuild(IReadOnlyList<FdrEntry> entries)
+            {
+                int n = entries.Count;
+                if (n > int.MaxValue / 3)
+                    return null;
+                var all = new double[3 * n];
+                for (int i = 0; i < n; i++)
+                {
+                    var entry = entries[i];
+                    // False for a NaN, too.
+                    if (!(entry.StartRt <= entry.ApexRt && entry.ApexRt <= entry.EndRt) ||
+                        double.IsInfinity(entry.StartRt) || double.IsInfinity(entry.EndRt))
+                    {
+                        return null;
+                    }
+                    all[3 * i] = entry.ApexRt;
+                    all[3 * i + 1] = entry.StartRt;
+                    all[3 * i + 2] = entry.EndRt;
+                }
+                Array.Sort(all); // Array.Sort OK: doubles alone, where equal values are interchangeable
+                int count = 0;
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (count == 0 || all[i] != all[count - 1])
+                        all[count++] = all[i];
+                }
+                if (count > n)
+                    return null;
+                var rts = new double[count];
+                Array.Copy(all, rts, count);
+                var table = new PeakRtTable(rts, new uint[count]);
+                var apexSeen = new bool[count];
+                foreach (var entry in entries)
+                {
+                    // Equal values with different bits (a zero of either sign) would not read back.
+                    if (!table.Holds(entry.ApexRt, out int apex) || !table.Holds(entry.StartRt, out _) ||
+                        !table.Holds(entry.EndRt, out _))
+                    {
+                        return null;
+                    }
+                    if (apexSeen[apex] && table._scans[apex] != entry.ScanNumber)
+                        return null;
+                    apexSeen[apex] = true;
+                    table._scans[apex] = entry.ScanNumber;
+                }
+                return table;
+            }
+
+            /// <summary>
+            /// The table of a stub with coded peaks, read from its leading rows; null for a file
+            /// that holds its scan numbers and retention times as columns.
+            /// </summary>
+            public static PeakRtTable TryLoad(SyncParquetReader reader,
+                IReadOnlyDictionary<string, DataField> fieldsByName, string path)
+            {
+                if (!fieldsByName.ContainsKey(COLUMN_APEX_INDEX))
+                    return null;
+                if (!reader.CustomMetadata.TryGetValue(META_RT_TABLE_ROWS, out string text) ||
+                    !int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int count))
+                {
+                    // Exception text for internal diagnostics, not displayed to user
+                    throw new InvalidOperationException(string.Format(
+                        @"{0} has coded peak columns and no retention time table size ({1}).", path, META_RT_TABLE_ROWS));
+                }
+                var rts = new double[count];
+                var scans = new uint[count];
+                int filled = 0;
+                for (int g = 0; g < reader.RowGroupCount && filled < count; g++)
+                {
+                    using (var groupReader = reader.OpenRowGroupReader(g))
+                    {
+                        var rtCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RT_TABLE_RT);
+                        var scanCol = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_RT_TABLE_SCAN);
+                        if (rtCol == null || scanCol == null)
+                            break;
+                        int take = Math.Min(rtCol.Length, count - filled);
+                        Array.Copy(rtCol, 0, rts, filled, take);
+                        Array.Copy(scanCol, 0, scans, filled, take);
+                        filled += take;
+                    }
+                }
+                if (filled < count)
+                {
+                    // Exception text for internal diagnostics, not displayed to user
+                    throw new InvalidOperationException(string.Format(
+                        @"{0} holds {1} of the {2} rows of its retention time table.", path, filled, count));
+                }
+                return new PeakRtTable(rts, scans);
+            }
+
+            /// <summary>
+            /// One row group's coded columns for <paramref name="entries"/>, whose first row is the
+            /// file's row <paramref name="startIndex"/>, in the <see cref="WriteFields"/> order:
+            /// the three peak columns, then the share of the table that falls in these rows.
+            /// </summary>
+            public List<ColumnWriter> EncodeColumns(IReadOnlyList<FdrEntry> entries, int startIndex, WriteFields fields)
+            {
+                int count = entries.Count;
+                var apexIndices = new uint[count];
+                var startSpans = new uint[count];
+                var endSpans = new uint[count];
+                var tableRts = new double[count];
+                var tableScans = new uint[count];
+                for (int j = 0; j < count; j++)
+                {
+                    var entry = entries[j];
+                    Holds(entry.ApexRt, out int apex);
+                    Holds(entry.StartRt, out int start);
+                    Holds(entry.EndRt, out int end);
+                    apexIndices[j] = (uint)apex;
+                    startSpans[j] = (uint)(apex - start);
+                    endSpans[j] = (uint)(end - apex);
+                    int tableRow = startIndex + j;
+                    if (tableRow < _rts.Length)
+                    {
+                        tableRts[j] = _rts[tableRow];
+                        tableScans[j] = _scans[tableRow];
+                    }
+                }
+                return new List<ColumnWriter>
+                {
+                    Column(fields.ApexIndex, apexIndices),
+                    Column(fields.StartSpan, startSpans),
+                    Column(fields.EndSpan, endSpans),
+                    Column(fields.RtTableRt, tableRts),
+                    Column(fields.RtTableScan, tableScans),
+                };
+            }
+
+            /// <summary>One row group's peak location, decoded; see <see cref="ReadPeakColumns"/>.</summary>
+            public PeakColumns DecodeColumns(ParquetRowGroupReader groupReader,
+                IReadOnlyDictionary<string, DataField> fieldsByName, bool scans, bool apexRts, bool boundaries)
+            {
+                if (!scans && !apexRts && !boundaries)
+                    return default;
+                var apexIndices = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_APEX_INDEX);
+                if (apexIndices == null)
+                    throw new InvalidOperationException(@"A stub with coded peak columns has no readable apex_index column.");
+                int count = apexIndices.Length;
+                var scanCol = scans ? new uint[count] : null;
+                var apexCol = apexRts ? new double[count] : null;
+                double[] startCol = null;
+                double[] endCol = null;
+                uint[] startSpans = null;
+                uint[] endSpans = null;
+                if (boundaries)
+                {
+                    startSpans = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_START_SPAN);
+                    endSpans = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_END_SPAN);
+                    if (startSpans == null || endSpans == null)
+                        throw new InvalidOperationException(@"A stub with coded peak columns has no readable start_span and end_span columns.");
+                    startCol = new double[count];
+                    endCol = new double[count];
+                }
+                for (int row = 0; row < count; row++)
+                {
+                    uint apex = apexIndices[row];
+                    if (apex >= _rts.Length || boundaries && (startSpans[row] > apex || endSpans[row] >= _rts.Length - apex))
+                    {
+                        throw new InvalidOperationException(string.Format(
+                            @"A stub's coded peak at row {0} of a row group points outside its retention time table of {1} rows.",
+                            row, _rts.Length));
+                    }
+                    if (scanCol != null)
+                        scanCol[row] = _scans[apex];
+                    if (apexCol != null)
+                        apexCol[row] = _rts[apex];
+                    if (boundaries)
+                    {
+                        startCol[row] = _rts[apex - startSpans[row]];
+                        endCol[row] = _rts[apex + endSpans[row]];
+                    }
+                }
+                return new PeakColumns(scanCol, apexCol, startCol, endCol);
+            }
+
+            /// <summary>Whether the table holds <paramref name="rt"/>, bit for bit, and where.</summary>
+            private bool Holds(double rt, out int index)
+            {
+                index = Array.BinarySearch(_rts, rt);
+                return index >= 0 && BitConverter.DoubleToInt64Bits(_rts[index]) == BitConverter.DoubleToInt64Bits(rt);
+            }
+        }
+
         private static string[] ReadStringColumnByName(ParquetRowGroupReader groupReader,
             IReadOnlyDictionary<string, DataField> fieldsByName, string name)
         {
@@ -1216,7 +2088,8 @@ namespace pwiz.Osprey.IO
         /// Reads: entry_id, is_decoy, charge, scan_number, apex_rt, start_rt, end_rt,
         /// fragment_coelution_sum, bounds_area, modified_sequence.
         /// Sets parquet_index = row index. <c>bounds_area</c> feeds the training export
-        /// (<c>TrainingEvidence</c>); the blib no longer carries it, since the <c>Osprey*</c>
+        /// (<c>TrainingEvidence</c>), which reads the features checkpoint; a stub has no such
+        /// column and its rows read 0. The blib no longer carries it, since the <c>Osprey*</c>
         /// tables were dropped (2026-10-15).
         /// </summary>
         public static List<FdrEntry> LoadFdrStubsFromParquet(string path)
@@ -1300,6 +2173,7 @@ namespace pwiz.Osprey.IO
                 // ordinary way so it skips them the same way.
                 if (!fieldsByName.ContainsKey(COLUMN_IS_DECOY))
                     fromLibrary = false;
+                var rtTable = PeakRtTable.TryLoad(reader, fieldsByName, path);
                 for (int g = 0; g < reader.RowGroupCount; g++)
                 {
                     using (var groupReader = reader.OpenRowGroupReader(g))
@@ -1331,13 +2205,15 @@ namespace pwiz.Osprey.IO
                             isDecoyCol = ReadColumnByName<bool>(groupReader, fieldsByName, COLUMN_IS_DECOY);
                             chargeCol = ReadColumnByName<byte>(groupReader, fieldsByName, COLUMN_CHARGE);
                             modseqCol = ReadStringColumnByName(groupReader, fieldsByName, COLUMN_MODIFIED_SEQUENCE);
+                            RequireLibraryForStub(reader, modseqCol, path);
                             if (verifyIdentity && entryIdCol != null && isDecoyCol != null)
                                 VerifyLibraryIdentity(path, g, entryIdCol, isDecoyCol, chargeCol, modseqCol, identity);
                         }
-                        var scanCol = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_SCAN_NUMBER);
-                        var apexCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_APEX_RT);
-                        var startCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_START_RT);
-                        var endCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_END_RT);
+                        var peaks = ReadPeakColumns(groupReader, fieldsByName, rtTable, true, true, true);
+                        var scanCol = peaks.Scans;
+                        var apexCol = peaks.ApexRts;
+                        var startCol = peaks.StartRts;
+                        var endCol = peaks.EndRts;
                         var coelutionCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_COELUTION_SUM);
                         var boundsAreaCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_BOUNDS_AREA);
                         // Null on a .scores.parquet and on any pre-#4486 reconciled parquet,
@@ -1381,51 +2257,6 @@ namespace pwiz.Osprey.IO
                 _chargesChecked.TryAdd(path, true);
 
             return stubs;
-        }
-
-        /// <summary>
-        /// Stream a scores parquet's <c>entry_id</c> column in physical row order, one row group
-        /// resident at a time.
-        ///
-        /// <para>Exists so the per-run 2nd-pass sidecar's record SEQUENCE can be asserted against
-        /// the pool it claims to describe (issue #4486). The pool's population and order are
-        /// defined by the reconciled parquet - <c>ReconciledParquetWriter</c> merges gap-fills
-        /// into canonical <c>(entry_id, charge, scan_number)</c> position and hard-fails a row out
-        /// of that order - so the parquet is the authority and the sidecar is what has to match
-        /// it. A row COUNT alone cannot see a permutation, and a permutation is exactly what the
-        /// sidecar acquired when gap-fills were appended rather than merged.</para>
-        ///
-        /// <para>Deliberately a full column read rather than a footer probe: the whole point is
-        /// the ORDER, which no metadata carries. One <c>uint</c> per row - 4.7 MB on the largest
-        /// Astral file (1.18 M rows; the CHS cohort's largest is 4.18 M rows, i.e. ~17 MB of entry
-        /// ids and ~33 MB of apex RTs) - and nothing else is decoded.</para>
-        /// </summary>
-        public static IEnumerable<uint> StreamEntryIds(string path)
-        {
-            using (var stream = BlockReadStream.OpenRead(path))
-            using (var reader = OpenReader(stream))
-            {
-                var fieldsByName = BuildFieldLookup(reader);
-                for (int g = 0; g < reader.RowGroupCount; g++)
-                {
-                    using (var groupReader = reader.OpenRowGroupReader(g))
-                    {
-                        var col = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_ENTRY_ID);
-                        // Absence is a stop, not an early end. ReadColumnByName ends in an `as`
-                        // cast, so a missing column and one written at another width both land
-                        // here; yielding nothing would let the caller's positional comparison
-                        // pass vacuously on zero rows, which is the one outcome that must not
-                        // read as agreement.
-                        if (col == null)
-                        {
-                            throw new InvalidDataException(string.Format(
-                                OspreyIOResources.ParquetScoreCache_StreamEntryIds_The_scores_file___0___is_damaged__row_group__1__has_no_readable_entry_id_column__so_its_, path, g, COLUMN_ENTRY_ID));
-                        }
-                        foreach (uint id in col)
-                            yield return id;
-                    }
-                }
-            }
         }
 
         /// <summary>
@@ -1483,6 +2314,7 @@ namespace pwiz.Osprey.IO
                 if (!fieldsByName.ContainsKey(COLUMN_IS_DECOY))
                     identityMode = 0;
                 bool checkCharges = identityMode == 1 && !_chargesChecked.ContainsKey(path);
+                var rtTable = wantApexRt ? PeakRtTable.TryLoad(reader, fieldsByName, path) : null;
                 for (int g = 0; g < reader.RowGroupCount; g++)
                 {
                     using (var groupReader = reader.OpenRowGroupReader(g))
@@ -1496,9 +2328,7 @@ namespace pwiz.Osprey.IO
                             var coelution = wantCoelution
                                 ? ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_COELUTION_SUM)
                                 : null;
-                            var apexRt = wantApexRt
-                                ? ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_APEX_RT)
-                                : null;
+                            var apexRt = ReadPeakColumns(groupReader, fieldsByName, rtTable, false, wantApexRt, false).ApexRts;
                             for (int row = 0; row < entryIdCol.Length; row++)
                             {
                                 uint entryId = entryIdCol[row];
@@ -1508,11 +2338,14 @@ namespace pwiz.Osprey.IO
                                     entry.ModifiedSequence ?? string.Empty,
                                     apexRt != null ? apexRt[row] : double.NaN);
                             }
+                            // One count per row group, as below: see RowProgress.
+                            RowProgress.Report(entryIdCol.Length);
                             continue;
                         }
                         var isDecoyCol = ReadColumnByName<bool>(groupReader, fieldsByName, COLUMN_IS_DECOY);
                         var chargeCol = ReadColumnByName<byte>(groupReader, fieldsByName, COLUMN_CHARGE);
                         var modseqCol = ReadStringColumnByName(groupReader, fieldsByName, COLUMN_MODIFIED_SEQUENCE);
+                        RequireLibraryForStub(reader, modseqCol, path);
                         var coelutionCol = wantCoelution
                             ? ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_COELUTION_SUM)
                             : null;
@@ -1521,9 +2354,7 @@ namespace pwiz.Osprey.IO
                         // decompress, a page decode and a fresh large-object array per row group.
                         // Measured on the 446-run cohort: one column is ~7% of the whole pass, and
                         // three of the four passes that walk these scalars never look at apex RT.
-                        var apexRtCol = wantApexRt
-                            ? ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_APEX_RT)
-                            : null;
+                        var apexRtCol = ReadPeakColumns(groupReader, fieldsByName, rtTable, false, wantApexRt, false).ApexRts;
 
                         if (entryIdCol == null || isDecoyCol == null)
                             continue;
@@ -1546,6 +2377,7 @@ namespace pwiz.Osprey.IO
                                 // co-elution rather than as missing data.
                                 apexRtCol != null ? apexRtCol[row] : double.NaN);
                         }
+                        RowProgress.Report(rowCount);
                     }
                 }
                 // Only after a walk that reached the end: a file that threw was not checked.
@@ -1594,88 +2426,6 @@ namespace pwiz.Osprey.IO
         }
 
         /// <summary>
-        /// Load only the <c>cwt_candidates</c> column from a Parquet cache,
-        /// returning one <see cref="CwtCandidate"/> list per row in the same
-        /// order as <see cref="LoadFdrStubsFromParquet(string)"/>. Used by Stage 6
-        /// reconciliation planning, which needs the per-entry CWT peak
-        /// candidates without paying the cost of loading features and
-        /// fragments. Mirrors the Rust loader at
-        /// <c>osprey/crates/osprey/src/pipeline.rs::load_cwt_candidates_from_parquet</c>.
-        /// </summary>
-        public static List<List<CwtCandidate>> LoadCwtCandidatesFromParquet(string path)
-        {
-            var allCandidates = new List<List<CwtCandidate>>();
-            using (var stream = BlockReadStream.OpenRead(path))
-            using (var reader = OpenReader(stream))
-            {
-                var fieldsByName = BuildFieldLookup(reader);
-                DataField cwtField;
-                if (!fieldsByName.TryGetValue(COLUMN_CWT_CANDIDATES, out cwtField))
-                    return allCandidates;
-                for (int g = 0; g < reader.RowGroupCount; g++)
-                {
-                    using (var groupReader = reader.OpenRowGroupReader(g))
-                    {
-                        // The cwt_candidates column is binary; if the file's
-                        // column is typed any other way the schema or write
-                        // path is wrong upstream and any silent fallback would
-                        // desynchronize this list from LoadFdrStubsFromParquet's
-                        // row order. Throw with the offending file + group so
-                        // the caller sees a clear error rather than empty CWT lists.
-                        var blobs = ReadBlobColumnByName(groupReader, fieldsByName, COLUMN_CWT_CANDIDATES);
-                        if (blobs == null)
-                        {
-                            throw new InvalidDataException(string.Format(
-                                OspreyIOResources.ParquetScoreCache_LoadCwtCandidatesFromParquet__0___the_stored_peak_candidates_in_row_group__1__have_an_unexpected_type___2____The_file_is_damaged_or_was_written_by_a_different_version_of_Osprey_,
-                                Path.GetFileName(path), g, cwtField.ClrType.Name));
-                        }
-                        for (int row = 0; row < blobs.Length; row++)
-                            allCandidates.Add(CwtCandidateCodec.Decode(blobs[row]));
-                    }
-                }
-            }
-            return allCandidates;
-        }
-
-        /// <summary>
-        /// Footer-only probe of a scores parquet: the total row count and whether
-        /// the <c>cwt_candidates</c> column is present, read from the Parquet
-        /// metadata WITHOUT decoding any column data. Lets Stage 6 validate that
-        /// every file's stub <see cref="FdrEntry.ParquetIndex"/> is in range (the
-        /// reconciliation all-or-nothing gate) without holding all files'
-        /// candidate lists resident -- the streaming counterpart of
-        /// <see cref="LoadCwtCandidatesFromParquet"/>, whose per-file result count
-        /// equals the returned <c>RowCount</c> when the column is present and 0 when
-        /// it is absent (that method returns an empty list for a missing column).
-        /// </summary>
-        /// <summary>
-        /// Footer-only probe of a parquet's POPULATION: whether it is a reconciled
-        /// survivors parquet (<c>osprey.reconciled=survivors</c>) and how many rows it
-        /// holds. Decodes no column data - both answers come from the footer - so this is
-        /// cheap enough to run per file on every route.
-        ///
-        /// <para>Exists so a per-file node can check that what it wrote describes the pool
-        /// Stage 6 defined for it (issue #4486). <c>RowCount</c> is meaningful for that
-        /// comparison ONLY when <c>IsReconciledSurvivors</c> is true: the effective parquet
-        /// falls back to the Stage 4 file when reconciliation produced no sibling, and that
-        /// one holds the whole pre-compaction population rather than the pool.</para>
-        /// </summary>
-        public static (bool IsReconciledSurvivors, long RowCount) ProbePoolPopulation(string path)
-        {
-            if (!File.Exists(path))
-                return (false, 0L);
-            var footer = LoadFooterMetadata(path);
-            footer.TryGetValue(META_RECONCILED, out string marker);
-            if (!string.Equals(marker, RECONCILED_SURVIVORS, StringComparison.Ordinal))
-                return (false, 0L);
-            using (var stream = BlockReadStream.OpenRead(path))
-            using (var reader = OpenReader(stream))
-            {
-                return (true, reader.Metadata?.NumRows ?? 0L);
-            }
-        }
-
-        /// <summary>
         /// The two things a resume rehydrate needs from a scores parquet, in ONE open: does it
         /// carry the PIN feature schema, and how many rows does it declare.
         ///
@@ -1713,18 +2463,6 @@ namespace pwiz.Osprey.IO
             }
         }
 
-        public static (long RowCount, bool HasCwtCandidatesField) ProbeCwtRowMetadata(string path)
-        {
-            using (var stream = BlockReadStream.OpenRead(path))
-            using (var reader = OpenReader(stream))
-            {
-                long rowCount = reader.Metadata?.NumRows ?? 0L;
-                var fieldsByName = BuildFieldLookup(reader);
-                bool hasCwt = fieldsByName.ContainsKey(COLUMN_CWT_CANDIDATES);
-                return (rowCount, hasCwt);
-            }
-        }
-
         /// <summary>
         /// Footer-only check that a scores parquet carries the PIN feature columns,
         /// reading the schema WITHOUT decoding any column data. The lean resume /
@@ -1749,33 +2487,29 @@ namespace pwiz.Osprey.IO
         #region Load PIN Features
 
         /// <summary>
-        /// Load FdrEntry stubs + 21-feature PIN vectors + CWT candidate
-        /// lists from a Parquet cache, joined per row. Returns
-        /// <see cref="FdrEntry"/> objects with <see cref="FdrEntry.Features"/>
-        /// and <see cref="FdrEntry.CwtCandidates"/> populated, ready to
-        /// feed into the Phase 3 reconciled parquet write-back step.
+        /// Load FdrEntry stubs + 21-feature PIN vectors from a Parquet cache, joined per
+        /// row. Returns <see cref="FdrEntry"/> objects with <see cref="FdrEntry.Features"/>
+        /// populated, ready to feed into the Phase 3 reconciled parquet write-back step.
         ///
-        /// Equivalent to calling <see cref="LoadFdrStubsFromParquet(string)"/>,
-        /// <see cref="LoadPinFeaturesFromParquet"/>, and
-        /// <see cref="LoadCwtCandidatesFromParquet"/> separately and
+        /// Equivalent to calling <see cref="LoadFdrStubsFromParquet(string)"/> and
+        /// <see cref="LoadPinFeaturesFromParquet"/> separately and
         /// zipping them by row index - but does it in a single parquet
         /// open. Decodes the reference XIC blob columns (<c>reference_xic_rts</c>,
         /// <c>reference_xic_intensities</c>) and the <c>bounds_area</c> /
         /// <c>bounds_snr</c> scalars onto the matching <see cref="FdrEntry"/>
-        /// fields. A reconciled file has no <c>cwt_candidates</c> column, so its rows
-        /// read with <see cref="FdrEntry.CwtCandidates"/> null.
+        /// fields. An older file's <c>cwt_candidates</c> column is not read.
         /// </summary>
         /// <param name="path">The <c>.scores.parquet</c> / <c>.scores-reconciled.parquet</c> to read.</param>
+        /// <param name="features">The search's features: the recorded columns are read.</param>
         /// <param name="scalarsOnly">Skip the 21 PIN feature columns and the binary blob
-        /// columns (<c>cwt_candidates</c>, <c>reference_xic_*</c>), leaving
-        /// <see cref="FdrEntry.Features"/>, <see cref="FdrEntry.CwtCandidates"/> and the two
+        /// columns (<c>reference_xic_*</c>), leaving <see cref="FdrEntry.Features"/> and the two
         /// reference XIC arrays null. Every SCALAR field is set exactly as the full read sets it.
         ///
         /// <para>For callers that overlay reconciled values onto an existing buffer and then
         /// immediately drop the heavy payload again: decoding ~25 columns per row to null them
         /// a few lines later is the dominant cost of the Stage 6 rebuild, and it buys
         /// nothing.</para></param>
-        public static List<FdrEntry> LoadFullFdrEntries(string path, bool scalarsOnly = false)
+        public static List<FdrEntry> LoadFullFdrEntries(string path, PinFeatureSelection features, bool scalarsOnly = false)
         {
             var entries = new List<FdrEntry>();
 
@@ -1784,8 +2518,12 @@ namespace pwiz.Osprey.IO
             {
                 var fieldsByName = BuildFieldLookup(reader);
                 var columns = scalarsOnly ? FdrRowColumns.ScalarsOnly : FdrRowColumns.Full;
+                var rtTable = PeakRtTable.TryLoad(reader, fieldsByName, path);
                 for (int g = 0; g < reader.RowGroupCount; g++)
-                    entries.AddRange(ReadFdrEntryGroup(reader, g, fieldsByName, entries.Count, path, columns, out _));
+                {
+                    entries.AddRange(ReadFdrEntryGroup(reader, g, fieldsByName, entries.Count, path, columns, features,
+                        rtTable, out _));
+                }
             }
 
             return entries;
@@ -1793,13 +2531,11 @@ namespace pwiz.Osprey.IO
 
         /// <summary>
         /// The rows the training export reads from a reconciled parquet: the TARGET rows only,
-        /// each with every scalar, the 21 PIN features and the reference XIC - but not the CWT
-        /// candidates, which the export never reads (and which a reconciled file no longer
-        /// holds). Decoy rows are skipped as they are read, so they are never built. Every
+        /// each with every scalar, the 21 PIN features and the reference XIC. Decoy rows are skipped as they are read, so they are never built. Every
         /// field that is read is set exactly as <see cref="LoadFullFdrEntries"/> sets it,
         /// <see cref="FdrEntry.ParquetIndex"/> included.
         /// </summary>
-        public static List<FdrEntry> LoadTrainingExportRows(string path)
+        public static List<FdrEntry> LoadTrainingExportRows(string path, PinFeatureSelection features)
         {
             var entries = new List<FdrEntry>();
 
@@ -1817,11 +2553,12 @@ namespace pwiz.Osprey.IO
                         OspreyIOResources.ParquetScoreCache_LoadTrainingExportRows__0__has_no_reference_XIC__which_the_training_export_reads__It_was_written_by_a_run_that_did_not_request_the_export__Run_the_analysis_again_with_the_export_requested_,
                         path));
                 }
+                var rtTable = PeakRtTable.TryLoad(reader, fieldsByName, path);
                 int rowsRead = 0;
                 for (int g = 0; g < reader.RowGroupCount; g++)
                 {
                     entries.AddRange(ReadFdrEntryGroup(reader, g, fieldsByName, rowsRead, path,
-                        FdrRowColumns.TrainingExport, out int groupRows));
+                        FdrRowColumns.TrainingExport, features, rtTable, out int groupRows));
                     rowsRead += groupRows;
                 }
             }
@@ -1839,7 +2576,7 @@ namespace pwiz.Osprey.IO
         /// residency is one original row group being read + one output group being filled +
         /// the small resident overlay map / gap-fill list -- it never materializes the whole
         /// file's <see cref="FdrEntry"/> list the way LoadFullFdrEntries +
-        /// <see cref="WriteScoresParquet(string,List{FdrEntry},Dictionary{string,string},IReadOnlyDictionary{uint,LibraryEntry},string,bool)"/>
+        /// <see cref="WriteScoresParquet(string,List{FdrEntry},Dictionary{string,string},IReadOnlyDictionary{uint,LibraryEntry},string,bool,PinFeatureSelection,bool,Func{uint,double})"/>
         /// did (the ~4.4 GB reload this replaces).
         ///
         /// The reconciled physical row order must equal the former load-all + re-sort write:
@@ -1856,7 +2593,7 @@ namespace pwiz.Osprey.IO
         ///
         /// <paramref name="keepIdentities"/> subsets the output to the Stage 5 survivors: an
         /// original row whose (entry_id, charge, scan_number) is absent is not emitted - the
-        /// same identity <c>Pass2FdrSidecar.MapFeaturesByScoreIndex</c> keys on, and NOT
+        /// identity of a row, and NOT
         /// entry_id alone, because compaction drops an entry_id's extra SCANS rather than the
         /// entry_id itself. Null keeps every row,
         /// which is the old whole-file shape and what the unit tests exercise. Subsetting is
@@ -1888,7 +2625,9 @@ namespace pwiz.Osprey.IO
             Dictionary<string, string> metadata,
             IReadOnlyDictionary<uint, LibraryEntry> libraryById, string fileName,
             ISet<(uint, byte, uint)> keepIdentities, string taskName, string progressIndent,
-            Action<string> logWarning, bool writeReferenceXic)
+            Action<string> logWarning, bool writeReferenceXic, PinFeatureSelection features,
+            Func<uint, double> stubProteinBestOf = null, bool stub = false,
+            IReadOnlyDictionary<(uint, byte, uint), FdrEntry> stubValuesByIdentity = null)
         {
             if (originalPath == null)
                 throw new ArgumentNullException(nameof(originalPath));
@@ -1907,7 +2646,20 @@ namespace pwiz.Osprey.IO
                 .ToList();
             int gapFillCount = sortedGapFill.Count;
 
-            var fields = new WriteFields(reconciled: true, referenceXic: writeReferenceXic);
+            // A stub source makes a stub reconciled file, the same layout: the scalars, each row's
+            // score and run q-values, and the protein-best column, with no feature beyond the
+            // coelution sum. A moved row's score is the one its caller computed in memory.
+            if (stub)
+            {
+                writeReferenceXic = false;
+                features = features.StubColumnsOnly();
+                metadata = new Dictionary<string, string>(metadata ?? new Dictionary<string, string>())
+                {
+                    [META_FEATURE_COLUMNS] = FEATURE_COLUMNS_STUB
+                };
+            }
+            var fields = new WriteFields(reconciled: true, referenceXic: writeReferenceXic, features, stub,
+                stub && stubProteinBestOf != null);
             int rowsPerGroup = Math.Max(1, RowGroupRowCapForTest ?? MAX_ROWS_PER_ROW_GROUP);
 
             int nReplaced = 0;
@@ -1983,7 +2735,7 @@ namespace pwiz.Osprey.IO
                         using (var group = writer.CreateRowGroup())
                             WriteRowGroupColumns(group, BuildFdrEntryColumns(
                                 buffer, written, libraryById, fileName, fields,
-                                writeScoreIndex: true));
+                                writeScoreIndex: true, proteinBestOf: stubProteinBestOf));
                         written += buffer.Count;
                         // Report rows CONSUMED, not written. With the compacted-away rows
                         // dropped the two differ by ~5.6x, and a bar driven by the written
@@ -2017,12 +2769,12 @@ namespace pwiz.Osprey.IO
                             FlushGroup();
                     }
 
+                    var rtTable = PeakRtTable.TryLoad(reader, fieldsByName, originalPath);
                     for (int g = 0; g < reader.RowGroupCount; g++)
                     {
-                        // Everything the reconciled file carries, which is everything but the
-                        // CWT candidates: decoding them only to drop them was most of this read.
+                        // Everything the reconciled file carries.
                         var groupEntries = ReadFdrEntryGroup(reader, g, fieldsByName, origRead, originalPath,
-                            FdrRowColumns.NoCandidates, out _);
+                            FdrRowColumns.Full, features, rtTable, out _);
                         for (int j = 0; j < groupEntries.Count; j++)
                         {
                             var row = groupEntries[j];
@@ -2052,6 +2804,16 @@ namespace pwiz.Osprey.IO
                             }
                             if (replaced)
                                 nReplaced++;
+                            // A stub reconciled file carries every row's second-pass score and run
+                            // q-values, which the caller computed in memory for the rows it did not
+                            // re-score as well.
+                            else if (stubValuesByIdentity != null &&
+                                     stubValuesByIdentity.TryGetValue((row.EntryId, row.Charge, row.ScanNumber), out FdrEntry values))
+                            {
+                                row.Score = values.Score;
+                                row.RunPrecursorQvalue = values.RunPrecursorQvalue;
+                                row.RunPeptideQvalue = values.RunPeptideQvalue;
+                            }
                             // Emit gap-fill rows that sort strictly before this original
                             // row; a key tie keeps the original first (stable-sort order).
                             // Still correct when rows are skipped above: a skipped row only
@@ -2121,9 +2883,6 @@ namespace pwiz.Osprey.IO
             /// <summary>The scalars only, every row (<c>scalarsOnly</c>).</summary>
             ScalarsOnly,
 
-            /// <summary>Every column but the CWT candidates, every row: what a reconciled file holds.</summary>
-            NoCandidates,
-
             /// <summary>Scalars, PIN features and reference XIC, target rows only.</summary>
             TrainingExport,
         }
@@ -2142,12 +2901,10 @@ namespace pwiz.Osprey.IO
         /// </summary>
         private static List<FdrEntry> ReadFdrEntryGroup(SyncParquetReader reader, int g,
             IReadOnlyDictionary<string, DataField> fieldsByName, int startParquetIndex,
-            string path, FdrRowColumns columns, out int groupRowCount)
+            string path, FdrRowColumns columns, PinFeatureSelection selection, PeakRtTable rtTable,
+            out int groupRowCount)
         {
             bool scalarsOnly = columns == FdrRowColumns.ScalarsOnly;
-            // The CWT candidates are read for a full row only; the other projections keep the
-            // features and the reference XIC.
-            bool readCandidates = columns == FdrRowColumns.Full;
             bool targetsOnly = columns == FdrRowColumns.TrainingExport;
             groupRowCount = 0;
             var entries = new List<FdrEntry>();
@@ -2162,18 +2919,21 @@ namespace pwiz.Osprey.IO
                 var scoreIndexCol = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_SCORE_INDEX);
                 var isDecoyCol = ReadColumnByName<bool>(groupReader, fieldsByName, COLUMN_IS_DECOY);
                 var chargeCol = ReadColumnByName<byte>(groupReader, fieldsByName, COLUMN_CHARGE);
-                var scanCol = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_SCAN_NUMBER);
+                var peaks = ReadPeakColumns(groupReader, fieldsByName, rtTable, true, true, true);
+                var scanCol = peaks.Scans;
                 var modseqCol = ReadStringColumnByName(groupReader, fieldsByName, COLUMN_MODIFIED_SEQUENCE);
-                var apexCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_APEX_RT);
-                var startCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_START_RT);
-                var endCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_END_RT);
+                var apexCol = peaks.ApexRts;
+                var startCol = peaks.StartRts;
+                var endCol = peaks.EndRts;
                 var coelutionCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_COELUTION_SUM);
                 var boundsAreaCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_BOUNDS_AREA);
                 var boundsSnrCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_BOUNDS_SNR);
+                // A stub's scores: the row's score and run q-values, which a stub reconciled write
+                // carries across for a row it does not replace.
+                var scoreCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_SCORE);
+                var runPrecursorQCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RUN_PRECURSOR_Q);
+                var runPeptideQCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RUN_PEPTIDE_Q);
                 // The heavy columns: read only when the caller wants the payload.
-                var cwtCol = !readCandidates
-                    ? null
-                    : ReadBlobColumnByName(groupReader, fieldsByName, COLUMN_CWT_CANDIDATES);
                 var refXicRtsCol = scalarsOnly
                     ? null
                     : ReadBlobColumnByName(groupReader, fieldsByName, COLUMN_REFERENCE_XIC_RTS);
@@ -2184,11 +2944,17 @@ namespace pwiz.Osprey.IO
                 if (entryIdCol == null || isDecoyCol == null)
                     return entries;
 
+                // The recorded features, which this process would write back; a feature it does
+                // not record stays 0 and is dropped on a rewrite. A file with no feature columns
+                // at all reads as zeros, as it always has.
                 var featureCols = new double[NUM_PIN_FEATURES][];
-                if (!scalarsOnly)
+                if (!scalarsOnly && fieldsByName.ContainsKey(PIN_FEATURE_NAMES[0]))
                 {
                     for (int f = 0; f < NUM_PIN_FEATURES; f++)
-                        featureCols[f] = ReadColumnByName<double>(groupReader, fieldsByName, PIN_FEATURE_NAMES[f]);
+                    {
+                        if (selection.IsRecorded(f))
+                            featureCols[f] = RequireFeatureColumn(groupReader, fieldsByName, f, path);
+                    }
                 }
 
                 int rowCount = entryIdCol.Length;
@@ -2200,19 +2966,18 @@ namespace pwiz.Osprey.IO
                     double[] features = null;
                     if (!scalarsOnly)
                     {
-                        features = new double[NUM_PIN_FEATURES];
+                        features = new double[selection.VectorLength];
+                        int[] slots = selection.SlotsOf(features);
                         for (int f = 0; f < NUM_PIN_FEATURES; f++)
                         {
-                            double v = featureCols[f] != null ? featureCols[f][row] : 0.0;
-                            features[f] = double.IsNaN(v) || double.IsInfinity(v) ? 0.0 : v;
+                            if (featureCols[f] == null || slots[f] < 0)
+                                continue;
+                            double v = featureCols[f][row];
+                            features[slots[f]] = double.IsNaN(v) || double.IsInfinity(v) ? 0.0 : v;
                         }
                     }
 
-                    List<CwtCandidate> cwt = null;
-                    if (cwtCol != null && cwtCol[row] != null && cwtCol[row].Length > 0)
-                        cwt = CwtCandidateCodec.Decode(cwtCol[row]);
-
-                    entries.Add(new FdrEntry
+                    var entry = new FdrEntry
                     {
                         EntryId = entryIdCol[row],
                         ParquetIndex = scoreIndexCol != null
@@ -2227,24 +2992,35 @@ namespace pwiz.Osprey.IO
                         CoelutionSum = coelutionCol != null ? coelutionCol[row] : 0.0,
                         ModifiedSequence = modseqCol != null ? modseqCol[row] : string.Empty,
                         Features = features,
-                        CwtCandidates = cwt,
                         BoundsArea = boundsAreaCol != null ? boundsAreaCol[row] : 0.0,
                         BoundsSnr = boundsSnrCol != null ? boundsSnrCol[row] : 0.0,
                         ReferenceXicRts = ParquetBlobCodec.DecodeF64Blob(refXicRtsCol != null ? refXicRtsCol[row] : null),
                         ReferenceXicIntensities = ParquetBlobCodec.DecodeF64Blob(refXicIntsCol != null ? refXicIntsCol[row] : null),
-                    });
+                    };
+                    if (scoreCol != null)
+                    {
+                        entry.Score = scoreCol[row];
+                        entry.RunPrecursorQvalue = runPrecursorQCol != null ? runPrecursorQCol[row] : 1.0;
+                        entry.RunPeptideQvalue = runPeptideQCol != null ? runPeptideQCol[row] : 1.0;
+                    }
+                    entries.Add(entry);
                 }
             }
             return entries;
         }
 
         /// <summary>
-        /// Load only the 21 PIN feature columns from a Parquet cache.
-        /// Returns a list of feature vectors (one double[] per row).
+        /// Load the FDR classifier's feature vectors from a Parquet cache, one double[] per row.
+        /// Each holds only the features <see cref="PinFeatureMask"/> leaves unmasked, in PIN order
+        /// (<see cref="PinFeatureSelection.FdrFeatureNames"/> names its positions): this is where the
+        /// mask is applied. A masked column is not read at all, and a file lacking an unmasked one
+        /// (scored under a narrower recorded set, <see cref="PinFeatureSelection.IsRecorded"/>) is refused.
         /// </summary>
-        public static List<double[]> LoadPinFeaturesFromParquet(string path)
+        public static List<FeatureRow> LoadPinFeaturesFromParquet(string path, PinFeatureSelection selection)
         {
-            var allFeatures = new List<double[]>();
+            var allFeatures = new List<FeatureRow>();
+            int[] featureIndices = selection.FdrFeatureIndices;
+            int nFeatures = featureIndices.Length;
 
             using (var stream = BlockReadStream.OpenRead(path))
             using (var reader = OpenReader(stream))
@@ -2254,32 +3030,62 @@ namespace pwiz.Osprey.IO
                 {
                     using (var groupReader = reader.OpenRowGroupReader(g))
                     {
-                        // Read all feature columns
-                        var featureCols = new double[NUM_PIN_FEATURES][];
-                        for (int f = 0; f < NUM_PIN_FEATURES; f++)
-                        {
-                            featureCols[f] = ReadColumnByName<double>(groupReader, fieldsByName, PIN_FEATURE_NAMES[f]);
-                        }
-
-                        if (featureCols[0] == null)
+                        // A file without the first PIN column has no features at all, whatever the
+                        // mask: the readability test the per-file stages use (HasPinFeatures).
+                        var firstCol = ReadColumnByName<double>(groupReader, fieldsByName, PIN_FEATURE_NAMES[0]);
+                        if (firstCol == null)
                             continue;
 
-                        int rowCount = featureCols[0].Length;
+                        var featureCols = new double[nFeatures][];
+                        for (int i = 0; i < nFeatures; i++)
+                        {
+                            int f = featureIndices[i];
+                            featureCols[i] = f == 0
+                                ? firstCol
+                                : RequireFeatureColumn(groupReader, fieldsByName, f, path);
+                        }
+
+                        int rowCount = firstCol.Length;
                         for (int row = 0; row < rowCount; row++)
                         {
-                            var features = new double[NUM_PIN_FEATURES];
-                            for (int f = 0; f < NUM_PIN_FEATURES; f++)
+                            var features = new double[nFeatures];
+                            for (int i = 0; i < nFeatures; i++)
                             {
-                                double v = featureCols[f][row];
-                                features[f] = double.IsNaN(v) || double.IsInfinity(v) ? 0.0 : v;
+                                double v = featureCols[i][row];
+                                features[i] = double.IsNaN(v) || double.IsInfinity(v) ? 0.0 : v;
                             }
                             allFeatures.Add(features);
                         }
+                        // One count per row group, so a multi-file step reading on lanes can
+                        // show this file's progress while the file is still loading.
+                        RowProgress.Report(rowCount);
                     }
                 }
             }
 
             return allFeatures;
+        }
+
+        /// <summary>
+        /// Read PIN feature <paramref name="featureIndex"/>'s column, which the caller needs, from a
+        /// file that holds features. A missing column means the run that scored the file did not
+        /// record that feature (<see cref="PinFeatureSelection.IsRecorded"/>), so reading it as zeros
+        /// would hand the classifier or a rewrite values nothing computed: refused, naming the switch
+        /// that records it.
+        /// </summary>
+        private static double[] RequireFeatureColumn(ParquetRowGroupReader groupReader,
+            IReadOnlyDictionary<string, DataField> fieldsByName, int featureIndex, string path)
+        {
+            string name = PIN_FEATURE_NAMES[featureIndex];
+            var column = ReadColumnByName<double>(groupReader, fieldsByName, name);
+            if (column == null)
+            {
+                throw new InvalidDataException(string.Format(
+                    OspreyIOResources.ParquetScoreCache_RequireFeatureColumn__0__has_no__1__column,
+                    path, name, OspreyArgNames.Text(OspreyArgNames.FEATURE_SET) + @" / OSPREY_FEATURE_MASK",
+                    @"OSPREY_RECORD_ALL_FEATURES"));
+            }
+            return column;
         }
 
         #endregion
@@ -2306,6 +3112,38 @@ namespace pwiz.Osprey.IO
         // no parquet-metadata read needed to tell the two apart.
         public const string EXT_SCORES = @".scores.parquet";
         public const string EXT_SCORES_RECONCILED = @".scores-reconciled.parquet";
+
+        /// <summary>
+        /// The extension of a run's features checkpoint (<c>--keep-scores-parquet</c>, or
+        /// <c>--training-export</c>): the full scores layout, every scalar and
+        /// feature column, written by PerFileScoring before the run's own model is trained, so a
+        /// later run can train the model again without scoring the run again.
+        /// </summary>
+        public const string EXT_FEATURES = @".features.parquet";
+
+        /// <summary>The features checkpoint path for <paramref name="mzmlPath"/>, beside its scores parquet.</summary>
+        public static string GetFeaturesPath(string mzmlPath)
+        {
+            string dir = ArtifactPaths.ResolveOutputDir(mzmlPath);
+            string stem = Path.GetFileNameWithoutExtension(mzmlPath);
+            return Path.Combine(dir, stem + EXT_FEATURES);
+        }
+
+        /// <summary>
+        /// The extension of a run's second-pass features (with feature writing on): the reconciled counterpart of <see cref="EXT_FEATURES"/>, in the
+        /// full layout, written by PerFileRescoring from the run's features checkpoint with the
+        /// moved rows' features replaced. The <see cref="EXT_SCORES_RECONCILED"/> file beside it
+        /// is a stub.
+        /// </summary>
+        public const string EXT_FEATURES_RECONCILED = @".features-reconciled.parquet";
+
+        /// <summary>The second-pass features path for <paramref name="mzmlPath"/>, beside its reconciled scores parquet.</summary>
+        public static string GetReconciledFeaturesPath(string mzmlPath)
+        {
+            string dir = ArtifactPaths.ResolveOutputDir(mzmlPath);
+            string stem = Path.GetFileNameWithoutExtension(mzmlPath);
+            return Path.Combine(dir, stem + EXT_FEATURES_RECONCILED);
+        }
 
         /// <summary>
         /// Returns the reconciled scores Parquet path for a given mzML path:
@@ -2614,6 +3452,15 @@ namespace pwiz.Osprey.IO
                     expectedSearch, expectedLibrary, currentVersion);
                 if (err != null)
                     return err;
+
+                int? recordedXic = RecordedXicFragments(kv);
+                if (recordedXic != config.Scoring.XicFragments)
+                {
+                    return string.Format(
+                        OspreyIOResources.ParquetScoreCache_ValidateScoresParquetGroup__0__was_scored_with__1__XIC_fragments__but_this_run_uses__2____3__,
+                        path, recordedXic?.ToString(CultureInfo.InvariantCulture) ?? @"?",
+                        config.Scoring.XicFragments.ToString(CultureInfo.InvariantCulture), @"OSPREY_XIC_FRAGMENTS");
+                }
 
                 // --task SecondPassFDR strict reconciled-input gate. Mirrors
                 // Rust pipeline.rs:3313-3344: every input parquet must

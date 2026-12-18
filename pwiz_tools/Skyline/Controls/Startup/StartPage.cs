@@ -74,11 +74,19 @@ namespace pwiz.Skyline.Controls.Startup
             InitializeComponent();
 
             checkBoxShowStartup.Checked = Settings.Default.ShowStartupForm;
+            // directoryicon is a 16x20 bitmap with no per-DPI sizes; above 100% the box grows
+            // around it, so show the vector Folder at the box's scale instead
+            if (DpiUtil.IsScaled(this))
+            {
+                openFileIcon.Image = DpiUtil.GetIcon(this, nameof(ImageResources.Folder), ImageResources.Folder);
+                openFileIcon.SizeMode = PictureBoxSizeMode.CenterImage;
+            }
             // Get placement values before changing anything.
 
-            // Restore window placement.
+            // Restore window placement. The persisted size is in 96-DPI logical units
+            // (see DpiUtil), so scale it to the current display DPI.
             if (!size.IsEmpty)
-                Size = size;
+                Size = DpiUtil.ScaleSize(this, size);
             if (!location.IsEmpty)
             {
                 StartPosition = FormStartPosition.Manual;
@@ -136,6 +144,8 @@ namespace pwiz.Skyline.Controls.Startup
         {
             base.OnShown(e);
 
+            // Again once load-time layout is done, which can resize the form and the strip
+            PositionButtonsModeUI();
             EnsureUIModeSet();
         }
 
@@ -152,18 +162,18 @@ namespace pwiz.Skyline.Controls.Startup
                 {
                     FileName = Path.GetFileName(filePath),
                     FilePath = filePath,
-                    Width = recentFilesPanel.Width - 20,
+                    Width = recentFilesPanel.Width - DpiUtil.Scale(this, 20),
                     Top = distanceFromTop,
-                    EventAction = () => DoAction(skylineWindow=>skylineWindow.LoadFile(filePath, this))
+                    EventAction = () => DoAction(skylineWindow=>skylineWindow.OpenFile(filePath, this))
                 };
-                modeUIHandler.SetUIMode(recentFileControl, Helpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.invariant);
+                modeUIHandler.SetUIMode(recentFileControl, ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.invariant);
                 toolTip.SetToolTip(recentFileControl, filePath);
                 foreach (Control control in recentFileControl.Controls)
                 {
                     toolTip.SetToolTip(control, filePath);
                 }
                 recentFilesPanel.Controls.Add(recentFileControl);
-                distanceFromTop += recentFileControl.Height + 3; // 3 is padding between each RecentFileControl.
+                distanceFromTop += recentFileControl.Height + DpiUtil.Scale(this, 3); // 3 is padding between each RecentFileControl.
             }
         }
 
@@ -175,7 +185,7 @@ namespace pwiz.Skyline.Controls.Startup
                 new ActionBoxControl
                 {
                     Caption = Resources.SkylineStartup_SkylineStartup_Blank_Document,
-                    Icon = Resources.WizardBlankDocument,
+                    Icon = ImageResources.WizardBlankDocument,
                     EventAction = () => DoAction(skylineWindow =>
                     {
                         skylineWindow.NewDocument(true);
@@ -187,7 +197,7 @@ namespace pwiz.Skyline.Controls.Startup
                 {
                     Caption = StartupResources.SkylineStartup_SkylineStartup_Import_DDA_Peptide_Search,
                     IsProteomicOnly = true, // Don't show in small molecule mode
-                    Icon = Resources.WizardPeptideSearchDDA,
+                    Icon = ImageResources.WizardPeptideSearchDDA,
                     EventAction = () => Import(ActionImport.DataType.peptide_search_dda),
                     Description =
                         StartupResources.SkylineStartup_SkylineStartup_Use_the_Skyline_Import_Peptide_Search_wizard_to_build_a_spectral_library_from_peptide_search_results_on_DDA_data__and_then_import_the_raw_data_to_quantify_peptides_using_Skyline_MS1_Filtering_
@@ -196,7 +206,7 @@ namespace pwiz.Skyline.Controls.Startup
                 {
                     Caption = StartupResources.StartPage_PopulateWizardPanel_Import_DIA_Peptide_Search,
                     IsProteomicOnly = true, // Don't show in small molecule mode
-                    Icon = Resources.WizardPeptideSearchDIA,
+                    Icon = ImageResources.WizardPeptideSearchDIA,
                     EventAction = () => Import(ActionImport.DataType.peptide_search_dia),
                     Description =
                         StartupResources.StartPage_PopulateWizardPanel_Use_the_Skyline_Import_Peptide_Search_wizard_to_build_a_spectral_library_from_peptide_search_results_on_DIA_data__and_then_import_the_raw_data_to_quantify_peptides_using_Skyline_MS1_Filtering_
@@ -205,7 +215,7 @@ namespace pwiz.Skyline.Controls.Startup
                 {
                     Caption = StartupResources.StartPage_PopulateWizardPanel_Import_PRM_Peptide_Search,
                     IsProteomicOnly = true, // Don't show in small molecule mode
-                    Icon = Resources.WizardPeptideSearchPRM,
+                    Icon = ImageResources.WizardPeptideSearchPRM,
                     EventAction = () => Import(ActionImport.DataType.peptide_search_prm),
                     Description =
                         StartupResources.StartPage_PopulateWizardPanel_Use_the_Skyline_Import_Peptide_Search_wizard_to_build_a_spectral_library_from_peptide_search_results_on_PRM_data__and_then_import_the_raw_data_to_quantify_peptides_using_Skyline_MS1_Filtering_
@@ -214,7 +224,7 @@ namespace pwiz.Skyline.Controls.Startup
                 {
                     Caption = StartupResources.SkylineStartup_SkylineStartup_Import_FASTA,
                     IsProteomicOnly = true, // Don't show in small molecule mode
-                    Icon = Resources.WizardFasta,
+                    Icon = ImageResources.WizardFasta,
                     EventAction = () => Import(ActionImport.DataType.fasta),
                     Description =
                         StartupResources.SkylineStartup_SkylineStartup_Start_a_new_Skyline_document_with_target_proteins_specified_in_FASTA_format_
@@ -223,7 +233,7 @@ namespace pwiz.Skyline.Controls.Startup
                 {
                     Caption = StartupResources.SkylineStartup_SkylineStartup_Import_Protein_List,
                     IsProteomicOnly = true, // Don't show in small molecule mode
-                    Icon = Resources.WizardImportProteins,
+                    Icon = ImageResources.WizardImportProteins,
                     EventAction = () => Import(ActionImport.DataType.proteins),
                     Description =
                         StartupResources.SkylineStartup_SkylineStartup_Start_a_new_Skyline_document_with_target_proteins_specified_in_a_tabular_list_you_can_paste_into_a_grid_
@@ -232,7 +242,7 @@ namespace pwiz.Skyline.Controls.Startup
                 {
                     Caption = Resources.SkylineStartup_SkylineStartup_Import_Peptide_List,
                     IsProteomicOnly = true, // Don't show in small molecule mode
-                    Icon = Resources.WizardImportPeptide,
+                    Icon = ImageResources.WizardImportPeptide,
                     EventAction = () => Import(ActionImport.DataType.peptides),
                     Description =
                         StartupResources.SkylineStartup_SkylineStartup_Start_a_new_Skyline_document_with_targets_specified_as_a_list_of_peptide_sequences_in_a_tabular_list_you_can_paste_into_a_grid_
@@ -240,7 +250,7 @@ namespace pwiz.Skyline.Controls.Startup
                 new ActionBoxControl
                 {
                     Caption = Resources.SkylineStartup_SkylineStartup_Import_Transition_List,
-                    Icon = Resources.WizardImportTransition,
+                    Icon = ImageResources.WizardImportTransition,
                     EventAction = () => Import(ActionImport.DataType.transition_list),
                     Description =
                         StartupResources.SkylineStartup_SkylineStartup_Start_a_new_Skyline_document_from_a_complete_transition_list_with_peptide_sequences__precursor_m_z_values__and_product_m_z_values__which_you_can_paste_into_a_grid_
@@ -267,6 +277,9 @@ namespace pwiz.Skyline.Controls.Startup
             var labelFont = new Font(@"Arial", 12F, FontStyle.Regular, GraphicsUnit.Point, 0);
             var labelAnchor = AnchorStyles.Left | AnchorStyles.Right;
             var labelWidth = flowLayoutPanelTutorials.ClientRectangle.Width - SystemInformation.VerticalScrollBarWidth;
+            // Created after the form's autoscaling, so the Label default height (23 at 96 DPI)
+            // is scaled here; unscaled it clips the bottom of the DPI-scaled text
+            var labelHeight = DpiUtil.Scale(this, 23);
 
             // Build controls for each section from TutorialCatalog
             var sectionControls = new Dictionary<string, List<Control>>();
@@ -279,7 +292,8 @@ namespace pwiz.Skyline.Controls.Startup
                         Text = TutorialCatalog.GetSectionDisplayName(section),
                         Font = labelFont,
                         Anchor = labelAnchor,
-                        Width = labelWidth
+                        Width = labelWidth,
+                        Height = labelHeight
                     }
                 };
                 foreach (var t in TutorialCatalog.Tutorials.Where(t => t.Section == section))
@@ -358,7 +372,7 @@ namespace pwiz.Skyline.Controls.Startup
         // Click Actions
         public void OpenRecentFile(String path)
         {
-            DoAction(skylineWindow => skylineWindow.LoadFile(path, this));
+            DoAction(skylineWindow => skylineWindow.OpenFile(path, this));
         }
         private void openFile_Click(object sender, EventArgs e)
         {
@@ -378,7 +392,7 @@ namespace pwiz.Skyline.Controls.Startup
 
             DialogResult = DialogResult.OK;
 
-            DoAction(skylineWindow => skylineWindow.LoadFile(fileToOpen, this));
+            DoAction(skylineWindow => skylineWindow.OpenDocumentFilePath(fileToOpen, this));
         }
 
         private void Import(ActionImport.DataType type)
@@ -421,7 +435,12 @@ namespace pwiz.Skyline.Controls.Startup
         private void PositionButtonsModeUI()
         {
             tooStripModeUI.GripStyle = ToolStripGripStyle.Hidden;
-            tooStripModeUI.Location = new Point(Width - (toolStripButtonModeUI.Width + 2*(Margin.Left+2*Margin.Right)), tabControlMain.Top);
+            // Positioned here alone: the designer's right anchor moved it again on every size
+            // change. ClientSize rather than Width keeps the window frame, which grows with the
+            // DPI, out of it; at 100% this is the same spot Width - (button + 18) gave.
+            tooStripModeUI.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            tooStripModeUI.Location = new Point(ClientSize.Width - (toolStripButtonModeUI.Width + DpiUtil.Scale(this, 2)),
+                tabControlMain.Top);
             tooStripModeUI.BringToFront();
         }
 
@@ -431,12 +450,12 @@ namespace pwiz.Skyline.Controls.Startup
             leftPanel.Height = Height;
             flowLayoutPanelWizard.Height = Height;
             recentFilesPanel.Height = Height - recentFilesPanel.Top - leftBottomPanel.Height*2;
-            leftBottomPanel.Location = new Point(18,recentFilesPanel.Height + recentFilesPanel.Top);
+            leftBottomPanel.Location = new Point(DpiUtil.Scale(this, 18), recentFilesPanel.Height + recentFilesPanel.Top);
             // Tab Panel Controls
             tabControlMain.Width = Width - leftPanel.Width;
             tabControlMain.Height = Height;
             flowLayoutPanelWizard.Height = Height;
-            flowLayoutPanelWizard.Width = tabControlMain.Width - 40;
+            flowLayoutPanelWizard.Width = tabControlMain.Width - DpiUtil.Scale(this, 40);
             // Resize section tutorial dividers
             foreach (Control control in flowLayoutPanelTutorials.Controls)
             {
@@ -447,7 +466,7 @@ namespace pwiz.Skyline.Controls.Startup
             PositionButtonsModeUI(); 
             // Start Page Window Settings to avoid saving minimized or maximized sizes
             if (WindowState == FormWindowState.Normal)
-                Settings.Default.StartPageSize = Size;
+                Settings.Default.StartPageSize = DpiUtil.ScaleToLogical(this, Size);
             Settings.Default.StartPageMaximized =
                 (WindowState == FormWindowState.Maximized);
         }

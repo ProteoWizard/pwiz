@@ -43,7 +43,8 @@ namespace pwiz.Skyline.SettingsUI
         public DefineAnnotationDlg(IEnumerable<AnnotationDef> existing)
         {
             InitializeComponent();
-            Icon = Resources.Skyline;
+            DpiUtil.DeferBottomAnchors(this, tabPageEditable, tabPageCalculated);
+            Icon = ImageResources.Skyline;
             checkedListBoxAppliesTo.Items.Clear();
             comboAppliesTo.Items.Clear();
             foreach (var annotationTarget in new[]

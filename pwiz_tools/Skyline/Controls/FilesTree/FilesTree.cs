@@ -22,11 +22,13 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
+using pwiz.Common.Controls;
 using pwiz.Common.SystemUtil;
 using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Files;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Util;
 
 // ReSharper disable WrongIndentSize
 namespace pwiz.Skyline.Controls.FilesTree
@@ -74,30 +76,36 @@ namespace pwiz.Skyline.Controls.FilesTree
             _timerUpdate = new System.Windows.Forms.Timer { Interval = UPDATE_DELAY_MS };
             _timerUpdate.Tick += OnUpdateTimer;
 
-            // Icons size is 16x16
+            // The 16x16 icons are a 96-DPI design: each is added at the pixel size for
+            // this DPI by DpiUtil.GetIcon (issue #4599)
             ImageList = new ImageList
             {
                 TransparentColor = Color.Magenta,
-                ColorDepth = ColorDepth.Depth32Bit 
+                ColorDepth = ColorDepth.Depth32Bit
             };
+            ImageListScaler.PrepareForDpi(this, ImageList);
+            AddNodeImage(nameof(ImageResources.Blank), ImageResources.Blank);              // 1bpp
+            AddNodeImage(nameof(ImageResources.Folder), ImageResources.Folder);             // 32bpp
+            AddNodeImage(nameof(ImageResources.FolderMissing), ImageResources.FolderMissing);      // 32bpp
+            AddNodeImage(nameof(ImageResources.File), ImageResources.File);               // 8bpp
+            AddNodeImage(nameof(ImageResources.FileMissing), ImageResources.FileMissing);        // 32bpp
+            AddNodeImage(nameof(ImageResources.Replicate), ImageResources.Replicate);          // 24bpp
+            AddNodeImage(nameof(ImageResources.ReplicateMissing), ImageResources.ReplicateMissing);   // 24bpp // CONSIDER: improve icon?
+            AddNodeImage(nameof(ImageResources.DataProcessing), ImageResources.DataProcessing);     // 8bpp
+            AddNodeImage(nameof(ImageResources.PeptideLib), ImageResources.PeptideLib);         // 4bpp
+            AddNodeImage(nameof(ImageResources.Skyline_FilesTree), ImageResources.Skyline_FilesTree);  // 24bpp
+            AddNodeImage(nameof(ImageResources.AuditLog), ImageResources.AuditLog);           // 32bpp
+            AddNodeImage(nameof(ImageResources.CacheFile), ImageResources.CacheFile);          // 32bpp
+            AddNodeImage(nameof(ImageResources.ViewFile), ImageResources.ViewFile);           // 32bpp
+            AddNodeImage(nameof(ImageResources.ProtDB), ImageResources.ProtDB);             // 32bpp
+            AddNodeImage(nameof(ImageResources.ImsDB), ImageResources.ImsDB);              // 32bpp
+            AddNodeImage(nameof(ImageResources.OptDB), ImageResources.OptDB);              // 32bpp
+            AddNodeImage(nameof(ImageResources.IrtCalculator), ImageResources.IrtCalculator);      // 32bpp
+        }
 
-            ImageList.Images.Add(Resources.Blank);              // 1bpp
-            ImageList.Images.Add(Resources.Folder);             // 32bpp
-            ImageList.Images.Add(Resources.FolderMissing);      // 32bpp
-            ImageList.Images.Add(Resources.File);               // 8bpp
-            ImageList.Images.Add(Resources.FileMissing);        // 32bpp
-            ImageList.Images.Add(Resources.Replicate);          // 24bpp
-            ImageList.Images.Add(Resources.ReplicateMissing);   // 24bpp // CONSIDER: improve icon?
-            ImageList.Images.Add(Resources.DataProcessing);     // 8bpp
-            ImageList.Images.Add(Resources.PeptideLib);         // 4bpp
-            ImageList.Images.Add(Resources.Skyline_FilesTree);  // 24bpp
-            ImageList.Images.Add(Resources.AuditLog);           // 32bpp
-            ImageList.Images.Add(Resources.CacheFile);          // 32bpp
-            ImageList.Images.Add(Resources.ViewFile);           // 32bpp
-            ImageList.Images.Add(Resources.ProtDB);             // 32bpp
-            ImageList.Images.Add(Resources.ImsDB);              // 32bpp
-            ImageList.Images.Add(Resources.OptDB);              // 32bpp
-            ImageList.Images.Add(Resources.IrtCalculator);      // 32bpp
+        private void AddNodeImage(string name, Image image)
+        {
+            ImageList.Images.Add(DpiUtil.GetIcon(this, name, image, Color.Magenta));
         }
 
         [Browsable(false)]
@@ -590,11 +598,14 @@ namespace pwiz.Skyline.Controls.FilesTree
             var node = ((TreeNodeMS)SelectedNode).BoundsMS;
             _editTextBox.Location = new Point(Location.X + node.Location.X, Location.Y + node.Location.Y);
 
-            const int minWidth = 80;
+            // 96-DPI literals scaled for high DPI (issue #4599).
+            int minWidth = DpiUtil.Scale(this, 80);
             var maxWidth = Bounds.Width - 1 - node.Left;
 
-            var size = TextRenderer.MeasureText(_editTextBox.Text, _editTextBox.Font, new Size(_editTextBox.Height, maxWidth));
-            var dx = size.Width + 8;
+            // MeasureText's proposedSize is (width, height); the arguments were transposed,
+            // a latent bug even at 96 DPI (issue #4599).
+            var size = TextRenderer.MeasureText(_editTextBox.Text, _editTextBox.Font, new Size(maxWidth, _editTextBox.Height));
+            var dx = size.Width + DpiUtil.Scale(this, 8);
             dx = Math.Max(dx, minWidth);
             dx = Math.Min(dx, maxWidth);
 

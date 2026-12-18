@@ -20,7 +20,8 @@
 // and regenerated on every build from git history: VendorPinsGenerator takes the archive's last
 // commit for the URL and hashes the working-tree file. Build with the archive uncommitted and
 // that pin names the PREVIOUS archive while recording the new one's hash, so VerifyHash rejects
-// the download, deletes it, and re-fetches the same bytes forever. Push it too - the URL is a
+// the download, deletes it, and re-fetches the same bytes forever. The generator warns about
+// that, and the installer build (--require-all-pins) refuses it. Push it too - the URL is a
 // raw.githubusercontent.com link to that commit, and an installer built against an unpushed one
 // resolves nothing.
 //

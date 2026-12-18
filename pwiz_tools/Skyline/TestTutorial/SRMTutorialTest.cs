@@ -18,7 +18,6 @@
  */
 
 using System.Collections.Generic;
-using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -45,6 +44,11 @@ namespace pwiz.SkylineTestTutorial
         [TestMethod]
         public void TestSrmTutorialLegacy()
         {
+            // The data is SCIEX's, with no mzML copy of it, so there is nothing to test when the
+            // SCIEX reader is not available (a ProteoWizard built without vendor readers, or not on Windows)
+            if (!ExtensionTestContext.CanImportAbWiff)
+                return;
+
             //Set true to look at tutorial screenshots
             //IsPauseForScreenShots = true;
             TestFilesZipPaths = new[]
@@ -71,7 +75,7 @@ namespace pwiz.SkylineTestTutorial
             var pepSettings = ShowDialog<PeptideSettingsUI>(SkylineWindow.ShowPeptideSettingsUI);
             RunUI(() =>
             {
-                SkylineWindow.Size = new Size(1600, 800);
+                SkylineWindow.Size = ScaledSize(SkylineWindow, 1600, 800);
                 pepSettings.SelectedTab = PeptideSettingsUI.TABS.Digest;
                 pepSettings.ComboEnzymeSelected = "Trypsin [KR | P]";
                 pepSettings.MaxMissedCleavages = 0;

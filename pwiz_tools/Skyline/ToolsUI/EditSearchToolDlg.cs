@@ -26,6 +26,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace pwiz.Skyline.ToolsUI
@@ -38,10 +39,13 @@ namespace pwiz.Skyline.ToolsUI
         public EditSearchToolDlg(IEnumerable<SearchTool> existing)
         {
             _existing = existing;
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
             InitializeComponent();
 
-            comboToolName.Items.AddRange(Enum.GetNames(typeof(SearchToolType)));
+            // Osprey is unreleased, and not a tool to add in a released build
+            comboToolName.Items.AddRange(Enum.GetNames(typeof(SearchToolType))
+                .Where(name => Install.ShowUnreleasedFeatures || name != nameof(SearchToolType.Osprey))
+                .Cast<object>().ToArray());
         }
 
         public SearchTool SearchTool
@@ -64,6 +68,9 @@ namespace pwiz.Skyline.ToolsUI
                 }
             }
         }
+
+        /// <summary>The tool types offered.</summary>
+        public IEnumerable<string> ToolNames => comboToolName.Items.Cast<object>().Select(item => item.ToString());
 
         public SearchToolType ToolName
         {

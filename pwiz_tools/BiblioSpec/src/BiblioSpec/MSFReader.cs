@@ -8,11 +8,11 @@
 // The reader doubles as the spec-file reader (cpp `specReader_ = this`): peaks come from
 // a zip-archived spectrum XML blob in the database, decompressed and parsed in memory.
 
-using System.Data.SQLite;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Xml;
+using Microsoft.Data.Sqlite;
 
 using pwiz.BiblioSpec.IO;
 
@@ -37,7 +37,7 @@ public sealed class MSFReader : BuildParser
 {
     private readonly string _msfName;
     private readonly bool _filtered;
-    private SQLiteConnection? _db;
+    private SqliteConnection? _db;
     private int _schemaVersionMajor = -1;
     private int _schemaVersionMinor = -1;
     private bool _detailsAttached;
@@ -138,7 +138,7 @@ public sealed class MSFReader : BuildParser
         }
         // cpp parity: MSFReader.cpp:109 — surface a friendly message when the join target
         // table is missing (typically because the pdResult was exported without "Spectra to
-        // store=All"). cpp catches BlibException; the C# SQLite layer throws SQLiteException
+        // store=All"). cpp catches BlibException; the C# SQLite layer throws SqliteException
         // directly, so we widen the catch.
         catch (Exception e) when (e.Message.Contains(
             "no such table: details.MassSpectrumItems", StringComparison.OrdinalIgnoreCase))
@@ -188,11 +188,16 @@ public sealed class MSFReader : BuildParser
         if (_db is { State: System.Data.ConnectionState.Open })
             return;
 
-        // System.Data.SQLite requires `Data Source=`; we open read-write because the cpp
-        // code uses sqlite3_open (read-write). The reader never writes, so read-only would
-        // work, but read-write matches cpp's behaviour byte-for-byte.
-        var connectionString = "Data Source=" + _msfName;
-        _db = new SQLiteConnection(connectionString);
+        // We open read-write because the cpp code uses sqlite3_open (read-write). The reader
+        // never writes, so read-only would work, but read-write matches cpp's behaviour
+        // byte-for-byte. Without pooling, so the file is closed when the reader is.
+        var connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = _msfName,
+            Pooling = false,
+            ForeignKeys = false,
+        }.ToString();
+        _db = new SqliteConnection(connectionString);
         try
         {
             _db.Open();
@@ -674,7 +679,7 @@ public sealed class MSFReader : BuildParser
     /// Reads a PD nullable double, which is either a REAL or a 9-byte blob holding a
     /// little-endian double followed by a has-value flag.
     /// </summary>
-    private static double? ReadNullableDouble(SQLiteDataReader reader, int ordinal)
+    private static double? ReadNullableDouble(SqliteDataReader reader, int ordinal)
     {
         if (reader.IsDBNull(ordinal))
             return null;
@@ -756,12 +761,16 @@ public sealed class MSFReader : BuildParser
             double threshold = GetScoreThreshold(BuildInput.Sqt);
             if (Math.Abs(threshold - 0.01) < 0.001) outPepConfidence = 3;
             else if (Math.Abs(threshold - 0.05) < 0.001) outPepConfidence = 2;
-            if (useProtConfidence
+#pragma warning disable CS0162 // Unreachable code detected
+            // ReSharper disable HeuristicUnreachableCode
+            if (useProtConfidence // const false - why?
                 && ColumnExists(_db!, "TargetProteins", "ProteinFDRConfidence")
                 && TableExists(_db!, "TargetPeptideGroupsTargetProteins"))
             {
                 outProtConfidence = outPepConfidence;
             }
+            // ReSharper restore HeuristicUnreachableCode
+#pragma warning restore CS0162 // Unreachable code detected
         }
 
         string filenameCol, filenameJoin;
@@ -944,7 +953,7 @@ public sealed class MSFReader : BuildParser
     }
 
     /// <summary>cpp parity: MSFReader.cpp:913.</summary>
-    private static bool TableExists(SQLiteConnection db, string table)
+    private static bool TableExists(SqliteConnection db, string table)
     {
         using var cmd = db.CreateCommand();
         cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '"
@@ -954,7 +963,7 @@ public sealed class MSFReader : BuildParser
     }
 
     /// <summary>cpp parity: MSFReader.cpp:920.</summary>
-    private static bool ColumnExists(SQLiteConnection db, string table, string columnName)
+    private static bool ColumnExists(SqliteConnection db, string table, string columnName)
     {
         using var cmd = db.CreateCommand();
         cmd.CommandText = "PRAGMA table_info(" + table + ")";
@@ -993,7 +1002,7 @@ public sealed class MSFReader : BuildParser
         private readonly Dictionary<int, Dictionary<int, List<SeqMod>>> _mods = new();
         private static readonly List<SeqMod> _empty = new();
 
-        public ModSet(SQLiteConnection db, bool filtered)
+        public ModSet(SqliteConnection db, bool filtered)
         {
             string sql;
             if (!filtered)

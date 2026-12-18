@@ -81,6 +81,14 @@ namespace pwiz.SkylineTestFunctional
         /// </summary>
         private const double RT_TOLERANCE = 1.0;
 
+        /// <summary>
+        /// The run, experiment and protein FDR of the tuning search. Each subset run is one isolation
+        /// window of under 300 target precursors, and Osprey's q-value, (decoys + 1) / targets, cannot
+        /// reach 1% until 100 targets outscore a run's best decoy, which the untuned first pass
+        /// reaches by a few precursors at best. At 5% it takes 20, and every run keeps over a hundred.
+        /// </summary>
+        private const double TUNING_FDR = 0.05;
+
         [TestMethod,
          NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)]
         public void TestBuildLibraryCarafeWizard()
@@ -99,8 +107,8 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() =>
             {
                 // The model list starts with the pretrained models alone
-                Settings.Default.CarafeModelList.Clear();
-                Settings.Default.CarafeModelList.AddDefaults();
+                Settings.Default.CarafeModelList = Settings.Default.CarafeModelList.ChangeClear();
+                Settings.Default.CarafeModelList = Settings.Default.CarafeModelList.ChangeAddDefaults();
             });
 
             string fastaPath = TestFilesDir.GetTestPath("stellar-subset-proteins.fasta");
@@ -230,7 +238,7 @@ namespace pwiz.SkylineTestFunctional
                 AssertEx.AreEqual(0, buildLibraryDlg.ModificationsControl.VariableMods.Count());
             });
 
-            // Search Settings: the Stellar subset is unit resolution
+            // Search Settings: the Stellar subset is unit resolution, and too small for 1% FDR
             NextPage(buildLibraryDlg, BuildLibraryDlg.Pages.search_settings);
             RunUI(() =>
             {
@@ -238,6 +246,8 @@ namespace pwiz.SkylineTestFunctional
                 buildLibraryDlg.SearchSettingsControl.IsHighResolution = false;
                 AssertEx.IsFalse(buildLibraryDlg.SearchSettingsControl.IsFragmentTolerancePpm);
                 buildLibraryDlg.SearchSettingsControl.Threads = Environment.ProcessorCount;
+                var searchSettings = buildLibraryDlg.SearchSettingsControl;
+                searchSettings.RunFdr = searchSettings.ExperimentFdr = searchSettings.ProteinFdr = TUNING_FDR;
             });
 
             // Additional Settings from the page: a fine-tuned build's every scope, the tuning's
@@ -392,7 +402,7 @@ namespace pwiz.SkylineTestFunctional
                 AssertEx.IsTrue(buildLibraryDlg.CarafeModel.IsDefault);
                 // The list's model is offered by name, with what it was trained on
                 AssertEx.Contains(models.GetDisplayName(models[1]), SAVED_MODEL_NAME, choice.Instrument,
-                    string.Format(SettingsUIResources.CarafeModelChoice_GetDetails__0__min_gradient,
+                    string.Format(LibResources.CarafeModelChoice_GetDetails__0__min_gradient,
                         choice.GradientMinutes.Value.ToString(@"0.#", LocalizationHelper.CurrentCulture)));
                 buildLibraryDlg.CarafeModel = models[1];
                 AssertEx.AreEqual(SAVED_MODEL_NAME, buildLibraryDlg.CarafeModel.Name);

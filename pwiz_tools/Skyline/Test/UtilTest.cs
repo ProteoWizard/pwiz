@@ -22,13 +22,16 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.Versioning;
 using System.Text;
+using System.Threading;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.CommonResources;
 using pwiz.Common.SystemUtil;
 using pwiz.PanoramaClient;
+using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model;
 using pwiz.SkylineTestUtil;
 
@@ -294,22 +297,46 @@ namespace pwiz.SkylineTest
             // Test ArgumentException.
             AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(null));
             AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete("")); // Not L10N
-            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete("   ")); // Not L10N
-            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete("<path with illegal chars>")); // Not L10N
+            // Only Windows refuses a blank file name or these characters in one
+            if (OperatingSystem.IsWindows())
+            {
+                AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete("   ")); // Not L10N
+                AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete("<path with illegal chars>")); // Not L10N
+            }
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(null, true));
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete("", true)); // Not L10N
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete("   ", true)); // Not L10N
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete("<path with illegal chars>", true)); // Not L10N
 
             // Test DirectoryNotFoundException.
-            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(@"c:\blah-blah-blah\blah.txt")); // Not L10N
-            AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(@"c:\blah-blah-blah\blah.txt", true)); // Not L10N
+            // The Temp path, which Wine deletes from without an error, is only for other systems,
+            // where c:\ is not a rooted path
+            var missingFolderFile = OperatingSystem.IsWindows()
+                ? @"c:\blah-blah-blah\blah.txt"
+                : Path.Combine(Path.GetTempPath(), @"blah-blah-blah", @"blah.txt");
+            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(missingFolderFile));
+            AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(missingFolderFile, true));
 
             // Test PathTooLongException.
             var pathTooLong = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx".Replace("x", "xxxxxxxxxx"); // Not L10N
-            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(pathTooLong));
+            // Wine accepts a file name this long, and deleting a file that does not exist is not an error
+            if (!Install.IsRunningOnWine)
+                AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(pathTooLong));
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(pathTooLong, true));
 
+            // Only Windows refuses to delete a file that is open or read-only
+            if (OperatingSystem.IsWindows())
+            {
+                VerifySafeDeleteRefusesBusyAndReadOnlyFiles();
+            }
+
+            var directory = Environment.CurrentDirectory;
+            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(directory));
+            AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(directory, true));
+        }
+
+        private void VerifySafeDeleteRefusesBusyAndReadOnlyFiles()
+        {
             // Test IOException.
             TestContext.EnsureTestResultsDir();
             string busyFile = TestContext.GetTestResultsPath("TestBusyDelete.txt"); // Not L10N
@@ -330,10 +357,6 @@ namespace pwiz.SkylineTest
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(readOnlyFile, true));
             fileInfo.IsReadOnly = false;
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(readOnlyFile));
-
-            var directory = Environment.CurrentDirectory;
-            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(directory));
-            AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(directory, true));
         }
 
         /// <summary>
@@ -385,6 +408,43 @@ namespace pwiz.SkylineTest
             // Load balancing 14 files into 2 cycles of 7, , or if not using server GC then 5 cycles (of 3,3,3,3,2) 
             Assert.AreEqual(hasReducedLoadThreadCount ? MultiFileLoader.GetMaxLoadThreadCount() : MultiFileLoader.MAX_PARALLEL_LOAD_FILES/2 + 1,
                 MultiFileLoader.GetOptimalThreadCount(null, MultiFileLoader.MAX_PARALLEL_LOAD_FILES+2, processors, MultiFileLoader.ImportResultsSimultaneousFileOptions.many));
+        }
+
+        /// <summary>
+        /// Each loading thread reports its finished file to <see cref="FileLoadCompletionAccumulator"/>,
+        /// and the batch it commits must hold every file, including when files finish together and
+        /// race to queue their completions ahead of the commit queue's end marker.
+        /// </summary>
+        [TestMethod]
+        public void FileLoadCompletionAccumulatorConcurrentCompleteTest()
+        {
+            const int threadCount = 4;
+            const int fileCount = 4;
+            const int iterations = 2000;
+            for (int iteration = 0; iteration < iterations; iteration++)
+            {
+                int committed = 0;
+                using (var allCommitted = new ManualResetEventSlim())
+                using (var start = new Barrier(fileCount))
+                {
+                    var accumulator = new FileLoadCompletionAccumulator(completions =>
+                    {
+                        if (Interlocked.Add(ref committed, completions.Count) == fileCount)
+                            allCommitted.Set();
+                    }, threadCount, fileCount);
+                    var loaders = Enumerable.Range(0, fileCount).Select(i => new Thread(() =>
+                    {
+                        start.SignalAndWait();
+                        accumulator.Complete(null, new ProgressStatus().Complete());
+                    })).ToArray();
+                    foreach (var loader in loaders)
+                        loader.Start();
+                    foreach (var loader in loaders)
+                        loader.Join();
+                    Assert.IsTrue(allCommitted.Wait(TimeSpan.FromSeconds(10)),
+                        $@"Iteration {iteration}: {committed} of {fileCount} completions committed");
+                }
+            }
         }
 
         [TestMethod]
@@ -441,6 +501,63 @@ namespace pwiz.SkylineTest
             var unsorted = new[] { 3.0, 1.0, 2.0 };
             Assert.IsFalse(ArrayUtil.Sort(unsorted, null, null));
             AssertEx.AreEqualDeep(new[] { 1.0, 2.0, 3.0 }, unsorted);
+
+            // Length overload, for buffers longer than their peaks: sorts only the first length
+            // elements of every array. The slack holds values that a full-length sort would move
+            // to the front, so touching it shows.
+            var mzBuffer = new[] { 30.0, 10.0, 20.0, -1.0, -2.0 };
+            var intensityBuffer = new[] { 3.0, 1.0, 2.0, -1.0, -2.0 };
+            var imBuffer = new[] { 0.3, 0.1, 0.2, -1.0, -2.0 };
+            Assert.IsFalse(ArrayUtil.Sort(mzBuffer, 3, intensityBuffer, imBuffer));
+            AssertEx.AreEqualDeep(new[] { 10.0, 20.0, 30.0, -1.0, -2.0 }, mzBuffer);
+            AssertEx.AreEqualDeep(new[] { 1.0, 2.0, 3.0, -1.0, -2.0 }, intensityBuffer);
+            AssertEx.AreEqualDeep(new[] { 0.1, 0.2, 0.3, -1.0, -2.0 }, imBuffer);
+            // Already sorted within length, though not across the slack
+            Assert.IsTrue(ArrayUtil.Sort(mzBuffer, 3, intensityBuffer, null));
+            // Only the second secondary array given
+            var mzBuffer2 = new[] { 2.0, 1.0, 0.0 };
+            var imBuffer2 = new[] { 0.2, 0.1, 0.0 };
+            Assert.IsFalse(ArrayUtil.Sort(mzBuffer2, 2, null, imBuffer2));
+            AssertEx.AreEqualDeep(new[] { 1.0, 2.0, 0.0 }, mzBuffer2);
+            AssertEx.AreEqualDeep(new[] { 0.1, 0.2, 0.0 }, imBuffer2);
+            AssertEx.ThrowsException<ArgumentOutOfRangeException>(() => { ArrayUtil.Sort(mzBuffer2, 3, new double[2], null); });
+        }
+
+        [TestMethod]
+        public void MsDataSpectrumBuffersTest()
+        {
+            // Buffers longer than their peaks are kept as given until something asks for arrays
+            var spectrum = new MsDataSpectrum();
+            var mzBuffer = new[] { 1.0, 2.0, 3.0, -1.0 };
+            var intensityBuffer = new[] { 10.0, 20.0, 30.0, -1.0 };
+            var imBuffer = new[] { 0.1, 0.2, 0.3, -1.0 };
+            spectrum.SetBuffers(mzBuffer, intensityBuffer, imBuffer, 3);
+            Assert.AreEqual(3, spectrum.PeakCount);
+            Assert.AreSame(mzBuffer, spectrum.MzBuffer);
+            Assert.AreSame(intensityBuffer, spectrum.IntensityBuffer);
+            Assert.AreSame(imBuffer, spectrum.IonMobilityBuffer);
+            Assert.IsTrue(spectrum.HasIonMobilities);
+
+            // The array properties trim all three to the peak count, once
+            AssertEx.AreEqualDeep(new[] { 1.0, 2.0, 3.0 }, spectrum.Mzs);
+            AssertEx.AreEqualDeep(new[] { 10.0, 20.0, 30.0 }, spectrum.Intensities);
+            AssertEx.AreEqualDeep(new[] { 0.1, 0.2, 0.3 }, spectrum.IonMobilities);
+            Assert.AreSame(spectrum.Mzs, spectrum.MzBuffer);
+            Assert.AreEqual(3, spectrum.PeakCount);
+
+            // Setting one array after SetBuffers keeps the others trimmed to the peak count
+            spectrum.SetBuffers(mzBuffer, intensityBuffer, null, 2);
+            spectrum.Intensities = new[] { 5.0, 6.0 };
+            AssertEx.AreEqualDeep(new[] { 1.0, 2.0 }, spectrum.Mzs);
+            Assert.IsFalse(spectrum.HasIonMobilities);
+            Assert.AreEqual(2, spectrum.PeakCount);
+
+            // Exact arrays: count is their length
+            spectrum.SetArrays(new[] { 7.0 }, new[] { 70.0 });
+            Assert.AreEqual(1, spectrum.PeakCount);
+            Assert.AreEqual(0, new MsDataSpectrum().PeakCount);
+
+            AssertEx.ThrowsException<ArgumentOutOfRangeException>(() => spectrum.SetBuffers(new double[2], new double[1], null, 2));
         }
 
         private static void VerifyDoubleSortAgainstReference(double[] mzs)
@@ -485,6 +602,11 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void TestIsTempZipFolder()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive(@"Windows Explorer extracts a zipped document into Temp\Temp1_<name>.zip");
+                return;
+            }
             string zipFileName;
             Assert.IsTrue(DirectoryEx.IsTempZipFolder(@"C:\Users\skylinedev\AppData\Local\Temp\Temp1_TargetedMSMS_2.zip\TargetedMSMS\Low Res\BSA_Protea_label_free_meth3.sky", out zipFileName));
             Assert.AreEqual("TargetedMSMS_2.zip", zipFileName);
@@ -529,45 +651,49 @@ namespace pwiz.SkylineTest
                 // NOTE: This takes seconds because the cleanup code uses TryTwice()
                 const string fileName = "DocWithLibrary.sky";
                 string filePath = testFilesDir.GetTestPath(fileName);
-                using (new StreamReader(filePath))
+                // Only Windows keeps a file that is open from being deleted
+                if (OperatingSystem.IsWindows())
                 {
-                    // Test the code that names the process locking a file
-                    try
+                    using (new StreamReader(filePath))
                     {
-                        var names = string.Join(@", ", FileLockingProcessFinder.GetProcessesUsingFile(filePath).Select(p => p.ProcessName));
-                        AssertEx.Contains(names, Process.GetCurrentProcess().ProcessName);
-                    }
-                    catch
-                    {
-                        // ignored - the mechanism behind FileLockingProcessFinder may not be supported, probably due to insufficient permissions
-                    }
-
-                    // Test our post-test cleanup code's handling of a locked file
-                    if (!Install.IsRunningOnWine)
-                    {
-                        DesiredCleanupLevel = DesiredCleanupLevel.none; // Folders renamed
-                        AssertEx.ThrowsException<IOException>(testFilesDir.Cleanup, x => AssertEx.Contains(x.Message, fileName));
-                        DesiredCleanupLevel = DesiredCleanupLevel.all;  // Folders deleted
-                        AssertEx.ThrowsException<IOException>(testFilesDir.Cleanup, x => AssertEx.Contains(x.Message, fileName));
-                        
-                        // Test FileLockingProcessFinder utility
-                        VerifyDeleteDirectoryWithFileLockingDetails(testFilesDir.FullPath, filePath);
-                        
-                        // Make sure it works recursively
-                        var subfolderPath = testFilesDir.GetTestPath(@"sub1\sub2\sub3");
-                        Directory.CreateDirectory(subfolderPath);
-                        var filePathDeep = Path.Combine(subfolderPath, "lock.txt");
-                        File.WriteAllText(filePathDeep, @"test");
-                        using (new StreamReader(filePathDeep))
+                        // Test the code that names the process locking a file
+                        try
                         {
-                            VerifyDeleteDirectoryWithFileLockingDetails(testFilesDir.GetTestPath("sub1"), filePathDeep);
+                            var names = string.Join(@", ", FileLockingProcessFinder.GetProcessesUsingFile(filePath).Select(p => p.ProcessName));
+                            AssertEx.Contains(names, Process.GetCurrentProcess().ProcessName);
+                        }
+                        catch
+                        {
+                            // ignored - the mechanism behind FileLockingProcessFinder may not be supported, probably due to insufficient permissions
+                        }
+
+                        // Test our post-test cleanup code's handling of a locked file
+                        if (!Install.IsRunningOnWine)
+                        {
+                            DesiredCleanupLevel = DesiredCleanupLevel.none; // Folders renamed
+                            AssertEx.ThrowsException<IOException>(testFilesDir.Cleanup, x => AssertEx.Contains(x.Message, fileName));
+                            DesiredCleanupLevel = DesiredCleanupLevel.all;  // Folders deleted
+                            AssertEx.ThrowsException<IOException>(testFilesDir.Cleanup, x => AssertEx.Contains(x.Message, fileName));
+                        
+                            // Test FileLockingProcessFinder utility
+                            VerifyDeleteDirectoryWithFileLockingDetails(testFilesDir.FullPath, filePath);
+                        
+                            // Make sure it works recursively
+                            var subfolderPath = testFilesDir.GetTestPath(@"sub1\sub2\sub3");
+                            Directory.CreateDirectory(subfolderPath);
+                            var filePathDeep = Path.Combine(subfolderPath, "lock.txt");
+                            File.WriteAllText(filePathDeep, @"test");
+                            using (new StreamReader(filePathDeep))
+                            {
+                                VerifyDeleteDirectoryWithFileLockingDetails(testFilesDir.GetTestPath("sub1"), filePathDeep);
+                            }
                         }
                     }
-                }
 
-                if (!Install.IsRunningOnWine)
-                {
-                    VerifyAccessDeniedNamesTheLockingProcess(filePath);
+                    if (!Install.IsRunningOnWine)
+                    {
+                        VerifyAccessDeniedNamesTheLockingProcess(filePath);
+                    }
                 }
 
                 // Now test successful cleanup
@@ -592,6 +718,7 @@ namespace pwiz.SkylineTest
         /// when it is deleted or replaced - which is what an overwriting unzip does, and how the
         /// crux tool extraction fails. Both must name the process holding the file.
         /// </summary>
+        [SupportedOSPlatform("windows")]
         private static void VerifyAccessDeniedNamesTheLockingProcess(string filePath)
         {
             // The message shape .NET uses for access-denied, with the path it could not replace
@@ -627,6 +754,7 @@ namespace pwiz.SkylineTest
             }
         }
 
+        [SupportedOSPlatform("windows")]
         private static void VerifyDeleteDirectoryWithFileLockingDetails(string dirPath, string lockedFile)
         {
             // NB: We really do not want to see the error "was locked but has since been deleted"
@@ -669,7 +797,7 @@ namespace pwiz.SkylineTest
             var ips = new ImportPeptideSearch();
             ips.SpectrumSourceFiles.Add(@"µ-sample.mzML",
                 new ImportPeptideSearch.FoundResultsFilePossibilities(@"µ-sample"));
-            ips.TryMatch(@"C:\Data\µ-Experiment\µ-Sample.mzML", false);
+            ips.TryMatch(Path.Combine(Path.GetTempPath(), @"µ-Experiment", @"µ-Sample.mzML"), false);
             Assert.IsTrue(ips.SpectrumSourceFiles[@"µ-sample.mzML"].HasExactMatch,
                 "TryMatch should find case-insensitive match for Unicode filename");
         }

@@ -1,3 +1,4 @@
+// AI assistance: Codex (GPT-6) <noreply .at. openai.com>
 using Pwiz.Data.Common.Cv;
 using Pwiz.Data.MsData;
 using Pwiz.TestHarness;
@@ -85,6 +86,36 @@ public class ReaderThermoTests
     }
 
     [TestMethod]
+    public void Reader_Thermo_SymbolicLinkPreservesRunName()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        const string fixture = "FT-HCD-MSX.raw";
+        string? root = FindTestDataRoot();
+        if (root is null || !File.Exists(Path.Combine(root, fixture)))
+        {
+            Assert.Inconclusive(fixture);
+            return;
+        }
+        // A worker can supply just the staged file name, with a relative link target.
+        string link = Path.GetRandomFileName() + ".raw";
+        string target = Path.GetRelativePath(Environment.CurrentDirectory, Path.Combine(root, fixture));
+        File.CreateSymbolicLink(link, target);
+        try
+        {
+            using var data = new MSData();
+            new Reader_Thermo().Read(link, data);
+            Assert.AreEqual(Path.GetFileNameWithoutExtension(link), data.Run.Id);
+            Assert.AreEqual(Path.GetFileName(link), data.FileDescription.SourceFiles[0].Name);
+            Assert.AreEqual(1, data.Run.SpectrumList!.Count);
+        }
+        finally
+        {
+            File.Delete(link);
+        }
+    }
+
+    [TestMethod]
     public void Reader_Thermo_FT_HCD_MSX()
     {
         // Smallest Thermo .raw — designated coverage rep, so the HDF5-backed round-trips
@@ -104,6 +135,35 @@ public class ReaderThermoTests
     {
         // base + centroid.
         var ctx = SetUp("IT-HCD-SPS.raw");
+        if (ctx is null) return;
+
+        ctx.Run(new ReaderTestConfig());
+        ctx.Run(new ReaderTestConfig { PeakPicking = true });
+
+        ctx.Check();
+    }
+
+    [TestMethod]
+    public void Reader_Thermo_FT_SPS_MS3()
+    {
+        // SPS-MS3 over a full MS1 / MS2 / MS3 tree. IT-HCD-SPS holds a single scan, so the
+        // precursor-to-parent links have nothing to point at there and went unchecked until a
+        // user hit them (#5104).
+        var ctx = SetUp("FT-SPS-MS3.raw");
+        if (ctx is null) return;
+
+        ctx.Run(new ReaderTestConfig());
+        ctx.Run(new ReaderTestConfig { PeakPicking = true });
+
+        ctx.Check();
+    }
+
+    [TestMethod]
+    public void Reader_Thermo_FT_MSX_DIA()
+    {
+        // Multiplexed DIA: ten 4-plex MS2 scans between two survey MS1s. Same gap as above -
+        // FT-HCD-MSX is one spectrum, so its four precursors have no parent in the file.
+        var ctx = SetUp("FT-MSX-DIA.raw");
         if (ctx is null) return;
 
         ctx.Run(new ReaderTestConfig());
@@ -136,6 +196,33 @@ public class ReaderThermoTests
         ctx.Run(new ReaderTestConfig { PeakPicking = true });
 
         ctx.Check();
+    }
+
+    /// <summary>
+    /// Skyline asks each spectrum for its ms level and start time at instant metadata before it
+    /// reads the data. cpp returns before parsing the scan filter there (SpectrumList_Thermo.cpp:263)
+    /// and reads peaks only from full metadata up (:743); without its own detail-level overload
+    /// this reader parsed the filter and trailer and read the peaks for every such question. What
+    /// the early return reports must still agree with a full read, including the representation
+    /// that keeps vendor peak picking from raising the request.
+    /// </summary>
+    [TestMethod]
+    public void Reader_Thermo_InstantMetadata_AgreesWithFullRead()
+    {
+        string? root = FindTestDataRoot();
+        if (root is null) { Assert.Inconclusive("Thermo test data tree not found."); return; }
+        int compared = 0;
+        foreach (var name in new[] { "090701-LTQVelos-unittest-01.raw", "BSA-FT-HCD.raw", "IT-HCD-SPS.raw" })
+        {
+            string path = Path.Combine(root, name);
+            if (!File.Exists(path))
+                continue;
+            compared++;
+            var problems = DetailLevelChecks.InstantMetadataMismatches(new Reader_Thermo(), path, 50);
+            Assert.AreEqual(0, problems.Count, name + ":\n" + string.Join("\n", problems.Take(10)));
+        }
+        if (compared == 0)
+            Assert.Inconclusive("None of the instant-metadata fixtures are present.");
     }
 
     // ---------- below the harness: identify / header detection / read errors ----------
@@ -240,6 +327,8 @@ public class ReaderThermoTests
             Reader_Thermo_BSA_FT_ETD();
             Reader_Thermo_BSA_FT_HCD();
             Reader_Thermo_FT_HCD_MSX();
+            Reader_Thermo_FT_MSX_DIA();
+            Reader_Thermo_FT_SPS_MS3();
             Reader_Thermo_IT_HCD_SPS();
             Reader_Thermo_IsolationMzOffset_ReportedMassOffset();
             Reader_Thermo_source_cid_test_3scans();

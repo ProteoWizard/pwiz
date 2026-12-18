@@ -66,7 +66,7 @@ namespace pwiz.SkylineTestFunctional
 
             // if UseOriginalURLs, delete the blib so it will have to be freshly predicted from Koina
             string blibFilepath = TestFilesDir.GetTestPath("pan_human_library_690to705-z3_nce33-koina-Prosit_2019_intensity-Prosit_2019_irt-5950B898E945AE52AD86D9CE06220EE.blib");
-            if (Program.UseOriginalURLs)
+            if (ProgramContext.UseOriginalURLs)
                 File.Delete(blibFilepath);
 
             RunUI(searchDlg.NextPage); // now on Koina settings
@@ -126,7 +126,7 @@ namespace pwiz.SkylineTestFunctional
             WaitForDocumentLoaded();
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.chromatograms_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.chromatograms_page);
                 importPeptideSearchDlg.ClickNextButton();
                 importPeptideSearchDlg.ClickCancelButton();
             });
@@ -165,7 +165,7 @@ namespace pwiz.SkylineTestFunctional
             // starts on chromatogram page because we're using existing library
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.chromatograms_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.chromatograms_page);
                 //importPeptideSearchDlg.ClickNextButton();
             });
 
@@ -178,13 +178,13 @@ namespace pwiz.SkylineTestFunctional
             {
                 // modifications page is skipped
 
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.transition_settings_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.transition_settings_page);
                 importPeptideSearchDlg.ClickNextButton();
 
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.full_scan_settings_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.full_scan_settings_page);
                 importPeptideSearchDlg.ClickNextButton();
 
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.import_fasta_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
                 importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled = false;
                 importPeptideSearchDlg.ImportFastaControl.AutoTrain = false;
             });

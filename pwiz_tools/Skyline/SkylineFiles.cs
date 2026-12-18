@@ -46,6 +46,7 @@ using pwiz.Skyline.FileUI.PeptideSearch;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
+using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
@@ -61,7 +62,6 @@ using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Serialization;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.ToolsUI;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
@@ -71,11 +71,6 @@ namespace pwiz.Skyline
 {
     public partial class SkylineWindow
     {
-        public static string GetViewFile(string fileName)
-        {
-            return fileName + EXT_VIEW;
-        }
-
         private void fileMenu_DropDownOpening(object sender, EventArgs e)
         {
             ToolStripMenuItem menu = fileToolStripMenuItem;
@@ -214,20 +209,33 @@ namespace pwiz.Skyline
                 {
                     Settings.Default.ActiveDirectory = Path.GetDirectoryName(dlg.FileName);
 
-                    if (dlg.FileName.EndsWith(SrmDocumentSharing.EXT))
-                    {
-                        OpenSharedFile(dlg.FileName);
-                    }
-                    else if (dlg.FileName.EndsWith(SkypFile.EXT))
-                    {
-                        OpenSkypFile(dlg.FileName, this);
-                    }
-                    else
-                    {
-                        OpenFile(dlg.FileName);
-                    }
+                    OpenDocumentFilePath(dlg.FileName, this);
                 }
             }
+        }
+
+        /// <summary>
+        /// Opens a file path that points to a document. Decides whether to call OpenSharedFile, OpenSkypFile,
+        /// or OpenFile based on the file extension and/or its first few bytes.
+        /// </summary>
+        public bool OpenDocumentFilePath(string path, FormEx parentWindow = null)
+        {
+            if (path.EndsWith(SrmDocumentSharing.EXT))
+                return OpenSharedFile(path, parentWindow);
+            if (path.EndsWith(SkypFile.EXT))
+                return OpenSkypFile(path, parentWindow);
+
+            // A fairly common support question is "why won't this Skyline file open?" when they are actually
+            // trying to open a .skyd file or somesuch.  Probably an artifact of Windows hiding file extensions.
+            // Try to work around it by finding a plausible matching .sky file when asked to open a .sky? file.
+            if (!path.EndsWith(SrmDocument.EXT) && !SrmDocument.IsSkylineFile(path, out _)) // Tolerate rename, eg foo.ski
+            {
+                path = SrmDocument.FindSiblingSkylineFile(path);
+            }
+
+            if (SrmDocumentSharing.IsZipFile(path))
+                return OpenSharedFile(path, parentWindow);
+            return OpenFile(path, parentWindow);
         }
 
         public bool OpenSharedFile(string zipPath, FormEx parentWindow = null)
@@ -314,14 +322,6 @@ namespace pwiz.Skyline
 
             Exception exception = null;
             SrmDocument document = null;
-
-            // A fairly common support question is "why won't this Skyline file open?" when they are actually
-            // trying to open a .skyd file or somesuch.  Probably an artifact of Windows hiding file extensions.
-            // Try to work around it by finding a plausible matching .sky file when asked to open a .sky? file.
-            if (!path.EndsWith(SrmDocument.EXT) && !SrmDocument.IsSkylineFile(path, out _)) // Tolerate rename, eg foo.ski
-            {
-                path = SrmDocument.FindSiblingSkylineFile(path);
-            }
 
             try
             {
@@ -945,7 +945,7 @@ namespace pwiz.Skyline
                 if (newServer == null)
                     return;
 
-                servers.Add(newServer);
+                Settings.Default.ServerList = servers = servers.ChangeAdd(newServer);
             }
 
             var panoramaServers = servers.Cast<PanoramaServer>().ToList();
@@ -1035,7 +1035,7 @@ namespace pwiz.Skyline
             }
             catch (Exception e)
             {
-                ExceptionUtil.DisplayOrReportException(this, e);
+                ExceptionUtilUI.DisplayOrReportException(this, e);
             }
         }
 
@@ -1284,7 +1284,7 @@ namespace pwiz.Skyline
 
             try
             {
-                SaveLayout(GetViewFile(fileName));
+                SaveLayout(Model.Files.SkylineViewFile.GetViewFile(fileName));
 
                 if (includingCacheFile)
                 {
@@ -1305,7 +1305,7 @@ namespace pwiz.Skyline
             catch (Exception x)
             {
                 if (ExceptionUtil.IsProgrammingDefect(x))
-                    Program.ReportException(x);
+                    ProgramContext.ReportException(x);
             }
 
             // CONSIDER: it might be possible to remove the DocumentSaved event by moving DocumentFilePath into SrmSettings.
@@ -1474,15 +1474,17 @@ namespace pwiz.Skyline
                 if (saverUser.CanSave(this))
                 {
                     dockPanel.SaveAsXml(saverUser.SafeName, new UTF8Encoding(false)); // UTF-8 without BOM
+                    // Store floating-window sizes in 96-DPI logical units so the .view
+                    // file is portable across display scale factors (issue #4599).
+                    DpiUtil.NormalizeDockLayoutFile(this, saverUser.SafeName);
                     saverUser.Commit();
                 }
             }
         }
 
-        public const string EXT_VIEW = ".view";
         public static string FILTER_VIEW
         {
-            get { return TextUtil.FileDialogFilter(SkylineResources.SkylineWindow_FILTER_SKY_VIEW_Window_Layout_Files, EXT_VIEW); }
+            get { return TextUtil.FileDialogFilter(SkylineResources.SkylineWindow_FILTER_SKY_VIEW_Window_Layout_Files, Model.Files.SkylineViewFile.EXT_VIEW); }
         }
 
         /// <summary>
@@ -1512,9 +1514,9 @@ namespace pwiz.Skyline
                 dlg.Title = SkylineResources.SkylineWindow_ShowExportLayoutDlg_Export_Window_Layout;
                 dlg.Filter = FILTER_VIEW;
                 dlg.InitialDirectory = GetLayoutDirectory();
-                dlg.DefaultExt = EXT_VIEW;
+                dlg.DefaultExt = Model.Files.SkylineViewFile.EXT_VIEW;
                 if (!string.IsNullOrEmpty(DocumentFilePath))
-                    dlg.FileName = Path.GetFileName(GetViewFile(DocumentFilePath));
+                    dlg.FileName = Path.GetFileName(Model.Files.SkylineViewFile.GetViewFile(DocumentFilePath));
                 if (dlg.ShowDialog(this) != DialogResult.OK)
                     return;
                 ExportLayout(dlg.FileName);
@@ -1555,7 +1557,7 @@ namespace pwiz.Skyline
 
         public void ImportLayout(string viewFilePath)
         {
-            MemoryStream previousLayout = null;
+            Stream previousLayout = null;
             try
             {
                 using var stream = File.OpenRead(viewFilePath);
@@ -1565,7 +1567,9 @@ namespace pwiz.Skyline
                     // Remember the current layout in case something goes wrong.
                     dockPanel.SaveAsXml(memoryStream, new UTF8Encoding(false), true); // UTF-8 without BOM
                     memoryStream.Position = 0;
-                    previousLayout = memoryStream;
+                    // SaveAsXml writes device pixels; LoadLayout expects the logical units
+                    // of a saved .view file, so normalize the backup the same way (issue #4599)
+                    previousLayout = DpiUtil.NormalizeDockLayoutStream(this, memoryStream);
                 }
                 catch
                 {
@@ -1704,12 +1708,12 @@ namespace pwiz.Skyline
                     {
                         var tempDocumentPath = Path.Combine(sharing.EnsureTempDir().DirPath,
                             sharing.GetDocumentFileName());
-                        sharing.ViewFilePath = GetViewFile(tempDocumentPath);
+                        sharing.ViewFilePath = Model.Files.SkylineViewFile.GetViewFile(tempDocumentPath);
                         SaveLayout(sharing.ViewFilePath);
                     }
                     else if (DocumentFilePath != null)
                     {
-                        string viewFilePath = GetViewFile(DocumentFilePath);
+                        string viewFilePath = Model.Files.SkylineViewFile.GetViewFile(DocumentFilePath);
                         if (File.Exists(viewFilePath))
                         {
                             sharing.ViewFilePath = viewFilePath;
@@ -2616,12 +2620,12 @@ namespace pwiz.Skyline
                 SequenceTree.SelectedPath = selectPath;
             if (retentionTimeRegressionStore != null)
             {
-                Settings.Default.RetentionTimeList.Add(retentionTimeRegressionStore);
-                Settings.Default.RTScoreCalculatorList.Add(retentionTimeRegressionStore.Calculator);
+                Settings.Default.RetentionTimeList = Settings.Default.RetentionTimeList.ChangeAdd(retentionTimeRegressionStore);
+                Settings.Default.RTScoreCalculatorList = Settings.Default.RTScoreCalculatorList.ChangeAdd(retentionTimeRegressionStore.Calculator);
             }
             if (docLibrarySpec != null)
             {
-                Settings.Default.SpectralLibraryList.Insert(0, docLibrarySpec);
+                Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeInsert(0, docLibrarySpec);
             }
         }
 
@@ -2678,7 +2682,7 @@ namespace pwiz.Skyline
                 if (calcIrt == null)
                 {
                     // If there is no iRT calculator, ask the user to create one
-                    using (var dlg = new CreateIrtCalculatorDlg(doc, DocumentFilePath, Settings.Default.RTScoreCalculatorList, peptideGroups))
+                    using (var dlg = new CreateIrtCalculatorDlg(doc, DocumentFilePath, Settings.Default.RTScoreCalculatorList.ToArray(), peptideGroups))
                     {
                         if (dlg.ShowDialog(this) != DialogResult.OK)
                             return false;
@@ -2984,8 +2988,6 @@ namespace pwiz.Skyline
                                                 resultsAction,
                                                 mergePeptides,
                                                 FindSpectralLibrary,
-                                                Settings.Default.StaticModList,
-                                                Settings.Default.HeavyModList,
                                                 to,
                                                 out firstAddedForFile,
                                                 out nextAdd,
@@ -3691,7 +3693,7 @@ namespace pwiz.Skyline
 
         private void importFeatureDetectionMenuItem_Click(object sender, EventArgs e)
         {
-            ShowImportPeptideSearchDlg(ImportPeptideSearchDlg.Workflow.feature_detection);
+            ShowFeatureDetectionDlg();
         }
 
         private void runPeptideSearchToolStripMenuItem_Click(object sender, EventArgs e)
@@ -3699,25 +3701,19 @@ namespace pwiz.Skyline
             ShowRunPeptideSearchDlg();
         }
 
-        public void ShowImportPeptideSearchDlg(ImportPeptideSearchDlg.Workflow? workflowType)
+        public void ShowImportPeptideSearchDlg(PeptideSearchWizardDlg.Workflow? workflowType)
         {
-            var isFeatureDetection = workflowType is ImportPeptideSearchDlg.Workflow.feature_detection;
-            if (!CheckDocumentExists(isFeatureDetection ?
-                    SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_You_must_save_this_document_before_performing_feature_detection_ :
-                    SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_You_must_save_this_document_before_importing_a_peptide_search_))
+            if (!CheckDocumentExists(SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_You_must_save_this_document_before_importing_a_peptide_search_))
             {
                 return;
             }
             else if (!Document.IsLoaded)
             {
-                MessageDlg.Show(this,
-                    isFeatureDetection ?
-                        SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_The_document_must_be_fully_loaded_before_performing_feature_detection_ :
-                        SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_The_document_must_be_fully_loaded_before_importing_a_peptide_search_);
+                MessageDlg.Show(this, SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_The_document_must_be_fully_loaded_before_importing_a_peptide_search_);
                 return;
             }
 
-            using (var dlg = new ImportPeptideSearchDlg(this, _libraryManager, isFeatureDetection, workflowType))
+            using (var dlg = new ImportPeptideSearchDlg(this, _libraryManager, workflowType))
             {
                 if (dlg.ShowDialog(this) == DialogResult.OK)
                 {
@@ -3727,6 +3723,12 @@ namespace pwiz.Skyline
         }
 
         public void ShowRunPeptideSearchDlg()
+        {
+            ShowRunPeptideSearchDlg(null);
+        }
+
+        /// <param name="directDiaSearchEngine">An engine to search DIA spectra with directly, preselected; null for none</param>
+        private void ShowRunPeptideSearchDlg(SearchEngine? directDiaSearchEngine)
         {
             if (!CheckDocumentExists(SkylineResources.SkylineWindow_ShowRunPeptideSearchDlg_You_must_save_this_document_before_running_a_peptide_search_))
             {
@@ -3738,9 +3740,11 @@ namespace pwiz.Skyline
                 return;
             }
 
-            using (var dlg = new ImportPeptideSearchDlg(this, _libraryManager, true, null))
+            using (var dlg = new RunPeptideSearchDlg(this, _libraryManager, null))
             {
                 dlg.Text = SkylineResources.SkylineWindow_ShowRunPeptideSearchDlg_Run_Peptide_Search;
+                if (directDiaSearchEngine.HasValue)
+                    dlg.PreselectDirectDiaSearch(directDiaSearchEngine.Value);
                 if (dlg.ShowDialog(this) == DialogResult.OK)
                 {
                     // Nothing to do; the dialog does all the work.
@@ -3779,106 +3783,41 @@ namespace pwiz.Skyline
             }
         }
 
+        /// <summary>
+        /// Opens Run Peptide Search set up to search DIA spectra with DIA-NN.
+        /// </summary>
         public void ShowDiannSearchDlg()
         {
-            if (!CheckDocumentExists(SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_You_must_save_this_document_before_importing_a_peptide_search_))
-            {
-                return;
-            }
-            else if (!Document.IsLoaded)
-            {
-                MessageDlg.Show(this, SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_The_document_must_be_fully_loaded_before_importing_a_peptide_search_);
-                return;
-            }
-
-            if (!EnsureDiannInstalled())
-                return;
-
-            using (var dlg = new DiannSearchDlg(this, _libraryManager))
-            {
-                if (dlg.ShowDialog(this) == DialogResult.OK)
-                {
-                    // Nothing to do; the dialog does all the work.
-                }
-            }
+            ShowRunPeptideSearchDlg(SearchEngine.DIANN);
         }
 
         /// <summary>
-        /// Loops until DIA-NN is installed, the user lets us install it, or the user cancels.
-        /// Returns true if DIA-NN is available, false if the user declined to proceed.
-        /// If the Windows uninstall registry exposes an existing DIA-NN install, the user
-        /// is asked whether to reuse that install or download our bundled version.
+        /// Opens Run Peptide Search set up to search DIA spectra with Osprey.
         /// </summary>
-        private bool EnsureDiannInstalled()
-        {
-            if (!File.Exists(DiannHelpers.DiannBinary))
-            {
-                var registered = DiannHelpers.TryGetRegisteredDiannPath();
-                if (!string.IsNullOrEmpty(registered))
-                {
-                    var choice = MultiButtonMsgDlg.Show(this,
-                        string.Format(AlertsResources.EnsureDiannInstalled_Use_existing_or_download__0____1__,
-                            registered, DiannHelpers.DIANN_VERSION),
-                        AlertsResources.EnsureDiannInstalled_Use_Existing,
-                        AlertsResources.EnsureDiannInstalled_Download,
-                        true);
-                    if (choice == DialogResult.Cancel)
-                        return false;
-                    if (choice == DialogResult.Yes)
-                    {
-                        if (Settings.Default.SearchToolList.ContainsKey(SearchToolType.DIANN))
-                            Settings.Default.SearchToolList.Remove(
-                                Settings.Default.SearchToolList[SearchToolType.DIANN]);
-                        Settings.Default.SearchToolList.Add(new SearchTool(SearchToolType.DIANN,
-                            registered, string.Empty, Path.GetDirectoryName(registered), false));
-                    }
-                    // choice == DialogResult.No: fall through to the download dialog
-                }
-            }
-
-            while (!File.Exists(DiannHelpers.DiannBinary))
-            {
-                using var downloadDlg = new DiannDownloadDlg();
-                var result = downloadDlg.ShowDialog(this);
-                if (result == DialogResult.OK)
-                    continue; // download succeeded - loop to re-check
-                if (result == DiannDownloadDlg.SpecifyManuallyResult)
-                {
-                    ShowSearchToolsDlg();
-                    continue; // re-check after user edits the list
-                }
-                return false; // user canceled
-            }
-            return true;
-        }
-
         public void ShowOspreySearchDlg()
         {
-            if (!CheckDocumentExists(SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_You_must_save_this_document_before_importing_a_peptide_search_))
-            {
-                return;
-            }
-            else if (!Document.IsLoaded)
-            {
-                MessageDlg.Show(this, SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_The_document_must_be_fully_loaded_before_importing_a_peptide_search_);
-                return;
-            }
-
-            if (!OspreyInstaller.EnsureInstalled(this))
-                return;
-
-            using (var dlg = new OspreySearchDlg(this, _libraryManager))
-            {
-                if (dlg.ShowDialog(this) == DialogResult.OK)
-                {
-                    // Nothing to do; the dialog does all the work.
-                }
-            }
+            ShowRunPeptideSearchDlg(SearchEngine.Osprey);
         }
 
         public void ShowFeatureDetectionDlg()
         {
-            ShowImportPeptideSearchDlg(ImportPeptideSearchDlg.Workflow.feature_detection);
+            if (!CheckDocumentExists(SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_You_must_save_this_document_before_performing_feature_detection_))
+            {
+                return;
+            }
+            else if (!Document.IsLoaded)
+            {
+                MessageDlg.Show(this, SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_The_document_must_be_fully_loaded_before_performing_feature_detection_);
+                return;
+            }
+
+            using (var dlg = new RunPeptideSearchDlg(this, _libraryManager, PeptideSearchWizardDlg.Workflow.feature_detection))
+            {
+                if (dlg.ShowDialog(this) == DialogResult.OK)
+                {
+                    // Nothing to do; the dialog does all the work.
+                }
+            }
         }
 
         private bool CheckDocumentExists(String errorMsg)
@@ -3964,7 +3903,7 @@ namespace pwiz.Skyline
             }
             catch (Exception e)
             {
-                ExceptionUtil.DisplayOrReportException(this, e);
+                ExceptionUtilUI.DisplayOrReportException(this, e);
             }
         }
 
@@ -4039,7 +3978,7 @@ namespace pwiz.Skyline
                 if (newServer == null)
                     return;
 
-                servers.Add(newServer);
+                Settings.Default.ServerList = servers = servers.ChangeAdd(newServer);
             }
             if (!servers.Any(server => server.HasUserAccount())) // None of the servers have a user account
             {
@@ -4071,7 +4010,7 @@ namespace pwiz.Skyline
                             alertDlg.ShowAndDispose(this);
                             return;
                         }
-                        servers[0] = editedServer; // Replace with edited server
+                        Settings.Default.ServerList = servers = servers.ChangeItemAt(0, editedServer); // Replace with edited server
                     }
                     else
                     {
@@ -4092,7 +4031,7 @@ namespace pwiz.Skyline
                         alertDlg.ShowAndDispose(this);
                         return;
                     }
-                    servers.Add(newServer);
+                    Settings.Default.ServerList = servers = servers.ChangeAdd(newServer);
                 }
             }
 
@@ -4108,7 +4047,7 @@ namespace pwiz.Skyline
                 }
                 catch (Exception e)
                 {
-                    ExceptionUtil.DisplayOrReportException(this, e);
+                    ExceptionUtilUI.DisplayOrReportException(this, e);
                     return;
                 }
             }

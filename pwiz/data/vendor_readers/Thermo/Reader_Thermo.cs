@@ -35,6 +35,13 @@ public sealed class Reader_Thermo : IReader
     public string TypeName => "Thermo RAW";
 
     /// <inheritdoc/>
+#if NO_VENDOR_SUPPORT
+    public bool IsReadSupported => false;
+#else
+    public bool IsReadSupported => true;
+#endif
+
+    /// <inheritdoc/>
     public CVID CvType => CVID.MS_Thermo_RAW_format;
 
     /// <inheritdoc/>
@@ -154,6 +161,7 @@ public sealed class Reader_Thermo : IReader
         {
             // If we're here mid-init, raw was never handed off. Release the native SDK
             // handle so the file lock drops. Skyline's error-path tests rely on this.
+            // ReSharper disable once ConstantConditionalAccessQualifier
             raw?.Dispose();
             throw;
         }

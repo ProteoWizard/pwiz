@@ -201,50 +201,65 @@ public sealed class ReaderConfig
     public bool VerifyNonEmptySpectraAtIndex { get; set; }
 
     /// <summary>
-    /// Threads used to decode mzML binary arrays. 1 (the default) decodes inline on the
-    /// read thread, which is the original behaviour; higher values parse a batch of spectra
-    /// with decoding deferred and then decode them in parallel.
+    /// Threads the indexed mzML reader uses to parse ahead of a caller walking the spectra
+    /// forward. 0 (the default) chooses for the machine: <see cref="DefaultMzmlDecodeThreads"/>.
+    /// 1 parses each spectrum on the calling thread as it is asked for; higher values start
+    /// that many worker threads, which read and parse the spectra ahead of the caller.
     /// </summary>
     /// <remarks>
-    /// Off by default because the host, not this library, knows what else is already running.
-    /// The two shapes differ enough that neither default suits both:
     /// <list type="bullet">
     ///   <item>
-    ///     Skyline and MsConvertGUI process multiple FILES at once. That is the established
-    ///     answer for vendor formats, which are not purely I/O bound and go faster several at
-    ///     a time - and where per-file threading is the only safe axis, since a vendor reader
-    ///     is thread-safe on its own thread but not necessarily for concurrent spectrum
-    ///     retrieval. A host doing that should leave this at 1 rather than go wide underneath
-    ///     its own parallelism.
+    ///     Measured on a 3.85 GB Astral mzML (163,594 spectra) already in the operating
+    ///     system's cache, walking every spectrum with its peaks and nothing else: 1 thread
+    ///     15 s, 2 threads 8.4 s, 4 threads 5.5 s, 8 threads 4.2 s, 16 threads 4.8 s. Read cold
+    ///     from a hard drive the same file takes 19 s at 1 thread and 18 s at 8, where the disk
+    ///     is the limit; cold from an NVMe drive, 15 s and 3.9 s. More than 8 buys nothing,
+    ///     which is where the default stops.
     ///   </item>
     ///   <item>
-    ///     A host that reads one file at a time should set it, but modestly: measured on a
-    ///     5.99 GB Astral mzML, 1 thread takes 83.4s and 8 takes 54.6s, after which the curve
-    ///     is flat - 16, 24 and 32 all land within a second of 8. The floor is the XML parse,
-    ///     which stays serial, so past the knee extra threads only add memory pressure (each
-    ///     batch holds 64 spectra). 8 is a reasonable default; core count buys nothing.
-    ///     Osprey funnels its reads through a one-permit gate, so its read phase has the
-    ///     machine to itself and nothing competes with the decode.
+    ///     The workers run only as fast as the caller takes spectra from them: they wait once
+    ///     a few hundred spectra are parsed ahead. A host that reads several FILES at once, as
+    ///     Skyline and MsConvertGUI do, therefore gets that many sets of workers, each paced
+    ///     by its own consumer. Such a host can set a smaller count per file; none has been
+    ///     measured to need it.
     ///   </item>
     /// </list>
     /// <para>
-    /// Read-ahead engages only for a caller walking indices FORWARD. Anything else - reading
-    /// backward, by permutation, strided, or metadata-then-peaks for the same index - falls
-    /// back to the original per-spectrum path. Measured on the same 5.99 GB file, a reverse
-    /// walk takes 81.2s and a random walk 82.4s whether this is 1 or 8, so a non-linear
-    /// reader pays nothing for having it on; it simply gains nothing.
+    /// Whatever this is set to, a caller walking indices FORWARD and asking for peaks is served
+    /// from windows: the bytes of a run of consecutive spectra, read from the file in one
+    /// forward read through a handle opened for sequential access. At 1 the window is 64
+    /// spectra, read on the second forward read in a row, and each spectrum is parsed from it
+    /// as it is asked for, so nothing but the encoded bytes is held. Above 1, each worker in
+    /// turn reads a window of 16 spectra and parses it while the next worker reads the one
+    /// after; the workers keep within a few hundred spectra (and 32 MB of encoded bytes) of
+    /// the caller, and that many decoded spectra are held. They start on the third forward
+    /// read in a row, follow a caller that passes over a few spectra or reads a spectrum's
+    /// metadata before its peaks, sit out a single read elsewhere, and stop when the caller
+    /// leaves the walk, when the list is disposed, at the end of the spectra, or after five
+    /// seconds in which the caller takes nothing from them. Anything else - reading backward,
+    /// by permutation, in wide strides or metadata only - takes the original seek-and-parse
+    /// path and pays nothing.
     /// </para>
     /// <para>
-    /// Note what this does and does not parallelise. The XML parse stays single-threaded on
-    /// the one stream; only the base64/zlib decode of already-extracted payloads goes wide. So
-    /// no reader is ever asked for spectra concurrently, and this composes with a host's
-    /// per-file parallelism rather than contending with it for thread-safety. It is honoured
-    /// by the mzML reader alone, in the same way <see cref="VerifyNonEmptySpectraAtIndex"/> is
-    /// read by one reader. Values below 1 are treated as 1, and the count is clamped to the
-    /// processor count.
+    /// No reader is ever asked for spectra concurrently by this: the list still serves one
+    /// caller at a time. So it composes with a host's per-file parallelism rather than
+    /// contending with it for thread-safety. It is honoured by the mzML reader alone, in the
+    /// same way <see cref="VerifyNonEmptySpectraAtIndex"/> is read by one reader; mzMLb, whose
+    /// arrays live in HDF5, always reads one spectrum at a time. Values below 1 mean the
+    /// default, and the count is clamped to the processor count.
     /// </para>
     /// </remarks>
-    public int MzmlDecodeThreads { get; set; } = 1;
+    public int MzmlDecodeThreads { get; set; }
+
+    /// <summary>
+    /// The thread count <see cref="MzmlDecodeThreads"/> stands for when left at 0: half the
+    /// processors this process may use, at least 1 and at most 8. Half, because the count is
+    /// of logical processors and the caller needs some for what it does with the spectra;
+    /// <see cref="System.Environment.ProcessorCount"/> already reflects a container's or a
+    /// virtual machine's limit.
+    /// </summary>
+    public static int DefaultMzmlDecodeThreads =>
+        System.Math.Max(1, System.Math.Min(8, System.Environment.ProcessorCount / 2));
 
     /// <summary>
     /// When true, MS2+ spectra without precursor info are kept rather than dropped. The
@@ -285,7 +300,7 @@ public sealed class ReaderConfig
 
     /// <summary>
     /// Encodes <paramref name="sdkDate"/> as an mzML <c>startTimeStamp</c> attribute string
-    /// (<c>YYYY-MM-DDTHH:MM:SSZ</c>), applying the cpp-equivalent host-tz adjustment when
+    /// (<c>YYYY-MM-DDTHH:MM:SSZ</c>), applying the host time zone adjustment when
     /// <paramref name="adjustToHostTimeZone"/> is set. Returns <c>null</c> for the default
     /// <see cref="DateTime"/>.
     /// </summary>
@@ -299,15 +314,30 @@ public sealed class ReaderConfig
     /// cpp did not were the reason msconvert-sharp's timestamps drifted from msconvert's.
     /// </param>
     /// <remarks>
-    /// Mirrors cpp <c>ShimadzuReader.cpp:365-388</c> / <c>WiffFile.cpp::getSampleAcquisitionTime</c>:
-    /// take the SDK's <see cref="DateTime"/> as a naive wall clock and - if the flag is set - add
-    /// <c>universal_time - local_time</c>, producing the local wall-clock value tagged with a
-    /// <c>Z</c> suffix. cpp's logic is questionable as a "real" UTC value but it's the canonical
-    /// msconvert behavior, so we match byte-for-byte. Note the conversion to UTC is NOT done
+    /// Follows cpp <c>ShimadzuReader.cpp:365-388</c> / <c>WiffFile.cpp::getSampleAcquisitionTime</c>,
+    /// except for the date of the offset: take the SDK's <see cref="DateTime"/> as a naive wall clock
+    /// and - if the flag is set - add <c>universal_time - local_time</c> on the acquisition date,
+    /// producing the UTC time of that clock time in the host's zone, tagged with a <c>Z</c> suffix.
+    /// cpp takes the difference on the date of reading, so for a file read on the other side of a
+    /// DST change from its acquisition, cpp msconvert's result is an hour off from this one.
+    /// Note the conversion to UTC is NOT done
     /// here: <c>ShimadzuReader.cpp:370</c> is the only cpp vendor reader that calls
     /// <c>ToUniversalTime</c>, and it does so before this point, so only Shimadzu's caller does.
     /// </remarks>
     public static string? FormatStartTimeStamp(DateTime sdkDate, bool adjustToHostTimeZone)
+    {
+        return FormatStartTimeStamp(sdkDate, adjustToHostTimeZone, TimeZoneInfo.Local);
+    }
+
+    /// <summary>
+    /// <see cref="FormatStartTimeStamp(DateTime, bool)"/> with the host time zone supplied by the caller,
+    /// so a test gives the same result on any computer.
+    /// </summary>
+    /// <param name="sdkDate">The vendor SDK's acquisition time, unmodified.</param>
+    /// <param name="adjustToHostTimeZone">See <see cref="FormatStartTimeStamp(DateTime, bool)"/>.</param>
+    /// <param name="hostZone">The time zone the file is read in.</param>
+    internal static string? FormatStartTimeStamp(DateTime sdkDate, bool adjustToHostTimeZone,
+        TimeZoneInfo hostZone)
     {
         if (sdkDate == default) return null;
 
@@ -319,12 +349,12 @@ public sealed class ReaderConfig
         DateTime stamp = ClampToBoostDateRange(DateTime.SpecifyKind(sdkDate, DateTimeKind.Unspecified));
         if (adjustToHostTimeZone)
         {
-            // cpp: pt + (universal_time() - local_time()), i.e. plus the host's current offset
-            // from UTC. GetUtcOffset returns local-minus-UTC (-04:00 on EDT), so subtracting it
-            // adds the same amount. Both use "now" rather than the file's date, so a file
-            // acquired under the other side of DST gets today's offset - matching cpp, quirk
-            // and all.
-            stamp -= TimeZoneInfo.Local.GetUtcOffset(DateTime.Now);
+            // Adds the host's offset from UTC on the acquisition date. GetUtcOffset returns
+            // local-minus-UTC (-04:00 on EDT), so subtracting it adds the same amount. stamp has
+            // Kind=Unspecified, so it is read as a local clock time in hostZone. cpp used the
+            // offset at the time of reading, which shifted the result by an hour when the file
+            // was read on the other side of a DST change from its acquisition.
+            stamp -= hostZone.GetUtcOffset(stamp);
         }
         return $"{stamp.Year:D4}-{stamp.Month:D2}-{stamp.Day:D2}T{stamp.Hour:D2}:{stamp.Minute:D2}:{stamp.Second:D2}Z";
     }
@@ -419,6 +449,15 @@ public interface IReader
 {
     /// <summary>Stable string identifier for this reader (e.g. "mzML", "MGF").</summary>
     string TypeName { get; }
+
+    /// <summary>
+    /// True when this build can read the format, false when it can only identify it. A vendor
+    /// reader built without its vendor's libraries still registers and still answers
+    /// <see cref="Identify"/>, but its <see cref="Read"/> throws
+    /// <see cref="VendorSupportNotEnabledException"/>; this lets a caller ask which case it is
+    /// without a file to try. Fixed when the reader is compiled.
+    /// </summary>
+    bool IsReadSupported => true;
 
     /// <summary>
     /// CV accession for the file format this reader produces
