@@ -479,6 +479,9 @@ namespace SkylineTester
         {
             var configsRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                 "AppData/Local/University_of_Washington");
+            // Only .NET Framework builds wrote here, so a newer machine or account has no such folder
+            if (!Directory.Exists(configsRoot))
+                return;
             foreach (var configDir in Directory.EnumerateDirectories(configsRoot, "TestRunner.exe*"))
             {
                 Try.Multi<Exception>(() => Directory.Delete(configDir, true), 4, false);

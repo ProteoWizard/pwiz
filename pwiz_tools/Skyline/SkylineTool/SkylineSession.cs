@@ -22,6 +22,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.Versioning;
 using System.Text.Json;
 
 namespace SkylineTool
@@ -39,6 +40,8 @@ namespace SkylineTool
     /// skyline.Call(client => client.RunCommand(new[] { "--integrate-all" }));
     /// </code>
     /// </summary>
+    // Connects through SkylineJsonToolClient, which needs Windows named pipes
+    [SupportedOSPlatform("windows")]
     public class SkylineSession
     {
         /// <summary>

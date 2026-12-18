@@ -51,11 +51,11 @@ namespace pwiz.SkylineTestFunctional
 
         protected override void DoTest()
         {
-            Settings.Default.ToolList.Clear();
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
 
             /* Running in a loop want to move the toolDir out of the way.
              */
-            using (new MovedDirectory(ToolDescriptionHelpers.GetToolsDirectory(), Skyline.Program.StressTest))
+            using (new MovedDirectory(ToolDescriptionHelpers.GetToolsDirectory(), Skyline.ProgramContext.StressTest))
             {
                 //WaitForCondition(2*1000, () => !Directory.Exists(ToolDescriptionHelpers.GetToolsDirectory()));
                 ClearAllTools();
@@ -70,7 +70,7 @@ namespace pwiz.SkylineTestFunctional
 
                 TestToolDirMacro();
 
-                if (!Skyline.Program.StressTest)
+                if (!Skyline.ProgramContext.StressTest)
                 {
                     /* This test creates TestArgsCollector.Dll a file that cannot be deleted in this instance of skyline
                      * after running the tool. */
@@ -98,7 +98,7 @@ namespace pwiz.SkylineTestFunctional
                 TestCanceledProgramInstall();
 
                 ClearAllTools();
-                if (Skyline.Program.StressTest)
+                if (Skyline.ProgramContext.StressTest)
                 {
                     // If TestArgsCollector is run this will fail. Only run when looping.
                     AssertCleared();
@@ -402,7 +402,7 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.AreEqual("InfoPackage", string.Join(", ", packages.Select(package => package.Name)));
             foreach (var tool in retval.ValidToolsFound)
             {
-                Settings.Default.ToolList.Remove(tool);
+                Settings.Default.ToolList = Settings.Default.ToolList.ChangeRemove(tool);
             }
         }
 
@@ -478,7 +478,7 @@ namespace pwiz.SkylineTestFunctional
                 checkAgainstSkylineSchema: false);
             foreach (var tool in retval.ValidToolsFound)
             {
-                Settings.Default.ToolList.Remove(tool);
+                Settings.Default.ToolList = Settings.Default.ToolList.ChangeRemove(tool);
             }
 
             // A version of Skyline older than the tool's minimum refuses to install it
@@ -488,7 +488,7 @@ namespace pwiz.SkylineTestFunctional
                     ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport()),
                 string.Format(
                     ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
-                    manifest.Name.Text, Skyline.Program.Name, nextMajorVersion, skylineVersion));
+                    manifest.Name.Text, Skyline.ProgramContext.Name, nextMajorVersion, skylineVersion));
 
             // Nor a tool with menu items, none of them for this version of Skyline, which would
             // replace an installed version of the tool with nothing
@@ -501,7 +501,7 @@ namespace pwiz.SkylineTestFunctional
                     ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport()),
                 string.Format(
                     ToolsResources.ToolManifest_GetIncompatibilityMessage_The_tool__0__has_no_Tools_menu_items_for__1__version__2__,
-                    manifest.Name.Text, Skyline.Program.Name, skylineVersion));
+                    manifest.Name.Text, Skyline.ProgramContext.Name, skylineVersion));
 
             // Nor does it install a tool whose menu items run only on other platforms
             manifest.MenuItems.Clear();
@@ -537,7 +537,7 @@ namespace pwiz.SkylineTestFunctional
             WriteToolInfFile(toolPath, ToolInstaller.INFO_PROPERTIES,
                 "Name = HiddenToolManifestTest", "Version = 1.0", "Identifier = HiddenToolManifestTest");
 
-            Settings.Default.ToolList.Clear();
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
             var retval = ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport());
             AssertEx.AreEqual("Shown, Hidden", string.Join(", ", retval.ValidToolsFound.Select(tool => tool.Title)));
             var hiddenTool = retval.ValidToolsFound[1];
@@ -555,7 +555,7 @@ namespace pwiz.SkylineTestFunctional
                 Assert.AreEqual("Shown", SkylineWindow.GetToolText(0));
                 Assert.AreEqual("Hidden", SkylineWindow.GetToolText(1));
             });
-            Settings.Default.ToolList.Clear();
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
             RunUI(() => SkylineWindow.PopulateToolsMenu(false));
         }
 
@@ -638,7 +638,7 @@ namespace pwiz.SkylineTestFunctional
 
         private void ClearAllTools()
         {
-            Settings.Default.ToolList.Clear();
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
             string toolsDir = ToolDescriptionHelpers.GetToolsDirectory();
             DirectoryEx.SafeDelete(toolsDir);
         }

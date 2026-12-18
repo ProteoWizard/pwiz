@@ -60,7 +60,7 @@ namespace pwiz.Skyline.ToolsUI
 
             InitializeComponent();
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
             // Drawn here, to strike out the tools this Skyline cannot install
             listBoxTools.ItemHeight = listBoxTools.Font.Height;
         }
@@ -253,13 +253,13 @@ namespace pwiz.Skyline.ToolsUI
             if (manifest.MinSkylineVersion != null)
             {
                 lines.Add(string.Format(ToolsUIResources.ToolStoreDlg_GetSkylineVersionText_Requires__0__version__1__or_later_,
-                    Program.Name, manifest.MinSkylineVersion));
+                    ProgramContext.Name, manifest.MinSkylineVersion));
             }
             var newerMenuItemVersion = manifest.GetNextMenuItemVersion(ToolManifest.CurrentSkylineVersion, ToolManifestMenuItem.CurrentPlatform);
             if (newerMenuItemVersion != null)
             {
                 lines.Add(string.Format(ToolsUIResources.ToolStoreDlg_GetSkylineVersionText_More_of_this_tool_s_menu_items_are_available_in__0__version__1__and_later_,
-                    Program.Name, newerMenuItemVersion));
+                    ProgramContext.Name, newerMenuItemVersion));
             }
             return lines.Any() ? TextUtil.LineSeparate(lines) : null;
         }
@@ -356,7 +356,7 @@ namespace pwiz.Skyline.ToolsUI
                 catch (Exception ex)
                 {
                     // FileSaver.Dispose() will auto-delete ~SK*.tmp
-                    ExceptionUtil.DisplayOrReportException(this, ex);
+                    ExceptionUtilUI.DisplayOrReportException(this, ex);
                 }
             }
         }
@@ -745,7 +745,7 @@ namespace pwiz.Skyline.ToolsUI
     {
         public static Image DefaultImage
         {
-            get { return Resources.ExternalTool; }
+            get { return ImageResources.ExternalTool; }
         }
 
         public static IToolStoreClient ToolStoreClient { get; set; }
@@ -788,7 +788,7 @@ namespace pwiz.Skyline.ToolsUI
             return tool != null ? tool.PackageVersion : null;
         }
 
-        public static IEnumerable<ToolDescription> UpdatableTools(IList<ToolDescription> tools)
+        public static IEnumerable<ToolDescription> UpdatableTools(IEnumerable<ToolDescription> tools)
         {
             return tools.Where(description => !string.IsNullOrWhiteSpace(description.PackageVersion));
         }

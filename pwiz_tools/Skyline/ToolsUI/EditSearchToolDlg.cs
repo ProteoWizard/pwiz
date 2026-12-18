@@ -39,7 +39,7 @@ namespace pwiz.Skyline.ToolsUI
         public EditSearchToolDlg(IEnumerable<SearchTool> existing)
         {
             _existing = existing;
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
             InitializeComponent();
 
             // Osprey is unreleased, and not a tool to add in a released build

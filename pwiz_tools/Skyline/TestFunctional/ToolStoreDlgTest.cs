@@ -55,7 +55,7 @@ namespace pwiz.SkylineTestFunctional
         protected override void DoTest()
         {
             // clear out the list of tools
-            Settings.Default.ToolList.Clear();
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
             
             TestStoreLoad();
             TestToolDownload();
@@ -129,7 +129,7 @@ namespace pwiz.SkylineTestFunctional
             // Too new for this Skyline
             TestIncompatibleManifestTool(manifest,
                 string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
-                    manifestName, Skyline.Program.Name, nextMajorVersion, skylineVersion));
+                    manifestName, Skyline.ProgramContext.Name, nextMajorVersion, skylineVersion));
 
             // Installable, with a menu item that needs a newer Skyline
             manifest.MinSkylineVersion = new Version(1, 0);
@@ -145,9 +145,9 @@ namespace pwiz.SkylineTestFunctional
                 Assert.AreEqual(manifestName, toolStoreDlg.SelectedToolText);
                 Assert.AreEqual(GetExpectedDescription(manifest, TextUtil.LineSeparate(
                     string.Format(ToolsUIResources.ToolStoreDlg_GetSkylineVersionText_Requires__0__version__1__or_later_,
-                        Skyline.Program.Name, manifest.MinSkylineVersion),
+                        Skyline.ProgramContext.Name, manifest.MinSkylineVersion),
                     string.Format(ToolsUIResources.ToolStoreDlg_GetSkylineVersionText_More_of_this_tool_s_menu_items_are_available_in__0__version__1__and_later_,
-                        Skyline.Program.Name, nextMajorVersion))), toolStoreDlg.DescriptionText);
+                        Skyline.ProgramContext.Name, nextMajorVersion))), toolStoreDlg.DescriptionText);
                 Assert.IsTrue(toolStoreDlg.InstallEnabled);
             });
             OkDialog(toolStoreDlg, toolStoreDlg.CancelButton.PerformClick);
@@ -160,7 +160,7 @@ namespace pwiz.SkylineTestFunctional
             });
             TestIncompatibleManifestTool(manifest,
                 string.Format(ToolsResources.ToolManifest_GetIncompatibilityMessage_The_tool__0__has_no_Tools_menu_items_for__1__version__2__,
-                    manifestName, Skyline.Program.Name, skylineVersion));
+                    manifestName, Skyline.ProgramContext.Name, skylineVersion));
 
             // Menu items only for other platforms
             manifest.MenuItems.Clear();
@@ -265,7 +265,7 @@ namespace pwiz.SkylineTestFunctional
         // tool is installed but not the most recent version
         private void TestToolOldVersion()
         {
-            Settings.Default.ToolList.Add(GetSampleToolDescription(true));
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeAdd(GetSampleToolDescription(true));
             using var client = CreateToolStoreClient();
             var toolStoreDlg = ShowDialog<ToolStoreDlg>(() => ShowToolStore(client));
             Assert.AreEqual(1, toolStoreDlg.ToolCount);
@@ -274,13 +274,13 @@ namespace pwiz.SkylineTestFunctional
             Assert.IsTrue(toolStoreItem.Installed);
             Assert.IsFalse(toolStoreItem.IsMostRecentVersion);
             OkDialog(toolStoreDlg, toolStoreDlg.CancelButton.PerformClick);
-            Settings.Default.ToolList.Clear();
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
         }
 
         // tool is installed and is the most recent version
         private void TestToolFullyUpdated()
         {
-            Settings.Default.ToolList.Add(GetSampleToolDescription(false));
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeAdd(GetSampleToolDescription(false));
             using var client = CreateToolStoreClient();
             var toolStoreDlg = ShowDialog<ToolStoreDlg>(() => ShowToolStore(client));
             Assert.AreEqual(1, toolStoreDlg.ToolCount);
@@ -289,7 +289,7 @@ namespace pwiz.SkylineTestFunctional
             Assert.IsTrue(toolStoreItem.Installed);
             Assert.IsTrue(toolStoreItem.IsMostRecentVersion);
             OkDialog(toolStoreDlg, toolStoreDlg.CancelButton.PerformClick);
-            Settings.Default.ToolList.Clear();
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
         }
 
         // adding multiple tools to the store
@@ -381,14 +381,14 @@ namespace pwiz.SkylineTestFunctional
                     Assert.AreEqual(COMMAND, configureToolsDlg.ToolList[0].Command);
                 });
             OkDialog(configureToolsDlg, configureToolsDlg.Cancel);
-            Settings.Default.ToolList.Clear();
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
         }
 
         // tests reinstallation
         private void TestReinstall()
         {
             // change the output to immediate window flag to true
-            Settings.Default.ToolList.Add(new ToolDescription(GetSampleToolDescription(false)) {OutputToImmediateWindow = true});
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeAdd(new ToolDescription(GetSampleToolDescription(false)) {OutputToImmediateWindow = true});
             var configureToolsDlg = ShowDialog<ConfigureToolsDlg>(SkylineWindow.ShowConfigureToolsDlg);
             using var client = CreateToolStoreClient();
             var toolStoreDlg = ShowDialog<ToolStoreDlg>(configureToolsDlg.AddFromWeb);
@@ -397,7 +397,7 @@ namespace pwiz.SkylineTestFunctional
             OkDialog(configureToolsDlg, configureToolsDlg.OkDialog);
             // on reinstall, it should be back to normal
             Assert.IsFalse(Settings.Default.ToolList.First().OutputToImmediateWindow);
-            Settings.Default.ToolList.Clear();
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
         }
 
         private static void AssertToolItemEquality(ToolStoreItem tool1, ToolStoreItem tool2)

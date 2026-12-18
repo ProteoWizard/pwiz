@@ -193,7 +193,7 @@ namespace pwiz.CommonMsData
 
         public override string GetFileNameWithoutExtension()
         {
-            return Path.GetFileNameWithoutExtension(FilePath);
+            return Path.GetFileNameWithoutExtension(GetFileName());
         }
 
         public override string GetExtension()
@@ -203,7 +203,7 @@ namespace pwiz.CommonMsData
 
         public override string GetFileName()
         {
-            return Path.GetFileName(FilePath);
+            return PathEx.GetFileNameFromAnyPath(FilePath);
         }
 
         public override int GetSampleIndex()

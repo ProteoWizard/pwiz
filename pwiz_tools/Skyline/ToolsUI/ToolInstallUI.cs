@@ -83,7 +83,7 @@ namespace pwiz.Skyline.ToolsUI
                     return;
                 }
 
-                ExceptionUtil.DisplayOrReportException(parent, x, Resources.ConfigureToolsDlg_GetZipFromWeb_Error_connecting_to_the_Tool_Store_);
+                ExceptionUtilUI.DisplayOrReportException(parent, x, Resources.ConfigureToolsDlg_GetZipFromWeb_Error_connecting_to_the_Tool_Store_);
             }
         }
 
@@ -187,7 +187,7 @@ namespace pwiz.Skyline.ToolsUI
             }
             catch (Exception x)
             {
-                ExceptionUtil.DisplayOrReportException(parent, x,
+                ExceptionUtilUI.DisplayOrReportException(parent, x,
                     ToolsUIResources.ToolInstallUI_UpdateDotNetRuntimes_The_tool_is_installed__but_the__NET_runtime_it_needs_could_not_be_downloaded__Skyline_will_try_again_when_you_run_the_tool_);
             }
         }

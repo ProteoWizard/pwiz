@@ -946,9 +946,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
             LastRunResult = result;
             if (IsFeatureDetectionWorkflow)
-                Settings.Default.SpectralLibraryList.Add(result.LibrarySpec); // Won't displace the current document library
+                Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeAdd(result.LibrarySpec); // Won't displace the current document library
             else
-                Settings.Default.SpectralLibraryList.Insert(0, result.LibrarySpec);
+                Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeInsert(0, result.LibrarySpec);
 
             var docNew = result.Document;
             if (result.RetentionTimePredictor != null)
@@ -1036,7 +1036,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private void RunFailed(Exception x)
         {
             SearchControl.AddLogLine(x.Message);
-            ExceptionUtil.DisplayOrReportException(this, x);
+            ExceptionUtilUI.DisplayOrReportException(this, x);
             RunFinished(false);
         }
 
@@ -1212,7 +1212,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             foreach (var defaultPreset in presets.GetDefaults())
             {
                 if (!presets.Any(p => p.Name == defaultPreset.Name))
-                    presets.Insert(0, defaultPreset);
+                    presets = presets.ChangeInsert(0, defaultPreset);
             }
 
             // Move in the presets the DIA-NN Search wizard saved, now that DIA-NN searches run here
@@ -1222,10 +1222,15 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             foreach (var preset in savedDiannPresets)
             {
                 // A preset of another engine may have the same name
-                var name = Helpers.GetUniqueName(preset.Name, n => !presets.Any(p => p.Name == n));
-                presets.Add(name == preset.Name ? preset : (SearchSettingsPreset) preset.ChangeName(name));
-                diannPresets.Remove(preset);
+                var presetsSoFar = presets;
+                var name = Helpers.GetUniqueName(preset.Name, n => !presetsSoFar.Any(p => p.Name == n));
+                presets = presets.ChangeAdd(name == preset.Name ? preset : (SearchSettingsPreset) preset.ChangeName(name));
+                diannPresets = diannPresets.ChangeRemove(preset);
             }
+            if (!ReferenceEquals(presets, Settings.Default.SearchSettingsPresets))
+                Settings.Default.SearchSettingsPresets = presets;
+            if (!ReferenceEquals(diannPresets, Settings.Default.DiannSearchSettingsPresets))
+                Settings.Default.DiannSearchSettingsPresets = diannPresets;
         }
 
         private void LoadPresetList(string selectedName)
@@ -1303,7 +1308,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// </summary>
         public void AddImportedPreset(SearchSettingsPreset preset)
         {
-            Settings.Default.SearchSettingsPresets.Add(preset);
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeAdd(preset);
             LoadPresetList(preset.Name);
             ApplyPreset(preset);
         }
@@ -1368,7 +1373,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     if (defaultEnzyme != null)
                     {
                         if (!Settings.Default.EnzymeList.ContainsKey(preset.EnzymeName))
-                            Settings.Default.EnzymeList.Add(defaultEnzyme);
+                            Settings.Default.EnzymeList = Settings.Default.EnzymeList.ChangeAdd(defaultEnzyme);
                         ImportFastaControl.Enzyme = defaultEnzyme;
                     }
                 }
@@ -1430,11 +1435,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     false, MessageBoxButtons.YesNo);
                 if (result != DialogResult.Yes)
                     return;
-                Settings.Default.SearchSettingsPresets.Remove(existingPreset);
+                Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeRemove(existingPreset);
             }
 
             var preset = BuildPresetFromCurrentSettings(name);
-            Settings.Default.SearchSettingsPresets.Add(preset);
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeAdd(preset);
             LoadPresetList(name);
         }
 
@@ -1554,10 +1559,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
             var existingPreset = Settings.Default.SearchSettingsPresets.FirstOrDefault(w => w.Name == name);
             if (existingPreset != null)
-                Settings.Default.SearchSettingsPresets.Remove(existingPreset);
+                Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeRemove(existingPreset);
 
             var preset = BuildPresetFromCurrentSettings(name);
-            Settings.Default.SearchSettingsPresets.Add(preset);
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeAdd(preset);
             LoadPresetList(name);
         }
 
@@ -1565,10 +1570,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
             var existingPreset = Settings.Default.SearchSettingsPresets.FirstOrDefault(w => w.Name == presetName);
             if (existingPreset != null)
-                Settings.Default.SearchSettingsPresets.Remove(existingPreset);
+                Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeRemove(existingPreset);
 
             var preset = SearchSettingsParamsFileParser.ImportFromFile(filePath, presetName);
-            Settings.Default.SearchSettingsPresets.Add(preset);
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeAdd(preset);
             LoadPresetList(presetName);
             ApplyPreset(preset);
         }
