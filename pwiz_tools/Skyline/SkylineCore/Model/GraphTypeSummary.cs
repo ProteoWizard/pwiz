@@ -20,10 +20,8 @@
 
 using System;
 
-namespace pwiz.Skyline.Controls.Graphs
+namespace pwiz.Skyline.Model
 {
-    // In SkylineCore because Settings persists lists of it (AreaGraphTypes, RTGraphTypes, ...);
-    // the namespace is the one the graphs that use it have always had.
     [Flags]
     public enum GraphTypeSummary
     {

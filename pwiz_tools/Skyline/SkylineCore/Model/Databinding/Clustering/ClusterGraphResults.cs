@@ -24,7 +24,7 @@ using pwiz.Common.DataAnalysis.Clustering;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 
-namespace pwiz.Skyline.Controls.Clustering
+namespace pwiz.Skyline.Model.Databinding.Clustering
 {
     public class ClusterGraphResults
     {

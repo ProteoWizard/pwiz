@@ -35,6 +35,7 @@ using pwiz.Skyline.Alerts;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls.Clustering;
 using pwiz.Skyline.Model.Databinding;
+using pwiz.Skyline.Model.Databinding.Clustering;
 using pwiz.Skyline.Model.Databinding.Collections;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.UtilUI;

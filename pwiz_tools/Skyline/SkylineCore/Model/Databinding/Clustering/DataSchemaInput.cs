@@ -18,7 +18,7 @@
  */
 using pwiz.Common.DataBinding;
 
-namespace pwiz.Skyline.Controls.Clustering
+namespace pwiz.Skyline.Model.Databinding.Clustering
 {
     public class DataSchemaInput
     {
