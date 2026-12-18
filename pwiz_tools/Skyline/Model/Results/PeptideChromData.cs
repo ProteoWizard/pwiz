@@ -25,6 +25,7 @@ using pwiz.Common.Collections;
 using pwiz.Common.PeakFinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Results.Algorithms;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
@@ -226,7 +227,10 @@ namespace pwiz.Skyline.Model.Results
 
             // Adjust peak dimensions based on peak picking
             foreach (var chromDataSet in _dataSets)
-                chromDataSet.GeneratePeakData(intersectedTimeIntervals);
+            {
+                chromDataSet.GeneratePeakData(intersectedTimeIntervals,
+                    AlgorithmIntegration.Create(_settings, NodePep, chromDataSet.NodeGroup));
+            }
 
             for (int i = 0; i < _listListPeakSets.Count; i++)
             {

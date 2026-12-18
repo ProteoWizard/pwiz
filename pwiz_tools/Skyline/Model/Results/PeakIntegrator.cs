@@ -19,10 +19,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using pwiz.Algorithms;
 using pwiz.Common.Collections;
 using pwiz.Common.PeakFinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Results.Algorithms;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -50,6 +52,11 @@ namespace pwiz.Skyline.Model.Results
         }
         public ChromSource ChromSource { get; }
 
+        /// <summary>
+        /// The m/z of the ion whose chromatogram this is, or zero if it is not known.
+        /// </summary>
+        public double ProductMz { get; set; }
+
         public IPeakFinder PeakFinder { get; private set; }
         public TimeIntensities InterpolatedTimeIntensities { get; }
         public TimeIntensities RawTimeIntensities { get; }
@@ -68,6 +75,10 @@ namespace pwiz.Skyline.Model.Results
                 // For a triggered acquisition, we just use the start and end time supplied by the
                 // user and Crawdad is not involved with the peak integration.
                 return IntegratePeakWithoutBackground(startTime, endTime, flags);
+            }
+            if (PeakGroupIntegrator.Algorithm != null)
+            {
+                return IntegratePeakWithAlgorithm(startTime, endTime, flags);
             }
             if (PeakFinder == null)
             {
@@ -98,13 +109,87 @@ namespace pwiz.Skyline.Model.Results
 
             var startTime = InterpolatedTimeIntensities.Times[peakMax.StartIndex];
             var endTime = InterpolatedTimeIntensities.Times[peakMax.EndIndex];
-            var chromPeak = new ChromPeak(PeakFinder, interpolatedPeak, flags, InterpolatedTimeIntensities, RawTimeIntensities?.Times, PeakGroupIntegrator.GetMedianChromatogram(startTime, endTime));
+            ChromPeak chromPeak;
             if (!BackgroundSubtraction)
             {
                 chromPeak = IntegratePeakWithoutBackground(startTime, endTime, flags);
             }
+            else if (PeakGroupIntegrator.Algorithm != null)
+            {
+                chromPeak = IntegratePeakWithAlgorithm(startTime, endTime, flags);
+            }
+            else
+            {
+                chromPeak = new ChromPeak(PeakFinder, interpolatedPeak, flags, InterpolatedTimeIntensities, RawTimeIntensities?.Times, PeakGroupIntegrator.GetMedianChromatogram(startTime, endTime));
+            }
 
             return Tuple.Create(chromPeak, interpolatedPeak);
+        }
+
+        /// <summary>
+        /// Returns a ChromPeak with the specified start and end times, measured by the peak
+        /// integration algorithm that the document settings name. The algorithm supplies the
+        /// area, background, height, apex and width. The mass error, the number of points across
+        /// the peak and the peak shape values do not depend on the algorithm.
+        /// </summary>
+        private ChromPeak IntegratePeakWithAlgorithm(float startTime, float endTime, ChromPeak.FlagValues flags)
+        {
+            var measurement = PeakGroupIntegrator.GetMeasurement(this, startTime, endTime);
+            if (measurement == null || !measurement.IsQuantifiable)
+            {
+                return ChromPeak.EMPTY;
+            }
+
+            // Areas from an algorithm are always in units of time
+            flags |= ChromPeak.FlagValues.time_normalized | ChromPeak.FlagValues.peak_truncation_known;
+            if ((measurement.Flags & PeakFlags.fwhm_degenerate) != 0)
+                flags |= ChromPeak.FlagValues.degenerate_fwhm;
+            if ((measurement.Flags & PeakFlags.truncated) != 0)
+                flags |= ChromPeak.FlagValues.peak_truncated;
+
+            var timeIntensities = PeakGroupIntegrator.Algorithm.GetTimeIntensities(this);
+            int startIndex = timeIntensities.IndexOfNearestTime(startTime);
+            int endIndex = timeIntensities.IndexOfNearestTime(endTime);
+            int pointsAcross = RawTimeIntensities != null
+                ? ChromPeak.CountPointsAcross(RawTimeIntensities.Times.AsSpan(), startTime, endTime)
+                : endIndex - startIndex + 1;
+            PeakShapeValues? peakShapeValues = null;
+            var peakShapeStatistics =
+                PeakShapeStatistics.CalculateFromTimeIntensities(timeIntensities, startIndex, endIndex, 0);
+            if (peakShapeStatistics != null)
+            {
+                var medianPeakShape = PeakGroupIntegrator.GetMedianChromatogram(startTime, endTime);
+                peakShapeValues = new PeakShapeValues((float)peakShapeStatistics.StdDevTime,
+                    (float)peakShapeStatistics.Skewness, (float)peakShapeStatistics.Kurtosis,
+                    (float?)medianPeakShape?.GetCorrelation(timeIntensities) ?? 1f);
+            }
+            double fwhm = double.IsNaN(measurement.Fwhm) ? 0 : measurement.Fwhm;
+            return new ChromPeak((float)measurement.ApexTime, startTime, endTime,
+                AlgorithmAdapters.ToChromPeakArea(measurement.Area),
+                AlgorithmAdapters.ToChromPeakArea(measurement.BackgroundArea), (float)measurement.Height, (float)fwhm,
+                flags, GetMassError(timeIntensities, startIndex, endIndex), pointsAcross >= 0 ? pointsAcross : (int?)null,
+                peakShapeValues);
+        }
+
+        /// <summary>
+        /// Returns the mean of the mass errors of the points of a peak, weighted by intensity, or
+        /// null if there are no mass errors.
+        /// </summary>
+        private static double? GetMassError(TimeIntensities timeIntensities, int startIndex, int endIndex)
+        {
+            if (timeIntensities.MassErrors == null)
+                return null;
+            double totalIntensity = 0;
+            double totalMassError = 0;
+            for (int i = startIndex; i <= endIndex; i++)
+            {
+                double intensity = timeIntensities.Intensities[i];
+                if (intensity <= 0)
+                    continue;
+                totalIntensity += intensity;
+                totalMassError += intensity * timeIntensities.MassErrors[i];
+            }
+            return totalIntensity > 0 ? totalMassError / totalIntensity : (double?)null;
         }
 
         /// <summary>

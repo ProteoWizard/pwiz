@@ -21,6 +21,7 @@ using pwiz.Common.PeakFinding;
 using pwiz.Skyline.Model.DocSettings;
 using System.Linq;
 using pwiz.CommonMsData;
+using pwiz.Skyline.Model.Results.Algorithms;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -129,7 +130,8 @@ namespace pwiz.Skyline.Model.Results
                 _interpolatedTimes = rawTimeIntensities?.GetInterpolatedTimes();
                 var peakGroupIntegrator =
                     new PeakGroupIntegrator(Settings.TransitionSettings.FullScan.AcquisitionMethod,
-                        rawTimeIntensities?.TimeIntervals);
+                        rawTimeIntensities?.TimeIntervals,
+                        AlgorithmIntegration.Create(Settings, null, TransitionGroupDocNode));
                 _peakIntegrators = EnsureOptStepChromatograms().Zip(TransitionGroupDocNode.Transitions,
                     (optStepChromatograms, transition) => optStepChromatograms?.GetChromatogramForStep(0)
                         ?.MakePeakIntegrator(peakGroupIntegrator, _interpolatedTimes)).ToArray();

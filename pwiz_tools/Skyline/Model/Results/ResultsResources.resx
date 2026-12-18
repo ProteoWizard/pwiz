@@ -341,6 +341,15 @@ It is recommended that you delete this file so that Skyline can create a new fil
   <data name="DataFileInstrumentInfo_IonMobilityFromCCS_no_conversion" xml:space="preserve">
     <value>Vendor-supplied library is unable to determine ion mobility for {0} with CCS={1:0.###}, mz={2:0.####}, and charge={3}.</value>
   </data>
+  <data name="AlgorithmIntegration_Integrate_The_peak_integration_algorithm___0___returned__1__results_for__2__transitions_" xml:space="preserve">
+    <value>The peak integration algorithm '{0}' returned {1} results for {2} transitions.</value>
+  </data>
+  <data name="AlgorithmRegistry_GetAlgorithm_The_algorithm___0___from___1___is_not_available__Install_the_tool_that_provides_it_" xml:space="preserve">
+    <value>The algorithm '{0}' from '{1}' is not available. Install the tool that provides it.</value>
+  </data>
+  <data name="AlgorithmRegistry_Register_The_algorithm_library___0___was_built_for_version__1__of_the_algorithm_interface__but_this_version_of_Skyline_uses_version__2__" xml:space="preserve">
+    <value>The algorithm library '{0}' was built for version {1} of the algorithm interface, but this version of Skyline uses version {2}.</value>
+  </data>
   <data name="DefaultPeakIntegrationAlgorithm_Description" xml:space="preserve">
     <value>Measures each transition between the peak boundaries after moving them to the nearest points. The background is the area under the lower of the two boundary intensities.</value>
   </data>

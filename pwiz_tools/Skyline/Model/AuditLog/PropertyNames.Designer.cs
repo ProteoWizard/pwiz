@@ -5002,6 +5002,15 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Peak Integration Algorithm.
+        /// </summary>
+        public static string TransitionIntegration_PeakIntegrator {
+            get {
+                return ResourceManager.GetString("TransitionIntegration_PeakIntegrator", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Synchronized Integration Group By.
         /// </summary>
         public static string TransitionIntegration_SynchronizedIntegrationGroupBy {

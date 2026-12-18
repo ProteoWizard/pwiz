@@ -20,6 +20,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using pwiz.Algorithms;
+using pwiz.Skyline.Model.DocSettings;
 
 namespace pwiz.Skyline.Model.Results.Algorithms
 {
@@ -60,6 +61,21 @@ namespace pwiz.Skyline.Model.Results.Algorithms
                 default:
                     return ChromatogramSource.unknown;
             }
+        }
+
+        public static AcquisitionType ToAcquisitionType(FullScanAcquisitionMethod acquisitionMethod)
+        {
+            if (Equals(acquisitionMethod, FullScanAcquisitionMethod.DIA))
+                return AcquisitionType.dia;
+            if (Equals(acquisitionMethod, FullScanAcquisitionMethod.DDA))
+                return AcquisitionType.dda;
+            if (Equals(acquisitionMethod, FullScanAcquisitionMethod.PRM) ||
+                Equals(acquisitionMethod, FullScanAcquisitionMethod.Targeted) ||
+                Equals(acquisitionMethod, FullScanAcquisitionMethod.SureQuant))
+            {
+                return AcquisitionType.prm;
+            }
+            return AcquisitionType.unknown;
         }
 
         /// <summary>

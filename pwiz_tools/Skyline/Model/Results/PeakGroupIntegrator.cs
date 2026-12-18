@@ -18,8 +18,10 @@
  */
 using System.Collections.Generic;
 using System.Linq;
-using pwiz.Common.PeakFinding;
+using pwiz.Algorithms;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Results.Algorithms;
+using PeakBounds = pwiz.Common.PeakFinding.PeakBounds;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -32,12 +34,21 @@ namespace pwiz.Skyline.Model.Results
     {
         private List<PeakIntegrator> _peakIntegrators;
         private Dictionary<PeakBounds, MedianPeakShape> _medianChromatograms = new Dictionary<PeakBounds, MedianPeakShape>();
-        public PeakGroupIntegrator(FullScanAcquisitionMethod acquisitionMethod, TimeIntervals timeIntervals)
+        private Dictionary<PeakBounds, IReadOnlyList<PeakMeasurement>> _measurements;
+        public PeakGroupIntegrator(FullScanAcquisitionMethod acquisitionMethod, TimeIntervals timeIntervals,
+            AlgorithmIntegration algorithm = null)
         {
             FullScanAcquisitionMethod = acquisitionMethod;
             TimeIntervals = timeIntervals;
+            Algorithm = algorithm;
             _peakIntegrators = new List<PeakIntegrator>();
         }
+
+        /// <summary>
+        /// The peak integration algorithm that the document settings name, or null when Skyline's
+        /// own integration is used.
+        /// </summary>
+        public AlgorithmIntegration Algorithm { get; }
 
         public FullScanAcquisitionMethod FullScanAcquisitionMethod { get; }
 
@@ -53,6 +64,29 @@ namespace pwiz.Skyline.Model.Results
             _peakIntegrators.Add(peakIntegrator);
         }
         
+        /// <summary>
+        /// Returns what <see cref="Algorithm"/> measures between two times for the transition of
+        /// one of the peak integrators. The algorithm measures all of the transitions of the
+        /// group together, so its results are kept for the other transitions to use.
+        /// </summary>
+        public PeakMeasurement GetMeasurement(PeakIntegrator peakIntegrator, float startTime, float endTime)
+        {
+            int index = _peakIntegrators.IndexOf(peakIntegrator);
+            if (index < 0)
+            {
+                // A chromatogram that is not one of the group, such as one for an optimization step
+                return Algorithm.Integrate(new[] { peakIntegrator }, startTime, endTime)[0];
+            }
+            var key = new PeakBounds(startTime, endTime);
+            _measurements ??= new Dictionary<PeakBounds, IReadOnlyList<PeakMeasurement>>();
+            if (!_measurements.TryGetValue(key, out var measurements) || measurements.Count != _peakIntegrators.Count)
+            {
+                measurements = Algorithm.Integrate(_peakIntegrators, startTime, endTime);
+                _measurements[key] = measurements;
+            }
+            return measurements[index];
+        }
+
         public MedianPeakShape GetMedianChromatogram(float startTime, float endTime)
         {
             var key = new PeakBounds(startTime, endTime);

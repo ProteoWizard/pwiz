@@ -2905,7 +2905,10 @@ namespace pwiz.Skyline.Model.Results
             }
             interpolatedTimeIntensities ??= GetTransformedTimeIntensities(TransformChrom.interpolated);
             return new PeakIntegrator(peakGroupIntegrator, ChromTransition.Source, RawTimeIntensities,
-                interpolatedTimeIntensities, null);
+                interpolatedTimeIntensities, null)
+            {
+                ProductMz = ProductMz
+            };
         }
 
         public int IndexOfPeak(double retentionTime)

@@ -26,6 +26,7 @@ using pwiz.Common.Collections;
 using pwiz.Common.PeakFinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Results.Algorithms;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Util;
 
@@ -716,9 +717,10 @@ namespace pwiz.Skyline.Model.Results
         /// <summary>
         /// Generate <see cref="ChromDataPeak"/> objects to make peaks scorable
         /// </summary>
-        public void GeneratePeakData(TimeIntervals intersectedTimeIntervals)
+        public void GeneratePeakData(TimeIntervals intersectedTimeIntervals, AlgorithmIntegration algorithmIntegration = null)
         {
-            var peakGroupIntegrator = new PeakGroupIntegrator(FullScanAcquisitionMethod, intersectedTimeIntervals);
+            var peakGroupIntegrator = new PeakGroupIntegrator(FullScanAcquisitionMethod, intersectedTimeIntervals,
+                algorithmIntegration);
             foreach (var chromData in _listChromData)
             {
                 if (chromData.OptimizationStep != 0)

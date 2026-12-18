@@ -451,6 +451,7 @@
                 <xs:attribute name="all" type="xs:boolean"/>
               </xs:complexType>
             </xs:element>
+            <xs:element name="peak_integrator" type="algorithm_reference_type" minOccurs="0" maxOccurs="1"/>
           </xs:sequence>
           <xs:attribute name="integrate_all" type="xs:boolean"/>
         </xs:complexType>
@@ -536,6 +537,18 @@
     </xs:sequence>
   </xs:complexType>
   <!-- Measured Results -->
+  <xs:complexType name="algorithm_reference_type">
+    <xs:sequence>
+      <xs:element name="parameter" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="name" type="xs:string" use="required"/>
+          <xs:attribute name="value" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="library" type="xs:string" use="required"/>
+    <xs:attribute name="algorithm" type="xs:string" use="required"/>
+  </xs:complexType>
   <xs:complexType name="measured_results_type">
     <xs:sequence>
       <xs:element name="replicate" minOccurs="0" maxOccurs="unbounded">

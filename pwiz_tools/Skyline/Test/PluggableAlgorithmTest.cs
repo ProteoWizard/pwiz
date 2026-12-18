@@ -19,10 +19,14 @@
  */
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Algorithms;
+using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Algorithms;
 using pwiz.Skyline.Model.Results.Scoring;
@@ -183,6 +187,185 @@ namespace pwiz.SkylineTest
             AssertEx.ThrowsException<InvalidDataException>(() => PeakFeatureCalculator.GetCalculator(unknownName),
                 string.Format(ScoringResources.PeakFeatureCalculator_GetCalculator_The_peak_score___0___is_not_available_,
                     unknownName));
+        }
+
+        /// <summary>
+        /// Verifies that the peak integration algorithm named by the document settings is the one
+        /// that measures a peak, and that it is given all of the transitions together.
+        /// </summary>
+        [TestMethod]
+        public void TestPeakIntegrationAlgorithmSetting()
+        {
+            // The setting is saved in the document
+            var reference = new AlgorithmReference(TestAlgorithmLibrary.NAME, TotalAreaAlgorithm.NAME,
+                new[] { new KeyValuePair<string, string>(TotalAreaAlgorithm.PARAM_SCALE, @"2") });
+            var integration = new TransitionIntegration().ChangeIntegrateAll(true).ChangePeakIntegrator(reference);
+            AssertEx.Serializable(integration, Assert.AreEqual, false);
+            AssertEx.Serializable(integration.ChangeSynchronizedIntegration(@"Condition", false, new[] { @"a", @"b" }),
+                Assert.AreEqual, false);
+            AssertEx.Serializable(new TransitionIntegration().ChangePeakIntegrator(
+                new AlgorithmReference(BuiltInAlgorithmLibrary.NAME, DefaultPeakIntegrationAlgorithm.NAME)), Assert.AreEqual, false);
+            Assert.AreNotEqual(integration, integration.ChangePeakIntegrator(null));
+            Assert.AreEqual(reference, new AlgorithmReference(reference.Library, reference.Algorithm, reference.Parameters));
+            Assert.AreNotEqual(reference, new AlgorithmReference(reference.Library, reference.Algorithm));
+
+            // An algorithm that is not installed is reported by name
+            var settings = SrmSettingsList.GetDefault();
+            settings = settings.ChangeTransitionSettings(
+                settings.TransitionSettings.ChangeIntegration(integration));
+            AssertEx.ThrowsException<InvalidDataException>(() => AlgorithmIntegration.Create(settings, null, null),
+                string.Format(
+                    ResultsResources.AlgorithmRegistry_GetAlgorithm_The_algorithm___0___from___1___is_not_available__Install_the_tool_that_provides_it_,
+                    reference.Algorithm, reference.Library));
+            Assert.IsNull(AlgorithmIntegration.Create(SrmSettingsList.GetDefault(), null, null));
+            // A document with the setting is valid against the document schema
+            AssertEx.Serializable(new SrmDocument(settings));
+
+            AlgorithmRegistry.Register(new TestAlgorithmLibrary());
+            try
+            {
+                var algorithmIntegration = AlgorithmIntegration.Create(settings, null, null);
+                Assert.IsNotNull(algorithmIntegration);
+                var timeIntensitiesList = new[] { 0, 1, 2 }.Select(MakeTimeIntensities).ToList();
+                var times = timeIntensitiesList[0].Times;
+                float startTime = times[40];
+                float endTime = times[80];
+                var peakGroupIntegrator = new PeakGroupIntegrator(FullScanAcquisitionMethod.None, null, algorithmIntegration);
+                var peakIntegrators = timeIntensitiesList.Select(timeIntensities =>
+                        new PeakIntegrator(peakGroupIntegrator, ChromSource.fragment, null, timeIntensities, null))
+                    .ToList();
+                peakIntegrators.ForEach(peakGroupIntegrator.AddPeakIntegrator);
+                int integrateCount = TotalAreaAlgorithm.IntegrateCount;
+                for (int i = 0; i < peakIntegrators.Count; i++)
+                {
+                    var chromPeak = peakIntegrators[i].IntegratePeak(startTime, endTime, 0);
+                    // The area is twice the area under the points because of the parameter value.
+                    double expectedArea = 2 * GetTotalArea(timeIntensitiesList[i], 40, 80);
+                    Assert.AreEqual(expectedArea * AlgorithmAdapters.AREA_UNITS_PER_MINUTE, chromPeak.Area, expectedArea * 1e-4);
+                    Assert.AreEqual(0f, chromPeak.BackgroundArea);
+                    Assert.AreEqual(startTime, chromPeak.StartTime);
+                    Assert.AreEqual(endTime, chromPeak.EndTime);
+                    Assert.AreEqual(times[60], chromPeak.RetentionTime);
+                    Assert.AreEqual(timeIntensitiesList[i].Intensities[60], chromPeak.Height);
+                    Assert.AreEqual((short)41, chromPeak.PointsAcross);
+                    Assert.IsTrue((chromPeak.Flags & ChromPeak.FlagValues.has_peak_shape) != 0);
+
+                    // The same peak measured by Skyline has background taken away
+                    var defaultPeak = new PeakIntegrator(timeIntensitiesList[i]).IntegratePeak(startTime, endTime,
+                        ChromPeak.FlagValues.time_normalized);
+                    Assert.AreNotEqual(0f, defaultPeak.BackgroundArea);
+                    Assert.IsTrue(defaultPeak.Area < chromPeak.Area);
+                }
+                // All of the transitions were measured in one call to the algorithm
+                Assert.AreEqual(integrateCount + 1, TotalAreaAlgorithm.IntegrateCount);
+                Assert.AreEqual(peakIntegrators.Count, TotalAreaAlgorithm.LastTransitionCount);
+
+                // A peak which the algorithm cannot measure is an empty peak
+                Assert.IsTrue(peakIntegrators[0].IntegratePeak(times[10], times[10] + 0.001f, 0).IsEmpty);
+            }
+            finally
+            {
+                Assert.IsTrue(AlgorithmRegistry.Unregister(TestAlgorithmLibrary.NAME));
+            }
+            Assert.IsNull(AlgorithmRegistry.FindAlgorithm<IPeakIntegrationAlgorithm>(TestAlgorithmLibrary.NAME,
+                TotalAreaAlgorithm.NAME));
+            Assert.IsFalse(AlgorithmRegistry.Unregister(BuiltInAlgorithmLibrary.NAME));
+        }
+
+        private static double GetTotalArea(TimeIntensities timeIntensities, int startIndex, int endIndex)
+        {
+            double area = 0;
+            for (int i = startIndex; i < endIndex; i++)
+            {
+                area += (timeIntensities.Intensities[i] + timeIntensities.Intensities[i + 1]) / 2.0 *
+                        (timeIntensities.Times[i + 1] - timeIntensities.Times[i]);
+            }
+            return area;
+        }
+
+        private class TestAlgorithmLibrary : IAlgorithmLibrary
+        {
+            public const string NAME = "PluggableAlgorithmTest";
+            public string Name { get { return NAME; } }
+            public string DisplayName { get { return NAME; } }
+            public string Version { get { return @"1.0"; } }
+            public int ContractMajorVersion { get { return AlgorithmContract.MAJOR; } }
+
+            public IEnumerable<IAlgorithm> GetAlgorithms()
+            {
+                yield return new TotalAreaAlgorithm();
+            }
+        }
+
+        /// <summary>
+        /// Integration with no background: the area under the points between the boundaries,
+        /// multiplied by a parameter.
+        /// </summary>
+        private class TotalAreaAlgorithm : IPeakIntegrationAlgorithm
+        {
+            public const string NAME = "total_area";
+            public const string PARAM_SCALE = "scale";
+            public static int IntegrateCount;
+            public static int LastTransitionCount;
+
+            public string Name { get { return NAME; } }
+            public string DisplayName { get { return NAME; } }
+            public string Description { get { return null; } }
+
+            public IReadOnlyList<AlgorithmParameter> Parameters
+            {
+                get
+                {
+                    return new[]
+                    {
+                        new AlgorithmParameter(PARAM_SCALE, PARAM_SCALE, AlgorithmParameterType.number, null, @"1", null, false)
+                    };
+                }
+            }
+
+            public ChromatogramSampling Sampling { get { return ChromatogramSampling.as_acquired; } }
+            public bool HandlesBackground { get { return true; } }
+            public IReadOnlyList<PeakValueInfo> Values { get { return Array.Empty<PeakValueInfo>(); } }
+
+            public IPeakIntegrator CreateIntegrator(IReadOnlyDictionary<string, string> parameters)
+            {
+                return new Integrator(double.Parse(parameters[PARAM_SCALE], CultureInfo.InvariantCulture));
+            }
+
+            private class Integrator : IPeakIntegrator
+            {
+                private readonly double _scale;
+
+                public Integrator(double scale)
+                {
+                    _scale = scale;
+                }
+
+                public IReadOnlyList<PeakMeasurement> Integrate(PeakIntegrationInput input)
+                {
+                    IntegrateCount++;
+                    LastTransitionCount = input.Precursor.Chromatograms.Count;
+                    return input.Precursor.Chromatograms.Select((chromatogram, i) =>
+                        IntegrateChromatogram(chromatogram, input.Peak.GetTransitionBounds(i))).ToList();
+                }
+
+                private PeakMeasurement IntegrateChromatogram(Chromatogram chromatogram, TimeRange bounds)
+                {
+                    var indexes = Enumerable.Range(0, chromatogram.PointCount)
+                        .Where(i => bounds.Contains(chromatogram.Times[i])).ToList();
+                    if (indexes.Count < 2)
+                        return PeakMeasurement.NOT_QUANTIFIABLE;
+                    double area = 0;
+                    for (int i = indexes[0]; i < indexes[indexes.Count - 1]; i++)
+                    {
+                        area += (chromatogram.Intensities[i] + chromatogram.Intensities[i + 1]) / 2.0 *
+                                (chromatogram.Times[i + 1] - chromatogram.Times[i]);
+                    }
+                    int apexIndex = indexes.OrderByDescending(i => chromatogram.Intensities[i]).First();
+                    return new PeakMeasurement(area * _scale, 0, chromatogram.Intensities[apexIndex],
+                        chromatogram.Times[apexIndex], bounds.Width);
+                }
+            }
         }
 
         /// <summary>

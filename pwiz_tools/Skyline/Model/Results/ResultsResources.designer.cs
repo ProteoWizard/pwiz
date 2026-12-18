@@ -418,6 +418,33 @@ namespace pwiz.Skyline.Model.Results {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The peak integration algorithm &apos;{0}&apos; returned {1} results for {2} transitions..
+        /// </summary>
+        public static string AlgorithmIntegration_Integrate_The_peak_integration_algorithm___0___returned__1__results_for__2__transitions_ {
+            get {
+                return ResourceManager.GetString("AlgorithmIntegration_Integrate_The_peak_integration_algorithm___0___returned__1__results_for__2__transitions_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The algorithm &apos;{0}&apos; from &apos;{1}&apos; is not available. Install the tool that provides it..
+        /// </summary>
+        public static string AlgorithmRegistry_GetAlgorithm_The_algorithm___0___from___1___is_not_available__Install_the_tool_that_provides_it_ {
+            get {
+                return ResourceManager.GetString("AlgorithmRegistry_GetAlgorithm_The_algorithm___0___from___1___is_not_available__Install_the_tool_that_provides_it_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The algorithm library &apos;{0}&apos; was built for version {1} of the algorithm interface, but this version of Skyline uses version {2}..
+        /// </summary>
+        public static string AlgorithmRegistry_Register_The_algorithm_library___0___was_built_for_version__1__of_the_algorithm_interface__but_this_version_of_Skyline_uses_version__2__ {
+            get {
+                return ResourceManager.GetString("AlgorithmRegistry_Register_The_algorithm_library___0___was_built_for_version__1__of_the_algorithm_interface__but_this_version_of_Skyline_uses_version__2__", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Measures each transition between the peak boundaries after moving them to the nearest points. The background is the area under the lower of the two boundary intensities..
         /// </summary>
         public static string DefaultPeakIntegrationAlgorithm_Description {

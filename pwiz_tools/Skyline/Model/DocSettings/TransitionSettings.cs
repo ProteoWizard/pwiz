@@ -3304,7 +3304,19 @@ namespace pwiz.Skyline.Model.DocSettings
         [Track]
         public string[] SynchronizedIntegrationTargets { get; private set; }
 
+        /// <summary>
+        /// The algorithm that measures the area and shape of a peak between its boundaries, or
+        /// null for Skyline's own integration.
+        /// </summary>
+        [Track]
+        public AlgorithmReference PeakIntegrator { get; private set; }
+
         #region Property change methods
+
+        public TransitionIntegration ChangePeakIntegrator(AlgorithmReference prop)
+        {
+            return ChangeProp(ImClone(this), im => im.PeakIntegrator = prop);
+        }
 
         public TransitionIntegration ChangeIntegrateAll(bool prop)
         {
@@ -3336,7 +3348,8 @@ namespace pwiz.Skyline.Model.DocSettings
         private enum EL
         {
             synchronize_integration,
-            target
+            target,
+            peak_integrator
         }
 
         void IValidating.Validate()
@@ -3357,9 +3370,12 @@ namespace pwiz.Skyline.Model.DocSettings
         {
             // Read start tag attributes
             IsIntegrateAll = reader.GetBoolAttribute(ATTR.integrate_all);
+            bool isEmpty = reader.IsEmptyElement;
 
             // Consume tag
             reader.Read();
+            if (isEmpty)
+                return;
 
             if (reader.IsStartElement(EL.synchronize_integration))
             {
@@ -3384,9 +3400,15 @@ namespace pwiz.Skyline.Model.DocSettings
 
                 // Consume synchronize_integration end tag
                 reader.Read();
-                // Consume transition_integration end tag
-                reader.Read();
             }
+
+            if (reader.IsStartElement(EL.peak_integrator))
+            {
+                PeakIntegrator = AlgorithmReference.ReadXml(reader);
+            }
+
+            // Consume transition_integration end tag
+            reader.ReadEndElement();
         }
 
         public void WriteXml(XmlWriter writer)
@@ -3423,6 +3445,13 @@ namespace pwiz.Skyline.Model.DocSettings
 
                 writer.WriteEndElement();
             }
+
+            if (PeakIntegrator != null)
+            {
+                writer.WriteStartElement(EL.peak_integrator);
+                PeakIntegrator.WriteXml(writer);
+                writer.WriteEndElement();
+            }
         }
 
         #endregion
@@ -3436,7 +3465,8 @@ namespace pwiz.Skyline.Model.DocSettings
             return other.IsIntegrateAll.Equals(IsIntegrateAll) &&
                    Equals(other.SynchronizedIntegrationGroupBy, SynchronizedIntegrationGroupBy) &&
                    Equals(other.SynchronizedIntegrationAll, SynchronizedIntegrationAll) &&
-                   ArrayUtil.EqualsDeep(other.SynchronizedIntegrationTargets, SynchronizedIntegrationTargets);
+                   ArrayUtil.EqualsDeep(other.SynchronizedIntegrationTargets, SynchronizedIntegrationTargets) &&
+                   Equals(other.PeakIntegrator, PeakIntegrator);
         }
 
         public override bool Equals(object obj)
@@ -3456,6 +3486,8 @@ namespace pwiz.Skyline.Model.DocSettings
                     result = (result * 397) ^ SynchronizedIntegrationGroupBy.GetHashCode();
                 result = (result * 397) ^ SynchronizedIntegrationAll.GetHashCode();
                 result = (result * 397) ^ ArrayUtil.GetHashCodeDeep(SynchronizedIntegrationTargets);
+                if (PeakIntegrator != null)
+                    result = (result * 397) ^ PeakIntegrator.GetHashCode();
                 return result;
             }
         }
