@@ -173,7 +173,7 @@ namespace pwiz.Skyline.Model.Databinding.Entities
         public override string ToString()
         {
             var calculator = FeatureNames.CalculatorFromTypeName(_calculatorName);
-            return calculator.Name ?? _calculatorName;
+            return calculator?.Name ?? _calculatorName;
         }
 
         public int CompareTo(FeatureKey other)

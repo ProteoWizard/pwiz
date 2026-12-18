@@ -403,7 +403,8 @@ namespace pwiz.Skyline.Model.Results.Scoring
         /// </summary>
         string HeaderName { get; }
         /// <summary>
-        /// The full name of the calculator class
+        /// The name by which the calculator is identified in saved files. For a calculator that
+        /// is part of Skyline this is the full name of its class.
         /// </summary>
         string FullyQualifiedName { get; }
 
@@ -479,12 +480,12 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public string HeaderName { get; private set; }
 
-        public string FullyQualifiedName
+        public virtual string FullyQualifiedName
         {
             get { return GetType().FullName; }
         }
 
-        public string Tooltip
+        public virtual string Tooltip
         {
             get { return FeatureTooltips.ResourceManager.GetString(FullyQualifiedName); }
         }
@@ -744,6 +745,26 @@ namespace pwiz.Skyline.Model.Results.Scoring
         public static IEnumerable<IPeakFeatureCalculator> Calculators
         {
             get { return CALCULATORS; }
+        }
+
+        /// <summary>
+        /// Returns the calculator that a scoring model identifies by the name
+        /// (<see cref="IPeakFeatureCalculator.FullyQualifiedName"/>).
+        /// </summary>
+        public static IPeakFeatureCalculator GetCalculator(string name)
+        {
+            var calculator = FeatureNames.CalculatorFromTypeName(name);
+            if (calculator != null)
+                return calculator;
+            // Models saved by earlier versions may use calculator classes that are no longer
+            // among the standard calculators
+            var calcType = string.IsNullOrEmpty(name) ? null : Type.GetType(name);
+            if (calcType == null || calcType.IsAbstract || !typeof(IPeakFeatureCalculator).IsAssignableFrom(calcType))
+            {
+                throw new InvalidDataException(string.Format(
+                    ScoringResources.PeakFeatureCalculator_GetCalculator_The_peak_score___0___is_not_available_, name));
+            }
+            return GetCalculator(calcType);
         }
 
         public static IPeakFeatureCalculator GetCalculator(Type calcType)

@@ -272,6 +272,9 @@
   <data name="NextGenStandardSignalNoiseCalc_Name_Standard_signal_to_noise" xml:space="preserve">
     <value>Standard signal to noise</value>
   </data>
+  <data name="PeakFeatureCalculator_GetCalculator_The_peak_score___0___is_not_available_" xml:space="preserve">
+    <value>The peak score '{0}' is not available.</value>
+  </data>
   <data name="PeakFeatureEnumerator_GetPeakFeatures_Calculating_peak_group_scores" xml:space="preserve">
     <value>Calculating peak group scores</value>
   </data>

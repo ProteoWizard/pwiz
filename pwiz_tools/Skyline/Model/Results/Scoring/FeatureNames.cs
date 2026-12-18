@@ -38,7 +38,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public static FeatureNames FromCalculators(IEnumerable<IPeakFeatureCalculator> calculators)
         {
-            return FromScoreTypes(calculators.Select(calc => calc.GetType()));
+            return new FeatureNames(calculators.Select(calc => calc.FullyQualifiedName));
         }
 
         public static FeatureNames FromScoreTypes(IEnumerable<Type> types)
@@ -116,8 +116,25 @@ namespace pwiz.Skyline.Model.Results.Scoring
             return AsCalculators().Select(calc => calc?.GetType());
         }
 
+        /// <summary>
+        /// Returns a calculator for each name, for calculating the scores that get stored with
+        /// chromatograms. A name that Skyline does not recognize (a score written by a version
+        /// or plug-in that is not present) gets an <see cref="UnknownPeakFeatureCalculator"/>,
+        /// so that the list of scores stays the same.
+        /// </summary>
+        public IEnumerable<DetailedPeakFeatureCalculator> AsDetailedCalculators()
+        {
+            return this.Select(name => CalculatorFromTypeName(name) as DetailedPeakFeatureCalculator ??
+                                       new UnknownPeakFeatureCalculator(name));
+        }
+
+        /// <summary>
+        /// Returns the calculator with the name, or null if there is none.
+        /// </summary>
         public static IPeakFeatureCalculator CalculatorFromTypeName(string name)
         {
+            if (name == null)
+                return null;
             _calculatorsByTypeName.TryGetValue(name, out var calculator);
             return calculator;
         }

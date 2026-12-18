@@ -541,6 +541,15 @@ namespace pwiz.Skyline.Model.Results.Scoring {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The peak score &apos;{0}&apos; is not available..
+        /// </summary>
+        public static string PeakFeatureCalculator_GetCalculator_The_peak_score___0___is_not_available_ {
+            get {
+                return ResourceManager.GetString("PeakFeatureCalculator_GetCalculator_The_peak_score___0___is_not_available_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Calculating peak group scores.
         /// </summary>
         public static string PeakFeatureEnumerator_GetPeakFeatures_Calculating_peak_group_scores {

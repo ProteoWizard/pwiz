@@ -202,7 +202,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
                 var weights = new double[calculators.Count];
                 for (int i = 0; i < calculators.Count; i++)
                 {
-                    if (calculators[i].Type != PeakFeatureCalculators[i].GetType())
+                    if (calculators[i].Name != PeakFeatureCalculators[i].FullyQualifiedName)
                         throw new InvalidDataException(ScoringResources.LegacyScoringModel_ReadXml_Invalid_legacy_model_);
                     weights[i] = calculators[i].Weight;
                 }
@@ -228,7 +228,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
                 // Write calculators
                 var calculators = new List<FeatureCalculator>(PeakFeatureCalculators.Count);
                 for (int i = 0; i < PeakFeatureCalculators.Count; i++)
-                    calculators.Add(new FeatureCalculator(PeakFeatureCalculators[i].GetType(), Parameters.Weights[i]));
+                    calculators.Add(new FeatureCalculator(PeakFeatureCalculators[i].FullyQualifiedName, Parameters.Weights[i]));
                 writer.WriteElements(calculators);
             }
         }

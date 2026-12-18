@@ -19,11 +19,13 @@
  */
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Algorithms;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Algorithms;
+using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest
@@ -143,6 +145,44 @@ namespace pwiz.SkylineTest
                     AlgorithmAdapters.IndexOfNearestTime(times, time));
             }
             Assert.AreEqual(120f, AlgorithmAdapters.ToChromPeakArea(2));
+        }
+
+        /// <summary>
+        /// Verifies that a score name which Skyline does not recognize, as a chromatogram cache
+        /// written with a plug-in score would have, keeps its place in the list of scores.
+        /// </summary>
+        [TestMethod]
+        public void TestUnknownScoreNames()
+        {
+            const string unknownName = @"SomeLibrary/some_score";
+            var knownCalculator = PeakFeatureCalculator.Calculators.OfType<DetailedPeakFeatureCalculator>().First();
+            var featureNames = new FeatureNames(new[] { knownCalculator.FullyQualifiedName, unknownName });
+            Assert.IsNull(FeatureNames.CalculatorFromTypeName(unknownName));
+            Assert.IsNull(FeatureNames.CalculatorFromTypeName(null));
+            var calculators = new DetailedFeatureCalculators(featureNames.AsDetailedCalculators());
+            Assert.AreEqual(2, calculators.Count);
+            CollectionAssert.AreEqual(featureNames.ToList(), calculators.FeatureNames.ToList());
+            Assert.IsInstanceOfType(calculators[0], knownCalculator.GetType());
+            Assert.IsInstanceOfType(calculators[1], typeof(UnknownPeakFeatureCalculator));
+            Assert.AreEqual(unknownName, calculators[1].FullyQualifiedName);
+            Assert.AreEqual(unknownName, calculators[1].Name);
+            Assert.IsTrue(float.IsNaN(calculators[1].Calculate(null, null)));
+
+            // A stored value of an unknown score is shown under its name
+            var featureScores = new FeatureScores(featureNames, new[] { float.NaN, 1.5f });
+            StringAssert.Contains(featureScores.ToString(), unknownName);
+
+            // A scoring model identifies its scores by name, and cannot use a score that is not there
+            var featureCalculator = new FeatureCalculator(knownCalculator.FullyQualifiedName, 1);
+            Assert.AreEqual(knownCalculator.FullyQualifiedName,
+                PeakFeatureCalculator.GetCalculator(featureCalculator.Name).FullyQualifiedName);
+            // A calculator class that is not among the standard calculators can still be named
+            Assert.IsInstanceOfType(PeakFeatureCalculator.GetCalculator(typeof(MQuestShapeCalc).FullName),
+                typeof(MQuestShapeCalc));
+            AssertEx.ThrowsException<InvalidDataException>(() => PeakFeatureCalculator.GetCalculator(typeof(double).FullName));
+            AssertEx.ThrowsException<InvalidDataException>(() => PeakFeatureCalculator.GetCalculator(unknownName),
+                string.Format(ScoringResources.PeakFeatureCalculator_GetCalculator_The_peak_score___0___is_not_available_,
+                    unknownName));
         }
 
         /// <summary>

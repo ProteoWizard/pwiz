@@ -221,11 +221,15 @@ namespace pwiz.Skyline.Model.Results
             return _setCachedFiles.Contains(filePath.GetLocation()); // Search filename only, ignoring centroiding, combineIM etc
         }
 
-        public IEnumerable<Type> CachedScoreTypes
+        /// <summary>
+        /// The names of the scores stored in the caches. A name need not be one that this
+        /// version of Skyline knows how to calculate.
+        /// </summary>
+        public IEnumerable<string> CachedScoreNames
         {
             get
             {
-                return Caches.SelectMany(cache => cache.ScoreTypes.AsCalculatorTypes()).Distinct();
+                return Caches.SelectMany(cache => cache.ScoreTypes).Distinct();
             }
         }
 

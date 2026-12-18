@@ -83,8 +83,8 @@ namespace pwiz.Skyline.Model.Results
             {
                 // Once a document has scores continue using those scores, until
                 // the document is re-scored.
-                calcEnum = document.Settings.MeasuredResults.CachedScoreTypes
-                    .Select(PeakFeatureCalculator.GetCalculator);
+                calcEnum = new FeatureNames(document.Settings.MeasuredResults.CachedScoreNames)
+                    .AsDetailedCalculators();
             }
             else
             {

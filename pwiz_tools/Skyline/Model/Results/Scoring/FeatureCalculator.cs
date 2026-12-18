@@ -29,15 +29,18 @@ namespace pwiz.Skyline.Model.Results.Scoring
     [XmlRoot(@"peak_feature_calculator")]
     public class FeatureCalculator : IXmlSerializable
     {
-        public FeatureCalculator(Type type, double weight)
+        public FeatureCalculator(string name, double weight)
         {
-            Type = type;
+            Name = name;
             Weight = weight;
 
             Validate();
         }
 
-        public Type Type { get; private set; }
+        /// <summary>
+        /// The name that identifies the calculator (<see cref="IPeakFeatureCalculator.FullyQualifiedName"/>).
+        /// </summary>
+        public string Name { get; private set; }
         public double Weight { get; private set; }
 
         /// <summary>
@@ -55,7 +58,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         private void Validate()
         {
-            if (Type == null)
+            if (string.IsNullOrEmpty(Name))
                 throw new InvalidDataException();
         }
 
@@ -74,7 +77,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
         public void ReadXml(XmlReader reader)
         {
             // Read tag attributes
-            Type = reader.GetTypeAttribute(ATTR2.type);
+            Name = reader.GetAttribute(ATTR2.type);
             Weight = reader.GetDoubleAttribute(ATTR2.weight);
 
             // Consume tag
@@ -86,7 +89,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
         public void WriteXml(XmlWriter writer)
         {
             // Write tag attributes
-            writer.WriteAttribute(ATTR2.type, Type);
+            writer.WriteAttribute(ATTR2.type, Name);
             writer.WriteAttribute(ATTR2.weight, Weight);
         }
 
@@ -94,7 +97,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
         {
             if (ReferenceEquals(null, obj)) return false;
             if (ReferenceEquals(this, obj)) return true;
-            return obj.Type == Type && Equals(obj.Weight, Weight);
+            return obj.Name == Name && Equals(obj.Weight, Weight);
         }
 
         public override bool Equals(object obj)
@@ -109,7 +112,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
         {
             unchecked
             {
-                return (Type.GetHashCode() * 397) ^ Weight.GetHashCode();
+                return (Name.GetHashCode() * 397) ^ Weight.GetHashCode();
             }
         }
     }
