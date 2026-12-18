@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.BiblioSpec.IO;
 using pwiz.Common.SystemUtil;
@@ -70,7 +70,7 @@ namespace pwiz.SkylineTestFunctional
                 .ExportSpectralLibrary(exportedWithIrts, progress2);
 
             IList<DbIrtPeptide> irtLibrary;
-            using (var connection = new SQLiteConnection(string.Format("Data Source='{0}';Version=3", exportedWithIrts)))
+            using (var connection = new SqliteConnection(string.Format("Data Source='{0}';Pooling=False;Foreign Keys=False", exportedWithIrts)))
             {
                 connection.Open();
                 refSpectra = GetRefSpectra(connection);
@@ -162,10 +162,10 @@ namespace pwiz.SkylineTestFunctional
         }
 
 
-        private static IList<DbIrtPeptide> GetIrtLibrary(SQLiteConnection connection)
+        private static IList<DbIrtPeptide> GetIrtLibrary(SqliteConnection connection)
         {
             var list = new List<DbIrtPeptide>();
-            using (var select = new SQLiteCommand(connection))
+            using (var select = connection.CreateCommand())
             {
                 select.CommandText = "SELECT * FROM IrtLibrary";
                 using (var reader = select.ExecuteReader())

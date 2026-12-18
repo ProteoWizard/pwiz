@@ -37,7 +37,6 @@ using pwiz.Skyline;
 using pwiz.Common.CommandLine;
 using Argument = pwiz.Common.CommandLine.Argument<pwiz.Skyline.CommandArgs>;
 using ArgumentGroup = pwiz.Common.CommandLine.ArgumentGroup<pwiz.Skyline.CommandArgs>;
-using pwiz.Skyline.Controls.Databinding;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
@@ -62,12 +61,12 @@ namespace pwiz.SkylineTestData
     {
         protected override void Initialize()
         {
-            Settings.Default.ToolList.Clear();
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
         }
 
         protected override void Cleanup()
         {
-            Settings.Default.ToolList.Clear();
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
         }        
 
         private const string ZIP_FILE = @"TestData\Results\FullScan.zip";
@@ -479,7 +478,7 @@ namespace pwiz.SkylineTestData
 
             // An enrichment other than the default, because a name that does not resolve falls back to the default
             var testEnrichment = new IsotopeEnrichments("Test enrichment", IsotopeEnrichmentsList.DEFAULT.Enrichments);
-            Settings.Default.IsotopeEnrichmentsList.Add(testEnrichment);
+            Settings.Default.IsotopeEnrichmentsList = Settings.Default.IsotopeEnrichmentsList.ChangeAdd(testEnrichment);
 
             // arguments that would normally be quoted on the command-line shouldn't be quoted here
             var settings = new[]
@@ -1089,11 +1088,16 @@ namespace pwiz.SkylineTestData
             MemoryDocumentContainer memoryDocumentContainer = new MemoryDocumentContainer();
             Assert.IsTrue(memoryDocumentContainer.SetDocument(doc, memoryDocumentContainer.Document));
             SkylineDataSchema skylineDataSchema = new SkylineDataSchema(memoryDocumentContainer, SkylineDataSchema.GetLocalizedSchemaLocalizer());
-            DocumentGridViewContext viewContext = new DocumentGridViewContext(skylineDataSchema);
-            ViewInfo viewInfo = viewContext.GetViewInfo(PersistedViews.MainGroup.Id.ViewName(reportName));
-            StringWriter writer = new StringWriter();
-            viewContext.ExportViewToWriter(viewInfo, writer, TextUtil.GetCsvSeparator(CultureInfo.CurrentCulture));
-            var programmaticReport = writer.ToString();
+            var rowFactories = RowFactories.GetRowFactories(CancellationToken.None, skylineDataSchema);
+            string programmaticReport;
+            using (var reportStream = new MemoryStream())
+            {
+                IProgressStatus status = new ProgressStatus(string.Empty);
+                rowFactories.ExportReport(reportStream, PersistedViews.MainGroup.Id.ViewName(reportName),
+                    ReportExporters.ForFormat(skylineDataSchema.DataSchemaLocalizer, ReportFormat.csv),
+                    new SilentProgressMonitor(), ref status);
+                programmaticReport = new StreamReader(new MemoryStream(reportStream.ToArray())).ReadToEnd();
+            }
 
             RunCommand("--in=" + docPath,
                        "--import-file=" + rawPath,
@@ -1640,6 +1644,7 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void ConsoleMethodTest()
         {
+            RequireWindows(@"Instrument method export runs programs built only for Windows");
             //Here I'll only test Agilent for now
             TestFilesDir = new TestFilesDir(TestContext, COMMAND_FILE);
 
@@ -2209,7 +2214,10 @@ namespace pwiz.SkylineTestData
                            };
 
             //There are no tests. This is for debugging.
-            CommandLineRunner.RunCommand(args, consoleOutput);
+            using (var cmd = new CommandLine(consoleOutput))
+            {
+                cmd.Run(args);
+            }
         }
 
         //[TestMethod]
@@ -2752,6 +2760,10 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void ConsoleSampleNameRegexImportTest()
         {
+            // Several samples in one file is something only the .wiff format has, so there is nothing
+            // to test when the Sciex reader is not available (test pass 0, or not on Windows)
+            if (!ExtensionTestContext.CanImportAbWiff)
+                return;
             TestFilesDir = new TestFilesDir(TestContext, @"TestData\CommandLineWiffTest.zip");
             var docPath = TestFilesDir.GetTestPath("wiffcmdtest.sky");
             var outPath = TestFilesDir.GetTestPath("out.sky");
@@ -3525,7 +3537,7 @@ namespace pwiz.SkylineTestData
             const string arguments = "$(DocumentDir) Other";
             const string initialDirectory = @"C:\";
 
-            Settings.Default.ToolList.Clear(); // in case any previous run had trouble
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear(); // in case any previous run had trouble
 
             // Test adding a tool.
             RunCommand("--tool-add=" + title,
@@ -3540,7 +3552,7 @@ namespace pwiz.SkylineTestData
             Assert.AreEqual(arguments,tool.Arguments);
             Assert.AreEqual(initialDirectory,tool.InitialDirectory);
             // Remove that tool.
-            Settings.Default.ToolList.RemoveAt(index);
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeRemoveAt(index);
 
             // Test a tool with no Initial Directory and no arguments
             RunCommand("--tool-add=" + title,
@@ -3552,7 +3564,7 @@ namespace pwiz.SkylineTestData
             Assert.AreEqual("", tool1.Arguments);
             Assert.AreEqual("", tool1.InitialDirectory);
             // Remove that Tool.
-            Settings.Default.ToolList.RemoveAt(index1);
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeRemoveAt(index1);
 
             // Test failure to add tool
             string output = RunCommand("--tool-add=" + title);
@@ -3626,7 +3638,7 @@ namespace pwiz.SkylineTestData
             Assert.IsTrue(tool6.OutputToImmediateWindow);
             Assert.AreEqual(reportTitle, tool6.ReportTitle);
             // Remove that tool.
-            Settings.Default.ToolList.RemoveAt(index3);
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeRemoveAt(index3);
 
             const string importReportArgument = ToolMacros.INPUT_REPORT_TEMP_PATH;
             string output8 = RunCommand("--tool-add=" + newToolTitle,
@@ -3651,10 +3663,10 @@ namespace pwiz.SkylineTestData
         public void TestInstallFromZip()
         {
             // Using clause here overwrites failure exception when it fails
-            var movedDir = new MovedDirectory(ToolDescriptionHelpers.GetToolsDirectory(), Program.StressTest);
+            var movedDir = new MovedDirectory(ToolDescriptionHelpers.GetToolsDirectory(), ProgramContext.StressTest);
             try
             {
-                Settings.Default.ToolList.Clear();
+                Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
                 TestFilesDir = new TestFilesDir(TestContext, COMMAND_FILE);
                 {
                     // Test bad input
@@ -3704,7 +3716,7 @@ namespace pwiz.SkylineTestData
                     string path1 = newTool1.ToolDirPath;
                     AssertEx.FileExists(Path.Combine(path1, "HelloWorld.exe"));
                     //Cleanup.
-                    Settings.Default.ToolList.Clear();
+                    Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
                     DirectoryEx.SafeDelete(ToolDescriptionHelpers.GetToolsDirectory());
                     Settings.Default.PersistedViews.RemoveView(PersistedViews.ExternalToolsGroup.Id, "UniqueReport");
                     Settings.Default.PersistedViews.RemoveView(PersistedViews.ExternalToolsGroup.Id, "UniqueReport1");
@@ -3736,7 +3748,7 @@ namespace pwiz.SkylineTestData
                     Assert.IsTrue(Settings.Default.ToolFilePaths.ContainsKey(ppc));
                     Assert.AreEqual(path, Settings.Default.ToolFilePaths[ppc]);
                     Settings.Default.ToolFilePaths.Remove(ppc);
-                    Settings.Default.ToolList.Clear();
+                    Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
                     DirectoryEx.SafeDelete(ToolDescriptionHelpers.GetToolsDirectory());
                 }
                 {
@@ -3770,7 +3782,7 @@ namespace pwiz.SkylineTestData
                     Assert.IsTrue(output.Contains(string.Format(Resources.AddZipToolHelper_ShouldOverwriteAnnotations_Warning__the_annotation__0__is_being_overwritten,"SampleID")));
 
                     Settings.Default.AnnotationDefList = new AnnotationDefList();
-                    Settings.Default.ToolList.Clear();
+                    Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
                     DirectoryEx.SafeDelete(ToolDescriptionHelpers.GetToolsDirectory());
                 }
             }
@@ -3831,7 +3843,7 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void ConsoleRunCommandsTest()
         {
-            Settings.Default.ToolList.ResetDefaults();
+            Settings.Default.ToolList = Settings.Default.ToolList.ResetDefaults();
             int toolListCount = Settings.Default.ToolList.Count;
             TestFilesDir = new TestFilesDir(TestContext, COMMAND_FILE);
             var commandsToRun = TestFilesDir.GetTestPath("ToolList2.txt");
@@ -3882,7 +3894,7 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void ConsoleExportToolsTest()
         {
-            Settings.Default.ToolList.Clear();
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
 
             // Get a unique tool title.
             string title = GetTitleHelper();
@@ -4240,7 +4252,11 @@ namespace pwiz.SkylineTestData
 
                 // A specific culture is accepted, not only the languages listed in help. Callers pass names
                 // like "en-US" (see SkylineCmdTest.GetProcessStartInfo), which must not be rejected.
-                string output = RunCommand(false, argCulture + CultureInfo.CurrentCulture.Name,
+                // The invariant culture, which a process has where no locale is set, has no name to pass.
+                string specificCultureName = CultureInfo.CurrentCulture.Name;
+                if (string.IsNullOrEmpty(specificCultureName))
+                    specificCultureName = @"en-US";
+                string output = RunCommand(false, argCulture + specificCultureName,
                     CommandArgs.ARG_IN.ArgumentText);
                 AssertEx.Contains(output, string.Format(
                     Resources.ValueMissingException_ValueMissingException_, CommandArgs.ARG_IN.ArgumentText));
@@ -4265,8 +4281,10 @@ namespace pwiz.SkylineTestData
                 // The deprecated name for Simplified Chinese, which scripts written for .NET Framework pass, is still
                 // accepted where .NET no longer lists it, because its parent culture is known.
                 const string deprecatedChinese = @"zh-CHS";
+                // The expected text is looked up under the current name, since only Windows knows the
+                // deprecated one.
                 string valueMissingChinese = Resources.ResourceManager.GetString(
-                    @"ValueMissingException_ValueMissingException_", new CultureInfo(deprecatedChinese));
+                    @"ValueMissingException_ValueMissingException_", new CultureInfo(@"zh-Hans"));
                 Assert.IsNotNull(valueMissingChinese);
                 AssertEx.AreNotEqual(valueMissingEnglish, valueMissingChinese, "Test requires a translated message");
                 // Built with + so the in-process check of a token is held to the parser's rule: a test run in

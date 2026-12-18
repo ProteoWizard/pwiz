@@ -20,12 +20,12 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CarafeSharp.Contracts;
 using pwiz.CarafeSharp.Core;
@@ -824,17 +824,17 @@ namespace pwiz.CarafeSharp.Test
         private static double[] LibraryRetentionTimes(string folder)
         {
             var times = new List<double>();
-            using (var connection = new SQLiteConnection(@"Data Source=" + Path.Combine(folder, BlibLibraryWriter.FILE_NAME)))
+            using (var connection = new SqliteConnection(@"Data Source=" + Path.Combine(folder, BlibLibraryWriter.FILE_NAME) + @";Pooling=False"))
             {
                 connection.Open();
-                using (var command = new SQLiteCommand(@"SELECT retentionTime FROM RefSpectra ORDER BY id", connection))
+                using (var command = new SqliteCommand(@"SELECT retentionTime FROM RefSpectra ORDER BY id", connection))
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
                         times.Add(reader.GetDouble(0));
                 }
             }
-            SQLiteConnection.ClearAllPools();
+            SqliteConnection.ClearAllPools();
             return times.ToArray();
         }
 
