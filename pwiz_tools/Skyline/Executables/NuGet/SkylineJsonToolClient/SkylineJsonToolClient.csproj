@@ -30,6 +30,7 @@
     <Compile Include="..\..\..\SkylineTool\SkylineJsonSerializerContext.cs" Link="SkylineJsonSerializerContext.cs" />
     <Compile Include="..\..\..\SkylineTool\SkylineJsonToolClient.cs" Link="SkylineJsonToolClient.cs" />
     <Compile Include="..\..\..\SkylineTool\SkylineSession.cs" Link="SkylineSession.cs" />
+    <Compile Include="..\..\..\SkylineTool\SupportedOSPlatformAttribute.cs" Link="SupportedOSPlatformAttribute.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
