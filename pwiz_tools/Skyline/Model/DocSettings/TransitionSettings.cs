@@ -3320,6 +3320,15 @@ namespace pwiz.Skyline.Model.DocSettings
         public AlgorithmReference PeakScorer { get; private set; }
 
         /// <summary>
+        /// The algorithm that says how much of the signal under a peak is background, or null for
+        /// the background of the peak integration method. It has no effect when the peak
+        /// integration method deals with background itself, as Skyline's own integration does
+        /// when <see cref="PeakIntegrator"/> names it.
+        /// </summary>
+        [Track]
+        public AlgorithmReference BackgroundEstimator { get; private set; }
+
+        /// <summary>
         /// The algorithm that measures the area and shape of a peak between its boundaries, or
         /// null for Skyline's own integration.
         /// </summary>
@@ -3336,6 +3345,11 @@ namespace pwiz.Skyline.Model.DocSettings
         public TransitionIntegration ChangePeakScorer(AlgorithmReference prop)
         {
             return ChangeProp(ImClone(this), im => im.PeakScorer = prop);
+        }
+
+        public TransitionIntegration ChangeBackgroundEstimator(AlgorithmReference prop)
+        {
+            return ChangeProp(ImClone(this), im => im.BackgroundEstimator = prop);
         }
 
         public TransitionIntegration ChangePeakIntegrator(AlgorithmReference prop)
@@ -3376,6 +3390,7 @@ namespace pwiz.Skyline.Model.DocSettings
             target,
             peak_detector,
             peak_scorer,
+            background_estimator,
             peak_integrator
         }
 
@@ -3439,6 +3454,11 @@ namespace pwiz.Skyline.Model.DocSettings
                 PeakScorer = AlgorithmReference.ReadXml(reader);
             }
 
+            if (reader.IsStartElement(EL.background_estimator))
+            {
+                BackgroundEstimator = AlgorithmReference.ReadXml(reader);
+            }
+
             if (reader.IsStartElement(EL.peak_integrator))
             {
                 PeakIntegrator = AlgorithmReference.ReadXml(reader);
@@ -3497,6 +3517,13 @@ namespace pwiz.Skyline.Model.DocSettings
                 writer.WriteEndElement();
             }
 
+            if (BackgroundEstimator != null)
+            {
+                writer.WriteStartElement(EL.background_estimator);
+                BackgroundEstimator.WriteXml(writer);
+                writer.WriteEndElement();
+            }
+
             if (PeakIntegrator != null)
             {
                 writer.WriteStartElement(EL.peak_integrator);
@@ -3519,6 +3546,7 @@ namespace pwiz.Skyline.Model.DocSettings
                    ArrayUtil.EqualsDeep(other.SynchronizedIntegrationTargets, SynchronizedIntegrationTargets) &&
                    Equals(other.PeakDetector, PeakDetector) &&
                    Equals(other.PeakScorer, PeakScorer) &&
+                   Equals(other.BackgroundEstimator, BackgroundEstimator) &&
                    Equals(other.PeakIntegrator, PeakIntegrator);
         }
 
@@ -3543,6 +3571,8 @@ namespace pwiz.Skyline.Model.DocSettings
                     result = (result * 397) ^ PeakDetector.GetHashCode();
                 if (PeakScorer != null)
                     result = (result * 397) ^ PeakScorer.GetHashCode();
+                if (BackgroundEstimator != null)
+                    result = (result * 397) ^ BackgroundEstimator.GetHashCode();
                 if (PeakIntegrator != null)
                     result = (result * 397) ^ PeakIntegrator.GetHashCode();
                 return result;

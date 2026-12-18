@@ -33,6 +33,8 @@ namespace pwiz.Skyline.Model.Results.Algorithms
     {
         private readonly IPeakIntegrationAlgorithm _algorithm;
         private readonly IPeakIntegrator _integrator;
+        private readonly IBackgroundAlgorithm _backgroundAlgorithm;
+        private readonly IBackgroundEstimator _backgroundEstimator;
         private readonly string _peptideId;
         private readonly string _precursorId;
         private readonly double _precursorMz;
@@ -42,10 +44,13 @@ namespace pwiz.Skyline.Model.Results.Algorithms
         private readonly AcquisitionType _acquisitionType;
 
         public AlgorithmIntegration(IPeakIntegrationAlgorithm algorithm, IPeakIntegrator integrator,
+            IBackgroundAlgorithm backgroundAlgorithm, IBackgroundEstimator backgroundEstimator,
             SrmSettings settings, PeptideDocNode nodePep, TransitionGroupDocNode nodeGroup)
         {
             _algorithm = algorithm;
             _integrator = integrator;
+            _backgroundAlgorithm = backgroundAlgorithm;
+            _backgroundEstimator = backgroundEstimator;
             _peptideId = nodePep?.ModifiedSequenceDisplay ?? string.Empty;
             _acquisitionType = AlgorithmAdapters.ToAcquisitionType(settings.TransitionSettings.FullScan.AcquisitionMethod);
             if (nodeGroup == null)
@@ -69,11 +74,25 @@ namespace pwiz.Skyline.Model.Results.Algorithms
         public static AlgorithmIntegration Create(SrmSettings settings, PeptideDocNode nodePep,
             TransitionGroupDocNode nodeGroup)
         {
-            var reference = settings.TransitionSettings.Integration.PeakIntegrator;
-            if (reference == null)
+            var integration = settings.TransitionSettings.Integration;
+            if (integration.PeakIntegrator == null && integration.BackgroundEstimator == null)
                 return null;
-            var integrator = AlgorithmRegistry.GetPeakIntegrator(reference, out var algorithm);
-            return new AlgorithmIntegration(algorithm, integrator, settings, nodePep, nodeGroup);
+            // A background method on its own goes with the integration that takes away the
+            // baseline it is given
+            var integratorReference = integration.PeakIntegrator ?? new AlgorithmReference(
+                BuiltInAlgorithmLibrary.NAME, BaselinePeakIntegrationAlgorithm.NAME);
+            var integrator = AlgorithmRegistry.GetPeakIntegrator(integratorReference, out var algorithm);
+            IBackgroundAlgorithm backgroundAlgorithm = null;
+            IBackgroundEstimator backgroundEstimator = null;
+            // An integration method that deals with background itself is given no baselines, so
+            // the background method has no effect on it
+            if (integration.BackgroundEstimator != null && !algorithm.HandlesBackground)
+            {
+                backgroundEstimator = AlgorithmRegistry.GetBackgroundEstimator(integration.BackgroundEstimator,
+                    out backgroundAlgorithm);
+            }
+            return new AlgorithmIntegration(algorithm, integrator, backgroundAlgorithm, backgroundEstimator, settings,
+                nodePep, nodeGroup);
         }
 
         /// <summary>
@@ -83,9 +102,75 @@ namespace pwiz.Skyline.Model.Results.Algorithms
         /// </summary>
         public TimeIntensities GetTimeIntensities(PeakIntegrator peakIntegrator)
         {
-            if (_algorithm.Sampling == ChromatogramSampling.as_acquired)
+            return GetTimeIntensities(peakIntegrator, _algorithm.Sampling);
+        }
+
+        private static TimeIntensities GetTimeIntensities(PeakIntegrator peakIntegrator, ChromatogramSampling sampling)
+        {
+            if (sampling == ChromatogramSampling.as_acquired)
                 return peakIntegrator.RawTimeIntensities ?? peakIntegrator.InterpolatedTimeIntensities;
             return peakIntegrator.InterpolatedTimeIntensities;
+        }
+
+        /// <summary>
+        /// Returns the background under a peak in one transition, at each of the points of the
+        /// chromatogram which the integration method is given, or null for no background.
+        /// </summary>
+        private float[] EstimateBaseline(PeakIntegrator peakIntegrator, Chromatogram chromatogram, TimeRange bounds)
+        {
+            if (_backgroundEstimator == null)
+                return null;
+            var backgroundChromatogram = chromatogram;
+            if (_backgroundAlgorithm.Sampling != _algorithm.Sampling)
+            {
+                var timeIntensities = GetTimeIntensities(peakIntegrator, _backgroundAlgorithm.Sampling);
+                if (!ReferenceEquals(timeIntensities, GetTimeIntensities(peakIntegrator)))
+                {
+                    backgroundChromatogram = AlgorithmAdapters.ToChromatogram(timeIntensities,
+                        peakIntegrator.ChromSource, peakIntegrator.ProductMz);
+                }
+            }
+            var baseline = _backgroundEstimator.EstimateBaseline(backgroundChromatogram, bounds);
+            if (baseline == null)
+                return null;
+            if (baseline.Length != backgroundChromatogram.Times.Count)
+            {
+                throw new InvalidDataException(string.Format(
+                    ResultsResources.AlgorithmIntegration_EstimateBaseline_The_background_algorithm___0___returned__1__values_for_a_chromatogram_with__2__points_,
+                    _backgroundAlgorithm.Name, baseline.Length, backgroundChromatogram.Times.Count));
+            }
+            if (ReferenceEquals(backgroundChromatogram, chromatogram))
+                return baseline;
+            return ResampleBaseline(backgroundChromatogram.Times, baseline, chromatogram.Times);
+        }
+
+        /// <summary>
+        /// Returns the values of a baseline at a different set of times. Between two points the
+        /// baseline is the straight line joining them, and beyond either end it is level.
+        /// </summary>
+        public static float[] ResampleBaseline(IReadOnlyList<float> times, IReadOnlyList<float> baseline,
+            IReadOnlyList<float> newTimes)
+        {
+            var result = new float[newTimes.Count];
+            if (times.Count == 0)
+                return result;
+            int index = 0;
+            for (int i = 0; i < newTimes.Count; i++)
+            {
+                float time = newTimes[i];
+                while (index < times.Count && times[index] < time)
+                    index++;
+                if (index == 0)
+                    result[i] = baseline[0];
+                else if (index == times.Count)
+                    result[i] = baseline[times.Count - 1];
+                else
+                {
+                    double fraction = (time - times[index - 1]) / (double)(times[index] - times[index - 1]);
+                    result[i] = (float)(baseline[index - 1] + (baseline[index] - baseline[index - 1]) * fraction);
+                }
+            }
+            return result;
         }
 
         /// <summary>
@@ -102,7 +187,13 @@ namespace pwiz.Skyline.Model.Results.Algorithms
             var peptide = new PeptideChromatograms(_peptideId, _peptideId, new[] { precursor },
                 new PeakContext(_acquisitionType));
             var precursorPeak = new PrecursorPeak(new TimeRange(startTime, endTime), (startTime + endTime) / 2.0);
-            var measurements = _integrator.Integrate(new PeakIntegrationInput(peptide, 0, precursorPeak));
+            IReadOnlyList<float[]> baselines = null;
+            if (!_algorithm.HandlesBackground)
+            {
+                baselines = peakIntegrators.Select((peakIntegrator, i) =>
+                    EstimateBaseline(peakIntegrator, chromatograms[i], precursorPeak.Bounds)).ToList();
+            }
+            var measurements = _integrator.Integrate(new PeakIntegrationInput(peptide, 0, precursorPeak, baselines));
             if (measurements == null || measurements.Count != peakIntegrators.Count)
             {
                 throw new InvalidDataException(string.Format(

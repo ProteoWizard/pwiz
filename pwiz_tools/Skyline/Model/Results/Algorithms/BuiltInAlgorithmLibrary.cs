@@ -58,6 +58,7 @@ namespace pwiz.Skyline.Model.Results.Algorithms
         public IEnumerable<IAlgorithm> GetAlgorithms()
         {
             yield return DefaultPeakIntegrationAlgorithm.INSTANCE;
+            yield return BaselinePeakIntegrationAlgorithm.INSTANCE;
         }
     }
 }

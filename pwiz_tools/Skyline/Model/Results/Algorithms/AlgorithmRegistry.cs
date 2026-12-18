@@ -46,6 +46,9 @@ namespace pwiz.Skyline.Model.Results.Algorithms
         private static ConcurrentDictionary<AlgorithmReference, AlgorithmPeakFeatureCalculator> _peakFeatureCalculators =
             new ConcurrentDictionary<AlgorithmReference, AlgorithmPeakFeatureCalculator>();
 
+        private static ConcurrentDictionary<AlgorithmReference, IBackgroundEstimator> _backgroundEstimators =
+            new ConcurrentDictionary<AlgorithmReference, IBackgroundEstimator>();
+
         public static IEnumerable<IAlgorithmLibrary> Libraries
         {
             get { return _libraries.Select(entry => entry.Library); }
@@ -131,6 +134,22 @@ namespace pwiz.Skyline.Model.Results.Algorithms
         }
 
         /// <summary>
+        /// Returns the configured background estimator that a document refers to.
+        /// </summary>
+        public static IBackgroundEstimator GetBackgroundEstimator(AlgorithmReference reference,
+            out IBackgroundAlgorithm algorithm)
+        {
+            var backgroundEstimators = _backgroundEstimators;
+            algorithm = GetAlgorithm<IBackgroundAlgorithm>(reference);
+            if (!backgroundEstimators.TryGetValue(reference, out var backgroundEstimator))
+            {
+                backgroundEstimator = algorithm.CreateEstimator(GetParameterValues(algorithm, reference));
+                backgroundEstimators[reference] = backgroundEstimator;
+            }
+            return backgroundEstimator;
+        }
+
+        /// <summary>
         /// Returns the configured peak detector that a document refers to.
         /// </summary>
         public static IPeakDetector GetPeakDetector(AlgorithmReference reference,
@@ -201,6 +220,7 @@ namespace pwiz.Skyline.Model.Results.Algorithms
         {
             _peakIntegrators = new ConcurrentDictionary<AlgorithmReference, IPeakIntegrator>();
             _peakDetectors = new ConcurrentDictionary<AlgorithmReference, IPeakDetector>();
+            _backgroundEstimators = new ConcurrentDictionary<AlgorithmReference, IBackgroundEstimator>();
             _peakFeatureCalculators = new ConcurrentDictionary<AlgorithmReference, AlgorithmPeakFeatureCalculator>();
         }
 

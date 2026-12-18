@@ -272,6 +272,158 @@ namespace pwiz.SkylineTest
             Assert.IsFalse(AlgorithmRegistry.Unregister(BuiltInAlgorithmLibrary.NAME));
         }
 
+        /// <summary>
+        /// Tests the integration which takes away the baseline of a background method, with a
+        /// peak whose area can be worked out by hand.
+        /// </summary>
+        [TestMethod]
+        public void TestBaselinePeakIntegrationAlgorithm()
+        {
+            // A triangle 1000 high from 4 to 6 minutes on top of a level signal of 100
+            var times = Enumerable.Range(0, 101).Select(i => i * 0.1f).ToArray();
+            var intensities = times.Select(time => 100 + 1000 * Math.Max(0f, 1 - Math.Abs(time - 5))).ToArray();
+            var chromatogram = new Chromatogram(times, intensities, ChromatogramSource.fragment, 600);
+            var peptide = new PeptideChromatograms(@"PEPTIDER", @"PEPTIDER",
+                new[] { new PrecursorChromatograms(@"PEPTIDER++", 500, 2, @"light", false, new[] { chromatogram, chromatogram }) }, PeakContext.EMPTY);
+            var integrator = BaselinePeakIntegrationAlgorithm.INSTANCE.CreateIntegrator(new Dictionary<string, string>());
+            Assert.IsFalse(BaselinePeakIntegrationAlgorithm.INSTANCE.HandlesBackground);
+            var baseline = times.Select(time => 100f).ToArray();
+            const double tolerance = 0.01;
+
+            // The first transition has a baseline and the second has no background
+            var precursorPeak = new PrecursorPeak(new TimeRange(4, 6), 5);
+            var measurements = integrator.Integrate(new PeakIntegrationInput(peptide, 0, precursorPeak, new[] { baseline, null }));
+            Assert.AreEqual(2, measurements.Count);
+            Assert.AreEqual(1000, measurements[0].Area, tolerance);
+            Assert.AreEqual(200, measurements[0].BackgroundArea, tolerance);
+            Assert.AreEqual(1000, measurements[0].Height, tolerance);
+            Assert.AreEqual(5, measurements[0].ApexTime, 1e-5);
+            Assert.AreEqual(1, measurements[0].Fwhm, 1e-4);
+            Assert.AreEqual(PeakFlags.none, measurements[0].Flags);
+            Assert.AreEqual(1200, measurements[1].Area, tolerance);
+            Assert.AreEqual(0, measurements[1].BackgroundArea);
+            Assert.AreEqual(1100, measurements[1].Height, tolerance);
+
+            // Boundaries between points are used as they are: each end loses a triangle 0.05 wide and 50 high
+            measurements = integrator.Integrate(new PeakIntegrationInput(peptide, 0,
+                new PrecursorPeak(new TimeRange(4.05, 5.95), 5), new[] { baseline, baseline }));
+            Assert.AreEqual(1000 - 2 * 0.5 * 0.05 * 50, measurements[0].Area, tolerance);
+            Assert.AreEqual(190, measurements[0].BackgroundArea, tolerance);
+            Assert.AreEqual(1, measurements[0].Fwhm, 1e-4);
+
+            // With no baselines at all there is no background
+            measurements = integrator.Integrate(new PeakIntegrationInput(peptide, 0, precursorPeak));
+            Assert.AreEqual(1200, measurements[0].Area, tolerance);
+            Assert.AreEqual(0, measurements[0].BackgroundArea);
+
+            // A baseline above the signal takes away all of the signal and no more
+            var highBaseline = times.Select(time => 5000f).ToArray();
+            measurements = integrator.Integrate(new PeakIntegrationInput(peptide, 0, precursorPeak, new[] { highBaseline, null }));
+            Assert.IsTrue(measurements[0].IsQuantifiable);
+            Assert.AreEqual(0, measurements[0].Area, tolerance);
+            Assert.AreEqual(1200, measurements[0].BackgroundArea, tolerance);
+
+            // A peak which ends at the same time it starts, or is outside the chromatogram, has no measurement
+            Assert.IsFalse(integrator.Integrate(new PeakIntegrationInput(peptide, 0,
+                new PrecursorPeak(new TimeRange(5, 5), 5)))[0].IsQuantifiable);
+            Assert.IsFalse(integrator.Integrate(new PeakIntegrationInput(peptide, 0,
+                new PrecursorPeak(new TimeRange(20, 21), 20.5)))[0].IsQuantifiable);
+
+            // Half of the peak at the end of the chromatogram is truncated
+            var truncatedChromatogram = new Chromatogram(times.Take(51).ToArray(), intensities.Take(51).ToArray(),
+                ChromatogramSource.fragment, 600);
+            var truncatedPeptide = new PeptideChromatograms(@"PEPTIDER", @"PEPTIDER",
+                new[] { new PrecursorChromatograms(@"PEPTIDER++", 500, 2, @"light", false, new[] { truncatedChromatogram }) }, PeakContext.EMPTY);
+            measurements = integrator.Integrate(new PeakIntegrationInput(truncatedPeptide, 0, precursorPeak,
+                new[] { baseline.Take(51).ToArray() }));
+            Assert.AreEqual(500, measurements[0].Area, tolerance);
+            Assert.AreEqual(PeakFlags.truncated | PeakFlags.fwhm_degenerate, measurements[0].Flags);
+
+            // A baseline moves to other times along straight lines, and is level beyond its ends
+            CollectionAssert.AreEqual(new[] { 10f, 10f, 15f, 20f, 25f, 30f, 30f },
+                AlgorithmIntegration.ResampleBaseline(new[] { 1f, 2f, 3f }, new[] { 10f, 20f, 30f },
+                    new[] { 0f, 1f, 1.5f, 2f, 2.5f, 3f, 4f }));
+        }
+
+        /// <summary>
+        /// Tests that a background method named in the settings decides the background of a peak.
+        /// </summary>
+        [TestMethod]
+        public void TestBackgroundAlgorithmSetting()
+        {
+            var reference = new AlgorithmReference(TestAlgorithmLibrary.NAME, LevelBackgroundAlgorithm.NAME,
+                new[] { new KeyValuePair<string, string>(LevelBackgroundAlgorithm.PARAM_LEVEL, @"25") });
+            var integration = new TransitionIntegration().ChangeBackgroundEstimator(reference);
+            AssertEx.Serializable(integration, Assert.AreEqual, false);
+            Assert.AreNotEqual(integration, new TransitionIntegration());
+            var settings = SrmSettingsList.GetDefault();
+            settings = settings.ChangeTransitionSettings(settings.TransitionSettings.ChangeIntegration(integration));
+            AssertEx.Serializable(new SrmDocument(settings));
+            AssertEx.ThrowsException<InvalidDataException>(() => AlgorithmIntegration.Create(settings, null, null),
+                string.Format(
+                    ResultsResources.AlgorithmRegistry_GetAlgorithm_The_algorithm___0___from___1___is_not_available__Install_the_tool_that_provides_it_,
+                    reference.Algorithm, reference.Library));
+
+            AlgorithmRegistry.Register(new TestAlgorithmLibrary());
+            try
+            {
+                var timeIntensities = MakeTimeIntensities(0);
+                var times = timeIntensities.Times;
+                float startTime = times[40];
+                float endTime = times[80];
+                double totalArea = GetTotalArea(timeIntensities, 40, 80);
+                double backgroundArea = 25.0 * (endTime - startTime);
+
+                // A background method on its own: the area under the points less the level background
+                var chromPeak = IntegratePeak(settings, timeIntensities, startTime, endTime);
+                Assert.AreEqual((totalArea - backgroundArea) * AlgorithmAdapters.AREA_UNITS_PER_MINUTE, chromPeak.Area,
+                    totalArea * 1e-2);
+                Assert.AreEqual(backgroundArea * AlgorithmAdapters.AREA_UNITS_PER_MINUTE, chromPeak.BackgroundArea,
+                    backgroundArea * 1e-3);
+                Assert.AreEqual(timeIntensities.Intensities[60] - 25, chromPeak.Height, 1e-3);
+                Assert.AreEqual(times[60], chromPeak.RetentionTime);
+
+                // With the default value of the parameter
+                var defaultSettings = settings.ChangeTransitionSettings(settings.TransitionSettings.ChangeIntegration(
+                    integration.ChangeBackgroundEstimator(new AlgorithmReference(reference.Library, reference.Algorithm))));
+                chromPeak = IntegratePeak(defaultSettings, timeIntensities, startTime, endTime);
+                Assert.AreEqual(10.0 * (endTime - startTime) * AlgorithmAdapters.AREA_UNITS_PER_MINUTE,
+                    chromPeak.BackgroundArea, backgroundArea * 1e-3);
+
+                // An integration method which deals with background itself is not affected
+                var ownBackgroundSettings = settings.ChangeTransitionSettings(settings.TransitionSettings.ChangeIntegration(
+                    integration.ChangePeakIntegrator(new AlgorithmReference(TestAlgorithmLibrary.NAME, TotalAreaAlgorithm.NAME))));
+                chromPeak = IntegratePeak(ownBackgroundSettings, timeIntensities, startTime, endTime);
+                Assert.AreEqual(totalArea * AlgorithmAdapters.AREA_UNITS_PER_MINUTE, chromPeak.Area, totalArea * 1e-2);
+                Assert.AreEqual(0f, chromPeak.BackgroundArea);
+
+                // An estimator which returns the wrong number of values is reported
+                var badSettings = settings.ChangeTransitionSettings(settings.TransitionSettings.ChangeIntegration(
+                    integration.ChangeBackgroundEstimator(new AlgorithmReference(reference.Library, reference.Algorithm,
+                        new[] { new KeyValuePair<string, string>(LevelBackgroundAlgorithm.PARAM_LEVEL, @"-1") }))));
+                AssertEx.ThrowsException<InvalidDataException>(
+                    () => IntegratePeak(badSettings, timeIntensities, startTime, endTime),
+                    string.Format(
+                        ResultsResources.AlgorithmIntegration_EstimateBaseline_The_background_algorithm___0___returned__1__values_for_a_chromatogram_with__2__points_,
+                        LevelBackgroundAlgorithm.NAME, 1, timeIntensities.NumPoints));
+            }
+            finally
+            {
+                Assert.IsTrue(AlgorithmRegistry.Unregister(TestAlgorithmLibrary.NAME));
+            }
+        }
+
+        private static ChromPeak IntegratePeak(SrmSettings settings, TimeIntensities timeIntensities, float startTime,
+            float endTime)
+        {
+            var algorithmIntegration = AlgorithmIntegration.Create(settings, null, null);
+            Assert.IsNotNull(algorithmIntegration);
+            var peakGroupIntegrator = new PeakGroupIntegrator(FullScanAcquisitionMethod.None, null, algorithmIntegration);
+            var peakIntegrator = new PeakIntegrator(peakGroupIntegrator, ChromSource.fragment, null, timeIntensities, null);
+            peakGroupIntegrator.AddPeakIntegrator(peakIntegrator);
+            return peakIntegrator.IntegratePeak(startTime, endTime, 0);
+        }
+
         private static double GetTotalArea(TimeIntensities timeIntensities, int startIndex, int endIndex)
         {
             double area = 0;
@@ -294,6 +446,56 @@ namespace pwiz.SkylineTest
             public IEnumerable<IAlgorithm> GetAlgorithms()
             {
                 yield return new TotalAreaAlgorithm();
+                yield return new LevelBackgroundAlgorithm();
+            }
+        }
+
+        /// <summary>
+        /// A background which is the same everywhere: the value of a parameter. A negative
+        /// value makes the estimator return a baseline of the wrong length.
+        /// </summary>
+        private class LevelBackgroundAlgorithm : IBackgroundAlgorithm
+        {
+            public const string NAME = "level";
+            public const string PARAM_LEVEL = "level";
+
+            public string Name { get { return NAME; } }
+            public string DisplayName { get { return NAME; } }
+            public string Description { get { return null; } }
+
+            public IReadOnlyList<AlgorithmParameter> Parameters
+            {
+                get
+                {
+                    return new[]
+                    {
+                        new AlgorithmParameter(PARAM_LEVEL, PARAM_LEVEL, AlgorithmParameterType.number, null, @"10")
+                    };
+                }
+            }
+
+            public ChromatogramSampling Sampling { get { return ChromatogramSampling.shared_uniform_grid; } }
+
+            public IBackgroundEstimator CreateEstimator(IReadOnlyDictionary<string, string> parameters)
+            {
+                return new Estimator(float.Parse(parameters[PARAM_LEVEL], CultureInfo.InvariantCulture));
+            }
+
+            private class Estimator : IBackgroundEstimator
+            {
+                private readonly float _level;
+
+                public Estimator(float level)
+                {
+                    _level = level;
+                }
+
+                public float[] EstimateBaseline(Chromatogram chromatogram, TimeRange bounds)
+                {
+                    if (_level < 0)
+                        return new float[1];
+                    return chromatogram.Times.Select(time => _level).ToArray();
+                }
             }
         }
 

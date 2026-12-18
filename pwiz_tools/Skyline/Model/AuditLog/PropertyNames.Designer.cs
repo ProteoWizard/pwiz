@@ -4984,6 +4984,15 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Background Algorithm.
+        /// </summary>
+        public static string TransitionIntegration_BackgroundEstimator {
+            get {
+                return ResourceManager.GetString("TransitionIntegration_BackgroundEstimator", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Integrate All.
         /// </summary>
         public static string TransitionIntegration_IsIntegrateAll {

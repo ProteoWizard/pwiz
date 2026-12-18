@@ -418,6 +418,15 @@ namespace pwiz.Skyline.Model.Results {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The background algorithm &apos;{0}&apos; returned {1} values for a chromatogram with {2} points..
+        /// </summary>
+        public static string AlgorithmIntegration_EstimateBaseline_The_background_algorithm___0___returned__1__values_for_a_chromatogram_with__2__points_ {
+            get {
+                return ResourceManager.GetString("AlgorithmIntegration_EstimateBaseline_The_background_algorithm___0___returned__1__values_for_a_chromatogram_with__2__points_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The peak integration algorithm &apos;{0}&apos; returned {1} results for {2} transitions..
         /// </summary>
         public static string AlgorithmIntegration_Integrate_The_peak_integration_algorithm___0___returned__1__results_for__2__transitions_ {
@@ -450,6 +459,24 @@ namespace pwiz.Skyline.Model.Results {
         public static string AlgorithmRegistry_Register_The_algorithm_library___0___was_built_for_version__1__of_the_algorithm_interface__but_this_version_of_Skyline_uses_version__2__ {
             get {
                 return ResourceManager.GetString("AlgorithmRegistry_Register_The_algorithm_library___0___was_built_for_version__1__of_the_algorithm_interface__but_this_version_of_Skyline_uses_version__2__", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Adds up the area under the points between the peak boundaries and takes away the area under the baseline from the background method..
+        /// </summary>
+        public static string BaselinePeakIntegrationAlgorithm_Description {
+            get {
+                return ResourceManager.GetString("BaselinePeakIntegrationAlgorithm_Description", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Trapezoid sum.
+        /// </summary>
+        public static string BaselinePeakIntegrationAlgorithm_DisplayName_Trapezoid_sum {
+            get {
+                return ResourceManager.GetString("BaselinePeakIntegrationAlgorithm_DisplayName_Trapezoid_sum", resourceCulture);
             }
         }
         
