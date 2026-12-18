@@ -108,8 +108,18 @@ namespace pwiz.Skyline.Model.Tools
                 dotNetRoot = Folder;
             }
             startInfo.Environment[PrivateDotNetRuntime.DOTNET_ROOT] = dotNetRoot;
+            // An apphost looks first at the variable for its own architecture, so one inherited from
+            // Skyline's environment would otherwise send the tool to another runtime
+            startInfo.Environment[ArchitectureDotNetRootVariable] = dotNetRoot;
             return true;
         }
+
+        /// <summary>
+        /// The DOTNET_ROOT variable of the architecture the tools are built for, which is the one
+        /// Skyline runs as, such as DOTNET_ROOT_X64.
+        /// </summary>
+        public static string ArchitectureDotNetRootVariable =>
+            PrivateDotNetRuntime.DOTNET_ROOT + @"_" + RuntimeInformation.ProcessArchitecture.ToString().ToUpperInvariant();
 
         /// <summary>
         /// Downloads the runtimes the tools need that Skyline's own runtime cannot give them, as
@@ -158,7 +168,7 @@ namespace pwiz.Skyline.Model.Tools
             {
                 if (!Equals(FindDotNetRoot(config), Folder))
                     continue;
-                foreach (var framework in config.Frameworks)
+                foreach (var framework in config.RequiredFrameworks)
                 {
                     var version = config.GetBestVersion(Folder, framework);
                     if (version != null)
@@ -233,20 +243,15 @@ namespace pwiz.Skyline.Model.Tools
         /// </summary>
         public void Download(DotNetRuntimeConfig config, IProgressMonitor progressMonitor)
         {
-            var coreFramework = config.Frameworks.FirstOrDefault(f => f.Name == DotNetRuntimeConfig.FRAMEWORK_NETCORE)
-                                ?? config.Frameworks.First();
-            string channel = coreFramework.Version.ToString(2);
+            // The host and Microsoft.NETCore.App come in the runtime, which every program needs
+            var frameworks = config.RequiredFrameworks;
+            string channel = frameworks.First(f => f.Name == DotNetRuntimeConfig.FRAMEWORK_NETCORE).Version.ToString(2);
             IProgressStatus status = new ProgressStatus(string.Format(
                 ToolsResources.ToolDotNetRuntimes_Download_Downloading__NET__0__runtime, channel));
             progressMonitor.UpdateProgress(status);
             using var httpClient = new HttpClientWithProgress(progressMonitor, status);
             var releases = JObject.Parse(httpClient.DownloadString(new Uri(ReleaseMetadataUri, channel + @"/releases.json")));
-
-            // The host and Microsoft.NETCore.App come in the runtime, which every program needs
-            var frameworks = config.Frameworks.Select(f => f.Name).Append(DotNetRuntimeConfig.FRAMEWORK_NETCORE).Distinct()
-                .Select(name => config.Frameworks.FirstOrDefault(f => f.Name == name) ?? new DotNetFramework(name, coreFramework.Version))
-                .ToList();
-            var release = FindRelease(releases, config, frameworks);
+            var release = FindRelease(releases, frameworks);
             foreach (var framework in frameworks)
             {
                 string frameworkName = framework.Name;
@@ -281,7 +286,7 @@ namespace pwiz.Skyline.Model.Tools
         /// and of the runtime, are ones it runs on: the latest patch, unless its roll forward policy
         /// asks for an exact version. Null if there is none.
         /// </summary>
-        private static JObject FindRelease(JObject releases, DotNetRuntimeConfig config, IList<DotNetFramework> frameworks)
+        private static JObject FindRelease(JObject releases, IList<DotNetFramework> frameworks)
         {
             return (releases[@"releases"] as JArray)?.OfType<JObject>()
                 .OrderByDescending(release => (string) release[@"release-date"], StringComparer.Ordinal)
@@ -290,7 +295,7 @@ namespace pwiz.Skyline.Model.Tools
                     string product = GetProduct(framework.Name);
                     return product != null &&
                            Version.TryParse((string) release[product]?[@"version"], out var version) &&
-                           config.Accepts(framework.Version, version);
+                           DotNetRuntimeConfig.Accepts(framework, version);
                 }));
         }
 

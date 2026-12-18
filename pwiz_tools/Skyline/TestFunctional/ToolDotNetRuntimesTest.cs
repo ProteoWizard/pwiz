@@ -76,6 +76,8 @@ namespace pwiz.SkylineTestFunctional
             _toolCountBefore = Settings.Default.ToolList.Count;
             VerifySharedDownload(runtimes);
             VerifyToolsStartOnTheirRuntime(runtimes);
+            VerifyApphostNameWithDots(runtimes);
+            VerifyFrameworkRollForward(runtimes);
             VerifyMismatchedHashRejected(runtimes);
             VerifyExactVersionDownloaded(runtimes);
             VerifyRemovedWithLastTool(runtimes);
@@ -110,6 +112,8 @@ namespace pwiz.SkylineTestFunctional
             var startInfo = new ProcessStartInfo(tool.Command.Replace(ToolMacros.TOOL_DIR, tool.ToolDirPath));
             runtimes.PrepareToStart(startInfo, new SilentProgressMonitor());
             Assert.AreEqual(runtimes.Folder, startInfo.Environment[PrivateDotNetRuntime.DOTNET_ROOT]);
+            // Set too, so that one Skyline inherited cannot send the tool to another runtime
+            Assert.AreEqual(runtimes.Folder, startInfo.Environment[ToolDotNetRuntimes.ArchitectureDotNetRootVariable]);
 
             Assert.IsNotNull(runtimes.SkylineRuntimeFolder);
             string skylineVersionTool = WriteProgram(TestFilesDir.GetTestPath(@"SkylineVersionTool"),
@@ -117,6 +121,31 @@ namespace pwiz.SkylineTestFunctional
             var skylineStartInfo = new ProcessStartInfo(skylineVersionTool);
             runtimes.PrepareToStart(skylineStartInfo, new SilentProgressMonitor());
             Assert.AreEqual(runtimes.SkylineRuntimeFolder, skylineStartInfo.Environment[PrivateDotNetRuntime.DOTNET_ROOT]);
+        }
+
+        /// <summary>
+        /// The apphost of a tool on macOS or Linux has no extension, and its name may have dots, whose
+        /// runtimeconfig.json is its whole name with the suffix added.
+        /// </summary>
+        private void VerifyApphostNameWithDots(ToolDotNetRuntimes runtimes)
+        {
+            string apphost = WriteProgram(TestFilesDir.GetTestPath(@"DottedTool"), @"My.Tool",
+                NetCoreFramework(RUNTIME_CHANNEL + @".0"));
+            var config = DotNetRuntimeConfig.ForProgram(apphost);
+            Assert.IsNotNull(config, @"The runtimeconfig.json of an apphost named My.Tool was not found");
+            Assert.AreEqual(runtimes.Folder, runtimes.FindDotNetRoot(config));
+        }
+
+        /// <summary>
+        /// A framework's own rollForward is the one the host uses for it: one that runs only on the
+        /// .NET 99.0.0 it names does not run on the 99.0.1 Skyline has.
+        /// </summary>
+        private void VerifyFrameworkRollForward(ToolDotNetRuntimes runtimes)
+        {
+            var framework = NetCoreFramework(RUNTIME_CHANNEL + @".0");
+            framework[@"rollForward"] = DotNetRuntimeConfig.ROLL_FORWARD_DISABLE;
+            string program = WriteProgram(TestFilesDir.GetTestPath(@"ExactFrameworkTool"), @"ExactFrameworkTool.exe", framework);
+            Assert.IsNull(runtimes.FindDotNetRoot(DotNetRuntimeConfig.ForProgram(program)));
         }
 
         /// <summary>
@@ -152,17 +181,29 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// Uninstalling one of the two tools that need .NET 99 leaves it; uninstalling the other
-        /// removes it, and with no runtime left, the whole dotnet folder.
+        /// Uninstalling one of the two tools that need .NET 99 leaves it, and so does uninstalling the
+        /// other while a tool that names only Microsoft.WindowsDesktop.App, which runs on it, is left.
+        /// Uninstalling that one too removes it, and with no runtime left, the whole dotnet folder.
         /// </summary>
         private void VerifyRemovedWithLastTool(ToolDotNetRuntimes runtimes)
         {
             RemoveTool(@"NetToolD");
             Assert.IsFalse(Directory.Exists(GetCoreFolder(runtimes, EXACT_VERSION)));
+
+            // As if downloaded with it, so that installing the tool downloads nothing
+            Directory.CreateDirectory(Path.Combine(DotNetRuntimeConfig.GetFrameworkFolder(runtimes.Folder,
+                DotNetRuntimeConfig.FRAMEWORK_WINDOWS_DESKTOP), RUNTIME_VERSION));
+            InstallTool(MakeToolZip(@"DesktopTool",
+                Framework(DotNetRuntimeConfig.FRAMEWORK_WINDOWS_DESKTOP, RUNTIME_CHANNEL + @".0")));
+
             RemoveTool(@"NetToolC");
             RemoveTool(@"NetToolA");
             Assert.IsTrue(Directory.Exists(GetCoreFolder(runtimes, RUNTIME_VERSION)));
             RemoveTool(@"NetToolB");
+            Assert.IsTrue(Directory.Exists(GetCoreFolder(runtimes, RUNTIME_VERSION)),
+                @"The Microsoft.NETCore.App that Microsoft.WindowsDesktop.App runs on was removed");
+            Assert.IsTrue(Directory.Exists(Path.Combine(DotNetRuntimeConfig.GetHostFxrFolder(runtimes.Folder), RUNTIME_VERSION)));
+            RemoveTool(@"DesktopTool");
             Assert.IsFalse(Directory.Exists(ToolDescriptionHelpers.GetSharedToolFilesDirectory()));
         }
 
@@ -191,6 +232,11 @@ namespace pwiz.SkylineTestFunctional
         /// </summary>
         private string MakeToolZip(string name, string netCoreVersion, string rollForward = null)
         {
+            return MakeToolZip(name, NetCoreFramework(netCoreVersion), rollForward);
+        }
+
+        private string MakeToolZip(string name, JObject framework, string rollForward = null)
+        {
             string folder = TestFilesDir.GetTestPath(name);
             string toolInf = Path.Combine(folder, ToolManifest.TOOL_INF);
             Directory.CreateDirectory(toolInf);
@@ -205,30 +251,43 @@ namespace pwiz.SkylineTestFunctional
                 @"Title = " + name,
                 @"Command = $(ToolDir)\\" + name + @".exe" // .properties escapes a backslash
             });
-            WriteProgram(folder, name, netCoreVersion, rollForward);
+            WriteProgram(folder, name + @".exe", framework, rollForward);
             string zipPath = folder + @".zip";
             ZipFile.CreateFromDirectory(folder, zipPath);
             return zipPath;
         }
 
-        private static string WriteProgram(string folder, string name, string netCoreVersion, string rollForward = null)
+        private static string WriteProgram(string folder, string name, string netCoreVersion)
+        {
+            return WriteProgram(folder, name + @".exe", NetCoreFramework(netCoreVersion));
+        }
+
+        /// <summary>
+        /// Writes an empty program named <paramref name="programName"/>, MyTool.exe or an apphost
+        /// without an extension, and the runtimeconfig.json beside it that names <paramref name="framework"/>.
+        /// </summary>
+        private static string WriteProgram(string folder, string programName, JObject framework, string rollForward = null)
         {
             Directory.CreateDirectory(folder);
-            string exePath = Path.Combine(folder, name + @".exe");
-            File.WriteAllText(exePath, string.Empty);
-            var runtimeOptions = new JObject
-            {
-                [@"framework"] = new JObject
-                {
-                    [@"name"] = DotNetRuntimeConfig.FRAMEWORK_NETCORE,
-                    [@"version"] = netCoreVersion
-                }
-            };
+            string programPath = Path.Combine(folder, programName);
+            File.WriteAllText(programPath, string.Empty);
+            var runtimeOptions = new JObject { [@"framework"] = framework };
             if (rollForward != null)
                 runtimeOptions[@"rollForward"] = rollForward;
             var runtimeConfig = new JObject { [@"runtimeOptions"] = runtimeOptions };
-            File.WriteAllText(Path.ChangeExtension(exePath, @".runtimeconfig.json"), runtimeConfig.ToString());
-            return exePath;
+            string baseName = programName.EndsWith(@".exe", StringComparison.Ordinal) ? Path.GetFileNameWithoutExtension(programName) : programName;
+            File.WriteAllText(Path.Combine(folder, baseName + @".runtimeconfig.json"), runtimeConfig.ToString());
+            return programPath;
+        }
+
+        private static JObject NetCoreFramework(string version)
+        {
+            return Framework(DotNetRuntimeConfig.FRAMEWORK_NETCORE, version);
+        }
+
+        private static JObject Framework(string name, string version)
+        {
+            return new JObject { [@"name"] = name, [@"version"] = version };
         }
 
         /// <summary>

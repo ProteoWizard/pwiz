@@ -51,13 +51,32 @@ namespace pwiz.Skyline.Util
             RollForward = rollForward;
         }
 
+        /// <summary>
+        /// The frameworks the runtimeconfig.json names.
+        /// </summary>
         public IList<DotNetFramework> Frameworks { get; }
 
         /// <summary>
-        /// The runtimeconfig.json's rollForward, or null for the default, which runs a program on a
-        /// newer minor version of the major version it was built for, but not on a newer major one.
+        /// The runtimeconfig.json's rollForward, for a framework that names none of its own, or null
+        /// for the default, which runs a program on a newer minor version of the major version it was
+        /// built for, but not on a newer major one.
         /// </summary>
         public string RollForward { get; }
+
+        /// <summary>
+        /// The frameworks the program cannot start without: those it names, and Microsoft.NETCore.App,
+        /// which every other framework runs on, as Microsoft.WindowsDesktop.App does for a program that
+        /// names only that, at the version of the first one it names.
+        /// </summary>
+        public IList<DotNetFramework> RequiredFrameworks
+        {
+            get
+            {
+                if (Frameworks.Any(f => f.Name == FRAMEWORK_NETCORE))
+                    return Frameworks;
+                return Frameworks.Prepend(new DotNetFramework(FRAMEWORK_NETCORE, Frameworks[0].Version, RollForward)).ToList();
+            }
+        }
 
         /// <summary>
         /// What the program at <paramref name="programPath"/> needs, or null when it needs no
@@ -68,7 +87,7 @@ namespace pwiz.Skyline.Util
         {
             if (string.IsNullOrEmpty(programPath) || !Path.IsPathRooted(programPath))
                 return null;
-            string runtimeConfigPath = Path.ChangeExtension(programPath, @".runtimeconfig.json");
+            string runtimeConfigPath = GetRuntimeConfigPath(programPath);
             if (!File.Exists(runtimeConfigPath))
                 return null;
             try
@@ -80,18 +99,20 @@ namespace pwiz.Skyline.Util
                     frameworkTokens.Add(framework);
                 if (options[@"frameworks"] is JArray frameworkArray)
                     frameworkTokens.AddRange(frameworkArray);
+                string rollForward = (string) options[@"rollForward"];
                 var frameworks = new List<DotNetFramework>();
                 foreach (var token in frameworkTokens)
                 {
                     string name = (string) token[@"name"];
                     if (string.IsNullOrEmpty(name) || !Version.TryParse((string) token[@"version"], out var version))
                         return null;
-                    frameworks.Add(new DotNetFramework(name, version));
+                    // A framework's own rollForward is the one the host uses for it
+                    frameworks.Add(new DotNetFramework(name, version, (string) token[@"rollForward"] ?? rollForward));
                 }
                 // A self-contained program lists "includedFrameworks" instead, and carries them
                 if (frameworks.Count == 0)
                     return null;
-                return new DotNetRuntimeConfig(frameworks, (string) options[@"rollForward"]);
+                return new DotNetRuntimeConfig(frameworks, rollForward);
             }
             catch (Exception x) when (x is IOException || x is UnauthorizedAccessException || x is JsonException ||
                                       x is InvalidCastException || x is ArgumentException)
@@ -101,14 +122,30 @@ namespace pwiz.Skyline.Util
         }
 
         /// <summary>
+        /// The runtimeconfig.json beside a program: MyTool.runtimeconfig.json for MyTool.exe or
+        /// MyTool.dll, and for an apphost on macOS or Linux, which has no extension, its whole name
+        /// with the suffix added, since the name itself may have dots in it, as My.Tool does.
+        /// </summary>
+        private static string GetRuntimeConfigPath(string programPath)
+        {
+            string extension = Path.GetExtension(programPath);
+            if (string.Equals(extension, @".exe", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(extension, @".dll", StringComparison.OrdinalIgnoreCase))
+            {
+                programPath = programPath.Substring(0, programPath.Length - extension.Length);
+            }
+            return programPath + @".runtimeconfig.json";
+        }
+
+        /// <summary>
         /// Whether the program runs on the dotnet folder <paramref name="dotNetRoot"/>: it has a
-        /// host, and a version of every framework the program accepts.
+        /// host, and a version of every framework the program needs that it accepts.
         /// </summary>
         public bool IsSatisfiedBy(string dotNetRoot)
         {
             if (string.IsNullOrEmpty(dotNetRoot) || GetVersionFolders(Path.Combine(dotNetRoot, HOST_FXR)).Count == 0)
                 return false;
-            return Frameworks.All(framework => GetBestVersion(dotNetRoot, framework) != null);
+            return RequiredFrameworks.All(framework => GetBestVersion(dotNetRoot, framework) != null);
         }
 
         /// <summary>
@@ -118,26 +155,28 @@ namespace pwiz.Skyline.Util
         public Version GetBestVersion(string dotNetRoot, DotNetFramework framework)
         {
             var accepted = GetVersionFolders(GetFrameworkFolder(dotNetRoot, framework.Name)).Keys
-                .Where(version => Accepts(framework.Version, version)).ToList();
+                .Where(version => Accepts(framework, version)).ToList();
             if (accepted.Count == 0)
                 return null;
             // As the host chooses: the lowest acceptable major and minor, at its latest patch, unless
             // the policy asks for the latest of all
-            if (RollForward == ROLL_FORWARD_LATEST_MAJOR)
+            if (framework.RollForward == ROLL_FORWARD_LATEST_MAJOR)
                 return accepted.Max();
             var lowest = accepted.Min();
             return accepted.Where(v => v.Major == lowest.Major && v.Minor == lowest.Minor).Max();
         }
 
         /// <summary>
-        /// Whether a program built for <paramref name="required"/> runs on <paramref name="available"/>
-        /// under this roll forward policy. It never runs on an older version.
+        /// Whether a program that needs <paramref name="framework"/> runs on version
+        /// <paramref name="available"/> of it, under the framework's roll forward policy. It never
+        /// runs on an older version.
         /// </summary>
-        public bool Accepts(Version required, Version available)
+        public static bool Accepts(DotNetFramework framework, Version available)
         {
+            var required = framework.Version;
             if (available < required)
                 return false;
-            switch (RollForward)
+            switch (framework.RollForward)
             {
                 case ROLL_FORWARD_DISABLE:
                     return available == required;
@@ -187,9 +226,10 @@ namespace pwiz.Skyline.Util
     }
 
     /// <summary>
-    /// A shared framework, such as Microsoft.NETCore.App, and the version a program was built for.
+    /// A shared framework, such as Microsoft.NETCore.App, the version a program was built for, and
+    /// the roll forward policy that says which newer versions it runs on, null for the default.
     /// </summary>
-    public sealed record DotNetFramework(string Name, Version Version)
+    public sealed record DotNetFramework(string Name, Version Version, string RollForward = null)
     {
         public override string ToString()
         {

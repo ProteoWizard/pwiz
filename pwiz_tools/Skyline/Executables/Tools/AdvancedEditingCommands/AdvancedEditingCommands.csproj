@@ -5,10 +5,13 @@
        read tool.json launches for the only item its .properties files list, Mark Truncated
        Transitions Non-Quantitative, which talks to Skyline through RemoteClient. Skylines that
        read tool.json launch the .NET 10 exe in the ZIP's net10 folder, on the runtime Skyline
-       runs on, and also get the Sort Proteins items, which need Skyline's JSON tool service. -->
+       runs on, and also get the Sort Proteins items, which need Skyline's JSON tool service.
+       The tool is also the test case for tool.json platforms: Mark Truncated Transitions
+       Non-Quantitative stays Windows-only, because RemoteClient is, while the Sort Proteins items
+       run everywhere, so the .NET 10 build is plain net10.0. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFrameworks>net472;net10.0-windows</TargetFrameworks>
+    <TargetFrameworks>net472;net10.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -42,8 +45,8 @@
     <PropertyGroup>
       <_ToolZipDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\ToolZip\</_ToolZipDir>
       <_ToolZipPath>$(MSBuildProjectDirectory)\bin\$(Configuration)\AdvancedEditingCommands.zip</_ToolZipPath>
-      <_NetFrameworkBinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\net472\</_NetFrameworkBinDir>
-      <_Net10BinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\net10.0-windows\</_Net10BinDir>
+      <_NetFrameworkBinDir>$(MSBuildProjectDirectory)\bin\$(BundledProjectPlatformDir)$(Configuration)\net472\</_NetFrameworkBinDir>
+      <_Net10BinDir>$(MSBuildProjectDirectory)\bin\$(BundledProjectPlatformDir)$(Configuration)\net10.0\</_Net10BinDir>
     </PropertyGroup>
 
     <RemoveDir Directories="$(_ToolZipDir)" />
