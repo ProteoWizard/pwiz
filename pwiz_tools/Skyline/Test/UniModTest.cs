@@ -22,7 +22,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Xml;
@@ -146,7 +145,7 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void TestUniModAgreesWithObo()
         {
-            var oboPath = GetProjectDirectory(@"..\..\pwiz\data\common\unimod.obo");
+            var oboPath = ExtensionTestContext.GetProjectDirectory(@"..\..\pwiz\data\common\unimod.obo");
             if (oboPath == null) // running from an installed SkylineTester, without the source tree
                 return;
             var oboMods = ReadOboModifications(oboPath);
@@ -369,7 +368,7 @@ namespace pwiz.SkylineTest
 
         private static void WriteModListXml(string name, string tagName, IEnumerable<Dictionary<string, StaticMod>> dicts)
         {
-            var modListPath = GetProjectDirectory(string.Format(@"Test\{0}", name));
+            var modListPath = ExtensionTestContext.GetProjectDirectory(string.Format(@"Test\{0}", name));
             if (modListPath == null) // don't update mod list if running under SkylineTester
                 return;
 
@@ -404,18 +403,5 @@ namespace pwiz.SkylineTest
             // ReSharper restore PossibleNullReferenceException
             fileStream.Close();
         }
-
-        public static string GetProjectDirectory(string relativePath)
-        {
-            for (string directory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-                    directory != null && directory.Length > 10;
-                    directory = Path.GetDirectoryName(directory))
-            {
-                if (File.Exists(Path.Combine(directory, "Skyline.sln")))
-                    return Path.Combine(directory, relativePath);
-            }
-            return null;
-        }
-
     }
 }

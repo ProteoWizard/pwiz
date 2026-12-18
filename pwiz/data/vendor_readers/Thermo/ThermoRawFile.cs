@@ -1,3 +1,5 @@
+// AI assistance: Codex (GPT-6) <noreply .at. openai.com>
+using Pwiz.Util.Misc;
 using ThermoFisher.CommonCore.Data;
 using ThermoFisher.CommonCore.Data.Business;
 using ThermoFisher.CommonCore.Data.FilterEnums;
@@ -65,7 +67,10 @@ public sealed class ThermoRawFile : IDisposable
             throw new FileNotFoundException("Thermo RAW file not found", filename);
         Filename = filename;
 
-        _manager = RawFileReaderAdapter.ThreadedFileFactory(filename);
+        // The SDK reports IsError for a symlink on Linux. Keep the supplied name for
+        // the run and its diagnostics, and give only the SDK the final target.
+        string sdkPath = Filesystem.GetLinkTargetPath(filename);
+        _manager = RawFileReaderAdapter.ThreadedFileFactory(sdkPath);
         try
         {
             _raw = _manager.CreateThreadAccessor();

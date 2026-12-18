@@ -1,5 +1,5 @@
-using System.Data.SQLite;
 using System.Diagnostics;
+using Microsoft.Data.Sqlite;
 
 namespace Pwiz.Tools.BiblioSpec.Tests;
 
@@ -264,8 +264,8 @@ public class CodeReviewRegressions
             using (var cmd = conn.CreateCommand())
             {
                 // FLOAT column affinity — SQLite still stores as REAL, but column type
-                // declaration "FLOAT" can cause System.Data.SQLite to return float, not
-                // double, depending on type-mapping settings.
+                // declaration "FLOAT" can make a provider return float, not double,
+                // depending on its type mapping.
                 cmd.CommandText = @"
 CREATE TABLE LibInfo (libLSID TEXT, numSpecs INTEGER, majorVersion INTEGER, minorVersion INTEGER);
 INSERT INTO LibInfo VALUES ('test', 0, 1, 11);

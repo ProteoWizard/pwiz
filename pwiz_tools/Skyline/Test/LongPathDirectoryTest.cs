@@ -33,6 +33,11 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void LongPathExTest()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive(@"Long-path syntax is Windows-only");
+                return;
+            }
             string fullyQualifiedDrivePath = @"C:\Folder\Subfolder";
             // Try simple first
             PathIsFullyQualifiedTest(fullyQualifiedDrivePath);
@@ -108,6 +113,11 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void DirectoryWithLongPathTest()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive(@"Long-path syntax is Windows-only");
+                return;
+            }
             string inputPath = TestContext.GetTestResultsPath();    // Start in the normal test directory that gets tested for file locking
 
             if (IsLongPathsEnabled())
@@ -161,6 +171,11 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void DirectoryExWithLongPathTest()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive(@"Long-path syntax is Windows-only");
+                return;
+            }
             string inputPath = TestContext.GetTestResultsPath();    // Start in the normal test directory that gets tested for file locking
 
             if (IsLongPathsEnabled())
@@ -207,6 +222,8 @@ namespace pwiz.SkylineTest
 
         private static bool IsLongPathsEnabled()
         {
+            if (!OperatingSystem.IsWindows())
+                return true;
             return Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\FileSystem",
                 @"LongPathsEnabled", 0) is int enabled && enabled == 1;
         }

@@ -140,7 +140,7 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() =>
             {
                 if (Settings.Default.SearchToolList.ContainsKey(SearchToolType.DIANN))
-                    Settings.Default.SearchToolList.Remove(
+                    Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeRemove(
                         Settings.Default.SearchToolList[SearchToolType.DIANN]);
             });
 
@@ -161,13 +161,13 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() =>
             {
                 if (Settings.Default.SearchToolList.ContainsKey(SearchToolType.DIANN))
-                    Settings.Default.SearchToolList.Remove(
+                    Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeRemove(
                         Settings.Default.SearchToolList[SearchToolType.DIANN]);
-                Settings.Default.SearchToolList.Add(new SearchTool(SearchToolType.DIANN,
+                Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeAdd(new SearchTool(SearchToolType.DIANN,
                     bogusPath, string.Empty, Path.GetDirectoryName(bogusPath), false));
-                Settings.Default.SearchSettingsPresets.Add(customPreset);
+                Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeAdd(customPreset);
                 foreach (var preset in rejectedPresets)
-                    Settings.Default.SearchSettingsPresets.Add(preset);
+                    Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeAdd(preset);
                 Settings.Default.WarnOnPresetChange = false; // Presets change on later pages here
             });
             try
@@ -188,7 +188,7 @@ namespace pwiz.SkylineTestFunctional
                     {
                         var preset = Settings.Default.SearchSettingsPresets.FirstOrDefault(p => p.Name == name);
                         if (preset != null)
-                            Settings.Default.SearchSettingsPresets.Remove(preset);
+                            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeRemove(preset);
                     }
                 });
             }

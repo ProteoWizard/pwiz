@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -23,7 +24,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
@@ -31,6 +31,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
 using Parquet;
@@ -165,7 +166,7 @@ namespace pwiz.Osprey.Test
                 }
 
                 // Verify schema and data by opening a separate read connection
-                using (var conn = new SQLiteConnection("Data Source=" + path + ";Version=3;Read Only=True;"))
+                using (var conn = new SqliteConnection("Data Source=" + path + ";Mode=ReadOnly;Pooling=False;"))
                 {
                     conn.Open();
 
@@ -178,7 +179,7 @@ namespace pwiz.Osprey.Test
                     VerifyTableExists(conn, "RefSpectraProteins");
 
                     // Verify numSpecs updated
-                    using (var cmd = new SQLiteCommand("SELECT numSpecs FROM LibInfo", conn))
+                    using (var cmd = new SqliteCommand("SELECT numSpecs FROM LibInfo", conn))
                     {
                         long numSpecs = (long)(cmd.ExecuteScalar() ?? 0);
                         Assert.AreEqual(1L, numSpecs);
@@ -219,10 +220,10 @@ namespace pwiz.Osprey.Test
                 }
 
                 // Verify stored as 1-based: position 4 (0-based) -> 5 (1-based)
-                using (var conn = new SQLiteConnection("Data Source=" + path + ";Version=3;Read Only=True;"))
+                using (var conn = new SqliteConnection("Data Source=" + path + ";Mode=ReadOnly;Pooling=False;"))
                 {
                     conn.Open();
-                    using (var cmd = new SQLiteCommand(
+                    using (var cmd = new SqliteCommand(
                         "SELECT position FROM Modifications WHERE RefSpectraID = @id", conn))
                     {
                         cmd.Parameters.AddWithValue("@id", refId);
@@ -261,10 +262,10 @@ namespace pwiz.Osprey.Test
                     writer.Complete();
                 }
 
-                using (var conn = new SQLiteConnection("Data Source=" + path + ";Version=3;Read Only=True;"))
+                using (var conn = new SqliteConnection("Data Source=" + path + ";Mode=ReadOnly;Pooling=False;"))
                 {
                     conn.Open();
-                    using (var cmd = new SQLiteCommand(
+                    using (var cmd = new SqliteCommand(
                         "SELECT peptideModSeq FROM RefSpectra WHERE id = @id", conn))
                     {
                         cmd.Parameters.AddWithValue("@id", refId);
@@ -309,10 +310,10 @@ namespace pwiz.Osprey.Test
                 }
 
                 // Read back from SQLite using a separate connection
-                using (var conn = new SQLiteConnection("Data Source=" + path + ";Version=3;Read Only=True;"))
+                using (var conn = new SqliteConnection("Data Source=" + path + ";Mode=ReadOnly;Pooling=False;"))
                 {
                     conn.Open();
-                    using (var cmd = new SQLiteCommand(
+                    using (var cmd = new SqliteCommand(
                         "SELECT p.peakMZ, p.peakIntensity, r.numPeaks " +
                         "FROM RefSpectraPeaks p JOIN RefSpectra r ON r.id = p.RefSpectraID " +
                         "WHERE p.RefSpectraID = @id", conn))
@@ -390,10 +391,10 @@ namespace pwiz.Osprey.Test
                 }
 
                 // Read back RetentionTimes using a separate connection
-                using (var conn = new SQLiteConnection("Data Source=" + path + ";Version=3;Read Only=True;"))
+                using (var conn = new SqliteConnection("Data Source=" + path + ";Mode=ReadOnly;Pooling=False;"))
                 {
                     conn.Open();
-                    using (var cmd = new SQLiteCommand(
+                    using (var cmd = new SqliteCommand(
                         "SELECT SpectrumSourceID, retentionTime, startTime, endTime, bestSpectrum " +
                         "FROM RetentionTimes WHERE RefSpectraID = @id ORDER BY SpectrumSourceID",
                         conn))
@@ -458,10 +459,10 @@ namespace pwiz.Osprey.Test
                 }
 
                 // Read back protein accessions via join using a separate connection
-                using (var conn = new SQLiteConnection("Data Source=" + path + ";Version=3;Read Only=True;"))
+                using (var conn = new SqliteConnection("Data Source=" + path + ";Mode=ReadOnly;Pooling=False;"))
                 {
                     conn.Open();
-                    using (var cmd = new SQLiteCommand(
+                    using (var cmd = new SqliteCommand(
                         "SELECT p.accession FROM Proteins p " +
                         "JOIN RefSpectraProteins rp ON p.id = rp.ProteinID " +
                         "WHERE rp.RefSpectraID = @id ORDER BY p.accession",
@@ -504,7 +505,7 @@ namespace pwiz.Osprey.Test
                     AddTestSpectrum(writer, fileId, 2);
                     writer.Complete();
                 }
-                using (var conn = new SQLiteConnection("Data Source=" + path + ";Version=3;Read Only=True;"))
+                using (var conn = new SqliteConnection("Data Source=" + path + ";Mode=ReadOnly;Pooling=False;"))
                 {
                     conn.Open();
                     Assert.IsFalse(HasColumn(conn, "RefSpectra", "PrecursorQValue"));
@@ -533,7 +534,7 @@ namespace pwiz.Osprey.Test
                     writer.Complete();
                 }
 
-                using (var conn = new SQLiteConnection("Data Source=" + path + ";Version=3;Read Only=True;"))
+                using (var conn = new SqliteConnection("Data Source=" + path + ";Mode=ReadOnly;Pooling=False;"))
                 {
                     conn.Open();
                     Assert.AreEqual(0.003, QueryDouble(conn, "SELECT PrecursorQValue FROM RefSpectra WHERE id = " + refId2), 1e-12);
@@ -569,9 +570,9 @@ namespace pwiz.Osprey.Test
                 10.0, 9.0, 11.0, new[] { 300.0 }, new[] { 100.0f }, 0.01, fileId, 1, 0.0, null, null, globalValues);
         }
 
-        private static bool HasColumn(SQLiteConnection conn, string table, string column)
+        private static bool HasColumn(SqliteConnection conn, string table, string column)
         {
-            using (var cmd = new SQLiteCommand("PRAGMA table_info(" + table + ")", conn))
+            using (var cmd = new SqliteCommand("PRAGMA table_info(" + table + ")", conn))
             using (var reader = cmd.ExecuteReader())
             {
                 while (reader.Read())
@@ -583,15 +584,15 @@ namespace pwiz.Osprey.Test
             return false;
         }
 
-        private static double QueryDouble(SQLiteConnection conn, string sql)
+        private static double QueryDouble(SqliteConnection conn, string sql)
         {
-            using (var cmd = new SQLiteCommand(sql, conn))
+            using (var cmd = new SqliteCommand(sql, conn))
                 return Convert.ToDouble(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
         }
 
-        private static long QueryLong(SQLiteConnection conn, string sql)
+        private static long QueryLong(SqliteConnection conn, string sql)
         {
-            using (var cmd = new SQLiteCommand(sql, conn))
+            using (var cmd = new SqliteCommand(sql, conn))
                 return Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
         }
 
@@ -2306,7 +2307,7 @@ namespace pwiz.Osprey.Test
                     ModifiedSequence = lib.ModifiedSequence, ScanNumber = (uint)(1000 + i), ApexRt = 5.0 + i,
                     StartRt = 5.0 + Math.Max(0, i - 1), EndRt = 5.0 + Math.Min(2, i + 1),
                     BoundsArea = 100.0 * (i + 1), BoundsSnr = 3.0 + i,
-                    Features = features
+                    Features = PinFeatureMask.Hram.ScoredRow(features)
                 };
             }).ToList();
             var libraryById = library.ToDictionary(lib => lib.Id);
@@ -2476,12 +2477,12 @@ namespace pwiz.Osprey.Test
             {
                 EntryId = row1.EntryId, IsDecoy = row1.IsDecoy, Charge = row1.Charge,
                 ScanNumber = row1.ScanNumber, ParquetIndex = 1, ApexRt = 7.0, StartRt = 6.5, EndRt = 7.5,
-                Features = new double[ParquetScoreCache.NUM_PIN_FEATURES], Score = 3.25,
+                Features = new double[PinFeatureMask.Hram.VectorLength], Score = 3.25,
             };
             var gapFill = new FdrEntry
             {
                 EntryId = 104, Charge = 2, ScanNumber = 2000, ApexRt = 9.0, StartRt = 8.5, EndRt = 9.5,
-                Features = new double[ParquetScoreCache.NUM_PIN_FEATURES], Score = -0.75,
+                Features = new double[PinFeatureMask.Hram.VectorLength], Score = -0.75,
             };
             ParquetScoreCache.StreamReconciledScoresParquet(stubPath, reconciledPath,
                 new Dictionary<uint, FdrEntry> { { 1, moved } }, new List<FdrEntry> { gapFill },
@@ -2870,9 +2871,9 @@ namespace pwiz.Osprey.Test
             return (b << 16) | a;
         }
 
-        private static void VerifyTableExists(SQLiteConnection conn, string tableName)
+        private static void VerifyTableExists(SqliteConnection conn, string tableName)
         {
-            using (var cmd = new SQLiteCommand("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=@name", conn))
+            using (var cmd = new SqliteCommand("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=@name", conn))
             {
                 cmd.Parameters.AddWithValue("@name", tableName);
                 long count = (long)(cmd.ExecuteScalar() ?? 0);
@@ -2966,7 +2967,7 @@ namespace pwiz.Osprey.Test
                 features[f] = f + 1.0;
             var entries = new List<FdrEntry>
             {
-                new FdrEntry { EntryId = 1, Charge = 2, ScanNumber = 10, ModifiedSequence = "PEPTIDE", Features = features },
+                new FdrEntry { EntryId = 1, Charge = 2, ScanNumber = 10, ModifiedSequence = "PEPTIDE", Features = selection.ScoredRow(features) },
             };
             string dest = Path.Combine(Path.GetTempPath(),
                 @"osprey_featmask_" + Path.GetRandomFileName() + @".parquet");
@@ -2975,8 +2976,8 @@ namespace pwiz.Osprey.Test
                 ParquetScoreCache.WriteScoresParquet(saver.SafeName, entries, null, null, "f.mzML", false, selection);
 
                 var expectedColumns = new List<string>();
-                double[] stored = ParquetScoreCache.LoadFullFdrEntries(saver.SafeName, selection).Single().Features;
-                double[] loaded = ParquetScoreCache.LoadPinFeaturesFromParquet(saver.SafeName, selection).Single();
+                double[] stored = selection.AllFeatures(ParquetScoreCache.LoadFullFdrEntries(saver.SafeName, selection).Single().Features.AsArray());
+                double[] loaded = ParquetScoreCache.LoadPinFeaturesFromParquet(saver.SafeName, selection).Single().AsArray();
                 var loadedByName = selection.FdrFeatureNames.Zip(loaded, (name, v) => (name, v))
                     .ToDictionary(p => p.name, p => p.v);
                 Assert.AreEqual(loaded.Length, loadedByName.Count, arm);
@@ -3105,7 +3106,7 @@ namespace pwiz.Osprey.Test
 
         private static string WriteScoresWithXic(string dir, string stem, OspreyConfig config, int xicCount)
         {
-            var features = new double[ParquetScoreCache.NUM_PIN_FEATURES];
+            var features = new double[PinFeatureMask.Hram.VectorLength];
             var entries = new List<FdrEntry>
             {
                 new FdrEntry { EntryId = 1, Charge = 2, ScanNumber = 10, ModifiedSequence = "PEPTIDE", Features = features },
@@ -3161,7 +3162,7 @@ namespace pwiz.Osprey.Test
                         StartRt = id + 0.1,
                         EndRt = id + 0.9,
                         ModifiedSequence = "PEPTIDE" + id,
-                        Features = features,
+                        Features = PinFeatureMask.Hram.ScoredRow(features),
                         ReferenceXicRts = new[] { id + 1.5, id + 2.5, id + 3.5 },
                         ReferenceXicIntensities = new[] { id * 2.0, id * 3.0 },
                     });
@@ -3206,7 +3207,7 @@ namespace pwiz.Osprey.Test
                     Assert.AreEqual(single[i].StartRt, multi[i].StartRt);
                     Assert.AreEqual(single[i].EndRt, multi[i].EndRt);
                     Assert.AreEqual(single[i].ModifiedSequence, multi[i].ModifiedSequence);
-                    CollectionAssert.AreEqual(single[i].Features, multi[i].Features);
+                    CollectionAssert.AreEqual(single[i].Features.AsArray(), multi[i].Features.AsArray());
                     CollectionAssert.AreEqual(single[i].ReferenceXicRts, multi[i].ReferenceXicRts);
                     CollectionAssert.AreEqual(single[i].ReferenceXicIntensities, multi[i].ReferenceXicIntensities);
                 }
@@ -3228,7 +3229,7 @@ namespace pwiz.Osprey.Test
                         Charge = 2,
                         ScanNumber = id,
                         ModifiedSequence = "PEP" + id,
-                        Features = new double[ParquetScoreCache.NUM_PIN_FEATURES],
+                        Features = new double[PinFeatureMask.Hram.VectorLength],
                         // ReferenceXicRts / ReferenceXicIntensities left null (empty).
                     });
                 }
@@ -3404,7 +3405,7 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(e.StartRt, a.StartRt);
                 Assert.AreEqual(e.EndRt, a.EndRt);
                 Assert.AreEqual(e.BoundsArea, a.BoundsArea);
-                CollectionAssert.AreEqual(e.Features, a.Features);
+                CollectionAssert.AreEqual(e.Features.AsArray(), a.Features.AsArray());
                 CollectionAssert.AreEqual(e.ReferenceXicRts, a.ReferenceXicRts);
                 CollectionAssert.AreEqual(e.ReferenceXicIntensities, a.ReferenceXicIntensities);
             }
@@ -3901,7 +3902,7 @@ namespace pwiz.Osprey.Test
                 BoundsArea = id + 0.3,
                 BoundsSnr = id + 0.7,
                 ModifiedSequence = "PEPTIDE" + id,
-                Features = features,
+                Features = PinFeatureMask.Hram.ScoredRow(features),
                 ReferenceXicRts = new[] { baseValue + 1.5, baseValue + 2.5 },
                 ReferenceXicIntensities = new[] { baseValue * 2.0, baseValue * 3.0 },
             };
@@ -3930,7 +3931,7 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(e.BoundsArea, a.BoundsArea);
                 Assert.AreEqual(e.BoundsSnr, a.BoundsSnr);
                 Assert.AreEqual(e.ModifiedSequence, a.ModifiedSequence);
-                CollectionAssert.AreEqual(e.Features, a.Features);
+                CollectionAssert.AreEqual(e.Features.AsArray(), a.Features.AsArray());
                 CollectionAssert.AreEqual(e.ReferenceXicRts, a.ReferenceXicRts);
                 CollectionAssert.AreEqual(e.ReferenceXicIntensities, a.ReferenceXicIntensities);
             }
@@ -3961,6 +3962,49 @@ namespace pwiz.Osprey.Test
                 Pep = pep,
                 ModifiedSequence = "PEPTIDE",
             };
+        }
+
+        [TestMethod]
+        public void TestStagedSidecarStamps()
+        {
+            if (OperatingSystem.IsWindows())
+                return; // Creating links can require elevation.
+
+            var dir = Directory.CreateTempSubdirectory();
+            try
+            {
+                const FdrScoresSidecar.Pass pass = FdrScoresSidecar.Pass.FirstPass;
+                string retained = Path.Combine(dir.FullName, @"retained.bin");
+                RetainedBaseIdSidecar.Write(retained, new[] { 7u }, TestStamps.Any);
+                AssertStagedSidecar(retained, RetainedBaseIdSidecar.ReadStamp);
+
+                string experiment = Path.Combine(dir.FullName, @"experiment.bin");
+                var accumulator = new FdrExperimentAccumulator();
+                accumulator.Add(7, 0.01, 0.02, 0.03, -1.0, 1.0, 1.0);
+                FdrExperimentSidecar.Write(experiment, accumulator.Records, pass, TestStamps.Any);
+                AssertStagedSidecar(experiment, path => FdrExperimentSidecar.ReadStamp(path, pass));
+
+                string scores = Path.Combine(dir.FullName, @"scores.bin");
+                FdrScoresSidecar.Write(scores, new[] { MakeFdrEntry(7, -1.0, 0.01, 0.02) }, pass, TestStamps.Any);
+                AssertStagedSidecar(scores, path => FdrScoresSidecar.ReadStamp(path, pass));
+            }
+            finally
+            {
+                dir.Delete(true);
+            }
+        }
+
+        private static void AssertStagedSidecar(string path, Func<string, ArtifactStamp> readStamp)
+        {
+            string link = path + @".link";
+            File.CreateSymbolicLink(link, Path.GetFileName(path));
+            Assert.IsNotNull(readStamp(path), path);
+            Assert.AreEqual(TestStamps.Any.ToString(), readStamp(link)?.ToString(), path);
+            using (var stream = File.OpenWrite(path))
+                stream.SetLength(stream.Length - 1);
+            Assert.IsNull(readStamp(link), path);
+            File.Delete(path);
+            Assert.IsNull(readStamp(link), path);
         }
 
         /// <summary>

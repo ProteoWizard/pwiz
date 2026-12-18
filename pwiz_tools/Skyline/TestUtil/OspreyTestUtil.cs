@@ -21,7 +21,6 @@
 using System;
 using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Properties;
@@ -51,8 +50,8 @@ namespace pwiz.SkylineTestUtil
             AbstractFunctionalTest.RunUI(() =>
             {
                 if (Settings.Default.SearchToolList.ContainsKey(SearchToolType.Osprey))
-                    Settings.Default.SearchToolList.Remove(Settings.Default.SearchToolList[SearchToolType.Osprey]);
-                Settings.Default.SearchToolList.Add(new SearchTool(SearchToolType.Osprey,
+                    Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeRemove(Settings.Default.SearchToolList[SearchToolType.Osprey]);
+                Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeAdd(new SearchTool(SearchToolType.Osprey,
                     ospreyExe, string.Empty, Path.GetDirectoryName(ospreyExe), false));
             });
         }
@@ -63,6 +62,7 @@ namespace pwiz.SkylineTestUtil
         /// TeamCity (the nightly's loop, as SkylineNightly fetches SkylineTester): on TeamCity the
         /// Osprey build of the same commit when it has finished, so a pull request that changes Osprey
         /// and Skyline together is tested with its own Osprey, else the latest successful master build.
+        /// While TeamCity is down, a package downloaded by an earlier test stands in.
         /// </summary>
         public static string EnsureOsprey(TestContext testContext)
         {
@@ -80,29 +80,13 @@ namespace pwiz.SkylineTestUtil
                     return sibling;
             }
             // Neither: the latest successful Osprey build on TeamCity, as SkylineNightly fetches
-            // SkylineTester. Its URL is used as given, since the tool mirror holds no Osprey package.
+            // SkylineTester
             AbstractFunctionalTest.RunUI(() =>
             {
                 if (Settings.Default.SearchToolList.ContainsKey(SearchToolType.Osprey))
-                    Settings.Default.SearchToolList.Remove(Settings.Default.SearchToolList[SearchToolType.Osprey]);
+                    Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeRemove(Settings.Default.SearchToolList[SearchToolType.Osprey]);
             });
-            string revision = Environment.GetEnvironmentVariable(ENV_TEAMCITY_REVISION);
-            if (string.IsNullOrEmpty(revision) || !OspreyHelpers.TryGetRevisionBuildDownloadInfo(revision, out var downloadInfo))
-                downloadInfo = OspreyHelpers.GetLatestBuildDownloadInfo();
-            Console.WriteLine(@"# Osprey for this test: {0}", downloadInfo.DownloadUrl);
-            bool savedUseOriginalUrls = Skyline.Program.UseOriginalURLs;
-            try
-            {
-                Skyline.Program.UseOriginalURLs = true;
-                AssertEx.IsTrue(SimpleFileDownloader.DownloadRequiredFiles(new[] { downloadInfo }, new SilentProgressMonitor()),
-                    @"failed to download Osprey from " + downloadInfo.DownloadUrl);
-            }
-            finally
-            {
-                Skyline.Program.UseOriginalURLs = savedUseOriginalUrls;
-            }
-            AssertEx.FileExists(downloadInfo.ToolPath);
-            return downloadInfo.ToolPath;
+            return OspreyPackageTestUtil.Install(Environment.GetEnvironmentVariable(ENV_TEAMCITY_REVISION));
         }
     }
 }

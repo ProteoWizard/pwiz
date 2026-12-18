@@ -133,7 +133,7 @@ namespace pwiz.Osprey.FDR
             IFdrOutputSink sink,
             PercolatorDiagnosticsConfig diagnostics = null,
             string passLabel = FIRST_PASS_LABEL,
-            Func<string, IReadOnlyList<double[]>> loadFileFeatures = null,
+            Func<string, IReadOnlyList<FeatureRow>> loadFileFeatures = null,
             Func<string, double[]> loadFileApexRts = null,
             Action<FeatureContributions> captureContributions = null,
             Action<PercolatorResults> captureModel = null)
@@ -227,7 +227,7 @@ namespace pwiz.Osprey.FDR
         /// <summary>
         /// Projection-free 1st-pass Percolator (issue #4355 struct-shrink S3, Stage B): the
         /// FLAT-memory entry point that holds NO resident row buffer. The counterpart of the
-        /// <see cref="RunPercolatorFdr(FdrProjectionSet,OspreyConfig,OspreyFeatureInfo[],IOspreyLog,IFdrOutputSink,PercolatorDiagnosticsConfig,string,System.Func{string,System.Collections.Generic.IReadOnlyList{double[]}},System.Func{string,double[]},System.Action{FeatureContributions},System.Action{PercolatorResults})"/>
+        /// <see cref="RunPercolatorFdr(FdrProjectionSet,OspreyConfig,OspreyFeatureInfo[],IOspreyLog,IFdrOutputSink,PercolatorDiagnosticsConfig,string,System.Func{string,System.Collections.Generic.IReadOnlyList{FeatureRow}},System.Func{string,double[]},System.Action{FeatureContributions},System.Action{PercolatorResults})"/>
         /// projection overload for the lean 1st-pass case, it builds the same parity-locked
         /// <see cref="PercolatorConfig"/> and delegates to
         /// <see cref="RunStreamingFirstPass"/>, which streams every row's identity +
@@ -240,7 +240,7 @@ namespace pwiz.Osprey.FDR
         public static bool RunFirstPassStreaming(
             IReadOnlyList<string> fileNames,
             Action<string, StubColumns, Action<uint, byte, bool, double, string, double>> streamFileRows,
-            Func<string, IReadOnlyList<double[]>> loadFileFeatures,
+            Func<string, IReadOnlyList<FeatureRow>> loadFileFeatures,
             OspreyConfig config,
             OspreyFeatureInfo[] featureInfos,
             IOspreyLog log,
@@ -302,7 +302,7 @@ namespace pwiz.Osprey.FDR
         /// <param name="runModel">What the run's second pass scores its moved rows with; null for a run with no rows.</param>
         public static double[] ScoreRunWithOwnModel(string fileName, IReadOnlyList<uint> entryIds,
             IReadOnlyList<byte> charges, IReadOnlyList<bool> isDecoys, IReadOnlyList<double> coelutionSums,
-            IReadOnlyList<string> peptides, IReadOnlyList<double[]> featureRows, OspreyConfig config,
+            IReadOnlyList<string> peptides, IReadOnlyList<FeatureRow> featureRows, OspreyConfig config,
             OspreyFeatureInfo[] featureInfos, ProteinBestRequest proteinBest, ProteinBonusRequest proteinBonus, int lanes,
             IOspreyLog log, out double[] runPrecursorQvalues, out double[] runPeptideQvalues, out RunFirstPassModel runModel)
         {
@@ -313,11 +313,14 @@ namespace pwiz.Osprey.FDR
             int nFeatures = featureInfos.Length;
             double[] scores = model.TrainAndScore(fileName, entryIds, charges, isDecoys, coelutionSums, peptides,
                 featureRows, nFeatures, out runModel);
+            IDisposable memoryPhase = null;
+            MemoryPhases.Next(ref memoryPhase, log, @"model run q-values " + fileName);
             var labels = isDecoys.ToArray();
             var ids = entryIds.ToArray();
             var seqs = peptides.ToArray();
             PercolatorQValues.ComputePerFileRunQvalues(scores, labels, ids, seqs, 0, scores.Length,
                 out runPrecursorQvalues, out runPeptideQvalues);
+            MemoryPhases.End(ref memoryPhase);
             if (proteinBonus != null && runModel != null)
             {
                 scores = AddProteinBonus(fileName, ids, labels, seqs, scores, proteinBonus, config.RunFdr, log,
@@ -601,7 +604,7 @@ namespace pwiz.Osprey.FDR
         /// </summary>
         private static void LogProjectionInputCounts(
             FdrProjectionSet projections, int numFeatures,
-            Func<string, IReadOnlyList<double[]>> loadFileFeatures,
+            Func<string, IReadOnlyList<FeatureRow>> loadFileFeatures,
             IOspreyLog log, string passLabel)
         {
             bool streamFeatures = loadFileFeatures != null;
@@ -663,7 +666,7 @@ namespace pwiz.Osprey.FDR
             PercolatorConfig percConfig,
             IOspreyLog log,
             string passLabel,
-            Func<string, IReadOnlyList<double[]>> loadFileFeatures,
+            Func<string, IReadOnlyList<FeatureRow>> loadFileFeatures,
             Func<string, double[]> loadFileApexRts,
             IFdrOutputSink sink,
             Action<FeatureContributions> captureContributions = null,
@@ -843,7 +846,7 @@ namespace pwiz.Osprey.FDR
         /// drops before its score pass to release them.
         /// </summary>
         private static void LoadTrainingSubsetFeatures(Dictionary<string, List<int>> subsetByFile,
-            List<PercolatorEntry> subsetEntries, Func<string, IReadOnlyList<double[]>> loadFileFeatures, int nFeatures)
+            List<PercolatorEntry> subsetEntries, Func<string, IReadOnlyList<FeatureRow>> loadFileFeatures, int nFeatures)
         {
             ProgressReporter.Run(
                 CountText.Format(subsetByFile.Count,
@@ -855,12 +858,12 @@ namespace pwiz.Osprey.FDR
                 foreach (var kvp in subsetByFile)
                 {
                     loadProgress.Report(++loadDone);
-                    IReadOnlyList<double[]> rows = loadFileFeatures(kvp.Key);
+                    IReadOnlyList<FeatureRow> rows = loadFileFeatures(kvp.Key);
                     foreach (int k in kvp.Value)
                     {
                         var entry = subsetEntries[k];
-                        entry.Features = (double[])PercolatorScorer.ResolveFeatureRow(
-                            rows, entry.ParquetIndex, entry.CoelutionSum, nFeatures).Clone();
+                        entry.Features = PercolatorScorer.ResolveFeatureRow(
+                            rows, entry.ParquetIndex, entry.CoelutionSum, nFeatures).ToArray();
                     }
                 }
             });
@@ -1169,7 +1172,7 @@ namespace pwiz.Osprey.FDR
         internal static bool RunStreamingFirstPass(
             IReadOnlyList<string> fileNames,
             Action<string, StubColumns, Action<uint, byte, bool, double, string, double>> streamFileRows,
-            Func<string, IReadOnlyList<double[]>> loadFileFeatures,
+            Func<string, IReadOnlyList<FeatureRow>> loadFileFeatures,
             PercolatorConfig percConfig,
             IOspreyLog log,
             string passLabel,
@@ -1493,12 +1496,12 @@ namespace pwiz.Osprey.FDR
                     var rowProgress = new RowProgress(loadProgress);
                     OrderedFileLanes.For(subsetFiles.Count, fileLanes, i =>
                     {
-                        IReadOnlyList<double[]> rows = rowProgress.Counting(() => loadFileFeatures(subsetFiles[i].Key));
+                        IReadOnlyList<FeatureRow> rows = rowProgress.Counting(() => loadFileFeatures(subsetFiles[i].Key));
                         foreach (int k in subsetFiles[i].Value)
                         {
                             var entry = laneEntries[k];
-                            entry.Features = (double[])PercolatorScorer.ResolveFeatureRow(
-                                rows, entry.ParquetIndex, entry.CoelutionSum, nFeatures).Clone();
+                            entry.Features = PercolatorScorer.ResolveFeatureRow(
+                                rows, entry.ParquetIndex, entry.CoelutionSum, nFeatures).ToArray();
                         }
                     });
                 });
@@ -1698,7 +1701,7 @@ namespace pwiz.Osprey.FDR
                     }
                     if (scoredHere)
                     {
-                        IReadOnlyList<double[]> featureRows = rowProgress.Counting(() => loadFileFeatures(fileName));
+                        IReadOnlyList<FeatureRow> featureRows = rowProgress.Counting(() => loadFileFeatures(fileName));
                         // Persisted for the second pass only where the file is scored: a resumed
                         // file's run-scope sidecar is current only beside a current column.
                         if (proteinBestColumn != null)
@@ -1890,7 +1893,7 @@ namespace pwiz.Osprey.FDR
         /// </summary>
         private static void FoldRowExperimentValues(IReadOnlyList<string> fileNames,
             Action<string, StubColumns, Action<uint, byte, bool, double, string, double>> streamFileRows,
-            Func<string, IReadOnlyList<double[]>> loadFileFeatures, int[] rowCounts, IFdrFirstPassSink sink,
+            Func<string, IReadOnlyList<FeatureRow>> loadFileFeatures, int[] rowCounts, IFdrFirstPassSink sink,
             ExperimentScope experimentScope, CompletedScoreStreamer tryStreamCompletedScores,
             IReadOnlyList<GradientBoostedTrees> gbtModels, double[] avgWeights, double avgBias,
             FeatureStandardizer standardizer, int nFeatures, int nThreads, int fileLanes, IOspreyLog log,
@@ -1925,7 +1928,7 @@ namespace pwiz.Osprey.FDR
                     if (scores == null)
                     {
                         rows = ReadFileRows(streamFileRows, fileName, StubColumns.Core, rowCounts[f]);
-                        IReadOnlyList<double[]> featureRows = loadFileFeatures(fileName);
+                        IReadOnlyList<FeatureRow> featureRows = loadFileFeatures(fileName);
                         if (proteinBestColumn != null)
                             featureRows = proteinBestColumn.AppendTo(rows, featureRows);
                         scores = new double[count];
@@ -1996,7 +1999,7 @@ namespace pwiz.Osprey.FDR
         /// </summary>
         private static double ComputeStreamedScore(
             double[] avgWeights, double avgBias, FeatureStandardizer standardizer, double[] featureBuf,
-            IReadOnlyList<double[]> rows, int parquetIndex, double coelutionSum, int nFeatures)
+            IReadOnlyList<FeatureRow> rows, int parquetIndex, double coelutionSum, int nFeatures)
         {
             PercolatorScorer.StandardizeFeatureRow(standardizer, featureBuf, rows, (uint)parquetIndex, coelutionSum, nFeatures);
             double score = avgBias;
@@ -2019,7 +2022,7 @@ namespace pwiz.Osprey.FDR
         /// report.
         /// </summary>
         private static double[] ScoresBeforeRowLoop(
-            double[] completedScores, IReadOnlyList<double[]> rows, IReadOnlyList<double> coelutionSums,
+            double[] completedScores, IReadOnlyList<FeatureRow> rows, IReadOnlyList<double> coelutionSums,
             IReadOnlyList<GradientBoostedTrees> gbtModels, FeatureStandardizer standardizer,
             int nFeatures, int nThreads, double[] destination, IReadOnlyDictionary<int, int> heldOutFoldByRow = null)
         {
@@ -2154,7 +2157,7 @@ namespace pwiz.Osprey.FDR
         /// first (<see cref="ScoresBeforeRowLoop"/>) and standardizes each row here for the share.
         /// Returns the scores it also stores on <paramref name="file"/>.
         /// </summary>
-        private static double[] ScoreRows(Pass1File file, IReadOnlyList<double[]> featureRows,
+        private static double[] ScoreRows(Pass1File file, IReadOnlyList<FeatureRow> featureRows,
             IReadOnlyList<GradientBoostedTrees> gbtModels, double[] avgWeights, double avgBias,
             FeatureStandardizer standardizer, int nFeatures, int nThreads,
             IReadOnlyDictionary<int, int> heldOutFoldByRow)
@@ -2193,7 +2196,7 @@ namespace pwiz.Osprey.FDR
         /// </summary>
         private static void AppendProteinBestToRows(ProteinBestColumn column, List<PercolatorEntry> round2Rows,
             Action<string, StubColumns, Action<uint, byte, bool, double, string, double>> streamFileRows,
-            Func<string, IReadOnlyList<double[]>> loadFileFeatures, IReadOnlyList<string> fileNames,
+            Func<string, IReadOnlyList<FeatureRow>> loadFileFeatures, IReadOnlyList<string> fileNames,
             int[] rowCounts, int fileLanes, IOspreyLog log, string passLabel)
         {
             var byFile = PercolatorSampling.GroupIndicesByFileName(round2Rows);
@@ -2222,7 +2225,7 @@ namespace pwiz.Osprey.FDR
                     {
                         var entry = round2Rows[k];
                         var extended = new double[entry.Features.Length + 1];
-                        Array.Copy(entry.Features, extended, entry.Features.Length);
+                        entry.Features.CopyTo(extended, 0, entry.Features.Length);
                         extended[entry.Features.Length] = values[entry.ParquetIndex];
                         entry.Features = extended;
                     }
@@ -2280,7 +2283,7 @@ namespace pwiz.Osprey.FDR
             }
 
             /// <summary>The column of one file, a value per row, from its raw feature rows.</summary>
-            public double[] ValuesFor(RowBuffer rows, IReadOnlyList<double[]> rawRows)
+            public double[] ValuesFor(RowBuffer rows, IReadOnlyList<FeatureRow> rawRows)
             {
                 return ValuesFor(rows, rawRows, out _);
             }
@@ -2290,7 +2293,7 @@ namespace pwiz.Osprey.FDR
             /// handing the file's column to the request's persister when it has one, so the second
             /// pass reads the values this pass scored with.
             /// </summary>
-            public IReadOnlyList<double[]> PersistAndAppend(string fileName, RowBuffer rows, IReadOnlyList<double[]> rawRows)
+            public IReadOnlyList<FeatureRow> PersistAndAppend(string fileName, RowBuffer rows, IReadOnlyList<FeatureRow> rawRows)
             {
                 double[] values = ValuesFor(rows, rawRows, out double floor);
                 var runValues = ProteinBestRunValues.FromRows(rows.EntryIds, values, floor);
@@ -2343,7 +2346,7 @@ namespace pwiz.Osprey.FDR
                 Interlocked.Add(ref _decoyUnpaired, decoyUnpaired);
             }
 
-            private double[] ValuesFor(RowBuffer rows, IReadOnlyList<double[]> rawRows, out double floor)
+            private double[] ValuesFor(RowBuffer rows, IReadOnlyList<FeatureRow> rawRows, out double floor)
             {
                 int count = rows.Count;
                 var baseIds = new uint[count];
@@ -2363,19 +2366,19 @@ namespace pwiz.Osprey.FDR
             }
 
             /// <summary>One file's raw feature rows, each extended by its column value.</summary>
-            public IReadOnlyList<double[]> AppendTo(RowBuffer rows, IReadOnlyList<double[]> rawRows)
+            public IReadOnlyList<FeatureRow> AppendTo(RowBuffer rows, IReadOnlyList<FeatureRow> rawRows)
             {
                 return Append(rows, rawRows, ValuesFor(rows, rawRows));
             }
 
-            private IReadOnlyList<double[]> Append(RowBuffer rows, IReadOnlyList<double[]> rawRows, double[] values)
+            private IReadOnlyList<FeatureRow> Append(RowBuffer rows, IReadOnlyList<FeatureRow> rawRows, double[] values)
             {
-                var extended = new double[rows.Count][];
+                var extended = new FeatureRow[rows.Count];
                 for (int r = 0; r < extended.Length; r++)
                 {
-                    double[] raw = PercolatorScorer.ResolveFeatureRow(rawRows, (uint)r, rows.CoelutionSums[r], _rawFeatures);
+                    FeatureRow raw = PercolatorScorer.ResolveFeatureRow(rawRows, (uint)r, rows.CoelutionSums[r], _rawFeatures);
                     var row = new double[_rawFeatures + 1];
-                    Array.Copy(raw, row, _rawFeatures);
+                    raw.CopyTo(row, 0, _rawFeatures);
                     row[_rawFeatures] = values[r];
                     extended[r] = row;
                 }

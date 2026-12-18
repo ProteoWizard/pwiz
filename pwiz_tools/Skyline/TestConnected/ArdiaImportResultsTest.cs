@@ -210,8 +210,8 @@ namespace pwiz.SkylineTestConnected
             foreach (var rawName in _openPaths.Last())
                 File.Delete(TestFilesDir.GetTestPath(rawName + ".raw"));
 
-            Settings.Default.RemoteAccountList.Clear();
-            Settings.Default.RemoteAccountList.Add(_account);
+            Settings.Default.RemoteAccountList = Settings.Default.RemoteAccountList.ChangeClear();
+            Settings.Default.RemoteAccountList = Settings.Default.RemoteAccountList.ChangeAdd(_account);
             RemoveResultsAndReimport();*/
 
             SkylineWindow.ClearArdiaAccountTokens();

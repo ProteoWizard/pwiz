@@ -97,6 +97,19 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     () => BuildPepSearchLibControl.OffersIncludeAmbiguousMatches);
             }
 
+            if (!isFeatureDetection)
+            {
+                // The model Osprey predicts its library with, when it predicts one
+                var libraryModelPage = AddWizardTabPage(Pages.library_model_page, @"libraryModelPage",
+                    PeptideSearchResources.RunPeptideSearchDlg_RunPeptideSearchDlg_Library_Model, Pages.converter_settings_page);
+                LibraryModelControl = new OspreyLibraryModelControl
+                {
+                    SearchedFiles = () => BuildPepSearchLibControl.DdaSearchDataSources.Select(f => f.GetFilePath()).ToList(),
+                    DocumentFilePath = DocumentFilePath
+                };
+                WizardPages.AddPageControl(LibraryModelControl, libraryModelPage, 18, 50);
+            }
+
             if (isFeatureDetection)
             {
                 SearchControl = new HardklorSearchControl(ImportPeptideSearch);
@@ -171,6 +184,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     // How the engine chosen searches the DIA spectra; DIA-NN has nothing to ask there
                     new WizardPage(Pages.converter_settings_page, () => WorkflowType == Workflow.dia, LeaveConverterSettingsPage)
                         { IsShown = () => SearchSettingsControl.SelectedSearchEngine != SearchEngine.DIANN },
+                    // The model Osprey predicts its library with, when that page chose a predicted library
+                    new WizardPage(Pages.library_model_page, () => WorkflowType == Workflow.dia, LeaveLibraryModelPage,
+                        null, EnterLibraryModelPage) { IsShown = () => OspreyPredictsLibrary },
                     new WizardPage(Pages.protein_import_page, () => true, LeaveProteinImportPage),
                     new WizardPage(Pages.transition_settings_page, () => !IsDdaWorkflow, LeaveTransitionSettingsPage,
                         () => RestoreDocumentBeforePage(Pages.transition_settings_page)),
@@ -184,6 +200,19 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         public ConverterSettingsControl ConverterSettingsControl { get; }
         public SearchSettingsControl SearchSettingsControl { get; }
+
+        /// <summary>
+        /// The Library Model page: the model Osprey predicts its library with, and the runs a new model
+        /// is fine-tuned on. Null in feature detection.
+        /// </summary>
+        public OspreyLibraryModelControl LibraryModelControl { get; }
+
+        /// <summary>True when Osprey searches the DIA spectra.</summary>
+        private bool IsOspreySearch => WorkflowType == Workflow.dia && !IsFeatureDetectionWorkflow &&
+                                       SearchSettingsControl.SelectedSearchEngine == SearchEngine.Osprey;
+
+        /// <summary>True when Osprey searches the DIA spectra with a library it predicts from the FASTA.</summary>
+        private bool OspreyPredictsLibrary => IsOspreySearch && ConverterSettingsControl.PredictLibrary;
         public SearchControl SearchControl { get; }
 
         /// <summary>
@@ -217,8 +246,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// </summary>
         public Func<bool> AcceptSearchResults { get; set; }
 
+        // Osprey's settings are recorded as OspreySearchSettings
         protected override SearchSettingsControl.DdaSearchSettings DdaSearchSettings =>
-            ImportPeptideSearch.IsDDASearch && !IsFeatureDetectionWorkflow ? SearchSettingsControl.SearchSettings : null;
+            ImportPeptideSearch.IsDDASearch && !IsFeatureDetectionWorkflow && !IsOspreySearch ? SearchSettingsControl.SearchSettings : null;
 
         protected override ConverterSettingsControl.DdaConverterSettings DdaConverterSettings => ConverterSettingsControl.ConverterSettings;
 
@@ -337,7 +367,141 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         private bool LeaveConverterSettingsPage()
         {
+            if (IsOspreySearch && !ValidateOspreySearch())
+                return false;
             return UpdateSearchedSpectra();
+        }
+
+        /// <summary>
+        /// What an Osprey search needs from the DIA Workflow page and the pages before it: an existing
+        /// library it can search, or a FASTA, enzyme, modifications and entrapment percentages it can
+        /// predict one from; runs of different file names, since Osprey keeps one spectra cache per name;
+        /// and Osprey installed. Checked as the DIA Workflow page is left, and again at Run, since a
+        /// preset can choose Osprey on a later page.
+        /// </summary>
+        private bool ValidateOspreySearch()
+        {
+            if (!ConverterSettingsControl.PredictLibrary)
+            {
+                if (!ValidateExistingLibraryPath())
+                    return false;
+            }
+            else if (!ValidateOspreyPrediction() || !ConverterSettingsControl.ValidateEntrapment(this))
+            {
+                return false;
+            }
+            if (!OspreyLibraryModelControl.ValidateNoStemClash(this,
+                    BuildPepSearchLibControl.DdaSearchDataSources.Select(f => f.GetFilePath())))
+                return false;
+            return OspreyInstaller.EnsureInstalled(this);
+        }
+
+        /// <summary>
+        /// An existing library for Osprey must be a file in a format its <c>-l</c> reads (.blib or .tsv),
+        /// and neither the library Osprey writes, which a search deletes before it starts, nor the
+        /// document library, which the run replaces with it.
+        /// </summary>
+        private bool ValidateExistingLibraryPath()
+        {
+            string path = ConverterSettingsControl.ExistingLibraryPath;
+            if (!EditLibraryDlg.ValidateLibraryPath(this, path))
+                return false;
+            if (!PathEx.HasExtension(path, BiblioSpecLiteSpec.EXT) && !PathEx.HasExtension(path, BiblioSpecLiteBuilder.EXT_TSV))
+            {
+                MessageDlg.Show(this, string.Format(
+                    PeptideSearchResources.OspreySearchDlg_ValidateExistingLibraryPath_Osprey_searches__0__and__1__libraries__not__2__,
+                    BiblioSpecLiteSpec.EXT, BiblioSpecLiteBuilder.EXT_TSV, path));
+                return false;
+            }
+            string docBlibPath = BiblioSpecLiteSpec.GetLibraryFileName(DocumentFilePath);
+            string ospreyOutputPath = new OspreySearchEngine(DocumentFilePath).OutputPath;
+            if (new[] { docBlibPath, ospreyOutputPath }.Any(written =>
+                    string.Equals(Path.GetFullPath(path), Path.GetFullPath(written), StringComparison.OrdinalIgnoreCase)))
+            {
+                MessageDlg.Show(this, string.Format(
+                    PeptideSearchResources.RunPeptideSearchDlg_ValidateExistingLibraryPath_The_library__0__cannot_be_searched__the_run_replaces_it_with_the_library_Osprey_writes_,
+                    path));
+                return false;
+            }
+            return true;
+        }
+
+        private bool _libraryModelPageEntered; // Its Use GPU checkbox shows the saved choice once entered
+
+        private void EnterLibraryModelPage()
+        {
+            _libraryModelPageEntered = true;
+            // The files to search may have changed since the list was last filled
+            LibraryModelControl.SyncSearchedTuningFiles();
+            // Only now, so the NVIDIA driver is not loaded for a search that predicts nothing
+            LibraryModelControl.UpdateUseGpu();
+        }
+
+        /// <summary>
+        /// The page's own checks (a saved model must open; a fine-tune needs runs that exist, with no two
+        /// of the same file name), and when the document already has a fine-tuned model that a new one
+        /// would replace, the user agrees to that or stays on the page.
+        /// </summary>
+        private bool LeaveLibraryModelPage()
+        {
+            // A preset chosen on the page can leave it nothing to ask
+            if (!OspreyPredictsLibrary)
+                return true;
+            if (!LibraryModelControl.ValidatePage())
+                return false;
+            if (LibraryModelControl.UseExistingModel)
+                return true;
+            string documentModelPath = OspreyHelpers.GetDocumentModelPath(DocumentFilePath);
+            if (File.Exists(documentModelPath))
+            {
+                var choice = MultiButtonMsgDlg.Show(this, string.Format(
+                    PeptideSearchResources.OspreySearchDlg_ValidateLibraryModelPage_The_document_s_fine_tuned_model__0__already_exists__Continuing_will_overwrite_it_with_the_model_this_search_fine_tunes_,
+                    documentModelPath), MessageBoxButtons.OKCancel);
+                if (choice != DialogResult.OK)
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The Osprey search as the pages set it up: the runs, the FASTA, the library source, the model,
+        /// the settings page, and the peptide length, charges and variable modifications the library is
+        /// predicted for, from the document as the transition settings page left it. The engine adds the
+        /// enzyme, the modifications and the output when it runs.
+        /// </summary>
+        public OspreyConfig GetOspreyConfig()
+        {
+            var peptideSettings = Document.Settings.PeptideSettings;
+            var charges = Document.Settings.TransitionSettings.Filter.PeptidePrecursorCharges
+                .Select(a => a.AdductCharge).ToList();
+            bool predictsLibrary = ConverterSettingsControl.PredictLibrary;
+            string libraryPath = predictsLibrary ? null : ConverterSettingsControl.ExistingLibraryPath;
+            var model = predictsLibrary && LibraryModelControl.UseExistingModel ? LibraryModelControl.Model : null;
+            var config = new OspreyConfig
+            {
+                DataFiles = BuildPepSearchLibControl.DdaSearchDataSources.Select(f => f.GetFilePath()).ToList(),
+                FastaPath = ImportFastaControl.FastaFile,
+                LibraryPath = libraryPath,
+                DecoysInLibrary = !predictsLibrary && OspreyHelpers.LibraryHasDecoyPairs(libraryPath),
+                EntrapmentRatio = ConverterSettingsControl.PredictsEntrapment
+                    ? EntrapmentPercentControls.ToRatio(ConverterSettingsControl.EntrapmentPercent)
+                    : null,
+                EntrapmentInTargetsRatio = ConverterSettingsControl.PredictsEntrapment
+                    ? EntrapmentPercentControls.ToRatio(ConverterSettingsControl.EntrapmentInTargetsPercent)
+                    : null,
+                ModelPath = model != null && !model.IsDefault ? model.FilePath : null,
+                TrainingInputs = predictsLibrary && !LibraryModelControl.UseExistingModel ? LibraryModelControl.TuningFiles : new List<string>(),
+                TorchRuntimesDirectory = LibraryModelControl.TorchRuntimes.RuntimesDirectory,
+                Device = LibraryModelControl.UseGpu ? OspreyHelpers.DEVICE_GPU : OspreyHelpers.DEVICE_CPU,
+                MinPeptideLength = peptideSettings.Filter.MinPeptideLength,
+                MaxPeptideLength = peptideSettings.Filter.MaxPeptideLength,
+                MinCharge = charges.Count > 0 ? charges.Min() : 2,
+                MaxCharge = charges.Count > 0 ? charges.Max() : 3,
+                MaxVariableMods = peptideSettings.Modifications.MaxVariableMods,
+                CultureName = CultureInfo.CurrentUICulture.Name
+            };
+            SearchSettingsControl.OspreySettingsControl.ApplyTo(config);
+            return config;
         }
 
         /// <summary>
@@ -400,6 +564,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 if (!SearchSettingsControl.SaveAllSettings(!IsAutomatedTest))
                     return false;
             }
+            if (IsOspreySearch && !ValidateOspreySearch())
+                return false;
 
             // DIA-Umpire splits the spectra by the isolation windows of the full-scan settings
             if (WorkflowType == Workflow.dia && ConverterSettingsControl.UseDiaUmpire &&
@@ -421,8 +587,31 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         }
 
         /// <summary>
-        /// When the document already has its library, asks whether the run replaces it or adds to it.
-        /// False when the user cancels.
+        /// Osprey predicts its library with Carafe, which knows only some enzymes and modifications.
+        /// </summary>
+        private bool ValidateOspreyPrediction()
+        {
+            if (!OspreyHelpers.GetCarafeEnzymeIndex(ImportFastaControl.Enzyme).HasValue)
+            {
+                MessageDlg.Show(this, string.Format(
+                    PeptideSearchResources.OspreySearchDlg_ValidateCurrentPage_Osprey_cannot_predict_a_library_for_the_enzyme__0___Choose_an_enzyme_with_a_standard_cleavage_rule_,
+                    ImportFastaControl.Enzyme?.Name));
+                return false;
+            }
+            var unsupported = ((OspreySearchEngine) ImportPeptideSearch.SearchEngine).GetUnsupportedModifications();
+            if (unsupported.Count > 0)
+            {
+                MessageDlg.Show(this, TextUtil.LineSeparate(
+                    PeptideSearchResources.OspreySearchDlg_ValidateCurrentPage_Osprey_cannot_predict_a_library_with_these_modifications_,
+                    TextUtil.LineSeparate(unsupported.Select(m => m.Name))));
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// When the document already has its library, asks whether the run replaces it or adds to it;
+        /// a search that writes its own library (Osprey) can only replace it. False when the user cancels.
         /// </summary>
         private bool AskOverwriteDocumentLibrary()
         {
@@ -432,6 +621,17 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             var docBlibPath = BiblioSpecLiteSpec.GetLibraryFileName(DocumentFilePath);
             if (!Document.Settings.HasDocumentLibrary || !File.Exists(docBlibPath))
                 return true;
+
+            if (ImportPeptideSearch.SearchEngine.SearchResultIsLibrary)
+            {
+                var overwrite = MultiButtonMsgDlg.Show(this,
+                    string.Format(PeptideSearchResources.OspreySearchDlg_StartSearch_The_document_library__0__already_exists__Overwrite_it_with_the_results_of_this_search_, docBlibPath),
+                    PeptideSearchResources.DiannSearchDlg_ImportDiannLibrary_Overwrite);
+                if (overwrite != DialogResult.OK)
+                    return false;
+                _overwriteDocumentLibrary = true;
+                return true;
+            }
 
             var choice = MultiButtonMsgDlg.Show(this,
                 string.Format(PeptideSearchResources.RunPeptideSearchDlg_PrepareRun_A_spectral_library_already_exists_at___0___Overwrite_it__or_append_the_new_results_to_it_, docBlibPath),
@@ -462,6 +662,17 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
             try
             {
+                if (ImportPeptideSearch.SearchEngine is OspreySearchEngine ospreySearchEngine)
+                {
+                    if (OspreyPredictsLibrary && _libraryModelPageEntered)
+                        LibraryModelControl.SaveUseGpuSetting();
+                    ospreySearchEngine.Config = GetOspreyConfig();
+                    OspreySearchSettings = new OspreySearchSettings(ospreySearchEngine.Config);
+                }
+                else
+                {
+                    OspreySearchSettings = null;
+                }
                 ImportFastaControl.UpdateDigestSettings();
                 ImportPeptideSearch.DdaConverter = WorkflowType == Workflow.dia && ConverterSettingsControl.UseDiaUmpire
                     ? ConverterSettingsControl.GetDiaUmpireConverter()
@@ -682,6 +893,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 CutoffScore = SearchSettingsControl.CutoffScore,
                 IncludeAmbiguousMatches = BuildPepSearchLibControl.IncludeAmbiguousMatches,
                 OverwriteDocumentLibrary = _overwriteDocumentLibrary,
+                SearchResultIsLibrary = ImportPeptideSearch.SearchEngine.SearchResultIsLibrary,
                 IrtStandard = BuildPepSearchLibControl.IrtStandards,
                 CirtPeptideCount = BuildPepSearchLibControl.CirtPeptideCount,
                 RecalibrateIrtStandard = BuildPepSearchLibControl.RecalibrateIrtStandard,
@@ -734,9 +946,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
             LastRunResult = result;
             if (IsFeatureDetectionWorkflow)
-                Settings.Default.SpectralLibraryList.Add(result.LibrarySpec); // Won't displace the current document library
+                Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeAdd(result.LibrarySpec); // Won't displace the current document library
             else
-                Settings.Default.SpectralLibraryList.Insert(0, result.LibrarySpec);
+                Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeInsert(0, result.LibrarySpec);
 
             var docNew = result.Document;
             if (result.RetentionTimePredictor != null)
@@ -762,10 +974,13 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             ImportResults(SkylineResources.SkylineWindow_ShowRunPeptideSearchDlg_Run_Peptide_Search, _namedResults);
             // Only now does Skyline's document use the new library: until then a failure puts the old one back
             pipeline.KeepLibrary();
+            string tunedModelWarning = (ImportPeptideSearch.SearchEngine as OspreySearchEngine)?.TunedModelWarning;
             ImportPeptideSearch.SearchEngine.Dispose();
 
             AddSummary(result);
             RunFinished(true);
+            if (tunedModelWarning != null)
+                MessageDlg.Show(this, tunedModelWarning);
         }
 
         private void AddSummary(RunPeptideSearchPipeline.Result result)
@@ -821,7 +1036,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private void RunFailed(Exception x)
         {
             SearchControl.AddLogLine(x.Message);
-            ExceptionUtil.DisplayOrReportException(this, x);
+            ExceptionUtilUI.DisplayOrReportException(this, x);
             RunFinished(false);
         }
 
@@ -893,6 +1108,14 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     hardklor.Instrument, hardklor.Resolution, hardklor.MinIdotP, hardklor.SignalToNoise,
                     string.Join(@",", hardklor.Charges), hardklor.MinIntensityPPM, hardklor.RetentionTimeTolerance
                 });
+            }
+            else if (ImportPeptideSearch.SearchEngine is OspreySearchEngine ospreySearchEngine)
+            {
+                // The command line, and the files it names that can change in place
+                var config = ospreySearchEngine.GetRunConfig();
+                parts.Add(OspreyHelpers.BuildCommandLine(config));
+                parts.AddRange(config.TrainingInputs.Append(config.LibraryPath).Append(config.ModelPath)
+                    .Select(f => f != null && File.Exists(f) ? File.GetLastWriteTimeUtc(f).Ticks : 0).Cast<object>());
             }
             else
             {
@@ -989,7 +1212,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             foreach (var defaultPreset in presets.GetDefaults())
             {
                 if (!presets.Any(p => p.Name == defaultPreset.Name))
-                    presets.Insert(0, defaultPreset);
+                    presets = presets.ChangeInsert(0, defaultPreset);
             }
 
             // Move in the presets the DIA-NN Search wizard saved, now that DIA-NN searches run here
@@ -999,10 +1222,15 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             foreach (var preset in savedDiannPresets)
             {
                 // A preset of another engine may have the same name
-                var name = Helpers.GetUniqueName(preset.Name, n => !presets.Any(p => p.Name == n));
-                presets.Add(name == preset.Name ? preset : (SearchSettingsPreset) preset.ChangeName(name));
-                diannPresets.Remove(preset);
+                var presetsSoFar = presets;
+                var name = Helpers.GetUniqueName(preset.Name, n => !presetsSoFar.Any(p => p.Name == n));
+                presets = presets.ChangeAdd(name == preset.Name ? preset : (SearchSettingsPreset) preset.ChangeName(name));
+                diannPresets = diannPresets.ChangeRemove(preset);
             }
+            if (!ReferenceEquals(presets, Settings.Default.SearchSettingsPresets))
+                Settings.Default.SearchSettingsPresets = presets;
+            if (!ReferenceEquals(diannPresets, Settings.Default.DiannSearchSettingsPresets))
+                Settings.Default.DiannSearchSettingsPresets = diannPresets;
         }
 
         private void LoadPresetList(string selectedName)
@@ -1080,7 +1308,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// </summary>
         public void AddImportedPreset(SearchSettingsPreset preset)
         {
-            Settings.Default.SearchSettingsPresets.Add(preset);
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeAdd(preset);
             LoadPresetList(preset.Name);
             ApplyPreset(preset);
         }
@@ -1145,7 +1373,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     if (defaultEnzyme != null)
                     {
                         if (!Settings.Default.EnzymeList.ContainsKey(preset.EnzymeName))
-                            Settings.Default.EnzymeList.Add(defaultEnzyme);
+                            Settings.Default.EnzymeList = Settings.Default.EnzymeList.ChangeAdd(defaultEnzyme);
                         ImportFastaControl.Enzyme = defaultEnzyme;
                     }
                 }
@@ -1207,11 +1435,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     false, MessageBoxButtons.YesNo);
                 if (result != DialogResult.Yes)
                     return;
-                Settings.Default.SearchSettingsPresets.Remove(existingPreset);
+                Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeRemove(existingPreset);
             }
 
             var preset = BuildPresetFromCurrentSettings(name);
-            Settings.Default.SearchSettingsPresets.Add(preset);
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeAdd(preset);
             LoadPresetList(name);
         }
 
@@ -1272,7 +1500,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 workflowType: (SearchWorkflowType)BuildPepSearchLibControl.WorkflowType,
                 irtStandardName: BuildPepSearchLibControl.IrtStandards?.Name,
                 hasExplicitModifications: true)
-                .ChangeDiaWorkflow(GetDiaWorkflowPreset());
+                .ChangeDiaWorkflow(GetDiaWorkflowPreset())
+                .ChangeOspreySettings(SearchSettingsControl?.SelectedSearchEngine == SearchEngine.Osprey
+                    ? SearchSettingsControl.OspreySettingsControl?.BuildPreset(name)
+                    : null);
         }
 
         /// <summary>
@@ -1328,10 +1559,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
             var existingPreset = Settings.Default.SearchSettingsPresets.FirstOrDefault(w => w.Name == name);
             if (existingPreset != null)
-                Settings.Default.SearchSettingsPresets.Remove(existingPreset);
+                Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeRemove(existingPreset);
 
             var preset = BuildPresetFromCurrentSettings(name);
-            Settings.Default.SearchSettingsPresets.Add(preset);
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeAdd(preset);
             LoadPresetList(name);
         }
 
@@ -1339,10 +1570,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
             var existingPreset = Settings.Default.SearchSettingsPresets.FirstOrDefault(w => w.Name == presetName);
             if (existingPreset != null)
-                Settings.Default.SearchSettingsPresets.Remove(existingPreset);
+                Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeRemove(existingPreset);
 
             var preset = SearchSettingsParamsFileParser.ImportFromFile(filePath, presetName);
-            Settings.Default.SearchSettingsPresets.Add(preset);
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeAdd(preset);
             LoadPresetList(presetName);
             ApplyPreset(preset);
         }

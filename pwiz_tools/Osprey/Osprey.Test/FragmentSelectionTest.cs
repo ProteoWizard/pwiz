@@ -21,6 +21,7 @@
  * limitations under the License.
  */
 
+using System;
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Osprey.Chromatography;
@@ -169,6 +170,7 @@ namespace pwiz.Osprey.Test
             CollectionAssert.AreEqual(new[] { 1, 3, 5, 6, 7, 2 }, idx);
 
             ValidateSelectionIgnoresLibraryOrderOnTies();
+            ValidatePrefilterWindowsFollowSelection();
         }
 
         /// <summary>
@@ -197,6 +199,57 @@ namespace pwiz.Osprey.Test
             {
                 int[] top = TopFragmentExtractor.SelectTopFragmentIndices(pair, 1);
                 Assert.AreEqual(IonType.B, pair[top[0]].Annotation.IonType);
+            }
+        }
+
+        /// <summary>
+        /// The prefilter's windows are those of the fragments the one ranking picks, in its
+        /// order, with many ties on intensity and on m/z and at every fragment count.
+        /// </summary>
+        private static void ValidatePrefilterWindowsFollowSelection()
+        {
+            var tol = FragmentToleranceConfig.UnitResolution(0.5);
+            var random = new Random(7);
+            var ionTypes = new[] { IonType.B, IonType.Y, IonType.A };
+            var windows = new double[FragmentMath.TOP_N_WINDOW_VALUES];
+            for (int trial = 0; trial < 500; trial++)
+            {
+                var frags = new List<LibraryFragment>();
+                int count = random.Next(0, 16);
+                for (int i = 0; i < count; i++)
+                {
+                    frags.Add(new LibraryFragment
+                    {
+                        Mz = 300.0 + random.Next(0, 6),
+                        RelativeIntensity = random.Next(0, 4) / 4f,
+                        Annotation = new FragmentAnnotation
+                        {
+                            IonType = ionTypes[random.Next(0, ionTypes.Length)],
+                            Ordinal = (byte)random.Next(1, 4),
+                            Charge = (byte)random.Next(1, 3)
+                        }
+                    });
+                }
+                var entry = new LibraryEntry((uint)trial, @"PEPTIDE", @"PEPTIDE", 2, 500.0, 10.0) { Fragments = frags };
+                int nValues = FragmentMath.GetTopNFragmentWindows(entry, tol, windows);
+                // Six or fewer are taken in library order, more than six by rank.
+                var expected = new List<double>();
+                if (count <= 6)
+                {
+                    foreach (var frag in frags)
+                        expected.Add(frag.Mz);
+                }
+                else
+                {
+                    foreach (int i in FragmentMath.TopIndicesByIntensity(frags, 6))
+                        expected.Add(frags[i].Mz);
+                }
+                Assert.AreEqual(2 * expected.Count, nValues);
+                for (int t = 0; t < expected.Count; t++)
+                {
+                    Assert.AreEqual(expected[t] - 0.5, windows[2 * t]);
+                    Assert.AreEqual(expected[t] + 0.5, windows[2 * t + 1]);
+                }
             }
         }
 
