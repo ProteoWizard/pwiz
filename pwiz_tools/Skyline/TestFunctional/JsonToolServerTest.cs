@@ -142,6 +142,7 @@ namespace pwiz.SkylineTestFunctional
             TestUndoRedo(server);
             TestBlockedAndDisabledUIControls(server);
             TestClientReadsBoolResult(server);
+            TestStartMcpConnection();
 
             // Last, because it gives the document a background proteome.
             TestPasteKeyStroke(server);
@@ -372,6 +373,41 @@ namespace pwiz.SkylineTestFunctional
             }
 
             OkDialog(peptideSettings, () => peptideSettings.DialogResult = DialogResult.Cancel);
+        }
+
+        /// <summary>
+        /// The AI Connector asks for its connection over the JSON pipe, falling back to the legacy
+        /// ToolService only for a Skyline without this method.
+        /// </summary>
+        private void TestStartMcpConnection()
+        {
+            string connectionFilePath;
+            // A GUID, as $(SkylineConnection) gives a tool
+            string connectionName = Guid.NewGuid().ToString();
+            using (var pipeServer = new JsonToolServer(connectionName))
+            {
+                pipeServer.Start();
+                connectionFilePath = JsonToolConstants.GetConnectionFilePath(pipeServer.PipeName);
+                using (var client = SkylineJsonToolClient.Connect(pipeServer.PipeName))
+                {
+                    var status = JObject.Parse(client.StartMcpConnection());
+                    AssertEx.AreEqual(@"started", (string) status[nameof(JsonToolConstants.JSON.status)]);
+                    AssertEx.AreEqual(Settings.Default.EnableMcpAutoConnect,
+                        (bool) status[nameof(JsonToolConstants.JSON.auto_connect)]);
+                    AssertEx.AreEqual(Install.ProgramNameAndVersion, (string) status[nameof(JsonToolConstants.JSON.version)]);
+                }
+                Assert.IsTrue(File.Exists(connectionFilePath), @"StartMcpConnection wrote no connection file.");
+
+                // A tool started by Skyline finds the pipe among its arguments; one run outside Skyline
+                // finds the Skyline that connected last, which is this one
+                string processId = Process.GetCurrentProcess().Id.ToString();
+                var fromArguments = SkylineSession.FromArguments(new[] { @"--report", @"Peptides", connectionName });
+                AssertEx.AreEqual(processId, fromArguments.Call(client => client.GetProcessId()));
+                var running = SkylineSession.FindRunning();
+                Assert.IsNotNull(running, @"SkylineSession.FindRunning did not find the connection file.");
+                AssertEx.AreEqual(pipeServer.PipeName, running.PipeName);
+            }
+            Assert.IsFalse(File.Exists(connectionFilePath), @"Disposing the server left its connection file behind.");
         }
 
         /// <summary>

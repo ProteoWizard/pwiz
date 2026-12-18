@@ -612,4 +612,34 @@
   <metadata name="$this.Language" type="System.Globalization.CultureInfo, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
     <value>zh-CHS</value>
   </metadata>
+  <data name="cbShowIncompatible.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
+    <value>Bottom, Left</value>
+  </data>
+  <data name="cbShowIncompatible.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="cbShowIncompatible.Location" type="System.Drawing.Point, System.Drawing">
+    <value>213, 370</value>
+  </data>
+  <data name="cbShowIncompatible.Size" type="System.Drawing.Size, System.Drawing">
+    <value>146, 17</value>
+  </data>
+  <data name="cbShowIncompatible.TabIndex" type="System.Int32, mscorlib">
+    <value>16</value>
+  </data>
+  <data name="cbShowIncompatible.Text" xml:space="preserve">
+    <value>&amp;Show incompatible tools</value>
+  </data>
+  <data name="&gt;&gt;cbShowIncompatible.Name" xml:space="preserve">
+    <value>cbShowIncompatible</value>
+  </data>
+  <data name="&gt;&gt;cbShowIncompatible.Type" xml:space="preserve">
+    <value>System.Windows.Forms.CheckBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;cbShowIncompatible.Parent" xml:space="preserve">
+    <value>$this</value>
+  </data>
+  <data name="&gt;&gt;cbShowIncompatible.ZOrder" xml:space="preserve">
+    <value>0</value>
+  </data>
 </root>
