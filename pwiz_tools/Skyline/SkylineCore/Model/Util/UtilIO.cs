@@ -527,7 +527,7 @@ namespace pwiz.Skyline.Model.Util
             StreamManager = streamManager;
             FilePath = filePath;
             Buffered = buffered;
-            FileTime = File.GetLastWriteTime(FilePath);
+            FileTime = PathEx.GetTargetLastWriteTime(FilePath);
             FileSizeAtOpen = FileSize(FilePath);
         }
 
@@ -573,7 +573,7 @@ namespace pwiz.Skyline.Model.Util
                 // after ZIP file extraction of shared files to a network drive.
                 try
                 {
-                    return !IsOpen && Math.Abs(FileTime.Ticks - File.GetLastWriteTime(FilePath).Ticks) > MILLISECOND_TICKS;
+                    return !IsOpen && Math.Abs(FileTime.Ticks - PathEx.GetTargetLastWriteTime(FilePath).Ticks) > MILLISECOND_TICKS;
                 }
                 catch (UnauthorizedAccessException)
                 {
@@ -602,7 +602,7 @@ namespace pwiz.Skyline.Model.Util
                     // investigation after a rewrite that never happened.
                     if (!File.Exists(FilePath))
                         return @"File no longer exists";
-                    return FileEx.GetElapsedTimeExplanation(FileTime, File.GetLastWriteTime(FilePath));
+                    return FileEx.GetElapsedTimeExplanation(FileTime, PathEx.GetTargetLastWriteTime(FilePath));
                 }
                 catch (Exception exception)
                 {
@@ -622,7 +622,7 @@ namespace pwiz.Skyline.Model.Util
             {
                 try
                 {
-                    var sizeNow = new FileInfo(FilePath).Length;
+                    var sizeNow = PathEx.GetTargetFileInfo(FilePath)?.Length ?? throw new FileNotFoundException(null, FilePath);
                     if (!FileSizeAtOpen.HasValue)
                     {
                         // The size could not be read when the stream was first opened
@@ -652,7 +652,7 @@ namespace pwiz.Skyline.Model.Util
         {
             try
             {
-                return new FileInfo(filePath).Length;
+                return PathEx.GetTargetFileInfo(filePath)?.Length;
             }
             catch (Exception)
             {
@@ -692,7 +692,7 @@ namespace pwiz.Skyline.Model.Util
         {
             TypeDb = typeDb;
             FilePath = filePath;
-            FileTime = File.GetLastWriteTime(FilePath);
+            FileTime = PathEx.GetTargetLastWriteTime(FilePath);
         }
 
         private Type TypeDb { get; set; }
@@ -714,7 +714,7 @@ namespace pwiz.Skyline.Model.Util
             get
             {
                 // If it is still in the pool, then it can't have been modified
-                return !IsOpen && !Equals(FileTime, File.GetLastWriteTime(FilePath));
+                return !IsOpen && !Equals(FileTime, PathEx.GetTargetLastWriteTime(FilePath));
             }
         }
 
@@ -724,7 +724,7 @@ namespace pwiz.Skyline.Model.Util
             {
                 if (!IsModified)
                     return @"Unmodified";
-                return FileEx.GetElapsedTimeExplanation(FileTime, File.GetLastWriteTime(FilePath));
+                return FileEx.GetElapsedTimeExplanation(FileTime, PathEx.GetTargetLastWriteTime(FilePath));
             }
         }
 
@@ -857,8 +857,7 @@ namespace pwiz.Skyline.Model.Util
 
         public long GetLength(string path)
         {
-            FileInfo fileInfo = new FileInfo(path);
-            return fileInfo.Length;
+            return PathEx.GetTargetFileLength(path);
         }
 
         public bool Exists(string path)
@@ -966,13 +965,13 @@ namespace pwiz.Skyline.Model.Util
         public void SetCache(string path, string pathCache)
         {
             // Cache is only valid, if it has the same time stamp as the cached file.
-            File.SetLastWriteTime(pathCache, File.GetLastWriteTime(path));
+            File.SetLastWriteTime(pathCache, PathEx.GetTargetLastWriteTime(path));
         }
 
         public bool IsCached(string path, string pathCache)
         {
             return Exists(pathCache) &&
-                Equals(File.GetLastWriteTime(pathCache), File.GetLastWriteTime(path));
+                Equals(File.GetLastWriteTime(pathCache), PathEx.GetTargetLastWriteTime(path));
         }
 
         public string GetTempFileName(string basePath, string prefix)
@@ -1309,7 +1308,7 @@ namespace pwiz.Skyline.Model.Util
         {
             _progressMonitor = progressMonitor;
             _status = (status ?? new ProgressStatus()).ChangeMessage(Path.GetFileName(path));
-            _totalChars = new FileInfo(PathEx.SafePath(path)).Length;
+            _totalChars = PathEx.GetTargetFileLength(PathEx.SafePath(path));
         }
 
         public override string ReadLine()
@@ -1357,7 +1356,7 @@ namespace pwiz.Skyline.Model.Util
         {
             _progressMonitor = progressMonitor;
             _status = new ProgressStatus(Path.GetFileName(path));
-            _totalChars = new FileInfo(PathEx.SafePath(path)).Length;
+            _totalChars = PathEx.GetTargetFileLength(PathEx.SafePath(path));
         }
 
         public HashingStream Stream

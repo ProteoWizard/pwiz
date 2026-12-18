@@ -35,7 +35,7 @@ namespace pwiz.Skyline.Model.Util
         public PooledSqliteConnection(ConnectionPool connectionPool, string filePath) : base(connectionPool)
         {
             FilePath = filePath;
-            FileTime = File.GetLastWriteTime(FilePath);
+            FileTime = PathEx.GetTargetLastWriteTime(FilePath);
         }
 
         public string FilePath { get; private set; }
@@ -56,7 +56,7 @@ namespace pwiz.Skyline.Model.Util
             get
             {
                 // If it is still in the pool, then it can't have been modified
-                return !IsOpen && !Equals(FileTime, File.GetLastWriteTime(FilePath));
+                return !IsOpen && !Equals(FileTime, PathEx.GetTargetLastWriteTime(FilePath));
             }
         }
 
@@ -66,7 +66,7 @@ namespace pwiz.Skyline.Model.Util
             {
                 if (!IsModified)
                     return @"Unmodified";
-                return FileEx.GetElapsedTimeExplanation(FileTime, File.GetLastWriteTime(FilePath));
+                return FileEx.GetElapsedTimeExplanation(FileTime, PathEx.GetTargetLastWriteTime(FilePath));
             }
         }
 

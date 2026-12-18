@@ -1248,7 +1248,7 @@ namespace pwiz.Skyline.Model.DdaSearch
                 string convertMessage;
                 if ((string.Compare(mzmlFilePath, rawFile.GetFilePath(), StringComparison.OrdinalIgnoreCase) == 0) ||
                     (File.Exists(mzmlFilePath) &&
-                     File.GetLastWriteTime(mzmlFilePath) > File.GetLastWriteTime(rawFile.GetFilePath()) &&
+                     File.GetLastWriteTime(mzmlFilePath) > PathEx.GetTargetLastWriteTime(rawFile.GetFilePath()) &&
                      MsDataFileImpl.IsValidFile(mzmlFilePath)))
                 {
                     // No need for mzML conversion

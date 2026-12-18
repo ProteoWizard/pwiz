@@ -289,8 +289,7 @@ namespace pwiz.Skyline.Model.Lib.Midas
             _spectra = null;
             if (FilePath == null)
                 return false;
-            var info = new FileInfo(FilePath);
-            if (!info.Exists || info.Length == 0)
+            if (PathEx.GetTargetFileLength(FilePath) == 0)
                 return false;
 
             var progress = new ProgressStatus(string.Empty).ChangeMessage(MidasResources.MidasLibrary_Load_Loading_MIDAS_library);
