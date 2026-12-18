@@ -37,7 +37,7 @@ using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Results.Spectra;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest.Reporting

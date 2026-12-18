@@ -24,7 +24,7 @@ using Pwiz.Vendor.Bruker.PrmScheduling;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Graphs

@@ -22,7 +22,7 @@ using pwiz.Common.Collections;
 using pwiz.Common.Spectra;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model.DocSettings;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using System;
 using System.Collections;
 using System.Collections.Generic;

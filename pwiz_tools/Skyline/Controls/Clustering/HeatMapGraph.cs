@@ -26,8 +26,8 @@ using pwiz.Common.Controls.Clustering;
 using pwiz.Common.DataBinding.Clustering;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Clustering

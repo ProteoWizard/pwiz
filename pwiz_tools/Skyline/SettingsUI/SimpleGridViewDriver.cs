@@ -24,7 +24,7 @@ using System.Linq;
 using System.Windows.Forms;
 using pwiz.Common.DataBinding;
 using pwiz.Skyline.Controls;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using Type = System.Type;
 
 namespace pwiz.Skyline.SettingsUI

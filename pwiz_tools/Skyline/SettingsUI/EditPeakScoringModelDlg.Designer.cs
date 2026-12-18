@@ -1,4 +1,3 @@
-using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.SettingsUI
 {

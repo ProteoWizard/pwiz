@@ -20,7 +20,7 @@
 using System;
 using System.IO;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.SkylineTestUtil
 {

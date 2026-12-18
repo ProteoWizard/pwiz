@@ -495,7 +495,7 @@ namespace pwiz.Skyline
             // 
             this.runPeptideSearchToolStripMenuItem.Name = "runPeptideSearchToolStripMenuItem";
             resources.ApplyResources(this.runPeptideSearchToolStripMenuItem, "runPeptideSearchToolStripMenuItem");
-            this.modeUIHandler.SetUIMode(this.runPeptideSearchToolStripMenuItem, pwiz.Skyline.Util.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
+            this.modeUIHandler.SetUIMode(this.runPeptideSearchToolStripMenuItem, pwiz.Skyline.UtilUI.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
             this.runPeptideSearchToolStripMenuItem.Click += new System.EventHandler(this.runPeptideSearchToolStripMenuItem_Click);
             // 
             // encyclopeDiaSearchMenuItem
@@ -503,7 +503,7 @@ namespace pwiz.Skyline
             this.encyclopeDiaSearchMenuItem.Image = global::pwiz.Skyline.Properties.ImageResources.EncyclopediaIcon;
             this.encyclopeDiaSearchMenuItem.Name = "encyclopeDiaSearchMenuItem";
             resources.ApplyResources(this.encyclopeDiaSearchMenuItem, "encyclopeDiaSearchMenuItem");
-            this.modeUIHandler.SetUIMode(this.encyclopeDiaSearchMenuItem, pwiz.Skyline.Util.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
+            this.modeUIHandler.SetUIMode(this.encyclopeDiaSearchMenuItem, pwiz.Skyline.UtilUI.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
             this.encyclopeDiaSearchMenuItem.Click += new System.EventHandler(this.encyclopeDiaSearchMenuItem_Click);
             //
             // diannSearchMenuItem
@@ -511,7 +511,7 @@ namespace pwiz.Skyline
             this.diannSearchMenuItem.Image = global::pwiz.Skyline.Properties.ImageResources.DiannLogo;
             this.diannSearchMenuItem.Name = "diannSearchMenuItem";
             resources.ApplyResources(this.diannSearchMenuItem, "diannSearchMenuItem");
-            this.modeUIHandler.SetUIMode(this.diannSearchMenuItem, pwiz.Skyline.Util.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
+            this.modeUIHandler.SetUIMode(this.diannSearchMenuItem, pwiz.Skyline.UtilUI.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
             this.diannSearchMenuItem.Click += new System.EventHandler(this.diannSearchMenuItem_Click);
             //
             // ospreySearchMenuItem
@@ -519,7 +519,7 @@ namespace pwiz.Skyline
             this.ospreySearchMenuItem.Image = global::pwiz.Skyline.Properties.ImageResources.OspreyLogo;
             this.ospreySearchMenuItem.Name = "ospreySearchMenuItem";
             resources.ApplyResources(this.ospreySearchMenuItem, "ospreySearchMenuItem");
-            this.modeUIHandler.SetUIMode(this.ospreySearchMenuItem, pwiz.Skyline.Util.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
+            this.modeUIHandler.SetUIMode(this.ospreySearchMenuItem, pwiz.Skyline.UtilUI.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
             this.ospreySearchMenuItem.Click += new System.EventHandler(this.ospreySearchMenuItem_Click);
             //
             // importFeatureDetectionMenuItem
@@ -566,7 +566,7 @@ namespace pwiz.Skyline
             // 
             this.importPeptideSearchMenuItem.Name = "importPeptideSearchMenuItem";
             resources.ApplyResources(this.importPeptideSearchMenuItem, "importPeptideSearchMenuItem");
-            this.modeUIHandler.SetUIMode(this.importPeptideSearchMenuItem, pwiz.Skyline.Util.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
+            this.modeUIHandler.SetUIMode(this.importPeptideSearchMenuItem, pwiz.Skyline.UtilUI.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
             this.importPeptideSearchMenuItem.Click += new System.EventHandler(this.importPeptideSearchMenuItem_Click);
             // 
             // toolStripSeparator52
@@ -578,7 +578,7 @@ namespace pwiz.Skyline
             // 
             this.importFASTAMenuItem.Name = "importFASTAMenuItem";
             resources.ApplyResources(this.importFASTAMenuItem, "importFASTAMenuItem");
-            this.modeUIHandler.SetUIMode(this.importFASTAMenuItem, pwiz.Skyline.Util.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
+            this.modeUIHandler.SetUIMode(this.importFASTAMenuItem, pwiz.Skyline.UtilUI.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
             this.importFASTAMenuItem.Click += new System.EventHandler(this.importFASTAMenuItem_Click);
             // 
             // importAssayLibraryMenuItem
@@ -1013,7 +1013,7 @@ namespace pwiz.Skyline
             // 
             this.eSPFeaturesMenuItem.Name = "eSPFeaturesMenuItem";
             resources.ApplyResources(this.eSPFeaturesMenuItem, "eSPFeaturesMenuItem");
-            this.modeUIHandler.SetUIMode(this.eSPFeaturesMenuItem, pwiz.Skyline.Util.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
+            this.modeUIHandler.SetUIMode(this.eSPFeaturesMenuItem, pwiz.Skyline.UtilUI.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
             this.eSPFeaturesMenuItem.Click += new System.EventHandler(this.espFeaturesMenuItem_Click);
             // 
             // SkylineWindow

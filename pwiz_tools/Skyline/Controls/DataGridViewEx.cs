@@ -22,8 +22,8 @@ using System.Linq;
 using System.Resources;
 using System.Windows.Forms;
 using pwiz.Common.Controls;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Controls
 {

@@ -20,8 +20,8 @@ using System;
 using System.Runtime.InteropServices;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
-using pwiz.Skyline.Util;
-using static pwiz.Skyline.Util.ValueChecking;
+using pwiz.Skyline.Model.Util;
+using static pwiz.Skyline.Model.Util.ValueChecking;
 
 
 namespace pwiz.Skyline.Model.Results.Legacy

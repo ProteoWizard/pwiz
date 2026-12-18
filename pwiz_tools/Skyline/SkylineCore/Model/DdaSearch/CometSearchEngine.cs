@@ -23,7 +23,6 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -34,7 +33,8 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.AuditLog;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model.DdaSearch
 {

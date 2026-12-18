@@ -26,7 +26,7 @@ using pwiz.CommonMsData;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.FileUI

@@ -24,7 +24,7 @@ using Parquet;
 using pwiz.Common;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using Pwiz.Util.Misc;
 
 namespace pwiz.Skyline

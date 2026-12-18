@@ -21,7 +21,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using pwiz.Common.DataBinding;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.SkylineTestUtil
 {
