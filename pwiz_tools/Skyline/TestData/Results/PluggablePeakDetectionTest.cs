@@ -27,6 +27,7 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Algorithms;
+using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestData.Results
@@ -99,11 +100,48 @@ namespace pwiz.SkylineTestData.Results
                     Assert.IsTrue(defaultChromInfos[i].StartRetentionTime < ApexWindowDetector.LastApexTime &&
                                   ApexWindowDetector.LastApexTime < defaultChromInfos[i].EndRetentionTime);
                 }
+
+                // Import again with a peak score from the library choosing the best peak. The
+                // score prefers the earliest peak, so the candidate at the start of the
+                // chromatograms wins over the one around the apex.
+                Assert.IsTrue(docContainer.SetDocument(doc, docResults, false));
+                FileEx.SafeDelete(TestFilesDir.GetTestPath("Asym_DIA.skyd"));
+                var scorerReference = new AlgorithmReference(TestLibrary.NAME, EarlyPeakScore.NAME);
+                var docScorer = doc.ChangeSettings(doc.Settings.ChangeTransitionSettings(
+                    doc.Settings.TransitionSettings.ChangeIntegration(
+                        doc.Settings.TransitionSettings.Integration
+                            .ChangePeakDetector(new AlgorithmReference(TestLibrary.NAME, ApexWindowDetector.NAME_ALL))
+                            .ChangePeakScorer(scorerReference))));
+                AssertEx.Serializable(docScorer);
+                Assert.IsTrue(docContainer.SetDocument(docScorer, doc, false));
+                int scoreCount = EarlyPeakScore.ScoreCount;
+                var docScored = docContainer.ChangeMeasuredResults(measuredResults, 1, 1, 1, 2, 2);
+                // Each of the two candidates was scored
+                Assert.AreEqual(scoreCount + 2, EarlyPeakScore.ScoreCount);
+                Assert.AreEqual(2, EarlyPeakScore.LastPrecursorCount);
+                foreach (var nodeGroup in docScored.MoleculeTransitionGroups)
+                {
+                    var chromInfo = nodeGroup.Results[0][0];
+                    Assert.IsNotNull(chromInfo.StartRetentionTime);
+                    Assert.AreEqual(ApexWindowDetector.LastStartTime, chromInfo.StartRetentionTime.Value, timeTolerance);
+                    Assert.AreEqual(ApexWindowDetector.LastStartTime + ApexWindowDetector.HALF_WIDTH,
+                        chromInfo.EndRetentionTime.Value, timeTolerance);
+                }
+
+                // The score can be found by the name that would be saved in a scoring model
+                string scoreName = AlgorithmPeakFeatureCalculator.MakeName(TestLibrary.NAME, EarlyPeakScore.NAME);
+                var calculator = FeatureNames.CalculatorFromTypeName(scoreName);
+                Assert.IsNotNull(calculator);
+                Assert.AreEqual(scoreName, calculator.FullyQualifiedName);
+                Assert.IsTrue(calculator.IsReversedScore);
+                Assert.AreSame(calculator, PeakFeatureCalculator.GetCalculator(scoreName));
             }
             finally
             {
                 AlgorithmRegistry.Unregister(TestLibrary.NAME);
             }
+            Assert.IsNull(FeatureNames.CalculatorFromTypeName(
+                AlgorithmPeakFeatureCalculator.MakeName(TestLibrary.NAME, EarlyPeakScore.NAME)));
         }
 
         private class TestLibrary : IAlgorithmLibrary
@@ -116,7 +154,42 @@ namespace pwiz.SkylineTestData.Results
 
             public IEnumerable<IAlgorithm> GetAlgorithms()
             {
-                yield return new ApexWindowDetector();
+                yield return new ApexWindowDetector(ApexWindowDetector.NAME, false);
+                yield return new ApexWindowDetector(ApexWindowDetector.NAME_ALL, true);
+                yield return new EarlyPeakScore();
+            }
+        }
+
+        /// <summary>
+        /// A score which is the retention time of the peak, where lower is better.
+        /// </summary>
+        private class EarlyPeakScore : IPeakScoreAlgorithm, IPeakScorer
+        {
+            public const string NAME = "early_peak";
+            public static int ScoreCount;
+            public static int LastPrecursorCount;
+
+            public string Name { get { return NAME; } }
+            public string DisplayName { get { return NAME; } }
+            public string Description { get { return null; } }
+            public IReadOnlyList<AlgorithmParameter> Parameters { get { return Array.Empty<AlgorithmParameter>(); } }
+            public ChromatogramSampling Sampling { get { return ChromatogramSampling.shared_uniform_grid; } }
+            public bool IsHigherBetter { get { return false; } }
+            public bool UsesStandards { get { return false; } }
+            public bool UsesMs1 { get { return false; } }
+
+            public IPeakScorer CreateScorer(IReadOnlyDictionary<string, string> parameters)
+            {
+                return this;
+            }
+
+            public float Score(PeakScoringInput input)
+            {
+                ScoreCount++;
+                LastPrecursorCount = input.Peptide.Precursors.Count;
+                Assert.AreEqual(input.Peptide.Precursors.Count, input.Candidate.PrecursorPeaks.Count);
+                Assert.AreEqual(input.Peptide.Precursors.Count, input.Measurements.Count);
+                return (float)input.Candidate.PrecursorPeaks.First(precursorPeak => precursorPeak != null).ApexTime;
             }
         }
 
@@ -128,13 +201,22 @@ namespace pwiz.SkylineTestData.Results
         private class ApexWindowDetector : IPeakDetectionAlgorithm, IPeakDetector
         {
             public const string NAME = "apex_window";
+            public const string NAME_ALL = "apex_window_all";
             public const double HALF_WIDTH = 0.3;
             public static int DetectCount;
             public static int LastPrecursorCount;
             public static double LastApexTime;
+            public static double LastStartTime;
             public static PeakContext LastContext;
+            private readonly bool _startPeakForAll;
 
-            public string Name { get { return NAME; } }
+            public ApexWindowDetector(string name, bool startPeakForAll)
+            {
+                Name = name;
+                _startPeakForAll = startPeakForAll;
+            }
+
+            public string Name { get; }
             public string DisplayName { get { return NAME; } }
             public string Description { get { return null; } }
             public IReadOnlyList<AlgorithmParameter> Parameters { get { return Array.Empty<AlgorithmParameter>(); } }
@@ -166,12 +248,13 @@ namespace pwiz.SkylineTestData.Results
                     }
                 }
                 LastApexTime = apexTime;
+                LastStartTime = times[0];
                 var apexPeak = new PrecursorPeak(new TimeRange(apexTime - HALF_WIDTH, apexTime + HALF_WIDTH), apexTime);
                 var startPeak = new PrecursorPeak(new TimeRange(times[0], times[0] + HALF_WIDTH), times[0]);
                 return new[]
                 {
                     new PeakCandidate(peptide.Precursors.Select(precursor => apexPeak).ToList()),
-                    new PeakCandidate(peptide.Precursors.Select((precursor, i) => i == 0 ? startPeak : null).ToList())
+                    new PeakCandidate(peptide.Precursors.Select((precursor, i) => i == 0 || _startPeakForAll ? startPeak : null).ToList())
                 };
             }
         }

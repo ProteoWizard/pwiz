@@ -5020,6 +5020,15 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Peak Score.
+        /// </summary>
+        public static string TransitionIntegration_PeakScorer {
+            get {
+                return ResourceManager.GetString("TransitionIntegration_PeakScorer", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Synchronized Integration Group By.
         /// </summary>
         public static string TransitionIntegration_SynchronizedIntegrationGroupBy {

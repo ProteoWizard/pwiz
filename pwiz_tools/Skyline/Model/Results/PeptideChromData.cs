@@ -246,6 +246,11 @@ namespace pwiz.Skyline.Model.Results
                     AlgorithmIntegration.Create(_settings, NodePep, chromDataSet.NodeGroup));
             }
 
+            // A peak score named in the settings chooses the best peak, in place of the default model
+            var peakScorerReference = _settings.TransitionSettings.Integration.PeakScorer;
+            var peakScorer = peakScorerReference == null
+                ? null
+                : AlgorithmRegistry.GetPeakFeatureCalculator(peakScorerReference);
             for (int i = 0; i < _listListPeakSets.Count; i++)
             {
                 var listPeakSets = _listListPeakSets[i];
@@ -257,7 +262,7 @@ namespace pwiz.Skyline.Model.Results
                     var context = new PeakScoringContext(_settings);
                     context.AddInfo(_predictedRetentionTime);
                     context.AddInfo(maxPossibleShift);
-                    peakSet.ScorePeptideSets(context, DetailedPeakFeatureCalculators);
+                    peakSet.ScorePeptideSets(context, DetailedPeakFeatureCalculators, peakScorer);
                 }
 
                 _listListPeakSets[i] = SortAndLimitPeaks(listPeakSets);
@@ -1297,7 +1302,16 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
-        public void ScorePeptideSets(PeakScoringContext context, DetailedFeatureCalculators detailFeatureCalculators)
+        /// <summary>
+        /// Calculates the scores that are stored with the peak, and the score by which the best
+        /// peak is chosen.
+        /// </summary>
+        /// <param name="context">Information shared between the score calculators</param>
+        /// <param name="detailFeatureCalculators">The scores to store</param>
+        /// <param name="peakScorer">The score which chooses the best peak, or null to use the
+        /// default scoring model</param>
+        public void ScorePeptideSets(PeakScoringContext context, DetailedFeatureCalculators detailFeatureCalculators,
+            IPeakFeatureCalculator peakScorer = null)
         {
             var modelCalcs = ScoringModel.PeakFeatureCalculators;
             var detailFeatures = new float [detailFeatureCalculators.Count];
@@ -1332,7 +1346,18 @@ namespace pwiz.Skyline.Model.Results
                     modelFeatures[modelIndex] = double.IsNaN(feature) ? 0 : feature;
                 }
             }
-            CombinedScore = ScoringModel.Score(modelFeatures);
+            if (peakScorer == null)
+            {
+                CombinedScore = ScoringModel.Score(modelFeatures);
+            }
+            else
+            {
+                double score = peakScorer.Calculate(context, this);
+                if (double.IsNaN(score))
+                    CombinedScore = double.MinValue;
+                else
+                    CombinedScore = peakScorer.IsReversedScore ? -score : score;
+            }
             // CombinedScoreText = ScoringModel.ScoreText(modelFeatures); // For debugging scoring
             foreach (var peak in this.Where(peak => peak.PeakGroup != null))
             {

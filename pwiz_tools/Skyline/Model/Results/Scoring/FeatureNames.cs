@@ -20,6 +20,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using pwiz.Common.Collections;
+using pwiz.Skyline.Model.Results.Algorithms;
 
 namespace pwiz.Skyline.Model.Results.Scoring
 {
@@ -135,8 +136,10 @@ namespace pwiz.Skyline.Model.Results.Scoring
         {
             if (name == null)
                 return null;
-            _calculatorsByTypeName.TryGetValue(name, out var calculator);
-            return calculator;
+            if (_calculatorsByTypeName.TryGetValue(name, out var calculator))
+                return calculator;
+            // A score from an algorithm library
+            return AlgorithmRegistry.FindPeakFeatureCalculator(name);
         }
     }
 }

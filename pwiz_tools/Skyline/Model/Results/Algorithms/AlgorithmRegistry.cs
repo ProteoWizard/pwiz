@@ -43,6 +43,9 @@ namespace pwiz.Skyline.Model.Results.Algorithms
         private static ConcurrentDictionary<AlgorithmReference, IPeakDetector> _peakDetectors =
             new ConcurrentDictionary<AlgorithmReference, IPeakDetector>();
 
+        private static ConcurrentDictionary<AlgorithmReference, AlgorithmPeakFeatureCalculator> _peakFeatureCalculators =
+            new ConcurrentDictionary<AlgorithmReference, AlgorithmPeakFeatureCalculator>();
+
         public static IEnumerable<IAlgorithmLibrary> Libraries
         {
             get { return _libraries.Select(entry => entry.Library); }
@@ -144,6 +147,38 @@ namespace pwiz.Skyline.Model.Results.Algorithms
         }
 
         /// <summary>
+        /// Returns the peak score that a document refers to, as a peak feature calculator.
+        /// </summary>
+        public static AlgorithmPeakFeatureCalculator GetPeakFeatureCalculator(AlgorithmReference reference)
+        {
+            var peakFeatureCalculators = _peakFeatureCalculators;
+            if (!peakFeatureCalculators.TryGetValue(reference, out var calculator))
+            {
+                var algorithm = GetAlgorithm<IPeakScoreAlgorithm>(reference);
+                calculator = new AlgorithmPeakFeatureCalculator(reference, algorithm,
+                    algorithm.CreateScorer(GetParameterValues(algorithm, reference)));
+                peakFeatureCalculators[reference] = calculator;
+            }
+            return calculator;
+        }
+
+        /// <summary>
+        /// Returns the peak score with the given name (see <see cref="AlgorithmPeakFeatureCalculator.MakeName"/>),
+        /// with the default values of its parameters, or null if no library that is available
+        /// has a score of that name.
+        /// </summary>
+        public static AlgorithmPeakFeatureCalculator FindPeakFeatureCalculator(string name)
+        {
+            var reference = AlgorithmPeakFeatureCalculator.ParseName(name);
+            if (reference == null ||
+                FindAlgorithm<IPeakScoreAlgorithm>(reference.Library, reference.Algorithm) == null)
+            {
+                return null;
+            }
+            return GetPeakFeatureCalculator(reference);
+        }
+
+        /// <summary>
         /// Returns the values of all of the parameters of an algorithm: the values in the
         /// reference, and the default values of the parameters which it does not mention.
         /// </summary>
@@ -166,6 +201,7 @@ namespace pwiz.Skyline.Model.Results.Algorithms
         {
             _peakIntegrators = new ConcurrentDictionary<AlgorithmReference, IPeakIntegrator>();
             _peakDetectors = new ConcurrentDictionary<AlgorithmReference, IPeakDetector>();
+            _peakFeatureCalculators = new ConcurrentDictionary<AlgorithmReference, AlgorithmPeakFeatureCalculator>();
         }
 
         private class LibraryEntry

@@ -452,6 +452,7 @@
               </xs:complexType>
             </xs:element>
             <xs:element name="peak_detector" type="algorithm_reference_type" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="peak_scorer" type="algorithm_reference_type" minOccurs="0" maxOccurs="1"/>
             <xs:element name="peak_integrator" type="algorithm_reference_type" minOccurs="0" maxOccurs="1"/>
           </xs:sequence>
           <xs:attribute name="integrate_all" type="xs:boolean"/>

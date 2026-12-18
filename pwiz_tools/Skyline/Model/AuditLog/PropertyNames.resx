@@ -1535,6 +1535,9 @@
   <data name="TransitionIntegration_PeakIntegrator" xml:space="preserve">
     <value>Peak Integration Algorithm</value>
   </data>
+  <data name="TransitionIntegration_PeakScorer" xml:space="preserve">
+    <value>Peak Score</value>
+  </data>
   <data name="TransitionIntegration_SynchronizedIntegrationGroupBy" xml:space="preserve">
     <value>Synchronized Integration Group By</value>
   </data>

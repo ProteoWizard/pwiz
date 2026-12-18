@@ -3312,6 +3312,14 @@ namespace pwiz.Skyline.Model.DocSettings
         public AlgorithmReference PeakDetector { get; private set; }
 
         /// <summary>
+        /// The peak score that chooses the best of the candidate peaks when results are imported,
+        /// or null for Skyline's default scoring model. It need not come from the same library
+        /// as the peak detector.
+        /// </summary>
+        [Track]
+        public AlgorithmReference PeakScorer { get; private set; }
+
+        /// <summary>
         /// The algorithm that measures the area and shape of a peak between its boundaries, or
         /// null for Skyline's own integration.
         /// </summary>
@@ -3323,6 +3331,11 @@ namespace pwiz.Skyline.Model.DocSettings
         public TransitionIntegration ChangePeakDetector(AlgorithmReference prop)
         {
             return ChangeProp(ImClone(this), im => im.PeakDetector = prop);
+        }
+
+        public TransitionIntegration ChangePeakScorer(AlgorithmReference prop)
+        {
+            return ChangeProp(ImClone(this), im => im.PeakScorer = prop);
         }
 
         public TransitionIntegration ChangePeakIntegrator(AlgorithmReference prop)
@@ -3362,6 +3375,7 @@ namespace pwiz.Skyline.Model.DocSettings
             synchronize_integration,
             target,
             peak_detector,
+            peak_scorer,
             peak_integrator
         }
 
@@ -3420,6 +3434,11 @@ namespace pwiz.Skyline.Model.DocSettings
                 PeakDetector = AlgorithmReference.ReadXml(reader);
             }
 
+            if (reader.IsStartElement(EL.peak_scorer))
+            {
+                PeakScorer = AlgorithmReference.ReadXml(reader);
+            }
+
             if (reader.IsStartElement(EL.peak_integrator))
             {
                 PeakIntegrator = AlgorithmReference.ReadXml(reader);
@@ -3471,6 +3490,13 @@ namespace pwiz.Skyline.Model.DocSettings
                 writer.WriteEndElement();
             }
 
+            if (PeakScorer != null)
+            {
+                writer.WriteStartElement(EL.peak_scorer);
+                PeakScorer.WriteXml(writer);
+                writer.WriteEndElement();
+            }
+
             if (PeakIntegrator != null)
             {
                 writer.WriteStartElement(EL.peak_integrator);
@@ -3492,6 +3518,7 @@ namespace pwiz.Skyline.Model.DocSettings
                    Equals(other.SynchronizedIntegrationAll, SynchronizedIntegrationAll) &&
                    ArrayUtil.EqualsDeep(other.SynchronizedIntegrationTargets, SynchronizedIntegrationTargets) &&
                    Equals(other.PeakDetector, PeakDetector) &&
+                   Equals(other.PeakScorer, PeakScorer) &&
                    Equals(other.PeakIntegrator, PeakIntegrator);
         }
 
@@ -3514,6 +3541,8 @@ namespace pwiz.Skyline.Model.DocSettings
                 result = (result * 397) ^ ArrayUtil.GetHashCodeDeep(SynchronizedIntegrationTargets);
                 if (PeakDetector != null)
                     result = (result * 397) ^ PeakDetector.GetHashCode();
+                if (PeakScorer != null)
+                    result = (result * 397) ^ PeakScorer.GetHashCode();
                 if (PeakIntegrator != null)
                     result = (result * 397) ^ PeakIntegrator.GetHashCode();
                 return result;
