@@ -1235,7 +1235,17 @@ namespace pwiz.SkylineTest
         {
             const string skylinePrefix = @"pwiz.Skyline.";
             var uiNamespace = new Regex(@"^(Alerts|Controls|.*UI)(\.|$)");
-            var alternatives = typeof(SrmDocument).Assembly.GetTypes()
+            Type[] coreTypes;
+            try
+            {
+                coreTypes = typeof(SrmDocument).Assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException ex)
+            {
+                // A type that cannot load is simply not exempted, which only makes the rule stricter
+                coreTypes = ex.Types.Where(t => t != null).ToArray();
+            }
+            var alternatives = coreTypes
                 .Where(t => !t.IsNested && t.Namespace != null && t.Namespace.StartsWith(skylinePrefix) && !t.Name.StartsWith(@"<"))
                 .GroupBy(t => t.Namespace.Substring(skylinePrefix.Length))
                 .Where(g => uiNamespace.IsMatch(g.Key))
