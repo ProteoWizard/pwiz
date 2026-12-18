@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Drawing;
 using System.Linq;
+using pwiz.Algorithms;
 using pwiz.Common.Collections;
 using pwiz.Common.PeakFinding;
 using pwiz.Common.SystemUtil;
@@ -206,9 +207,18 @@ namespace pwiz.Skyline.Model.Results
                 // If no explicit window, use the one in Peptide Settings
                 explicitRetentionTime = new ExplicitRetentionTimeInfo(explicitRetentionTime.RetentionTime, _settings.PeptideSettings.Prediction.MeasuredRTWindow);
             }
+            // A peak detection algorithm named in the settings finds the peaks of all of the
+            // precursors of the peptide together
+            var peakDetection = explicitPeakBoundsFunc == null ? AlgorithmPeakDetection.Create(_settings) : null;
+            var peakCandidates = peakDetection == null ? null : DetectPeakCandidates(peakDetection, explicitRetentionTime);
+
             // Pick peak groups at the precursor level
             foreach (var chromDataSet in _dataSets)
             {
+                if (peakDetection != null)
+                {
+                    continue;
+                }
                 if (explicitPeakBoundsFunc == null)
                 {
                     chromDataSet.PickChromatogramPeaks(_retentionTimes, _isAlignedTimes, explicitRetentionTime);
@@ -223,7 +233,11 @@ namespace pwiz.Skyline.Model.Results
             _listListPeakSets.Clear();
             var comparableDataSets = ComparableDataSets.ToList();
             foreach (var dataSets in comparableDataSets)
-                _listListPeakSets.Add(PickPeptidePeaks(dataSets.ToArray()));
+            {
+                _listListPeakSets.Add(peakCandidates == null
+                    ? PickPeptidePeaks(dataSets.ToArray())
+                    : MakePeptidePeaks(dataSets.ToArray(), peakCandidates));
+            }
 
             // Adjust peak dimensions based on peak picking
             foreach (var chromDataSet in _dataSets)
@@ -261,6 +275,57 @@ namespace pwiz.Skyline.Model.Results
                     dataSet.StorePeaks(bestScore);
                 }
             }
+        }
+
+        /// <summary>
+        /// Finds the candidate peaks of the peptide with a peak detection algorithm.
+        /// </summary>
+        private IList<PeakCandidate> DetectPeakCandidates(AlgorithmPeakDetection peakDetection,
+            ExplicitRetentionTimeInfo explicitRetentionTime)
+        {
+            foreach (var chromDataSet in _dataSets)
+            {
+                chromDataSet.InitDetectedPeaks();
+            }
+            double? predictedTime = explicitRetentionTime?.RetentionTime ?? _predictedRetentionTime?.Time;
+            double? predictedWindow = explicitRetentionTime != null
+                ? explicitRetentionTime.RetentionTimeWindow
+                : _predictedRetentionTime?.Window;
+            var context = new PeakContext(
+                AlgorithmAdapters.ToAcquisitionType(_settings.TransitionSettings.FullScan.AcquisitionMethod),
+                predictedTime, predictedTime.HasValue ? predictedWindow : null, _retentionTimes, _isAlignedTimes);
+            return peakDetection.DetectPeaks(NodePep, _dataSets, context, MAX_PEAK_GROUPS);
+        }
+
+        /// <summary>
+        /// Makes the peak groups of some of the precursors of the peptide from the candidates of a
+        /// peak detection algorithm. The algorithm has already decided which precursors elute
+        /// together and where, so nothing is merged or moved here.
+        /// </summary>
+        private List<PeptideChromDataPeakList> MakePeptidePeaks(IList<ChromDataSet> dataSets,
+            IList<PeakCandidate> peakCandidates)
+        {
+            var listPeakSets = new List<PeptideChromDataPeakList>();
+            if (dataSets.Count == 0)
+                return listPeakSets;
+            var precursorIndexes = dataSets.Select(dataSet => _dataSets.IndexOf(dataSet)).ToList();
+            foreach (var peakCandidate in peakCandidates)
+            {
+                var precursorPeaks = precursorIndexes.Select(index => peakCandidate.PrecursorPeaks[index]).ToList();
+                if (precursorPeaks.All(precursorPeak => precursorPeak == null))
+                    continue;
+                // The precursors which have a peak come first
+                var peaks = dataSets
+                    .Select((dataSet, i) => new PeptideChromDataPeak(dataSet, dataSet.AddDetectedPeak(precursorPeaks[i])))
+                    .OrderBy(peak => peak.PeakGroup[0].Peak == null ? 1 : 0).ToList();
+                var peakSet = new PeptideChromDataPeakList(NodePep, FileInfo, peaks[0]);
+                foreach (var peak in peaks.Skip(1))
+                {
+                    peakSet.Add(peak);
+                }
+                listPeakSets.Add(peakSet);
+            }
+            return listPeakSets;
         }
 
         private MaxPossibleShift GetMaxPossibleShift(IList<PeptideChromDataPeakList> listPeakSets)

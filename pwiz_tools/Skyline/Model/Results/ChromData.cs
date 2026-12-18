@@ -220,6 +220,29 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
+        /// <summary>
+        /// Prepares for peaks whose boundaries come from a peak detection algorithm instead of
+        /// from the peak finder.
+        /// </summary>
+        public void InitDetectedPeaks()
+        {
+            Finder = Crawdads.NewCrawdadPeakFinder();
+            Finder.SetChromatogram(Times, Intensities);
+            RawPeaks = new IFoundPeak[0];
+        }
+
+        /// <summary>
+        /// Returns the peak between the points closest to two times, or null if those are the
+        /// same point.
+        /// </summary>
+        public IFoundPeak GetDetectedPeak(double startTime, double endTime)
+        {
+            int lastIndex = Times.Count - 1;
+            int startIndex = Math.Min(TimeToIndex(startTime), lastIndex);
+            int endIndex = Math.Min(TimeToIndex(endTime), lastIndex);
+            return startIndex < endIndex ? Finder.GetPeak(startIndex, endIndex) : null;
+        }
+
         private int[] TimesToIndices(double[] retentionTimes)
         {
             var indices = new int[retentionTimes.Length];

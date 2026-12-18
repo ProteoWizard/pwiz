@@ -40,6 +40,9 @@ namespace pwiz.Skyline.Model.Results.Algorithms
         private static ConcurrentDictionary<AlgorithmReference, IPeakIntegrator> _peakIntegrators =
             new ConcurrentDictionary<AlgorithmReference, IPeakIntegrator>();
 
+        private static ConcurrentDictionary<AlgorithmReference, IPeakDetector> _peakDetectors =
+            new ConcurrentDictionary<AlgorithmReference, IPeakDetector>();
+
         public static IEnumerable<IAlgorithmLibrary> Libraries
         {
             get { return _libraries.Select(entry => entry.Library); }
@@ -125,6 +128,22 @@ namespace pwiz.Skyline.Model.Results.Algorithms
         }
 
         /// <summary>
+        /// Returns the configured peak detector that a document refers to.
+        /// </summary>
+        public static IPeakDetector GetPeakDetector(AlgorithmReference reference,
+            out IPeakDetectionAlgorithm algorithm)
+        {
+            var peakDetectors = _peakDetectors;
+            algorithm = GetAlgorithm<IPeakDetectionAlgorithm>(reference);
+            if (!peakDetectors.TryGetValue(reference, out var peakDetector))
+            {
+                peakDetector = algorithm.CreateDetector(GetParameterValues(algorithm, reference));
+                peakDetectors[reference] = peakDetector;
+            }
+            return peakDetector;
+        }
+
+        /// <summary>
         /// Returns the values of all of the parameters of an algorithm: the values in the
         /// reference, and the default values of the parameters which it does not mention.
         /// </summary>
@@ -146,6 +165,7 @@ namespace pwiz.Skyline.Model.Results.Algorithms
         private static void ClearCaches()
         {
             _peakIntegrators = new ConcurrentDictionary<AlgorithmReference, IPeakIntegrator>();
+            _peakDetectors = new ConcurrentDictionary<AlgorithmReference, IPeakDetector>();
         }
 
         private class LibraryEntry

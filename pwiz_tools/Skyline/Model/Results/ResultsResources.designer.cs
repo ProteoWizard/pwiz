@@ -427,6 +427,15 @@ namespace pwiz.Skyline.Model.Results {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The peak detection algorithm &apos;{0}&apos; returned a peak for {1} precursors of a peptide with {2} precursors..
+        /// </summary>
+        public static string AlgorithmPeakDetection_DetectPeaks_The_peak_detection_algorithm___0___returned_a_peak_for__1__precursors_of_a_peptide_with__2__precursors_ {
+            get {
+                return ResourceManager.GetString("AlgorithmPeakDetection_DetectPeaks_The_peak_detection_algorithm___0___returned_a_peak_for__1__precursors_of_a_peptide_with__2__precursors_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The algorithm &apos;{0}&apos; from &apos;{1}&apos; is not available. Install the tool that provides it..
         /// </summary>
         public static string AlgorithmRegistry_GetAlgorithm_The_algorithm___0___from___1___is_not_available__Install_the_tool_that_provides_it_ {

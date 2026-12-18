@@ -1529,6 +1529,9 @@
   <data name="TransitionIntegration_IsIntegrateAll" xml:space="preserve">
     <value>Integrate All</value>
   </data>
+  <data name="TransitionIntegration_PeakDetector" xml:space="preserve">
+    <value>Peak Detection Algorithm</value>
+  </data>
   <data name="TransitionIntegration_PeakIntegrator" xml:space="preserve">
     <value>Peak Integration Algorithm</value>
   </data>

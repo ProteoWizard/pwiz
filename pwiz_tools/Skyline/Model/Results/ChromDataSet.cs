@@ -25,6 +25,7 @@ using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
 using pwiz.Common.PeakFinding;
 using pwiz.Common.SystemUtil;
+using pwiz.Algorithms;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results.Algorithms;
 using pwiz.Skyline.Model.Results.Scoring;
@@ -506,6 +507,52 @@ namespace pwiz.Skyline.Model.Results
             }
         }
         
+        /// <summary>
+        /// Prepares for peaks whose boundaries come from a peak detection algorithm.
+        /// </summary>
+        public void InitDetectedPeaks()
+        {
+            _listChromData.Sort();
+            foreach (var chromData in _listChromData)
+            {
+                chromData.InitDetectedPeaks();
+            }
+        }
+
+        /// <summary>
+        /// Adds a peak group for one candidate from a peak detection algorithm. All of the
+        /// transitions get the boundaries of the precursor's peak. When the candidate has no peak
+        /// for this precursor, an empty peak group takes its place, so that the peak groups of
+        /// every precursor of a peptide stay in the same order.
+        /// </summary>
+        public ChromDataPeakList AddDetectedPeak(PrecursorPeak precursorPeak)
+        {
+            ChromDataPeakList peakSet = null;
+            if (precursorPeak != null)
+            {
+                var chromData = AlgorithmPeakDetection.GetDetectionChromatograms(this).FirstOrDefault() ??
+                                _listChromData.First();
+                var foundPeak = chromData.GetDetectedPeak(precursorPeak.Bounds.StartTime, precursorPeak.Bounds.EndTime);
+                if (foundPeak != null)
+                {
+                    // Every transition is part of the peak that the algorithm found, so none of
+                    // them is a forced integration
+                    peakSet = new ChromDataPeakList(FullScanAcquisitionMethod, new ChromDataPeak(chromData, foundPeak));
+                    foreach (var otherChromData in _listChromData)
+                    {
+                        if (ReferenceEquals(otherChromData, chromData))
+                            continue;
+                        peakSet.Add(new ChromDataPeak(otherChromData, otherChromData.GetDetectedPeak(
+                            precursorPeak.Bounds.StartTime, precursorPeak.Bounds.EndTime)));
+                    }
+                }
+            }
+            peakSet ??= new ChromDataPeakList(FullScanAcquisitionMethod, new ChromDataPeak(BestChromatogram, null),
+                _listChromData) { IsForcedIntegration = true };
+            _listPeakSets.Add(peakSet);
+            return peakSet;
+        }
+
         /// <summary>
         /// Do initial grouping of and ranking of peaks using the Crawdad
         /// peak detector.
