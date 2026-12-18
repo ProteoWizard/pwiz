@@ -31,7 +31,6 @@ using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.UtilUI;
 using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 

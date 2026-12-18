@@ -19,7 +19,6 @@
 
 using System.Collections.Generic;
 using pwiz.Common.Collections;
-using pwiz.Skyline.Model;
 
 namespace pwiz.Skyline.Model.Util
 {

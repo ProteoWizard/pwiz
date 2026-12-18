@@ -44,7 +44,6 @@ using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.SettingsUI.IonMobility;
 using pwiz.Skyline.SettingsUI.Irt;
-using pwiz.Skyline.UtilUI;
 using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 using static pwiz.Skyline.Model.Files.FileModel;

@@ -20,7 +20,6 @@
 using System;
 using System.Threading;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Model;
 
 namespace pwiz.Skyline.Model.Util
 {

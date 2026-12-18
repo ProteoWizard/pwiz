@@ -24,7 +24,6 @@ using System.Windows.Forms;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Controls.GroupComparison

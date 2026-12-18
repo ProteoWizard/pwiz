@@ -49,7 +49,6 @@ using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.GroupComparison;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model;
-using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.UtilUI;
 using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;

@@ -25,7 +25,6 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.UtilUI
 {

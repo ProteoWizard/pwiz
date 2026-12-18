@@ -30,7 +30,6 @@ using System.Xml;
 using System.Xml.Linq;
 using pwiz.Common.Controls;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.UtilUI
 {

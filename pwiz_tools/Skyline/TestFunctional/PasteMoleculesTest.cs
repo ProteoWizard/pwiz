@@ -2072,7 +2072,7 @@ namespace pwiz.SkylineTestFunctional
         private void TestFormulaWithAtomCountZero()
         {
             // Make sure that H'0 doesn't cause trouble - throws "System.Collections.Generic.KeyNotFoundException: The given key was not present in the dictionary."
-            // in StripLabelsFromFormula() in pwiz_tools\Skyline\Util\BioMassCalc.cs if not fixed.
+            // in StripLabelsFromFormula() in pwiz_tools\Skyline\SkylineCore\Model\Util\BioMassCalc.cs if not fixed.
             var text =
                 "MoleculeGroup,PrecursorName,PrecursorFormula,PrecursorAdduct,PrecursorMz,PrecursorCharge,ProductName,ProductFormula,ProductAdduct,ProductMz,ProductCharge\n" +
                 "AMPP_FA,AMPP_16:0_1.04,C28H42N2O1XeH'0,[M]1+,,1,AMPP_16:0_precursor,C28H42N2O1H'0,[M]1+,,1\n" + // Data from the wild

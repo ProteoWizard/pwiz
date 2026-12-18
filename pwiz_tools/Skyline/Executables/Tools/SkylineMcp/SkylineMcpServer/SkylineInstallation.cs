@@ -132,7 +132,7 @@ public class SkylineInstallation
     /// install "for me" goes where the user chose, by default under
     /// %LOCALAPPDATA%\Programs, and is registered under HKEY_CURRENT_USER, so
     /// the registry is the only place that says where it is. Mirrors
-    /// pwiz_tools/Skyline/Util/RegisteredInstallations.cs.
+    /// pwiz_tools/Skyline/UtilUI/RegisteredInstallations.cs.
     /// </summary>
     private static IEnumerable<SkylineInstallation> FindRegistered()
     {

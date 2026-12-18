@@ -27,7 +27,6 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline

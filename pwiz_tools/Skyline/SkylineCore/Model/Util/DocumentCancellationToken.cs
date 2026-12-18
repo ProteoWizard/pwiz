@@ -18,7 +18,6 @@
  */
 using System;
 using System.Threading;
-using pwiz.Skyline.Model;
 
 namespace pwiz.Skyline.Model.Util
 {
