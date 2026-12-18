@@ -22,10 +22,10 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using Microsoft.Data.Sqlite;
 using pwiz.BiblioSpec.IO;
 using pwiz.CarafeSharp.Contracts;
 using pwiz.Common.SystemUtil;
@@ -231,7 +231,7 @@ namespace pwiz.CarafeSharp.Proteome
                     }
                 }
             }
-            catch (Exception e) when (e is SQLiteException || e is InvalidDataException)
+            catch (Exception e) when (e is SqliteException || e is InvalidDataException)
             {
                 // A file that is not a library, or one without its RefSpectra table.
                 throw new IOException(@"failed to read peptides from blib: " + blib, e);

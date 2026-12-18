@@ -21,11 +21,11 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.BiblioSpec;
 using pwiz.Common.Database;
@@ -348,7 +348,7 @@ namespace pwiz.SkylineTestFunctional
             string Optional(string column) =>
                 SqliteOperations.ColumnExists(connection, @"RefSpectra", column) ? column : @"NULL";
             var entries = new Dictionary<int, LibraryEntry>();
-            using (var command = new SQLiteCommand(
+            using (var command = new SqliteCommand(
                        @"SELECT id, peptideSeq, peptideModSeq, precursorCharge, " +
                        Optional(@"PrecursorQValue") + @", " + Optional(@"PeptideQValue") + @", " + Optional(@"PeptidePep") +
                        @" FROM RefSpectra", connection))
@@ -361,7 +361,7 @@ namespace pwiz.SkylineTestFunctional
                         GetNullableDouble(reader, 6)));
                 }
             }
-            using (var command = new SQLiteCommand(
+            using (var command = new SqliteCommand(
                        @"SELECT rp.RefSpectraId, p.accession, p.QValue FROM RefSpectraProteins rp " +
                        @"JOIN Proteins p ON p.id = rp.ProteinId", connection))
             using (var reader = command.ExecuteReader())
@@ -402,7 +402,7 @@ namespace pwiz.SkylineTestFunctional
             var masterProteinQValues = new Dictionary<string, double>();
             using (var connection = OpenReadOnly(pdResultPath))
             {
-                using (var command = new SQLiteCommand(
+                using (var command = new SqliteCommand(
                            @"SELECT Sequence, " + qValueColumn + @", " + pepColumn + @" FROM TargetPeptideGroups", connection))
                 using (var reader = command.ExecuteReader())
                 {
@@ -414,7 +414,7 @@ namespace pwiz.SkylineTestFunctional
                         values.Add(Tuple.Create(reader.GetDouble(1), reader.GetDouble(2)));
                     }
                 }
-                using (var command = new SQLiteCommand(
+                using (var command = new SqliteCommand(
                            @"SELECT Accession, Expqvalue FROM TargetProteins WHERE IsMasterProtein = 0", connection))
                 using (var reader = command.ExecuteReader())
                 {
@@ -523,15 +523,14 @@ namespace pwiz.SkylineTestFunctional
             return nodePepGroup.Name == SettingsUIResources.ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Peptides;
         }
 
-        private static SQLiteConnection OpenReadOnly(string path)
+        private static SqliteConnection OpenReadOnly(string path)
         {
-            var connection = new SQLiteConnection(new SQLiteConnectionStringBuilder
-                { DataSource = path, ReadOnly = true, Pooling = false }.ToString());
+            var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
             connection.Open();
             return connection;
         }
 
-        private static double? GetNullableDouble(SQLiteDataReader reader, int ordinal)
+        private static double? GetNullableDouble(SqliteDataReader reader, int ordinal)
         {
             return reader.IsDBNull(ordinal) ? null : reader.GetDouble(ordinal);
         }

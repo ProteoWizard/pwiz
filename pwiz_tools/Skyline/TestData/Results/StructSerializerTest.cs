@@ -68,6 +68,7 @@ namespace pwiz.SkylineTestData.Results
         [TestMethod]
         public void TestDirectSerializer()
         {
+            RequireWindows(@"The direct serializer reads and writes with Win32 calls; elsewhere the managed path does the work");
             TestContext.EnsureTestResultsDir();
             var filePath = TestContext.GetTestResultsPath("TestDirectSerializerToDisk.bin");
             byte[] firstBytes = Encoding.UTF8.GetBytes("Beginning");

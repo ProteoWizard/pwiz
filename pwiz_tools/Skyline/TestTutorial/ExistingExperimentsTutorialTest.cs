@@ -98,9 +98,24 @@ namespace pwiz.SkylineTestTutorial
             get { return !ForceMzml && ExtensionTestContext.CanImportThermoRaw && ExtensionTestContext.CanImportAbWiff; }
         }
 
+        // The log was recorded with a multi-sample wiff file, where the mzML data has a file for each sample
+        public override bool AuditLogCompareLogs
+        {
+            get { return base.AuditLogCompareLogs && UseRawFiles; }
+        }
+
         private bool UseRawFilesOrFullData
         {
-            get { return UseRawFiles || IsFullData; }
+            get { return UseRawFiles || IsFullDataReadable; }
+        }
+
+        /// <summary>
+        /// The full data is in the vendors' own files, which pass 0 reads although it otherwise runs
+        /// without vendor readers. A ProteoWizard built without those readers has only the mzML subset.
+        /// </summary>
+        private bool IsFullDataReadable
+        {
+            get { return IsFullData && ExtensionTestContext.CanReadThermoRaw && ExtensionTestContext.CanReadAbWiff; }
         }
 
         protected override void DoTest()
@@ -399,7 +414,7 @@ namespace pwiz.SkylineTestTutorial
 
                 RunUI(() =>
                            {
-                              if (IsFullData)
+                              if (IsFullDataReadable)
                               {
                                   importResultsSamplesDlg.CheckAll(true);
                                   importResultsSamplesDlg.ExcludeSample(0); // Blank
@@ -454,7 +469,7 @@ namespace pwiz.SkylineTestTutorial
                 SkylineWindow.Size = ScaledSize(SkylineWindow, 1029, 659);
             });
 
-            if (!IsPauseForScreenShots && !IsFullData)
+            if (!IsPauseForScreenShots && !IsFullDataReadable)
             {
                 TestApplyToAll();
                 FindNode("YEVQGEVFTKPQLWP");
@@ -549,7 +564,7 @@ namespace pwiz.SkylineTestTutorial
             var pathConcentration = PropertyPath.Parse("AnalyteConcentration");
             var pathSampleType = PropertyPath.Parse("SampleType");
             RunUI(() => documentGrid.ChooseView(Resources.SkylineViewContext_GetDocumentGridRowSources_Replicates));
-            WaitForConditionUI(() => documentGrid.RowCount == (IsFullData ? concentrations.Length * 4 : 4) &&
+            WaitForConditionUI(() => documentGrid.RowCount == (IsFullDataReadable ? concentrations.Length * 4 : 4) &&
                                      documentGrid.FindColumn(pathConcentration) != null &&
                                      documentGrid.FindColumn(pathSampleType) != null); // Let it initialize
             RunUI(() =>
@@ -561,7 +576,7 @@ namespace pwiz.SkylineTestTutorial
                 var colConcentration = documentGrid.FindColumn(pathConcentration);
                 var colStandardType = documentGrid.FindColumn(pathSampleType);
 
-                if (IsFullData)
+                if (IsFullDataReadable)
                 {
                     for (int i = 0; i < concentrations.Length; i++)
                     {

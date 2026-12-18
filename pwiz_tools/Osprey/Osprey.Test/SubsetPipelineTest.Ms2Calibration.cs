@@ -20,12 +20,12 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Xml;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
@@ -376,9 +376,9 @@ namespace pwiz.Osprey.Test
             }
 
             var apexes = new List<(LibraryEntry, Spectrum)>();
-            using var conn = new SQLiteConnection(@"Data Source=" + Path.Combine(workDir, BLIB_FILE) + @";Version=3;Read Only=True;Pooling=False");
+            using var conn = new SqliteConnection(@"Data Source=" + Path.Combine(workDir, BLIB_FILE) + @";Mode=ReadOnly;Pooling=False");
             conn.Open();
-            using var cmd = new SQLiteCommand(@"SELECT r.peptideSeq, r.precursorCharge, f.fileName, t.retentionTime " +
+            using var cmd = new SqliteCommand(@"SELECT r.peptideSeq, r.precursorCharge, f.fileName, t.retentionTime " +
                 @"FROM RetentionTimes t JOIN RefSpectra r ON t.RefSpectraID = r.id JOIN SpectrumSourceFiles f ON t.SpectrumSourceID = f.id " +
                 @"WHERE t.retentionTime IS NOT NULL", conn);
             using var reader = cmd.ExecuteReader();

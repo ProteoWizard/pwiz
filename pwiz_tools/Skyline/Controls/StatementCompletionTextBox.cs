@@ -19,13 +19,13 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Drawing;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Data.Sqlite;
 using pwiz.Common.Controls;
 using pwiz.ProteomeDatabase.API;
 using pwiz.Skyline.Model;
@@ -63,8 +63,8 @@ namespace pwiz.Skyline.Controls
             // The 16x16 icons are a 96-DPI design, added at the pixel size for the DPI by
             // DpiUtil.GetIcon (issue #4599); no control exists yet, so the system DPI is used
             ImageListScaler.PrepareForDpi(null, _imageList);
-            AddImage(nameof(Resources.Protein), Resources.Protein);   // 16bpp
-            AddImage(nameof(Resources.Peptide), Resources.Peptide);   // 4bpp
+            AddImage(nameof(ImageResources.Protein), ImageResources.Protein);   // 16bpp
+            AddImage(nameof(ImageResources.Peptide), ImageResources.Peptide);   // 4bpp
             _hideOnLoseFocus = hideOnLoseFocus;
         }
 
@@ -684,7 +684,7 @@ namespace pwiz.Skyline.Controls
                                             matchTypes,
                                             searchText);
             }
-            catch (SQLiteException)
+            catch (SqliteException)
             {
                 // CONSIDER: Silent failure could be confusing.  Show a message box
                 //           about failing to open the database.
