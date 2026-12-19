@@ -144,14 +144,12 @@ namespace pwiz.Skyline.Model.Results
 
         public bool Load(ChromDataProvider provider)
         {
-            //Console.Out.WriteLine("Starting {0} {1} {2}", this.NodePep, _dataSets.Count, RuntimeHelpers.GetHashCode(this));
             foreach (var set in _dataSets.ToArray())
             {
                 Color peptideColor = NodePep != null ? NodePep.Color : PeptideDocNode.UNKNOWN_COLOR;
                 if (!set.Load(provider, ChromatogramGroupId.ForPeptide(NodePep, null), peptideColor))
                     _dataSets.Remove(set);
             }
-            //Console.Out.WriteLine("Ending {0} {1} {2}", NodePep, _dataSets.Count, RuntimeHelpers.GetHashCode(this));
             return _dataSets.Count > 0;
         }
 
@@ -538,10 +536,6 @@ namespace pwiz.Skyline.Model.Results
                     intervalDelta = (intervalDelta * i + delta) / (i + 1);
                 }
             }
-//            else if (listMaxDeltas.Count > 0 && listMaxDeltas[0] / magnitude > intervalDelta)
-//            {
-//                Console.WriteLine("Max delta {0} too much larger than {1}", listMaxDeltas[0], intervalDelta);
-//            }
             return intervalDelta;
         }
 

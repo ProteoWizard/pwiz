@@ -92,6 +92,32 @@ namespace pwiz.SkylineTest
                 @"use MessageDlg.Show instead - this ensures proper interaction with automated tests, small molecule interface operation, and other enhancements. If this really is a legitimate use add this comment to the offending line: '" + messageBoxExemptionComment + @"'", // Explanation for prohibition, appears in report
                 messageBoxExemptionComment); // There are one or two legitimate uses of this, look for this comment and ignore the violation when found
 
+            // Looking for model code writing to the console. The model does not know whether the Skyline window or
+            // SkylineCmd is above it, so it reports through IProgressMonitor or by throwing, and its caller decides
+            // how the user sees that.
+            const string consoleExemptionComment = @"// Purposely using Console here";
+            AddTextInspection(@"*.cs", // Examine files with this mask
+                Inspection.Forbidden, // This is a test for things that should NOT be in such files
+                Level.Error, // Any failure is treated as an error, and overall test fails
+                null, // There are no parts of the codebase that should skip this check
+                @"namespace pwiz.Skyline.Model", // Only files containing this string get inspected for this
+                @"^(?!\s*//).*\bConsole\.(Write|WriteLine|Out|Error|OpenStandardOutput|OpenStandardError|SetOut|SetError)\b", // Forbidden pattern (not commented out)
+                true, // Pattern is a regular expression
+                @"Skyline model code must not write to the console - report through IProgressMonitor or throw an exception, and let the caller tell the user. For a message with no caller to report it, use Messages.WriteAsyncUserMessage, which reaches the Immediate Window or the SkylineCmd output. If this really is a legitimate use add this comment to the offending line: '" + consoleExemptionComment + @"'",
+                consoleExemptionComment); // Test diagnostics are a legitimate use, look for this comment and ignore the violation when found
+
+            // Looking for commented-out console output with no stated reason to stay. Most of it is left over from
+            // debugging; the rest is worth keeping (the graph click handler that prints coordinates for tests),
+            // and a marker says so. Product code only: tests and tools write to the console freely.
+            AddTextInspection(@"*.cs", // Examine files with this mask
+                Inspection.Forbidden, // This is a test for things that should NOT be in such files
+                Level.Error, // Any failure is treated as an error, and overall test fails
+                NonSkylineDirectories().Append(@"\Test").Append(@"\Shared\").Append(@"\obj\").ToArray(), // Skyline and SkylineCore only
+                string.Empty, // No file content required for inspection
+                @"^\s*//(?!/)(?!.*//\s*(DEBUGGING|TESTING)\s*$).*\bConsole\.(Write|WriteLine|Out|Error)\b", // Forbidden pattern (commented out, not a doc comment, no marker)
+                true, // Pattern is a regular expression
+                @"Commented-out console output looks like leftover debugging code. Delete it, or if it is worth keeping end the line with // DEBUGGING or // TESTING to say why it stays");
+
             // Looking for forgotten PauseTest() calls that will mess up automated tests
             AddTextInspection(@"*.cs", // Examine files with this mask
                 Inspection.Forbidden, // This is a test for things that should NOT be in such files
