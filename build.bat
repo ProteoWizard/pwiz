@@ -122,10 +122,12 @@ if %IAGREE%==1 (
     set BUILD_TARGET=pwiz_tools\Commandline\MsConvert\src\MsConvert.csproj
 )
 
-echo ##teamcity[progressMessage 'dotnet --version']
-dotnet --version
+REM # Checks for an SDK matching global.json, installing it if a person is at the console
+REM # to approve the install. A Visual Studio update can remove a separately installed SDK.
+echo ##teamcity[progressMessage 'Ensure-DotnetSdk.ps1']
+pwsh -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\scripts\Ensure-DotnetSdk.ps1"
 set EXIT=%ERRORLEVEL%
-if %EXIT% NEQ 0 (set ERROR_TEXT=dotnet not on PATH & goto error)
+if %EXIT% NEQ 0 (set ERROR_TEXT=.NET SDK check failed - see the message above & goto error)
 
 echo ##teamcity[progressMessage 'dotnet restore (%CONFIG%, vendor=%IAGREE%)']
 dotnet restore %BUILD_TARGET% %MSBUILD_PROPS%
