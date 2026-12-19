@@ -108,6 +108,88 @@ namespace pwiz.Common.SystemUtil
             }
         }
 
+        /// <summary>
+        /// The metadata (length, write time) of the file that opening <paramref name="path"/>
+        /// would read, or null if there is no such file.
+        /// <para>
+        /// A <see cref="FileInfo"/> made from a path measures a symbolic link itself: its length
+        /// is 0 on Windows and the length of the stored target path on Unix, and its write time
+        /// is when the link was made. Workflow managers such as Nextflow stage every input as a
+        /// link, so anything that sizes a file or decides whether it changed from that metadata
+        /// must ask here instead. A chain of links is followed to its end. The name of the
+        /// returned <see cref="FileInfo"/> is the target's: a caller that keys on the name it
+        /// was given takes it from <paramref name="path"/>.
+        /// </para>
+        /// <para>
+        /// Never throws for a path it cannot measure. A null, empty or malformed path, a
+        /// missing file, a directory, a link whose target is gone, a link loop and a target
+        /// that cannot be reached all return null.
+        /// </para>
+        /// </summary>
+        public static FileInfo GetTargetFileInfo(string path)
+        {
+            return GetTargetInfo(path, p => new FileInfo(p));
+        }
+
+        /// <summary>
+        /// The length in bytes of the file that opening <paramref name="path"/> would read,
+        /// following symbolic links as <see cref="GetTargetFileInfo"/> does, or 0 if there is
+        /// no such file.
+        /// </summary>
+        public static long GetTargetFileLength(string path)
+        {
+            return GetTargetFileInfo(path)?.Length ?? 0;
+        }
+
+        /// <summary>
+        /// The local time of the last write to the file or directory that opening
+        /// <paramref name="path"/> would read, following symbolic links to their end. Use it
+        /// in place of <see cref="File.GetLastWriteTime(string)"/>, which reports when a link
+        /// was made rather than when its target changed.
+        /// <para>
+        /// A path with nothing to measure answers as <see cref="File.GetLastWriteTime(string)"/>
+        /// does, including the 1601 epoch for a missing file and its exceptions. So does a
+        /// link whose target cannot be reached.
+        /// </para>
+        /// </summary>
+        public static DateTime GetTargetLastWriteTime(string path)
+        {
+            // A vendor data folder (Bruker, Agilent, Waters) may be staged as a link to the folder.
+            FileSystemInfo target = GetTargetFileInfo(path);
+            target ??= GetTargetInfo(path, p => new DirectoryInfo(p));
+            return target?.LastWriteTime ?? File.GetLastWriteTime(path);
+        }
+
+        /// <summary>
+        /// The file or directory at the end of any chain of symbolic links from
+        /// <paramref name="path"/>, or null if there is none of that kind to measure.
+        /// </summary>
+        private static T GetTargetInfo<T>(string path, Func<string, T> createInfo) where T : FileSystemInfo
+        {
+            if (string.IsNullOrEmpty(path))
+                return null;
+            try
+            {
+                var info = createInfo(path);
+                if (!info.Exists)
+                    return null;
+                if ((info.Attributes & FileAttributes.ReparsePoint) == 0)
+                    return info;
+                // Null for a reparse point that is not a link (a cloud placeholder, a
+                // deduplicated file), whose own metadata already describes its content.
+                var target = info.ResolveLinkTarget(true) as T;
+                if (target == null)
+                    return info;
+                return target.Exists ? target : null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
+                                      e is ArgumentException || e is NotSupportedException ||
+                                      e is System.Security.SecurityException)
+            {
+                return null;
+            }
+        }
+
         public static string GetCommonRoot(IEnumerable<string> paths)
         {
             string rootPath = string.Empty;
@@ -180,7 +262,7 @@ namespace pwiz.Common.SystemUtil
             {
                 return path;
             }
-            else if (Environment.OSVersion.Version.Major >= 6)
+            else if (OperatingSystem.IsWindows() && Environment.OSVersion.Version.Major >= 6)
             {
                 path = Shell32.GetDownloadsFolder();
                 if (path != null)
@@ -188,7 +270,7 @@ namespace pwiz.Common.SystemUtil
                     return path;
                 }
             }
-            path = Path.GetDirectoryName(Environment.GetFolderPath(Environment.SpecialFolder.Personal));
+            path = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             if (string.IsNullOrEmpty(path)) // Keep multiple versions of ReSharper happy
                 path = string.Empty;
             path = Path.Combine(path, @"Downloads");
@@ -354,6 +436,18 @@ namespace pwiz.Common.SystemUtil
         }
 
         /// <summary>
+        /// Returns the file name at the end of a path saved on any system. A document saved on
+        /// Windows holds paths like D:\Data\File.raw, and off Windows <see cref="Path.GetFileName(string)"/>
+        /// does not split on a backslash.
+        /// </summary>
+        public static string GetFileNameFromAnyPath(string path)
+        {
+            if (path == null || Path.DirectorySeparatorChar == '\\')
+                return Path.GetFileName(path);
+            return path.Substring(path.LastIndexOfAny(new[] { '\\', '/' }) + 1);
+        }
+
+        /// <summary>
         /// Given a path to an anchor file and a path where another file used to exist, the function
         /// tests for existence of the file in the same folder as the anchor and two parent folders up.
         /// </summary>
@@ -362,7 +456,7 @@ namespace pwiz.Common.SystemUtil
         /// <returns>The path to the file, if it exists, or null if it is not found</returns>
         public static string FindExistingRelativeFile(string relativeFilePath, string findFilePath)
         {
-            string fileName = Path.GetFileName(findFilePath);
+            string fileName = GetFileNameFromAnyPath(findFilePath);
             string searchDir = Path.GetDirectoryName(relativeFilePath);
             // Look in document directory and two parent directories up
             for (int i = 0; i <= 2; i++)
@@ -566,9 +660,9 @@ namespace pwiz.Common.SystemUtil
                 return path;
             }
 
-            // Check for non-printable or non-ASCII characters
+            // Check for non-printable or non-ASCII characters. Only Windows has 8.3 names.
             var hasNonAscii = path.Any(c => c < 32 || c > 126);
-            if (!hasNonAscii)
+            if (!hasNonAscii || !OperatingSystem.IsWindows())
             {
                 return path;
             }

@@ -19,10 +19,10 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using Microsoft.Data.Sqlite;
 using NHibernate;
 using NHibernate.Criterion;
 using pwiz.Common.Database;
@@ -286,19 +286,20 @@ namespace pwiz.ProteomeDatabase.API
                 {
                     WebEnabledFastaImporter fastaImporter = new WebEnabledFastaImporter(new WebEnabledFastaImporter.DelayedWebSearchProvider()); // just parse, no search for now
                     insertProtein.CommandText =
-                        @"INSERT INTO ProteomeDbProtein (Version, Sequence) Values (1,?);select last_insert_rowid();";
-                    insertProtein.Parameters.Add(new SQLiteParameter());
+                        @"INSERT INTO ProteomeDbProtein (Version, Sequence) Values (1,@Sequence);select last_insert_rowid();";
+                    insertProtein.Parameters.Add(new SqliteParameter(@"@Sequence", null));
                     insertName.CommandText =
-                        @"INSERT INTO ProteomeDbProteinName (Version, Protein, IsPrimary, Name, Description, PreferredName, Accession, Gene, Species, WebSearchStatus) Values(1,?,?,?,?,?,?,?,?,?)";
-                    insertName.Parameters.Add(new SQLiteParameter()); // Id
-                    insertName.Parameters.Add(new SQLiteParameter()); // IsPrimary
-                    insertName.Parameters.Add(new SQLiteParameter()); // Name
-                    insertName.Parameters.Add(new SQLiteParameter()); // Description
-                    insertName.Parameters.Add(new SQLiteParameter()); // PreferredName
-                    insertName.Parameters.Add(new SQLiteParameter()); // Accession
-                    insertName.Parameters.Add(new SQLiteParameter()); // Gene
-                    insertName.Parameters.Add(new SQLiteParameter()); // Species
-                    insertName.Parameters.Add(new SQLiteParameter()); // WebSearchInfo
+                        @"INSERT INTO ProteomeDbProteinName (Version, Protein, IsPrimary, Name, Description, PreferredName, Accession, Gene, Species, WebSearchStatus) " +
+                        @"Values(1,@Protein,@IsPrimary,@Name,@Description,@PreferredName,@Accession,@Gene,@Species,@WebSearchStatus)";
+                    insertName.Parameters.Add(new SqliteParameter(@"@Protein", null));
+                    insertName.Parameters.Add(new SqliteParameter(@"@IsPrimary", null));
+                    insertName.Parameters.Add(new SqliteParameter(@"@Name", null));
+                    insertName.Parameters.Add(new SqliteParameter(@"@Description", null));
+                    insertName.Parameters.Add(new SqliteParameter(@"@PreferredName", null));
+                    insertName.Parameters.Add(new SqliteParameter(@"@Accession", null));
+                    insertName.Parameters.Add(new SqliteParameter(@"@Gene", null));
+                    insertName.Parameters.Add(new SqliteParameter(@"@Species", null));
+                    insertName.Parameters.Add(new SqliteParameter(@"@WebSearchStatus", null));
 
 
                     foreach (DbProtein protein in fastaImporter.Import(reader))
@@ -317,7 +318,7 @@ namespace pwiz.ProteomeDatabase.API
                         }
                         else
                         {
-                            ((SQLiteParameter)insertProtein.Parameters[0]).Value = protein.Sequence;
+                            ((SqliteParameter)insertProtein.Parameters[0]).Value = SqliteValue.Of(protein.Sequence);
                             proteinIdNames = new ProtIdNames(Convert.ToInt64(insertProtein.ExecuteScalar()), new DbProteinName[0]);
                             proteinIds.Add(protein.Sequence, proteinIdNames);
                             proteinCount++;
@@ -330,15 +331,15 @@ namespace pwiz.ProteomeDatabase.API
 
                             try
                             {
-                                ((SQLiteParameter)insertName.Parameters[0]).Value = proteinIdNames.Id;
-                                ((SQLiteParameter)insertName.Parameters[1]).Value = proteinName.IsPrimary && !existingProtein;
-                                ((SQLiteParameter)insertName.Parameters[2]).Value = proteinName.Name;
-                                ((SQLiteParameter)insertName.Parameters[3]).Value = proteinName.Description;
-                                ((SQLiteParameter)insertName.Parameters[4]).Value = proteinName.PreferredName;
-                                ((SQLiteParameter)insertName.Parameters[5]).Value = proteinName.Accession;
-                                ((SQLiteParameter)insertName.Parameters[6]).Value = proteinName.Gene;
-                                ((SQLiteParameter)insertName.Parameters[7]).Value = proteinName.Species;
-                                ((SQLiteParameter)insertName.Parameters[8]).Value = proteinName.WebSearchStatus; // represent as a string for ease of serialization
+                                ((SqliteParameter)insertName.Parameters[0]).Value = SqliteValue.Of(proteinIdNames.Id);
+                                ((SqliteParameter)insertName.Parameters[1]).Value = SqliteValue.Of(proteinName.IsPrimary && !existingProtein);
+                                ((SqliteParameter)insertName.Parameters[2]).Value = SqliteValue.Of(proteinName.Name);
+                                ((SqliteParameter)insertName.Parameters[3]).Value = SqliteValue.Of(proteinName.Description);
+                                ((SqliteParameter)insertName.Parameters[4]).Value = SqliteValue.Of(proteinName.PreferredName);
+                                ((SqliteParameter)insertName.Parameters[5]).Value = SqliteValue.Of(proteinName.Accession);
+                                ((SqliteParameter)insertName.Parameters[6]).Value = SqliteValue.Of(proteinName.Gene);
+                                ((SqliteParameter)insertName.Parameters[7]).Value = SqliteValue.Of(proteinName.Species);
+                                ((SqliteParameter)insertName.Parameters[8]).Value = SqliteValue.Of(proteinName.WebSearchStatus); // represent as a string for ease of serialization
                                 insertName.ExecuteNonQuery();
                             }
                             catch (Exception exception)
@@ -618,9 +619,9 @@ namespace pwiz.ProteomeDatabase.API
             Array.Sort(tuples, (t1, t2) => StringComparer.Ordinal.Compare(t1.Key, t2.Key));
             using (var insertCommand = connection.CreateCommand())
             {
-                insertCommand.CommandText = @"INSERT INTO ProteomeDbSubsequence (Sequence, ProteinIdBytes) VALUES(?,?)";
-                insertCommand.Parameters.Add(new SQLiteParameter());
-                insertCommand.Parameters.Add(new SQLiteParameter());
+                insertCommand.CommandText = @"INSERT INTO ProteomeDbSubsequence (Sequence, ProteinIdBytes) VALUES(@Sequence,@ProteinIdBytes)";
+                insertCommand.Parameters.Add(new SqliteParameter(@"@Sequence", null));
+                insertCommand.Parameters.Add(new SqliteParameter(@"@ProteinIdBytes", null));
                 for (int iTuple = 0; iTuple < tuples.Length; iTuple++)
                 {
                     if (!UpdateProgressAndCheckForCancellation(progressMonitor, ref status,
@@ -635,8 +636,8 @@ namespace pwiz.ProteomeDatabase.API
                         Sequence = tuple.Key,
                         ProteinIdBytes = tuple.Value
                     };
-                    ((SQLiteParameter) insertCommand.Parameters[0]).Value = dbSubsequence.Sequence;
-                    ((SQLiteParameter) insertCommand.Parameters[1]).Value = dbSubsequence.ProteinIdBytes;
+                    ((SqliteParameter) insertCommand.Parameters[0]).Value = SqliteValue.Of(dbSubsequence.Sequence);
+                    ((SqliteParameter) insertCommand.Parameters[1]).Value = SqliteValue.Of(dbSubsequence.ProteinIdBytes);
                     insertCommand.ExecuteNonQuery();
                 }
             }

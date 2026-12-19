@@ -20,10 +20,10 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CarafeSharp.Contracts;
 using pwiz.CarafeSharp.Proteome;
@@ -555,21 +555,21 @@ namespace pwiz.CarafeSharp.Test
 
         private static void WriteBlib(string path, IEnumerable<string> sequences)
         {
-            using (var connection = new SQLiteConnection(new SQLiteConnectionStringBuilder { DataSource = path }.ToString()))
+            using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()))
             {
                 connection.Open();
-                using (var create = new SQLiteCommand(@"CREATE TABLE RefSpectra (id INTEGER PRIMARY KEY, peptideSeq TEXT)", connection))
+                using (var create = new SqliteCommand(@"CREATE TABLE RefSpectra (id INTEGER PRIMARY KEY, peptideSeq TEXT)", connection))
                     create.ExecuteNonQuery();
                 foreach (string sequence in sequences)
                 {
-                    using (var insert = new SQLiteCommand(@"INSERT INTO RefSpectra (peptideSeq) VALUES (@seq)", connection))
+                    using (var insert = new SqliteCommand(@"INSERT INTO RefSpectra (peptideSeq) VALUES (@seq)", connection))
                     {
                         insert.Parameters.AddWithValue(@"@seq", sequence);
                         insert.ExecuteNonQuery();
                     }
                 }
             }
-            SQLiteConnection.ClearAllPools();
+            SqliteConnection.ClearAllPools();
         }
 
         /// <summary>An <see cref="ArgumentException"/> or a subclass, as Carafe exits with an error.</summary>

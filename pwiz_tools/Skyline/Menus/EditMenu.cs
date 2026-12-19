@@ -48,10 +48,11 @@ using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Model.Results.Spectra;
 using pwiz.Skyline.Model.RetentionTimes.PeakImputation;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Menus
 {
@@ -216,7 +217,7 @@ namespace pwiz.Skyline.Menus
                         doc = (SrmDocument)doc.RemoveAll(removeParams.ParentPath, removeParams.RemoveIds);
                 }
                 return doc;
-            }, docPair => SkylineWindow.CreateDeleteNodesEntry(docPair, removedNodes.Select(node => AuditLogEntry.GetNodeName(docPair.OldDoc, node).ToString()), removedNodes.Count));
+            }, docPair => AuditLogEntry.CreateDeleteNodesEntry(docPair, removedNodes.Select(node => AuditLogEntry.GetNodeName(docPair.OldDoc, node).ToString()), removedNodes.Count));
         }
 
         private class RemoveParams
@@ -311,8 +312,6 @@ namespace pwiz.Skyline.Menus
                             MeasuredResults.MergeAction.remove,
                             false,
                             SkylineWindow.FindSpectralLibrary,
-                            Settings.Default.StaticModList,
-                            Settings.Default.HeavyModList,
                             nodePaste != null ? nodePaste.Path : null,
                             out selectPath,
                             out _,
@@ -402,7 +401,7 @@ namespace pwiz.Skyline.Menus
             else
             {
                 var inputType =
-                    SmallMoleculeTransitionListCSVReader.IsPlausibleSmallMoleculeTransitionList(text, Document.Settings, Program.ModeUI )
+                    SmallMoleculeTransitionListCSVReader.IsPlausibleSmallMoleculeTransitionList(text, Document.Settings, ProgramContext.ModeUI )
                         ? SrmDocument.DOCUMENT_TYPE.small_molecules : SrmDocument.DOCUMENT_TYPE.proteomic;
                 
                 // Perhaps it's a small molecule list with headers
@@ -805,7 +804,7 @@ namespace pwiz.Skyline.Menus
             }
             catch (Exception e)
             {
-                ExceptionUtil.DisplayOrReportException(SkylineWindow, e);
+                ExceptionUtilUI.DisplayOrReportException(SkylineWindow, e);
             }
         }
 
@@ -886,7 +885,7 @@ namespace pwiz.Skyline.Menus
                         continue;
                     }
 
-                    var chromInfo = SkylineWindow.FindChromInfo(document, transitionGroupDocNode, chromSet.Name, filePath);
+                    var chromInfo = TransitionGroupDocNode.FindChromInfo(document, transitionGroupDocNode, chromSet.Name, filePath);
                     if (chromInfo == null)
                     {
                         continue;
@@ -1636,8 +1635,8 @@ namespace pwiz.Skyline.Menus
                         dlg.Height = Math.Min(dlg.Height, Screen.FromControl(SkylineWindow).WorkingArea.Height);
                         if (dlg.ShowDialog(SkylineWindow) == DialogResult.OK)
                         {
-                            var listStaticMods = Settings.Default.StaticModList;
-                            var listHeavyMods = Settings.Default.HeavyModList;
+                            var listStaticMods = Settings.Default.StaticModList.ToArray();
+                            var listHeavyMods = Settings.Default.HeavyModList.ToArray();
                             ModifyDocument(
                                 string.Format(MenusResources.SkylineWindow_ModifyPeptide_Modify__0__, nodePepTree.Text),
                                 doc =>

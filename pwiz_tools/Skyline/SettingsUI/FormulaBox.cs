@@ -29,9 +29,9 @@ using pwiz.Common.Chemistry;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.SettingsUI
 {
@@ -95,7 +95,7 @@ namespace pwiz.Skyline.SettingsUI
             helpToolStripMenuItem.Text = SettingsUIResources.FormulaBox_FormulaBox_Help;
 
 
-            Bitmap bm = Resources.PopupBtn;
+            Bitmap bm = ImageResources.PopupBtn;
             bm.MakeTransparent(Color.Fuchsia);
             btnFormula.Image = bm;
         }

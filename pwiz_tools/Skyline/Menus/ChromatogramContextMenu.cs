@@ -21,7 +21,7 @@ using System.Linq;
 using System.Windows.Forms;
 using pwiz.Common.Chemistry;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.SeqNode;
 using pwiz.Skyline.EditUI;
@@ -127,7 +127,7 @@ namespace pwiz.Skyline.Menus
             menuStrip.Items.Insert(iInsert, toolStripSeparator19);
 
             // Translate "Peptide" to "Molecule" etc. based on UI mode (recurses into submenus)
-            Helpers.PeptideToMoleculeTextMapper.TranslateMenuItems(menuStrip.Items, Program.ModeUI, modeUIHandler, recurse: true);
+            ModeUIHelpers.FormTextMapper.TranslateMenuItems(menuStrip.Items, ProgramContext.ModeUI, modeUIHandler, recurse: true);
         }
 
         /// <summary>

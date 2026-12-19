@@ -38,10 +38,11 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using ZedGraph;
 using Transition = pwiz.Skyline.Model.Transition;
 using PeakType = pwiz.Skyline.Model.Results.MsDataFileScanHelper.PeakType;
@@ -159,7 +160,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 _synchronizationContext = new WindowsFormsSynchronizationContext();
             }
 
-            Icon = Resources.SkylineData;
+            Icon = ImageResources.SkylineData;
             _graphHelper = GraphHelper.Attach(graphControl);
             _documentContainer = documentUIContainer;
             _documentContainer.ListenUI(OnDocumentUIChanged);

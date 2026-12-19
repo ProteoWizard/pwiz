@@ -97,7 +97,7 @@ namespace SkylineTester
 
         private static readonly string[] TEST_DLLS =
         {
-            "Test.dll", "TestData.dll", "TestFunctional.dll", "TestTutorial.dll",
+            "Test.dll", "TestUI.dll", "TestData.dll", "TestFunctional.dll", "TestTutorial.dll",
             "CommonTest.dll", "TestConnected.dll", "TestPerf.dll"
         };
 

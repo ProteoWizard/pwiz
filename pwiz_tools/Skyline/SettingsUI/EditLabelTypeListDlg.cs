@@ -22,7 +22,8 @@ using System.Text;
 using System.Windows.Forms;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Model;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.SettingsUI
 {

@@ -35,9 +35,11 @@ using pwiz.Skyline.Alerts;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls.Clustering;
 using pwiz.Skyline.Model.Databinding;
+using pwiz.Skyline.Model.Databinding.Clustering;
 using pwiz.Skyline.Model.Databinding.Collections;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 // This code is associated with the DocumentGrid.
 
@@ -246,7 +248,7 @@ namespace pwiz.Skyline.Controls.Databinding
         {
             get
             {
-                return (BindingListSource.ViewContext?.DataSchema as SkylineDataSchema)?.SkylineWindow;
+                return (BindingListSource.ViewContext?.DataSchema as SkylineDataSchema)?.GetSkylineWindow();
             }
         }
 
@@ -596,7 +598,7 @@ namespace pwiz.Skyline.Controls.Databinding
 
             _boundDataGridViewPasteHandler.PerformUndoableOperation(DatabindingResources.DataboundGridControl_FillDown_Fill_Down,
                 longWaitBroker => DoFillDown(longWaitBroker, propertyDescriptors, firstRowIndex, lastRowIndex),
-                new DataGridViewPasteHandler.BatchModifyInfo(DataGridViewPasteHandler.BatchModifyAction.FillDown,
+                new BatchModifyInfo(BatchModifyAction.FillDown,
                     BindingListSource.ViewInfo.Name, BindingListSource.RowFilter));
             return false;
         }

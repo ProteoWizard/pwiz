@@ -33,8 +33,9 @@ using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using ZedGraph;
 using GraphData = pwiz.Skyline.Controls.Graphs.SummaryRelativeAbundanceGraphPane.GraphData;
 using GraphDataParameters = pwiz.Skyline.Controls.Graphs.SummaryRelativeAbundanceGraphPane.GraphDataParameters;
@@ -180,7 +181,7 @@ namespace pwiz.Skyline.Controls.Graphs
             }
             catch (Exception e)
             {
-                ExceptionUtil.DisplayOrReportException(Program.MainWindow, e);
+                ExceptionUtilUI.DisplayOrReportException(Program.MainWindow, e);
                 return;
             }
 

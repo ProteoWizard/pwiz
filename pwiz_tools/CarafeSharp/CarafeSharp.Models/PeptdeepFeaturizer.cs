@@ -2,6 +2,7 @@
  * Original author: Michael MacCoss <maccoss .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on Carafe (https://github.com/maccoss/carafe) src/main/resources/py/v2/models.py,
  *   itself extracted from AlphaPeptDeep (https://github.com/MannLabs/alphapeptdeep), Apache-2.0
@@ -24,6 +25,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using TorchSharp;
 using pwiz.CarafeSharp.Core;
 using static TorchSharp.torch;
 
@@ -109,7 +111,8 @@ namespace pwiz.CarafeSharp.Models
             var data = new float[charges.Count];
             for (int i = 0; i < data.Length; i++)
                 data[i] = charges[i];
-            return tensor(data, new long[] { data.Length }).unsqueeze(1) * PeptdeepConstants.CHARGE_FACTOR;
+            using Scalar factor = PeptdeepConstants.CHARGE_FACTOR;
+            return tensor(data, new long[] { data.Length }).unsqueeze(1) * factor;
         }
 
         /// <summary>Scaled NCEs <c>[batch, 1]</c>, float32 times 0.01 in libtorch.</summary>
@@ -118,7 +121,8 @@ namespace pwiz.CarafeSharp.Models
             var data = new float[nces.Count];
             for (int i = 0; i < data.Length; i++)
                 data[i] = (float)nces[i];
-            return tensor(data, new long[] { data.Length }).unsqueeze(1) * PeptdeepConstants.NCE_FACTOR;
+            using Scalar factor = PeptdeepConstants.NCE_FACTOR;
+            return tensor(data, new long[] { data.Length }).unsqueeze(1) * factor;
         }
 
         /// <summary>

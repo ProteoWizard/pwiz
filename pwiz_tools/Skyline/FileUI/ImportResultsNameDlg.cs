@@ -23,7 +23,7 @@ using System.Linq;
 using System.Windows.Forms;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Alerts;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.FileUI
 {

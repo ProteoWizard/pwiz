@@ -24,7 +24,8 @@ using System.Windows.Forms;
 using pwiz.PanoramaClient;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.ToolsUI
 {
@@ -38,7 +39,7 @@ namespace pwiz.Skyline.ToolsUI
         public EditServerDlg(IEnumerable<Server> existing)
         {
             _existing = existing;
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
             InitializeComponent();
         }
 

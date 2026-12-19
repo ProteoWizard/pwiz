@@ -26,7 +26,7 @@ using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Clustering;
 using pwiz.Common.DataBinding.Controls;
 using pwiz.Skyline.Model.Databinding;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Controls.Databinding
 {
@@ -79,7 +79,7 @@ namespace pwiz.Skyline.Controls.Databinding
             }
             catch (Exception exception)
             {
-                ExceptionUtil.HandleProcessKeyException(this, exception, e.KeyData);
+                ExceptionUtilUI.HandleProcessKeyException(this, exception, e.KeyData);
                 return true;
             }
         }

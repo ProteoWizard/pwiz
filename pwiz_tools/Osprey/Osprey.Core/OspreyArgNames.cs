@@ -45,6 +45,7 @@ namespace pwiz.Osprey.Core
         public const string RECONCILIATION_COMPACTION_FDR = @"reconciliation-compaction-fdr";
         public const string PROTEIN_FDR = @"protein-fdr";
         public const string PROTEIN_BOOST = @"protein-boost";
+        public const string PROTEIN_BONUS = @"protein-bonus";
         public const string VALUE_ON = @"on";
         public const string VALUE_OFF = @"off";
         public const string FEATURE_SET = @"feature-set";

@@ -32,6 +32,13 @@ public sealed class Reader_Agilent : IReader
     public string TypeName => "Agilent MassHunter";
 
     /// <inheritdoc/>
+#if NO_VENDOR_SUPPORT
+    public bool IsReadSupported => false;
+#else
+    public bool IsReadSupported => true;
+#endif
+
+    /// <inheritdoc/>
     public CVID CvType => CVID.MS_Agilent_MassHunter_format;
 
     /// <inheritdoc/>

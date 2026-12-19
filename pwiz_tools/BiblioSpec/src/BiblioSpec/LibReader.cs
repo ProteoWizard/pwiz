@@ -1,7 +1,7 @@
 // Port of pwiz_tools/BiblioSpec/src/LibReader.{h,cpp}
 
-using System.Data.SQLite;
 using System.Globalization;
+using Microsoft.Data.Sqlite;
 using pwiz.BiblioSpec.IO;
 
 namespace Pwiz.Tools.BiblioSpec;
@@ -34,7 +34,7 @@ public sealed class LibReader : IDisposable
 
     private readonly string _libraryName;
     private readonly int _modPrecision;
-    private readonly SQLiteConnection _connection;
+    private readonly SqliteConnection _connection;
     private readonly BlibReader _reader;
     private IEnumerator<BlibSpectrumRecord>? _enumSpectra;
 

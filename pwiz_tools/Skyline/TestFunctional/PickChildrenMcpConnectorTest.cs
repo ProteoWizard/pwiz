@@ -24,7 +24,7 @@ using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Menus;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 using SkylineTool;
 
