@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <doc>
     <assembly>
-        <name>Parquet</name>
+        <name>ProteoWizard.Parquet</name>
     </assembly>
     <members>
         <member name="T:Parquet.CompressionMethod">
@@ -634,8 +634,10 @@
         <member name="T:Parquet.Globals">
             <summary>
             Global values.
-            CI should run envsubst to put actual values inside it. Prefer global constants to reflection as reflection is not
-            available everywhere.
+            Upstream had CI run envsubst over "${VERSION}" and "${GITHUB_SHA}" placeholders here, so any other
+            build stamped those literal placeholders into the created_by of every file it wrote. They come
+            from the assembly's informational version instead, which every build sets ("6.1.0.5", with
+            "+commit" appended when the SDK knows the commit). Attributes survive trimming and Native AOT.
             </summary>
         </member>
         <member name="F:Parquet.Globals.Version">
@@ -645,8 +647,7 @@
         </member>
         <member name="F:Parquet.Globals.GithubSha">
             <summary>
-            Github Actions stamped commit SHA. For more supported variables see
-            https://docs.github.com/en/actions/learn-github-actions/variables
+            The commit the library was built from, or "unknown"
             </summary>
         </member>
         <member name="T:Parquet.Meta.Type">

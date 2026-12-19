@@ -34,7 +34,6 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
-using Parquet;
 using pwiz.Common;
 using pwiz.ProteowizardWrapper;
 using pwiz.Common.Collections;
@@ -202,12 +201,6 @@ namespace pwiz.Skyline
                     installLabel,
                     installUrl);
                 return 1;
-            }
-
-            if (!CommandLineProgram.IsPatchedParquetNet())
-            {
-                MessageDlg.Show(null, string.Format(SkylineResources.Program_Main_The_Parquet_dll_at__0__is_not_the_version__1__requires__Reinstall__1__,
-                    typeof(ParquetRowGroupWriter).Assembly.Location, ProgramContext.Name));
             }
 
             // For testing and debugging Skyline command-line interface.

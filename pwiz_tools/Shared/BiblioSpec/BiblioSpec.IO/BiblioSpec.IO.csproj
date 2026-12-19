@@ -33,7 +33,7 @@
     <!-- Parquet.Net, as pwiz's patched build (see ..\..\Lib\Parquet\ParquetNet.targets), for
          DiannLibraryParquetReader: the DIA-NN library .parquet columns BiblioSpec's
          DiaNNSpecLibReader and Osprey's library loader both read. Every consumer of this
-         project already deploys the same Parquet.dll. -->
+         project already deploys the same ProteoWizard.Parquet.dll. -->
     <ReferenceParquetNet>true</ReferenceParquetNet>
   </PropertyGroup>
 
