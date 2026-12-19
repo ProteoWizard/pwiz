@@ -437,7 +437,7 @@ namespace pwiz.Skyline.Model.Lib
                     return diaDataFile;
 
                 if (File.Exists(outputFilepath) &&
-                    File.GetLastWriteTime(outputFilepath) > File.GetLastWriteTime(diaDataFile.GetFilePath()) &&
+                    File.GetLastWriteTime(outputFilepath) > PathEx.GetTargetLastWriteTime(diaDataFile.GetFilePath()) &&
                     MsDataFileImpl.IsValidFile(outputFilepath))
                 {
                     status = status.ChangeMessage(string.Format(

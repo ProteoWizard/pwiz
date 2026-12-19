@@ -30,6 +30,7 @@ using pwiz.Skyline.Util.Extensions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.CommonResources;
 using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
 using pwiz.PanoramaClient;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model;
@@ -800,6 +801,90 @@ namespace pwiz.SkylineTest
             ips.TryMatch(Path.Combine(Path.GetTempPath(), @"µ-Experiment", @"µ-Sample.mzML"), false);
             Assert.IsTrue(ips.SpectrumSourceFiles[@"µ-sample.mzML"].HasExactMatch,
                 "TryMatch should find case-insensitive match for Unicode filename");
+        }
+
+        /// <summary>
+        /// Size and modified time are read from the file a path leads to, not from a symbolic
+        /// link at that path, as when a workflow manager stages its inputs as links. The link
+        /// cases run wherever the account may create links, which on Windows needs Developer
+        /// Mode or elevation.
+        /// </summary>
+        [TestMethod]
+        public void TestLinkTargetSizeAndTime()
+        {
+            string dir = TestContext.GetTestResultsPath(@"TestLinkTargetSizeAndTime");
+            DirectoryEx.SafeDelete(dir);
+            Directory.CreateDirectory(dir);
+            string source = Path.Combine(dir, @"source.txt");
+            File.WriteAllText(source, new string('x', 1234));
+            var stamp = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Local);
+            File.SetLastWriteTime(source, stamp);
+            string sourceDir = Path.Combine(dir, @"source.d");
+            Directory.CreateDirectory(sourceDir);
+            Directory.SetLastWriteTime(sourceDir, stamp);
+            string missing = Path.Combine(dir, @"missing.txt");
+            var streamManager = FileStreamManager.Default;
+
+            // Without links, the answers are those of File and FileInfo
+            Assert.AreEqual(stamp, PathEx.GetTargetLastWriteTime(source));
+            Assert.AreEqual(stamp, PathEx.GetTargetLastWriteTime(sourceDir));
+            Assert.AreEqual(File.GetLastWriteTime(missing), PathEx.GetTargetLastWriteTime(missing));
+            Assert.AreEqual(1234, streamManager.GetLength(source));
+            Assert.AreEqual(0, streamManager.GetLength(missing));
+            Assert.AreEqual(stamp, new MsDataFilePath(source).GetFileLastWriteTime());
+
+            string stagedDir = Path.Combine(dir, @"staged");
+            Directory.CreateDirectory(stagedDir);
+            string link = Path.Combine(stagedDir, @"staged.txt");
+            try
+            {
+                File.CreateSymbolicLink(link, Path.GetRelativePath(stagedDir, source));
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return; // This account may not create links
+            }
+            string chained = Path.Combine(dir, @"chained.txt");
+            File.CreateSymbolicLink(chained, link);
+            string linkDir = Path.Combine(stagedDir, @"staged.d");
+            Directory.CreateSymbolicLink(linkDir, sourceDir);
+            string dangling = Path.Combine(dir, @"dangling.txt");
+            File.CreateSymbolicLink(dangling, missing);
+
+            // The links were made now, and are not what gets measured
+            Assert.AreNotEqual(stamp, File.GetLastWriteTime(link));
+            Assert.AreNotEqual(1234, new FileInfo(link).Length);
+            foreach (string staged in new[] { link, chained })
+            {
+                Assert.AreEqual(stamp, PathEx.GetTargetLastWriteTime(staged), staged);
+                Assert.AreEqual(1234, streamManager.GetLength(staged), staged);
+                Assert.AreEqual(stamp, new MsDataFilePath(staged).GetFileLastWriteTime(), staged);
+            }
+            Assert.AreEqual(stamp, PathEx.GetTargetLastWriteTime(linkDir));
+            // A link to nothing answers for the link itself
+            Assert.AreEqual(File.GetLastWriteTime(dangling), PathEx.GetTargetLastWriteTime(dangling));
+
+            // A cache stays valid for a link until the file behind the link changes
+            string cache = Path.Combine(dir, @"cache.bin");
+            File.WriteAllText(cache, @"cache");
+            streamManager.SetCache(link, cache);
+            Assert.IsTrue(streamManager.IsCached(link, cache));
+            File.SetLastWriteTime(source, stamp.AddHours(1));
+            Assert.IsFalse(streamManager.IsCached(link, cache));
+
+            if (Install.IsRunningOnWine)
+            {
+                // Wine makes a link that it can measure but cannot open. If this starts to
+                // fail, Wine has learned to open one: remove this block and test the rest.
+                AssertEx.ThrowsException<IOException>(() => File.OpenRead(link).Dispose());
+                return;
+            }
+
+            // Reading through a link reports progress against the size of what is read
+            using (var reader = new LineReaderWithProgress(link, new SilentProgressMonitor()))
+            {
+                Assert.AreEqual(1234, reader.ReadLine()?.Length);
+            }
         }
     }
 }
