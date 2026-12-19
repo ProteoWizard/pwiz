@@ -85,6 +85,16 @@ namespace pwiz.Skyline.Model
             return true;
         }
 
+        /// <summary>
+        /// Writes a diagnostic line to the console, which is the test log. Call only while running a test:
+        /// model code otherwise reports through its progress monitor or by throwing.
+        /// </summary>
+        private static void LogToTestConsole(string message)
+        {
+            // Leading hash is a cue to SkylineTester to ignore these informational lines
+            Console.WriteLine(@"# " + message); // Purposely using Console here
+        }
+
         public void WaitForComplete()
         {
             lock (CHANGE_EVENT_LOCK)
@@ -100,24 +110,23 @@ namespace pwiz.Skyline.Model
                     // Help for debugging occasional hangs in tests - report after an hour's wait, and once an hour after that
                     if (++nLoops % 3600 == 0 && ProgramContext.UnitTest && !IsFinal(Document))
                     {
-                        const string PREAMBLE = @"# "; // Leading hash is a cue to SkylineTester to ignore these informational lines
-                        Console.WriteLine(PREAMBLE + @"unusually long WaitForComplete():");
+                        LogToTestConsole(@"unusually long WaitForComplete():");
                         foreach (var why in Document.NonLoadedStateDescriptionsFull)
                         {
-                            Console.WriteLine(PREAMBLE + why);
+                            LogToTestConsole(why);
                         }
 
                         if (LastProgress != null)
                         {
-                            Console.WriteLine(PREAMBLE + @"LastProgress status:");
-                            Console.WriteLine(PREAMBLE + LastProgress.State);
+                            LogToTestConsole(@"LastProgress status:");
+                            LogToTestConsole(LastProgress.State.ToString());
                             if (!string.IsNullOrEmpty(LastProgress.Message))
                             {
-                                Console.WriteLine(PREAMBLE + LastProgress.Message);
+                                LogToTestConsole(LastProgress.Message);
                             }
                             if (!string.IsNullOrEmpty(LastProgress.WarningMessage))
                             {
-                                Console.WriteLine(PREAMBLE + LastProgress.WarningMessage);
+                                LogToTestConsole(LastProgress.WarningMessage);
                             }
                         }
                     }
@@ -185,11 +194,9 @@ namespace pwiz.Skyline.Model
             }
             if (cancelLoops == 0 && ProgramContext.UnitTest)
             {
-                // Leading hash is a cue to SkylineTester to ignore these informational lines.
                 // Worth saying out loud: without it a run that rides out a hand-off looks exactly
                 // like a run where the race never happened, and the fix cannot be told from luck.
-                Console.WriteLine(@"# Waiting out a cancelled loader that lost its document: {0}",
-                    LastProgress.Message);
+                LogToTestConsole(@"Waiting out a cancelled loader that lost its document: " + LastProgress.Message);
             }
             return ++cancelLoops <= CANCEL_RESTART_LOOPS;
         }

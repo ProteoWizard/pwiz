@@ -604,7 +604,6 @@ namespace pwiz.Skyline.Model.Results
                     var statsRank = new Statistics(listRank);
                     var statsArea = new Statistics(listAreas);
                     double rvalue = statsArea.R(statsRank);
-                    //                Console.WriteLine("i = {0}, r = {1}", i, rvalue);
                     if (Math.Abs(rvalue) > NOISE_CORRELATION_THRESHOLD)
                     {
                         iRemove = i + MINIMUM_PEAKS;
@@ -663,9 +662,6 @@ namespace pwiz.Skyline.Model.Results
             // change the state of whether the peak contains an ID.
             if (retentionTimes.Length > 0)
                 _listPeakSets.Sort(ComparePeakLists);
-
-//            if (retentionTimes.Length > 0 && !_listPeakSets[0].Identified)
-//                Console.WriteLine("Idenifications outside peaks.");
         }
 
         /// <summary>

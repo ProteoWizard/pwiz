@@ -276,11 +276,11 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
         public static ImputedPeak MakeImputedPeak(AlignmentFunction sourceAlignmentFunction, SourcedPeak exemplaryPeak,
             AlignmentFunction targetAlignmentFunction)
         {
-            // Console.Out.WriteLine("Start time {0} in file {1} normalized to {2} aligned to {3}",
+            // Console.Out.WriteLine("Start time {0} in file {1} normalized to {2} aligned to {3}", // DEBUGGING
             //     exemplaryPeak.PeakBounds.StartTime, exemplaryPeak.SpectrumSourceFile,
             //     sourceAlignmentFunction.GetX(exemplaryPeak.PeakBounds.StartTime),
             //     targetAlignmentFunction.GetY(sourceAlignmentFunction.GetX(exemplaryPeak.PeakBounds.StartTime)));
-            // Console.Out.WriteLine("End time {0} in file {1} normalized to {2} aligned to {3}",
+            // Console.Out.WriteLine("End time {0} in file {1} normalized to {2} aligned to {3}", // DEBUGGING
             //     exemplaryPeak.PeakBounds.EndTime, exemplaryPeak.SpectrumSourceFile,
             //     sourceAlignmentFunction.GetX(exemplaryPeak.PeakBounds.EndTime),
             //     targetAlignmentFunction.GetY(sourceAlignmentFunction.GetX(exemplaryPeak.PeakBounds.EndTime)));

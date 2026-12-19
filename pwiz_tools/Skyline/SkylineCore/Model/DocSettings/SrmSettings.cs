@@ -1379,7 +1379,7 @@ namespace pwiz.Skyline.Model.DocSettings
                                  targets))
                     {
                         var alignedTime = alignmentFunction.GetY(normalizedTime);
-                        // Console.Out.WriteLine("Mapping normalized time {0} to {1} for file {2}", normalizedTime, alignedTime, filePath.GetFileName());
+                        // Console.Out.WriteLine("Mapping normalized time {0} to {1} for file {2}", normalizedTime, alignedTime, filePath.GetFileName()); // DEBUGGING
                         times.Add(alignedTime);
                     }
                     if (times.Count > 0)
