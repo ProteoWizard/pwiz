@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+	<!-- 
+		Microsoft ResX Schema
+
+		Version 1.3
+
+		The primary goals of this format is to allow a simple XML format 
+		that is mostly human readable. The generation and parsing of the 
+		various data types are done through the TypeConverter classes 
+		associated with the data types.
+
+		Example:
+
+		... ado.net/XML headers & schema ...
+		<resheader name="resmimetype">text/microsoft-resx</resheader>
+		<resheader name="version">1.3</resheader>
+		<resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+		<resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+		<data name="Name1">this is my long string</data>
+		<data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+		<data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+			[base64 mime encoded serialized .NET Framework object]
+		</data>
+		<data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+			[base64 mime encoded string representing a byte array form of the .NET Framework object]
+		</data>
+
+		There are any number of "resheader" rows that contain simple 
+		name/value pairs.
+
+		Each data row contains a name, and value. The row also contains a 
+		type or mimetype. Type corresponds to a .NET class that support 
+		text/value conversion through the TypeConverter architecture. 
+		Classes that don't support this are serialized and stored with the 
+		mimetype set.
+
+		The mimetype is used for serialized objects, and tells the 
+		ResXResourceReader how to depersist the object. This is currently not 
+		extensible. For a given mimetype the value must be set accordingly:
+
+		Note - application/x-microsoft.net.object.binary.base64 is the format 
+		that the ResXResourceWriter will generate, however the reader can 
+		read any of the formats listed below.
+
+		mimetype: application/x-microsoft.net.object.binary.base64
+		value   : The object must be serialized with 
+			: System.Serialization.Formatters.Binary.BinaryFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.soap.base64
+		value   : The object must be serialized with 
+			: System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.bytearray.base64
+		value   : The object must be serialized into a byte array 
+			: using a System.ComponentModel.TypeConverter
+			: and then encoded with base64 encoding.
+	-->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Program_Error__0_" xml:space="preserve">
+    <value>Error: {0}</value>
+  </data>
+  <data name="Program_Invalid_value_for__0____1_" xml:space="preserve">
+    <value>Invalid value for {0}: {1}. Run Quasar --help to see the arguments it accepts.</value>
+  </data>
+  <data name="Program_Missing_argument__0_" xml:space="preserve">
+    <value>Missing {0}. Run Quasar --help to see the arguments it accepts.</value>
+  </data>
+  <data name="Program_Missing_the_value_of__0_" xml:space="preserve">
+    <value>Missing the value of {0}. Run Quasar --help to see the arguments it accepts.</value>
+  </data>
+  <data name="Program_Unknown_argument__0_" xml:space="preserve">
+    <value>Unknown argument: {0}. Run Quasar --help to see the arguments it accepts.</value>
+  </data>
+  <data name="Program_Usage" xml:space="preserve">
+    <value>Quasar: shrinks a FASTA, with its enzyme and variable modifications, to the peptides with any chance
+of detection in a set of DIA runs, and writes them with their decoys as a candidate file (.qsr) for
+Osprey to predict a library from, fine-tune on and search.
+
+Usage:
+  Quasar -i|--input &lt;run&gt; [&lt;run&gt; ...] -c|--config &lt;search.json&gt; [-o|--output &lt;out.qsr&gt;]
+         [--fasta &lt;file&gt;] [--threads &lt;n&gt;] [--max-hits &lt;n&gt;] [--filter-q &lt;q&gt;]
+         [--specificity-split on|off] [--persistent-peaks &lt;k&gt;/&lt;n&gt;|off]
+  Quasar --version   Show the version.
+  Quasar -h|--help   Show this help.
+
+  -i, --input           A raw file or mzML. Give several (after one -i, or one -i each), a GPF set
+                        or a few representative runs: each is searched in turn and their candidates
+                        merged into the one file.
+  -c, --config          The search configuration, Sage-style JSON: FASTA, enzyme (missed cleavages,
+                        lengths, semi-specific), fixed and variable modifications, fragment
+                        tolerance, prefilter.
+  -o, --output          The candidate file (.qsr); default the first input's name with .qsr,
+                        beside it.
+  --fasta               The FASTA in place of the configuration's.
+  --threads             Threads (default every logical processor).
+  --max-hits            Preliminary hits per scan fully scored (default 128).
+  --filter-q            The per-charge hyperscore target-decoy q a candidate must pass (default 0.7).
+  --specificity-split   With a semi-specific digest (on by default there): fully specific,
+                        C-terminus-only and N-terminus-only specific peptides each get their own
+                        preliminary hits per scan and their own filter competition.
+  --persistent-peaks    Index only the peaks of a scan seen in k of some n consecutive scans of its
+                        window (default 2/3); off indexes every peak.
+
+Every MS2 scan, its isolation window as the precursor and deisotoped, is searched against the
+fragment index of the digest; for a fully tryptic digest the index holds y ions only (y3 and up)
+and a hit needs 3 of them, unless the configuration sets index_ion_kinds or
+min_preliminary_matched. The candidates passing the filter are collapsed into runs of consecutive
+scans, and each peptide form enters with its decoy (first and last residues kept, the rest
+reversed) when either is a candidate: the selection never looks at the label.
+
+Then search every run with Osprey:
+  Osprey -i &lt;runs&gt; --precursors out.qsr [--training-input &lt;run&gt;] -o osprey.blib</value>
+  </data>
+  <data name="Program_Version__0_" xml:space="preserve">
+    <value>Quasar {0}</value>
+  </data>
+  <data name="Candidates_Reading__0_" xml:space="preserve">
+    <value>Reading {0}</value>
+  </data>
+  <data name="Candidates_No_MS2_isolation_windows_in__0_" xml:space="preserve">
+    <value>No MS2 isolation windows in {0}.</value>
+  </data>
+  <data name="Candidates_Written" xml:space="preserve">
+    <value>Wrote {0} candidate pairs of {1} runs ({2} of entrapment proteins; {3} left out with a modification the prediction cannot name) to {4}</value>
+  </data>
+  <data name="Candidates_Done__0_F0__s_in_all_" xml:space="preserve">
+    <value>Done ({0:F0} s in all).</value>
+  </data>
+  <data name="Candidates_Step" xml:space="preserve">
+    <value>Step {0}: {1:F1} s; working set {2:F1} GB, peak in the step {3:F1} GB, process peak {4:F1} GB</value>
+  </data>
+  <data name="Candidates_Selection" xml:space="preserve">
+    <value>Pairs: candidate forms {0} target, {1} decoy; {2} pairs (target only {3}, decoy only {4}, both {5}); dropped {6} without a protein and {7} whose decoy is a target peptide; {8} pairs selected</value>
+  </data>
+  <data name="RawScan_Read" xml:space="preserve">
+    <value>Read {0} MS1 and {1} MS2 spectra in {2} isolation windows ({3:F1} s)</value>
+  </data>
+  <data name="RawScan_Prefilter_chunk" xml:space="preserve">
+    <value>Raw-scan prefilter chunk {0}: {1} proteins, {2} peptide forms; {3} forms among the scans' best candidates so far ({4:F1} s)</value>
+  </data>
+  <data name="RawScan_Tryptic_index_defaults" xml:space="preserve">
+    <value>Raw-scan index: tryptic digest, so y ions only (y3 and up), at least {0} matched before full scoring (set index_ion_kinds or min_preliminary_matched to change)</value>
+  </data>
+  <data name="RawScan_Search" xml:space="preserve">
+    <value>Raw-scan search: {0} of {1} MS2 scans searchable, deisotoped ({2:F1} s); database {3} peptide forms searched of {4} in {5} prefilter chunks ({6:F1} s); {7} candidate PSMs with {8} preliminary hits per scan ({9:F1} s)</value>
+  </data>
+  <data name="RawScan_Filter_charge" xml:space="preserve">
+    <value>Raw-scan filter, charge {0}: {1} PSMs ({2} decoy), kept {3} target and {4} decoy, hyperscore &gt;= {5:F3}</value>
+  </data>
+  <data name="RawScan_Filter_group" xml:space="preserve">
+    <value>Raw-scan filter, charge {0}, {1}: {2} PSMs ({3} decoy), kept {4} target and {5} decoy, hyperscore &gt;= {6:F3}</value>
+  </data>
+  <data name="RawScan_Specificity_split" xml:space="preserve">
+    <value>Raw-scan candidates: each peptide specificity (full, c_term_only, n_term_only) gets its own {0} preliminary hits per scan and its own filter competition per charge (--specificity-split off pools them)</value>
+  </data>
+  <data name="RawScan_Filter" xml:space="preserve">
+    <value>Raw-scan filter: per-charge hyperscore target-decoy q &lt;= {0}: kept {1} of {2} PSMs ({3:F1} s)</value>
+  </data>
+  <data name="RawScan_Runs" xml:space="preserve">
+    <value>Raw-scan runs: {0} runs of consecutive scans (at most {1} apart), {2} of a single scan; best runs of {3} target and {4} decoy forms</value>
+  </data>
+  <data name="RawScan_Proteins" xml:space="preserve">
+    <value>Raw-scan proteins: {0} of {1} target sequences found in the FASTA digest, {2} decoys equal to a target peptide ({3:F1} s)</value>
+  </data>
+</root>

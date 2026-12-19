@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Quasar Search: a .NET port of the core of Sage (https://github.com/lazear/sage, MIT; see
+         THIRD-PARTY-NOTICES.txt): digestion, modifications, the fragment index and the search.
+         Pure logic, no pwiz-sharp dependency, so spectra can be streamed to it from Quasar or
+         read by any caller. -->
+    <RootNamespace>pwiz.Quasar.Search</RootNamespace>
+    <AssemblyName>Quasar.Search</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Quasar.Test" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- User-facing text (configuration errors). The Designer is checked in; VS regenerates it
+         when the .resx is saved. -->
+    <Compile Update="QuasarSearchResources.Designer.cs">
+      <DesignTime>True</DesignTime>
+      <AutoGen>True</AutoGen>
+      <DependentUpon>QuasarSearchResources.resx</DependentUpon>
+    </Compile>
+    <EmbeddedResource Update="QuasarSearchResources.resx">
+      <Generator>PublicResXFileCodeGenerator</Generator>
+      <LastGenOutput>QuasarSearchResources.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="THIRD-PARTY-NOTICES.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

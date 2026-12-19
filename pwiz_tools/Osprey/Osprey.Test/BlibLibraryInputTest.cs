@@ -302,11 +302,49 @@ namespace pwiz.Osprey.Test
                 }
 
                 AssertLibraryTextAndDecoys(path);
+                AssertPeptideSpecificity(path);
             }
             finally
             {
                 TryDeleteFile(path);
             }
+        }
+
+        /// <summary>
+        /// The enzyme specificity of a semi-specific library's peptides: a row for each spectrum
+        /// that is not fully specific, the decoy's its target's, read back onto the entries; a
+        /// fully specific entry has no row and reads as fully specific. And which termini each
+        /// class counts as specific, the two classifier features.
+        /// </summary>
+        private static void AssertPeptideSpecificity(string path)
+        {
+            var fragment = new[] { new LibraryFragment { Mz = 300.0, RelativeIntensity = 1f } };
+            var full = new LibraryEntry(1, @"PEPTIDEK", @"PEPTIDEK", 2, 466.0, 10.0) { Fragments = fragment };
+            var semi = new LibraryEntry(2, @"EPTIDEK", @"EPTIDEK", 2, 417.0, 11.0)
+            {
+                Fragments = fragment, ProteinIds = new[] { @"P1" }, Specificity = PeptideSpecificity.c_term_only
+            };
+            var semiDecoy = new LibraryEntry(2 | LibraryEntry.DECOY_ID_BIT, @"EDITPEK", @"EDITPEK", 2, 417.0, 11.0)
+            {
+                Fragments = fragment, ProteinIds = new[] { @"DECOY_P1" }, IsDecoy = true, Specificity = PeptideSpecificity.c_term_only
+            };
+            var nonspecific = new LibraryEntry(3, @"PTIDEKA", @"PTIDEKA", 2, 400.0, 12.0)
+            {
+                Fragments = fragment, Specificity = PeptideSpecificity.nonspecific
+            };
+            LibraryBlibWriter.Write(path, new[] { full, semi, semiDecoy, nonspecific }, @"library.tsv");
+            Assert.AreEqual(3, BlibComparer.CountWhere(path, @"PeptideSpecificity", @"1"));
+            Assert.AreEqual(2, BlibComparer.CountWhere(path, @"PeptideSpecificity", @"Specificity = 1"));
+            var read = new BlibLoader(TOLERANCE).Load(path).ToDictionary(e => e.ModifiedSequence, e => e.Specificity);
+            Assert.AreEqual(PeptideSpecificity.full, read[@"PEPTIDEK"]);
+            Assert.AreEqual(PeptideSpecificity.c_term_only, read[@"EPTIDEK"]);
+            Assert.AreEqual(PeptideSpecificity.c_term_only, read[@"EDITPEK"]);
+            Assert.AreEqual(PeptideSpecificity.nonspecific, read[@"PTIDEKA"]);
+
+            CollectionAssert.AreEqual(new[] { true, false, true, false },
+                Enum.GetValues(typeof(PeptideSpecificity)).Cast<PeptideSpecificity>().Select(c => c.NTermSpecific()).ToArray());
+            CollectionAssert.AreEqual(new[] { true, true, false, false },
+                Enum.GetValues(typeof(PeptideSpecificity)).Cast<PeptideSpecificity>().Select(c => c.CTermSpecific()).ToArray());
         }
 
         /// <summary>

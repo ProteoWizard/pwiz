@@ -1,0 +1,66 @@
+{
+  "database": {
+    "bucket_size": 32768,
+    "enzyme": {
+      "missed_cleavages": 1,
+      "min_len": 7,
+      "max_len": 35,
+      "cleave_at": "KR",
+      "restrict": "",
+      "c_terminal": true,
+      "semi_enzymatic": true
+    },
+    "peptide_min_mass": 500.0,
+    "peptide_max_mass": 5000.0,
+    "ion_kinds": [
+      "b",
+      "y"
+    ],
+    "min_ion_index": 2,
+    "static_mods": {
+      "C": 57.021464
+    },
+    "variable_mods": {
+      "M": [
+        15.9949
+      ]
+    },
+    "max_variable_mods": 1,
+    "decoy_tag": "rev_",
+    "generate_decoys": true,
+    "prefilter": true,
+    "prefilter_low_memory": true,
+    "index_ion_kinds": [
+      "y"
+    ]
+  },
+  "precursor_tol": {
+    "da": [
+      -1.6,
+      1.6
+    ]
+  },
+  "fragment_tol": {
+    "ppm": [
+      -10.0,
+      10.0
+    ]
+  },
+  "precursor_charge": [
+    2,
+    3
+  ],
+  "isotope_errors": [
+    0,
+    0
+  ],
+  "deisotope": true,
+  "chimera": true,
+  "wide_window": true,
+  "min_peaks": 6,
+  "max_peaks": 500,
+  "min_matched_peaks": 4,
+  "max_fragment_charge": 1,
+  "report_psms": 10,
+  "min_preliminary_matched": 3
+}

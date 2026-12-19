@@ -1533,9 +1533,9 @@ namespace pwiz.Osprey.Test
                 CollectionAssert.IsSubsetOf(nested[i - 1], nested[i], @"set " + i + @" holds set " + (i - 1));
                 Assert.IsTrue(nested[i - 1].Length < nested[i].Length, @"the sets are strictly nested");
             }
-            CollectionAssert.AreEqual(new[] { 21, 57, 70, 109 }, nested.Select(set => set.Length).ToArray(),
+            CollectionAssert.AreEqual(new[] { 21, 57, 70, 111 }, nested.Select(set => set.Length).ToArray(),
                 @"core, efficient, default and all at HRAM");
-            CollectionAssert.AreEqual(new[] { 21, 52, 65, 101 },
+            CollectionAssert.AreEqual(new[] { 21, 52, 65, 103 },
                 nested.Select(set => set.Count(f => PinFeatureMask.IsAvailable(f, ResolutionMode.UnitResolution))).ToArray(),
                 @"the set sizes at unit resolution, without their HRAM-only members");
         }
