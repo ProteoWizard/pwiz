@@ -3568,7 +3568,7 @@ namespace pwiz.Skyline.Controls.Graphs
                     // Uncomment to get coordinates for tests
 //                    double xScaled, yScaled;
 //                    GraphPaneFromPoint(clickPoint.Value).ReverseTransform(clickPoint.Value, out xScaled, out yScaled);
-//                    Console.WriteLine(@"Clicked x={0}, y={1}", xScaled, yScaled);
+//                    Console.WriteLine(@"Clicked x={0}, y={1}", xScaled, yScaled); // TESTING
 
                     // A click is not a zoom, even when the mouse moved more than ZedGraph requires to zoom.
                     graphControl.CancelZoom();

@@ -1289,7 +1289,7 @@ namespace pwiz.Skyline.Model
             // TODO: Solve issue where precursor gets many fragments with the same TransitionLossKey
 //            var keys = Children.Select(child => ((TransitionDocNode) child).Key(this)).ToList();
 //            if (keys.Count != keys.Distinct().Count())
-//                Console.WriteLine("Issue");
+//                Console.WriteLine("Issue"); // DEBUGGING
 
             return Children.ToDictionary(child => ((TransitionDocNode) child).Key(this));
         }
