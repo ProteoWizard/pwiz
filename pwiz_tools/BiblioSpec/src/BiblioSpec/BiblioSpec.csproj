@@ -98,17 +98,17 @@
          leaving its Content copy with no file (MSB3030 "MascotShim.dll not found"). -->
     <MascotShimBuiltFile Condition="'$(OS)' == 'Windows_NT'">$(MascotShimBuildDir)\$(Configuration)\MascotShim.dll</MascotShimBuiltFile>
     <MascotShimBuiltFile Condition="'$(OS)' != 'Windows_NT'">$(MascotShimBuildDir)/libMascotShim.so</MascotShimBuiltFile>
-    <MascotParserPath Condition="'$(MascotParserPath)' == '' AND '$(OS)' == 'Windows_NT'">$(PwizLibrariesPath)\msparser_3_1_0_x86_win64\vs2015</MascotParserPath>
-    <MascotParserPath Condition="'$(MascotParserPath)' == '' AND '$(OS)' != 'Windows_NT'">$(PwizLibrariesPath)/msparser_3_1_0_x86_linux64/gnu</MascotParserPath>
+    <MascotParserPath Condition="'$(MascotParserPath)' == '' AND '$(OS)' == 'Windows_NT'">$(PwizLibrariesPath)\msparser_3_2_0_x86_win64\vs2019</MascotParserPath>
+    <MascotParserPath Condition="'$(MascotParserPath)' == '' AND '$(OS)' != 'Windows_NT'">$(PwizLibrariesPath)/msparser_3_2_0_x86_linux64/gnu</MascotParserPath>
 
     <!-- Vendor archive -> $(MascotParserPath) extraction, mirrors cpp
          Jamroot.jam:626/674 and the Mobilion.csproj ExtractMobilionAssemblies
          pattern. CI agents only ship the .7z; the headers + lib appear under
-         vs2015/ (Windows) or gnu/ (Linux) when the archive is extracted into
+         vs2019/ (Windows) or gnu/ (Linux) when the archive is extracted into
          the libraries dir. Idempotent — ExtractMascotAssemblies skips until the
          archive is newer than its stamp. -->
-    <MascotArchive Condition="'$(OS)' == 'Windows_NT'">$(PwizLibrariesPath)\msparser_3_1_0_x86_win64.7z</MascotArchive>
-    <MascotArchive Condition="'$(OS)' != 'Windows_NT'">$(PwizLibrariesPath)/msparser_3_1_0_x86_linux64.7z</MascotArchive>
+    <MascotArchive Condition="'$(OS)' == 'Windows_NT'">$(PwizLibrariesPath)\msparser_3_2_0_x86_win64.7z</MascotArchive>
+    <MascotArchive Condition="'$(OS)' != 'Windows_NT'">$(PwizLibrariesPath)/msparser_3_2_0_x86_linux64.7z</MascotArchive>
     <SevenZaExe Condition="'$(OS)' == 'Windows_NT'">$(PwizLibrariesPath)\7za.exe</SevenZaExe>
     <SevenZaExe Condition="'$(OS)' != 'Windows_NT'">$(PwizLibrariesPath)/7zz</SevenZaExe>
   </PropertyGroup>
@@ -189,7 +189,7 @@
           Condition="'$(MascotSupport)' == 'true' AND '$(_MascotShimPrebuilt)' != 'true'"
           DependsOnTargets="LocateCMake"
           BeforeTargets="ResolveAssemblyReferences;AssignTargetPaths;CoreCompile"
-          Inputs="$(MascotShimDir)\CMakeLists.txt;$(MascotShimDir)\MascotShim.cpp;$(MascotShimDir)\MascotShim.h"
+          Inputs="$(MascotShimDir)\CMakeLists.txt;$(MascotShimDir)\MascotShim.cpp;$(MascotShimDir)\MascotShim.h;$(MascotShimDir)\curl_stub.c"
           Outputs="$(MascotShimBuiltFile)">
     <Exec Condition="'$(OS)' == 'Windows_NT'"
           Command="&quot;$(CMakeExe)&quot; -S &quot;$(MascotShimDir)&quot; -B &quot;$(MascotShimBuildDir)&quot; -A x64 -DMASCOT_PARSER_PATH=&quot;$(MascotParserPath)&quot;" />
@@ -241,10 +241,41 @@
     </Content>
   </ItemGroup>
   <ItemGroup Condition="'$(MascotSupport)' == 'true' AND '$(OS)' != 'Windows_NT' AND '$(_MascotShimPrebuilt)' != 'true'">
-    <!-- Linux msparser is a static archive — already linked in; only the
-         shim itself needs to ship. -->
-    <Content Include="$(MascotShimBuildDir)\libMascotShim.so">
+    <!-- Linux links msparser's SHARED library: the static libmsparser.a Matrix Science ships is
+         built without -fPIC, so it can only go into a non-PIE executable, never into
+         libMascotShim.so. libmsparser.so.1 has no SONAME; the shim records it as
+         "libmsparser.so.1" and finds it through its $ORIGIN rpath, so it has to sit next to
+         libMascotShim.so. msparser also needs libcurl.so.4 (for an HTTP client the shim
+         never uses); MascotShim's cmake builds a stub of it (curl_stub.c) that ships here
+         too, so no system libcurl4 is needed. -->
+    <Content Include="$(MascotShimBuildDir)/libMascotShim.so">
       <Link>runtimes/linux-x64/native/libMascotShim.so</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </Content>
+    <Content Include="$(MascotShimBuildDir)/libcurl.so.4">
+      <Link>runtimes/linux-x64/native/libcurl.so.4</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </Content>
+    <Content Include="$(MascotParserPath)/lib/libmsparser.so.1">
+      <Link>runtimes/linux-x64/native/libmsparser.so.1</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </Content>
+    <!-- Same quantitation / unimod XSDs as Windows, same msparser-config/ sibling folder. -->
+    <Content Include="$(MascotParserPath)/../config/unimod_2.xsd">
+      <Link>runtimes/linux-x64/native/msparser-config/unimod_2.xsd</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </Content>
+    <Content Include="$(MascotParserPath)/../config/quantitation_1.xsd">
+      <Link>runtimes/linux-x64/native/msparser-config/quantitation_1.xsd</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </Content>
+    <Content Include="$(MascotParserPath)/../config/quantitation_2.xsd">
+      <Link>runtimes/linux-x64/native/msparser-config/quantitation_2.xsd</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Visible>false</Visible>
     </Content>

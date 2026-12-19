@@ -12,7 +12,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 # (Jamroot.jam:1273/1287) — the parent csproj passes the platform-specific
 # default in via -DMASCOT_PARSER_PATH=...
 set(MASCOT_PARSER_PATH "" CACHE PATH
-    "Root of the msparser distribution (vs2015/ for Windows, gnu/ for Linux). \
+    "Root of the msparser distribution (vs2019/ for Windows, gnu/ for Linux). \
      Must contain include/ and lib/ subdirs.")
 
 if (NOT MASCOT_PARSER_PATH)
@@ -69,12 +69,55 @@ if (MSVC)
     )
 else()
     target_compile_options(MascotShim PRIVATE -Wall -Wextra -fvisibility=hidden)
-    # Linux msparser ships as a static archive (libmsparser.a). Static-link
-    # it into our .so so consumers only see libMascotShim.so as a runtime
-    # dependency.
-    target_link_libraries(MascotShim PRIVATE
-        "${MASCOT_PARSER_PATH}/lib/libmsparser.a"
-        pthread
+    # msparser_lim.hpp only typedefs INT64/UINT64 for __LINUX64__ (the cpp
+    # Jamfile passed it the same way).
+    target_compile_definitions(MascotShim PRIVATE __LINUX64__)
+
+    # Link msparser's SHARED library. The static libmsparser.a Matrix Science
+    # ships is built without -fPIC (~105k R_X86_64_32/32S relocations), so it
+    # can go into a non-PIE executable but never into a shared object like this
+    # one ("relocation ... can not be used when making a shared object").
+    #
+    # libmsparser.so.1 has no SONAME, so ld records whatever name the link line
+    # used: a full path would bake the build directory into DT_NEEDED. Link it
+    # by name (-l:) so DT_NEEDED is plain "libmsparser.so.1", and resolve it
+    # from $ORIGIN - the csproj ships it next to libMascotShim.so. The build-tree
+    # .so is the one that ships, so build it with the install rpath: otherwise
+    # CMake also records the link directory, leaking the build path into the rpath.
+    if (NOT EXISTS "${MASCOT_PARSER_PATH}/lib/libmsparser.so.1")
+        message(FATAL_ERROR
+            "'${MASCOT_PARSER_PATH}/lib/libmsparser.so.1' is missing. MascotShim "
+            "links msparser's shared library on Linux (msparser 3.2+ archive).")
+    endif()
+    target_link_directories(MascotShim PRIVATE "${MASCOT_PARSER_PATH}/lib")
+    target_link_libraries(MascotShim PRIVATE -l:libmsparser.so.1 pthread)
+
+    # libmsparser.so.1 also needs libcurl.so.4 (for its HTTP client, which the
+    # shim never uses). Ship a stub of the 16 functions it imports so MascotShim
+    # loads on hosts without libcurl4; see curl_stub.c. msparser has no
+    # RPATH/RUNPATH of its own, so its lookup falls back to the RPATH of the
+    # object that loaded it - this shim. That inheritance only works for
+    # DT_RPATH: a DT_RUNPATH (the linker's default) applies to the shim's own
+    # direct dependencies only. Hence --disable-new-dtags.
+    enable_language(C)
+    add_library(MascotCurlStub SHARED curl_stub.c)
+    target_compile_options(MascotCurlStub PRIVATE -Wall -Wextra -fvisibility=hidden)
+    set_target_properties(MascotCurlStub PROPERTIES
+        OUTPUT_NAME curl
+        SOVERSION 4
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+    )
+    add_dependencies(MascotShim MascotCurlStub)
+
+    # -rpath-link: let ld find the stub when it checks libmsparser.so.1's own
+    # dependencies at link time (it is not recorded in the output).
+    target_link_options(MascotShim PRIVATE
+        -Wl,--disable-new-dtags
+        "-Wl,-rpath-link,${CMAKE_BINARY_DIR}"
+    )
+    set_target_properties(MascotShim PROPERTIES
+        BUILD_WITH_INSTALL_RPATH ON
+        INSTALL_RPATH "\$ORIGIN"
     )
 endif()
 

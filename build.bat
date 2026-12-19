@@ -35,7 +35,7 @@ REM #       is skipped in that case.
 REM #
 REM #   --without-mascot
 REM #       Disable Mascot (.dat) support in BiblioSpec. msparser is bundled
-REM #       under libraries\msparser_3_1_0_x86_win64\, so Mascot support is ON
+REM #       under libraries\msparser_3_2_0_x86_win64\, so Mascot support is ON
 REM #       by default — pass this flag to skip building the MascotShim native
 REM #       wrapper (e.g. on a contributor machine without CMake, or in a
 REM #       no-vendor release pipeline).
