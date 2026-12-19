@@ -228,12 +228,7 @@ namespace pwiz.SkylineTest
                 false, // Pattern is not a regular expression
                 @"nonstandard {0} found instead"); // Explanation for requirement, appears in report
 
-            // Looking for Model code depending on UI code.
-            // SkylineCore types are not UI even when they share a UI-looking namespace with the UI project
-            // (ClusterInput in SkylineCore and HeatMapGraph in Skyline are both in pwiz.Skyline.Controls.Clustering),
-            // so references to them are not flagged: a using of a namespace SkylineCore declares (SkylineCore code
-            // sees only its own types there), and a fully qualified reference to a type SkylineCore declares.
-            var uiNamespacePattern = @"pwiz\.Skyline\." + SkylineCoreTypesInUINamespacesLookahead() + @"(Alerts|Controls|.*UI)";
+            // Looking for Model code depending on UI code
             void AddForbiddenUIInspection(string fileMask, string cue, string why, int numberToleratedAsWarnings = 0)
             {
                 AddTextInspection(fileMask, // Examine files with this mask
@@ -241,7 +236,7 @@ namespace pwiz.SkylineTest
                     Level.Error, // Any failure is treated as an error, and overall test fails
                     null, // There are no parts of the codebase that should skip this check
                     cue, // If the file contains this, then check for forbidden pattern
-                    @"using.*(" + uiNamespacePattern + @"|System\.Windows\.Forms|pwiz\.Common\.GUI)",
+                    @"using.*(pwiz\.Skyline\.(Alerts|Controls|.*UI)|System\.Windows\.Forms|pwiz\.Common\.GUI)",
                     true, // Pattern is a regular expression
                     why, // Explanation for prohibition, appears in report
                     null, // No explicit exceptions to this rule
@@ -254,7 +249,7 @@ namespace pwiz.SkylineTest
                     Level.Error,
                     null,
                     cue,
-                    @"^(?!\s*///).*?\b(" + uiNamespacePattern + @"|System\.Windows\.Forms|pwiz\.Common\.GUI)\.",
+                    @"^(?!\s*///).*?\b(pwiz\.Skyline\.(Alerts|Controls|.*UI)|System\.Windows\.Forms|pwiz\.Common\.GUI)\.",
                     true,
                     why);
             }
@@ -1247,40 +1242,6 @@ namespace pwiz.SkylineTest
             }
             AssertEx.Fail("Could not find the folder containing Skyline.csproj above " + thisFile);
             return null;
-        }
-
-        /// <summary>
-        /// Returns a regex negative lookahead, to follow "pwiz\.Skyline\.", that keeps the
-        /// Model-depends-on-UI rule from flagging SkylineCore types in namespaces it treats as UI
-        /// (Alerts, Controls, *UI): a using of such a namespace, or a fully qualified reference to
-        /// one of SkylineCore's types in it. SkylineCore is plain net10.0 with no WinForms, so the
-        /// compiler already keeps UI types out of it. Built from the assembly so it stays current
-        /// as types move into SkylineCore.
-        /// </summary>
-        private static string SkylineCoreTypesInUINamespacesLookahead()
-        {
-            const string skylinePrefix = @"pwiz.Skyline.";
-            var uiNamespace = new Regex(@"^(Alerts|Controls|.*UI)(\.|$)");
-            Type[] coreTypes;
-            try
-            {
-                coreTypes = typeof(SrmDocument).Assembly.GetTypes();
-            }
-            catch (ReflectionTypeLoadException ex)
-            {
-                // A type that cannot load is simply not exempted, which only makes the rule stricter
-                coreTypes = ex.Types.Where(t => t != null).ToArray();
-            }
-            var alternatives = coreTypes
-                .Where(t => !t.IsNested && t.Namespace != null && t.Namespace.StartsWith(skylinePrefix) && !t.Name.StartsWith(@"<"))
-                .GroupBy(t => t.Namespace.Substring(skylinePrefix.Length))
-                .Where(g => uiNamespace.IsMatch(g.Key))
-                .OrderBy(g => g.Key)
-                .Select(g => Regex.Escape(g.Key) + @"(\s*;|\.(" +
-                             string.Join(@"|", g.Select(t => Regex.Escape(t.Name.Split('`')[0])).Distinct().OrderBy(n => n)) +
-                             @")\b)")
-                .ToList();
-            return alternatives.Count == 0 ? string.Empty : @"(?!(" + string.Join(@"|", alternatives) + @"))";
         }
 
         private void PerformInspections()
