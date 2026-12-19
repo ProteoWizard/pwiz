@@ -28,9 +28,10 @@ using Newtonsoft.Json;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.ToolsUI
 {

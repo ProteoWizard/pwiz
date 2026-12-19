@@ -19,6 +19,7 @@
 using System.Threading;
 using pwiz.Common.DataBinding;
 using pwiz.Skyline.Controls.Graphs;
+using pwiz.Skyline.Model.Databinding.Clustering;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Clustering

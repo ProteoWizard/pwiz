@@ -524,7 +524,7 @@ namespace pwiz.Skyline.SettingsUI
             // 
             resources.ApplyResources(this.cbAssociateProteins, "cbAssociateProteins");
             this.cbAssociateProteins.Name = "cbAssociateProteins";
-            this.modeUIHandler.SetUIMode(this.cbAssociateProteins, pwiz.Skyline.Util.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
+            this.modeUIHandler.SetUIMode(this.cbAssociateProteins, pwiz.Skyline.UtilUI.ModeUIHelpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.proteomic);
             this.cbAssociateProteins.UseVisualStyleBackColor = true;
             // 
             // btnAdd

@@ -19,7 +19,7 @@
 using System.Linq;
 using pwiz.Common.DataBinding;
 using pwiz.Skyline.Model.Databinding;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Controls.Databinding
 {

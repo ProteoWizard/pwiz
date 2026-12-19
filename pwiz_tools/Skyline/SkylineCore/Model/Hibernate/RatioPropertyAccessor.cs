@@ -18,7 +18,7 @@
  */
 using System;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.Hibernate
 {

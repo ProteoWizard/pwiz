@@ -49,8 +49,8 @@ using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.GroupComparison;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 using TestRunnerLib.PInvoke;
 using Environment = System.Environment;
@@ -263,6 +263,32 @@ namespace pwiz.SkylineTest
             // Looking for CommandLine.cs and CommandArgs.cs code depending on UI code
             AddForbiddenUIInspection(@"CommandLine.cs", @"namespace pwiz.Skyline", @"CommandLine code must not depend on UI code");
             AddForbiddenUIInspection(@"CommandArgs.cs", @"namespace pwiz.Skyline", @"CommandArgs code must not depend on UI code");
+
+            // A Skyline namespace says which side of the UI line a type is on. SkylineCore holds
+            // pwiz.Skyline, pwiz.Skyline.Model.* and pwiz.Skyline.Properties, and nothing else:
+            // the inspection above looks for model code by its namespace, so a type in SkylineCore
+            // under a UI-style namespace would both escape it and mislead a reader.
+            AddTextInspection(@"*.cs",
+                Inspection.Forbidden,
+                Level.Error,
+                new[] { @"\obj\" }, // Generated protocol buffer code, in the namespaces its .proto files name
+                null, // No cue - every other file under SkylineCore is subject to this
+                @"^\s*namespace\s+(?!pwiz\.Skyline(\.(Model|Properties)(\.\w+)*)?\s*(\{|;|$))",
+                true,
+                @"SkylineCore declares only the namespaces pwiz.Skyline, pwiz.Skyline.Model.* and pwiz.Skyline.Properties",
+                null,
+                0,
+                new[] { @"Skyline\SkylineCore\" });
+
+            // pwiz.Skyline.Util was split so that model code cannot reach UI helpers through it
+            AddTextInspection(@"*.cs",
+                Inspection.Forbidden,
+                Level.Error,
+                null,
+                null,
+                @"^\s*(namespace|using|using\s+static)\s+pwiz\.Skyline\.Util\b",
+                true,
+                @"There is no pwiz.Skyline.Util. Model utilities are in pwiz.Skyline.Model.Util (SkylineCore\Model\Util) and UI utilities in pwiz.Skyline.UtilUI (Skyline\UtilUI)");
 
             // CommonUtil must stay WinForms-free. It is the portable half of what used to be one
             // assembly: ProteowizardWrapper depends on it, and the wrapper has to build as plain

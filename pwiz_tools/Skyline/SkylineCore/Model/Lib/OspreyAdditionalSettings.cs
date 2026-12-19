@@ -24,7 +24,7 @@ using System.Linq;
 using System.Text;
 using System.Xml;
 using pwiz.Skyline.Model.DdaSearch;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using UserSettings = pwiz.Skyline.Properties.Settings;
 
 namespace pwiz.Skyline.Model.Lib

@@ -20,8 +20,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Util.Extensions;
-using static pwiz.Skyline.Util.Helpers;
+using pwiz.Skyline.Model.Util.Extensions;
+using static pwiz.Skyline.Model.Util.Helpers;
 
 namespace pwiz.Skyline.Model.Find
 {

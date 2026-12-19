@@ -23,7 +23,7 @@ using pwiz.CommonMsData.RemoteApi;
 using pwiz.CommonMsData.RemoteApi.Ardia;
 using pwiz.CommonMsData.RemoteApi.Unifi;
 using pwiz.CommonMsData.RemoteApi.WatersConnect;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using SkylineTool;
 
 namespace pwiz.Skyline.Properties

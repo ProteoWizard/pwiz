@@ -20,7 +20,7 @@
 using System.Collections.Generic;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.MetadataExtraction;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using SkylineTool;
 
 namespace pwiz.Skyline.Properties

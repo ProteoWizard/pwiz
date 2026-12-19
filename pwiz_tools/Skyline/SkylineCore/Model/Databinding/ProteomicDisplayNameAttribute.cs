@@ -17,7 +17,7 @@
  * limitations under the License.
  */
 using pwiz.Common.DataBinding.Attributes;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.Databinding
 {

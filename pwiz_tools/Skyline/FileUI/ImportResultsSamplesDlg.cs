@@ -21,7 +21,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Windows.Forms;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.FileUI
 {

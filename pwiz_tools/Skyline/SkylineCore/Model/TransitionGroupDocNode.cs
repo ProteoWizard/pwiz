@@ -28,8 +28,7 @@ using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Model.Results.Spectra;
 using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Model.RetentionTimes.PeakImputation;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -40,6 +39,7 @@ using pwiz.BiblioSpec;
 using pwiz.Common.Collections;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.GroupComparison;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.Model
