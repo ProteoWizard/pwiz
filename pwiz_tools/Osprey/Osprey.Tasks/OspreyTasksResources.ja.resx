@@ -489,8 +489,8 @@
     <value>{0}のラン間整合ファイルを書き込めませんでした：{1}</value>
     <comment>Needs Review:New resource</comment>
   </data>
-  <data name="FirstPassFdrTask_WriteReconciliationFile_Cross_run_reconciliation_for__0____1__peaks_to_re_pick___2__peak_boundaries_to_impute___3_" xml:space="preserve">
-    <value>{0}のラン間整合：再選択するピーク{1:N0}個、補完するピーク境界{2:N0}個、欠損ピーク{3:N0}個。</value>
+  <data name="FirstPassFdrTask_WriteReconciliationFile_Cross_run_reconciliation_for__0____1__peaks_to_re_pick___2__peak_boundaries_to_impute___3__missing___4__to_widen" xml:space="preserve">
+    <value>{0}のラン間整合：再選択するピーク{1:N0}個、補完するピーク境界{2:N0}個、欠損ピーク{3:N0}個、境界を広げる保持ピーク{4:N0}個。</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="FirstPassFdrTask_WriteRetainedBaseIdSummary_Failed_to_write_the_analysis_wide_list_of_kept_precursor_candidates__0____1___The_next_" xml:space="preserve">

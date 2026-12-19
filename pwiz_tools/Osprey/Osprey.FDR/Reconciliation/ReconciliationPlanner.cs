@@ -53,7 +53,8 @@ namespace pwiz.Osprey.FDR.Reconciliation
         /// <summary>The consensus RT, mapped into the run's measured RT space.</summary>
         public double ExpectedRt { get; set; }
 
-        /// <summary>Half the consensus median peak width, for imputed boundaries.</summary>
+        /// <summary>Half the consensus median peak width, for imputed boundaries and the width
+        /// floor of a re-picked peak.</summary>
         public double HalfWidth { get; set; }
 
         /// <summary>The run's per-peptide RT tolerance a candidate apex must fall within.</summary>
@@ -94,6 +95,15 @@ namespace pwiz.Osprey.FDR.Reconciliation
         // Minimum survivor count for sigma-clipped MAD before falling back to
         // unclipped median.
         private const int SIGMA_CLIP_MIN_SURVIVORS = 20;
+
+        /// <summary>
+        /// Peak boundaries narrower than this fraction of the consensus median peak width are
+        /// widened around their apex (<see cref="ReconcileAction.WidenPeak"/>). Re-integrating a
+        /// 127-run, multi-batch CSF EV experiment in Skyline with floors of 0.6, 0.8 and 1.0
+        /// brought the reference samples' median peptide CV from 36.8% to 32.7%, 30.2% and
+        /// 29.6% (DIA-NN boundaries: 29.9%).
+        /// </summary>
+        public const double MIN_PEAK_WIDTH_FRACTION = 1.0;
 
         /// <summary>
         /// Plan inter-replicate peak reconciliation for all entries across all runs, with each
@@ -307,7 +317,7 @@ namespace pwiz.Osprey.FDR.Reconciliation
                 CwtCandidateSource candidates,
                 IList<KeyValuePair<int, ReconcileAction>> fileActions)
             {
-                var moves = SelectMoves(fileName, refinedCalibration, entries);
+                var moves = SelectMoves(fileName, refinedCalibration, entries, fileActions);
                 if (moves.Count == 0)
                     return;
 
@@ -328,11 +338,18 @@ namespace pwiz.Osprey.FDR.Reconciliation
             /// each one's new peak (<see cref="ReconcileMove.Resolve"/>) once it holds the run's
             /// spectra. <paramref name="refinedCalibration"/> is the file's refit, null when it was
             /// not refit.
+            ///
+            /// <para>An entry already at its expected RT whose boundaries are narrower than the
+            /// consensus peak width keeps its peak but is widened around its apex: appended to
+            /// <paramref name="widenings"/> (when not null) as an (entry index,
+            /// <see cref="ReconcileAction.WidenPeak"/>) pair. Its new boundaries need no CWT
+            /// candidate, so it is decided here rather than moved.</para>
             /// </summary>
             public List<ReconcileMove> SelectMoves(
                 string fileName,
                 RTCalibration refinedCalibration,
-                IReadOnlyList<FdrEntry> entries)
+                IReadOnlyList<FdrEntry> entries,
+                IList<KeyValuePair<int, ReconcileAction>> widenings = null)
             {
                 var moves = new List<ReconcileMove>();
                 if (entries == null)
@@ -396,13 +413,23 @@ namespace pwiz.Osprey.FDR.Reconciliation
                         continue;
 
                     double expectedRt = cal.Predict(consensusEntry.ConsensusLibraryRt);
+                    double halfWidth = consensusEntry.MedianPeakWidth / 2.0;
                     if (IsAtExpectedRt(entry.ApexRt, expectedRt, peptideTolerance))
-                        continue;   // Keep, which is implicit absence
+                    {
+                        // Keep the peak (implicit absence), unless its boundaries are too narrow.
+                        if (widenings != null && IsNarrowerThanConsensus(entry.StartRt, entry.EndRt, halfWidth))
+                        {
+                            widenings.Add(new KeyValuePair<int, ReconcileAction>(entryIdx,
+                                new ReconcileAction.WidenPeak(WidenedStart(entry.StartRt, entry.ApexRt, halfWidth),
+                                    entry.ApexRt, WidenedEnd(entry.EndRt, entry.ApexRt, halfWidth))));
+                        }
+                        continue;
+                    }
                     moves.Add(new ReconcileMove
                     {
                         EntryIndex = entryIdx,
                         ExpectedRt = expectedRt,
-                        HalfWidth = consensusEntry.MedianPeakWidth / 2.0,
+                        HalfWidth = halfWidth,
                         RtTolerance = peptideTolerance,
                     });
                 }
@@ -415,13 +442,16 @@ namespace pwiz.Osprey.FDR.Reconciliation
         /// consensus RT. Uses apex-proximity (not boundary containment) so
         /// wide-tailed wrong-apex peaks are correctly rejected. Ports
         /// <c>determine_reconcile_action</c> in
-        /// <c>osprey/crates/osprey/src/reconciliation.rs</c>.
+        /// <c>osprey/crates/osprey/src/reconciliation.rs</c>, and widens a re-picked
+        /// candidate narrower than the consensus peak width around its apex, as
+        /// <see cref="FilePlanner.SelectMoves"/> widens a kept peak.
         /// </summary>
         /// <param name="apexRt">Current peak's apex RT (measured space, minutes).</param>
         /// <param name="cwtCandidates">The entry's first-pass CWT candidates, in rank order.</param>
         /// <param name="expectedMeasuredRt">Expected RT from the refined calibration.</param>
         /// <param name="rtTolerance">Allowed RT deviation from expected.</param>
-        /// <param name="halfWidth">Half of consensus median peak width (for forced integration).</param>
+        /// <param name="halfWidth">Half of consensus median peak width (for forced integration
+        /// and the width floor).</param>
         public static ReconcileAction DetermineAction(
             double apexRt,
             IReadOnlyList<CwtCandidate> cwtCandidates,
@@ -454,17 +484,46 @@ namespace pwiz.Osprey.FDR.Reconciliation
                 if (bestIdx >= 0)
                 {
                     var c = cwtCandidates[bestIdx];
+                    bool widen = IsNarrowerThanConsensus(c.StartRt, c.EndRt, halfWidth);
                     return new ReconcileAction.UseCwtPeak(
                         candidateIndex: bestIdx,
-                        startRt: c.StartRt,
+                        startRt: widen ? WidenedStart(c.StartRt, c.ApexRt, halfWidth) : c.StartRt,
                         apexRt: c.ApexRt,
-                        endRt: c.EndRt);
+                        endRt: widen ? WidenedEnd(c.EndRt, c.ApexRt, halfWidth) : c.EndRt);
                 }
             }
 
             return new ReconcileAction.ForcedIntegration(
                 expectedRt: expectedMeasuredRt,
                 halfWidth: halfWidth);
+        }
+
+        /// <summary>
+        /// True when boundaries from <paramref name="startRt"/> to <paramref name="endRt"/> are
+        /// narrower than <see cref="MIN_PEAK_WIDTH_FRACTION"/> of the consensus median peak width
+        /// (twice <paramref name="halfWidth"/>).
+        /// </summary>
+        public static bool IsNarrowerThanConsensus(double startRt, double endRt, double halfWidth)
+        {
+            return halfWidth > 0 && endRt - startRt < MIN_PEAK_WIDTH_FRACTION * 2 * halfWidth;
+        }
+
+        /// <summary>
+        /// The start of a peak at <paramref name="apexRt"/> widened to at least
+        /// <paramref name="halfWidth"/> before its apex. Never moves a start that is already earlier.
+        /// </summary>
+        public static double WidenedStart(double startRt, double apexRt, double halfWidth)
+        {
+            return Math.Min(startRt, apexRt - halfWidth);
+        }
+
+        /// <summary>
+        /// The end of a peak at <paramref name="apexRt"/> widened to at least
+        /// <paramref name="halfWidth"/> after its apex. Never moves an end that is already later.
+        /// </summary>
+        public static double WidenedEnd(double endRt, double apexRt, double halfWidth)
+        {
+            return Math.Max(endRt, apexRt + halfWidth);
         }
 
         /// <summary>
