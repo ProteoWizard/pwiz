@@ -333,8 +333,8 @@ namespace pwiz.Skyline.FileUI
                 _instrumentType = value;
 
                 // If scheduled method selected
-                if (!Equals(ExportMethodType.Standard.GetLocalizedString().ToLower(),
-                        comboTargetType.SelectedItem.ToString().ToLower()))
+                if (!string.Equals(ExportMethodType.Standard.GetLocalizedString(),
+                        comboTargetType.SelectedItem.ToString(), StringComparison.CurrentCultureIgnoreCase))
                 {
                     // If single window state changing, and it is no longer possible to
                     // schedule, then switch back to a standard method.

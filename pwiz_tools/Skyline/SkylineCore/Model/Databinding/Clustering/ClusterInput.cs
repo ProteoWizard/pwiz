@@ -25,7 +25,6 @@ using pwiz.Common.DataAnalysis.Clustering;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Clustering;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Model.Databinding;
 
 namespace pwiz.Skyline.Model.Databinding.Clustering
 {

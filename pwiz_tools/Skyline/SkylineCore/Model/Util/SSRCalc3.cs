@@ -36,6 +36,7 @@ namespace pwiz.Skyline.Model.Util
 
 // ReSharper disable InconsistentNaming
 // ReSharper disable CharImplicitlyConvertedToNumeric
+// ReSharper disable ConfusingCharAsIndex
     public class SSRCalc3 : IRetentionScoreCalculator
     {
         /* Lookup table data.  These are translations of the .h table in C which is a    */
@@ -1461,6 +1462,7 @@ namespace pwiz.Skyline.Model.Util
             return sb.ToString();
         }        
     }
+    // ReSharper restore ConfusingCharAsIndex
     // ReSharper restore CharImplicitlyConvertedToNumeric
     // ReSharper restore InconsistentNaming
 }
