@@ -25,6 +25,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
+using System.IO.Pipes;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -1385,6 +1386,9 @@ namespace SkylineNightly
             if (File.Exists(logFile))
             {
                 var log = File.ReadAllText(logFile);
+                var hangReport = GetHangReportPath(logFile);
+                if (File.Exists(hangReport))
+                    log += File.ReadAllText(hangReport);
                 XDocument doc = XDocument.Parse(xml);
                 if (doc.Root != null)
                 {
@@ -1444,6 +1448,15 @@ namespace SkylineNightly
         public string GetLatestLog()
         {
             return GetLatestLog(_logDir);
+        }
+
+        /// <summary>
+        /// Where <see cref="LogFileMonitor"/> writes the hang report for a run's log. Not a ".log"
+        /// file, so <see cref="GetLatestLog(string)"/> never mistakes it for a run's log.
+        /// </summary>
+        public static string GetHangReportPath(string logFile)
+        {
+            return Path.ChangeExtension(logFile, ".hang.txt");
         }
 
         public static string GetLatestLog(string logDir)
@@ -1719,24 +1732,81 @@ namespace SkylineNightly
             }
         }
 
+        // Must match NightlyListener.PIPE_NAME in SkylineTester's TabNightly.cs
+        private const string END_TIME_PIPE_NAME = "SkylineNightly.SetEndTime";
+        private const int END_TIME_PIPE_CONNECT_MSEC = 1000;
+        // SkylineTester replies after changing its stop timer on its UI thread, which may be busy
+        private const int END_TIME_PIPE_REPLY_MSEC = 10000;
+
         private static readonly ChannelFactory<IEndTimeSetter> END_TIME_SETTER_FACTORY =
             new ChannelFactory<IEndTimeSetter>(new NetNamedPipeBinding(), new EndpointAddress("net.pipe://localhost/Nightly/SetEndTime"));
 
-        // Set the end time of an already running nightly run (e.g. if there is a hang and we want to give more time for someone to attach a debugger)
+        /// <summary>
+        /// Sets the end time of an already running nightly run (e.g. on a hang, to give someone time to
+        /// attach a debugger). A .NET 10 SkylineTester listens on a plain named pipe; a .NET Framework
+        /// SkylineTester (the release branch until it moves to .NET 10) hosts a WCF endpoint instead.
+        /// WCF is tried first: with no endpoint it fails at once, while the pipe waits out its connect
+        /// timeout, and failed attempts are retried every second.
+        /// </summary>
         public bool SetEndTime(DateTime endTime)
         {
-            Exception exception = null;
+            string result;
+            var wcfError = TrySetEndTimeByWcf(endTime);
+            if (wcfError == null)
+            {
+                result = "OK (WCF)";
+            }
+            else
+            {
+                var pipeError = TrySetEndTimeByPipe(endTime);
+                result = pipeError == null
+                    ? "OK (pipe)"
+                    : string.Format("WCF: {0} pipe: {1}", wcfError, pipeError);
+            }
+            Log(string.Format("Setting nightly end time to {0} {1}: {2}",
+                endTime.ToShortDateString(), endTime.ToShortTimeString(), result));
+            return result.StartsWith("OK");
+        }
+
+        private static string TrySetEndTimeByPipe(DateTime endTime)
+        {
+            // One deadline for the write and the reply, so that a server which accepts the connection
+            // and then neither reads nor replies cannot block this. Asynchronous (overlapped), so that
+            // canceling really ends a pending write or read.
+            using var deadline = new CancellationTokenSource(END_TIME_PIPE_REPLY_MSEC);
             try
             {
-                END_TIME_SETTER_FACTORY.CreateChannel().SetEndTime(endTime);
+                using var client = new NamedPipeClientStream(".", END_TIME_PIPE_NAME, PipeDirection.InOut,
+                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                client.Connect(END_TIME_PIPE_CONNECT_MSEC);
+                var request = Encoding.UTF8.GetBytes(
+                    endTime.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture) + "\n");
+                client.WriteAsync(request, 0, request.Length, deadline.Token).Wait();
+                using var reader = new StreamReader(client, Encoding.UTF8, false, 1024, true);
+                var reply = reader.ReadLineAsync(deadline.Token).AsTask().Result;
+                return Equals(reply, "OK") ? null : reply ?? "No reply";
+            }
+            catch (Exception) when (deadline.IsCancellationRequested)
+            {
+                return string.Format("No reply in {0} seconds", END_TIME_PIPE_REPLY_MSEC / 1000);
             }
             catch (Exception x)
             {
-                exception = x;
+                return x.Message;
             }
-            Log(string.Format("Setting nightly end time to {0} {1}: {2}",
-                endTime.ToShortDateString(), endTime.ToShortTimeString(), exception == null ? "OK" : exception.Message));
-            return exception == null;
+        }
+
+        private static string TrySetEndTimeByWcf(DateTime endTime)
+        {
+            try
+            {
+                END_TIME_SETTER_FACTORY.CreateChannel().SetEndTime(endTime);
+                return null;
+            }
+            catch (Exception x)
+            {
+                return x.Message;
+            }
         }
 
         // Allows SkylineNightly to change the stop time of a nightly run via IPC

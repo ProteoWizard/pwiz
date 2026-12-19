@@ -27,7 +27,7 @@
     race the same extraction.
 
     Two shared-path collisions had to be fixed before any of this was possible (both in
-    2026-09-05 commits): SQLite.Interop.dll was overwritten unconditionally while
+    2026-09-05 commits): the native SQLite library was overwritten unconditionally while
     being held open by the other lane, and the run root was keyed on a whole-second
     timestamp so lanes started in the same second shared - and deleted - one
     directory. Do not assume new shared state is safe; add it per-lane or stage it once.

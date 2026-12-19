@@ -21,8 +21,8 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util.Extensions;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.Skyline.UtilUI;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -30,6 +30,7 @@ using System.Linq;
 using System.Text;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Util;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Reflection;
@@ -276,6 +277,7 @@ namespace pwiz.Skyline.ToolsUI
                     try
                     {
                         p.StartInfo.UseShellExecute = false;
+                        new PrivateDotNetRuntime().ShareWith(p.StartInfo);
                         p.Start();
                         if (toolDesc.OutputToImmediateWindow)
                         {

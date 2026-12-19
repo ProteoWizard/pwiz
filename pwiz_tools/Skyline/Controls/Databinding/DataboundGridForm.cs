@@ -25,7 +25,7 @@ using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Controls;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Databinding;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 // This code is associated with the DocumentGrid.
 
@@ -90,7 +90,7 @@ namespace pwiz.Skyline.Controls.Databinding
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            var skylineWindow = (BindingListSource.ViewInfo.DataSchema as SkylineDataSchema)?.SkylineWindow;
+            var skylineWindow = (BindingListSource.ViewInfo.DataSchema as SkylineDataSchema)?.GetSkylineWindow();
             if (skylineWindow != null)
             {
                 switch (keyData)

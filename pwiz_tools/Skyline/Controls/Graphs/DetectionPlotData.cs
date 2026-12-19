@@ -18,6 +18,7 @@
  */
 
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Util;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,7 +26,6 @@ using System.Threading;
 using JetBrains.Annotations;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil.Caching;
-using pwiz.Skyline.Util;
 using System.Runtime.CompilerServices;
 
 // ReSharper disable InconsistentlySynchronizedField

@@ -24,7 +24,8 @@ using Ionic.Zip;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Controls.Startup
 {
@@ -87,7 +88,7 @@ namespace pwiz.Skyline.Controls.Startup
             }
             catch (Exception exception)
             {
-                ExceptionUtil.DisplayOrReportException(Program.MainWindow, exception);
+                ExceptionUtilUI.DisplayOrReportException(Program.MainWindow, exception);
             }
             finally
             {

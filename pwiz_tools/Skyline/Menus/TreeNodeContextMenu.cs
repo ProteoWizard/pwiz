@@ -29,9 +29,10 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Menus
 {
@@ -41,7 +42,7 @@ namespace pwiz.Skyline.Menus
         {
             InitializeComponent();
             // Shown by code rather than attached to the tree, so no form's load reaches it
-            DpiIcons.PrepareIcons(contextMenuTreeNode, typeof(Resources));
+            DpiIcons.PrepareIcons(contextMenuTreeNode, typeof(ImageResources));
         }
 
         public new ContextMenuStrip ContextMenuStrip => contextMenuTreeNode;

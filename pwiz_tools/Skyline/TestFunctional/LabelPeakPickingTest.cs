@@ -27,9 +27,9 @@ using pwiz.Skyline.EditUI;
 using pwiz.Skyline.FileUI;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results.Scoring;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -89,6 +89,11 @@ namespace pwiz.SkylineTestFunctional
         [TestMethod]
         public void TestLabelPeakPicking()
         {
+            // The data is SCIEX's, with no mzML copy of it, so there is nothing to test when the
+            // SCIEX reader is not available (a ProteoWizard built without vendor readers, or not on Windows)
+            if (!ExtensionTestContext.CanImportAbWiff)
+                return;
+
             TestFilesZip = @"TestFunctional\LabelPeakPickingTest.zip";
             RunFunctionalTest();
         }

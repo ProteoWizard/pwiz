@@ -33,9 +33,10 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Koina.Models;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.FileUI.PeptideSearch
 {
@@ -402,7 +403,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                         doc.Settings.PeptideSettings.Libraries.ChangeLibraries(librarySpecs, libraries)))),
                 FormSettings.EntryCreator.Create);
 
-            using var importPeptideSearchDlg = new ImportPeptideSearchDlg(SkylineWindow, _libraryManager, ImportPeptideSearchDlg.Workflow.dia,
+            using var importPeptideSearchDlg = new ImportPeptideSearchDlg(SkylineWindow, _libraryManager, PeptideSearchWizardDlg.Workflow.dia,
                 WideWindowResults.FoundResultsFiles, ImportFastaControl.ImportSettings, libraryPaths);
 
             if (importPeptideSearchDlg.ShowDialog(this) == DialogResult.OK)

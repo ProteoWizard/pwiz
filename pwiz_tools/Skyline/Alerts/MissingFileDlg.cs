@@ -21,7 +21,7 @@ using System.IO;
 using System.Windows.Forms;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Alerts
 {
@@ -32,7 +32,7 @@ namespace pwiz.Skyline.Alerts
         public MissingFileDlg()
         {
             InitializeComponent();
-            Text = Program.Name;
+            Text = ProgramContext.Name;
             TEXT = labelMessage.Text;
         }
 
