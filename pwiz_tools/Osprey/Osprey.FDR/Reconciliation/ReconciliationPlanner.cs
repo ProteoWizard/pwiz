@@ -98,10 +98,12 @@ namespace pwiz.Osprey.FDR.Reconciliation
 
         /// <summary>
         /// Peak boundaries narrower than this fraction of the consensus median peak width are
-        /// widened around their apex (<see cref="ReconcileAction.WidenPeak"/>). Re-integrating a
-        /// 127-run, multi-batch CSF EV experiment in Skyline with floors of 0.6, 0.8 and 1.0
-        /// brought the reference samples' median peptide CV from 36.8% to 32.7%, 30.2% and
-        /// 29.6% (DIA-NN boundaries: 29.9%).
+        /// widened around their apex (<see cref="ReconcileAction.WidenPeak"/>). The fraction
+        /// only decides WHICH peaks are widened: a widened side always goes out to the full
+        /// consensus half-width, whatever the fraction. Re-integrating a 127-run, multi-batch
+        /// CSF EV experiment in Skyline with floors of 0.6, 0.8 and 1.0 brought the reference
+        /// samples' median peptide CV from 36.8% to 32.7%, 30.2% and 29.6% (DIA-NN
+        /// boundaries: 29.9%).
         /// </summary>
         public const double MIN_PEAK_WIDTH_FRACTION = 1.0;
 

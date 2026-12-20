@@ -658,7 +658,10 @@ v4 removed four fields v2/v3 carried - `file_stems`, `first_pass_base_ids`, `lib
 the analysis-wide retained summary, and the embedded stamp covers search and library identity.
 On the 82-run SEA-AD cohort `first_pass_base_ids` alone was ~466 MB of identical copies.
 
-v5 added `widen_peak_actions`.
+v5 added `widen_peak_actions`. The format version is also a term of the `PerFileRescoring` and
+`SecondPassFDR` validity keys (`;reconfile=5`), so a run rescored under an earlier plan is not
+taken as done on a resume, even by a build that stamps the same version (a same-day rebuild, or
+`OSPREY_VERSION_OVERRIDE`).
 
 ### Cross-impl comparison
 

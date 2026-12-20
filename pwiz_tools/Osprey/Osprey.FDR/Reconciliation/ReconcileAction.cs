@@ -106,7 +106,11 @@ namespace pwiz.Osprey.FDR.Reconciliation
             /// <summary>Widened peak start RT (measured space, minutes).</summary>
             public double StartRt { get; }
 
-            /// <summary>Peak apex RT, unchanged (measured space, minutes).</summary>
+            /// <summary>
+            /// The first-pass peak apex RT the widened range is centred on (measured space,
+            /// minutes). The rescore takes its own apex as the most intense point of the
+            /// reference XIC inside the widened range, so the apex it reports can differ.
+            /// </summary>
             public double ApexRt { get; }
 
             /// <summary>Widened peak end RT (measured space, minutes).</summary>
