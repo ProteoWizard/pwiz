@@ -22,6 +22,8 @@ using System.Diagnostics;
 using System.IO;
 using Pwiz.Analysis;
 using Pwiz.Data.Common.Cv;
+using Pwiz.Data.Common.Params;
+using Pwiz.Data.MsData.Processing;
 using Pwiz.Data.MsData.Spectra;
 using pwiz.Osprey.Demux;
 
@@ -35,14 +37,19 @@ namespace pwiz.Osprey.DemuxTool
     /// </summary>
     internal sealed class StaggeredDemuxSpectrumList : SpectrumListWrapper
     {
+        /// <summary>The name of the demultiplexing step in the output's data processing.</summary>
+        public const string DEMULTIPLEXING = @"Osprey demultiplexing";
+
         private readonly StaggeredDemuxPipeline _pipeline;
         private readonly bool _centroided; // the demultiplexed spectra are centroids, whatever the input was
+        private readonly DataProcessing _dataProcessing; // the source's, then the demultiplexing
         private long _sourceTicks, _peaksTicks; // with the solve profile: the acquired spectra read, and the peaks got
         // The acquired spectrum the last demultiplexed output was built on, as read (metadata only), and its index.
         private Spectrum _acquired;
         private int _acquiredIndex = -1;
 
-        public StaggeredDemuxSpectrumList(ISpectrumList inner, ScanningDemuxOptions options, TextWriter log)
+        public StaggeredDemuxSpectrumList(ISpectrumList inner, ScanningDemuxOptions options, MzmlProvenance provenance,
+            TextWriter log)
             : base(inner)
         {
             _pipeline = new StaggeredDemuxPipeline(new PwizDemuxSource(inner), options, log);
@@ -50,6 +57,14 @@ namespace pwiz.Osprey.DemuxTool
             // Its shares written as profile (--joint-profile) stay profile, and the other solves' output follows
             // their input.
             _centroided = options.Joint && (!options.JointApportion || options.JointCentroid);
+            _dataProcessing = provenance.Extend(inner.DataProcessing, DEMULTIPLEXING, _centroided,
+                new UserParam(@"acquisition scheme", @"stepped overlapping windows"),
+                new UserParam(@"solve", options.Joint ? @"joint profile solve" : @"per-channel solve"));
+        }
+
+        public override DataProcessing DataProcessing
+        {
+            get { return _dataProcessing; }
         }
 
         public long Channels
@@ -145,11 +160,10 @@ namespace pwiz.Osprey.DemuxTool
             spectrum.Id = _pipeline.OutputId(spectrum.Id, index);
             if (passThrough)
                 return spectrum;
+            // A demultiplexed spectrum has this list's data processing, whatever its acquired spectrum named.
+            spectrum.DataProcessing = null;
             var demuxBin = _pipeline.BinOf(index);
-            var window = spectrum.Precursors[0].IsolationWindow;
-            window.Set(CVID.MS_isolation_window_target_m_z, demuxBin.Center, CVID.MS_m_z);
-            window.Set(CVID.MS_isolation_window_lower_offset, demuxBin.Width / 2, CVID.MS_m_z);
-            window.Set(CVID.MS_isolation_window_upper_offset, demuxBin.Width / 2, CVID.MS_m_z);
+            SpectrumSummary.SetWindow(spectrum, demuxBin.Center, demuxBin.Width / 2);
             if (_centroided)
                 ScanningDemuxSpectrumList.MarkCentroid(spectrum);
             if (!getBinaryData)
@@ -162,7 +176,7 @@ namespace pwiz.Osprey.DemuxTool
             double perIon = _pipeline.IntensityPerIon(index);
             for (int i = 0; i < ions.Length; i++)
                 counts[i] = ions[i] * perIon;
-            spectrum.SetMZIntensityArrays(mz, counts, CVID.MS_number_of_detector_counts);
+            SpectrumSummary.SetPeaks(spectrum, mz, counts, CVID.MS_number_of_detector_counts);
             return spectrum;
         }
     }

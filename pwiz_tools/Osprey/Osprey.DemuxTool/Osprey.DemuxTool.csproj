@@ -6,6 +6,10 @@
     <AssemblyName>Osprey.DemuxTool</AssemblyName>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Osprey.Test" />
+  </ItemGroup>
+
   <!-- An evaluation tool: reads a vendor file (SCIEX .wiff2, Thermo .raw) or an mzML with
        pwiz-sharp, demultiplexes it with Osprey.Demux and writes mzML, so the demultiplexing can
        be judged by any search engine. Vendor reading needs a build with -VendorReader. -->

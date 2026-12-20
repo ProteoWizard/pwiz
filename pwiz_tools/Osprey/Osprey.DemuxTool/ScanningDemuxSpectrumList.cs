@@ -20,10 +20,13 @@
 
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Pwiz.Analysis;
 using Pwiz.Data.Common.Cv;
+using Pwiz.Data.Common.Params;
+using Pwiz.Data.MsData.Processing;
 using Pwiz.Data.MsData.Spectra;
 using pwiz.Osprey.Demux;
 
@@ -40,6 +43,7 @@ namespace pwiz.Osprey.DemuxTool
         private readonly ScanningDemuxOptions _options;
         private readonly PwizDemuxSource _describe;
         private readonly ScanningDemuxPipeline _pipeline;
+        private readonly DataProcessing _dataProcessing; // the source's, then the demultiplexing
         private readonly object _lock = new object();
         private readonly Dictionary<int, Spectrum> _reading = new Dictionary<int, Spectrum>(); // read, points not yet released
         private readonly Dictionary<int, Spectrum> _headers = new Dictionary<int, Spectrum>(); // by acquired index, peaks dropped
@@ -47,12 +51,24 @@ namespace pwiz.Osprey.DemuxTool
         private long _surveyTicks, _centroidTicks, _peaksTicks;
 
         public ScanningDemuxSpectrumList(ISpectrumList inner, ScanningKernel kernel, ScanningDemuxOptions options,
-            TextWriter log)
+            MzmlProvenance provenance, TextWriter log)
             : base(inner)
         {
             _options = options;
             _describe = new PwizDemuxSource(inner);
             _pipeline = new ScanningDemuxPipeline(this, kernel, options, log);
+            // Every layout spectrum is written as centroids; the joint solve makes them from the profile.
+            _dataProcessing = provenance.Extend(inner.DataProcessing, StaggeredDemuxSpectrumList.DEMULTIPLEXING, options.Joint,
+                new UserParam(@"acquisition scheme", @"scanning quadrupole"),
+                new UserParam(@"solve", options.Joint ? @"joint profile solve" : @"per-channel solve"),
+                new UserParam(@"output layout", options.Raw ? @"raw" : options.Layout.Name),
+                new UserParam(@"quadrupole transmission", kernel.Descriptor),
+                new UserParam(@"counts per ion", options.CountsPerIon.ToString(@"R", CultureInfo.InvariantCulture), @"xsd:double"));
+        }
+
+        public override DataProcessing DataProcessing
+        {
+            get { return _dataProcessing; }
         }
 
         public int CycleCount
@@ -146,8 +162,9 @@ namespace pwiz.Osprey.DemuxTool
                         _centroidTicks += Stopwatch.GetTimestamp() - t1;
                     if (centroids.HasValue)
                     {
-                        survey.SetMZIntensityArrays(centroids.Value.Mz, centroids.Value.Counts, CVID.MS_number_of_detector_counts);
+                        SpectrumSummary.SetPeaks(survey, centroids.Value.Mz, centroids.Value.Counts, CVID.MS_number_of_detector_counts);
                         MarkCentroid(survey);
+                        survey.DataProcessing = null;
                     }
                 }
                 return survey;
@@ -168,18 +185,17 @@ namespace pwiz.Osprey.DemuxTool
             spectrum ??= Inner.GetSpectrum(baseIndex);
             spectrum.Index = index;
             MarkCentroid(spectrum);
+            // A demultiplexed spectrum has this list's data processing, whatever its acquired spectrum named.
+            spectrum.DataProcessing = null;
 
             _pipeline.WindowOf(index, out double lo, out double hi);
-            var window = spectrum.Precursors[0].IsolationWindow;
-            window.Set(CVID.MS_isolation_window_target_m_z, 0.5 * (lo + hi), CVID.MS_m_z);
-            window.Set(CVID.MS_isolation_window_lower_offset, 0.5 * (hi - lo), CVID.MS_m_z);
-            window.Set(CVID.MS_isolation_window_upper_offset, 0.5 * (hi - lo), CVID.MS_m_z);
+            SpectrumSummary.SetWindow(spectrum, 0.5 * (lo + hi), 0.5 * (hi - lo));
             if (!getBinaryData)
                 return spectrum;
             var counts = new double[peaks.Ions.Length];
             for (int i = 0; i < peaks.Ions.Length; i++)
                 counts[i] = peaks.Ions[i] * _options.CountsPerIon;
-            spectrum.SetMZIntensityArrays(peaks.Mz, counts, CVID.MS_number_of_detector_counts);
+            SpectrumSummary.SetPeaks(spectrum, peaks.Mz, counts, CVID.MS_number_of_detector_counts);
             return spectrum;
         }
 

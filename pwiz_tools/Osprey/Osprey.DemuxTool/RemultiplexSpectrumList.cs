@@ -25,6 +25,8 @@ using System.IO;
 using System.Linq;
 using Pwiz.Analysis;
 using Pwiz.Data.Common.Cv;
+using Pwiz.Data.Common.Params;
+using Pwiz.Data.MsData.Processing;
 using Pwiz.Data.MsData.Spectra;
 
 namespace pwiz.Osprey.DemuxTool
@@ -46,10 +48,13 @@ namespace pwiz.Osprey.DemuxTool
 
         private readonly List<int[]> _members = new List<int[]>();   // per output: inner indices (one for MS1)
         private readonly List<int> _group = new List<int>();          // per output: group within its cycle, -1 for MS1
+        private readonly DataProcessing _dataProcessing;              // the source's, then the remultiplexing
 
-        public RemultiplexSpectrumList(ISpectrumList inner, int k, TextWriter log)
+        public RemultiplexSpectrumList(ISpectrumList inner, int k, MzmlProvenance provenance, TextWriter log)
             : base(inner)
         {
+            _dataProcessing = provenance.Extend(inner.DataProcessing, @"Osprey remultiplexing", false,
+                new UserParam(@"adjacent windows summed", k.ToString(CultureInfo.InvariantCulture), @"xsd:int"));
             var cycle = new List<(int Index, double Center)>();
             int cycles = 0;
             for (int i = 0; i < inner.Count; i++)
@@ -71,6 +76,11 @@ namespace pwiz.Osprey.DemuxTool
             }
             cycles += Flush(cycle, cycles, k);
             log.WriteLine(@"Remultiplexed {0} cycles into {1}-fold staggered windows: {2} spectra", cycles, k, _members.Count);
+        }
+
+        public override DataProcessing DataProcessing
+        {
+            get { return _dataProcessing; }
         }
 
         public override int Count
@@ -114,25 +124,18 @@ namespace pwiz.Osprey.DemuxTool
                     throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, @"Remultiplexing sums spectra through their fill times; {0} has none.", spectrum.Id));
                 fillSum += fill;
             }
-            var isolation = first.Precursors[0].IsolationWindow;
-            isolation.Set(CVID.MS_isolation_window_target_m_z, (lower + upper) / 2, CVID.MS_m_z);
-            isolation.Set(CVID.MS_isolation_window_lower_offset, (upper - lower) / 2, CVID.MS_m_z);
-            isolation.Set(CVID.MS_isolation_window_upper_offset, (upper - lower) / 2, CVID.MS_m_z);
+            // The summed window's precursor is its center; the first member's selected-ion intensity and its peaks'
+            // summary terms describe that member alone.
+            first.DataProcessing = null;
+            SpectrumSummary.SetWindow(first, (lower + upper) / 2, (upper - lower) / 2);
             var firstScan = first.ScanList.Scans[0];
             firstScan.Set(CVID.MS_scan_start_time, timeSum / spectra.Length, CVID.UO_minute);
             firstScan.Set(CVID.MS_ion_injection_time, fillSum, CVID.UO_millisecond);
-            // The summed window's precursor is its center, as msconvert's demultiplexer writes a bin's; the first member's
-            // selected-ion intensity and its peaks' summary terms describe that member alone.
-            foreach (var selected in first.Precursors[0].SelectedIons)
-            {
-                selected.Set(CVID.MS_selected_ion_m_z, (lower + upper) / 2, CVID.MS_m_z);
-                selected.CVParams.RemoveAll(p => p.Cvid == CVID.MS_peak_intensity);
-            }
-            first.Params.CVParams.RemoveAll(p => p.Cvid == CVID.MS_total_ion_current || p.Cvid == CVID.MS_base_peak_m_z ||
-                p.Cvid == CVID.MS_base_peak_intensity || p.Cvid == CVID.MS_lowest_observed_m_z ||
-                p.Cvid == CVID.MS_highest_observed_m_z);
             if (!getBinaryData)
+            {
+                SpectrumSummary.Update(first);
                 return first;
+            }
 
             // Every member's points as ions (intensity x fill time), merged by m/z, back to a rate over the summed fill.
             var points = new List<(double Mz, double Ions)>();
@@ -162,7 +165,7 @@ namespace pwiz.Osprey.DemuxTool
             }
             for (int i = 0; i < outIntensity.Count; i++)
                 outIntensity[i] /= fillSum;
-            first.SetMZIntensityArrays(outMz.ToArray(), outIntensity.ToArray(), CVID.MS_number_of_detector_counts);
+            SpectrumSummary.SetPeaks(first, outMz.ToArray(), outIntensity.ToArray(), CVID.MS_number_of_detector_counts);
             return first;
         }
 

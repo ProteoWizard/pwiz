@@ -480,6 +480,24 @@ the raw data into +5% identifications (below). The simulation is in pwiz-ai
 - **Measured gain.** Together these made the solve about 3 times faster than the dense version, on
   the same machine and load.
 
+### The mzML and its provenance
+
+`Osprey.DemuxTool` writes mzML only through ProteoWizard's own writer (`MSDataFile.Write`). Each
+file records how it was made:
+- **Software.** `Osprey.DemuxTool` and its build version (with the commit) are added to the
+  software list, after the instrument's and ProteoWizard's. The PSI-MS vocabulary has no term for
+  the tool, so it uses `custom unreleased software tool` (MS:1000799) with the tool's name as the
+  value.
+- **Data processing.** Each step the tool ran (demultiplexing, centroiding, remultiplexing) is a
+  method of the spectra's data processing, credited to the tool and with its main settings. The last
+  method is the conversion to mzML with the full command line. Earlier steps recorded by
+  ProteoWizard, or by a previous run of the tool, are kept ahead of these.
+- **Source files.** Each source file still on disk gets its SHA-1, as msconvert writes it.
+
+A spectrum the tool rewrites also describes itself: its total ion current, base peak and observed
+m/z range are computed from the peaks written, and a demultiplexed spectrum's selected ion is the
+center of its bin. `DemuxToolMzmlTest` checks all of this on files the tool writes.
+
 ### Output: staggered data
 
 As in the overlap demultiplexer and msconvert, each acquired spectrum becomes one spectrum per

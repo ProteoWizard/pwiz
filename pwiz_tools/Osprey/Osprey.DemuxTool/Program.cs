@@ -26,6 +26,7 @@ using System.IO;
 using System.Linq;
 using Pwiz.Analysis;
 using Pwiz.Data.Common.Cv;
+using Pwiz.Data.Common.Params;
 using Pwiz.Data.MsData;
 using Pwiz.Data.MsData.Encoding;
 using Pwiz.Data.MsData.Readers;
@@ -51,7 +52,7 @@ namespace pwiz.Osprey.DemuxTool
             @" [--channel-th T] [--ions] [--ion-response A] [--elution-fwhm S] [--elution-param Name=Value] [--thin N] [--peak-sigma-th S] [--joint-fitted] [--joint-profile] [--joint-centrix] [--joint-centrix-fit] [--filter F]" +
             @" [--remultiplex K] [--centrix-sigma S] [--centrix-sigma-ms1 S] [--centrix-param Name=Value]"; // Arg literal OK: DemuxTool's own option vocabulary
 
-        private static int Main(string[] args)
+        internal static int Main(string[] args)
         {
             string input = null, output = null, kernelPath = null;
             int remultiplex = 0;
@@ -404,8 +405,12 @@ namespace pwiz.Osprey.DemuxTool
             // appended, as Osprey's own reader does on load.
             ReaderList.AdditionalReaders.Add(new Pwiz.Vendor.Sciex.Reader_Sciex());
             ReaderList.AdditionalReaders.Add(new Pwiz.Vendor.Thermo.Reader_Thermo());
-            var msd = new MSData();
+            // Disposed on the way out, which closes the input: a caller in this process may read or delete it next.
+            using var msd = new MSData();
             ReaderList.Default.Read(input, msd);
+            // As msconvert does: each source file that is at hand is identified by its checksum.
+            MSDataFile.CalculateSha1Checksums(msd);
+            var provenance = new MzmlProvenance(msd, args);
             var spectra = msd.Run.SpectrumList;
             Console.WriteLine(@"Opened {0} spectra in {1:F0} s", spectra.Count, stopwatch.Elapsed.TotalSeconds);
             if (!countsPerIonSet && !noDemux)
@@ -431,7 +436,9 @@ namespace pwiz.Osprey.DemuxTool
                 // vendor's centroids: dense survey scans need a peak model, which this grouping lacks.
                 if (SpectrumList_PeakPicker.SupportsVendorPeakPicking(input))
                     spectra = new SpectrumList_PeakPicker(spectra, null, true, @"1");
-                spectra = new SpectrumList_PeakPicker(spectra, new EventPeakDetector(), false, @"2-");
+                var events = new SpectrumList_PeakPicker(spectra, new EventPeakDetector(), false, @"2-");
+                provenance.Claim(events);
+                spectra = events;
                 Console.WriteLine(@"Event centroiding (MS2; MS1 vendor): {0}", input);
             }
             else if (options.Joint && options.JointMs1)
@@ -491,8 +498,8 @@ namespace pwiz.Osprey.DemuxTool
             StaggeredDemuxSpectrumList stepped = null;
             if (remultiplex > 1)
             {
-                msd.Run.SpectrumList = new RemultiplexSpectrumList(spectra, remultiplex, Console.Out);
-                WriteMzml(msd, output);
+                msd.Run.SpectrumList = new RemultiplexSpectrumList(spectra, remultiplex, provenance, Console.Out);
+                WriteMzml(msd, output, provenance);
                 Console.WriteLine(@"Wrote {0} in {1:F0} s", output, stopwatch.Elapsed.TotalSeconds);
                 return 0;
             }
@@ -502,21 +509,21 @@ namespace pwiz.Osprey.DemuxTool
                 if (filters.Count > 0)
                     msd.Run.ChromatogramList = null;
                 msd.Run.SpectrumList = centrix
-                    ? CentrixCentroided(spectra, spectra, centrixMs2, centrixSigmaMs1, centrixSigmaMs2)
+                    ? CentrixCentroided(spectra, spectra, centrixMs2, centrixSigmaMs1, centrixSigmaMs2, provenance)
                     : spectra;
-                WriteMzml(msd, output);
+                WriteMzml(msd, output, provenance);
                 Console.WriteLine(@"Wrote {0} in {1:F0} s", output, stopwatch.Elapsed.TotalSeconds);
                 return 0;
             }
             if (staggered)
             {
-                stepped = new StaggeredDemuxSpectrumList(spectra, options, Console.Out);
+                stepped = new StaggeredDemuxSpectrumList(spectra, options, provenance, Console.Out);
                 msd.Run.SpectrumList = stepped;
                 Console.WriteLine(@"Indexed in {0:F0} s; writing {1} spectra", stopwatch.Elapsed.TotalSeconds, stepped.Count);
             }
             else
             {
-                scanning = new ScanningDemuxSpectrumList(spectra, kernel, options, Console.Out);
+                scanning = new ScanningDemuxSpectrumList(spectra, kernel, options, provenance, Console.Out);
                 msd.Run.SpectrumList = scanning;
                 Console.WriteLine(@"Indexed {0} sweeps in {1:F0} s; writing sweeps {2}-{3}, {4} spectra",
                     scanning.CycleCount, stopwatch.Elapsed.TotalSeconds, scanning.FirstCycle, scanning.LastCycle,
@@ -524,10 +531,13 @@ namespace pwiz.Osprey.DemuxTool
             }
             // The demultiplexed profile centroided as it is written.
             if (centrix)
-                msd.Run.SpectrumList = CentrixCentroided(msd.Run.SpectrumList, spectra, centrixMs2, centrixSigmaMs1, centrixSigmaMs2);
+            {
+                msd.Run.SpectrumList = CentrixCentroided(msd.Run.SpectrumList, spectra, centrixMs2, centrixSigmaMs1, centrixSigmaMs2,
+                    provenance);
+            }
 
             var writing = Stopwatch.StartNew();
-            WriteMzml(msd, output);
+            WriteMzml(msd, output, provenance);
             double writeSeconds = writing.Elapsed.TotalSeconds;
 
             long channels = stepped?.Channels ?? scanning.Channels;
@@ -602,7 +612,7 @@ namespace pwiz.Osprey.DemuxTool
         /// spectra, sampled across the run before any demultiplexing (<see cref="CentrixCalibration"/>).
         /// </summary>
         private static ISpectrumList CentrixCentroided(ISpectrumList spectra, ISpectrumList source, CentrixParams settings,
-            double sigmaMs1, double sigmaMs2)
+            double sigmaMs1, double sigmaMs2, MzmlProvenance provenance)
         {
             if (!(sigmaMs1 > 0) || !(sigmaMs2 > 0))
             {
@@ -628,13 +638,26 @@ namespace pwiz.Osprey.DemuxTool
             var ms2 = settings.Copy();
             ms2.SigmaTh = sigmaMs2;
             Console.WriteLine(@"Centrix centroiding: sigma {0:F3} Th MS1, {1:F3} Th MS2", sigmaMs1, sigmaMs2);
-            spectra = new SpectrumList_PeakPicker(spectra, new CentrixPeakDetector(ms1), false, @"1");
-            return new SpectrumList_PeakPicker(spectra, new CentrixPeakDetector(ms2), false, @"2-");
+            var pickedMs1 = new SpectrumList_PeakPicker(spectra, new CentrixPeakDetector(ms1), false, @"1");
+            provenance.Claim(pickedMs1, new UserParam(@"ms level", @"1"), SigmaSetting(sigmaMs1));
+            var pickedMs2 = new SpectrumList_PeakPicker(pickedMs1, new CentrixPeakDetector(ms2), false, @"2-");
+            provenance.Claim(pickedMs2, new UserParam(@"ms level", @"2-"), SigmaSetting(sigmaMs2));
+            return pickedMs2;
         }
 
-        /// <summary>Writes the mzML through a partial file, so an interrupted run leaves no output that looks finished.</summary>
-        private static void WriteMzml(MSData msd, string output)
+        /// <summary>A Centrix peak sigma as a setting of its data processing method: measured from the run when not given.</summary>
+        private static UserParam SigmaSetting(double sigma)
         {
+            return new UserParam(@"peak sigma", sigma.ToString(@"R", CultureInfo.InvariantCulture), @"xsd:double", CVID.MS_m_z);
+        }
+
+        /// <summary>
+        /// Writes the mzML, with the record of what this program did to it (<see cref="MzmlProvenance.Finish"/>), through
+        /// a partial file, so an interrupted run leaves no output that looks finished.
+        /// </summary>
+        private static void WriteMzml(MSData msd, string output, MzmlProvenance provenance)
+        {
+            provenance.Finish(msd);
             var config = new WriteConfig { Format = WriteFormat.Mzml };
             config.EncoderConfig.Precision = BinaryPrecision.Bits32;
             config.EncoderConfig.PrecisionOverrides[CVID.MS_m_z_array] = BinaryPrecision.Bits64;
