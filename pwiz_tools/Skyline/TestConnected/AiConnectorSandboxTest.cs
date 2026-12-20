@@ -29,9 +29,9 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using pwiz.Skyline;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 using SkylineTool;
 

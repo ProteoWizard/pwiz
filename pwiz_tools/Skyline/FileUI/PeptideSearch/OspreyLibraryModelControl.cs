@@ -27,7 +27,7 @@ using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Model.Lib.AlphaPeptDeep;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.FileUI.PeptideSearch
 {

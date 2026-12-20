@@ -22,7 +22,7 @@ using pwiz.Common.Collections;
 using pwiz.Common.Spectra;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model.DocSettings;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -561,7 +561,7 @@ namespace pwiz.Skyline.Model.Results
                     BestWindowGroupMatchDistance = (float)distance;
                     BestWindowGroup = proposedBestWindowGroup;
                     SetIsKnownWindowGroup(proposedBestWindowGroup);
-//Console.WriteLine($@"{this.ChromatogramGroupId} wg={BestWindowGroup}");
+//Console.WriteLine($@"{this.ChromatogramGroupId} wg={BestWindowGroup}"); // DEBUGGING
                     return true;
                 }
                 // Already have a best window and this is it

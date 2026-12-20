@@ -33,9 +33,9 @@ using pwiz.CommonMsData;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model.Lib
 {
@@ -437,7 +437,7 @@ namespace pwiz.Skyline.Model.Lib
                     return diaDataFile;
 
                 if (File.Exists(outputFilepath) &&
-                    File.GetLastWriteTime(outputFilepath) > File.GetLastWriteTime(diaDataFile.GetFilePath()) &&
+                    File.GetLastWriteTime(outputFilepath) > PathEx.GetTargetLastWriteTime(diaDataFile.GetFilePath()) &&
                     MsDataFileImpl.IsValidFile(outputFilepath))
                 {
                     status = status.ChangeMessage(string.Format(

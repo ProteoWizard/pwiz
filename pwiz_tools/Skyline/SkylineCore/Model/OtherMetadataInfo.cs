@@ -23,7 +23,7 @@ using System.Globalization;
 using System.Linq;
 using pwiz.Common.Spectra;
 using pwiz.Skyline.Model.Hibernate;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model
 {

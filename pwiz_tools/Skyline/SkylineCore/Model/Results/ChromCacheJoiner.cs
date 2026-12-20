@@ -22,7 +22,7 @@ using System.Linq;
 using System.IO;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Results.Spectra;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.Results
 {

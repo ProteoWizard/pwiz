@@ -26,7 +26,7 @@ using pwiz.Skyline.Controls.Databinding;
 using pwiz.Skyline.Controls.Graphs.Calibration;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding.Entities;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineTestUtil;
 using ZedGraph;
 using Peptide = pwiz.Skyline.Model.Databinding.Entities.Peptide;

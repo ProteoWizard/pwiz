@@ -21,7 +21,7 @@ using System;
 using System.Globalization;
 using System.Windows.Forms;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using Settings = pwiz.Skyline.Controls.Graphs.DetectionsGraphController.Settings;
 using IntLabeledValue = pwiz.Skyline.Controls.Graphs.DetectionsGraphController.IntLabeledValue;
 

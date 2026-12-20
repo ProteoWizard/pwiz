@@ -26,8 +26,8 @@ using System.Threading;
 using pwiz.Common;
 using pwiz.CommonMsData.RemoteApi;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline
 {

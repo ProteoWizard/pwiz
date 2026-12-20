@@ -35,7 +35,7 @@ using pwiz.Skyline.Model.IonMobility;
 using pwiz.CommonMsData.RemoteApi;
 using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Model.Serialization;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using Array = System.Array;
 
 namespace pwiz.Skyline.Model.Results

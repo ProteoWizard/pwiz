@@ -24,7 +24,8 @@ using System.Windows.Forms;
 using pwiz.PanoramaClient;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.ToolsUI
 {

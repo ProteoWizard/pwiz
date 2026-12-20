@@ -25,9 +25,9 @@ using System.Xml.Serialization;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.RetentionTimes;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model.Irt
 {
@@ -158,8 +158,8 @@ namespace pwiz.Skyline.Model.Irt
             {
                 var inStandardButNotTargets = new SortedSet<Target>(_database.StandardPeptides);
                 inStandardButNotTargets.ExceptWith(pepArr);
-                //Console.Out.WriteLine(@"Database standards: {0}", string.Join(@"; ", _database.StandardPeptides));
-                //Console.Out.WriteLine(@"Chosen ({0}): {1}", pepArr.Length, string.Join(@"; ", pepArr.Select(pep => pep.ToString())));
+                //Console.Out.WriteLine(@"Database standards: {0}", string.Join(@"; ", _database.StandardPeptides)); // DEBUGGING
+                //Console.Out.WriteLine(@"Chosen ({0}): {1}", pepArr.Length, string.Join(@"; ", pepArr.Select(pep => pep.ToString()))); // DEBUGGING
                 throw new IncompleteStandardException(this, databaseCount, MinStandardCount(databaseCount), inStandardButNotTargets);
             }
 

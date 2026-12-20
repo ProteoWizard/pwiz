@@ -20,7 +20,7 @@ using System;
 using System.Globalization;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Lib.BlibData;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 // ReSharper disable VirtualMemberCallInConstructor
 

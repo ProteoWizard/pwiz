@@ -23,8 +23,8 @@ using System.Xml;
 using System.Xml.Serialization;
 using pwiz.Common.DataBinding;
 using pwiz.Skyline.Model.Databinding;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
 using SkylineTool;
 
 namespace pwiz.Skyline.Model

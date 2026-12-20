@@ -20,8 +20,9 @@
 using pwiz.Common.Collections;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using System;
 using System.Collections.Generic;
 using System.Drawing;

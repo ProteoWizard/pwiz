@@ -32,9 +32,9 @@ using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.RetentionTimes;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 // ReSharper disable InvokeAsExtensionMethod
 
 namespace pwiz.Skyline.Model.Lib
@@ -202,7 +202,7 @@ namespace pwiz.Skyline.Model.Lib
 
         public static EncyclopeDiaLibrary Load(EncyclopeDiaSpec spec, ILoadMonitor loader)
         {
-            if (File.Exists(spec.FilePath) && new FileInfo(spec.FilePath).Length > 0)
+            if (PathEx.GetTargetFileLength(spec.FilePath) > 0)
             {
                 var library = new EncyclopeDiaLibrary(spec, loader.StreamManager);
                 if (library.Load(loader))

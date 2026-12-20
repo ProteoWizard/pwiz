@@ -20,7 +20,7 @@ using System;
 using System.Diagnostics.Contracts;
 using System.Globalization;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.Serialization
 {

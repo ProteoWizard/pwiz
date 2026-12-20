@@ -23,7 +23,6 @@ using System.Globalization;
 using System.Threading;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Common.Chemistry;
-using pwiz.Skyline.Util;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -34,6 +33,7 @@ using pwiz.Skyline.Properties;
 using pwiz.BiblioSpec;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.DdaSearch
 {

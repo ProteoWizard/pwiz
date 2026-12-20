@@ -25,7 +25,7 @@ using System.IO;
 using System.Linq;
 using pwiz.Common.Chemistry;
 using pwiz.Skyline.Model.DocSettings;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model.DdaSearch
 {

@@ -28,9 +28,9 @@ using pwiz.BiblioSpec;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model.Lib
 {
@@ -197,7 +197,6 @@ namespace pwiz.Skyline.Model.Lib
             }
             catch (Exception x)
             {
-                Console.WriteLine(x.Message);
                 progress.UpdateProgress(status.ChangeErrorException(
                     new Exception(string.Format(LibResources.BiblioSpecLiteBuilder_BuildLibrary_Failed_trying_to_build_the_redundant_library__0__,
                                                 redundantLibrary), x)));

@@ -34,7 +34,6 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
-using Parquet;
 using pwiz.Common;
 using pwiz.ProteowizardWrapper;
 using pwiz.Common.Collections;
@@ -44,10 +43,11 @@ using pwiz.CommonMsData.RemoteApi;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls.Startup;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using ZedGraph;
 
 // Once-per-assembly initialization to perform logging with log4net.
@@ -202,12 +202,6 @@ namespace pwiz.Skyline
                     installLabel,
                     installUrl);
                 return 1;
-            }
-
-            if (!CommandLineProgram.IsPatchedParquetNet())
-            {
-                MessageDlg.Show(null, string.Format(SkylineResources.Program_Main_The_Parquet_dll_at__0__is_not_the_version__1__requires__Reinstall__1__,
-                    typeof(ParquetRowGroupWriter).Assembly.Location, ProgramContext.Name));
             }
 
             // For testing and debugging Skyline command-line interface.

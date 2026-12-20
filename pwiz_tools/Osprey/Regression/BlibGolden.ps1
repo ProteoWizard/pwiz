@@ -224,7 +224,7 @@ function Initialize-Sqlite {
     if (-not ('pwiz.Osprey.Test.BlibComparer' -as [type])) {
         $comparer = Join-Path (Split-Path -Parent $PSScriptRoot) 'Osprey.Test\BlibComparer.cs'
         $references = @(Get-ChildItem (Join-Path $PSHOME 'ref\*.dll')).FullName + $dll + $sqlitePclCore
-        Add-Type -Path $comparer -ReferencedAssemblies $references
+        Add-Type -Path $comparer -ReferencedAssemblies $references -CompilerOptions '-nowarn:CS1701'
     }
 }
 

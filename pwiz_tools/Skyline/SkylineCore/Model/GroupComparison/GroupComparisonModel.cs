@@ -22,7 +22,7 @@ using System.Linq;
 using System.Threading;
 using pwiz.Common.DataAnalysis.Matrices;
 using pwiz.Skyline.Model.DocSettings;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model.GroupComparison
 {
