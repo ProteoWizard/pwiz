@@ -63,7 +63,7 @@
 
 .PARAMETER PublishTo
     Release: where users download the product from. A WebDAV folder on skyline.ms
-    (https://skyline.ms/_webdav/home/software/<product>/%40files/installers/), written with the
+    (https://skyline.ms/_webdav/home/software/<product>/installers/%40files/), written with the
     LabKey API key in $env:RELEASE_UPLOAD_APIKEY and read back without signing in; or a folder
     on disk. Empty, or a WebDAV folder with no key: nothing is published.
 

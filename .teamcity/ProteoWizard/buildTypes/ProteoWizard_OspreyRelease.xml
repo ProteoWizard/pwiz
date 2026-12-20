@@ -14,7 +14,7 @@
       <param name="release.dryrun" value="" spec="checkbox checkedValue='-DryRun' uncheckedValue='' label='Dry run' description='Check everything and report what would be done, without copying, tagging or keeping anything' display='normal'" />
       <param name="env.RELEASE_GITHUB_TOKEN" value="" spec="password label='GitHub token' description='A token that may create tags in ProteoWizard/pwiz. Empty: the release is not tagged, and says so.' display='normal'" />
       <param name="env.RELEASE_UPLOAD_APIKEY" value="" spec="password label='skyline.ms API key' description='A LabKey API key of a skyline.ms user that may write to the download folder. Empty: nothing is uploaded to skyline.ms, and the release says so.' display='normal'" />
-      <param name="release.publish.to" value="https://skyline.ms/_webdav/home/software/Osprey/%%40files/installers/" spec="text label='Download folder' description='The WebDAV folder on skyline.ms users download Osprey from. A test release uploads to its release-test subfolder.' display='normal'" />
+      <param name="release.publish.to" value="https://skyline.ms/_webdav/home/software/Osprey/installers/%%40files/" spec="text label='Download folder' description='The WebDAV folder on skyline.ms users download Osprey from. A test release uploads to its release-test subfolder.' display='normal'" />
       <param name="sign.cert.file" value="C:\KeyLocker\University of Washington (MacCoss Lab).crt" spec="text label='Signing certificate' description='Path on the agent to the public certificate (.crt) a release must be signed with' validationMode='not_empty' display='normal'" />
     </parameters>
     <build-runners order="Release">

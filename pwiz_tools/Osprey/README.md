@@ -267,7 +267,7 @@ the two clicks:
    build of the first config, downloads that build's packages, checks them against
    the `release-info.json` the build recorded and checks their signatures again,
    uploads them to the download folder on skyline.ms
-   (`_webdav/home/software/Osprey/@files/installers/`), tags the commit
+   (`_webdav/home/software/Osprey/installers/@files/`), tags the commit
    `Osprey-<version>` on GitHub, and keeps the packages as its own artifacts
    permanently. Those builds are the archive of every release. The upload and the
    Git tag are each skipped, with a warning, until the config is given a skyline.ms
