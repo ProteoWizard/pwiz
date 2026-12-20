@@ -56,6 +56,7 @@ namespace pwiz.Osprey.Tasks
         private int _runsPlanned;
         private int _refitCount;
         private int _actionCount;
+        private int _widenCount;
 
         /// <summary>The consensus and the two planners built from it. Planners are null when the
         /// consensus is empty: there is nothing to plan, only the refit to run.</summary>
@@ -113,8 +114,13 @@ namespace pwiz.Osprey.Tasks
             var plan = new RescorePlan(refined, state.Planner != null);
             if (state.Planner != null)
             {
-                plan.Moves = state.Planner.SelectMoves(fileName, refined, entries)
+                var widenings = new List<KeyValuePair<int, ReconcileAction>>();
+                plan.Moves = state.Planner.SelectMoves(fileName, refined, entries, widenings)
                     .ConvertAll(m => (entries[m.EntryIndex], m));
+                var widenById = new Dictionary<uint, ReconcileAction>(widenings.Count);
+                foreach (var widening in widenings)
+                    widenById[entries[widening.Key].EntryId] = widening.Value;
+                plan.Widenings = widenById;
                 plan.GapFill = state.GapFiller.IdentifyFile(fileName, refined, entries);
             }
             Interlocked.Increment(ref _runsPlanned);
@@ -131,18 +137,20 @@ namespace pwiz.Osprey.Tasks
         internal ReconciliationFile CompleteRun(string fileName, RescorePlan plan,
             IReadOnlyDictionary<uint, ReconcileAction> actions)
         {
-            var file = BuildReconciliationFile(actions, plan.GapFill, plan.RefinedCalibration);
+            var file = BuildReconciliationFile(actions, plan.Widenings, plan.GapFill, plan.RefinedCalibration);
             if (plan.Planned)
             {
                 Interlocked.Add(ref _actionCount, actions.Count);
+                Interlocked.Add(ref _widenCount, plan.Widenings.Count);
                 // Skyline's peak-boundary-imputation vocabulary: use_cwt re-picks a peak, forced
-                // integration imputes its boundaries, and a gap-fill target is a missing peak.
-                // Only when planning ran: without a cross-run consensus every count is zero and
-                // the line describes work that cannot happen.
+                // integration imputes its boundaries, a gap-fill target is a missing peak, and
+                // widen_peak keeps a peak but widens its boundaries. Only when planning ran:
+                // without a cross-run consensus every count is zero and the line describes work
+                // that cannot happen.
                 _ctx.LogInfo(string.Format(
-                    OspreyTasksResources.FirstPassFdrTask_WriteReconciliationFile_Cross_run_reconciliation_for__0____1__peaks_to_re_pick___2__peak_boundaries_to_impute___3_,
+                    OspreyTasksResources.FirstPassFdrTask_WriteReconciliationFile_Cross_run_reconciliation_for__0____1__peaks_to_re_pick___2__peak_boundaries_to_impute___3__missing___4__to_widen,
                     fileName, file.UseCwtPeakActions.Count, file.ForcedIntegrationActions.Count,
-                    file.GapFillTargets.Count));
+                    file.GapFillTargets.Count, file.WidenPeakActions.Count));
             }
             return file;
         }
@@ -153,7 +161,7 @@ namespace pwiz.Osprey.Tasks
         /// </summary>
         internal static ReconciliationFile PartialRun(RescorePlan plan)
         {
-            return BuildReconciliationFile(new Dictionary<uint, ReconcileAction>(), plan.GapFill,
+            return BuildReconciliationFile(new Dictionary<uint, ReconcileAction>(), plan.Widenings, plan.GapFill,
                 plan.RefinedCalibration);
         }
 
@@ -174,6 +182,9 @@ namespace pwiz.Osprey.Tasks
             _ctx.LogInfo(string.Format(
                 OspreyTasksResources.Stage6Planner_PlanFiles_Cross_run_reconciliation___0__peak_re_picks_and_boundary_imputations_planned_across__1__,
                 _actionCount, _runsPlanned));
+            _ctx.LogInfo(string.Format(
+                OspreyTasksResources.Stage6Planner_PlanFiles_Cross_run_reconciliation___0__kept_peaks_widened_to_the_consensus_peak_width_across__1__files_,
+                _widenCount, _runsPlanned));
         }
 
         /// <summary>
@@ -238,11 +249,12 @@ namespace pwiz.Osprey.Tasks
         /// <summary>
         /// Convert one run's plan into the <see cref="ReconciliationFile"/> wire format: split the
         /// non-Keep actions, keyed by entry_id, into homogeneous use_cwt_peak / forced arrays,
-        /// snapshot the refined RT calibration if present, and copy the gap-fill targets (already
-        /// sorted by <c>target_entry_id</c> by the identifier).
+        /// copy the widened kept peaks, snapshot the refined RT calibration if present, and copy
+        /// the gap-fill targets (already sorted by <c>target_entry_id</c> by the identifier).
         /// </summary>
         private static ReconciliationFile BuildReconciliationFile(
             IReadOnlyDictionary<uint, ReconcileAction> fileActions,
+            IReadOnlyDictionary<uint, ReconcileAction> widenings,
             IReadOnlyList<GapFillTarget> gapFillTargets,
             RTCalibration refinedCalibration)
         {
@@ -286,6 +298,23 @@ namespace pwiz.Osprey.Tasks
             useCwt.Sort((a, b) => a.EntryId.CompareTo(b.EntryId)); // Array.Sort OK: (see above) EntryId effectively unique; tie hazard deferred, not a #4362 approved U-site
             forced.Sort((a, b) => a.EntryId.CompareTo(b.EntryId)); // Array.Sort OK: (see above) EntryId effectively unique; tie hazard deferred, not a #4362 approved U-site
 
+            var widen = new List<WidenPeakEntry>(widenings?.Count ?? 0);
+            if (widenings != null)
+            {
+                foreach (var kvp in widenings)
+                {
+                    var widenAction = (ReconcileAction.WidenPeak)kvp.Value;
+                    widen.Add(new WidenPeakEntry
+                    {
+                        ApexRt = widenAction.ApexRt,
+                        EndRt = widenAction.EndRt,
+                        EntryId = kvp.Key,
+                        StartRt = widenAction.StartRt,
+                    });
+                }
+            }
+            widen.Sort((a, b) => a.EntryId.CompareTo(b.EntryId)); // Array.Sort OK: keys of a dictionary, so EntryId is unique and the comparator never ties
+
             RefinedRtCalibrationJson refinedJson = null;
             if (refinedCalibration != null)
             {
@@ -324,6 +353,7 @@ namespace pwiz.Osprey.Tasks
                 GapFillTargets = gap,
                 RefinedRtCalibration = refinedJson,
                 UseCwtPeakActions = useCwt,
+                WidenPeakActions = widen,
             };
         }
     }
@@ -350,6 +380,13 @@ namespace pwiz.Osprey.Tasks
         /// <summary>The survivors whose peak moves, in planning order.</summary>
         public IReadOnlyList<(FdrEntry Survivor, ReconcileMove Move)> Moves { get; set; } =
             Array.Empty<(FdrEntry, ReconcileMove)>();
+
+        /// <summary>
+        /// The survivors whose peak is kept but widened to the consensus peak width, keyed by
+        /// entry_id. Decided in planning: they need no CWT candidate.
+        /// </summary>
+        public IReadOnlyDictionary<uint, ReconcileAction> Widenings { get; set; } =
+            new Dictionary<uint, ReconcileAction>();
 
         /// <summary>The run's gap-fill targets, sorted by target entry_id.</summary>
         public IReadOnlyList<GapFillTarget> GapFill { get; set; } = Array.Empty<GapFillTarget>();
