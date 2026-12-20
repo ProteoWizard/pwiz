@@ -256,7 +256,7 @@ namespace pwiz.Skyline.Model
             if (notFinal.Any())
             {
                 // Write output in attempt to associate new hangs in nightly tests with the return false below
-//                Console.WriteLine(TextUtil.LineSeparate(@"*** Attempt to complete document with non-final status ***",
+//                Console.WriteLine(TextUtil.LineSeparate(@"*** Attempt to complete document with non-final status ***", // DEBUGGING
 //                    TextUtil.LineSeparate(notFinal.Select(s => string.Format(@"{0} {1}% - {2}", s.State, s.PercentComplete, s.FilePath)))));
                 return false;
             }
