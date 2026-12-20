@@ -23,6 +23,7 @@ using System.Threading;
 using System.Windows.Forms;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Filtering;
+using pwiz.Common.Spectra;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results.Spectra;
@@ -73,10 +74,9 @@ namespace pwiz.Skyline.EditUI
         }
 
         /// <summary>
-        /// Adds CV term values learned by reading the data files (see <see cref="SpectrumColumnScanner"/>).
-        /// A document imported without a CV filter stored no CV terms, so without these there would be
-        /// nothing to suggest for a CV column in exactly the case of writing a first CV filter. Values
-        /// stored in the cache take precedence, being taken from every spectrum rather than a sample.
+        /// Adds CV term values learned by the scan of the document's data (see <see cref="SpectrumColumnScanner"/>),
+        /// which also covers files imported without a term catalog. Values cataloged in the cache take
+        /// precedence.
         /// </summary>
         public void SetScannedCvValues(SpectrumColumnScanner.ValuesByAccession valuesByAccession)
         {
@@ -112,20 +112,23 @@ namespace pwiz.Skyline.EditUI
             var measuredResults = document.Settings.MeasuredResults;
             if (measuredResults == null)
             {
-                SetUniqueValues(cancellationToken, document, null);
+                SetUniqueValues(cancellationToken, document, null, null);
                 return;
             }
 
-            var spectrumMetadatas = measuredResults.Chromatograms.SelectMany(c => c.MSDataFilePaths).Distinct()
+            var resultFileMetadatas = measuredResults.Chromatograms.SelectMany(c => c.MSDataFilePaths).Distinct()
                 .Select(path => measuredResults.GetResultFileMetaData(path))
                 .Where(metadata=>null != metadata)
-                .SelectMany(metadata => metadata.SpectrumMetadatas);
-            var spectrumMetadataList = new SpectrumMetadataList(spectrumMetadatas, SpectrumClassColumn.ALL);
-            SetUniqueValues(cancellationToken, document, spectrumMetadataList);
+                .ToList();
+            var spectrumMetadataList = new SpectrumMetadataList(
+                resultFileMetadatas.SelectMany(metadata => metadata.SpectrumMetadatas), SpectrumClassColumn.ALL);
+            var otherParamCatalog = resultFileMetadatas
+                .SelectMany(metadata => metadata.OtherParamCatalog ?? Enumerable.Empty<SpectrumMetadataTerm>());
+            SetUniqueValues(cancellationToken, document, spectrumMetadataList, otherParamCatalog);
         }
 
         private void SetUniqueValues(CancellationToken cancellationToken, SrmDocument document,
-            SpectrumMetadataList spectrumMetadataList)
+            SpectrumMetadataList spectrumMetadataList, IEnumerable<SpectrumMetadataTerm> otherParamCatalog)
         {
             var dictionary = new Dictionary<PropertyPath, AutoCompleteStringCollection>();
             if (spectrumMetadataList != null)
@@ -138,20 +141,13 @@ namespace pwiz.Skyline.EditUI
                     dictionary.Add(spectrumMetadataList.Columns[iColumn].PropertyPath, autoCompleteStringCollection);
                 }
 
-                // The CV/user parameters stored on import (only when the document already filtered on
-                // one). Read from the terms directly: a CV column's values are text even when the column
-                // is numeric, so they cannot go through the typed column arrays above.
+                // The values import cataloged for the CV/user parameters. Read from the terms directly: a
+                // CV column's values are text even when the column is numeric, so they cannot go through the
+                // typed column arrays above.
                 var cvValues = new SpectrumColumnScanner.ValuesByAccession();
-                foreach (var spectrum in spectrumMetadataList.AllSpectra)
+                foreach (var term in otherParamCatalog)
                 {
-                    if (cancellationToken.IsCancellationRequested)
-                    {
-                        return;
-                    }
-                    foreach (var term in spectrum.OtherParams)
-                    {
-                        cvValues.Add(term);
-                    }
+                    cvValues.Add(term);
                 }
                 foreach (var entry in cvValues)
                 {

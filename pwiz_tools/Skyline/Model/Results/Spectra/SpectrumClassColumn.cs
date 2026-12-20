@@ -272,7 +272,7 @@ namespace pwiz.Skyline.Model.Results.Spectra
 
         /// <summary>
         /// The dynamic CV/user-parameter columns discovered from a document's imported results (the
-        /// per-file metadata persisted in the chromatogram cache). Empty when nothing has been imported.
+        /// per-file term catalogs persisted in the chromatogram cache). Empty when nothing has been imported.
         /// </summary>
         public static IList<SpectrumClassColumn> DiscoverCvColumns(SrmDocument document)
         {
@@ -282,10 +282,10 @@ namespace pwiz.Skyline.Model.Results.Spectra
                 return Array.Empty<SpectrumClassColumn>();
             }
 
-            // Read from each file's distinct term sets: this runs on the UI thread as an editor opens, and
-            // a document can hold millions of spectra.
+            // Read from each file's catalog, a few entries per term: this runs on the UI thread as an editor
+            // opens, and a document can hold millions of spectra.
             var terms = measuredResults.GetResultFileMetadatas().Values
-                .SelectMany(metadata => metadata.SpectrumMetadatas.GetDistinctOtherParams());
+                .SelectMany(metadata => metadata.OtherParamCatalog ?? Enumerable.Empty<SpectrumMetadataTerm>());
             return DiscoverCvColumns(terms);
         }
 

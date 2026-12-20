@@ -60,8 +60,8 @@ namespace pwiz.SkylineTestFunctional
             Assert.IsTrue(SkylineWindow.Document.MoleculeTransitions.All(t => t.IsMs1));
 
             // A copy of the document as it is now, before any CV filter exists. Importing into this copy at
-            // the end of the test gives a document whose cache captured no CV terms, which is the case the
-            // scanner exists for and the only one where the head-of-file read answers the CV columns.
+            // the end of the test gives a document whose cache keeps no CV term on any spectrum, only the
+            // catalog of the terms the data carries.
             // Copied on disk rather than saved through the window, which would be a Save As and would carry
             // the live document - and everything done to it below - along to the new path.
             File.Copy(TestFilesDir.GetTestPath("Ms1SpectrumFilterTest.sky"),
@@ -276,25 +276,84 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// The bootstrap case the scanner exists for: a document with results whose import captured no CV
-        /// terms, because it carried no CV filter at the time. Nothing is stored to discover, so the only
-        /// way the editor can know what the data carries is to read the file.
+        /// A document imported while it carried no CV filter keeps no CV term on any spectrum, but import
+        /// still cataloged the terms the data carries, from a sample of its spectra. That catalog alone
+        /// answers which terms the data could be filtered on, and suggests their values, without the data
+        /// file - so this moves the file out of reach first.
         ///
-        /// The learned accessions are cleared first, so this exercises the read rather than being served
-        /// an answer an earlier scan already cached.
+        /// Results imported by earlier versions have no catalog, and for those the only way the editor can
+        /// know what the data carries is to read the file, which is covered after.
         /// </summary>
         private void VerifyScannerReadsCvTermsWithoutCapture()
         {
             RunUI(() => SkylineWindow.OpenFile(TestFilesDir.GetTestPath("NoCvFilter.sky")));
-            ImportResultsFile(TestFilesDir.GetTestPath("Ms1SpectrumFilterTest.mzML"));
+            var dataFilePath = TestFilesDir.GetTestPath("Ms1SpectrumFilterTest.mzML");
+            ImportResultsFile(dataFilePath);
 
-            // Import captured nothing, so there is no CV column to discover from the cache at all.
-            Assert.AreEqual(0, SpectrumClassColumn.DiscoverCvColumns(SkylineWindow.Document).Count,
-                @"a document imported without a CV filter should have captured no CV terms");
+            var resultFileMetadatas = SkylineWindow.Document.Settings.MeasuredResults.GetResultFileMetadatas().Values;
+            Assert.IsTrue(resultFileMetadatas.All(metadata => metadata.SpectrumMetadatas.All(
+                    spectrum => spectrum.OtherParams.Count == 0)),
+                @"a document imported without a CV filter should keep no CV term on any spectrum");
 
             var bpiColumn = SpectrumClassColumn.CvParam(@"MS:1000505", @"base peak intensity", true);
             var zoomScanColumn = SpectrumClassColumn.CvParam(@"MS:1000497", @"zoom scan", false);
             var candidates = SpectrumClassColumn.ALL.Concat(new[] { bpiColumn, zoomScanColumn }).ToList();
+
+            var movedDataFilePath = dataFilePath + @".moved";
+            File.Move(dataFilePath, movedDataFilePath);
+            try
+            {
+                var discovered = SpectrumClassColumn.DiscoverCvColumns(SkylineWindow.Document)
+                    .Select(SpectrumClassColumn.GetCvAccession).ToList();
+                AssertListContains(discovered, @"MS:1000505");
+                AssertListContains(discovered, @"MS:1000512");
+
+                SpectrumColumnScanner.ResetCacheForTest();
+                var catalogAvailability = new SpectrumColumnScanner(
+                    SkylineWindow.Document.Settings.MeasuredResults, null).GetAvailability(candidates, null);
+                Assert.AreEqual(SpectrumColumnScanner.Standing.answerable,
+                    catalogAvailability.GetStanding(bpiColumn.PropertyPath, true),
+                    @"base peak intensity is in the catalog");
+                Assert.AreEqual(SpectrumColumnScanner.Standing.unanswerable,
+                    catalogAvailability.GetStanding(zoomScanColumn.PropertyPath, true),
+                    @"zoom scan is absent from the catalog, which establishes it without the data file");
+
+                RunUI(() => SkylineWindow.SelectedPath =
+                    SkylineWindow.Document.GetPathTo((int)SrmDocument.Level.TransitionGroups, 0));
+                var catalogEditDlg = ShowDialog<EditSpectrumFilterDlg>(SkylineWindow.EditMenu.EditSpectrumFilter);
+                RunUI(() => AssertOffersBothCompensationVoltages(
+                    catalogEditDlg.AutoComplete.GetAutoCompleteValues(FilterStringColumn().PropertyPath)));
+                OkDialog(catalogEditDlg, catalogEditDlg.Close);
+            }
+            finally
+            {
+                File.Move(movedDataFilePath, dataFilePath);
+            }
+
+            ResultFileMetaData.IgnoreOtherParamCatalogsForTest = true;
+            try
+            {
+                VerifyScannerReadsUncatalogedFile(bpiColumn, zoomScanColumn, candidates);
+            }
+            finally
+            {
+                ResultFileMetaData.IgnoreOtherParamCatalogsForTest = false;
+            }
+        }
+
+        /// <summary>
+        /// Results imported without a term catalog, as by earlier versions: nothing is stored to discover,
+        /// so the scanner reads the file.
+        ///
+        /// The learned accessions are cleared first, so this exercises the read rather than being served
+        /// an answer an earlier scan already cached.
+        /// </summary>
+        private void VerifyScannerReadsUncatalogedFile(SpectrumClassColumn bpiColumn,
+            SpectrumClassColumn zoomScanColumn, IList<SpectrumClassColumn> candidates)
+        {
+            Assert.AreEqual(0, SpectrumClassColumn.DiscoverCvColumns(SkylineWindow.Document).Count,
+                @"results without a catalog have no CV column to discover from the cache");
+
             // Cleared so the file is genuinely read rather than answered from an earlier scan - opening
             // the editor above already scanned this data, and a warm cache would serve the answer without
             // exercising the read at all. No document path is passed either, which is what an unsaved
@@ -325,6 +384,19 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => AssertOffersBothCompensationVoltages(
                 editDlg.AutoComplete.GetAutoCompleteValues(FilterStringColumn().PropertyPath)));
             OkDialog(editDlg, editDlg.Close);
+
+            // A scan canceled before the file was read has established nothing about the CV terms: the
+            // unread file may be the one that carries them.
+            SpectrumColumnScanner.ResetCacheForTest();
+            var canceledAvailability = new SpectrumColumnScanner(
+                    SkylineWindow.Document.Settings.MeasuredResults, SkylineWindow.DocumentFilePath)
+                .GetAvailability(candidates, new CanceledBroker());
+            Assert.AreEqual(SpectrumColumnScanner.Standing.undetermined,
+                canceledAvailability.GetStanding(bpiColumn.PropertyPath, true),
+                @"a canceled scan has not established that base peak intensity is present");
+            Assert.AreEqual(SpectrumColumnScanner.Standing.undetermined,
+                canceledAvailability.GetStanding(zoomScanColumn.PropertyPath, true),
+                @"a canceled scan has not established that zoom scan is absent");
         }
 
         /// <summary>
@@ -378,19 +450,6 @@ namespace pwiz.SkylineTestFunctional
                 @"dissociation method is absent from MS1-only data");
             Assert.AreEqual(SpectrumColumnScanner.Standing.unanswerable, Standing(SpectrumClassColumn.CollisionEnergy),
                 @"collision energy is absent from data that records none");
-
-            // Captured terms are known to be present, but a scan canceled before the files were read has not
-            // established that any other term is absent: the unread files may be the ones that carry it.
-            SpectrumColumnScanner.ResetCacheForTest();
-            var canceledAvailability = new SpectrumColumnScanner(
-                    SkylineWindow.Document.Settings.MeasuredResults, SkylineWindow.DocumentFilePath)
-                .GetAvailability(candidates, new CanceledBroker());
-            Assert.AreEqual(SpectrumColumnScanner.Standing.answerable,
-                canceledAvailability.GetStanding(bpiColumn.PropertyPath, true),
-                @"base peak intensity was captured at import, so it is answerable without reading the file");
-            Assert.AreEqual(SpectrumColumnScanner.Standing.undetermined,
-                canceledAvailability.GetStanding(zoomScanColumn.PropertyPath, true),
-                @"a canceled scan has not established that zoom scan is absent");
 
             // A document with no results establishes nothing, which is neither of the other two states: the
             // columns are not known to be absent, they were never examined. Conflating this with absence

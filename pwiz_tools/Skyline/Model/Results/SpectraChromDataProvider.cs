@@ -45,6 +45,7 @@ namespace pwiz.Skyline.Model.Results
         private IDemultiplexer _demultiplexer;
         private readonly IRetentionTimePredictor _retentionTimePredictor;
         private List<SpectrumMetadata> _spectrumMetadatas = new List<SpectrumMetadata>();
+        private readonly OtherParamsCapture _otherParamsCapture;
         private Dictionary<string, int> _scanIdDictionary = new Dictionary<string, int>();
         private readonly bool _isProcessedScans;
         private double? _maxIonMobilityValue;
@@ -97,9 +98,10 @@ namespace pwiz.Skyline.Model.Results
         {
             _document = document;
             _cachePath = cachePath;
-            // Capture the uninterpreted mzML CV/user parameters onto each spectrum only when the
-            // document actually filters on them, so their extraction cost is paid only when needed.
-            dataFile.CaptureOtherParams = DocumentReferencesCvSpectrumFilter(document);
+            // Keep the uninterpreted CV/user parameters on each spectrum only for the terms the document
+            // filters on, and catalog the rest, so a later edit of the filters can see what was available.
+            _otherParamsCapture = OtherParamsCapture.ForImport(GetCvSpectrumFilterAccessions(document));
+            dataFile.OtherParamsCapture = _otherParamsCapture;
             _globalChromatogramExtractor = new GlobalChromatogramExtractor(dataFile);
             if (_document.Settings.TransitionSettings.FullScan.IsEnabledMs 
                 && !_globalChromatogramExtractor.IsTicChromatogramUsable())
@@ -173,19 +175,18 @@ namespace pwiz.Skyline.Model.Results
         }
 
         /// <summary>
-        /// True if the document's spectrum filters (the document-wide full-scan filter or any
-        /// transition group's filter) reference a dynamic mzML CV/user-parameter column, so the
-        /// spectrum reader must capture those otherwise-dropped terms for the filter to evaluate them.
+        /// The CV accessions (or userParam names) the document's spectrum filters - the document-wide
+        /// full-scan filter and every transition group's filter - refer to. The spectrum reader keeps these
+        /// otherwise-dropped terms on each spectrum so the filters can evaluate them.
         /// </summary>
-        private static bool DocumentReferencesCvSpectrumFilter(SrmDocument document)
+        private static ICollection<string> GetCvSpectrumFilterAccessions(SrmDocument document)
         {
-            if (document.Settings.TransitionSettings.FullScan.SpectrumClassFilter.ReferencesCvColumns())
+            var accessions = new HashSet<string>(document.Settings.TransitionSettings.FullScan.SpectrumClassFilter.GetCvAccessions());
+            foreach (var filter in document.MoleculeTransitionGroups.Select(group => group.SpectrumClassFilter).Distinct())
             {
-                return true;
+                accessions.UnionWith(filter.GetCvAccessions());
             }
-
-            return document.MoleculeTransitionGroups.Any(
-                transitionGroup => transitionGroup.SpectrumClassFilter.ReferencesCvColumns());
+            return accessions;
         }
 
         private bool NeedMaxIonMobilityValue(MsDataFileImpl dataFile)
@@ -688,7 +689,7 @@ namespace pwiz.Skyline.Model.Results
 
         public override IResultFileMetadata ResultFileData
         {
-            get { return new ResultFileMetaData(_spectrumMetadatas); }
+            get { return new ResultFileMetaData(_spectrumMetadatas, _otherParamsCapture.GetCatalog()); }
         }
 
         public override void SetRequestOrder(IList<IList<int>> chromatogramRequestOrder)

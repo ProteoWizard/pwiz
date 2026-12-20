@@ -182,17 +182,30 @@ namespace pwiz.Skyline.Model.Results.Spectra
         }
 
         /// <summary>
-        /// The distinct uninterpreted CV/user parameters carried by these spectra, read from the stored
-        /// distinct sets rather than by building a <see cref="SpectrumMetadata"/> for every spectrum.
+        /// Reads the catalog of terms written by <see cref="ToProto"/>: one entry per cataloged value of each
+        /// term, or one with an empty value for a term cataloged without one.
         /// </summary>
-        public IEnumerable<SpectrumMetadataTerm> GetDistinctOtherParams()
+        public static IList<SpectrumMetadataTerm> GetOtherParamCatalog(ResultFileMetaDataProto proto)
         {
-            var termSets = (_otherParams as Factor<ImmutableList<SpectrumMetadataTerm>>)?.Levels ??
-                           _otherParams.Distinct();
-            return termSets.Where(terms => terms != null).SelectMany(terms => terms).Distinct();
+            var catalog = new List<SpectrumMetadataTerm>();
+            foreach (var term in proto.OtherParamTerms)
+            {
+                var values = term.CatalogValues.Count == 0 ? new[] { string.Empty } : term.CatalogValues.ToArray();
+                foreach (var value in values)
+                {
+                    catalog.Add(new SpectrumMetadataTerm(term.Accession, term.Name, value, NullForEmpty(term.Unit),
+                        NullForEmpty(term.UnitAccession), NullForEmpty(term.Definition)));
+                }
+            }
+            return catalog;
         }
 
-        public ResultFileMetaDataProto ToProto()
+        /// <summary>
+        /// Writes these spectra, and <paramref name="otherParamCatalog"/> (see
+        /// <see cref="ResultFileMetaData.OtherParamCatalog"/>) when there is one, into the "otherParamTerms"
+        /// table that the per-spectrum values also refer to.
+        /// </summary>
+        public ResultFileMetaDataProto ToProto(IList<SpectrumMetadataTerm> otherParamCatalog = null)
         {
             var proto = new ResultFileMetaDataProto();
             var analyzerFactor = ToFactorWithNull(_analyzers);
@@ -208,15 +221,22 @@ namespace pwiz.Skyline.Model.Results.Spectra
                 DissociationMethod = p.Precursor.DissociationMethod ?? string.Empty
             }));
             var otherParams = ToDistinctList(_otherParams.SelectMany(l => l));
-            var otherParamTerms = ToDistinctList(otherParams.Select(OtherParamTermKey));
-            proto.OtherParamTerms.AddRange(otherParamTerms.Select(t => new ResultFileMetaDataProto.Types.OtherParamTerm
+            var catalog = otherParamCatalog ?? Array.Empty<SpectrumMetadataTerm>();
+            var otherParamTerms = ToDistinctList(catalog.Concat(otherParams).Select(OtherParamTermKey));
+            var protoTerms = otherParamTerms.Select(t => new ResultFileMetaDataProto.Types.OtherParamTerm
             {
                 Accession = t.Accession ?? string.Empty,
                 Name = t.Name ?? string.Empty,
                 Unit = t.Unit ?? string.Empty,
                 Definition = t.Definition ?? string.Empty,
                 UnitAccession = t.UnitAccession ?? string.Empty
-            }));
+            }).ToList();
+            foreach (var term in catalog.Where(term => !string.IsNullOrEmpty(term.Value)))
+            {
+                protoTerms[otherParamTerms.IndexOf(OtherParamTermKey(term))].CatalogValues.Add(term.Value);
+            }
+            proto.OtherParamTerms.AddRange(protoTerms);
+            proto.OtherParamsCataloged = otherParamCatalog != null;
             proto.OtherParams.AddRange(otherParams.Select(t => new ResultFileMetaDataProto.Types.OtherParam
             {
                 Value = t.Value ?? string.Empty,

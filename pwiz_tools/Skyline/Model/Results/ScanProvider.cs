@@ -24,6 +24,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using pwiz.Common.Chemistry;
+using pwiz.Common.Spectra;
 using pwiz.CommonMsData;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model.DocSettings;
@@ -322,7 +323,7 @@ namespace pwiz.Skyline.Model.Results
                 // for them (see CaptureOtherParams); other ScanProvider users must not pay the cost.
                 // Applied on every call rather than at open, since a consumer may set the flag after the
                 // file is open, or adopt a reader that another provider opened with it off.
-                openDataFile.CaptureOtherParams = CaptureOtherParams;
+                openDataFile.OtherParamsCapture = CaptureOtherParams ? OtherParamsCapture.DISPLAY : null;
             }
             return openDataFile;
         }

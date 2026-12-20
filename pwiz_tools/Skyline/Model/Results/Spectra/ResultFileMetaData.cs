@@ -22,6 +22,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Google.Protobuf;
+using pwiz.Common.Collections;
 using pwiz.Common.Spectra;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Results.ProtoBuf;
@@ -38,20 +39,44 @@ namespace pwiz.Skyline.Model.Results.Spectra
     /// </summary>
     public class ResultFileMetaData : Immutable, IResultFileMetadata
     {
-        public ResultFileMetaData(IEnumerable<SpectrumMetadata> spectrumMetadatas)
+        public ResultFileMetaData(IEnumerable<SpectrumMetadata> spectrumMetadatas,
+            IEnumerable<SpectrumMetadataTerm> otherParamCatalog = null)
         {
             SpectrumMetadatas = spectrumMetadatas as SpectrumMetadatas ?? new SpectrumMetadatas(spectrumMetadatas.ToList());
+            _otherParamCatalog = otherParamCatalog == null ? null : ImmutableList.ValueOf(otherParamCatalog);
         }
         public SpectrumMetadatas SpectrumMetadatas { get; private set; }
 
+        private readonly ImmutableList<SpectrumMetadataTerm> _otherParamCatalog;
+
+        /// <summary>
+        /// The uninterpreted CV/user parameters the file's spectra carried when it was imported, whether or
+        /// not the document filtered on them: one entry per cataloged value of each term (see
+        /// <see cref="OtherParamsCapture"/>). This is what tells the filter editor which terms the data
+        /// could be filtered on, since per-spectrum values are kept only for the terms already in use.
+        /// Null for results imported without a catalog, as by earlier versions, whose terms then have to be
+        /// learned from the data file.
+        /// </summary>
+        public ImmutableList<SpectrumMetadataTerm> OtherParamCatalog
+        {
+            get { return IgnoreOtherParamCatalogsForTest ? null : _otherParamCatalog; }
+        }
+
+        /// <summary>
+        /// Makes every result file read as imported without a catalog, as results from earlier versions are,
+        /// so a test can cover the paths that then learn the terms from the data files.
+        /// </summary>
+        public static bool IgnoreOtherParamCatalogsForTest { get; set; }
+
         public static ResultFileMetaData FromProtoBuf(ResultFileMetaDataProto proto)
         {
-            return new ResultFileMetaData(new SpectrumMetadatas(proto));
+            return new ResultFileMetaData(new SpectrumMetadatas(proto),
+                proto.OtherParamsCataloged ? SpectrumMetadatas.GetOtherParamCatalog(proto) : null);
         }
 
         public ResultFileMetaDataProto ToProtoBuf()
         {
-            return SpectrumMetadatas.ToProto();
+            return SpectrumMetadatas.ToProto(_otherParamCatalog);
         }
 
         public MsDataFileScanIds ToMsDataFileScanIds()

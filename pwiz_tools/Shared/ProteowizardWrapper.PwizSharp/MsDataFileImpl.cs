@@ -22,6 +22,7 @@ using pwiz.Common.Collections;
 using pwiz.Common.Spectra;
 using pwiz.Common.SystemUtil;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -727,14 +728,13 @@ namespace pwiz.ProteowizardWrapper
         }
 
         /// <summary>
-        /// When true, <see cref="GetSpectrum(int)"/> collects the spectrum's uninterpreted
-        /// mzML CV/user parameters into <see cref="SpectrumMetadata.OtherParams"/> for display.
-        /// Off by default so the bulk import/extraction path pays neither the per-spectrum
-        /// cost nor the retained memory. The full-scan viewer turns it on for the spectra it
-        /// reads while open, which is the scan on display plus any the user steps to or that
-        /// are prefetched in the background - never a bulk pass over the file.
+        /// When set, <see cref="GetSpectrum(int)"/> collects the uninterpreted CV/user parameters
+        /// of the spectra it selects into <see cref="SpectrumMetadata.OtherParams"/>. Null by
+        /// default, so a caller that does not ask pays neither the per-spectrum cost nor the
+        /// retained memory. The full-scan viewer asks for every term of the spectra it shows;
+        /// import asks for the terms its filters use and a catalog of the rest.
         /// </summary>
-        public bool CaptureOtherParams { get; set; }
+        public OtherParamsCapture OtherParamsCapture { get; set; }
 
         public bool HasDeclaredMSnSpectra
         {
@@ -951,8 +951,8 @@ namespace pwiz.ProteowizardWrapper
         /// The distinct uninterpreted CV/user parameters carried by the first <paramref name="maxSpectra"/>
         /// spectra, one entry per distinct accession and value, in the order first seen. This reports which
         /// terms a file carries, and the values they take, without importing it, so a caller can tell the
-        /// user which of the ontology's terms are worth filtering on and suggest values for them. <see cref="CaptureOtherParams"/> serves the import path instead, where the
-        /// terms are captured onto every spectrum and persisted; here nothing is retained per spectrum.
+        /// user which of the ontology's terms are worth filtering on and suggest values for them, for
+        /// results imported before import cataloged them. Nothing is retained per spectrum.
         /// </summary>
         public IList<SpectrumMetadataTerm> GetDistinctOtherParams(int maxSpectra, CancellationToken cancellationToken)
         {
@@ -1507,9 +1507,12 @@ namespace pwiz.ProteowizardWrapper
                 ScanDescription = GetScanDescription(spectrum),
                 Metadata = GetSpectrumMetadata(spectrum)
             };
-            if (CaptureOtherParams && msDataSpectrum.Metadata != null)
+            var otherParamsCapture = OtherParamsCapture;
+            if (otherParamsCapture != null && msDataSpectrum.Metadata != null &&
+                otherParamsCapture.ShouldCapture(msDataSpectrum.Metadata))
             {
-                msDataSpectrum.Metadata = msDataSpectrum.Metadata.ChangeOtherParams(GetOtherParams(spectrum));
+                msDataSpectrum.Metadata = msDataSpectrum.Metadata.ChangeOtherParams(
+                    otherParamsCapture.Capture(GetOtherParams(spectrum)));
             }
             var spectrumScanList = spectrum.ScanList;
             var scans = spectrumScanList.Scans;
@@ -1879,18 +1882,33 @@ namespace pwiz.ProteowizardWrapper
                 {
                     continue;
                 }
-                var termInfo = CvLookup.CvTermInfo(param.Cvid);
+                var termInfo = GetTermStrings(param.Cvid);
                 if (!seen.Add(termInfo.Id))
                 {
                     continue;
                 }
                 string value = param.Value;
                 bool hasUnit = param.Units != CVID.CVID_Unknown;
-                string unit = hasUnit ? param.UnitsName : null;
-                string unitAccession = hasUnit ? CvLookup.CvTermInfo(param.Units).Id : null;
-                terms.Add(new SpectrumMetadataTerm(termInfo.Id, param.Name, value, unit, unitAccession,
-                    CleanDefinition(termInfo.Def)));
+                var unitInfo = hasUnit ? GetTermStrings(param.Units) : default;
+                terms.Add(new SpectrumMetadataTerm(termInfo.Id, termInfo.Name, value, unitInfo.Name, unitInfo.Id,
+                    termInfo.Definition));
             }
+        }
+
+        private static readonly ConcurrentDictionary<CVID, (string Id, string Name, string Definition)> TERM_STRINGS =
+            new ConcurrentDictionary<CVID, (string Id, string Name, string Definition)>();
+
+        /// <summary>
+        /// A term's accession, name and cleaned definition, looked up once per term rather than once per
+        /// spectrum, so every spectrum carrying the term shares the same strings.
+        /// </summary>
+        private static (string Id, string Name, string Definition) GetTermStrings(CVID cvid)
+        {
+            return TERM_STRINGS.GetOrAdd(cvid, id =>
+            {
+                var info = CvLookup.CvTermInfo(id);
+                return (info.Id, info.Name, CleanDefinition(info.Def));
+            });
         }
 
         private static void AddUserParams(List<SpectrumMetadataTerm> terms, HashSet<string> seen, IEnumerable<UserParam> userParams)

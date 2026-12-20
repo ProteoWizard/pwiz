@@ -42,10 +42,9 @@ namespace pwiz.Skyline.Model.Results.Spectra
     /// The interpreted columns (<see cref="SpectrumClassColumn.ALL"/>) read typed fields that import always
     /// records, so the per-file metadata in the .skyd answers them outright, with no file access at all.
     ///
-    /// The CV/user parameters are only persisted when the document already filters on them (see
-    /// <see cref="SpectraChromDataProvider"/>), so a document that has never carried a CV filter - exactly
-    /// the document whose author is about to write their first one - has nothing stored, and the files
-    /// themselves have to be read.
+    /// The CV/user parameters are answered from the catalog import records for each file (see
+    /// <see cref="ResultFileMetaData.OtherParamCatalog"/>). Only results imported without one - by a build
+    /// that did not catalog them - leave nothing stored, and then the files themselves have to be read.
     ///
     /// Two approximations keep that read affordable. Only the head of a file is examined, on the assumption
     /// that a run does not start emitting a new term partway through. And only one file per distinct
@@ -57,6 +56,7 @@ namespace pwiz.Skyline.Model.Results.Spectra
     {
         private readonly MeasuredResults _measuredResults;
         private readonly string _documentFilePath;
+        private IDictionary<MsDataFileUri, ResultFileMetaData> _resultFileMetadatas;
         private IList<SpectrumMetadata> _sampledSpectra;
         private IList<ChromFileInfo> _filesToScan;
         // Set when a distinct signature was left out of _filesToScan by MAX_FILES_SCANNED.
@@ -196,7 +196,7 @@ namespace pwiz.Skyline.Model.Results.Spectra
             }
 
             var sampledSpectra = SampledSpectra;
-            var cvValues = GetObservedTerms(FilesToScan, sampledSpectra, broker, out bool cvDetermined);
+            var cvValues = GetObservedTerms(FilesToScan, broker, out bool cvDetermined);
 
             // The interpreted properties read typed fields that import always records, so having sampled
             // any spectrum at all settles them; having sampled none settles nothing.
@@ -237,9 +237,8 @@ namespace pwiz.Skyline.Model.Results.Spectra
         }
 
         /// <summary>
-        /// The head of each representative file's stored metadata. These carry the interpreted fields for
-        /// every document with results, and the CV terms too for a document that was already filtering on
-        /// them when it was imported.
+        /// The head of each file's stored metadata, which carries the interpreted fields for every document
+        /// with results.
         /// </summary>
         private IList<SpectrumMetadata> SampledSpectra
         {
@@ -251,10 +250,15 @@ namespace pwiz.Skyline.Model.Results.Spectra
             get { return _filesToScan = _filesToScan ?? BuildFilesToScan(); }
         }
 
+        private IDictionary<MsDataFileUri, ResultFileMetaData> ResultFileMetadatas
+        {
+            get { return _resultFileMetadatas = _resultFileMetadatas ?? _measuredResults.GetResultFileMetadatas(); }
+        }
+
         private IList<SpectrumMetadata> BuildSampledSpectra()
         {
             var sampled = new List<SpectrumMetadata>();
-            foreach (var metadata in _measuredResults.GetResultFileMetadatas().Values)
+            foreach (var metadata in ResultFileMetadatas.Values)
             {
                 sampled.AddRange(metadata.SpectrumMetadatas.Take(MAX_SPECTRA_PER_FILE));
             }
@@ -262,25 +266,29 @@ namespace pwiz.Skyline.Model.Results.Spectra
         }
 
         /// <summary>
-        /// The CV terms this document's data carries, with the values seen for each: those already stored
-        /// from a previous import, plus those found by reading files whose terms were never stored.
+        /// The CV terms this document's data carries, with the values seen for each: those cataloged when
+        /// the files were imported, plus those found by reading files imported without a catalog.
         ///
-        /// The "determined" result says whether the CV terms were actually established. Terms already
-        /// captured in the cache settle it; otherwise at least one file has to be read, and if none could
+        /// The "determined" result says whether the CV terms were actually established. A catalog settles
+        /// it for its file, even an empty one; otherwise at least one file has to be read, and if none could
         /// be - a document shared without its raw data, or a cancelled scan - then nothing is known about
         /// which terms the data carries, which is different from knowing it carries none.
         /// </summary>
         private ValuesByAccession GetObservedTerms(IList<ChromFileInfo> representatives,
-            IEnumerable<SpectrumMetadata> sampledSpectra, ILongWaitBroker broker, out bool determined)
+            ILongWaitBroker broker, out bool determined)
         {
             var observed = new ValuesByAccession();
-            bool anyCaptured = false;
-            foreach (var spectrum in sampledSpectra)
+            bool anyCataloged = false;
+            foreach (var catalog in ResultFileMetadatas.Values.Select(metadata => metadata.OtherParamCatalog))
             {
-                foreach (var term in spectrum.OtherParams)
+                if (catalog == null)
+                {
+                    continue;
+                }
+                anyCataloged = true;
+                foreach (var term in catalog)
                 {
                     observed.Add(term);
-                    anyCaptured = true;
                 }
             }
 
@@ -309,24 +317,27 @@ namespace pwiz.Skyline.Model.Results.Spectra
             }
             // A term is only known to be absent if every kind of file was examined: one that was offline,
             // canceled or past the cap may be the only kind that carries it.
-            determined = (anyCaptured || anyFileRead) && !anyFileMissed;
+            determined = (anyCataloged || anyFileRead) && !anyFileMissed;
             return observed;
         }
 
         /// <summary>
-        /// One file per distinct signature, in replicate order, capped at <see cref="MAX_FILES_SCANNED"/>.
+        /// One file per distinct signature that no imported file of the document has cataloged, in
+        /// replicate order, capped at <see cref="MAX_FILES_SCANNED"/>. A cataloged file answers for the
+        /// others of its signature, as a file read would.
         /// </summary>
         private IList<ChromFileInfo> BuildFilesToScan()
         {
+            var fileInfos = _measuredResults.MSDataFileInfos.Where(fileInfo => fileInfo.FilePath != null).ToList();
+            var catalogedSignatures = new HashSet<string>(fileInfos
+                .Where(fileInfo => ResultFileMetadatas.TryGetValue(fileInfo.FilePath, out var metadata) &&
+                                   metadata.OtherParamCatalog != null)
+                .Select(FileSignature));
             var bySignature = new Dictionary<string, ChromFileInfo>();
-            foreach (var fileInfo in _measuredResults.MSDataFileInfos)
+            foreach (var fileInfo in fileInfos)
             {
-                if (fileInfo.FilePath == null)
-                {
-                    continue;
-                }
                 var signature = FileSignature(fileInfo);
-                if (bySignature.ContainsKey(signature))
+                if (catalogedSignatures.Contains(signature) || bySignature.ContainsKey(signature))
                 {
                     continue;
                 }

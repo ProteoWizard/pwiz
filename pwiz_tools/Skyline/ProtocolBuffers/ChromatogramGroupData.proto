@@ -53,19 +53,22 @@ message ResultFileMetaDataProto {
 		repeated int32 otherParamIndex = 17; // one-based indexes into "otherParams"
 	}
 
-	// One value of a term. Values vary from spectrum to spectrum (e.g. base peak m/z), so what is
-	// the same for every value of a term is stored once, in "otherParamTerms".
+	// One value of a term, for the terms the document filtered on when it was imported. Values vary
+	// from spectrum to spectrum (e.g. base peak m/z), so what is the same for every value of a term
+	// is stored once, in "otherParamTerms".
 	message OtherParam {
 		string value = 3;
 		int32 termIndex = 7; // one-based index into "otherParamTerms"
 	}
 
+	// A term the file's spectra carried, whether or not the document filtered on it.
 	message OtherParamTerm {
 		string accession = 1;
 		string name = 2;
 		string unit = 3;
 		string definition = 4;
 		string unitAccession = 5;
+		repeated string catalogValues = 6; // some of the distinct values seen; none for a flag term
 	}
 
 	message Precursor {
@@ -88,6 +91,9 @@ message ResultFileMetaDataProto {
 	repeated ScanWindow scanWindows = 5;
 	repeated OtherParam otherParams = 6;
 	repeated OtherParamTerm otherParamTerms = 7;
+	// True when import cataloged the terms the spectra carried, so "otherParamTerms" lists all of them
+	// (rather than only those with stored values) and the data file need not be read to learn them.
+	bool otherParamsCataloged = 8;
 }
 message ChromatogramGroupIdsProto {
 	enum FilterOperation {

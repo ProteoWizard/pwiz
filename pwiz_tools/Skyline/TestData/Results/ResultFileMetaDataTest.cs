@@ -16,10 +16,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.Chemistry;
 using pwiz.Common.Spectra;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.Results.Spectra;
@@ -130,6 +132,90 @@ namespace pwiz.SkylineTestData.Results
             {
                 AssertOtherParamsEqual(varyingSpectra[i].OtherParams, varyingRoundTripped[i].OtherParams);
             }
+
+            VerifyImportCapture(basePeakIntensity, totalIonCurrent, flag);
+        }
+
+        /// <summary>
+        /// Import keeps per-spectrum values only for the terms the document filters on, catalogs every term
+        /// with a bounded sample of its values, and the catalog survives the round trip through the cache.
+        /// </summary>
+        private static void VerifyImportCapture(SpectrumMetadataTerm filteredTerm, SpectrumMetadataTerm otherTerm,
+            SpectrumMetadataTerm flag)
+        {
+            // Filtering on one term: every spectrum is examined, only that term is kept on it.
+            var capture = OtherParamsCapture.ForImport(new[] { filteredTerm.Accession });
+            const int spectrumCount = OtherParamsCapture.SAMPLE_SPECTRA_PER_TYPE + 50;
+            var spectra = new List<SpectrumMetadata>();
+            for (int i = 0; i < spectrumCount; i++)
+            {
+                var spectrum = new SpectrumMetadata(@"scan=" + i, i);
+                Assert.IsTrue(capture.ShouldCapture(spectrum));
+                // Fresh copies of every string, as a reader hands them out
+                var terms = new[]
+                {
+                    WithValue(filteredTerm, (1000.5 + i).ToString(CultureInfo.InvariantCulture)),
+                    WithValue(otherTerm, (2000.5 + i).ToString(CultureInfo.InvariantCulture)),
+                    WithValue(flag, string.Empty)
+                };
+                spectra.Add(spectrum.ChangeOtherParams(capture.Capture(terms)));
+            }
+            foreach (var spectrum in spectra)
+            {
+                Assert.AreEqual(1, spectrum.OtherParams.Count);
+                Assert.AreEqual(filteredTerm.Accession, spectrum.OtherParams[0].Accession);
+                // What every value of the term shares is held once, not once per spectrum
+                Assert.AreSame(spectra[0].OtherParams[0].Definition, spectrum.OtherParams[0].Definition);
+            }
+            Assert.AreEqual(@"1100.5", spectra[100].OtherParams[0].Value);
+
+            var catalog = capture.GetCatalog();
+            Assert.AreEqual(OtherParamsCapture.MAX_CATALOG_VALUES,
+                catalog.Count(term => term.Accession == filteredTerm.Accession));
+            Assert.AreEqual(OtherParamsCapture.MAX_CATALOG_VALUES,
+                catalog.Count(term => term.Accession == otherTerm.Accession));
+            var flagEntry = catalog.Single(term => term.Accession == flag.Accession);
+            Assert.AreEqual(string.Empty, flagEntry.Value);
+            Assert.AreEqual(otherTerm.Definition, catalog.First(term => term.Accession == otherTerm.Accession).Definition);
+
+            var resultFileMetaData = new ResultFileMetaData(spectra, catalog);
+            var roundTripped = ResultFileMetaData.FromByteArray(resultFileMetaData.ToByteArray());
+            AssertOtherParamsEqual(catalog, roundTripped.OtherParamCatalog);
+            for (int i = 0; i < spectrumCount; i++)
+            {
+                AssertOtherParamsEqual(spectra[i].OtherParams, roundTripped.SpectrumMetadatas[i].OtherParams);
+            }
+            // Results imported without a catalog say so, rather than claiming the file carried no terms
+            Assert.IsNull(ResultFileMetaData.FromByteArray(new ResultFileMetaData(spectra).ToByteArray()).OtherParamCatalog);
+            // A catalog that found nothing is still a catalog
+            Assert.AreEqual(0, ResultFileMetaData.FromByteArray(new ResultFileMetaData(
+                new[] { new SpectrumMetadata(@"scan=0", 0) },
+                Array.Empty<SpectrumMetadataTerm>()).ToByteArray()).OtherParamCatalog.Count);
+
+            // Filtering on nothing: only a sample of each kind of spectrum is examined, and nothing is kept.
+            var sampling = OtherParamsCapture.ForImport(Array.Empty<string>());
+            var ms1 = new SpectrumMetadata(@"scan=1", 1);
+            for (int i = 0; i < OtherParamsCapture.SAMPLE_SPECTRA_PER_TYPE; i++)
+            {
+                Assert.IsTrue(sampling.ShouldCapture(ms1));
+                Assert.AreEqual(0, sampling.Capture(new[] { WithValue(otherTerm, @"1") }).Count);
+            }
+            Assert.IsFalse(sampling.ShouldCapture(ms1));
+            var ms2 = new SpectrumMetadata(@"scan=2", 2).ChangePrecursors(new[]
+                { new[] { new SpectrumPrecursor(new SignedMz(500)) } });
+            Assert.IsTrue(sampling.ShouldCapture(ms2));
+            Assert.AreEqual(1, sampling.GetCatalog().Count);
+        }
+
+        private static SpectrumMetadataTerm WithValue(SpectrumMetadataTerm term, string value)
+        {
+            return new SpectrumMetadataTerm(Copy(term.Accession), Copy(term.Name), value, Copy(term.Unit),
+                Copy(term.UnitAccession), Copy(term.Definition));
+        }
+
+        private static string Copy(string text)
+        {
+            return text == null ? null : new string(text.ToCharArray());
         }
 
         private static SpectrumMetadatas RoundTrip(IEnumerable<SpectrumMetadata> spectra)
