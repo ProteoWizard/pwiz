@@ -17,7 +17,7 @@
                       build's installers, checks each against release-info.json and checks its
                       signature again, then:
                         * publishes them for users in the product's folder on skyline.ms (-PublishTo)
-                        * tags the commit <Product>-<version> on GitHub ($env:RELEASE_GITHUB_TOKEN)
+                        * tags the commit <Product>-<version> on GitHub (-GitHubTokenFile)
                         * keeps them as this build's own artifacts, which the release config
                           keeps permanently: the archive of every release
                       Each of the first two is skipped, and says so, until it is configured.
@@ -64,8 +64,16 @@
 .PARAMETER PublishTo
     Release: where users download the product from. A WebDAV folder on skyline.ms
     (https://skyline.ms/_webdav/home/software/<product>/installers/%40files/), written with the
-    LabKey API key in $env:RELEASE_UPLOAD_APIKEY and read back without signing in; or a folder
-    on disk. Empty, or a WebDAV folder with no key: nothing is published.
+    LabKey API key of -UploadKeyFile and read back without signing in; or a folder on disk.
+    Empty, or a WebDAV folder with no key: nothing is published.
+
+.PARAMETER UploadKeyFile
+    Release: a file on this machine holding the LabKey API key that may write to -PublishTo.
+    $env:RELEASE_UPLOAD_APIKEY, when set, is used instead.
+
+.PARAMETER GitHubTokenFile
+    Release: a file on this machine holding a GitHub token that may create tags in -GitHubRepo.
+    $env:RELEASE_GITHUB_TOKEN, when set, is used instead.
 
 .EXAMPLE
     pwsh -File scripts/misc/Publish-InstallerRelease.ps1 -Mode Describe -Product Osprey -InstallerDir pwiz_tools/Osprey/dist -Commit <hash>
@@ -89,6 +97,8 @@ param(
     [string]$IsDefaultBranch,
     [string[]]$ReleaseBranch = @(),
     [string]$PublishTo,
+    [string]$UploadKeyFile,
+    [string]$GitHubTokenFile,
     [string]$GitHubRepo = 'ProteoWizard/pwiz',
     [switch]$DryRun,
     [switch]$TeamCity
@@ -96,6 +106,17 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $InfoName = 'release-info.json'
+
+# A secret from its environment variable, or else from a file on this machine that only the
+# account running this can read; $null when neither is there
+function Get-Secret([string]$variable, [string]$file) {
+    $value = [Environment]::GetEnvironmentVariable($variable)
+    if (-not $value -and $file -and (Test-Path -LiteralPath $file -PathType Leaf)) { $value = Get-Content -Raw -LiteralPath $file }
+    if ($value) { return $value.Trim() }
+    return $null
+}
+$uploadKey = Get-Secret 'RELEASE_UPLOAD_APIKEY' $UploadKeyFile
+$gitHubToken = Get-Secret 'RELEASE_GITHUB_TOKEN' $GitHubTokenFile
 
 function Format-TcMessage([string]$s) {
     $s.Replace('|', '||').Replace("'", "|'").Replace("`n", '|n').Replace("`r", '|r').Replace('[', '|[').Replace(']', '|]')
@@ -246,7 +267,7 @@ foreach ($file in $info.files) {
 
 # The Git tag must be free, or already on this commit (a rerun)
 $gitHubHeaders = @{ Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28'; 'User-Agent' = 'pwiz-release' }
-if ($env:RELEASE_GITHUB_TOKEN) { $gitHubHeaders.Authorization = "Bearer $env:RELEASE_GITHUB_TOKEN" }
+if ($gitHubToken) { $gitHubHeaders.Authorization = "Bearer $gitHubToken" }
 $tagCommit = $null
 if ($real) {
     try {
@@ -260,12 +281,12 @@ if ($real) {
 }
 
 # The copy for users: -PublishTo, or its release-test subfolder for a test release. A WebDAV
-# folder (https://) is written with the API key in $env:RELEASE_UPLOAD_APIKEY; anything else is
+# folder (https://) is written with the upload API key; anything else is
 # a folder on disk.
 $isUrl = $PublishTo -match '^https://'
 $webDavAuth = @{}
-if ($isUrl -and $env:RELEASE_UPLOAD_APIKEY) {
-    $key = ConvertTo-SecureString $env:RELEASE_UPLOAD_APIKEY -AsPlainText -Force
+if ($isUrl -and $uploadKey) {
+    $key = ConvertTo-SecureString $uploadKey -AsPlainText -Force
     $webDavAuth = @{ Authentication = 'Basic'; Credential = [pscredential]::new('apikey', $key) }
 }
 function Join-Target([string]$folder, [string]$name) {
@@ -311,7 +332,7 @@ function Publish-Target([string]$source, [string]$target, [string]$sha256) {
 }
 
 if (-not $PublishTo) { Write-Skipped "No -PublishTo folder is configured: $tag was not published for users" }
-elseif ($isUrl -and -not $env:RELEASE_UPLOAD_APIKEY) { Write-Skipped "No upload API key is configured: $tag was not uploaded to $PublishTo" }
+elseif ($isUrl -and -not $uploadKey) { Write-Skipped "No upload API key is configured: $tag was not uploaded to $PublishTo" }
 else {
     $targetDir = if ($real) { $PublishTo.TrimEnd('/', '\') } else { Join-Target $PublishTo 'release-test' }
     if (-not $isUrl -and -not (Test-Path -LiteralPath $PublishTo -PathType Container)) {
@@ -358,7 +379,7 @@ else {
 # The Git tag
 if (-not $real) { Write-Host "    no Git tag for a ${kind}: a release would tag $($info.commit) as $tag" }
 elseif ($tagCommit) { Write-Host "    tag $tag is already on $($info.commit)" }
-elseif (-not $env:RELEASE_GITHUB_TOKEN) {
+elseif (-not $gitHubToken) {
     Write-Skipped "No GitHub token is configured: tag commit $($info.commit) as $tag by hand (git tag $tag $($info.commit); git push origin $tag)"
 }
 else {

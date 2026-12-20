@@ -270,8 +270,8 @@ the two clicks:
    (`_webdav/home/software/Osprey/installers/@files/`), tags the commit
    `Osprey-<version>` on GitHub, and keeps the packages as its own artifacts
    permanently. Those builds are the archive of every release. The upload and the
-   Git tag are each skipped, with a warning, until the config is given a skyline.ms
-   API key and a GitHub token.
+   Git tag are each skipped, with a warning, until the agent holds a skyline.ms API
+   key and a GitHub token, each in a file under `C:\KeyLocker` that the config names.
 
 Run on any other branch, the release config makes a *test release* of any build,
 signed or not: the same checks, no Git tag, the upload in the download folder's
