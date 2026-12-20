@@ -1,0 +1,19 @@
+# A candidate "core" tool set for small local models: read the document, run reports,
+# drive Skyline through its command line. No UI-driving tools.
+skyline_get_document_status
+skyline_get_document_settings
+# The settings file get_document_settings writes is unreadable without a file tool, so the
+# selected items are the only way to read settings such as the enzyme.
+skyline_get_settings_list_selected_items
+skyline_get_replicate_names
+skyline_get_selection
+skyline_set_selection
+skyline_get_report_rows
+skyline_get_report_from_definition_rows
+skyline_get_report_doc_topics
+skyline_get_report_doc_topic
+skyline_run_command
+skyline_get_cli_help
+skyline_get_cli_help_sections
+skyline_import_fasta
+skyline_save_document

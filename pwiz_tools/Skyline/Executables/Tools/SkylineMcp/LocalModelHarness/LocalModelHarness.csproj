@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Drives the Skyline MCP server with a model served by Ollama, to measure how well
+       open-weight models use the Skyline tools. A developer tool: not shipped in the
+       connector ZIP and not built by Build-Skyline.ps1. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>LocalModelHarness</RootNamespace>
+    <AssemblyName>LocalModelHarness</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" Version="0.8.0-preview.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Tasks\*.json;Tasks\*.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

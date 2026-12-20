@@ -1,0 +1,65 @@
+// Tasks on Rat_plasma.sky from the Live Reports tutorial data (LiveReports.zip).
+// Give the folder it was extracted to as
+// --var DATA=<folder>. Every task reopens the document unchanged, so the order does not
+// matter and a task that edits the document cannot affect the next one.
+{
+  "tasks": [
+    {
+      "name": "doc-counts",
+      "prompt": "How many proteins and how many peptides are in the open document?",
+      "setup": [ { "tool": "skyline_run_command", "arguments": { "commandArgs": "--in=$(DATA)\\Rat_plasma.sky --discard-changes" } } ],
+      "answerContains": [ "48", "125" ]
+    },
+    {
+      "name": "replicate-count",
+      "prompt": "How many replicates does the document have? Each sample was run in triplicate: how many distinct samples is that?",
+      "setup": [ { "tool": "skyline_run_command", "arguments": { "commandArgs": "--in=$(DATA)\\Rat_plasma.sky --discard-changes" } } ],
+      "answerContains": [ "42", "14" ]
+    },
+    {
+      "name": "enzyme",
+      "prompt": "Which enzyme is the document set up for?",
+      "setup": [ { "tool": "skyline_run_command", "arguments": { "commandArgs": "--in=$(DATA)\\Rat_plasma.sky --discard-changes" } } ],
+      "answerContains": [ "trypsin" ]
+    },
+    {
+      "name": "libraries",
+      "prompt": "Which spectral libraries does the document use?",
+      "setup": [ { "tool": "skyline_run_command", "arguments": { "commandArgs": "--in=$(DATA)\\Rat_plasma.sky --discard-changes" } } ],
+      "answerContains": [ "NIST", "GPM" ]
+    },
+    {
+      "name": "precursor-mz",
+      "prompt": "What is the precursor m/z of the peptide LQPLDFK?",
+      "setup": [ { "tool": "skyline_run_command", "arguments": { "commandArgs": "--in=$(DATA)\\Rat_plasma.sky --discard-changes" } } ],
+      "answerContains": [ "430.7" ]
+    },
+    {
+      "name": "most-peptides",
+      "prompt": "Which protein has the most peptides? If several are tied, name all of them.",
+      "setup": [ { "tool": "skyline_run_command", "arguments": { "commandArgs": "--in=$(DATA)\\Rat_plasma.sky --discard-changes" } } ],
+      "answerContains": [ "NP_446290", "NP_001008724", "NP_665722" ]
+    },
+    {
+      "name": "largest-area",
+      "prompt": "In replicate D_102_REP1, which peptide has the largest total peak area?",
+      "setup": [ { "tool": "skyline_run_command", "arguments": { "commandArgs": "--in=$(DATA)\\Rat_plasma.sky --discard-changes" } } ],
+      "answerContains": [ "TVSWAVTPK" ]
+    },
+    {
+      "name": "select-peptide",
+      "prompt": "Select the peptide DGAETLYSFK in the Targets tree.",
+      "setup": [ { "tool": "skyline_run_command", "arguments": { "commandArgs": "--in=$(DATA)\\Rat_plasma.sky --discard-changes" } } ],
+      "checks": [ { "tool": "skyline_get_selection", "contains": "DGAETLYSFK" } ]
+    },
+    {
+      "name": "refine-min-peptides",
+      "prompt": "Remove every protein that has fewer than 3 peptides. Do not save the document.",
+      "setup": [ { "tool": "skyline_run_command", "arguments": { "commandArgs": "--in=$(DATA)\\Rat_plasma.sky --discard-changes" } } ],
+      "checks": [
+        { "tool": "skyline_get_document_status", "contains": "Proteins/Lists: 24" },
+        { "tool": "skyline_get_document_status", "contains": "Peptides: 82" }
+      ]
+    }
+  ]
+}

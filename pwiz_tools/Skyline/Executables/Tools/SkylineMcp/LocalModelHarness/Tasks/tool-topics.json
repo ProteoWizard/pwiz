@@ -1,0 +1,65 @@
+// Groups the Skyline MCP tools into the topics skyline_help offers in --compact mode.
+// A tool the server lists but no topic names falls into "other", so a new tool is still
+// reachable before this file is updated.
+{
+  "topics": [
+    {
+      "name": "documents",
+      "description": "Open, create and save documents; undo and redo; which Skyline instance and UI mode",
+      "tools": [ "skyline_get_document_path", "skyline_get_document_status", "skyline_new_document", "skyline_save_document",
+                 "skyline_get_undo_redo", "skyline_set_undo_redo_position", "skyline_get_instances", "skyline_set_instance",
+                 "skyline_get_version", "skyline_get_ui_mode", "skyline_set_ui_mode" ]
+    },
+    {
+      "name": "reports",
+      "description": "Run named or custom reports, find report column names, save report definitions",
+      "tools": [ "skyline_get_report", "skyline_get_report_rows", "skyline_get_report_from_definition",
+                 "skyline_get_report_from_definition_rows", "skyline_add_report", "skyline_get_report_doc_topics",
+                 "skyline_get_report_doc_topic" ]
+    },
+    {
+      "name": "settings",
+      "description": "Read and change document settings and the settings lists (enzymes, modifications, libraries, ...)",
+      "tools": [ "skyline_get_document_settings", "skyline_get_default_settings", "skyline_get_settings_list_types",
+                 "skyline_get_settings_list_names", "skyline_get_settings_list_item", "skyline_get_settings_list_selected_items",
+                 "skyline_select_settings_list_items", "skyline_add_settings_list_item" ]
+    },
+    {
+      "name": "command-line",
+      "description": "Run any SkylineCmd command (import, refine, export, ...) against the open document, and its help",
+      "tools": [ "skyline_run_command", "skyline_get_cli_help", "skyline_get_cli_help_sections" ]
+    },
+    {
+      "name": "targets",
+      "description": "Add targets (FASTA, small molecule transition lists, properties) and select them in the Targets tree",
+      "tools": [ "skyline_import_fasta", "skyline_insert_small_molecule_transition_list", "skyline_import_properties",
+                 "skyline_get_selection", "skyline_set_selection", "skyline_get_locations" ]
+    },
+    {
+      "name": "replicates",
+      "description": "List replicates and choose the active one",
+      "tools": [ "skyline_get_replicate", "skyline_get_replicate_names", "skyline_set_replicate" ]
+    },
+    {
+      "name": "graphs",
+      "description": "Read graph data and images, zoom, click points, show the full-scan spectrum viewer",
+      "tools": [ "skyline_get_graph_data", "skyline_get_graph_image", "skyline_get_graph_zoom", "skyline_zoom_graph_to",
+                 "skyline_click_graph", "skyline_show_full_scan" ]
+    },
+    {
+      "name": "user-interface",
+      "description": "Drive Skyline's windows, dialogs, menus, grids and controls as a user would",
+      "tools": [ "skyline_get_open_forms", "skyline_get_form_image", "skyline_get_controls", "skyline_get_form_value",
+                 "skyline_set_form_value", "skyline_click_form_button", "skyline_click_main_menu_item",
+                 "skyline_click_control_menu_item", "skyline_perform_action", "skyline_dismiss_with_button",
+                 "skyline_dismiss_with_accept_button", "skyline_dismiss_with_cancel_button", "skyline_send_text",
+                 "skyline_send_key_stroke", "skyline_get_grid_text", "skyline_set_grid_text",
+                 "skyline_set_current_cell_address", "skyline_resize_window" ]
+    },
+    {
+      "name": "tutorials",
+      "description": "Find and read the Skyline tutorials and their images",
+      "tools": [ "skyline_get_available_tutorials", "skyline_get_tutorial", "skyline_get_tutorial_image" ]
+    }
+  ]
+}
