@@ -11,8 +11,8 @@
 // masses agree to byte-for-byte parity on the seven significant digits the .check goldens
 // preserve.
 
-using System.Data.SQLite;
 using System.Globalization;
+using Microsoft.Data.Sqlite;
 
 namespace Pwiz.Tools.BiblioSpec;
 
@@ -34,7 +34,7 @@ public sealed class OSWReader : BuildParser
 {
     private readonly string _oswName;
     private readonly double _scoreThreshold;
-    private SQLiteConnection? _osw;
+    private SqliteConnection? _osw;
 
     // cpp parity: OSWReader.h:47 — std::map<string, vector<PSM*>>. SortedDictionary mirrors
     // cpp std::map's ascending-key iteration order so the per-file flush order is stable.
@@ -80,15 +80,17 @@ public sealed class OSWReader : BuildParser
     {
         Verbosity.Debug($"Opening {_oswName}");
 
-        var connStr = new SQLiteConnectionStringBuilder
+        var connStr = new SqliteConnectionStringBuilder
         {
             DataSource = _oswName,
-            ReadOnly = true,
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false,
+            ForeignKeys = false,
         }.ToString();
 
         try
         {
-            _osw = new SQLiteConnection(connStr);
+            _osw = new SqliteConnection(connStr);
             _osw.Open();
         }
         catch (Exception ex)
@@ -141,8 +143,7 @@ public sealed class OSWReader : BuildParser
             while (reader.Read())
             {
                 // cpp parity: OSWReader.cpp:99 — `sqlite3_column_text` on FEATURE.ID returns the
-                // textual int64 value. System.Data.SQLite's GetValue can hand back Int32 for some
-                // declared types; explicitly read as Int64 to preserve the full hash (the OSW
+                // textual int64 value. Read it explicitly as Int64 to preserve the full hash (the OSW
                 // FEATURE.ID column holds hash-derived int64 keys, e.g. -7143345622628842681).
                 var featureId = reader.GetInt64(0).ToString(CultureInfo.InvariantCulture);
                 if (!string.Equals(featureId, lastFeatureId, StringComparison.Ordinal))

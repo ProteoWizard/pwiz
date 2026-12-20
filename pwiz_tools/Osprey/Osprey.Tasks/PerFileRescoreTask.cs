@@ -221,8 +221,8 @@ namespace pwiz.Osprey.Tasks
         // depends on it.
         //
         // Inputs are what a node rescoring its runs must be given, doc 00's "Boundary 2 -> 3"
-        // made checkable. Per run: the spectra cache Stage 6 streams its MS2 from (no data file -
-        // there is no mzML fallback), the run's stub scores parquet (its first-pass records and
+        // made checkable. Per run: its spectra (the spectra cache Stage 6 streams its MS2 from
+        // when there is one, else the data file, which it reads again), the run's stub scores parquet (its first-pass records and
         // protein-best column, which the run is rehydrated from), the calibration (mass
         // calibration is required; the RT calibration plans the run), the run's own
         // <stem>.1st-pass.model.json (the frozen model its moved rows are scored with) and, with
@@ -241,7 +241,7 @@ namespace pwiz.Osprey.Tasks
             if (config.InputFiles == null) yield break;
             foreach (var input in config.InputFiles)
             {
-                yield return SpectraCache.GetCachePath(input);
+                yield return ScoringTaskShared.SpectraSourcePath(input);
                 yield return ParquetScoreCache.GetScoresPath(input);
                 yield return CalibrationIO.CalibrationPathForInput(input, ArtifactPaths.ResolveOutputDir(input));
                 yield return FirstPassModelIO.RunModelPathFor(input);
@@ -1183,7 +1183,7 @@ namespace pwiz.Osprey.Tasks
             // parallel body so the actionable message survives (see RescoreOneFileStreamed).
             var loadErrors = new string[nTotalFiles];
 
-            // With --spectra-cache off, read the files ahead of the lanes that rescore them.
+            // Unless the run writes spectra caches, read the files ahead of the lanes that rescore them.
             var prefetchInputs = new List<string>(nTotalFiles);
             foreach (var perFile in perFileEntries)
             {
@@ -1191,7 +1191,8 @@ namespace pwiz.Osprey.Tasks
                 if (prefetchInput != null)
                     prefetchInputs.Add(prefetchInput);
             }
-            ScoringTaskShared.StartPrefetch(prefetchInputs, parallelism, ctx);
+            ScoringTaskShared.StartPrefetch(prefetchInputs, parallelism, ctx,
+                Math.Max(OspreyEnvironment.ReadAhead, OspreyEnvironment.RescoreReadAhead));
             try
             {
                 if (nTotalFiles == 1 || parallelism == 1)

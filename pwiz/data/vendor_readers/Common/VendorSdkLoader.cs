@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -14,8 +15,8 @@ namespace Pwiz.Vendor.Common;
 /// raw.githubusercontent.com.
 /// </summary>
 /// <remarks>
-/// <para>Wire-up: each entry-point EXE (<c>msconvert-sharp</c>, <c>MSConvertGUI-sharp</c>,
-/// <c>seems-sharp</c>) calls <see cref="RegisterAssemblyResolver"/> once at startup. When
+/// <para>Wire-up: each entry-point EXE (<c>msconvert</c>, <c>MSConvertGUI</c>,
+/// <c>seems</c>) calls <see cref="RegisterAssemblyResolver"/> once at startup. When
 /// pwiz-sharp's reader code first runs and the JIT tries to bind a ThermoFisher.* /
 /// Clearcore2.* / MIDAC.* / EDAL.* / etc. assembly, the resolver fires, picks the matching
 /// pin entry by simple-name prefix, downloads + extracts the 7z if not yet cached, and
@@ -25,10 +26,18 @@ namespace Pwiz.Vendor.Common;
 /// this assembly at installer-build time by <c>build/VendorPinsGenerator</c>.
 /// Each pin's URL contains its commit SHA, so GitHub serves byte-immutable content
 /// forever; the recorded SHA-256 is defense-in-depth.</para>
-/// <para>Cache: per-user at <c>%LOCALAPPDATA%\ProteoWizard\vendor\&lt;Vendor&gt;-&lt;ShortSha&gt;\</c>.
+/// <para>Cache: per-user at <c>%LOCALAPPDATA%\ProteoWizard\vendor\&lt;Vendor&gt;-&lt;Version&gt;\</c>,
+/// where Version is the archive's short git blob ID, so it changes only when the archive's
+/// bytes do and every pwiz-sharp build that pins the same archive shares one directory.
 /// Per-machine deployments can override by writing a path into
 /// <c>%PROGRAMDATA%\ProteoWizard\vendor-cache-root.txt</c>; admins use this to
 /// pre-populate the cache for shared workstations.</para>
+/// <para>Nothing prunes a directory once it is extracted: side-by-side installs share the
+/// cache, and an older one may still need an SDK the newer one no longer pins. The whole cache
+/// is safe to delete while no pwiz-sharp process is running; whatever is needed comes back
+/// on next use. The downloaded archives are removed once extracted. Each directory has an
+/// empty <c>&lt;Vendor&gt;-&lt;Version&gt;.lock</c> beside it that serializes extraction between
+/// processes.</para>
 /// <para>The archive password ("i-agree-to-the-vendor-licenses") is a fixed legal
 /// "agreement" gate — same posture as the build-time <c>-p:IAgreeToVendorLicenses=true</c>
 /// flag. We do not display any EULA at runtime; vendor SDK license compliance is the
@@ -296,8 +305,11 @@ public static class VendorSdkLoader
     /// the cache. Returns the extraction directory.</summary>
     public static string EnsureExtracted(VendorSdkPin entry)
     {
-        if (_vendorExtractDir.TryGetValue(entry.Name, out string? cached))
-            return cached;
+        lock (_vendorExtractDir)
+        {
+            if (_vendorExtractDir.TryGetValue(entry.Name, out string? cached))
+                return cached;
+        }
 
         string root = GetCacheRoot();
         string dest = Path.Combine(root, $"{entry.Name}-{entry.Version}");
@@ -305,18 +317,118 @@ public static class VendorSdkLoader
 
         if (!File.Exists(marker))
         {
-            Directory.CreateDirectory(dest);
-            string archivePath = Path.Combine(root, $"{entry.Name}-{entry.Version}.7z");
-            DownloadIfMissing(entry, archivePath);
-            VerifyHash(entry, archivePath);
-            ExtractArchive(archivePath, dest);
-            // Before the marker, so an interrupted stage is not recorded as a finished one.
-            StageNativeCrt(dest);
-            File.WriteAllText(marker, $"extracted {DateTime.UtcNow:o}\nfrom {entry.Url}");
+            // One extraction of a directory at a time: threads queue on the gate, processes on
+            // the lock file, and every waiter re-checks the marker once it gets its turn. Without
+            // that, two conversions starting together both see no marker; one finishes and
+            // deletes the archive, and the other then fails to open it - or both run 7-Zip into
+            // the same directory at once. Other versions' directories extract in parallel.
+            lock (_extractGates.GetOrAdd(dest, _ => new object()))
+            {
+                using FileStream cacheLock = AcquireExtractLock(dest + ".lock");
+                if (!File.Exists(marker))
+                {
+                    Directory.CreateDirectory(dest);
+                    string archivePath = Path.Combine(root, $"{entry.Name}-{entry.Version}.7z");
+                    DownloadIfMissing(entry, archivePath);
+                    VerifyHash(entry, archivePath);
+                    ExtractArchive(archivePath, dest);
+                    // Before the marker, so an interrupted stage is not recorded as a finished one.
+                    StageNativeCrt(dest);
+                    File.WriteAllText(marker, $"extracted {DateTime.UtcNow:o}\nfrom {entry.Url}");
+                    DeleteExtractedArchives(root);
+                }
+            }
         }
 
-        _vendorExtractDir[entry.Name] = dest;
+        lock (_vendorExtractDir)
+            _vendorExtractDir[entry.Name] = dest;
         return dest;
+    }
+
+    /// <summary>Per-directory gates that serialize extraction between threads of this process.</summary>
+    private static readonly ConcurrentDictionary<string, object> _extractGates = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>How long to wait for another process extracting the same SDK: the 20-minute
+    /// download timeout plus time to extract.</summary>
+    private static readonly TimeSpan ExtractLockTimeout = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// Opens <paramref name="lockPath"/> exclusively, waiting while another process holds it.
+    /// The open FileStream is the lock; dispose it to release.
+    /// </summary>
+    /// <remarks>
+    /// FileShare.None is what makes it a lock: a second open fails until the first closes, in
+    /// any process (off Windows .NET backs it with an advisory flock). The file is left behind
+    /// on purpose. Deleting it on close would let one waiter lock the deleted file while another
+    /// creates and locks a new one, both believing they hold the lock.
+    /// </remarks>
+    private static FileStream AcquireExtractLock(string lockPath)
+    {
+        var waited = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException ex) when (ex is not (FileNotFoundException or DirectoryNotFoundException
+                                                    or PathTooLongException)
+                                         && waited.Elapsed < ExtractLockTimeout)
+            {
+                // Held by another process extracting the same SDK.
+                Thread.Sleep(250);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Deletes every <c>&lt;Name&gt;-&lt;Version&gt;.7z</c> in the cache root whose directory
+    /// already holds its <c>.ok</c> marker - this one's, and any a previous run or another
+    /// version left behind.
+    /// </summary>
+    /// <remarks>
+    /// Once the marker exists the archive is never read again: EnsureExtracted reads it only
+    /// while holding the directory's lock with no marker present, and re-checks the marker after
+    /// taking the lock. Keeping it only doubled the cache. An archive with no finished directory
+    /// beside it is left alone, because another process may still be extracting it.
+    /// Best-effort, because a per-machine cache root can be read-only for a standard user.
+    /// </remarks>
+    private static void DeleteExtractedArchives(string root)
+    {
+        try
+        {
+            foreach (string archive in Directory.EnumerateFiles(root, "*.7z"))
+            {
+                string extracted = Path.Combine(root, Path.GetFileNameWithoutExtension(archive));
+                if (!File.Exists(Path.Combine(extracted, ".ok")))
+                    continue;
+                try
+                {
+                    File.Delete(archive);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Trace.TraceWarning($"[VendorSdkLoader] could not delete {archive}: {ex.Message}");
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning($"[VendorSdkLoader] could not list {root}: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Points the loader at <paramref name="cacheRoot"/> and forgets every directory it has
+    /// resolved, so a test can run EnsureExtracted against a cache of its own.
+    /// </summary>
+    internal static void ResetForTests(string cacheRoot)
+    {
+        lock (_vendorExtractDir)
+        {
+            _cacheRoot = cacheRoot;
+            _vendorExtractDir.Clear();
+        }
     }
 
     /// <summary>Visual C++ runtime DLLs deployed app-local by the vendor projects.</summary>
@@ -559,7 +671,9 @@ public static class VendorSdkLoader
 /// <summary>One vendor SDK pin entry. Populated by the generated
 /// <see cref="VendorSdkPins.All"/> array.</summary>
 /// <param name="Name">Vendor identifier; also names the per-version cache directory.</param>
-/// <param name="Version">Short SHA of the commit the archive is pinned to.</param>
+/// <param name="Version">Short git blob ID of the archive (<c>git rev-parse HEAD:&lt;path&gt;</c>),
+/// which names the cache directory. It identifies the archive's content, not the commit in
+/// <paramref name="Url"/>, so it stays the same across clone depths, branches and moves.</param>
 /// <param name="Url">Byte-immutable raw.githubusercontent.com URL containing that SHA.</param>
 /// <param name="Sha256">Expected hash of the archive; defence in depth over the pinned URL.</param>
 /// <param name="AssemblyPrefixes">Simple-name prefixes this archive answers to, for both

@@ -152,7 +152,7 @@
     <extension id="PROJECT_EXT_1356" type="CloudImage">
       <parameters>
         <param name="agent_pool_id" value="-2" />
-        <param name="amazon-id" value="ami-0070d3b6582cdf6a8" />
+        <param name="amazon-id" value="ami-0d80c1268d2fd8620" />
         <param name="image-instances-limit" value="3" />
         <param name="image-name-prefix" value="pwiz-linux" />
         <param name="instance-type" value="m8i.2xlarge" />
@@ -169,7 +169,7 @@
       <parameters>
         <param name="agent_pool_id" value="-2" />
         <param name="amazon-id" value="ami-0b85c36a722bd2b75" />
-        <param name="image-instances-limit" value="6" />
+        <param name="image-instances-limit" value="4" />
         <param name="image-name-prefix" value="pwiz-windows" />
         <param name="image-priority" value="1" />
         <param name="instance-type" value="m6i.2xlarge,m8i.2xlarge,m7i.2xlarge" />
@@ -424,7 +424,7 @@
         <param name="cloud-code" value="amazon" />
         <param name="description" value="" />
         <param name="enabled" value="true" />
-        <param name="max-running-instances" value="7" />
+        <param name="max-running-instances" value="5" />
         <param name="name" value="Pwiz Agents on MacCoss" />
         <param name="profileId" value="amazon-9" />
         <param name="profileServerUrl" value="https://teamcity.int.labkey.org" />

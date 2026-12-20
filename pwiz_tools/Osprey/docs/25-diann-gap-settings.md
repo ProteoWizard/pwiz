@@ -87,5 +87,5 @@ Measured on the matched 3 files, per run:
 | `.scores-reconciled.parquet` | 0.37-0.40 GB (the since-removed protein-compact second pass) | 0.16-0.17 GB (transfer reconciles only reported precursors) |
 | run directory, 3 files | 7.7 GB | 13 GB |
 
-Both also keep the 4.4 GB `.spectra.bin` cache per run beside the input. DIA-NN 2.7.0 reading the .raw keeps a 74 MB
+Both also kept the 4.4 GB `.spectra.bin` cache per run beside the input (written by default when this was measured; now only with `--spectra-cache on`). DIA-NN 2.7.0 reading the .raw keeps a 74 MB
 `.quant` per run and its reports.

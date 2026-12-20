@@ -27,4 +27,16 @@
     <ProjectReference Include="$(PwizRepoRoot)pwiz\data\vendor_readers\TestHarness\TestHarness.csproj" />
   </ItemGroup>
 
+  <!-- The msconvert smoke converts one fixture per vendor. The Agilent, Bruker, Thermo and UIMF
+       fixtures are inside these archives, which otherwise only those vendors' test projects
+       extract: without this, a run that builds only this project (the monthly release job)
+       would skip those vendors without failing. -->
+  <ItemGroup>
+    <VendorTestArchives Include="$(PwizRoot)\data\vendor_readers\Agilent\Reader_Agilent_Test.data.tar.bz2" Parent="$(PwizRoot)\data\vendor_readers\Agilent" />
+    <VendorTestArchives Include="$(PwizRoot)\data\vendor_readers\Bruker\Reader_Bruker_Test.data.tar.bz2" Parent="$(PwizRoot)\data\vendor_readers\Bruker" />
+    <VendorTestArchives Include="$(PwizRoot)\data\vendor_readers\Thermo\Reader_Thermo_Test.data.tar.bz2" Parent="$(PwizRoot)\data\vendor_readers\Thermo" />
+    <VendorTestArchives Include="$(PwizRoot)\data\vendor_readers\UIMF\Reader_UIMF_Test.data.tar.bz2" Parent="$(PwizRoot)\data\vendor_readers\UIMF" />
+  </ItemGroup>
+  <Import Project="..\..\..\build\ExtractTestData.targets" />
+
 </Project>

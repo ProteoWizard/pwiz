@@ -537,10 +537,31 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
             public int[] NEntrapmentOnTargetProteins { get; set; }
             /// <summary>Accepted entrapment on its own entrapment proteins at each q.</summary>
             public int[] NEntrapmentOnEntrapmentProteins { get; set; }
-            /// <summary>Combined FDP from the entrapment on target proteins alone, at its own ratio.</summary>
+            /// <summary>
+            /// FDP of the whole list estimated from the entrapment on target proteins alone:
+            /// <c>n_half * (1 + r) / r_half / (n_t + n_p)</c>. The other half stays in the list and
+            /// in the pool this half stands for, so a random half of one entrapment set gives the
+            /// whole set's <see cref="Combined"/> on average at any half size. Under a protein-aware
+            /// step this half is the upper reading: its entrapment can collect protein evidence.
+            /// </summary>
             public double[] CombinedOnTargetProteins { get; set; }
-            /// <summary>Combined FDP from the entrapment on its own proteins alone, at its own ratio.</summary>
+            /// <summary>
+            /// The same estimate from the entrapment on its own proteins alone, which no
+            /// protein-aware step can boost: what a standard entrapment library sees, the lower reading.
+            /// </summary>
             public double[] CombinedOnEntrapmentProteins { get; set; }
+            /// <summary>
+            /// The coverage-weighted estimate: every accepted entrapment precursor is counted
+            /// as observed, and a hit on target protein P stands for <c>(1 - d_P / n_P) / r_half</c>
+            /// false targets in place of <c>1 / r_half</c>, where n_P is P's library target
+            /// precursors and d_P those the same view accepts at <see cref="COVERAGE_Q"/>. A false
+            /// target on P can only be one of the precursors not truly there, and d_P undercounts
+            /// the ones that are, so the correction is if anything too small. Null when the
+            /// library's host proteins were not recorded.
+            /// </summary>
+            public double[] CoverageWeighted { get; set; }
+            /// <summary>The sum of the coverage weights of the accepted entrapment on target proteins at each q.</summary>
+            public double[] CoverageWeightOnTargetProteins { get; set; }
             /// <summary>True when the two halves are both present, so their divergence can be read.</summary>
             public bool HasPlacementSplit { get; set; }
         }
@@ -706,6 +727,9 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
             public double[] DecoyFdpAtLeastRunCount { get; set; }
         }
 
+        /// <summary>The q at which a host protein's reported targets are counted for <see cref="FdpView.CoverageWeighted"/>.</summary>
+        public const double COVERAGE_Q = 0.01;
+
         // A precursor reduced to the fields the diagnostics need.
         private struct Prec
         {
@@ -719,6 +743,8 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
             public bool HasPair;
             /// <summary>Entrapment placed on a real target protein (<see cref="EntrapmentPlacement"/>).</summary>
             public bool OnTargetProtein;
+            /// <summary>Host protein index (<see cref="EntrapmentPlacement.HostProteinOf"/>), for the coverage weights.</summary>
+            public int HostProtein;
         }
 
         /// <summary>
@@ -1275,6 +1301,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                         bool hasPair = pairByBaseId != null &&
                             pairByBaseId.TryGetValue(baseId, out pairIdx);
                         bool onTargetProtein = placement != null && placement.IsOnTargetProtein(baseId);
+                        int hostProtein = HostProteinOf(placement, baseId);
                         string key = e.ModifiedSequence + @"|" + e.Charge;
                         if (!best.TryGetValue(key, out var cur))
                         {
@@ -1296,6 +1323,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                                 Charge = e.Charge,
                                 HasPair = hasPair,
                                 OnTargetProtein = onTargetProtein,
+                                HostProtein = hostProtein,
                             };
                         }
                         else
@@ -1308,6 +1336,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                                 cur.PairIndex = pairIdx;
                                 cur.HasPair = hasPair;
                                 cur.OnTargetProtein = onTargetProtein;
+                                cur.HostProtein = hostProtein;
                             }
                             if (e.RunPrecursorQvalue < cur.QRunPrecursor)
                                 cur.QRunPrecursor = e.RunPrecursorQvalue;
@@ -2216,23 +2245,37 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
             var targetQ = new List<double>();
             var entrapQ = new List<double>();     // all entrapment q (for n_p)
             var entrapOnTargetQ = new List<double>();   // the entrapment on real target proteins
+            var entrapOnTargetHost = new List<KeyValuePair<double, int>>();   // the same, as (q, host protein)
             var eventsA = new List<double>();     // +1 at q_e  (entrapment accepted, ranks above target)
             var eventsB = new List<double>();     // +1 at q_t  (paired target then also accepted)
             bool split = placement != null && placement.HasEntrapmentOnTargetProteins;
+            // Targets each host protein has accepted at COVERAGE_Q on this view's q axis (d_P).
+            int[] acceptedByProtein = split && placement.HasHostProteins
+                ? new int[placement.TargetPrecursorsByProtein.Length]
+                : null;
             foreach (var p in precs)
             {
                 if (p.IsDecoy)
                     continue;
                 if (p.Class == EntrapmentClass.Target)
                 {
-                    targetQ.Add(qSel(p));
+                    double qt = qSel(p);
+                    targetQ.Add(qt);
+                    if (acceptedByProtein != null && qt <= COVERAGE_Q && p.HostProtein >= 0 &&
+                        p.HostProtein < acceptedByProtein.Length)
+                    {
+                        acceptedByProtein[p.HostProtein]++;
+                    }
                 }
                 else if (p.Class == EntrapmentClass.PTarget)
                 {
                     double qe = qSel(p);
                     entrapQ.Add(qe);
                     if (split && p.OnTargetProtein)
+                    {
                         entrapOnTargetQ.Add(qe);
+                        entrapOnTargetHost.Add(new KeyValuePair<double, int>(qe, p.HostProtein));
+                    }
                     if (!p.HasPair)
                         continue;
                     double[] tgt;
@@ -2277,13 +2320,25 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
             // combined estimate at r = r_t + r_e is their pooled value.
             double rOnTarget = split ? placement.RatioOnTargetProteins : 0;
             double rOnOwn = split ? placement.RatioOnEntrapmentProteins : 0;
+            double[] coverageWeights = acceptedByProtein != null && rOnTarget > 0
+                ? CoverageWeights(entrapOnTargetHost, acceptedByProtein, placement.TargetPrecursorsByProtein)
+                : null;
+            var weighted = new List<double>();
+            var weightSums = new List<double>();
+            double weightSum = 0;
 
             int ei = 0, ai = 0, bi = 0, nE = 0, oi = 0, nEOnTarget = 0;
             for (int i = 0; i < targetQ.Count; i++)
             {
                 double t = targetQ[i];
                 while (ei < entrapQ.Count && entrapQ[ei] <= t) { nE++; ei++; }
-                while (oi < entrapOnTargetQ.Count && entrapOnTargetQ[oi] <= t) { nEOnTarget++; oi++; }
+                while (oi < entrapOnTargetQ.Count && entrapOnTargetQ[oi] <= t)
+                {
+                    if (coverageWeights != null)
+                        weightSum += coverageWeights[oi];
+                    nEOnTarget++;
+                    oi++;
+                }
                 while (ai < eventsA.Count && eventsA[ai] <= t) ai++;
                 while (bi < eventsB.Count && eventsB[bi] <= t) bi++;
                 int nT = i + 1;
@@ -2307,8 +2362,18 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                     int nEOnOwn = nE - nEOnTarget;
                     neOnTarget.Add(nEOnTarget);
                     neOnOwn.Add(nEOnOwn);
-                    combOnTarget.Add(rOnTarget > 0 ? (1.0 + 1.0 / rOnTarget) * nEOnTarget / (nT + nEOnTarget) : double.NaN);
-                    combOnOwn.Add(rOnOwn > 0 ? (1.0 + 1.0 / rOnOwn) * nEOnOwn / (nT + nEOnOwn) : double.NaN);
+                    // Each half read against the whole list: a hit in a half of library size
+                    // n_s stands for (N_T + N_E - n_s) / n_s unseen false ones, the other half
+                    // included, so n_half * (1 + (1 + r - r_half) / r_half) = n_half * (1 + r) / r_half.
+                    // Leaving the other half out of the list instead reads low by an amount that
+                    // depends on the half's size.
+                    combOnTarget.Add(rOnTarget > 0 ? nEOnTarget * (1.0 + r) / rOnTarget / denom : double.NaN);
+                    combOnOwn.Add(rOnOwn > 0 ? nEOnOwn * (1.0 + r) / rOnOwn / denom : double.NaN);
+                    if (coverageWeights != null)
+                    {
+                        weighted.Add((nE + weightSum / rOnTarget) / denom);
+                        weightSums.Add(weightSum);
+                    }
                 }
             }
 
@@ -2342,7 +2407,42 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                 NEntrapmentOnEntrapmentProteins = split ? Pick(neOnOwn, idx) : null,
                 CombinedOnTargetProteins = split ? Pick(combOnTarget, idx) : null,
                 CombinedOnEntrapmentProteins = split ? Pick(combOnOwn, idx) : null,
+                CoverageWeighted = coverageWeights != null ? Pick(weighted, idx) : null,
+                CoverageWeightOnTargetProteins = coverageWeights != null ? Pick(weightSums, idx) : null,
             };
+        }
+
+        /// <summary>
+        /// The coverage weight <c>1 - d_P / n_P</c> of each entrapment precursor on a target
+        /// protein, in ascending q order (the order the threshold sweep takes them in).
+        /// <paramref name="hits"/> is sorted in place. A hit whose host is unknown, or has no
+        /// library targets, keeps the full weight of 1.
+        /// </summary>
+        private static double[] CoverageWeights(List<KeyValuePair<double, int>> hits, int[] acceptedByProtein,
+            int[] targetsByProtein)
+        {
+            // Sorted by q and then by host, so equal q values are taken in one fixed order and
+            // the running weight sum is the same on every run.
+            hits.Sort(CompareByQThenHost); // Array.Sort OK: the comparison covers the whole element, so tied elements are identical
+            var weights = new double[hits.Count];
+            for (int i = 0; i < weights.Length; i++)
+            {
+                int host = hits[i].Value;
+                int n = host >= 0 && host < targetsByProtein.Length ? targetsByProtein[host] : 0;
+                weights[i] = n > 0 ? 1.0 - (double)Math.Min(acceptedByProtein[host], n) / n : 1.0;
+            }
+            return weights;
+        }
+
+        private static int CompareByQThenHost(KeyValuePair<double, int> a, KeyValuePair<double, int> b)
+        {
+            int byQ = a.Key.CompareTo(b.Key);
+            return byQ != 0 ? byQ : a.Value.CompareTo(b.Value);
+        }
+
+        private static int HostProteinOf(EntrapmentPlacement placement, uint baseId)
+        {
+            return placement != null ? placement.HostProteinOf(baseId) : EntrapmentPlacement.NO_HOST_PROTEIN;
         }
 
         // Pack an entrapment pair index (target and its p_target share it) with a

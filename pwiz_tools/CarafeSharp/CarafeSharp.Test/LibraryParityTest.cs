@@ -20,13 +20,13 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CarafeSharp.Core;
 using pwiz.CarafeSharp.IO;
@@ -391,7 +391,7 @@ namespace pwiz.CarafeSharp.Test
             }
             finally
             {
-                SQLiteConnection.ClearAllPools();
+                SqliteConnection.ClearAllPools();
                 Directory.Delete(scratch, true);
             }
         }
@@ -487,10 +487,10 @@ namespace pwiz.CarafeSharp.Test
         {
             var modifications = new Dictionary<long, StringBuilder>();
             var spectra = new Dictionary<string, (double, double, string)>(StringComparer.Ordinal);
-            using (var connection = new SQLiteConnection(@"Data Source=" + path + @";Read Only=True;"))
+            using (var connection = new SqliteConnection(@"Data Source=" + path + @";Mode=ReadOnly;Pooling=False;"))
             {
                 connection.Open();
-                using (var command = new SQLiteCommand(@"SELECT RefSpectraID, position, mass FROM Modifications ORDER BY id", connection))
+                using (var command = new SqliteCommand(@"SELECT RefSpectraID, position, mass FROM Modifications ORDER BY id", connection))
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
@@ -500,7 +500,7 @@ namespace pwiz.CarafeSharp.Test
                         text.Append(reader.GetInt64(1)).Append('@').Append(reader.GetDouble(2).ToString(@"R", CultureInfo.InvariantCulture)).Append(';');
                     }
                 }
-                using (var command = new SQLiteCommand(@"SELECT id, peptideModSeq, precursorCharge, precursorMZ, retentionTime FROM RefSpectra", connection))
+                using (var command = new SqliteCommand(@"SELECT id, peptideModSeq, precursorCharge, precursorMZ, retentionTime FROM RefSpectra", connection))
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())

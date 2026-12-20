@@ -1,7 +1,7 @@
 using System.Data;
-using System.Data.SQLite;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Microsoft.Data.Sqlite;
 
 namespace Pwiz.Tools.BiblioSpec.Tests;
 
@@ -110,12 +110,13 @@ public static class CompareLibraryContents
     internal static List<string> ExtractLines(string libPath)
     {
         var output = new List<string>();
-        var csb = new SQLiteConnectionStringBuilder
+        var csb = new SqliteConnectionStringBuilder
         {
             DataSource = libPath,
-            ReadOnly = true,
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false,
         };
-        using var conn = new SQLiteConnection(csb.ToString());
+        using var conn = new SqliteConnection(csb.ToString());
         conn.Open();
 
         // The number-trimming regex the cpp comparator applies to RefSpectra and
@@ -163,21 +164,21 @@ public static class CompareLibraryContents
     /// <paramref name="rowTransform"/> after optional backslash normalization.
     /// </summary>
     private static void AppendQuery(
-        SQLiteConnection conn,
+        SqliteConnection conn,
         List<string> output,
         string sql,
         Func<string, string> rowTransform,
         bool swapSlash)
     {
-        SQLiteDataReader? reader = null;
+        SqliteDataReader? reader = null;
         try
         {
-            using var cmd = new SQLiteCommand(sql, conn);
+            using var cmd = new SqliteCommand(sql, conn);
             try
             {
                 reader = cmd.ExecuteReader();
             }
-            catch (SQLiteException)
+            catch (SqliteException)
             {
                 // cpp behavior: a missing table / failed prepare silently returns
                 // without contributing rows. Some legacy .blibs lack some of these
@@ -217,11 +218,6 @@ public static class CompareLibraryContents
                         // schemas / non-default type mappings may surface float (single) or
                         // decimal. The integral-to-"0.0" formatting quirk must apply uniformly.
                         var raw = reader.GetValue(i);
-                        // System.Data.SQLite maps TINYINT to unsigned `byte`, which turns SQLite's
-                        // signed-int -1 into 255. cpp's sqlite3_column_text would render "-1". The
-                        // only TINYINT column in our schema is SpectrumSourceFiles.workflowType,
-                        // which legitimately stores -1 (unknown). Reinterpret as signed.
-                        if (raw is byte b) raw = (sbyte)b;
                         double? asDouble = raw switch
                         {
                             double d => d,

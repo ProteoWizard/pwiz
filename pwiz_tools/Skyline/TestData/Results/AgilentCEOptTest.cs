@@ -33,8 +33,9 @@ namespace pwiz.SkylineTestData.Results
     public class AgilentCEOptTest : AbstractUnitTest
     {
         private const string ZIP_FILE = @"TestData\Results\AgilentCEOpt.zip";
+        private const string ZIP_FILE_MZML = @"TestData\Results\AgilentCEOptMzml.zip";
         private const string DOCUMENT_NAME = "AgilentCE.sky";
-        private const string RESULTS_NAME = "BisMet-1pgul-opt-01.d";
+        private const string RESULTS_BASE_NAME = "BisMet-1pgul-opt-01";
 
         [TestMethod]
         public void TestAgilentCEOpt()
@@ -44,7 +45,9 @@ namespace pwiz.SkylineTestData.Results
 
         private void DoTestAgilentCEOpt()
         {
-            TestFilesDir = new TestFilesDir(TestContext, ZIP_FILE);
+            // The mzML conversion is in a zip file of its own, for when the Agilent reader is not available
+            TestFilesDir = new TestFilesDir(TestContext, ExtensionTestContext.CanImportAgilentRaw ? ZIP_FILE : ZIP_FILE_MZML);
+            string resultsPath = TestFilesDir.GetTestPath(RESULTS_BASE_NAME + ExtensionTestContext.ExtAgilentRaw);
             string docPath = TestFilesDir.GetTestPath(DOCUMENT_NAME);
             string cachePath = ChromatogramCache.FinalPathForName(docPath, null);
             FileEx.SafeDelete(cachePath);
@@ -53,12 +56,12 @@ namespace pwiz.SkylineTestData.Results
             using (var docContainer = new ResultsTestDocumentContainer(doc, docPath))
             {
                 // Import the .d file
-                Import(docContainer, TestFilesDir.GetTestPath(RESULTS_NAME), true);
+                Import(docContainer, resultsPath, true);
             }
             using (var docContainer = new ResultsTestDocumentContainer(doc, docPath))
             {
                 // Import the .d file
-                Import(docContainer, TestFilesDir.GetTestPath(RESULTS_NAME), false);
+                Import(docContainer, resultsPath, false);
             }
         }
 

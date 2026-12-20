@@ -62,6 +62,8 @@ create(DslContext.projectId, BuildType({
     }
 
     failureConditions {
+        executionTimeoutMin = 90
+        nonZeroExitCode = false
         failOnMetricChange {
             id = "BUILD_EXT_539"
             metric = BuildFailureOnMetric.MetricType.TEST_COUNT

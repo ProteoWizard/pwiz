@@ -22,6 +22,13 @@ public sealed class Reader_Waters : IReader
     public string TypeName => "Waters RAW";
 
     /// <inheritdoc/>
+#if NO_VENDOR_SUPPORT
+    public bool IsReadSupported => false;
+#else
+    public bool IsReadSupported => true;
+#endif
+
+    /// <inheritdoc/>
     public CVID CvType => CVID.MS_Waters_raw_format;
 
     /// <inheritdoc/>
@@ -120,12 +127,12 @@ public sealed class Reader_Waters : IReader
         AddFileContent(result, data, preferOnlyMsLevel);
 
         // Software entries: MassLynx (the SDK that produced the data) + pwiz_Reader_Waters
-        // (the conversion tool). Versions match pwiz C++ exactly so the diff stays clean.
+        // (the conversion tool). The MassLynx version is the literal pwiz C++ used.
         var swMassLynx = new Software { Id = "MassLynx", Version = "4.1" };
         swMassLynx.Set(CVID.MS_MassLynx);
         result.Software.Add(swMassLynx);
 
-        var swPwiz = new Software { Id = "pwiz_Reader_Waters", Version = "1.0" };
+        var swPwiz = new Software { Id = "pwiz_Reader_Waters", Version = MSData.PwizVersion };
         swPwiz.Set(CVID.MS_pwiz);
         result.Software.Add(swPwiz);
 

@@ -29,7 +29,7 @@ using pwiz.Skyline.Model.AuditLog.Databinding;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.GroupComparison;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using SkylineTool;
 using ColumnInfo = pwiz.Skyline.Model.Databinding.ColumnResolver.ColumnInfo;
 using TopicInfo = pwiz.Skyline.Model.Databinding.ColumnResolver.TopicInfo;

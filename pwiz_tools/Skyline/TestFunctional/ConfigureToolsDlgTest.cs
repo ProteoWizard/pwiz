@@ -20,7 +20,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
@@ -29,10 +28,10 @@ using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -49,7 +48,7 @@ namespace pwiz.SkylineTestFunctional
 
         protected override void DoTest()
         {
-            Settings.Default.ToolList.Clear();
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
 
             TestToolDescErrors();
 
@@ -102,19 +101,18 @@ namespace pwiz.SkylineTestFunctional
                 Resources.ToolDescription_RunExecutableBackground_Error_running_the_installed_tool_0_It_seems_to_be_missing_a_file__Please_reinstall_the_tool_and_try_again_);
 
             string dllPath = TestFilesDir.GetTestPath(@"ExampleArgCollector.dll");
-            // Copy to bin directory rather than loading an assembly in the TestFilesDir, because we can't
-            // unlock the file once we load the assembly, and the unit test base class tries to delete
-            // TestFilesDir when the test is done.
-            var skylineDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? string.Empty;
-            string dllCopyPath = Path.Combine(skylineDir, Path.GetFileName(dllPath) ?? string.Empty);
-            try
-            {
+            // Copy out of the TestFilesDir rather than loading the assembly there, because the file
+            // cannot be unlocked once the assembly is loaded, and the unit test base class tries to
+            // delete TestFilesDir when the test is done. It goes in the tools directory, which is
+            // unique to the test and language, so that parallel test workers running the language
+            // runs of this test at the same time do not copy over each other's file, as they did
+            // in the directory of the executable that they share.
+            string toolsDir = ToolDescriptionHelpers.GetToolsDirectory();
+            Directory.CreateDirectory(toolsDir);
+            string dllCopyPath = Path.Combine(toolsDir, Path.GetFileName(dllPath) ?? string.Empty);
+            // A second pass of this test in one process finds the file there, and still loaded
+            if (!File.Exists(dllCopyPath) || new FileInfo(dllCopyPath).Length != new FileInfo(dllPath).Length)
                 File.Copy(PathEx.SafePath(dllPath), dllCopyPath, true);
-            }
-// ReSharper disable once EmptyGeneralCatchClause
-            catch (Exception)
-            {
-            }
 
             RunErrorCase(
                 "Missing arg collector class",  // Not L10N
@@ -129,13 +127,13 @@ namespace pwiz.SkylineTestFunctional
                 Resources.ToolDescription_RunExecutableBackground_The_tool__0__had_an_error__it_returned_the_message_);
             
             // Clean up.
-            Settings.Default.ToolList.Clear();
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
             RunUI(SkylineWindow.PopulateToolsMenu);
         }
 
         private void RunErrorCase(string toolName, string argCollector, string argCollectorClass, string errorMessage)
         {
-            Settings.Default.ToolList.Add(new ToolDescription(
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeAdd(new ToolDescription(
                 toolName,
                 "Not.here",
                 string.Empty,
@@ -207,7 +205,7 @@ namespace pwiz.SkylineTestFunctional
 
         private void TestQuasarDeprecated()
         {
-            Settings.Default.ToolList.Add(ToolList.DEPRECATED_QUASAR);
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeAdd(ToolList.DEPRECATED_QUASAR);
 
             RunUI(SkylineWindow.PopulateToolsMenu);
             RunDlg<MessageDlg>(() => SkylineWindow.RunTool(0), messageDlg =>
@@ -218,7 +216,7 @@ namespace pwiz.SkylineTestFunctional
                 messageDlg.OkDialog();
             });
 
-            Settings.Default.ToolList.Clear();
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
         }
 
         private void TestHttpPost()
@@ -281,7 +279,7 @@ namespace pwiz.SkylineTestFunctional
                     // Remove all tools
                     while (Settings.Default.ToolList.Count > 0)
                     {
-                        Settings.Default.ToolList.RemoveAt(0);
+                        Settings.Default.ToolList = Settings.Default.ToolList.ChangeRemoveAt(0);
                     }
                     SkylineWindow.PopulateToolsMenu();
                 });
@@ -428,9 +426,9 @@ namespace pwiz.SkylineTestFunctional
             var sharedToolDir = TestFilesDir.GetTestPath(Path.Combine(@"SharedTools", readOnlyTitle));
             RunUI(() =>
             {
-                Settings.Default.ToolList.Clear();
-                Settings.Default.ToolList.Add(new ToolDescription(editableTitle, url, _empty));
-                Settings.Default.ToolList.Add(new ToolDescription(readOnlyTitle, url, _empty, _empty, false, _empty,
+                Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
+                Settings.Default.ToolList = Settings.Default.ToolList.ChangeAdd(new ToolDescription(editableTitle, url, _empty));
+                Settings.Default.ToolList = Settings.Default.ToolList.ChangeAdd(new ToolDescription(readOnlyTitle, url, _empty, _empty, false, _empty,
                     _empty, _empty, sharedToolDir, new List<AnnotationDef>(), null, null, null));
             });
             RunDlg<ConfigureToolsDlg>(SkylineWindow.ShowConfigureToolsDlg, configureToolsDlg =>
@@ -447,7 +445,7 @@ namespace pwiz.SkylineTestFunctional
                 VerifyToolFieldsEnabled(configureToolsDlg, true, false);
                 configureToolsDlg.Cancel();
             });
-            RunUI(() => Settings.Default.ToolList.Clear());
+            RunUI(() => Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear());
         }
 
         private static void VerifyToolFieldsEnabled(ConfigureToolsDlg configureToolsDlg, bool editable, bool programFields)
@@ -1056,9 +1054,9 @@ namespace pwiz.SkylineTestFunctional
             {
                 while (Settings.Default.ToolList.Count > 0)
                 {
-                    Settings.Default.ToolList.RemoveAt(0);
+                    Settings.Default.ToolList = Settings.Default.ToolList.ChangeRemoveAt(0);
                 }
-                Settings.Default.ToolList.Add(new ToolDescription(EXAMPLE2, EXAMPLE2_EXE, "$(DocumentPath)", "$(DocumentDir)", false, string.Empty)); // Not L10N
+                Settings.Default.ToolList = Settings.Default.ToolList.ChangeAdd(new ToolDescription(EXAMPLE2, EXAMPLE2_EXE, "$(DocumentPath)", "$(DocumentDir)", false, string.Empty)); // Not L10N
 
                 SkylineWindow.Paste("PEPTIDER"); // Not L10N
                 string path = TestContext.GetTestResultsPath("ConfigureToolsTest.sky"); // Not L10N

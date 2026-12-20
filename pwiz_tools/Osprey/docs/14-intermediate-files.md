@@ -26,7 +26,7 @@ experiment-wide. There is no third scope: experiment-wide content is written onc
 | File pattern | Scope | Format | C# writer/reader | Purpose |
 |---|---|---|---|---|
 | `<stem>.calibration.json` | run | JSON (Newtonsoft) | `Osprey.Chromatography/CalibrationIO.cs` | RT + MS1/MS2 mass calibration parameters, and `model_diagnostics`: the run's row of the report's calibration view (`CalFileRow`) and mass unit, written by `ModelDiagnosticsReport.CalibrationDiagnosticsToJson` on every calibrated run, with or without `--model-diagnostics`, because only Stage 3 holds the calibration matches it is binned from (00, P16). Opaque to `Osprey.Chromatography`, which cannot see the row type |
-| `<stem>.spectra.bin` | run | Custom binary v4 | `Osprey.IO/SpectraCache.cs` | Decoded MS1/MS2 spectra for fast reload - and the only copy once the source is deleted. Not written with `--spectra-cache off` |
+| `<stem>.spectra.bin` | run | Custom binary v4 | `Osprey.IO/SpectraCache.cs` | Decoded MS1/MS2 spectra for fast reload - and the only copy once the source is deleted. Written by a search only with `--spectra-cache on` (the default is `off`); `--task SpectraCache` always writes it |
 | `<stem>.demux.spectra.bin` | run | Custom binary v4, own magic + descriptor | `Osprey.IO/SpectraCache.cs`, `Osprey.Tasks/DemuxCache.cs` | `--demux auto` on a multiplexed run only: the demultiplexed spectra the search reads in place of `.spectra.bin`, built from the source (section 2, [23-demultiplexing](23-demultiplexing.md)) |
 | `<stem>.scores.parquet`, stub | run | Apache Parquet (ZSTD), footer `osprey.feature_columns=stub` | `Osprey.IO/ParquetScoreCache.cs` | The run's only first-pass scores file, written by `PerFileScoring` after the run's own model is trained: boundary scalars, `fragment_coelution_sum` and the run's own first-pass scores, no identity or other feature columns. It holds the run's first-pass records; no `.1st-pass.fdr_scores.bin` is written beside it (section 3, "The stub scores parquet") |
 | `<stem>.features.parquet` | run | Apache Parquet (ZSTD) | `Osprey.IO/ParquetScoreCache.cs` | `--keep-scores-parquet` (or `--training-export`, which implies it) only: the features checkpoint, the full scores layout taken before the run's own model is trained (section 3) |
@@ -37,7 +37,7 @@ experiment-wide. There is no third scope: experiment-wide content is written onc
 | `<blib-stem>.1st-pass.consensus.json` | exp | JSON | `Osprey.Tasks/Stage6ConsensusFile.cs` | The cross-run consensus every run's plan reads: consensus RTs and the two passing sets (section 5a) |
 | `<blib-stem>.{1st,2nd}-pass.fdr_experiment.bin` | exp | Custom binary **v4**, 32-byte header + 52-byte records + validity stamp trailer | `Osprey.IO/FdrExperimentSidecar.cs` | The experiment-scope columns: precursor q, peptide q, PEP, protein q, aggregate score, peptide PEP (v4). Both q-values are FLOORED to the precursor's best run before they are written (#4522) - see 07-fdr-control.md 3j. **Name** from the output blib, **directory** from `ResolveOutputDir` |
 | `<blib-stem>.1st-pass.retained_base_ids.bin` | exp | Custom binary **v2**, 32-byte header + 4-byte records + validity stamp trailer | `Osprey.IO/RetainedBaseIdSidecar.cs` | The join-wide compaction set: every base_id the Stage 6 rescore retains, ascending - the distinct base_ids of every run's first-pass survivors. Written once when the consensus pass ends. (It used to add each planned action target's base_id, which never added one: every action targets a survivor.) Bounded by the library, not by run count - on the 446-run CHS cohort of #4650 it is 2,502,512 bytes for 625,620 ids, against the megabytes each of the 446 `reconciliation.json` envelopes spends restating the first half. (Counts travel with their run: `RetainedBaseIdSidecar` quotes 744,943 ids / 2.98 MB from a different arm of the same cohort.) Eight read sites across four tasks: `FirstPassFdrTask` (x3), `PerFileScoringTask`, `PerFileRescoreTask` (x3: one of them the streamed Stage 7 join, one the training export's library load on its export-only arm, which retains fragments for these ids alone and loads everything without the file) and Stage 7's library-fragment release (#4650). **Absence is fatal at most of them, and deliberately so** - the fallback would be rebuilding the union from every envelope, the O(runs) pre-pass this file exists to delete - but not at all of them: `PerFileRescoreTask.BuildPerRunHydrate` takes the null-returning reader and declines the per-run shape, because the run is by then already failing elsewhere for a named reason |
-| `<stem>.1st-pass.model.json` | run | JSON | `Osprey.Tasks/FirstPassModelIO.cs` | The run's own first-pass model (trees or weights per fold, and the standardizer), its calibration map and, under `--protein-boost best`, the floor of its protein-best column; written by `PerFileScoring` under the model key, read by `PerFileRescoring` to score the run's moved rows |
+| `<stem>.1st-pass.model.json` | run | JSON | `Osprey.Tasks/FirstPassModelIO.cs` | The run's own first-pass model (trees or weights per fold, and the standardizer), its calibration map and, under `--protein-boost best`, the floor of its protein-best column, or under `--protein-boost bonus` the threshold of its protein bonus (`ProteinBonusThreshold`); written by `PerFileScoring` under the model key, read by `PerFileRescoring` to score the run's moved rows |
 | `<library-leaf>.blib` | exp | SQLite (BiblioSpec) | `Osprey.IO/LibraryBlibWriter.cs` from `Osprey.IO/LibraryLoader.cs` | The derived library: a `.tsv` or `.parquet` source's FINISHED form (deduplicated, decoys marked and paired, pairing ids assigned, a `DecoyPairs` table for a decoy or entrapment library), written once from the parse and read on every later run through `BlibLoader`, the same branch a `.blib` source takes. Validated by its `LibMetadata` row `osprey.library_hash` (section 7) |
 | `<output>.blib` | exp | SQLite (BiblioSpec) | `Osprey.IO/OspreyBlibWriter.cs` over `Shared/BiblioSpec/BiblioSpec.IO/BlibWriter.cs` | Final output; see 13-blib-output-schema.md |
 | `<stem>.training.parquet` | run | Apache Parquet (ZSTD) v2 | `CarafeSharp.Contracts/TrainingExportParquet.cs` | `--training-export` only: `PerFileRescoring`'s per-ion training evidence, schema in [22-training-export](22-training-export.md) (section 9) |
@@ -145,10 +145,10 @@ The path is `<stem>.calibration.json` in `ArtifactPaths.ResolveOutputDir(inputFi
 The schema mirrors Rust's `CalibrationMetadata` / `MzCalibration` / `RTCalibrationParams`
 (`CalibrationParams.cs` model classes carry the same `metadata` / `ms1_calibration` /
 `ms2_calibration` / `rt_calibration` / `second_pass_rt` JSON keys). The metadata block written
-by `ResolveCalibration` (`PerFileScoringTask.cs:1702`) populates
+by `PerFileScoringTask.ResolveCalibration` populates
 `calibration_successful`, `num_confident_peptides`, `num_sampled_precursors`, `timestamp`, and
-the DIA `isolation_scheme` (so an HPC SecondPassFDR node with no mzML can rehydrate the gap-fill m/z
-filter, `PerFileScoringTask.cs:1758`).
+the DIA `isolation_scheme` when available. `PerFileRescoring` uses those windows for the
+gap-fill m/z filter. `SecondPassFDR` receives the resulting plan.
 
 `ms2_calibration` may carry an `offset_curve` (C#-only): `mz` and `offset` arrays, the 21 knots
 of the MS2 m/z offset curve, in the calibration's unit. `mean`, `sd` and `adjusted_tolerance`
@@ -180,8 +180,10 @@ See [04-calibration.md](04-calibration.md#ms2-mz-offset-curve-ms2offsetcurvecs).
 **C# source**: `Osprey.IO/SpectraCache.cs`. Path: `SpectraCache.GetCachePath` (`SpectraCache.cs:210`)
 = `<stem>.spectra.bin` in `ArtifactPaths.ResolveCacheDir(inputFile)`.
 
-A raw little-endian dump of decoded MS1 and MS2 spectra, written after the first parse and
-reloaded during Stage 6 reconciliation re-scoring to avoid re-parsing mzML.
+A raw little-endian dump of decoded MS1 and MS2 spectra, written after the first parse (with
+`--spectra-cache on`, or by `--task SpectraCache`) and reloaded during Stage 6 reconciliation
+re-scoring to avoid re-parsing mzML. With the default `--spectra-cache off` none is written,
+and scoring and the re-score each read the data file.
 
 ### Header and format (VERSION 4)
 
@@ -213,7 +215,7 @@ fingerprint for the same file and can share one cache.
 
 ### Version-bump invalidation
 
-`TryReadHeader` rejects a cache — the caller then re-parses and rewrites — on wrong magic,
+`TryReadHeader` rejects a cache — the caller then re-parses and, with `--spectra-cache on`, rewrites — on wrong magic,
 `version != VERSION`, the unmeasurable-source sentinel, or a fingerprint that no longer matches
 the source. The version constant records its own history: v1→v2 (2026-05-09) sorts
 non-monotonic centroids before caching; v2→v3 (2026-06-09) added the source fingerprint;
@@ -425,20 +427,37 @@ full parquet used to go. The full layout above is written only as the features c
 **`<stem>.scores.parquet`, stub.** The run's one scores file, written
 `WriteFields(..., stub: true)`:
 
-- **Scalars (10)**: `entry_id`, `is_decoy`, `charge`, `scan_number`, `apex_rt`, `start_rt`,
-  `end_rt`, `bounds_area`, `bounds_snr`, and the one feature column `fragment_coelution_sum`.
+- **Scalars (4)**: `entry_id`, `is_decoy`, `charge`, and the one feature column
+  `fragment_coelution_sum`. `entry_id` is delta-packed (`DELTA_BINARY_PACKED`): the rows
+  ascend by it, so the ids are stored as small steps, about a sixth of their plain size. It
+  stays the library's own id, decoy bit included, so it joins to the library directly.
+- **Peak location (3), coded**: `apex_index`, `start_span`, `end_span`. A scored peak's apex,
+  start and end are the retention times of three spectra of the run, so a run's millions of
+  rows hold only as many distinct times as it has spectra. The file lists each distinct time
+  once, ascending, in its own leading rows - `rt_table_rt`, with `rt_table_scan` the scan
+  number of the spectrum where a row has its apex there; both hold 0 after the table, whose
+  length is the footer key `osprey.rt_table_rows`; the footer key `osprey.peak_coding`
+  states the decode rule in a sentence, for a reader without this code. A row holds its apex as an index into that
+  table and its boundaries as counts of table rows before and after the apex. Readers
+  (`PeakRtTable`, `ReadPeakColumns`) hand back `scan_number`, `apex_rt`, `start_rt` and
+  `end_rt` bit for bit. A write whose rows cannot be coded (times not finite or out of order,
+  two scan numbers at one apex time, more distinct times than rows) keeps those four columns
+  instead, as `<stem>.scores-reconciled.parquet` always does.
 - **Scores (3)**, then `protein_best`: `score` (the run's calibrated out-of-fold
   first-pass score: run precursor q 1% maps to 0, the median best decoy to -1), `run_precursor_q`,
   `run_peptide_q` - the record a `.1st-pass.fdr_scores.bin` used to carry per run - and,
-  under `--protein-boost best`, `protein_best`, the run's protein-best value of the row.
+  under `--protein-boost best`, `protein_best`, the run's protein-best value of the row. Under
+  `--protein-boost bonus` the same column holds the row's protein bonus before the threshold gate,
+  and `score` is the bonused score the run's q-values were computed from.
 - **`<stem>.scores-reconciled.parquet`** takes the same layout plus
   `score_index`, holding the SECOND pass's values: each row's pass-2 `score` (the first-pass
   score of an unmoved row, the run's frozen model's calibrated score of a moved one) and its
   pass-2 run q-values - the record a `.2nd-pass.fdr_scores.bin` used to carry, which is no
   longer written. The column names are the same in both files; the file's pass says
   which score it is.
-- **Absent**: every other feature column, and `sequence`, `modified_sequence`,
-  `precursor_mz`, `protein_ids` and `file_name`. Readers take peptide, charge and decoy
+- **Absent**: every other feature column, `bounds_area` and `bounds_snr` (read by the
+  training export alone, from the features checkpoint; a stub's rows read 0), and `sequence`,
+  `modified_sequence`, `precursor_mz`, `protein_ids` and `file_name`. Readers take peptide, charge and decoy
   from the library by entry_id (`RequireLibraryForStub` refuses a read without one), and
   the file name from the file's own name.
 
@@ -937,7 +956,8 @@ name (it checks names only - not types, and not a documented column the writer l
 Every intermediate file except the spectra cache is safe to delete and is recreated on the next
 run:
 
-- `<stem>.spectra.bin` — recreated by re-parsing the source, **and only then**. On a cohort
+- `<stem>.spectra.bin` — recreated (with `--spectra-cache on`, or by `--task SpectraCache`)
+  by re-parsing the source, **and only then**. On a cohort
   whose sources were deleted after staging (the supported way to halve a large cohort's disk),
   this file is not an intermediate at all — it is the data, and deleting it loses the run.
   Prune caches only where the source is still on disk.

@@ -26,10 +26,11 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.FileUI.PeptideSearch
 {
@@ -48,6 +49,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private string _additionalSettingsError;
         private readonly SettingsListComboDriver<OspreySettingsPreset> _settingsPresetDriver;
         private bool _suppressPresetApply;
+        private bool _presetsHidden;
 
         // Osprey's own defaults for each resolution: 10 ppm for high-resolution MS/MS, 0.5 m/z for
         // unit resolution.
@@ -93,6 +95,28 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private Form WizardForm => FormEx.GetParentForm(this);
 
         /// <summary>
+        /// Hides the preset row, for a host with presets of its own (Run Peptide Search, whose presets
+        /// carry these settings), and moves the settings up in its place.
+        /// </summary>
+        public void HidePresets()
+        {
+            if (_presetsHidden)
+                return;
+            _presetsHidden = true;
+            int rowHeight = lblResolution.Top - lblSettingsPreset.Top;
+            var presetControls = new Control[] { lblSettingsPreset, comboSettingsPreset, btnSavePreset };
+            foreach (var control in presetControls)
+                control.Visible = false;
+            // Visible is false for every child of a control not yet shown, so the preset row is named
+            foreach (Control control in Controls)
+            {
+                if (!presetControls.Contains(control))
+                    control.Top -= rowHeight;
+            }
+            Height -= rowHeight;
+        }
+
+        /// <summary>
         /// The scopes of the run the host is configuring (<see cref="OspreyAdditionalSettings.ScopesFor"/>),
         /// asked when the grid opens, since the pages before this one decide them; every scope until the
         /// host says.
@@ -122,9 +146,21 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
         }
 
+        /// <summary>
+        /// For a host that shows the page before it knows Osprey is installed (Run Peptide Search, where
+        /// this page chooses the engine): installs Osprey if needed, false when it is still not there.
+        /// Null for a host that installed it before showing the page.
+        /// </summary>
+        public Func<bool> EnsureInstalled { get; set; }
+
         /// <summary>Loads <see cref="AdditionalSettings"/>, reporting an Osprey that cannot be asked for them.</summary>
         public bool TryGetAdditionalSettings(out OspreyAdditionalSettings additionalSettings)
         {
+            if (_additionalSettings == null && EnsureInstalled != null && !EnsureInstalled())
+            {
+                additionalSettings = null;
+                return false;
+            }
             // Asked once: each Next or preset would otherwise run Osprey again and report again
             if (_additionalSettingsError != null)
             {
@@ -225,9 +261,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// </summary>
         public void SaveSettingsPreset(string name)
         {
-            var presets = SettingsPresets;
-            presets.RemoveKey(name);
-            presets.Add(BuildPreset(name));
+            // Adding a preset replaces any of the same name
+            Settings.Default.OspreySettingsPresets = SettingsPresets.ChangeAdd(BuildPreset(name));
             if (!Program.NoSaveSettings)
                 Settings.Default.SaveWithoutExceptions();
             // The preset just saved is the page's values, so choosing it changes nothing

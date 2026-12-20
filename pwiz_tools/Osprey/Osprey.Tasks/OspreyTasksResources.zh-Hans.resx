@@ -961,10 +961,6 @@
     <value>无法加载 {0} 的校准：{1}</value>
     <comment>Needs Review:New resource</comment>
   </data>
-  <data name="PerFileScoringTask_LoadJoinOnlyCalibration___Failed_to_load_calibration_for__0____1_" xml:space="preserve">
-    <value>无法加载 {0} 的校准：{1}</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
   <data name="PerFileScoringTask_LoadJoinOnlyPerRunNames__1__loads_one_file_at_a_time___0__files__" xml:space="preserve">
     <value>{1} 每次加载一个文件（{0:N0} 个文件）。</value>
     <comment>Needs Review:New resource</comment>

@@ -307,6 +307,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                     uint pairIdx = 0;
                     bool hasPair = owner._pairByBaseId != null && owner._pairByBaseId.TryGetValue(baseId, out pairIdx);
                     bool onTargetProtein = owner._placement != null && owner._placement.IsOnTargetProtein(baseId);
+                    int hostProtein = HostProteinOf(owner._placement, baseId);
                     if (!_best.TryGetValue(key, out var cur))
                     {
                         cur = new Prec
@@ -320,6 +321,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                             Charge = charge,
                             HasPair = hasPair,
                             OnTargetProtein = onTargetProtein,
+                            HostProtein = hostProtein,
                         };
                     }
                     else
@@ -332,6 +334,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                             cur.PairIndex = pairIdx;
                             cur.HasPair = hasPair;
                             cur.OnTargetProtein = onTargetProtein;
+                            cur.HostProtein = hostProtein;
                         }
                         if (q.RunPrecursorQvalue < cur.QRunPrecursor)
                             cur.QRunPrecursor = q.RunPrecursorQvalue;
@@ -448,6 +451,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                             cur.PairIndex = file.PairIndex;
                             cur.HasPair = file.HasPair;
                             cur.OnTargetProtein = file.OnTargetProtein;
+                            cur.HostProtein = file.HostProtein;
                         }
                         if (file.QRunPrecursor < cur.QRunPrecursor)
                             cur.QRunPrecursor = file.QRunPrecursor;

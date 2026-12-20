@@ -7,7 +7,6 @@ namespace Pwiz.Data.MsData;
 /// </summary>
 public static class ProteoWizardVersion
 {
-    /// <summary>Returns the assembly informational version, e.g. "3.0.24000".</summary>
-    public new static string ToString() =>
-        typeof(MSData).Assembly.GetName().Version?.ToString() ?? "0.0.0";
+    /// <summary>Returns <see cref="MSData.PwizVersion"/>, e.g. "4.0.26327".</summary>
+    public new static string ToString() => MSData.PwizVersion;
 }

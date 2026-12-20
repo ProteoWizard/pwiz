@@ -28,8 +28,9 @@ using System.Windows.Forms;
 using DigitalRune.Windows.Docking;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil.Properties;
 using pwiz.Skyline.Controls;
 using TestRunnerLib.PInvoke;
@@ -334,7 +335,7 @@ namespace pwiz.SkylineTestUtil
                 pictureMatching.Visible = true;
                 labelOldSize.Left = pictureMatching.Right;
                 bool matching = !_diff.IsDiff;
-                var bmpDiff = matching ? Skyline.Properties.Resources.Peak : Skyline.Properties.Resources.NoPeak;
+                var bmpDiff = matching ? Skyline.Properties.ImageResources.Peak : Skyline.Properties.ImageResources.NoPeak;
                 bmpDiff.MakeTransparent(Color.White);
                 pictureMatching.Image = bmpDiff;
                 if (matching)

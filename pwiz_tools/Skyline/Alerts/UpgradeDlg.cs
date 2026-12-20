@@ -20,19 +20,26 @@
 using System;
 using System.Windows.Forms;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Alerts
 {
     public partial class UpgradeDlg : ModeUIInvariantFormEx // This dialog is neither proteomic nor small mol
     {
         private readonly string _defaultButtonText;
+        private readonly string _downloadButtonText;
+        private readonly string _downloadDetailText;
+        private readonly string _downloadDirectionsText;
 
         public UpgradeDlg(string versionText, bool updateFound)
         {
             InitializeComponent();
 
             _defaultButtonText = btnLater.Text;
+            _downloadButtonText = btnInstall.Text;
+            _downloadDetailText = labelDetail.Text;
+            _downloadDirectionsText = labelDirections.Text;
             VersionText = versionText;
             UpdateFound = updateFound;
 
@@ -47,7 +54,7 @@ namespace pwiz.Skyline.Alerts
             }
             else
             {
-                labelRelease.Text = string.Format(labelRelease.Text, Program.Name, versionText ?? string.Empty);
+                labelRelease.Text = string.Format(labelRelease.Text, ProgramContext.Name, versionText ?? string.Empty);
             }
 
             cbAtStartup.Checked = UpgradeManager.CheckAtStartup;
@@ -55,6 +62,29 @@ namespace pwiz.Skyline.Alerts
 
         public string VersionText { get; private set; }
         public bool UpdateFound { get; private set; }
+
+        /// <summary>
+        /// Whether accepting downloads and runs the installer, rather than opening the download
+        /// in the browser, which is what the dialog describes until this is set.
+        /// </summary>
+        public bool RunsInstaller
+        {
+            get { return _runsInstaller; }
+            set
+            {
+                _runsInstaller = value;
+                if (!UpdateFound)
+                    return;
+                btnInstall.Text = value ? AlertsResources.UpgradeDlg_RunsInstaller_Upgrade : _downloadButtonText;
+                labelDetail.Text = value
+                    ? string.Format(AlertsResources.UpgradeDlg_RunsInstaller__0__will_close_to_install_the_upgrade__then_start_again_, ProgramContext.Name)
+                    : _downloadDetailText;
+                labelDirections.Text = value
+                    ? AlertsResources.UpgradeDlg_RunsInstaller_Click_the_Upgrade_button_to_download_and_install_it_
+                    : _downloadDirectionsText;
+            }
+        }
+        private bool _runsInstaller;
 
         public bool CheckAtStartup
         {

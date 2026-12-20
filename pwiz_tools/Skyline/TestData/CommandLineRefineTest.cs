@@ -31,9 +31,9 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Optimization;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestData
@@ -437,8 +437,7 @@ namespace pwiz.SkylineTestData
             // A default removed from the settings list is not a valid value.
             var dpList = Settings.Default.DeclusterPotentialList;
             Assert.IsTrue(dpList.TryGetValue("SCIEX", out var sciex));
-            int sciexIndex = dpList.IndexOf(sciex);
-            dpList.Remove(sciex);
+            Settings.Default.DeclusterPotentialList = dpList.ChangeRemove(sciex);
             try
             {
                 var arg = CommandArgs.ARG_TRAN_PREDICT_DP;
@@ -449,7 +448,7 @@ namespace pwiz.SkylineTestData
             }
             finally
             {
-                dpList.Insert(sciexIndex, sciex);
+                Settings.Default.DeclusterPotentialList = dpList;
             }
         }
 
