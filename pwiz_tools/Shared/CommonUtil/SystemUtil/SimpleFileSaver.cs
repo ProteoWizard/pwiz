@@ -39,7 +39,7 @@ namespace pwiz.Common.SystemUtil
     ///
     /// This is the one atomic writer shared by the command-line tools (Osprey, CarafeSharp,
     /// SkylineBatch, AutoQC). It is deliberately the SIMPLE one: Skyline's own
-    /// <c>pwiz.Skyline.Util.FileSaver</c> adds a stream manager, read-only checks with dialogs
+    /// <c>pwiz.Skyline.Model.Util.FileSaver</c> adds a stream manager, read-only checks with dialogs
     /// and undisposed-instance tracking, and keeps its name - a shared class called
     /// <c>FileSaver</c> in this namespace would be ambiguous in the Skyline files that import
     /// both. The history: SharedBatch's Win32 <c>GetTempFileName</c> port, re-done

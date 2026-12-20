@@ -31,8 +31,9 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.RetentionTimes;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Controls.Graphs
 {
@@ -51,7 +52,7 @@ namespace pwiz.Skyline.Controls.Graphs
         {
             InitializeComponent();
             SkylineWindow = skylineWindow;
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
             bindingSource.DataSource = _dataRows;
             colIntercept.CellTemplate.Style.Format = @"0.0000";
             colSlope.CellTemplate.Style.Format = @"0.0000";

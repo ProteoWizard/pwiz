@@ -217,7 +217,7 @@ Double Blank（ダブルブランク）</td><td class="ColumnType">試料タイ�
 <tr><td class="ColumnCaption">デコイMzシフト</td><td class="ColumnDescription">デコイm/zを作成するためにプリカーサーに加えるm/zのシフト値です。</td><td class="ColumnType">Int32</td></tr>
 <tr><td class="ColumnCaption">トランジションを自動選択</td><td class="ColumnDescription">真の場合、Skylineは[トランジションの設定]フィルタ、スペクトルライブラリなどによってプリカーサーから自動的にトランジションを追加または削除します。</td><td class="ColumnType">Boolean</td></tr>
 <tr><td class="ColumnCaption">ターゲット定性イオン比</td><td class="ColumnDescription">校正から除外されていない外部標準繰り返し測定全体での定性イオン比の平均値です。</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">代表ピーク</td><td class="ColumnDescription">ドキュメントの繰り返し測定またはライブラリの指定されたピーク境界のいずれかにおける、最高スコアのピーク</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.SourcedPeakValue">SourcedPeakValue</a></td></tr>
+<tr><td class="ColumnCaption">代表ピーク</td><td class="ColumnDescription">ドキュメントの繰り返し測定またはライブラリの指定されたピーク境界のいずれかにおける、最高スコアのピーク</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.SourcedPeakValue">SourcedPeakValue</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">代表保持時間</td><td class="ColumnDescription">最高スコアのピークの頂点における正規化された保持時間</td><td class="ColumnType">Double</td></tr>
@@ -524,7 +524,7 @@ Double Blank（ダブルブランク）</td><td class="ColumnType">試料タイ�
 </table>
 
 </td></tr>
-<tr><td class="ColumnCaption">初期ピーク</td><td class="ColumnDescription">クロマトグラム抽出中にSkylineにより選択されたピーク境界</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
+<tr><td class="ColumnCaption">初期ピーク</td><td class="ColumnDescription">クロマトグラム抽出中にSkylineにより選択されたピーク境界</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">初期保持時間</td><td class="ColumnDescription">クロマトグラム抽出中にSkylineにより選択されたピーク頂点の保持時間</td><td class="ColumnType">Double</td></tr>
@@ -534,7 +534,7 @@ Double Blank（ダブルブランク）</td><td class="ColumnType">試料タイ�
 </table>
 
 </td></tr>
-<tr><td class="ColumnCaption">再積分後のピーク</td><td class="ColumnDescription">学習済みピークスコアリングモデルを用いて再積分した時に、選択されたピークのピーク境界</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
+<tr><td class="ColumnCaption">再積分後のピーク</td><td class="ColumnDescription">学習済みピークスコアリングモデルを用いて再積分した時に、選択されたピークのピーク境界</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">再積分後の保持時間</td><td class="ColumnDescription">学習済みピークスコアリングモデルを用いて再積分した時に、選択されたピークの頂点の保持時間</td><td class="ColumnType">Double</td></tr>
@@ -560,7 +560,7 @@ Double Blank（ダブルブランク）</td><td class="ColumnType">試料タイ�
 <div id="pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.QuantificationResult"><span class="RowType">QuantificationResult</span>
 </div>
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
-<tr><td class="ColumnCaption">正規化面積</td><td class="ColumnDescription">そのペプチド/分子に対する「正規化メソッド」あるいは [設定] &gt; [ペプチド設定] &gt; [定量化]で指定した正規化メソッドによってペプチド/分子強度を正規化した数値です。</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+<tr><td class="ColumnCaption">正規化面積</td><td class="ColumnDescription">そのペプチド/分子に対する「正規化メソッド」あるいは [設定] &gt; [ペプチド設定] &gt; [定量化]で指定した正規化メソッドによってペプチド/分子強度を正規化した数値です。</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">正規化面積（生データ）</td><td class="ColumnDescription">そのペプチド/分子に対する「正規化メソッド」あるいは [設定] &gt; [ペプチド設定] &gt; [定量化]で指定した正規化メソッドによってペプチド/分子強度を正規化した数値です。繰り返し測定間の比較に欠損データの影響がある場合に利用可能です。</td><td class="ColumnType">Double</td></tr>
@@ -571,7 +571,7 @@ Double Blank（ダブルブランク）</td><td class="ColumnType">試料タイ�
 </td></tr>
 <tr><td class="ColumnCaption">計算濃度</td><td class="ColumnDescription">アナライト濃度は、以下のいずれかによって計算されます： 
 1. 校正曲線（[ペプチド設定] &gt; [定量] に[回帰適合] が指定されている場合）
-2. 内部標準（またはサロゲート）に対する比率を [内部標準濃度] で乗算</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+2. 内部標準（またはサロゲート）に対する比率を [内部標準濃度] で乗算</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">計算濃度（生データ）</td><td class="ColumnDescription">繰り返し測定間の比較に欠損データの影響がある場合でも計算濃度値が利用可能</td><td class="ColumnType">Double</td></tr>
@@ -628,7 +628,7 @@ Double Blank（ダブルブランク）</td><td class="ColumnType">試料タイ�
 <div id="pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.PrecursorQuantificationResult"><span class="RowType">PrecursorQuantificationResult</span>
 </div>
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
-<tr><td class="ColumnCaption">プリカーサー正規化面積</td><td class="ColumnDescription">プリカーサー結果の正規化面積。ペプチド正規化メソッドに従って正規化されたプリカーサー結果の総面積に等しい。ペプチド正規化メソッドが「なし」またはラベルに対する比率の場合、プリカーサーの正規化面積はプリカーサーの総面積と等しくなります。</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+<tr><td class="ColumnCaption">プリカーサー正規化面積</td><td class="ColumnDescription">プリカーサー結果の正規化面積。ペプチド正規化メソッドに従って正規化されたプリカーサー結果の総面積に等しい。ペプチド正規化メソッドが「なし」またはラベルに対する比率の場合、プリカーサーの正規化面積はプリカーサーの総面積と等しくなります。</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">プリカーサー正規化面積（生データ）</td><td class="ColumnDescription">プリカーサー結果の正規化面積。ペプチドの正規化メソッドに従って正規化されたプリカーサー結果の総面積に等しい。ペプチド正規化メソッドが「なし」またはラベルに対する比率の場合、プリカーサーの正規化面積はプリカーサーの総面積と等しくなります。繰り返し測定間の比較に欠損データの影響がある場合でも利用可能です。</td><td class="ColumnType">Double</td></tr>
@@ -637,7 +637,7 @@ Double Blank（ダブルブランク）</td><td class="ColumnType">試料タイ�
 </table>
 
 </td></tr>
-<tr><td class="ColumnCaption">プリカーサー計算濃度</td><td class="ColumnDescription">アイソトポログ反応曲線を使用して計算されたプリカーサー結果の濃度です。</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+<tr><td class="ColumnCaption">プリカーサー計算濃度</td><td class="ColumnDescription">アイソトポログ反応曲線を使用して計算されたプリカーサー結果の濃度です。</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">プリカーサー計算濃度（生データ）</td><td class="ColumnDescription">アイソトポログ反応曲線を使用して計算されたプリカーサー結果の濃度です。繰り返し測定間の比較に欠損データの影響がある場合でも利用可能です。</td><td class="ColumnType">Double</td></tr>

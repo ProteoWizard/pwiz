@@ -24,7 +24,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls.Graphs;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional

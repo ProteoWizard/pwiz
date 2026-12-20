@@ -24,7 +24,7 @@ using System.Linq;
 using System.Windows.Forms;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using ZedGraph;
 
 namespace pwiz.Skyline.SettingsUI
@@ -52,7 +52,7 @@ namespace pwiz.Skyline.SettingsUI
         public DiaIsolationWindowsGraphForm(List<IsolationWindow> isolationWindows, bool usesMargins, object deconv, int windowsPerScan)
         {
             InitializeComponent();
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
             if (isolationWindows.Count == 0) 
                 return;
 

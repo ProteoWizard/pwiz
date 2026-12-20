@@ -32,11 +32,11 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 using System;
 using System.Collections.Generic;
@@ -425,8 +425,8 @@ namespace pwiz.SkylineTestFunctional
             const double PRESET_2_CUTOFF = 0.01;
             const int PRESET_2_MISSED_CLEAVAGES = 1;
 
-            Settings.Default.SearchSettingsPresets.Clear();
-            Settings.Default.SearchSettingsPresets.AddDefaults();
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeClear();
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeAddDefaults();
 
             PrepareDocument("TestSettingsPreset.sky");
 
@@ -903,7 +903,7 @@ namespace pwiz.SkylineTestFunctional
                 AssertEx.AreEqualDeep(new[]
                     {
                         SearchEngine.MSAmanda, SearchEngine.MSGFPlus, SearchEngine.MSFragger, SearchEngine.Comet,
-                        SearchEngine.Tide, SearchEngine.DIANN
+                        SearchEngine.Tide, SearchEngine.DIANN, SearchEngine.Osprey
                     },
                     searchSettingsControl.SearchEngineChoices.ToArray());
 
@@ -980,7 +980,7 @@ namespace pwiz.SkylineTestFunctional
             TestEditListImportShare();
 
             OkDialog(importPeptideSearchDlg, importPeptideSearchDlg.ClickCancelButton);
-            Settings.Default.SearchSettingsPresets.Clear();
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeClear();
         }
 
         private void TestImportParamsFilePresets(RunPeptideSearchDlg importPeptideSearchDlg)
@@ -1149,10 +1149,10 @@ namespace pwiz.SkylineTestFunctional
 
             // Test that Edit List works after removing default presets from settings
             // (regression: ReloadList assumed all defaults were present in the list)
-            Settings.Default.SearchSettingsPresets.Clear();
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeClear();
             // Add back only one default (fewer than ExcludeDefaults expects)
             var firstDefault = Settings.Default.SearchSettingsPresets.GetDefaults(0).First();
-            Settings.Default.SearchSettingsPresets.Add(firstDefault);
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeAdd(firstDefault);
 
             // Opening Edit List should not throw despite missing defaults
             var editListDlg2 = ShowDialog<EditListDlg<SettingsListBase<SearchSettingsPreset>, SearchSettingsPreset>>(
@@ -1160,8 +1160,8 @@ namespace pwiz.SkylineTestFunctional
             OkDialog(editListDlg2, editListDlg2.OkDialog);
 
             // Restore defaults for cleanup
-            Settings.Default.SearchSettingsPresets.Clear();
-            Settings.Default.SearchSettingsPresets.AddDefaults();
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeClear();
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeAddDefaults();
 
             File.Delete(sharePath);
         }
@@ -1399,6 +1399,8 @@ namespace pwiz.SkylineTestFunctional
                 Assert.AreEqual(notWrittenBySkyline, File.ReadAllText(searchFastaPath));
                 replaceDlg = ShowDialog<MultiButtonMsgDlg>(() => importPeptideSearchDlg.ClickNextButton()); // Run
                 OkDialog(replaceDlg, replaceDlg.ClickYes); // Overwrite, which starts the run
+                // The file is written on a background thread after the question closes, and then the run page opens
+                WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.dda_search_page);
                 StringAssert.StartsWith(File.ReadAllText(searchFastaPath), File.ReadAllText(fastaPath));
             }
             else
@@ -1845,7 +1847,7 @@ namespace pwiz.SkylineTestFunctional
 
             OkDialog(importPeptideSearchDlg2, importPeptideSearchDlg2.ClickCancelButton);
 
-            Settings.Default.SearchSettingsPresets.Clear();
+            Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeClear();
         }
 
         /// <summary>

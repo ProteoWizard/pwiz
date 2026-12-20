@@ -27,13 +27,14 @@ using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using pwiz.SkylineTestUtil;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.SkylineTestFunctional
 {
@@ -68,7 +69,7 @@ namespace pwiz.SkylineTestFunctional
             // add an auto-installed tool to an "old" version (a location other than the current version's tools directory)
             string oldEncyclopediaFilepath = Path.Combine(_oldEncyclopediaDir, "encyclopedia.bat");
             File.Copy(GetTestPath("encyclopedia.bat"), oldEncyclopediaFilepath);
-            Settings.Default.SearchToolList.Add(new SearchTool(SearchToolType.EncyclopeDIA, oldEncyclopediaFilepath, "", Path.GetDirectoryName(oldEncyclopediaFilepath), true));
+            Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeAdd(new SearchTool(SearchToolType.EncyclopeDIA, oldEncyclopediaFilepath, "", Path.GetDirectoryName(oldEncyclopediaFilepath), true));
         }
 
         private EditListDlg<SettingsListBase<SearchTool>, SearchTool> EditToolListDlg { get; set; }

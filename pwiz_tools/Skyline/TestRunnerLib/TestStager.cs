@@ -43,6 +43,7 @@ namespace TestRunnerLib
     public class TestStager
     {
         public const string TFM = "net10.0-windows";
+        public const string PLAIN_TFM = "net10.0";
         // NOT named after the target framework. It was "staging-net8" until the net10 retarget,
         // and build.bat, tc-perftests.bat, SkylineTester.csproj and SkylineNightly all key off
         // "staging" - SkylineNightly actively SKIPS any "staging-net<tfm>" as a pre-rename
@@ -55,7 +56,7 @@ namespace TestRunnerLib
         /// </summary>
         public static readonly string[] DEFAULT_PROJECTS =
         {
-            "Skyline", "CommonTest", "Test", "TestData", "TestFunctional", "TestConnected",
+            "Skyline", "CommonTest", "Test", "TestUI", "TestData", "TestFunctional", "TestConnected",
             "TestRunner", "TestTutorial", "TestPerf"
         };
 
@@ -177,11 +178,12 @@ namespace TestRunnerLib
                 : Path.Combine(SkylineDir, project);
             var binDir = Path.Combine(projectDir, "bin");
 
-            var candidates = new[]
+            // Test and the libraries under it target plain net10.0, so they run on Linux too
+            var candidates = new[] { TFM, PLAIN_TFM }.SelectMany(tfm => new[]
             {
-                Path.Combine(binDir, "x64", Configuration, TFM),
-                Path.Combine(binDir, Configuration, TFM)
-            };
+                Path.Combine(binDir, "x64", Configuration, tfm),
+                Path.Combine(binDir, Configuration, tfm)
+            }).ToArray();
 
             // Newest wins, so a stale layout left over from the other kind of build cannot shadow
             // the one that was just produced.

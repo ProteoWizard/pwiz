@@ -46,7 +46,7 @@ function Get-OspreyInformationalVersion {
         modified tree): YEAR.ORDINAL.BRANCH.DOY-<shorthash>[-dirty].
     .DESCRIPTION
         Mirrors the Skyline AssemblyInformationalVersion scheme
-        (pwiz_tools/Skyline/Util/Install.cs parses the "<numeric>-<hash>" form).
+        (pwiz_tools/Skyline/SkylineCore/Model/Util/Install.cs parses the "<numeric>-<hash>" form).
         OspreyVersion.DisplayVersion renders it Skyline-style as
         "26.1.1.182 (b2373f9f9c)". This is the single source of the hash stamp:
         build.ps1 (binary), package.ps1 (redistributable), and the

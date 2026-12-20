@@ -29,9 +29,10 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Lib.ChromLib;
 using pwiz.Skyline.Model.Lib.Midas;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.SettingsUI
 {
@@ -138,8 +139,8 @@ namespace pwiz.Skyline.SettingsUI
                                 switch (addPredictorDlg.ShowDialog(this))
                                 {
                                     case DialogResult.OK:
-                                        Settings.Default.RTScoreCalculatorList.Add(addPredictorDlg.Calculator);
-                                        Settings.Default.RetentionTimeList.Add(addPredictorDlg.Regression);
+                                        Settings.Default.RTScoreCalculatorList = Settings.Default.RTScoreCalculatorList.ChangeAdd(addPredictorDlg.Calculator);
+                                        Settings.Default.RetentionTimeList = Settings.Default.RetentionTimeList.ChangeAdd(addPredictorDlg.Regression);
                                         break;
                                     case DialogResult.No:
                                         break;

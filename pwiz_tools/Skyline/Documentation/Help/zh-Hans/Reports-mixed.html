@@ -281,7 +281,7 @@ td {
 诱饵质荷比</td><td class="ColumnType">Int32</td></tr>
 <tr><td class="ColumnCaption">自动选择离子对</td><td class="ColumnDescription">如果为“true”，则 Skyline 将根据离子对设置筛选器、谱图库等自动添加或删除母离子中的离子对。</td><td class="ColumnType">Boolean</td></tr>
 <tr><td class="ColumnCaption">目标定性离子比</td><td class="ColumnDescription">所有未从校准排除的外部标准重复测定中定性离子比值的平均值。</td><td class="ColumnType">Double</td></tr>
-<tr><td class="ColumnCaption">峰示例</td><td class="ColumnDescription">文档中任一重复测定或库中任一明确峰边界中得分最高的峰</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.SourcedPeakValue">SourcedPeakValue</a></td></tr>
+<tr><td class="ColumnCaption">峰示例</td><td class="ColumnDescription">文档中任一重复测定或库中任一明确峰边界中得分最高的峰</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.SourcedPeakValue">SourcedPeakValue</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">保留时间示例</td><td class="ColumnDescription">得分最高的峰顶点的归一化保留时间</td><td class="ColumnType">Double</td></tr>
@@ -639,7 +639,7 @@ td {
 </table>
 
 </td></tr>
-<tr><td class="ColumnCaption">初始峰</td><td class="ColumnDescription">色谱图提取过程中由 Skyline 选定的峰边界</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
+<tr><td class="ColumnCaption">初始峰</td><td class="ColumnDescription">色谱图提取过程中由 Skyline 选定的峰边界</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">原始保留时间</td><td class="ColumnDescription">色谱图提取过程中由 Skyline 选定的峰顶点保留时间</td><td class="ColumnType">Double</td></tr>
@@ -649,7 +649,7 @@ td {
 </table>
 
 </td></tr>
-<tr><td class="ColumnCaption">重新整合的峰</td><td class="ColumnDescription">使用训练好的峰评分模型重新整合时，所选峰的边界</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
+<tr><td class="ColumnCaption">重新整合的峰</td><td class="ColumnDescription">使用训练好的峰评分模型重新整合时，所选峰的边界</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.ScoredPeakValue">ScoredPeakValue</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">重新整合的保留时间</td><td class="ColumnDescription">使用训练好的峰评分模型重新整合时，所选峰值顶点的保留时间</td><td class="ColumnType">Double</td></tr>
@@ -678,7 +678,7 @@ td {
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">校准后面积</td><td class="ColumnDescription">根据
 明示的肽段/分子“归一化方法”
-或在“设置 &gt; 肽段设置 &gt; 定量”中指定的归一化方法归一化肽段/分子强度而得出的值</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+或在“设置 &gt; 肽段设置 &gt; 定量”中指定的归一化方法归一化肽段/分子强度而得出的值</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">归一化面积原始值</td><td class="ColumnDescription">根据
@@ -691,7 +691,7 @@ td {
 </td></tr>
 <tr><td class="ColumnCaption">计算的浓度</td><td class="ColumnDescription">分析物浓度通过以下任意一种方式计算：
 1. 使用校准曲线（前提是“肽段设置 &gt; 定量”指定了回归拟合）
-2. 使用与内标 (或替代) 的比，并乘以内标浓度。</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+2. 使用与内标 (或替代) 的比，并乘以内标浓度。</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">计算的浓度原始值</td><td class="ColumnDescription">即使缺失的数据影响到重复测定之间的比较，仍可获取计算的浓度值</td><td class="ColumnType">Double</td></tr>
@@ -760,7 +760,7 @@ td {
 <div id="pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.PrecursorQuantificationResult"><span class="RowType">PrecursorQuantificationResult</span>
 </div>
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
-<tr><td class="ColumnCaption">母离子校准后面积</td><td class="ColumnDescription">母离子归一化面积结果。等于根据肽段归一化方法归一化的母离子总面积结果。如果肽段归一化方法为“无”或为与标签的比率，则母离子归一化面积将等于母离子总面积。</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+<tr><td class="ColumnCaption">母离子校准后面积</td><td class="ColumnDescription">母离子归一化面积结果。等于根据肽段归一化方法归一化的母离子总面积结果。如果肽段归一化方法为“无”或为与标签的比率，则母离子归一化面积将等于母离子总面积。</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">母离子归一化面积原始值</td><td class="ColumnDescription">母离子归一化面积结果。等于根据肽段归一化方法归一化的母离子总面积结果。如果肽段归一化方法为“无”或为与标签的比率，则母离子归一化面积将等于母离子总面积。在缺失的数据影响到重复测定之间的比较时仍可获取</td><td class="ColumnType">Double</td></tr>
@@ -769,7 +769,7 @@ td {
 </table>
 
 </td></tr>
-<tr><td class="ColumnCaption">母离子计算的浓度</td><td class="ColumnDescription">使用同位素响应曲线所计算母离子结果浓度。</td><td class="ColumnType"><a href="#pwiz.Skyline.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
+<tr><td class="ColumnCaption">母离子计算的浓度</td><td class="ColumnDescription">使用同位素响应曲线所计算母离子结果浓度。</td><td class="ColumnType"><a href="#pwiz.Skyline.Model.Util.AnnotatedDouble">AnnotatedDouble</a></td></tr>
 <tr><td>&nbsp;</td><td colspan="2">
 <table><tr><th>Name</th><th>Description</th><th>Type</th>
 <tr><td class="ColumnCaption">由母离子计算的浓度原始值</td><td class="ColumnDescription">使用同位素响应曲线所计算母离子结果浓度。在缺失的数据影响到重复测定之间的比较时仍可获取</td><td class="ColumnType">Double</td></tr>

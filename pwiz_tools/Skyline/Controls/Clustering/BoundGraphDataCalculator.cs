@@ -19,6 +19,7 @@
 using System.Threading;
 using pwiz.Common.DataBinding;
 using pwiz.Skyline.Controls.Graphs;
+using pwiz.Skyline.Model.Databinding.Clustering;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Clustering
@@ -48,25 +49,5 @@ namespace pwiz.Skyline.Controls.Clustering
         }
 
         protected abstract TResults CalculateDataBoundResults(TInput input, CancellationToken cancellationToken);
-    }
-
-    public class DataSchemaInput
-    {
-        public DataSchemaInput(DataSchema dataSchema)
-        {
-            DataSchema = dataSchema;
-        }
-
-        public DataSchema DataSchema { get; }
-
-        public QueryLock QueryLock
-        {
-            get { return DataSchema.QueryLock; }
-        }
-
-        public DataSchemaLocalizer DataSchemaLocalizer
-        {
-            get { return DataSchema.DataSchemaLocalizer; }
-        }
     }
 }

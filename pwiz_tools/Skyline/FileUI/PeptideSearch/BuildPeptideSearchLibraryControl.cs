@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 
+using Microsoft.Data.Sqlite;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
@@ -24,15 +25,15 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.SettingsUI.Irt;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data.SQLite;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -562,12 +563,12 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             BuildLibrarySettings.LibraryName = docLibSpec.Name;
             if (isFeatureDetection)
             {
-                Settings.Default.SpectralLibraryList.Add(docLibSpec); // Won't displace the current document library
+                Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeAdd(docLibSpec); // Won't displace the current document library
             }
             else
             {
                 docLibSpec = builder.LibrarySpec.ChangeDocumentLibrary(true);
-                Settings.Default.SpectralLibraryList.Insert(0, docLibSpec);
+                Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeInsert(0, docLibSpec);
             }
 
             // Go ahead and load the library - we'll need it for 
@@ -617,7 +618,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 // whatever earlier registration of the same file the library list may hold.
                 docLibSpec = new BiblioSpecLiteSpec(Path.GetFileNameWithoutExtension(DocumentContainer.DocumentFilePath), libraryPath)
                     .ChangeDocumentLibrary(true);
-                Settings.Default.SpectralLibraryList.Insert(0, docLibSpec);
+                Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeInsert(0, docLibSpec);
             }
             else if (docLibSpec == null)
             {
@@ -636,7 +637,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                         MessageDlg.Show(WizardForm, string.Format(Resources.EditLibraryDlg_OkDialog_The_file__0__is_not_a_supported_spectral_library_file_format, libraryPath));
                         return false;
                     }
-                    Settings.Default.SpectralLibraryList.SetValue(docLibSpec);
+                    Settings.Default.SpectralLibraryList = Settings.Default.SpectralLibraryList.ChangeValue(docLibSpec);
                 }
             }
             if (!LoadPeptideSearchLibrary(docLibSpec))
@@ -658,7 +659,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 return false;
 
             var blib = ImportPeptideSearch.DocLib as BiblioSpecLiteLibrary;
-            if (blib?.ReadStream is ConnectionId<SQLiteConnection> connection && SqliteOperations.TableExists(connection.Connection, @"IrtLibrary"))
+            if (blib?.ReadStream is ConnectionId<SqliteConnection> connection && SqliteOperations.TableExists(connection.Connection, @"IrtLibrary"))
             {
                 using (var dlg = new MultiButtonMsgDlg(
                            PeptideSearchResources.BuildPeptideSearchLibraryControl_AddExistingLibrary_This_library_contains_iRT_values__Do_you_want_to_create_a_retention_time_predictor_with_these_values_,

@@ -114,6 +114,39 @@ public static class Filesystem
         return null;
     }
 
+    /// <summary>
+    /// The path of the file that opening <paramref name="path"/> would read: the full path of
+    /// the final target when <paramref name="path"/> is a symbolic link, following a chain of
+    /// links to its end, and <paramref name="path"/> unchanged when it is not a link.
+    /// </summary>
+    /// <remarks>
+    /// Used to feed paths to vendor SDKs that measure a file before reading it. A
+    /// <see cref="FileInfo"/> describes the link itself, so on Linux its <c>Length</c> is the
+    /// length of the link's target text, not of the file. The Thermo RawFileReader sizes its
+    /// memory map that way and reports <c>IsError</c> for a RAW file staged as a link, as
+    /// workflow managers such as Nextflow stage inputs. Resolving first gives the SDK a path it
+    /// measures correctly; the caller keeps <paramref name="path"/> for the names it reports.
+    /// <para>
+    /// A relative target is resolved against the link's own directory, and a bare file name is
+    /// anchored in the current directory. Only the last component is resolved: a file reached
+    /// through a linked directory is returned unchanged, as is a path with nothing at it. A
+    /// link whose target is missing still returns that target's path, so the open that follows
+    /// reports it.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="IOException">The link cannot be read, or the chain of links is too
+    /// long to follow (a loop).</exception>
+    public static string GetLinkTargetPath(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (path.Length == 0) return path;
+        // LinkTarget is null for an ordinary file and for a path with nothing at it, where
+        // ResolveLinkTarget would throw.
+        var info = new FileInfo(Path.GetFullPath(path));
+        if (info.LinkTarget is null) return path;
+        return info.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path;
+    }
+
     private static bool TryGetShortPathName(string longPath, out string? shortPath)
     {
         shortPath = null;

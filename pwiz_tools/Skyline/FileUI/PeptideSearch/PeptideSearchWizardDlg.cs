@@ -35,9 +35,10 @@ using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.FileUI.PeptideSearch
 {
@@ -68,7 +69,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             converter_settings_page,
             dda_search_settings_page,
             dda_search_page,
-            protein_import_page // Added in code by Run Peptide Search
+            protein_import_page, // Added in code by Run Peptide Search
+            library_model_page // Added in code by Run Peptide Search
         }
 
         public enum InputFile
@@ -100,6 +102,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         public class DDASearchSettingsPage : IFormView { }
         public class DDASearchPage : IFormView { }
         public class ProteinImportPage : IFormView { }
+        public class LibraryModelPage : IFormView { }
 
         private static readonly IDictionary<Pages, Func<IFormView>> PAGE_VIEWS = new Dictionary<Pages, Func<IFormView>>
         {
@@ -113,6 +116,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             { Pages.dda_search_settings_page, () => new DDASearchSettingsPage() },
             { Pages.dda_search_page, () => new DDASearchPage() },
             { Pages.protein_import_page, () => new ProteinImportPage() },
+            { Pages.library_model_page, () => new LibraryModelPage() },
         };
 
         private readonly Stack<SrmDocument> _documents;
@@ -152,7 +156,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 _tabPageNames[(Pages)i] = wizardPagesImportPeptideSearch.TabPages[i].Name;
             }
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
 
             btnEarlyFinish.Location = btnBack.Location;
 
@@ -1416,7 +1420,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
             catch (Exception x)
             {
-                ExceptionUtil.DisplayOrReportException(this, x,
+                ExceptionUtilUI.DisplayOrReportException(this, x,
                     string.Format(ModelResources.ImportPeptideSearch_Failed_to_build_the_library__0__,
                         Path.GetFileName(BiblioSpecLiteSpec.GetLibraryFileName(DocumentFilePath))));
                 e.Cancel = true;

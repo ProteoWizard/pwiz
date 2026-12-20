@@ -23,7 +23,7 @@ using System.Windows.Forms;
 using pwiz.Common.Graph;
 using pwiz.MSGraph;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using ZedGraph;
 
 namespace pwiz.Skyline.EditUI

@@ -29,10 +29,10 @@ using pwiz.Skyline.FileUI;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results.Scoring;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 using ZedGraph;
 
@@ -241,7 +241,7 @@ namespace TestPerf // Note: tests in the "TestPerf" namespace only run when the 
                                    bool rescorePeaks)
             {
                 OutDir = outDir;
-                Settings.Default.PeakScoringModelList.Clear();
+                Settings.Default.PeakScoringModelList = Settings.Default.PeakScoringModelList.ChangeClear();
                 RunUI(() => SkylineWindow.OpenFile(skylineDocument));
                 WaitForDocumentLoaded();
                 if (rescorePeaks)
