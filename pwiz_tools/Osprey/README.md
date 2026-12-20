@@ -266,14 +266,16 @@ the two clicks:
 2. **Osprey - Release**, run on master and given the build id of a signed master
    build of the first config, downloads that build's packages, checks them against
    the `release-info.json` the build recorded and checks their signatures again,
-   copies them to skyline.ms, tags the commit `Osprey-<version>` on GitHub, and
-   keeps the packages as its own artifacts permanently. Those builds are the
-   archive of every release. The skyline.ms copy and the Git tag are each skipped,
-   with a warning, until the config is given the share folder and a GitHub token.
+   uploads them to the download folder on skyline.ms
+   (`_webdav/home/software/Osprey/@files/installers/`), tags the commit
+   `Osprey-<version>` on GitHub, and keeps the packages as its own artifacts
+   permanently. Those builds are the archive of every release. The upload and the
+   Git tag are each skipped, with a warning, until the config is given a skyline.ms
+   API key and a GitHub token.
 
 Run on any other branch, the release config makes a *test release* of any build,
-signed or not: the same checks, no Git tag, the copy in `release-test\Osprey` on the
-share, and artifacts that expire. That is how to try the release steps themselves.
+signed or not: the same checks, no Git tag, the upload in the download folder's
+`release-test` subfolder, and artifacts that expire. That is how to try the release steps themselves.
 
 A build that is never released needs no cleanup: it expires. To withdraw a release
 that was made, delete its `Osprey-<version>` tag on GitHub, remove its files from

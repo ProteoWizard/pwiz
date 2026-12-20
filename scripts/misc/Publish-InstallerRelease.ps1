@@ -16,7 +16,7 @@
       -Mode Release   (the release config, given a build of the build config) downloads that
                       build's installers, checks each against release-info.json and checks its
                       signature again, then:
-                        * copies them to the product's folder on skyline.ms (-SoftwareShare)
+                        * publishes them for users in the product's folder on skyline.ms (-PublishTo)
                         * tags the commit <Product>-<version> on GitHub ($env:RELEASE_GITHUB_TOKEN)
                         * keeps them as this build's own artifacts, which the release config
                           keeps permanently: the archive of every release
@@ -25,12 +25,12 @@
     A real release needs all of: a signed build of the default branch (or a -ReleaseBranch),
     that was not a personal build; and a release build that itself runs on such a branch and is
     not personal. Run on any other branch, the release config makes a test release of any
-    build, signed or not: the same checks, the files copied to release-test\<folder> on the
-    share instead, no Git tag, and artifacts that expire. -SourceDir (a folder holding
+    build, signed or not: the same checks, the files published to the release-test subfolder
+    of -PublishTo instead, no Git tag, and artifacts that expire. -SourceDir (a folder holding
     release-info.json and the installers) does the same without TeamCity, for testing this
     script. -DryRun checks everything and writes nothing outside -WorkDir.
 
-    Never replaces a different file of the same name, on the share or as a Git tag: the name
+    Never replaces a different file of the same name, in the folder or as a Git tag: the name
     carries the version, which two builds of one day share.
 
 .PARAMETER Product
@@ -61,16 +61,15 @@
 .PARAMETER ReleaseBranch
     Branch name patterns, besides the default branch, that releases are made from.
 
-.PARAMETER SoftwareShare
-    Release: the folder behind https://skyline.ms/software/ as this machine reaches it. Empty:
-    nothing is copied.
-
-.PARAMETER ShareFolder
-    Release: the product's folder under -SoftwareShare. Default: -Product.
+.PARAMETER PublishTo
+    Release: where users download the product from. A WebDAV folder on skyline.ms
+    (https://skyline.ms/_webdav/home/software/<product>/%40files/installers/), written with the
+    LabKey API key in $env:RELEASE_UPLOAD_APIKEY and read back without signing in; or a folder
+    on disk. Empty, or a WebDAV folder with no key: nothing is published.
 
 .EXAMPLE
     pwsh -File scripts/misc/Publish-InstallerRelease.ps1 -Mode Describe -Product Osprey -InstallerDir pwiz_tools/Osprey/dist -Commit <hash>
-    pwsh -File scripts/misc/Publish-InstallerRelease.ps1 -Mode Release -Product Osprey -SourceDir pwiz_tools/Osprey/dist -WorkDir <temp> -SoftwareShare <temp>
+    pwsh -File scripts/misc/Publish-InstallerRelease.ps1 -Mode Release -Product Osprey -SourceDir pwiz_tools/Osprey/dist -WorkDir <temp> -PublishTo <temp>
 #>
 #requires -Version 7.0
 [CmdletBinding()]
@@ -89,8 +88,7 @@ param(
     [string]$Branch,
     [string]$IsDefaultBranch,
     [string[]]$ReleaseBranch = @(),
-    [string]$SoftwareShare,
-    [string]$ShareFolder,
+    [string]$PublishTo,
     [string]$GitHubRepo = 'ProteoWizard/pwiz',
     [switch]$DryRun,
     [switch]$TeamCity
@@ -157,8 +155,6 @@ if ($Mode -eq 'Describe') {
 
 # ----- Release -----
 if (-not $WorkDir) { Fail '-Mode Release needs -WorkDir, an empty folder to gather the release in' }
-if (-not $ShareFolder) { $ShareFolder = $Product }
-if ($ShareFolder -notmatch '^[A-Za-z0-9._-]+$') { Fail "-ShareFolder '$ShareFolder' is not a single folder name" }
 if ([bool]$BuildId -eq [bool]$SourceDir) { Fail '-Mode Release needs one of -BuildId (a TeamCity build) or -SourceDir (a local folder)' }
 if (Test-Path -LiteralPath $WorkDir) { Remove-Item -LiteralPath $WorkDir -Recurse -Force -Confirm:$false }
 $WorkDir = (New-Item -ItemType Directory -Path $WorkDir -Force).FullName
@@ -263,49 +259,98 @@ if ($real) {
     }
 }
 
-# The copy for users: the product's folder on skyline.ms, or release-test\<folder> for a test release
-$toCopy = @()
-if (-not $SoftwareShare) { Write-Skipped "No software share is configured: $tag was not copied to skyline.ms" }
-else {
-    if (-not (Test-Path -LiteralPath $SoftwareShare -PathType Container)) {
-        Fail "The software share $SoftwareShare is not reachable from $([Environment]::MachineName) as $([Environment]::UserName)"
+# The copy for users: -PublishTo, or its release-test subfolder for a test release. A WebDAV
+# folder (https://) is written with the API key in $env:RELEASE_UPLOAD_APIKEY; anything else is
+# a folder on disk.
+$isUrl = $PublishTo -match '^https://'
+$webDavAuth = @{}
+if ($isUrl -and $env:RELEASE_UPLOAD_APIKEY) {
+    $key = ConvertTo-SecureString $env:RELEASE_UPLOAD_APIKEY -AsPlainText -Force
+    $webDavAuth = @{ Authentication = 'Basic'; Credential = [pscredential]::new('apikey', $key) }
+}
+function Join-Target([string]$folder, [string]$name) {
+    if ($isUrl) { $folder.TrimEnd('/') + '/' + [uri]::EscapeDataString($name) } else { Join-Path $folder $name }
+}
+function Invoke-WebDav([string]$method, [string]$url, [hashtable]$extra = @{}, [switch]$Anonymous) {
+    $auth = if ($Anonymous) { @{} } else { $webDavAuth }
+    Invoke-WebRequest -CustomMethod $method -Uri $url -SkipHttpErrorCheck -TimeoutSec 3600 @auth @extra
+}
+# The SHA-256 of a published file, or $null when there is none
+function Get-TargetSha256([string]$target, [switch]$Anonymous) {
+    if (-not $isUrl) { if (Test-Path -LiteralPath $target) { return Get-Sha256 $target } else { return $null } }
+    $download = Join-Path $WorkDir '.published-copy'
+    try {
+        $response = Invoke-WebDav GET $target @{ OutFile = $download; PassThru = $true } -Anonymous:$Anonymous
+        if ($response.StatusCode -eq 404) { return $null }
+        if ($response.StatusCode -ne 200) { throw "GET $target answered $($response.StatusCode)$(if ($Anonymous) { ' without signing in' })" }
+        return Get-Sha256 $download
     }
-    $targetDir = if ($real) { Join-Path $SoftwareShare $ShareFolder } else { Join-Path $SoftwareShare "release-test\$ShareFolder" }
-    if ($real -and -not (Test-Path -LiteralPath $targetDir -PathType Container)) {
-        Fail "The folder $targetDir does not exist; create it (and check skyline.ms serves it) before the first release to it"
+    finally { Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue }
+}
+function Remove-Target([string]$target) {
+    if (-not $isUrl) { if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force -Confirm:$false -ErrorAction Stop }; return }
+    $response = Invoke-WebDav DELETE $target
+    if ($response.StatusCode -notin 200, 204, 404) { throw "DELETE answered $($response.StatusCode)" }
+}
+# Written under a temporary name and renamed, so the folder never shows a partial file
+function Publish-Target([string]$source, [string]$target, [string]$sha256) {
+    $partial = "$target.partial"
+    if ($isUrl) {
+        $response = Invoke-WebDav PUT $partial @{ InFile = $source; ContentType = 'application/octet-stream' }
+        if ($response.StatusCode -notin 200, 201, 204) { throw "PUT $partial answered $($response.StatusCode)" }
+        $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'F' } }
+        if ($response.StatusCode -notin 201, 204) { throw "MOVE to $target answered $($response.StatusCode)" }
+        # Read back as a user gets it: without signing in
+        if ((Get-TargetSha256 $target -Anonymous) -ne $sha256) { throw "$target, downloaded without signing in, is not the file that was uploaded" }
+    }
+    else {
+        Copy-Item -LiteralPath $source -Destination $partial -Force
+        if ((Get-Sha256 $partial) -ne $sha256) { throw "The copy $partial does not match the build's" }
+        Move-Item -LiteralPath $partial -Destination $target
+    }
+}
+
+if (-not $PublishTo) { Write-Skipped "No -PublishTo folder is configured: $tag was not published for users" }
+elseif ($isUrl -and -not $env:RELEASE_UPLOAD_APIKEY) { Write-Skipped "No upload API key is configured: $tag was not uploaded to $PublishTo" }
+else {
+    $targetDir = if ($real) { $PublishTo.TrimEnd('/', '\') } else { Join-Target $PublishTo 'release-test' }
+    if (-not $isUrl -and -not (Test-Path -LiteralPath $PublishTo -PathType Container)) {
+        Fail "The folder $PublishTo is not reachable from $([Environment]::MachineName) as $([Environment]::UserName)"
     }
     $toCopy = foreach ($file in $info.files) {
-        $target = Join-Path $targetDir $file.name
-        if (-not (Test-Path -LiteralPath $target)) { $file; continue }
-        if ((Get-Sha256 $target) -eq $file.sha256) { Write-Host "    already there: $($file.name)"; continue }
+        $target = Join-Target $targetDir $file.name
+        try { $existing = Get-TargetSha256 $target }
+        catch { Fail "Could not check ${target}: $($_.Exception.Message)" }
+        if (-not $existing) { $file; continue }
+        if ($existing -eq $file.sha256) { Write-Host "    already there: $($file.name)"; continue }
         Fail "$target is a different file from this build's $($file.name). Releases built on one day share a version; this one cannot replace that one."
     }
-    if ($DryRun) { $toCopy | ForEach-Object { Write-Host "    would copy to ${targetDir}: $($_.name)" } }
+    if ($DryRun) { $toCopy | ForEach-Object { Write-Host "    would publish to ${targetDir}: $($_.name)" } }
     else {
-        if (-not (Test-Path -LiteralPath $targetDir)) { New-Item -ItemType Directory -Path $targetDir -Force | Out-Null }
-        # Copied under a temporary name and renamed, so the folder never shows a partial file; a
-        # failure removes what this run copied, so a rerun is not blocked by its leftovers
-        $copied = [System.Collections.Generic.List[string]]::new()
-        $partial = $null
+        # A failure removes what this run published, so a rerun is not blocked by its leftovers
+        $published = [System.Collections.Generic.List[string]]::new()
+        $current = $null
         try {
+            if (-not $isUrl) { New-Item -ItemType Directory -Path $targetDir -Force | Out-Null }
+            else {
+                $response = Invoke-WebDav MKCOL $targetDir
+                if ($response.StatusCode -notin 201, 405) { throw "MKCOL $targetDir answered $($response.StatusCode)" }
+            }
             foreach ($file in $toCopy) {
-                $target = Join-Path $targetDir $file.name
-                $partial = "$target.partial"
-                Copy-Item -LiteralPath (Join-Path $WorkDir $file.name) -Destination $partial -Force
-                if ((Get-Sha256 $partial) -ne $file.sha256) { throw "The copy of $($file.name) in $targetDir does not match the build's" }
-                Move-Item -LiteralPath $partial -Destination $target
-                $partial = $null
-                $copied.Add($target)
-                Write-Host "    copied to ${targetDir}: $($file.name)"
+                $current = Join-Target $targetDir $file.name
+                Publish-Target (Join-Path $WorkDir $file.name) $current $file.sha256
+                $published.Add($current)
+                $current = $null
+                Write-Host "    published to ${targetDir}: $($file.name)"
             }
         }
         catch {
             $failure = $_.Exception.Message
-            foreach ($path in @($partial) + $copied) {
+            foreach ($path in @($current, $(if ($current) { "$current.partial" })) + $published) {
                 if (-not $path) { continue }
-                try { Remove-Item -LiteralPath $path -Force -Confirm:$false -ErrorAction Stop } catch { Write-Host "    could not remove ${path}: $($_.Exception.Message)" }
+                try { Remove-Target $path } catch { Write-Host "    could not remove ${path}: $($_.Exception.Message)" }
             }
-            Fail "The copy to $targetDir failed and was undone: $failure"
+            Fail "Publishing to $targetDir failed and was undone: $failure"
         }
     }
 }
