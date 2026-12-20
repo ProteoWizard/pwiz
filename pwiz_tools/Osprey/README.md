@@ -250,10 +250,36 @@ that keeps its own folder and Start Menu shortcuts beside other versions instead
 of being replaced by the next one. Authenticode signing with the University of
 Washington certificate in DigiCert KeyLocker is available behind `-Sign -SignKeyAlias
 <alias> -SignCertFile <crt>` (off by default; it needs the KeyLocker tools, which only
-MacCoss TeamCity Agent 1 has). The "Osprey - Publish signed release" TeamCity config
-packages, signs and tests a release on demand; CI runs the unsigned packaging via
-`tcpackage.bat`. This is the official artifact downstream tools
-(e.g. Carafe) should consume rather than building their own Osprey publish.
+MacCoss TeamCity Agent 1 has). CI runs the unsigned packaging via `tcpackage.bat`.
+This is the official artifact downstream tools (e.g. Carafe) should consume rather
+than building their own Osprey publish.
+
+### Test builds and releases (TeamCity)
+
+Two on-click TeamCity configs, so the packages can be downloaded and tried between
+the two clicks:
+
+1. **Osprey - Build installers** packages any branch, tests the installer, and keeps
+   the packages as the build's artifacts for 30 days. Unsigned by default: that is a
+   test build of a branch to share with a collaborator, by the link to the build's
+   artifacts. Check **Sign** for a release candidate (3 KeyLocker signatures).
+2. **Osprey - Release**, run on master and given the build id of a signed master
+   build of the first config, downloads that build's packages, checks them against
+   the `release-info.json` the build recorded and checks their signatures again,
+   copies them to skyline.ms, tags the commit `Osprey-<version>` on GitHub, and
+   keeps the packages as its own artifacts permanently. Those builds are the
+   archive of every release. The skyline.ms copy and the Git tag are each skipped,
+   with a warning, until the config is given the share folder and a GitHub token.
+
+Run on any other branch, the release config makes a *test release* of any build,
+signed or not: the same checks, no Git tag, the copy in `release-test\Osprey` on the
+share, and artifacts that expire. That is how to try the release steps themselves.
+
+A build that is never released needs no cleanup: it expires. To withdraw a release
+that was made, delete its `Osprey-<version>` tag on GitHub, remove its files from
+skyline.ms, and remove the "Osprey - Release" build on TeamCity (its artifacts go
+with it). Both steps are `scripts/misc/Publish-InstallerRelease.ps1`, which is not
+specific to Osprey.
 
 ## Running against test data
 

@@ -1,0 +1,334 @@
+<#
+.SYNOPSIS
+    Records what an installer build produced (Describe), and later makes one such build a
+    release (Release).
+
+.DESCRIPTION
+    A release is two separate clicks on TeamCity, so the installers can be downloaded and tried
+    between them:
+
+      -Mode Describe  (the build config, after packaging and the installer test) writes
+                      release-info.json beside the installers: product, version, commit, and
+                      the SHA-256 and signature of each file. The build keeps its installers for
+                      a limited time only. A build that is never released (a test build of a
+                      branch, a release candidate that is scrapped) expires on its own.
+
+      -Mode Release   (the release config, given a build of the build config) downloads that
+                      build's installers, checks each against release-info.json and checks its
+                      signature again, then:
+                        * copies them to the product's folder on skyline.ms (-SoftwareShare)
+                        * tags the commit <Product>-<version> on GitHub ($env:RELEASE_GITHUB_TOKEN)
+                        * keeps them as this build's own artifacts, which the release config
+                          keeps permanently: the archive of every release
+                      Each of the first two is skipped, and says so, until it is configured.
+
+    A real release needs all of: a signed build of the default branch (or a -ReleaseBranch),
+    that was not a personal build; and a release build that itself runs on such a branch and is
+    not personal. Run on any other branch, the release config makes a test release of any
+    build, signed or not: the same checks, the files copied to release-test\<folder> on the
+    share instead, no Git tag, and artifacts that expire. -SourceDir (a folder holding
+    release-info.json and the installers) does the same without TeamCity, for testing this
+    script. -DryRun checks everything and writes nothing outside -WorkDir.
+
+    Never replaces a different file of the same name, on the share or as a Git tag: the name
+    carries the version, which two builds of one day share.
+
+.PARAMETER Product
+    The product name the files and the tag carry: Osprey-Setup-<version>.exe, tag Osprey-<version>.
+
+.PARAMETER InstallerDir
+    Describe: the folder holding the installers (.exe and .zip files).
+
+.PARAMETER Version
+    Describe: the version. Default: from the one <Product>-Setup-<version>.exe in -InstallerDir.
+
+.PARAMETER Commit
+    Describe: the full commit hash the installers were built from.
+
+.PARAMETER BuildId
+    Release: the TeamCity build id (not the build number) of the build to release.
+
+.PARAMETER BuildType
+    Release: the id of the build config -BuildId must be a build of.
+
+.PARAMETER SignCertFile
+    Release: the public certificate (.crt) a release must be signed with.
+
+.PARAMETER Branch
+    Release: this build's branch (teamcity.build.branch), with -IsDefaultBranch
+    (teamcity.build.branch.is_default).
+
+.PARAMETER ReleaseBranch
+    Branch name patterns, besides the default branch, that releases are made from.
+
+.PARAMETER SoftwareShare
+    Release: the folder behind https://skyline.ms/software/ as this machine reaches it. Empty:
+    nothing is copied.
+
+.PARAMETER ShareFolder
+    Release: the product's folder under -SoftwareShare. Default: -Product.
+
+.EXAMPLE
+    pwsh -File scripts/misc/Publish-InstallerRelease.ps1 -Mode Describe -Product Osprey -InstallerDir pwiz_tools/Osprey/dist -Commit <hash>
+    pwsh -File scripts/misc/Publish-InstallerRelease.ps1 -Mode Release -Product Osprey -SourceDir pwiz_tools/Osprey/dist -WorkDir <temp> -SoftwareShare <temp>
+#>
+#requires -Version 7.0
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)] [ValidateSet('Describe', 'Release')] [string]$Mode,
+    [Parameter(Mandatory = $true)] [ValidatePattern('^[A-Za-z0-9-]+$')] [string]$Product,
+    [string]$InstallerDir,
+    [string]$Version,
+    [string]$Commit,
+    [string]$BuildId,
+    [string]$BuildType,
+    [string]$SourceDir,
+    [string]$TeamCityUrl = 'https://teamcity.labkey.org',
+    [string]$WorkDir,
+    [string]$SignCertFile,
+    [string]$Branch,
+    [string]$IsDefaultBranch,
+    [string[]]$ReleaseBranch = @(),
+    [string]$SoftwareShare,
+    [string]$ShareFolder,
+    [string]$GitHubRepo = 'ProteoWizard/pwiz',
+    [switch]$DryRun,
+    [switch]$TeamCity
+)
+$ErrorActionPreference = 'Stop'
+
+$InfoName = 'release-info.json'
+
+function Format-TcMessage([string]$s) {
+    $s.Replace('|', '||').Replace("'", "|'").Replace("`n", '|n').Replace("`r", '|r').Replace('[', '|[').Replace(']', '|]')
+}
+function Fail([string]$message) {
+    if ($TeamCity) { Write-Host "##teamcity[buildProblem description='$(Format-TcMessage $message)']" }
+    Write-Host "FAILED: $message" -ForegroundColor Red
+    exit 1
+}
+function Write-Skipped([string]$message) {
+    if ($TeamCity) { Write-Host "##teamcity[message text='$(Format-TcMessage $message)' status='WARNING']" }
+    Write-Host "Skipped: $message" -ForegroundColor Yellow
+}
+function Get-Sha256([string]$path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
+function Test-ReleaseBranch([string]$branch, [bool]$isDefault) {
+    if ($isDefault) { return $true }
+    foreach ($pattern in $ReleaseBranch) { if ($branch -like $pattern) { return $true } }
+    return $false
+}
+# The Authenticode signature of a file as release-info.json records it
+function Get-SignatureRecord([string]$path) {
+    $signature = Get-AuthenticodeSignature -LiteralPath $path
+    [ordered]@{
+        status      = "$($signature.Status)"
+        thumbprint  = if ($signature.SignerCertificate) { $signature.SignerCertificate.Thumbprint } else { $null }
+        timestamped = [bool]$signature.TimeStamperCertificate
+    }
+}
+
+# ----- Describe -----
+if ($Mode -eq 'Describe') {
+    if (-not $InstallerDir) { Fail '-Mode Describe needs -InstallerDir' }
+    $InstallerDir = (Resolve-Path -LiteralPath $InstallerDir).Path
+    if (-not $Version) {
+        $setups = @(Get-ChildItem -LiteralPath $InstallerDir -Filter "$Product-Setup-*.exe" -File)
+        if ($setups.Count -ne 1) { Fail "Expected one $Product-Setup-*.exe in $InstallerDir, found $($setups.Count)" }
+        $Version = $setups[0].BaseName.Substring("$Product-Setup-".Length)
+    }
+    $found = @(Get-ChildItem -LiteralPath $InstallerDir -File | Where-Object { $_.Extension -in '.exe', '.zip' } | Sort-Object Name)
+    if ($found.Count -eq 0) { Fail "No installers (.exe, .zip) in $InstallerDir" }
+    $files = foreach ($file in $found) {
+        $entry = [ordered]@{ name = $file.Name; sha256 = (Get-Sha256 $file.FullName) }
+        # Only the Windows executables carry a signature; a ZIP's contents were checked by the installer test
+        if ($file.Extension -eq '.exe') { $entry.signature = Get-SignatureRecord $file.FullName }
+        $entry
+    }
+    $executables = @($files | Where-Object { $_.Contains('signature') })
+    $signed = $executables.Count -gt 0 -and -not ($executables | Where-Object { $_.signature.status -ne 'Valid' })
+    $info = [ordered]@{ product = $Product; version = $Version; commit = $Commit; signed = [bool]$signed; files = @($files) }
+    $infoPath = Join-Path $InstallerDir $InfoName
+    $info | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $infoPath -Encoding utf8
+    Write-Host "$Product $Version ($(if ($signed) { 'signed' } else { 'NOT signed' })): $($files.Count) files recorded in $infoPath"
+    $files | ForEach-Object { Write-Host "    $($_.name)  $($_.sha256)" }
+    if ($TeamCity) { Write-Host "##teamcity[publishArtifacts '$(Format-TcMessage $infoPath)']" }
+    exit 0
+}
+
+# ----- Release -----
+if (-not $WorkDir) { Fail '-Mode Release needs -WorkDir, an empty folder to gather the release in' }
+if (-not $ShareFolder) { $ShareFolder = $Product }
+if ($ShareFolder -notmatch '^[A-Za-z0-9._-]+$') { Fail "-ShareFolder '$ShareFolder' is not a single folder name" }
+if ([bool]$BuildId -eq [bool]$SourceDir) { Fail '-Mode Release needs one of -BuildId (a TeamCity build) or -SourceDir (a local folder)' }
+if (Test-Path -LiteralPath $WorkDir) { Remove-Item -LiteralPath $WorkDir -Recurse -Force -Confirm:$false }
+$WorkDir = (New-Item -ItemType Directory -Path $WorkDir -Force).FullName
+
+# What this release build is allowed to do
+$thisIsReleaseBuild = $PSBoundParameters.ContainsKey('Branch') -and
+    (Test-ReleaseBranch $Branch ($IsDefaultBranch -eq 'true')) -and $env:BUILD_IS_PERSONAL -ne 'true'
+$real = $thisIsReleaseBuild -and $BuildId -and -not $DryRun
+$notReleasable = [System.Collections.Generic.List[string]]::new()
+
+# The build's files, gathered in -WorkDir
+if ($SourceDir) {
+    $SourceDir = (Resolve-Path -LiteralPath $SourceDir).Path
+    $sourceName = $SourceDir
+    $fetch = { param($name, $target) Copy-Item -LiteralPath (Join-Path $SourceDir $name) -Destination $target }
+}
+else {
+    if ($BuildId -notmatch '^\d+$') { Fail "-BuildId '$BuildId' is not a TeamCity build id (a number)" }
+    if (-not $BuildType) { Fail '-BuildId needs -BuildType, the build config it must be a build of' }
+    $sourceName = "build $BuildId"
+    # The build's own credentials when TeamCity provides them; otherwise as a guest
+    $auth = @{}
+    $root = "$TeamCityUrl/guestAuth/app/rest"
+    if ($env:TEAMCITY_BUILD_PROPERTIES_FILE -and (Test-Path -LiteralPath $env:TEAMCITY_BUILD_PROPERTIES_FILE)) {
+        $properties = @{}
+        foreach ($line in Get-Content -LiteralPath $env:TEAMCITY_BUILD_PROPERTIES_FILE) {
+            if ($line -match '^(teamcity\.auth\.(?:userId|password))=(.*)$') { $properties[$Matches[1]] = $Matches[2] -replace '\\(.)', '$1' }
+        }
+        if ($properties['teamcity.auth.userId'] -and $properties['teamcity.auth.password']) {
+            $password = ConvertTo-SecureString $properties['teamcity.auth.password'] -AsPlainText -Force
+            $auth = @{ Authentication = 'Basic'; Credential = [pscredential]::new($properties['teamcity.auth.userId'], $password) }
+            $root = "$TeamCityUrl/httpAuth/app/rest"
+        }
+    }
+    $build = Invoke-RestMethod -Uri "$root/builds/id:${BuildId}?fields=id,number,status,state,personal,branchName,defaultBranch,buildType(id),revisions(revision(version))" `
+        -Headers @{ Accept = 'application/json' } -TimeoutSec 60 @auth
+    if ($build.buildType.id -ne $BuildType) { Fail "Build $BuildId is a $($build.buildType.id) build, not $BuildType" }
+    if ($build.state -ne 'finished' -or $build.status -ne 'SUCCESS') { Fail "Build $BuildId is $($build.state) $($build.status), not a finished, successful build" }
+    if (-not (Test-ReleaseBranch "$($build.branchName)" ([bool]$build.defaultBranch))) {
+        $notReleasable.Add("it is of branch '$($build.branchName)', not a release branch")
+    }
+    if ($build.personal) { $notReleasable.Add('it was a personal build') }
+    $fetch = { param($name, $target)
+        Invoke-WebRequest -Uri "$root/builds/id:$BuildId/artifacts/content/$([uri]::EscapeDataString($name))" -OutFile $target -TimeoutSec 1800 @auth | Out-Null }
+}
+try { & $fetch $InfoName (Join-Path $WorkDir $InfoName) }
+catch { Fail "No $InfoName in ${sourceName}: $($_.Exception.Message)" }
+$info = Get-Content -Raw -LiteralPath (Join-Path $WorkDir $InfoName) | ConvertFrom-Json
+if ($info.product -ne $Product) { Fail "$sourceName holds $($info.product), not $Product" }
+if ($info.version -notmatch '^\d+(\.\d+){1,3}$') { Fail "$sourceName's $InfoName names version '$($info.version)'" }
+if ($build -and $build.revisions.revision -and $info.commit -notin @($build.revisions.revision | ForEach-Object version)) {
+    Fail "$sourceName's $InfoName names commit $($info.commit), which is not the commit TeamCity built"
+}
+if (-not $info.signed) { $notReleasable.Add('its installers are not signed') }
+if ($info.commit -notmatch '^[0-9a-f]{40}$') { $notReleasable.Add("it records no commit ('$($info.commit)')") }
+$tag = "$Product-$($info.version)"
+
+if ($real -and $notReleasable.Count -gt 0) {
+    Fail "$sourceName cannot be released: $($notReleasable -join '; '). To try the release steps on it, run this config on a branch."
+}
+$kind = if ($DryRun) { 'dry run' } elseif ($real) { 'RELEASE' } else { 'test release' }
+Write-Host "==> ${kind}: $tag from $sourceName, commit $($info.commit)" -ForegroundColor Cyan
+if (-not $real) { $notReleasable | ForEach-Object { Write-Host "    not a release: $_" } }
+
+# Each file is the one the build recorded, and signed as recorded: by the release certificate, timestamped
+$expectedThumbprint = $null
+if ($SignCertFile) {
+    $expectedThumbprint = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new((Resolve-Path -LiteralPath $SignCertFile).Path).Thumbprint
+}
+elseif ($real) { Fail 'A release needs -SignCertFile, the certificate its installers must be signed with' }
+foreach ($file in $info.files) {
+    if ($file.name -notmatch '^[A-Za-z0-9._-]+$') { Fail "$sourceName's $InfoName names a file '$($file.name)'" }
+    $path = Join-Path $WorkDir $file.name
+    try { & $fetch $file.name $path }
+    catch { Fail "Could not get $($file.name) from ${sourceName}: $($_.Exception.Message)" }
+    if ((Get-Sha256 $path) -ne $file.sha256) { Fail "$($file.name) from $sourceName is not the file the build recorded" }
+    if (-not $file.signature) { Write-Host "    verified: $($file.name)"; continue }
+    $signature = Get-SignatureRecord $path
+    if ($info.signed) {
+        if ($signature.status -ne 'Valid') { Fail "$($file.name): signature status $($signature.status)" }
+        if (-not $signature.timestamped) { Fail "$($file.name): signed but not timestamped" }
+        if ($expectedThumbprint -and $signature.thumbprint -ne $expectedThumbprint) {
+            Fail "$($file.name): signed by certificate $($signature.thumbprint), not $expectedThumbprint"
+        }
+        Write-Host "    verified: $($file.name), signed and timestamped"
+    }
+    else { Write-Host "    verified: $($file.name), signature $($signature.status)" }
+}
+
+# The Git tag must be free, or already on this commit (a rerun)
+$gitHubHeaders = @{ Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28'; 'User-Agent' = 'pwiz-release' }
+if ($env:RELEASE_GITHUB_TOKEN) { $gitHubHeaders.Authorization = "Bearer $env:RELEASE_GITHUB_TOKEN" }
+$tagCommit = $null
+if ($real) {
+    try {
+        $ref = Invoke-RestMethod -Uri "https://api.github.com/repos/$GitHubRepo/git/ref/tags/$tag" -Headers $gitHubHeaders -TimeoutSec 60
+        $tagCommit = if ($ref.object.type -eq 'tag') { (Invoke-RestMethod -Uri $ref.object.url -Headers $gitHubHeaders -TimeoutSec 60).object.sha } else { $ref.object.sha }
+    }
+    catch { if ($_.Exception.Response.StatusCode.value__ -ne 404) { Fail "Could not read tag $tag of ${GitHubRepo}: $($_.Exception.Message)" } }
+    if ($tagCommit -and $tagCommit -ne $info.commit) {
+        Fail "Tag $tag is already on commit $tagCommit, not $($info.commit). Releases built on one day share a version; this one cannot replace that one."
+    }
+}
+
+# The copy for users: the product's folder on skyline.ms, or release-test\<folder> for a test release
+$toCopy = @()
+if (-not $SoftwareShare) { Write-Skipped "No software share is configured: $tag was not copied to skyline.ms" }
+else {
+    if (-not (Test-Path -LiteralPath $SoftwareShare -PathType Container)) {
+        Fail "The software share $SoftwareShare is not reachable from $([Environment]::MachineName) as $([Environment]::UserName)"
+    }
+    $targetDir = if ($real) { Join-Path $SoftwareShare $ShareFolder } else { Join-Path $SoftwareShare "release-test\$ShareFolder" }
+    if ($real -and -not (Test-Path -LiteralPath $targetDir -PathType Container)) {
+        Fail "The folder $targetDir does not exist; create it (and check skyline.ms serves it) before the first release to it"
+    }
+    $toCopy = foreach ($file in $info.files) {
+        $target = Join-Path $targetDir $file.name
+        if (-not (Test-Path -LiteralPath $target)) { $file; continue }
+        if ((Get-Sha256 $target) -eq $file.sha256) { Write-Host "    already there: $($file.name)"; continue }
+        Fail "$target is a different file from this build's $($file.name). Releases built on one day share a version; this one cannot replace that one."
+    }
+    if ($DryRun) { $toCopy | ForEach-Object { Write-Host "    would copy to ${targetDir}: $($_.name)" } }
+    else {
+        if (-not (Test-Path -LiteralPath $targetDir)) { New-Item -ItemType Directory -Path $targetDir -Force | Out-Null }
+        # Copied under a temporary name and renamed, so the folder never shows a partial file; a
+        # failure removes what this run copied, so a rerun is not blocked by its leftovers
+        $copied = [System.Collections.Generic.List[string]]::new()
+        $partial = $null
+        try {
+            foreach ($file in $toCopy) {
+                $target = Join-Path $targetDir $file.name
+                $partial = "$target.partial"
+                Copy-Item -LiteralPath (Join-Path $WorkDir $file.name) -Destination $partial -Force
+                if ((Get-Sha256 $partial) -ne $file.sha256) { throw "The copy of $($file.name) in $targetDir does not match the build's" }
+                Move-Item -LiteralPath $partial -Destination $target
+                $partial = $null
+                $copied.Add($target)
+                Write-Host "    copied to ${targetDir}: $($file.name)"
+            }
+        }
+        catch {
+            $failure = $_.Exception.Message
+            foreach ($path in @($partial) + $copied) {
+                if (-not $path) { continue }
+                try { Remove-Item -LiteralPath $path -Force -Confirm:$false -ErrorAction Stop } catch { Write-Host "    could not remove ${path}: $($_.Exception.Message)" }
+            }
+            Fail "The copy to $targetDir failed and was undone: $failure"
+        }
+    }
+}
+
+# The Git tag
+if (-not $real) { Write-Host "    no Git tag for a ${kind}: a release would tag $($info.commit) as $tag" }
+elseif ($tagCommit) { Write-Host "    tag $tag is already on $($info.commit)" }
+elseif (-not $env:RELEASE_GITHUB_TOKEN) {
+    Write-Skipped "No GitHub token is configured: tag commit $($info.commit) as $tag by hand (git tag $tag $($info.commit); git push origin $tag)"
+}
+else {
+    $body = @{ ref = "refs/tags/$tag"; sha = $info.commit } | ConvertTo-Json
+    try { Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$GitHubRepo/git/refs" -Headers $gitHubHeaders -Body $body -ContentType 'application/json' -TimeoutSec 60 | Out-Null }
+    catch { Fail "Could not tag $($info.commit) as $tag in ${GitHubRepo}: $($_.Exception.Message)" }
+    Write-Host "    tagged $($info.commit) as $tag in $GitHubRepo"
+}
+
+# The archive: this build's own artifacts
+if ($DryRun) { Write-Host "Dry run: $tag was checked; nothing was copied, tagged or kept."; exit 0 }
+if ($TeamCity) {
+    Write-Host "##teamcity[publishArtifacts '$(Format-TcMessage "$WorkDir\*")']"
+    Write-Host "##teamcity[addBuildTag '$(Format-TcMessage $(if ($real) { $tag } else { "test-$tag" }))']"
+    Write-Host "##teamcity[buildStatus text='$(Format-TcMessage "$(if ($real) { 'Released' } else { 'Test release of' }) $tag")']"
+}
+Write-Host "$(if ($real) { 'Released' } else { 'Test release of' }) ${tag}: $($info.files.Count) files in $WorkDir" -ForegroundColor Green
+exit 0
