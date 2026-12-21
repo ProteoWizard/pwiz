@@ -242,6 +242,14 @@ function Get-TargetSha256([string]$target, [switch]$Anonymous) {
     }
     finally { Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue }
 }
+# Whether a published file is there
+function Test-Target([string]$target) {
+    if (-not $isUrl) { return Test-Path -LiteralPath $target -PathType Leaf }
+    $response = Invoke-WebDav HEAD $target
+    if ($response.StatusCode -eq 404) { return $false }
+    if ($response.StatusCode -ne 200) { throw "HEAD $target answered $($response.StatusCode)" }
+    return $true
+}
 function Remove-Target([string]$target) {
     if (-not $isUrl) { if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force -Confirm:$false -ErrorAction Stop }; return }
     $response = Invoke-WebDav DELETE $target
@@ -343,6 +351,7 @@ if ($Mode -eq 'Withdraw') {
     if ($Version -notmatch '^\d+(\.\d+){1,3}$') { Fail '-Mode Withdraw needs -Version, the release to withdraw' }
     if (-not $PublishTo -or $PublishTo.Contains(',')) { Fail '-Mode Withdraw needs one -PublishTo folder' }
     if (-not $WorkDir) { $WorkDir = [IO.Path]::GetTempPath() }   # only for copies read back to check them
+    New-Item -ItemType Directory -Path $WorkDir -Force | Out-Null
     $PublishTo = Initialize-PublishFolder $PublishTo
     if ($isUrl -and -not $uploadKey -and -not $DryRun) { Fail "No upload API key is configured: nothing can be withdrawn from $PublishTo" }
     $real = $thisIsReleaseBuild -and -not $TestRelease
@@ -350,38 +359,58 @@ if ($Mode -eq 'Withdraw') {
     $manifestName = "$Product.json"
     $manifestTarget = Join-Target $targetDir $manifestName
     $temp = Join-Path ([IO.Path]::GetTempPath()) "withdraw-$PID-$manifestName"
+    $published = $null
     try {
         if ($isUrl) {
             $response = Invoke-WebDav GET $manifestTarget @{ OutFile = $temp; PassThru = $true }
-            if ($response.StatusCode -ne 200) { throw "GET answered $($response.StatusCode)" }
+            if ($response.StatusCode -notin 200, 404) { throw "GET answered $($response.StatusCode)" }
+            if ($response.StatusCode -eq 200) { $published = Get-Content -Raw -LiteralPath $temp | ConvertFrom-Json }
         }
-        else { Copy-Item -LiteralPath $manifestTarget -Destination $temp }
-        $published = Get-Content -Raw -LiteralPath $temp | ConvertFrom-Json
+        elseif (Test-Path -LiteralPath $manifestTarget -PathType Leaf) { $published = Get-Content -Raw -LiteralPath $manifestTarget | ConvertFrom-Json }
     }
-    catch { Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue; Fail "Could not read ${manifestTarget}: $($_.Exception.Message)" }
-    $withdrawn = @($published.releases | Where-Object { $_ -and $_.version -eq $Version })
-    if ($withdrawn.Count -ne 1) { Remove-Item -LiteralPath $temp -Force; Fail "$manifestTarget does not list a release $Version" }
-    $names = @($withdrawn[0].files | ForEach-Object { "$($_.name)" })
-    foreach ($name in $names) {
-        if ($name -notmatch '^[A-Za-z0-9._-]+$' -or -not $name.StartsWith("$Product-") -or -not $name.Contains($Version)) {
-            Remove-Item -LiteralPath $temp -Force
-            Fail "$manifestTarget lists '$name' for $Version, which is not a file of that release"
+    catch { Fail "Could not read ${manifestTarget}: $($_.Exception.Message)" }
+    finally { Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue }
+    $listed = @($published.releases | Where-Object { $_ })
+    # Every listed release is written back, so each must be one this script can order
+    $unreadable = @($listed | Where-Object { "$($_.version)" -notmatch '^\d+(\.\d+){1,3}$' } | ForEach-Object { "'$($_.version)'" })
+    if ($unreadable.Count -gt 0) { Fail "$manifestTarget lists a release this script cannot order: $($unreadable -join ', '). Correct the manifest by hand first." }
+    $withdrawn = @($listed | Where-Object { $_.version -eq $Version })
+    if ($withdrawn.Count -gt 1) { Fail "$manifestTarget lists release $Version $($withdrawn.Count) times" }
+    $inManifest = $withdrawn.Count -eq 1
+    if ($inManifest) {
+        $names = @($withdrawn[0].files | ForEach-Object { "$($_.name)" })
+        foreach ($name in $names) {
+            if ($name -notmatch '^[A-Za-z0-9._-]+$' -or -not $name.StartsWith("$Product-") -or -not $name.Contains($Version)) {
+                Fail "$manifestTarget lists '$name' for $Version, which is not a file of that release"
+            }
         }
     }
-    $remaining = @($published.releases | Where-Object { $_ -and $_.version -ne $Version -and "$($_.version)" -match '^\d+(\.\d+){1,3}$' } |
-        Sort-Object { [version]$_.version } -Descending)
+    else {
+        # Already out of the manifest, as after a withdrawal whose deleting failed: what is
+        # left of it goes by the names a build gives its files
+        $candidates = "$Product-Setup-$Version.exe", "$Product-NoNetRuntime-Setup-$Version.exe", "$Product-$Version.zip",
+            "$Product-NoNetRuntime-$Version.zip", "$Product-$Version-win-x64.zip", "$Product-$Version-linux-x64.zip"
+        try { $names = @($candidates | Where-Object { Test-Target (Join-Target $targetDir $_) }) }
+        catch { Fail "Could not look for files of $Product $Version in ${targetDir}: $($_.Exception.Message)" }
+        if ($names.Count -eq 0) { Fail "$manifestTarget does not list a release $Version, and no file of it is in $targetDir" }
+    }
+    $remaining = @($listed | Where-Object { $_.version -ne $Version } | Sort-Object { [version]$_.version } -Descending)
+    # The current release stays current unless it is the one withdrawn, or the manifest named none that it lists
     $current = "$($published.version)"
-    if ($current -eq $Version) { $current = if ($remaining.Count -gt 0) { $remaining[0].version } else { $null } }
+    if ($remaining.Count -eq 0) { $current = $null }
+    elseif ($current -notin @($remaining | ForEach-Object version)) { $current = $remaining[0].version }
     $where = if ($real) { $targetDir } else { "$targetDir (test releases)" }
     Write-Host "==> $(if ($DryRun) { 'dry run of withdrawing' } else { 'withdrawing' }) $Product $Version from $where" -ForegroundColor Cyan
     if ($DryRun) {
-        Write-Host "    would $(if ($current) { "replace $manifestName (version $current, $($remaining.Count) listed)" } else { "delete $manifestName, which would list no release" })"
+        if (-not $inManifest) { Write-Host "    $manifestName does not list ${Version}: only its leftover files would go" }
+        elseif ($current) { Write-Host "    would replace $manifestName (version $current, $($remaining.Count) listed)" }
+        else { Write-Host "    would delete $manifestName, which would list no release" }
         $names | ForEach-Object { Write-Host "    would delete $_" }
-        Remove-Item -LiteralPath $temp -Force
         exit 0
     }
     try {
-        if ($current) {
+        if (-not $inManifest) { Write-Host "    $manifestName does not list ${Version}: deleting its leftover files" }
+        elseif ($current) {
             $manifest = [ordered]@{}
             foreach ($property in $published.PSObject.Properties) { $manifest[$property.Name] = $property.Value }
             $manifest.version = $current
@@ -612,6 +641,12 @@ else {
                 Fail "$manifestTarget names version $liveVersion, newer than $($info.version). Going back to an earlier release needs -AllowOlder."
             }
         }
+    }
+    # A listed release this script cannot order would be lost from the list, its files left behind
+    $unreadable = @($published.releases | Where-Object { $_ -and "$($_.version)" -notmatch '^\d+(\.\d+){1,3}$' } | ForEach-Object { "'$($_.version)'" })
+    if ($unreadable.Count -gt 0) {
+        if (-not $AllowOlder) { Fail "$manifestTarget lists a release this script cannot order: $($unreadable -join ', '). Dropping it from the list needs -AllowOlder." }
+        Write-Skipped "$manifestTarget listed $($unreadable -join ', '), which this release drops from the list; its files stay in the folder"
     }
     $earlier = @($published.releases | Where-Object { $_ -and "$($_.version)" -match '^\d+(\.\d+){1,3}$' })
     $entry = [ordered]@{
