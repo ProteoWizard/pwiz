@@ -407,6 +407,44 @@ function Remove-Target([string]$target) {
     $response = Invoke-WebDav DELETE $target
     if ($response.StatusCode -notin 200, 204, 404) { throw "DELETE answered $($response.StatusCode)" }
 }
+# What a WebDAV server said when it refused, as far as it fits in a message
+function Get-WebDavAnswer($response) {
+    $text = ("$($response.Content)" -replace '<[^>]+>', ' ' -replace '\s+', ' ').Trim()
+    if ($text.Length -gt 200) { $text = $text.Substring(0, 200) }
+    "$($response.StatusCode)$(if ($text) { " ($text)" })"
+}
+# Puts the checked temporary copy in the live file's place. One rename is best, since no reader
+# ever sees the file missing or half written; a server that refuses it gets the next best way,
+# and the log says which way worked.
+function Move-Replacement([string]$partial, [string]$target, [string]$source) {
+    $tried = @()
+    $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'T' } }
+    if ($response.StatusCode -in 201, 204) { return }
+    $tried += "MOVE with overwrite answered $(Get-WebDavAnswer $response)"
+    if (-not (Test-Target $target)) {
+        $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'F' } }
+        if ($response.StatusCode -in 201, 204) { Write-Host "    $($tried[-1]); renamed without overwrite instead"; return }
+        $tried += "MOVE without overwrite answered $(Get-WebDavAnswer $response)"
+    }
+    # Written straight over the live file: a few kilobytes, so the time a reader could see less is short
+    $response = Invoke-WebDav PUT $target @{ InFile = $source; ContentType = 'application/octet-stream' }
+    if ($response.StatusCode -in 200, 201, 204) {
+        Write-Host "    $($tried -join '; '); wrote over the file instead"
+        try { Remove-Target $partial } catch { Write-Host "    could not remove ${partial}: $($_.Exception.Message)" }
+        return
+    }
+    $tried += "PUT answered $(Get-WebDavAnswer $response)"
+    throw ($tried -join '; ')
+}
+# Whether a published file is there
+function Test-Target([string]$target) {
+    if (-not $isUrl) { return Test-Path -LiteralPath $target -PathType Leaf }
+    # One byte of it, not HEAD: skyline.ms answers HEAD with 401 for a file a guest can GET
+    $response = Invoke-WebDav GET $target @{ Headers = @{ Range = 'bytes=0-0' } }
+    if ($response.StatusCode -eq 404) { return $false }
+    if ($response.StatusCode -notin 200, 206) { throw "GET $target answered $($response.StatusCode)" }
+    return $true
+}
 # Written under a temporary name and renamed, so the folder never shows a partial file
 # $placed gets the target as soon as it is this run's file, which is when a failure may remove it
 function Publish-Target([string]$source, [string]$target, [string]$sha256, [System.Collections.Generic.List[string]]$placed) {
@@ -511,8 +549,7 @@ else {
                     $response = Invoke-WebDav PUT $partial @{ InFile = (Join-Path $WorkDir $file.name); ContentType = 'application/octet-stream' }
                     if ($response.StatusCode -notin 200, 201, 204) { throw "PUT $partial answered $($response.StatusCode)" }
                     if ((Get-TargetSha256 $partial) -ne $file.sha256) { Remove-Target $partial; throw 'the uploaded copy is not the file the build recorded' }
-                    $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'T' } }
-                    if ($response.StatusCode -notin 201, 204) { throw "MOVE over $target answered $($response.StatusCode)" }
+                    Move-Replacement $partial $target (Join-Path $WorkDir $file.name)
                     if ((Get-TargetSha256 $target -Anonymous) -ne $file.sha256) { throw 'downloaded without signing in, it is not the file that was uploaded' }
                 }
                 else {
