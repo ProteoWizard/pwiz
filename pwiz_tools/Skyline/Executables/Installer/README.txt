@@ -68,11 +68,35 @@ Build:
      manifest are called, so a private build such as SkylineNet10Preview
      installs beside the channels as a product of its own. Anything that can
      be in a file name can be in the product name, spaces included.
+     -TestName <name> makes a test build to hand to someone: the product is
+     <product>-<name> and its InstallUrl is the test subfolder of the real
+     one, so it installs beside the real Skyline, never replaces it, and is
+     never offered a release as an update.
+     The build also writes release-info.json (the version, the commit, each
+     file's SHA-256 and signature, and the InstallUrl), which a release is
+     checked against.
   4. pwsh -File pwiz_tools\Skyline\Executables\Installer\Test-Installer.ps1
      installs the newest one silently, checks the deployment, runs
      SkylineCmd --version, uninstalls, and checks the cleanup (-AllUsers from
      an elevated shell for the per-machine path), and that SkylineCmd ran on
      the runtime in the install folder. -SetupPath tests another installer.
+
+Releases and test builds on TeamCity are two on-click configs:
+  "Skyline - Build installers" runs steps 1 to 4 on the chosen commit. By
+     default it makes a test build (-TestName test, unsigned). With "Release
+     candidate" checked it makes an official, signed build under the real
+     product name. Its artifacts are kept 30 days.
+  "Skyline - Release", given the id of a release candidate built from master
+     or a release branch, checks its files against release-info.json and
+     their signatures again, uploads them to the build's InstallUrl folder
+     on skyline.ms, replaces the download page and then the update manifest
+     there (which is when installed copies see the new version), tags the
+     commit <product>-<version> on GitHub, and keeps the files as its own
+     artifacts for good. With "Test release" checked it publishes any build,
+     test builds included, to the folder's test subfolder, with no tag.
+  Both steps are scripts\misc\Publish-InstallerRelease.ps1, shared with
+  Osprey. A product released this way has a name of letters, digits and
+  hyphens.
 
 The shared pieces (.NET runtime prerequisite, ISCC bootstrap) live under
 scripts\installer\; see scripts\installer\NOTES.md.
