@@ -269,9 +269,10 @@ the two clicks:
    uploads them to the download folder on skyline.ms
    (`_webdav/home/software/Osprey/installers/@files/`), tags the commit
    `Osprey-<version>` on GitHub, and keeps the packages as its own artifacts
-   permanently. Those builds are the archive of every release. The upload and the
-   Git tag are each skipped, with a warning, until the agent holds a skyline.ms API
-   key and a GitHub token, each in a file under `C:\KeyLocker` that the config names.
+   permanently. Those builds are the archive of every release. The skyline.ms API
+   key is a password parameter of this config, held by the TeamCity server. The Git
+   tag is skipped, with a warning, until the agent holds a GitHub token in the file
+   under `C:\KeyLocker` that the config names.
 
 Run on any other branch, the release config makes a *test release* of any build,
 signed or not: the same checks, no Git tag, the upload in the download folder's
