@@ -409,7 +409,7 @@ function Remove-Target([string]$target) {
 }
 # What a WebDAV server said when it refused, as far as it fits in a message
 function Get-WebDavAnswer($response) {
-    $text = ("$($response.Content)" -replace '<[^>]+>', ' ' -replace '\s+', ' ').Trim()
+    $text = ("$($response.Content)" -replace '(?s)<(style|script|title)\b.*?</\1>', ' ' -replace '<[^>]+>', ' ' -replace '\s+', ' ').Trim()
     if ($text.Length -gt 200) { $text = $text.Substring(0, 200) }
     "$($response.StatusCode)$(if ($text) { " ($text)" })"
 }
@@ -508,6 +508,14 @@ else {
     # release replaces them: after the installers they point at are in place, the manifest last
     $toReplace = foreach ($file in $replaced) {
         $target = Join-Target $targetDir $file.name
+        # skyline.ms takes no .html file over WebDAV, by any name-changing or writing request (403).
+        # The page stays an artifact of the build; the install pages people use are wiki pages.
+        if ($isUrl -and $file.name -like '*.html') {
+            Write-Host "    not published to a WebDAV folder: $($file.name)"
+            # What an earlier release left when it tried
+            if (-not $DryRun) { try { Remove-Target "$target.partial" } catch { Write-Host "    could not remove $target.partial: $($_.Exception.Message)" } }
+            continue
+        }
         try { $existing = Get-TargetSha256 $target }
         catch { Fail "Could not check ${target}: $($_.Exception.Message)" }
         if ($existing -eq $file.sha256) { Write-Host "    already current: $($file.name)"; continue }
