@@ -63,7 +63,7 @@
 
 .PARAMETER PublishTo
     Release: where users download the product from. A WebDAV folder on skyline.ms
-    (https://skyline.ms/_webdav/home/software/<product>/installers/%40files/), written with the
+    (https://skyline.ms/_webdav/home/software/<product>/installers/@files/), written with the
     LabKey API key of -UploadKeyFile and read back without signing in; or a folder on disk.
     Empty, or a WebDAV folder with no key: nothing is published.
 
@@ -177,13 +177,21 @@ if ($Mode -eq 'Describe') {
 # ----- Release -----
 if (-not $WorkDir) { Fail '-Mode Release needs -WorkDir, an empty folder to gather the release in' }
 if ([bool]$BuildId -eq [bool]$SourceDir) { Fail '-Mode Release needs one of -BuildId (a TeamCity build) or -SourceDir (a local folder)' }
+# -WorkDir is emptied, so it must not be, or hold, the folder to release or the folder to publish to
+$workFull = [IO.Path]::GetFullPath($WorkDir).TrimEnd('\', '/')
+foreach ($other in @($SourceDir, $(if ($PublishTo -notmatch '^https://') { $PublishTo }))) {
+    if (-not $other) { continue }
+    $otherFull = [IO.Path]::GetFullPath($other).TrimEnd('\', '/')
+    if ("$otherFull\".StartsWith("$workFull\", [StringComparison]::OrdinalIgnoreCase)) { Fail "-WorkDir $WorkDir would be emptied, and it is or holds $other" }
+}
 if (Test-Path -LiteralPath $WorkDir) { Remove-Item -LiteralPath $WorkDir -Recurse -Force -Confirm:$false }
 $WorkDir = (New-Item -ItemType Directory -Path $WorkDir -Force).FullName
 
 # What this release build is allowed to do
 $thisIsReleaseBuild = $PSBoundParameters.ContainsKey('Branch') -and
     (Test-ReleaseBranch $Branch ($IsDefaultBranch -eq 'true')) -and $env:BUILD_IS_PERSONAL -ne 'true'
-$real = $thisIsReleaseBuild -and $BuildId -and -not $DryRun
+# A release or a test release; -DryRun checks either the same way and only leaves out the writing
+$real = $thisIsReleaseBuild -and $BuildId
 $notReleasable = [System.Collections.Generic.List[string]]::new()
 
 # The build's files, gathered in -WorkDir
@@ -210,8 +218,17 @@ else {
             $root = "$TeamCityUrl/httpAuth/app/rest"
         }
     }
-    $build = Invoke-RestMethod -Uri "$root/builds/id:${BuildId}?fields=id,number,status,state,personal,branchName,defaultBranch,buildType(id),revisions(revision(version))" `
-        -Headers @{ Accept = 'application/json' } -TimeoutSec 60 @auth
+    $buildQuery = "builds/id:${BuildId}?fields=id,number,status,state,personal,branchName,defaultBranch,buildType(id),revisions(revision(version))"
+    try { $build = Invoke-RestMethod -Uri "$root/$buildQuery" -Headers @{ Accept = 'application/json' } -TimeoutSec 60 @auth }
+    catch {
+        # The build's credentials may not reach another config's builds; a guest may
+        if ($auth.Count -eq 0) { Fail "Could not read build $BuildId from ${TeamCityUrl}: $($_.Exception.Message)" }
+        Write-Host "    build $BuildId is not readable with this build's credentials ($($_.Exception.Message)); reading it as a guest"
+        $auth = @{}
+        $root = "$TeamCityUrl/guestAuth/app/rest"
+        try { $build = Invoke-RestMethod -Uri "$root/$buildQuery" -Headers @{ Accept = 'application/json' } -TimeoutSec 60 }
+        catch { Fail "Could not read build $BuildId from ${TeamCityUrl}: $($_.Exception.Message)" }
+    }
     if ($build.buildType.id -ne $BuildType) { Fail "Build $BuildId is a $($build.buildType.id) build, not $BuildType" }
     if ($build.state -ne 'finished' -or $build.status -ne 'SUCCESS') { Fail "Build $BuildId is $($build.state) $($build.status), not a finished, successful build" }
     if (-not (Test-ReleaseBranch "$($build.branchName)" ([bool]$build.defaultBranch))) {
@@ -236,7 +253,8 @@ $tag = "$Product-$($info.version)"
 if ($real -and $notReleasable.Count -gt 0) {
     Fail "$sourceName cannot be released: $($notReleasable -join '; '). To try the release steps on it, run this config on a branch."
 }
-$kind = if ($DryRun) { 'dry run' } elseif ($real) { 'RELEASE' } else { 'test release' }
+$kind = if ($real) { 'RELEASE' } else { 'test release' }
+if ($DryRun) { $kind = "dry run of a $kind" }
 Write-Host "==> ${kind}: $tag from $sourceName, commit $($info.commit)" -ForegroundColor Cyan
 if (-not $real) { $notReleasable | ForEach-Object { Write-Host "    not a release: $_" } }
 
@@ -284,6 +302,8 @@ if ($real) {
 # folder (https://) is written with the upload API key; anything else is
 # a folder on disk.
 $isUrl = $PublishTo -match '^https://'
+# LabKey's @files folder, written escaped: a percent sign does not survive a TeamCity command line
+if ($isUrl) { $PublishTo = $PublishTo.Replace('/@', '/%40') }
 $webDavAuth = @{}
 if ($isUrl -and $uploadKey) {
     $key = ConvertTo-SecureString $uploadKey -AsPlainText -Force
@@ -314,13 +334,15 @@ function Remove-Target([string]$target) {
     if ($response.StatusCode -notin 200, 204, 404) { throw "DELETE answered $($response.StatusCode)" }
 }
 # Written under a temporary name and renamed, so the folder never shows a partial file
-function Publish-Target([string]$source, [string]$target, [string]$sha256) {
+# $placed gets the target as soon as it is this run's file, which is when a failure may remove it
+function Publish-Target([string]$source, [string]$target, [string]$sha256, [System.Collections.Generic.List[string]]$placed) {
     $partial = "$target.partial"
     if ($isUrl) {
         $response = Invoke-WebDav PUT $partial @{ InFile = $source; ContentType = 'application/octet-stream' }
         if ($response.StatusCode -notin 200, 201, 204) { throw "PUT $partial answered $($response.StatusCode)" }
         $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'F' } }
         if ($response.StatusCode -notin 201, 204) { throw "MOVE to $target answered $($response.StatusCode)" }
+        $placed.Add($target)
         # Read back as a user gets it: without signing in
         if ((Get-TargetSha256 $target -Anonymous) -ne $sha256) { throw "$target, downloaded without signing in, is not the file that was uploaded" }
     }
@@ -328,6 +350,7 @@ function Publish-Target([string]$source, [string]$target, [string]$sha256) {
         Copy-Item -LiteralPath $source -Destination $partial -Force
         if ((Get-Sha256 $partial) -ne $sha256) { throw "The copy $partial does not match the build's" }
         Move-Item -LiteralPath $partial -Destination $target
+        $placed.Add($target)
     }
 }
 
@@ -359,15 +382,15 @@ else {
             }
             foreach ($file in $toCopy) {
                 $current = Join-Target $targetDir $file.name
-                Publish-Target (Join-Path $WorkDir $file.name) $current $file.sha256
-                $published.Add($current)
+                Publish-Target (Join-Path $WorkDir $file.name) $current $file.sha256 $published
                 $current = $null
                 Write-Host "    published to ${targetDir}: $($file.name)"
             }
         }
         catch {
             $failure = $_.Exception.Message
-            foreach ($path in @($current, $(if ($current) { "$current.partial" })) + $published) {
+            # Never the target itself unless this run placed it: another release may have, meanwhile
+            foreach ($path in @($(if ($current) { "$current.partial" })) + $published) {
                 if (-not $path) { continue }
                 try { Remove-Target $path } catch { Write-Host "    could not remove ${path}: $($_.Exception.Message)" }
             }
@@ -379,18 +402,22 @@ else {
 # The Git tag
 if (-not $real) { Write-Host "    no Git tag for a ${kind}: a release would tag $($info.commit) as $tag" }
 elseif ($tagCommit) { Write-Host "    tag $tag is already on $($info.commit)" }
+elseif ($DryRun) { Write-Host "    would tag $($info.commit) as $tag in $GitHubRepo" }
 elseif (-not $gitHubToken) {
     Write-Skipped "No GitHub token is configured: tag commit $($info.commit) as $tag by hand (git tag $tag $($info.commit); git push origin $tag)"
 }
 else {
     $body = @{ ref = "refs/tags/$tag"; sha = $info.commit } | ConvertTo-Json
-    try { Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$GitHubRepo/git/refs" -Headers $gitHubHeaders -Body $body -ContentType 'application/json' -TimeoutSec 60 | Out-Null }
-    catch { Fail "Could not tag $($info.commit) as $tag in ${GitHubRepo}: $($_.Exception.Message)" }
-    Write-Host "    tagged $($info.commit) as $tag in $GitHubRepo"
+    try {
+        Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$GitHubRepo/git/refs" -Headers $gitHubHeaders -Body $body -ContentType 'application/json' -TimeoutSec 60 | Out-Null
+        Write-Host "    tagged $($info.commit) as $tag in $GitHubRepo"
+    }
+    # The installers are already published, so the release stands and is still archived
+    catch { Write-Skipped "Could not tag $($info.commit) as $tag in $GitHubRepo ($($_.Exception.Message)): tag it by hand (git tag $tag $($info.commit); git push origin $tag)" }
 }
 
 # The archive: this build's own artifacts
-if ($DryRun) { Write-Host "Dry run: $tag was checked; nothing was copied, tagged or kept."; exit 0 }
+if ($DryRun) { Write-Host "Dry run of a $(if ($real) { 'release' } else { 'test release' }): $tag was checked; nothing was copied, tagged or kept."; exit 0 }
 if ($TeamCity) {
     Write-Host "##teamcity[publishArtifacts '$(Format-TcMessage "$WorkDir\*")']"
     Write-Host "##teamcity[addBuildTag '$(Format-TcMessage $(if ($real) { $tag } else { "test-$tag" }))']"
