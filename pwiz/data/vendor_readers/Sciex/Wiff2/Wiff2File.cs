@@ -895,9 +895,9 @@ internal sealed class Wiff2Experiment : AbstractWiffExperiment
         public ISpectrum? Current;
         public int LastRequested = -2;
 
+        // The SDK's readers are not disposable; dropping one releases it.
         public void Close()
         {
-            (Reader as IDisposable)?.Dispose();
             Reader = null;
             Current = null;
             Position = -1;
