@@ -14,7 +14,7 @@ namespace Pwiz.Vendor.Sciex.Tests;
 /// </summary>
 /// <remarks>
 /// ZTScan_3cycles.wiff2 is cycles 0-2 of a 430-experiment ZT Scan run (TOF MS + 429 Q1 bins), cut
-/// by ai/scripts/VendorCut/WiffCut with --min-intensity 1200 --strip-method --strip-scan-data: each
+/// by scripts/vendorcut/WiffCut with --min-intensity 1200 --strip-method --strip-scan-data: each
 /// scan keeps its points of 1200 counts or more and its base peak, so every bin is in every cycle.
 /// </remarks>
 [TestClass]

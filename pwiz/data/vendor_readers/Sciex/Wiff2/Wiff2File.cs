@@ -692,9 +692,7 @@ internal sealed class Wiff2Experiment : AbstractWiffExperiment
             return null;
         try
         {
-            var positions = new Dictionary<int, int>(c.Cycles.Length);
-            for (int i = 0; i < c.Cycles.Length; i++)
-                positions[c.Cycles[i]] = i;
+            var positions = CyclePositions(c.Cycles);
             var req = _api.RequestFactory.CreateSpectraInfoReadRequest();
             req.SampleId = _sample.Id;
             req.ExperimentId = _exp.Id;
@@ -705,9 +703,7 @@ internal sealed class Wiff2Experiment : AbstractWiffExperiment
             var reader = _api.GetSpectraInfo(req);
             while (reader.MoveNext())
             {
-                if (reader.GetCurrent() is not { } info
-                    || !int.TryParse(info.Id, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int cycle)
-                    || !positions.TryGetValue(cycle, out int index))
+                if (reader.GetCurrent() is not { } info || PositionOf(positions, info.Id) is not int index)
                     continue;
                 result[index] = info.Precursor?.IsolationWindow is { } iso && iso.IsolationWindowTarget != 0;
                 answered[index] = true;
@@ -767,16 +763,145 @@ internal sealed class Wiff2Experiment : AbstractWiffExperiment
 
     private ISpectrum? FetchSpectrum(double scanTime, bool addZeros, bool centroid)
     {
+        if (TryReadForward(scanTime, addZeros, centroid, out var spectrum))
+            return spectrum;
+        var reader = _api.GetSpectra(SpectraRequest(scanTime, scanTime, addZeros, centroid));
+        return reader.MoveNext() ? reader.GetCurrent() : null;
+    }
+
+    private ISpectraReadRequest SpectraRequest(double start, double end, bool addZeros, bool centroid)
+    {
         var req = _api.RequestFactory.CreateSpectraReadRequest();
         req.SampleId = _sample.Id;
         req.ExperimentId = _exp.Id;
-        req.Range.Start = scanTime;
-        req.Range.End = scanTime;
+        req.Range.Start = start;
+        req.Range.End = end;
         req.AddFramingZeros = addZeros ? 1 : 0;
         req.ConvertToCentroid = centroid;
         req.CentroidOption = SCIEX.Apis.Data.v1.Types.CentroidOptions.IntensitySumAbove50Percent;
-        var reader = _api.GetSpectra(req);
-        return reader.MoveNext() ? reader.GetCurrent() : null;
+        return req;
+    }
+
+    // A request costs the SDK far more than a step of an open reader, and a run is read in cycle
+    // order (spectra in time order, a ZT Scan sweep's bins a cycle at a time), so each experiment
+    // keeps a reader over the rest of the run and steps it forward. A reader skips at most
+    // MAX_FORWARD_SKIP spectra, which it decodes for nothing; any other request is read on its own.
+    private const int MAX_FORWARD_SKIP = 4;
+
+    private readonly object _forwardLock = new();
+    private ForwardReader?[]? _forward;           // by (addZeros, centroid)
+    private Dictionary<int, int>? _positions;     // cycle number -> position in _cyclesCache
+    private bool _forwardFailed;
+
+    /// <summary>
+    /// The spectrum at <paramref name="scanTime"/> from this experiment's open reader with these
+    /// options, opening one when the request follows the last one made with them. False when the
+    /// spectrum has to be read on its own.
+    /// </summary>
+    private bool TryReadForward(double scanTime, bool addZeros, bool centroid, out ISpectrum? spectrum)
+    {
+        spectrum = null;
+        EnsureCyclesLoaded();
+        if (_forwardFailed || _cyclesCache is not { } c || c.RetentionTimes.Length != c.Cycles.Length)
+            return false;
+        int position = Array.BinarySearch(c.RetentionTimes, scanTime);
+        if (position < 0)
+            return false;
+        lock (_forwardLock)
+        {
+            if (_positions == null)
+            {
+                // A time names one cycle only when the times strictly increase; a request by time
+                // with a repeated one could read a different cycle than the reader hands out.
+                for (int i = 1; i < c.RetentionTimes.Length; i++)
+                {
+                    if (c.RetentionTimes[i] <= c.RetentionTimes[i - 1])
+                    {
+                        _forwardFailed = true;
+                        return false;
+                    }
+                }
+                _positions = CyclePositions(c.Cycles);
+            }
+            _forward ??= new ForwardReader?[4];
+            int key = (addZeros ? 2 : 0) + (centroid ? 1 : 0);
+            var forward = _forward[key] ??= new ForwardReader();
+            int previous = forward.LastRequested;
+            forward.LastRequested = position;
+            if (forward.Reader != null && (position < forward.Position || position - forward.Position > MAX_FORWARD_SKIP + 1))
+                forward.Close();
+            if (forward.Reader == null)
+            {
+                if (position != previous + 1)
+                    return false;
+                forward.Reader = _api.GetSpectra(SpectraRequest(scanTime, c.RetentionTimes[^1], addZeros, centroid));
+                forward.Position = position - 1;
+                forward.Current = null;
+            }
+            try
+            {
+                while (forward.Position < position)
+                {
+                    if (!forward.Reader.MoveNext())
+                    {
+                        forward.Close();
+                        return false;
+                    }
+                    var next = forward.Reader.GetCurrent();
+                    if (next is null || PositionOf(_positions, next.Id) is not int nextPosition || nextPosition <= forward.Position)
+                    {
+                        // Not the cycle numbering this reader relies on: read every spectrum on its own.
+                        _forwardFailed = true;
+                        forward.Close();
+                        return false;
+                    }
+                    forward.Position = nextPosition;
+                    forward.Current = next;
+                }
+            }
+            catch
+            {
+                forward.Close();
+                throw;
+            }
+            // Past the requested position: the reader had no spectrum for it, as a request for it alone would not.
+            if (forward.Position != position)
+                return false;
+            spectrum = forward.Current;
+            return true;
+        }
+    }
+
+    private static Dictionary<int, int> CyclePositions(int[] cycles)
+    {
+        var positions = new Dictionary<int, int>(cycles.Length);
+        for (int i = 0; i < cycles.Length; i++)
+            positions[cycles[i]] = i;
+        return positions;
+    }
+
+    /// <summary>The position of the cycle a spectrum's SDK id names, or null.</summary>
+    private static int? PositionOf(Dictionary<int, int> positions, string? id) =>
+        int.TryParse(id, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int cycle)
+        && positions.TryGetValue(cycle, out int position)
+            ? position
+            : null;
+
+    /// <summary>An open spectra reader over the rest of the run, and the spectrum it is on.</summary>
+    private sealed class ForwardReader
+    {
+        public ISpectraReader? Reader;
+        public int Position = -1;          // position of Current
+        public ISpectrum? Current;
+        public int LastRequested = -2;
+
+        public void Close()
+        {
+            (Reader as IDisposable)?.Dispose();
+            Reader = null;
+            Current = null;
+            Position = -1;
+        }
     }
 }
 
