@@ -83,7 +83,7 @@ Build:
 
 Releases and test builds on TeamCity are two on-click configs:
   "Skyline - Build installers" runs steps 1 to 4 on the chosen commit. By
-     default it makes a test build (-TestName test, unsigned). With "Release
+     default it makes a test build (-TestName test), signed on request. With "Release
      candidate" checked it makes an official, signed build under the real
      product name. Its artifacts are kept 30 days.
   "Skyline - Release", given the id of a release candidate built from master

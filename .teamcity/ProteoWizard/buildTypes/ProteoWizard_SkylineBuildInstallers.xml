@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <build-type xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" uuid="926273e0-94f9-4ca9-852d-44ca957cd7e0" xsi:noNamespaceSchemaLocation="https://www.jetbrains.com/teamcity/schemas/2025.3/project-config.xsd">
   <name>Skyline - Build installers</name>
-  <description>On click: builds the chosen commit of Skyline (master: Skyline-daily; Skyline/skyline_*: Skyline), makes both installers and both zips, tests both installers, and keeps them as this build's artifacts for 30 days. By default a test build to share: unsigned, and under its own product name (Skyline-daily-test), so it installs beside the real Skyline-daily, never replaces it and is never offered a release as an update. Check "Release candidate" for an official build under the real name, signed by the KeyLocker certificate (10 signatures). Nothing here is a release: "Skyline - Release" makes a release candidate of master or a release branch one.</description>
+  <description>On click: builds the chosen commit of Skyline (master: Skyline-daily; Skyline/skyline_*: Skyline), makes both installers and both zips, tests both installers, and keeps them as this build's artifacts for 30 days. By default a test build to share: under its own product name (Skyline-daily-test), so it installs beside the real Skyline-daily, never replaces it and is never offered a release as an update; unsigned unless "Sign" is checked. Check "Release candidate" for an official build under the real name, always signed by the KeyLocker certificate (10 signatures). Nothing here is a release: "Skyline - Release" makes a release candidate of master or a release branch one.</description>
   <settings>
     <options>
       <option name="artifactRules" value="pwiz_tools/Skyline/bin/installer/*-Setup-*.exe&#xA;pwiz_tools/Skyline/bin/installer/*.zip&#xA;pwiz_tools/Skyline/bin/installer/*.json&#xA;pwiz_tools/Skyline/bin/installer/*.html" />
@@ -14,6 +14,7 @@
       <param name="sign.cert.file" value="C:\KeyLocker\University of Washington (MacCoss Lab).crt" spec="text label='Signing certificate' description='Path on the signing agent (MacCoss TeamCity Agent 1) to the public certificate (.crt) of the KeyLocker key' validationMode='not_empty' display='normal'" />
       <param name="sign.key.alias" value="key_637015839" spec="text label='KeyLocker key alias' description='The KeyLocker keypair alias a release candidate is signed with' validationMode='not_empty' display='normal'" />
       <param name="skyline.release.candidate" value="false" spec="checkbox checkedValue='true' uncheckedValue='false' label='Release candidate' description='An official build under the real product name, signed with the KeyLocker certificate (10 of the yearly signatures). Installing it replaces the Skyline or Skyline-daily already installed. Leave off for a test build.' display='prompt'" />
+      <param name="skyline.sign" value="false" spec="checkbox checkedValue='true' uncheckedValue='false' label='Sign' description='Sign a test build with the KeyLocker certificate (10 of the yearly signatures). A release candidate is always signed.' display='prompt'" />
       <param name="skyline.test.name" value="test" spec="text label='Test build name' description='A test build is the product Skyline-daily-&lt;name&gt; (or Skyline-&lt;name&gt;): builds with one name update each other, builds with different names install side by side. Letters and digits. Not used for a release candidate.' validationMode='regex' regexp='^[A-Za-z0-9]+$' validationMessage='Letters and digits only' display='prompt'" />
     </parameters>
     <build-runners order="Prepare_release, Clean, Build_skyline, Build_installers, Test_installers">
@@ -46,22 +47,27 @@ call pwiz_tools\Skyline\build.bat Release --build-only --i-agree-to-the-vendor-l
       </runner>
       <runner id="Build_installers" name="Build the installers" type="simpleRunner">
         <parameters>
-          <param name="script.content"><![CDATA[REM A test build gets its own product name and update folder. A release candidate is official and
-REM signed: Skyline's executables, the uninstallers and the Setup.exes. Either way build.ps1 records
-REM what it built in release-info.json, which "Skyline - Release" checks the files against.
-set INSTALLER_ARGS=-TestName %skyline.test.name%
-if "%skyline.release.candidate%"=="true" set INSTALLER_ARGS=-Official -SignKeyAlias %sign.key.alias% -SignCertFile "%sign.cert.file%"
-pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Skyline\Executables\Installer\build.ps1 -Commit %build.vcs.number% %%INSTALLER_ARGS%%]]></param>
+          <param name="script.content"><![CDATA[REM A test build gets its own product name and update folder; a release candidate is official.
+REM Signing covers Skyline's executables, the uninstallers and the Setup.exes: always for a release
+REM candidate, on request for a test build. Either way build.ps1 records what it built in
+REM release-info.json, which "Skyline - Release" checks the files against.
+set IDENTITY_ARGS=-TestName %skyline.test.name%
+if "%skyline.release.candidate%"=="true" set IDENTITY_ARGS=-Official
+set SIGN_ARGS=
+if "%skyline.sign%"=="true" set SIGN_ARGS=-SignKeyAlias %sign.key.alias% -SignCertFile "%sign.cert.file%"
+if "%skyline.release.candidate%"=="true" set SIGN_ARGS=-SignKeyAlias %sign.key.alias% -SignCertFile "%sign.cert.file%"
+pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Skyline\Executables\Installer\build.ps1 -Commit %build.vcs.number% %%IDENTITY_ARGS%% %%SIGN_ARGS%%]]></param>
           <param name="teamcity.step.mode" value="default" />
           <param name="use.custom.script" value="true" />
         </parameters>
       </runner>
       <runner id="Test_installers" name="Test both installers" type="simpleRunner">
         <parameters>
-          <param name="script.content"><![CDATA[REM Each installs per-user, runs SkylineCmd, checks every signature of a release candidate, and
+          <param name="script.content"><![CDATA[REM Each installs per-user, runs SkylineCmd, checks every signature of a signed build, and
 REM uninstalls. The private-runtime installer is the default; the NoNetRuntime one runs on the
 REM agent's .NET 10.
 set CERT_ARGS=
+if "%skyline.sign%"=="true" set CERT_ARGS=-SignCertFile "%sign.cert.file%"
 if "%skyline.release.candidate%"=="true" set CERT_ARGS=-SignCertFile "%sign.cert.file%"
 pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Skyline\Executables\Installer\Test-Installer.ps1 %%CERT_ARGS%% || exit /b 1
 for %%%%f in (pwiz_tools\Skyline\bin\installer\*-NoNetRuntime-Setup-*.exe) do pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Skyline\Executables\Installer\Test-Installer.ps1 -SetupPath "%%%%f" %%CERT_ARGS%% || exit /b 1
