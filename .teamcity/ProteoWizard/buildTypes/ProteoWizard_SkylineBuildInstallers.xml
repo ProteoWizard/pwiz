@@ -15,7 +15,7 @@
       <param name="sign.key.alias" value="key_637015839" spec="text label='KeyLocker key alias' description='The KeyLocker keypair alias a release candidate is signed with' validationMode='not_empty' display='normal'" />
       <param name="skyline.release.candidate" value="false" spec="checkbox checkedValue='true' uncheckedValue='false' label='Release candidate' description='An official build under the real product name, signed with the KeyLocker certificate (10 of the yearly signatures). Installing it replaces the Skyline or Skyline-daily already installed. Leave off for a test build.' display='prompt'" />
       <param name="skyline.sign" value="false" spec="checkbox checkedValue='true' uncheckedValue='false' label='Sign' description='Sign a test build with the KeyLocker certificate (10 of the yearly signatures). A release candidate is always signed.' display='prompt'" />
-      <param name="skyline.test.name" value="test" spec="text label='Test build name' description='A test build is the product Skyline-daily-&lt;name&gt; (or Skyline-&lt;name&gt;): builds with one name update each other, builds with different names install side by side. Letters and digits. Not used for a release candidate.' validationMode='regex' regexp='^[A-Za-z0-9]+$' validationMessage='Letters and digits only' display='prompt'" />
+      <param name="skyline.test.name" value="test" spec="text label='Test build name' description='A test build is the product Skyline-daily-&lt;name&gt; (or Skyline-&lt;name&gt;): builds with one name update each other, builds with different names install side by side. Letters and digits. Not used for a release candidate.' validationMode='regex' regexp='^|[A-Za-z0-9|]+$' validationMessage='Letters and digits only' display='prompt'" />
     </parameters>
     <build-runners order="Prepare_release, Clean, Build_skyline, Build_installers, Test_installers">
       <runner id="Prepare_release" name="Clear earlier runs' installers" type="simpleRunner">
@@ -81,12 +81,8 @@ exit /b 0]]></param>
       <vcs-entry-ref root-id="ProteoWizard_PwizGithubMasterWithPRs" />
     </vcs-settings>
     <requirements>
-      <!-- The KeyLocker tools and credentials are only on this agent -->
       <equals id="RQ_signing_agent" name="teamcity.agent.name" value="MacCoss TeamCity Agent 1" />
     </requirements>
-    <build-triggers />
-    <!-- No build here is kept for good: a release is archived by "Skyline - Release", and a test
-         build or a scrapped release candidate expires -->
     <cleanup>
       <policy type="days" cleanup-level="ARTIFACTS">
         <parameters>
@@ -97,3 +93,4 @@ exit /b 0]]></param>
     </cleanup>
   </settings>
 </build-type>
+
