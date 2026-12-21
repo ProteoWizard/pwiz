@@ -38,6 +38,12 @@
     this script before it is merged. -DryRun checks everything and writes nothing outside
     -WorkDir.
 
+      -Mode Withdraw  takes a release back out of the download folder: -Version leaves the
+                      manifest, which then names the newest release still listed as current,
+                      and its files are deleted. With -TestRelease, or from any build that
+                      could not release, it acts on the test subfolder. The Git tag and the
+                      archived artifacts stay.
+
     Never replaces a different file of the same name, in the folder or as a Git tag: the name
     carries the version, which two builds of one day share.
 
@@ -72,6 +78,7 @@
 
 .PARAMETER Version
     Describe: the version. Default: from the one <Product>-Setup-<version>.exe in -InstallerDir.
+    Withdraw: the release to withdraw.
 
 .PARAMETER Commit
     Describe: the full commit hash the installers were built from.
@@ -117,7 +124,7 @@
 #requires -Version 7.0
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)] [ValidateSet('Describe', 'Release')] [string]$Mode,
+    [Parameter(Mandatory = $true)] [ValidateSet('Describe', 'Release', 'Withdraw')] [string]$Mode,
     [Parameter(Mandatory = $true)] [ValidatePattern('^[A-Za-z0-9-]+(,[A-Za-z0-9-]+)*$')] [string]$Product,
     [string]$InstallerDir,
     [string]$Version,
@@ -204,6 +211,81 @@ function Get-SignatureRecord([string]$path) {
     }
 }
 
+# The folder to publish to, as it is written: sets $isUrl and, for a WebDAV folder, the credentials
+function Initialize-PublishFolder([string]$folder) {
+    $script:isUrl = $folder -match '^https://'
+    # LabKey's @files folder, written escaped: a percent sign does not survive a TeamCity command line
+    if ($script:isUrl) { $folder = Get-FolderKey $folder }
+    $script:webDavAuth = @{}
+    if ($script:isUrl -and $uploadKey) {
+        $key = ConvertTo-SecureString $uploadKey -AsPlainText -Force
+        $script:webDavAuth = @{ Authentication = 'Basic'; Credential = [pscredential]::new('apikey', $key) }
+    }
+    $folder
+}
+function Join-Target([string]$folder, [string]$name) {
+    if ($isUrl) { $folder.TrimEnd('/') + '/' + [uri]::EscapeDataString($name) } else { Join-Path $folder $name }
+}
+function Invoke-WebDav([string]$method, [string]$url, [hashtable]$extra = @{}, [switch]$Anonymous) {
+    $auth = if ($Anonymous) { @{} } else { $webDavAuth }
+    Invoke-WebRequest -CustomMethod $method -Uri $url -SkipHttpErrorCheck -TimeoutSec 3600 @auth @extra
+}
+# The SHA-256 of a published file, or $null when there is none
+function Get-TargetSha256([string]$target, [switch]$Anonymous) {
+    if (-not $isUrl) { if (Test-Path -LiteralPath $target) { return Get-Sha256 $target } else { return $null } }
+    $download = Join-Path $WorkDir '.published-copy'
+    try {
+        $response = Invoke-WebDav GET $target @{ OutFile = $download; PassThru = $true } -Anonymous:$Anonymous
+        if ($response.StatusCode -eq 404) { return $null }
+        if ($response.StatusCode -ne 200) { throw "GET $target answered $($response.StatusCode)$(if ($Anonymous) { ' without signing in' })" }
+        return Get-Sha256 $download
+    }
+    finally { Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue }
+}
+function Remove-Target([string]$target) {
+    if (-not $isUrl) { if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force -Confirm:$false -ErrorAction Stop }; return }
+    $response = Invoke-WebDav DELETE $target
+    if ($response.StatusCode -notin 200, 204, 404) { throw "DELETE answered $($response.StatusCode)" }
+}
+# Written under a temporary name and renamed, so the folder never shows a partial file
+# $placed gets the target as soon as it is this run's file, which is when a failure may remove it
+function Publish-Target([string]$source, [string]$target, [string]$sha256, [System.Collections.Generic.List[string]]$placed) {
+    $partial = "$target.partial"
+    if ($isUrl) {
+        $response = Invoke-WebDav PUT $partial @{ InFile = $source; ContentType = 'application/octet-stream' }
+        if ($response.StatusCode -notin 200, 201, 204) { throw "PUT $partial answered $($response.StatusCode)" }
+        $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'F' } }
+        if ($response.StatusCode -notin 201, 204) { throw "MOVE to $target answered $($response.StatusCode)" }
+        $placed.Add($target)
+        # Read back as a user gets it: without signing in
+        if ((Get-TargetSha256 $target -Anonymous) -ne $sha256) { throw "$target, downloaded without signing in, is not the file that was uploaded" }
+    }
+    else {
+        Copy-Item -LiteralPath $source -Destination $partial -Force
+        if ((Get-Sha256 $partial) -ne $sha256) { throw "The copy $partial does not match the build's" }
+        Move-Item -LiteralPath $partial -Destination $target
+        $placed.Add($target)
+    }
+}
+# Replaces a published file: uploaded whole under a temporary name and checked before it
+# takes the live file's place, so nobody ever reads half a manifest
+function Publish-Replacement([string]$source, [string]$target, [string]$sha256) {
+    $partial = "$target.partial"
+    if ($isUrl) {
+        $response = Invoke-WebDav PUT $partial @{ InFile = $source; ContentType = 'application/octet-stream' }
+        if ($response.StatusCode -notin 200, 201, 204) { throw "PUT $partial answered $($response.StatusCode)" }
+        if ((Get-TargetSha256 $partial) -ne $sha256) { Remove-Target $partial; throw 'the uploaded copy is not the file that was sent' }
+        $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'T' } }
+        if ($response.StatusCode -notin 201, 204) { throw "MOVE over $target answered $($response.StatusCode)" }
+        if ((Get-TargetSha256 $target -Anonymous) -ne $sha256) { throw 'downloaded without signing in, it is not the file that was uploaded' }
+    }
+    else {
+        Copy-Item -LiteralPath $source -Destination $partial -Force
+        if ((Get-Sha256 $partial) -ne $sha256) { throw "the copy $partial does not match" }
+        Move-Item -LiteralPath $partial -Destination $target -Force
+    }
+}
+
 # ----- Describe -----
 if ($Mode -eq 'Describe') {
     if (-not $InstallerDir) { Fail '-Mode Describe needs -InstallerDir' }
@@ -249,6 +331,83 @@ if ($Mode -eq 'Describe') {
     exit 0
 }
 
+# What this release build is allowed to do
+$thisIsReleaseBuild = $PSBoundParameters.ContainsKey('Branch') -and
+    (Test-ReleaseBranch $Branch ($IsDefaultBranch -eq 'true')) -and $env:BUILD_IS_PERSONAL -ne 'true'
+
+# ----- Withdraw -----
+# Takes a published release back: out of the manifest first, so nothing points at its files
+# while they are deleted. The Git tag and the archived artifacts of the release stay.
+if ($Mode -eq 'Withdraw') {
+    if ($Product.Contains(',')) { Fail '-Mode Withdraw needs one -Product' }
+    if ($Version -notmatch '^\d+(\.\d+){1,3}$') { Fail '-Mode Withdraw needs -Version, the release to withdraw' }
+    if (-not $PublishTo -or $PublishTo.Contains(',')) { Fail '-Mode Withdraw needs one -PublishTo folder' }
+    if (-not $WorkDir) { $WorkDir = [IO.Path]::GetTempPath() }   # only for copies read back to check them
+    $PublishTo = Initialize-PublishFolder $PublishTo
+    if ($isUrl -and -not $uploadKey -and -not $DryRun) { Fail "No upload API key is configured: nothing can be withdrawn from $PublishTo" }
+    $real = $thisIsReleaseBuild -and -not $TestRelease
+    $targetDir = if ($real) { $PublishTo.TrimEnd('/', '\') } else { Join-Target $PublishTo 'test' }
+    $manifestName = "$Product.json"
+    $manifestTarget = Join-Target $targetDir $manifestName
+    $temp = Join-Path ([IO.Path]::GetTempPath()) "withdraw-$PID-$manifestName"
+    try {
+        if ($isUrl) {
+            $response = Invoke-WebDav GET $manifestTarget @{ OutFile = $temp; PassThru = $true }
+            if ($response.StatusCode -ne 200) { throw "GET answered $($response.StatusCode)" }
+        }
+        else { Copy-Item -LiteralPath $manifestTarget -Destination $temp }
+        $published = Get-Content -Raw -LiteralPath $temp | ConvertFrom-Json
+    }
+    catch { Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue; Fail "Could not read ${manifestTarget}: $($_.Exception.Message)" }
+    $withdrawn = @($published.releases | Where-Object { $_ -and $_.version -eq $Version })
+    if ($withdrawn.Count -ne 1) { Remove-Item -LiteralPath $temp -Force; Fail "$manifestTarget does not list a release $Version" }
+    $names = @($withdrawn[0].files | ForEach-Object { "$($_.name)" })
+    foreach ($name in $names) {
+        if ($name -notmatch '^[A-Za-z0-9._-]+$' -or -not $name.StartsWith("$Product-") -or -not $name.Contains($Version)) {
+            Remove-Item -LiteralPath $temp -Force
+            Fail "$manifestTarget lists '$name' for $Version, which is not a file of that release"
+        }
+    }
+    $remaining = @($published.releases | Where-Object { $_ -and $_.version -ne $Version -and "$($_.version)" -match '^\d+(\.\d+){1,3}$' } |
+        Sort-Object { [version]$_.version } -Descending)
+    $current = "$($published.version)"
+    if ($current -eq $Version) { $current = if ($remaining.Count -gt 0) { $remaining[0].version } else { $null } }
+    $where = if ($real) { $targetDir } else { "$targetDir (test releases)" }
+    Write-Host "==> $(if ($DryRun) { 'dry run of withdrawing' } else { 'withdrawing' }) $Product $Version from $where" -ForegroundColor Cyan
+    if ($DryRun) {
+        Write-Host "    would $(if ($current) { "replace $manifestName (version $current, $($remaining.Count) listed)" } else { "delete $manifestName, which would list no release" })"
+        $names | ForEach-Object { Write-Host "    would delete $_" }
+        Remove-Item -LiteralPath $temp -Force
+        exit 0
+    }
+    try {
+        if ($current) {
+            $manifest = [ordered]@{}
+            foreach ($property in $published.PSObject.Properties) { $manifest[$property.Name] = $property.Value }
+            $manifest.version = $current
+            $manifest.releases = $remaining
+            $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $temp -Encoding utf8NoBOM
+            Publish-Replacement $temp $manifestTarget (Get-Sha256 $temp)
+            Write-Host "    replaced $manifestName (version $current, $($remaining.Count) listed)"
+        }
+        else {
+            Remove-Target $manifestTarget
+            Write-Host "    deleted $manifestName, which would list no release"
+        }
+    }
+    catch { Fail "Could not update ${manifestTarget}: $($_.Exception.Message). Nothing was deleted." }
+    finally { Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue }
+    $failed = 0
+    foreach ($name in $names) {
+        try { Remove-Target (Join-Target $targetDir $name); Write-Host "    deleted $name" }
+        catch { $failed++; Write-Host "    could not delete ${name}: $($_.Exception.Message)" -ForegroundColor Red }
+    }
+    if ($failed) { Fail "$Product $Version is out of $manifestName, but $failed of its files could not be deleted from $targetDir" }
+    if ($TeamCity) { Write-Host "##teamcity[buildStatus text='$(Format-TcMessage "Withdrew $Product $Version$(if (-not $real) { ' (test release)' })")']" }
+    Write-Host "Withdrew $Product $Version from $where" -ForegroundColor Green
+    exit 0
+}
+
 # ----- Release -----
 if (-not $WorkDir) { Fail '-Mode Release needs -WorkDir, an empty folder to gather the release in' }
 if ([bool]$BuildId -eq [bool]$SourceDir) { Fail '-Mode Release needs one of -BuildId (a TeamCity build) or -SourceDir (a local folder)' }
@@ -262,9 +421,6 @@ foreach ($other in @($SourceDir) + @($PublishTo -split ',' | ForEach-Object { $_
 if (Test-Path -LiteralPath $WorkDir) { Remove-Item -LiteralPath $WorkDir -Recurse -Force -Confirm:$false }
 $WorkDir = (New-Item -ItemType Directory -Path $WorkDir -Force).FullName
 
-# What this release build is allowed to do
-$thisIsReleaseBuild = $PSBoundParameters.ContainsKey('Branch') -and
-    (Test-ReleaseBranch $Branch ($IsDefaultBranch -eq 'true')) -and $env:BUILD_IS_PERSONAL -ne 'true'
 # A release or a test release; -DryRun checks either the same way and only leaves out the writing
 $real = $thisIsReleaseBuild -and $BuildId -and -not $TestRelease
 $notReleasable = [System.Collections.Generic.List[string]]::new()
@@ -403,77 +559,7 @@ if ($real) {
 # The copy for users: -PublishTo, or its test subfolder for a test release. A WebDAV
 # folder (https://) is written with the upload API key; anything else is
 # a folder on disk.
-$isUrl = $PublishTo -match '^https://'
-# LabKey's @files folder, written escaped: a percent sign does not survive a TeamCity command line
-if ($isUrl) { $PublishTo = Get-FolderKey $PublishTo }
-$webDavAuth = @{}
-if ($isUrl -and $uploadKey) {
-    $key = ConvertTo-SecureString $uploadKey -AsPlainText -Force
-    $webDavAuth = @{ Authentication = 'Basic'; Credential = [pscredential]::new('apikey', $key) }
-}
-function Join-Target([string]$folder, [string]$name) {
-    if ($isUrl) { $folder.TrimEnd('/') + '/' + [uri]::EscapeDataString($name) } else { Join-Path $folder $name }
-}
-function Invoke-WebDav([string]$method, [string]$url, [hashtable]$extra = @{}, [switch]$Anonymous) {
-    $auth = if ($Anonymous) { @{} } else { $webDavAuth }
-    Invoke-WebRequest -CustomMethod $method -Uri $url -SkipHttpErrorCheck -TimeoutSec 3600 @auth @extra
-}
-# The SHA-256 of a published file, or $null when there is none
-function Get-TargetSha256([string]$target, [switch]$Anonymous) {
-    if (-not $isUrl) { if (Test-Path -LiteralPath $target) { return Get-Sha256 $target } else { return $null } }
-    $download = Join-Path $WorkDir '.published-copy'
-    try {
-        $response = Invoke-WebDav GET $target @{ OutFile = $download; PassThru = $true } -Anonymous:$Anonymous
-        if ($response.StatusCode -eq 404) { return $null }
-        if ($response.StatusCode -ne 200) { throw "GET $target answered $($response.StatusCode)$(if ($Anonymous) { ' without signing in' })" }
-        return Get-Sha256 $download
-    }
-    finally { Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue }
-}
-function Remove-Target([string]$target) {
-    if (-not $isUrl) { if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force -Confirm:$false -ErrorAction Stop }; return }
-    $response = Invoke-WebDav DELETE $target
-    if ($response.StatusCode -notin 200, 204, 404) { throw "DELETE answered $($response.StatusCode)" }
-}
-# Written under a temporary name and renamed, so the folder never shows a partial file
-# $placed gets the target as soon as it is this run's file, which is when a failure may remove it
-function Publish-Target([string]$source, [string]$target, [string]$sha256, [System.Collections.Generic.List[string]]$placed) {
-    $partial = "$target.partial"
-    if ($isUrl) {
-        $response = Invoke-WebDav PUT $partial @{ InFile = $source; ContentType = 'application/octet-stream' }
-        if ($response.StatusCode -notin 200, 201, 204) { throw "PUT $partial answered $($response.StatusCode)" }
-        $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'F' } }
-        if ($response.StatusCode -notin 201, 204) { throw "MOVE to $target answered $($response.StatusCode)" }
-        $placed.Add($target)
-        # Read back as a user gets it: without signing in
-        if ((Get-TargetSha256 $target -Anonymous) -ne $sha256) { throw "$target, downloaded without signing in, is not the file that was uploaded" }
-    }
-    else {
-        Copy-Item -LiteralPath $source -Destination $partial -Force
-        if ((Get-Sha256 $partial) -ne $sha256) { throw "The copy $partial does not match the build's" }
-        Move-Item -LiteralPath $partial -Destination $target
-        $placed.Add($target)
-    }
-}
-# Replaces a published file: uploaded whole under a temporary name and checked before it
-# takes the live file's place, so nobody ever reads half a manifest
-function Publish-Replacement([string]$source, [string]$target, [string]$sha256) {
-    $partial = "$target.partial"
-    if ($isUrl) {
-        $response = Invoke-WebDav PUT $partial @{ InFile = $source; ContentType = 'application/octet-stream' }
-        if ($response.StatusCode -notin 200, 201, 204) { throw "PUT $partial answered $($response.StatusCode)" }
-        if ((Get-TargetSha256 $partial) -ne $sha256) { Remove-Target $partial; throw 'the uploaded copy is not the file that was sent' }
-        $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'T' } }
-        if ($response.StatusCode -notin 201, 204) { throw "MOVE over $target answered $($response.StatusCode)" }
-        if ((Get-TargetSha256 $target -Anonymous) -ne $sha256) { throw 'downloaded without signing in, it is not the file that was uploaded' }
-    }
-    else {
-        Copy-Item -LiteralPath $source -Destination $partial -Force
-        if ((Get-Sha256 $partial) -ne $sha256) { throw "the copy $partial does not match" }
-        Move-Item -LiteralPath $partial -Destination $target -Force
-    }
-}
-
+$PublishTo = Initialize-PublishFolder $PublishTo
 if (-not $PublishTo) { Write-Skipped "No -PublishTo folder is configured: $tag was not published for users" }
 elseif ($isUrl -and -not $uploadKey) { Write-Skipped "No upload API key is configured: $tag was not uploaded to $PublishTo" }
 else {
