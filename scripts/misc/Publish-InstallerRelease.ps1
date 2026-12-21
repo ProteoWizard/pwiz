@@ -245,9 +245,10 @@ function Get-TargetSha256([string]$target, [switch]$Anonymous) {
 # Whether a published file is there
 function Test-Target([string]$target) {
     if (-not $isUrl) { return Test-Path -LiteralPath $target -PathType Leaf }
-    $response = Invoke-WebDav HEAD $target
+    # One byte of it, not HEAD: skyline.ms answers HEAD with 401 for a file a guest can GET
+    $response = Invoke-WebDav GET $target @{ Headers = @{ Range = 'bytes=0-0' } }
     if ($response.StatusCode -eq 404) { return $false }
-    if ($response.StatusCode -ne 200) { throw "HEAD $target answered $($response.StatusCode)" }
+    if ($response.StatusCode -notin 200, 206) { throw "GET $target answered $($response.StatusCode)" }
     return $true
 }
 function Remove-Target([string]$target) {
