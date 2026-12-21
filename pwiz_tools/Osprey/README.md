@@ -263,7 +263,7 @@ the two clicks:
    the packages as the build's artifacts for 30 days. Unsigned by default: that is a
    test build of a branch to share with a collaborator, by the link to the build's
    artifacts. Check **Sign** for a release candidate (3 KeyLocker signatures).
-2. **Osprey - Release**, run on master and given the build id of a signed master
+2. **Osprey - Release**, given the build id of a signed master
    build of the first config, downloads that build's packages, checks them against
    the `release-info.json` the build recorded and checks their signatures again,
    uploads them to the download folder on skyline.ms
@@ -274,9 +274,14 @@ the two clicks:
    TeamCity server. If the tag cannot be made, the release warns and prints the
    commands to tag by hand.
 
-Run on any other branch, the release config makes a *test release* of any build,
-signed or not: the same checks, no Git tag, the upload in the download folder's
-`test` subfolder, and artifacts that expire. That is how to try the release steps themselves.
+With **Test release** checked, the release config makes a *test release* of any
+build, signed or not: the same checks, no Git tag, the upload in the download
+folder's `test` subfolder, and no packages archived. That is how to try the
+release steps themselves.
+
+The release config always runs the release script from master, because it holds
+the upload key and the GitHub token. A change to the script is tested locally
+(`-SourceDir`, see the script's help) until it is merged.
 
 A build that is never released needs no cleanup: it expires. To withdraw a release
 that was made, delete its `Osprey-<version>` tag on GitHub, remove its files from

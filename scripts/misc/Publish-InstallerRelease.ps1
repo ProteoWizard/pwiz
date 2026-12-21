@@ -24,11 +24,13 @@
 
     A real release needs all of: a signed build of the default branch (or a -ReleaseBranch),
     that was not a personal build; and a release build that itself runs on such a branch and is
-    not personal. Run on any other branch, the release config makes a test release of any
-    build, signed or not: the same checks, the files published to the test subfolder
-    of -PublishTo instead, no Git tag, and artifacts that expire. -SourceDir (a folder holding
-    release-info.json and the installers) does the same without TeamCity, for testing this
-    script. -DryRun checks everything and writes nothing outside -WorkDir.
+    not personal. The release config runs this script from the default branch only, because
+    it holds the upload key and the GitHub token. -TestRelease makes a test release of any
+    build, signed or not: the same checks, the files published to the test subfolder of
+    -PublishTo instead, no Git tag, and nothing added to the archive. -SourceDir (a folder
+    holding release-info.json and the installers) does the same without TeamCity, for testing
+    this script before it is merged. -DryRun checks everything and writes nothing outside
+    -WorkDir.
 
     Never replaces a different file of the same name, in the folder or as a Git tag: the name
     carries the version, which two builds of one day share.
@@ -57,6 +59,9 @@
 .PARAMETER Branch
     Release: this build's branch (teamcity.build.branch), with -IsDefaultBranch
     (teamcity.build.branch.is_default).
+
+.PARAMETER TestRelease
+    Release: make a test release, whatever the build and the branch.
 
 .PARAMETER ReleaseBranch
     Branch name patterns, besides the default branch, that releases are made from.
@@ -100,6 +105,7 @@ param(
     [string]$UploadKeyFile,
     [string]$GitHubTokenFile,
     [string]$GitHubRepo = 'ProteoWizard/pwiz',
+    [switch]$TestRelease,
     [switch]$DryRun,
     [switch]$TeamCity
 )
@@ -191,7 +197,7 @@ $WorkDir = (New-Item -ItemType Directory -Path $WorkDir -Force).FullName
 $thisIsReleaseBuild = $PSBoundParameters.ContainsKey('Branch') -and
     (Test-ReleaseBranch $Branch ($IsDefaultBranch -eq 'true')) -and $env:BUILD_IS_PERSONAL -ne 'true'
 # A release or a test release; -DryRun checks either the same way and only leaves out the writing
-$real = $thisIsReleaseBuild -and $BuildId
+$real = $thisIsReleaseBuild -and $BuildId -and -not $TestRelease
 $notReleasable = [System.Collections.Generic.List[string]]::new()
 
 # The build's files, gathered in -WorkDir
@@ -251,7 +257,7 @@ if ($info.commit -notmatch '^[0-9a-f]{40}$') { $notReleasable.Add("it records no
 $tag = "$Product-$($info.version)"
 
 if ($real -and $notReleasable.Count -gt 0) {
-    Fail "$sourceName cannot be released: $($notReleasable -join '; '). To try the release steps on it, run this config on a branch."
+    Fail "$sourceName cannot be released: $($notReleasable -join '; '). To try the release steps on it, make a test release."
 }
 $kind = if ($real) { 'RELEASE' } else { 'test release' }
 if ($DryRun) { $kind = "dry run of a $kind" }
@@ -419,7 +425,8 @@ else {
 # The archive: this build's own artifacts
 if ($DryRun) { Write-Host "Dry run of a $(if ($real) { 'release' } else { 'test release' }): $tag was checked; nothing was copied, tagged or kept."; exit 0 }
 if ($TeamCity) {
-    Write-Host "##teamcity[publishArtifacts '$(Format-TcMessage "$WorkDir\*")']"
+    # Only a release joins the archive; a test release keeps the record of what it checked
+    Write-Host "##teamcity[publishArtifacts '$(Format-TcMessage $(if ($real) { "$WorkDir\*" } else { Join-Path $WorkDir $InfoName }))']"
     Write-Host "##teamcity[addBuildTag '$(Format-TcMessage $(if ($real) { $tag } else { "test-$tag" }))']"
     Write-Host "##teamcity[buildStatus text='$(Format-TcMessage "$(if ($real) { 'Released' } else { 'Test release of' }) $tag")']"
 }
