@@ -28,7 +28,7 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Controls.Databinding
 {
@@ -56,7 +56,7 @@ namespace pwiz.Skyline.Controls.Databinding
             BindingListSource.QueryLock = viewContext.SkylineDataSchema.QueryLock;
             BindingListSource.SetViewContext(viewContext);
             BindingListSource.ListChanged += BindingListSourceOnListChanged;
-            _skylineWindow = viewContext.SkylineDataSchema.SkylineWindow;
+            _skylineWindow = viewContext.SkylineDataSchema.GetSkylineWindow();
             var documentGridViewContext = viewContext as DocumentGridViewContext;
             if (documentGridViewContext != null)
             {

@@ -28,9 +28,10 @@ using Newtonsoft.Json;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.ToolsUI
 {
@@ -49,7 +50,7 @@ namespace pwiz.Skyline.ToolsUI
 
             InitializeComponent();
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
         }
         
         public IToolStoreClient ToolStoreClient
@@ -207,7 +208,7 @@ namespace pwiz.Skyline.ToolsUI
                 catch (Exception ex)
                 {
                     // FileSaver.Dispose() will auto-delete ~SK*.tmp
-                    ExceptionUtil.DisplayOrReportException(this, ex);
+                    ExceptionUtilUI.DisplayOrReportException(this, ex);
                 }
             }
         }
@@ -470,7 +471,7 @@ namespace pwiz.Skyline.ToolsUI
     {
         public static Image DefaultImage
         {
-            get { return Resources.ExternalTool; }
+            get { return ImageResources.ExternalTool; }
         }
 
         public static IToolStoreClient ToolStoreClient { get; set; }
@@ -513,7 +514,7 @@ namespace pwiz.Skyline.ToolsUI
             return tool != null ? tool.PackageVersion : null;
         }
 
-        public static IEnumerable<ToolDescription> UpdatableTools(IList<ToolDescription> tools)
+        public static IEnumerable<ToolDescription> UpdatableTools(IEnumerable<ToolDescription> tools)
         {
             return tools.Where(description => !string.IsNullOrWhiteSpace(description.PackageVersion));
         }

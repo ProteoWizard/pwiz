@@ -29,7 +29,7 @@ using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.GroupComparison;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 using ZedGraph;
 

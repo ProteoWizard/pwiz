@@ -25,8 +25,8 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Graphs.Calibration
@@ -94,7 +94,7 @@ namespace pwiz.Skyline.Controls.Graphs.Calibration
             }
             catch (Exception e)
             {
-                Program.ReportException(e);
+                ProgramContext.ReportException(e);
             }
         }
 

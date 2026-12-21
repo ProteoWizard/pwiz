@@ -8,8 +8,8 @@ using pwiz.Skyline.Controls.SeqNode;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.SkylineTestUtil
 {

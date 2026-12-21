@@ -16,7 +16,8 @@
 #       Fail if vendor support isn't enabled, instead of silently building a
 #       stripped artifact.
 #   --without-mascot
-#       Skip the MascotShim native wrapper (needs CMake + msparser).
+#       Accepted as build.bat does. Builds for Linux never have Mascot support
+#       (see MascotSupport in BiblioSpec.csproj).
 #   --automated
 #       Tag InformationalVersion "(automated build)".
 #
@@ -109,7 +110,7 @@ dotnet --version || { echo "##teamcity[message text='dotnet --version failed' st
 
 # Build targets. Without vendor support, msconvert alone covers the core
 # stack. With it, MsConvert plus the vendor readers whose SDKs exist off-Windows
-# (Thermo, Waters, Bruker) â€” deliberately NOT Pwiz.sln, which pulls in the
+# (Thermo, Waters, Bruker) — deliberately NOT Pwiz.sln, which pulls in the
 # Windows-only vendors.
 if [ "$IAGREE" = 1 ]; then
     BUILD_TARGET=(
@@ -120,6 +121,10 @@ if [ "$IAGREE" = 1 ]; then
 else
     BUILD_TARGET=("pwiz_tools/Commandline/MsConvert/src/MsConvert.csproj")
 fi
+# Osprey, for Skyline's OspreyCommandLineTest (TestData), which runs Osprey and then SkylineCmd
+# as a workflow manager would and finds the Osprey build beside the Skyline source. Osprey's own
+# tests run from pwiz_tools/Osprey/tcbuild.sh, not here.
+BUILD_TARGET+=("pwiz_tools/Osprey/Osprey/Osprey.csproj")
 
 # Test projects: the platform-agnostic suites, plus the vendors whose SDKs ship
 # an off-Windows build (Thermo/Waters/Bruker), plus the native-Windows vendors in
@@ -134,6 +139,11 @@ TEST_TARGET=(
     "pwiz/analysis/test/Analysis.Tests.csproj"
     "pwiz_tools/Commandline/MsConvert/test/MsConvert.Tests.csproj"
 )
+# Skyline's tests of SkylineCore, the library SkylineCmd runs: Test has the unit tests, and
+# TestData the tests that read mass spec data through ProteoWizard and run the command line.
+# Its tests of the Windows UI are in TestUI, which does not build here.
+SKYLINE_TESTS=("pwiz_tools/Skyline/Test/Test.csproj" "pwiz_tools/Skyline/TestData/TestData.csproj")
+TEST_TARGET+=("${SKYLINE_TESTS[@]}")
 [ "$IAGREE" = 1 ] && TEST_TARGET+=("pwiz/data/vendor_readers/Thermo/test/Thermo.Tests.csproj")
 # Waters is the other vendor that builds off-Windows: MassLynx 5.0.0 ships
 # libMassLynxRaw.so. NOTE it needs a reasonably modern distro -- the .so requires
@@ -216,8 +226,21 @@ for proj in "${TEST_TARGET[@]}"; do
     TRX_NAME="$(basename "$proj" .csproj).trx"
     TEST_ARGS=(test "$proj" --no-build -nologo "${MSBUILD_PROPS[@]}"
                "--results-directory:$TC_TEST_RESULTS" "--logger:trx;LogFileName=$TRX_NAME")
-    printf '+ dotnet'; printf ' %q' "${TEST_ARGS[@]}"; printf '\n'
-    dotnet "${TEST_ARGS[@]}"
+    TEST_ENV=()
+    if [[ " ${SKYLINE_TESTS[*]} " == *" $proj "* ]]; then
+        # Skyline keeps settings, installed tools and downloaded test data in the user's own
+        # folders. Point those into the test results, which the next build deletes, so nothing
+        # collects in the agent's home folder. And end a hung test host rather than holding the
+        # agent until the build times out.
+        SKYLINE_HOME="$TC_TEST_RESULTS/SkylineHome"
+        mkdir -p "$SKYLINE_HOME/data" "$SKYLINE_HOME/config" "$SKYLINE_HOME/cache" "$SKYLINE_HOME/Downloads"
+        TEST_ENV=("XDG_DATA_HOME=$SKYLINE_HOME/data" "XDG_CONFIG_HOME=$SKYLINE_HOME/config"
+                  "XDG_CACHE_HOME=$SKYLINE_HOME/cache" "SKYLINE_DOWNLOAD_PATH=$SKYLINE_HOME/Downloads")
+        TEST_ARGS+=(--blame-hang --blame-hang-timeout 10m --blame-hang-dump-type none)
+    fi
+    printf '+'; [ ${#TEST_ENV[@]} -gt 0 ] && printf ' %q' "${TEST_ENV[@]}"; printf ' dotnet'; printf ' %q' "${TEST_ARGS[@]}"; printf '\n'
+    # The ${...+...} form, because bash before 4.4 calls an empty array unbound under set -u
+    env ${TEST_ENV[@]+"${TEST_ENV[@]}"} dotnet "${TEST_ARGS[@]}"
     TEST_RC=$?
     # Hand the trx to TeamCity so per-test results show up in the UI. Done even when the run
     # failed -- that is exactly when the individual failures matter.

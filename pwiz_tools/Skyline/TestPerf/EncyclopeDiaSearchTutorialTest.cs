@@ -30,12 +30,12 @@ using pwiz.SkylineTestUtil;
 using System.Drawing;
 using pwiz.Skyline;
 using pwiz.Skyline.Controls.Graphs;
-using pwiz.Skyline.Util;
 using System;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.ToolsUI;
 
 namespace TestPerf
@@ -150,7 +150,7 @@ namespace TestPerf
 
         private void RunTest()
         {
-            if (Program.UseOriginalURLs && !HasKoinaServer())
+            if (ProgramContext.UseOriginalURLs && !HasKoinaServer())
             {
                 Console.Error.WriteLine($"NOTE: skipping {TestContext.TestName} because Koina is not configured");
                 return;
@@ -216,7 +216,7 @@ namespace TestPerf
 
             string workingDir = TestFilesDir.FullPath;
 
-            if (!Program.UseOriginalURLs)
+            if (!ProgramContext.UseOriginalURLs)
                 FileEx.HardLinkOrCopyFile(persistentBlibFilepath, tempBlibFilepath);
 
             RunUI(searchDlg.NextPage); // now on Koina settings

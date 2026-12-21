@@ -16,8 +16,9 @@
  * limitations under the License.
  */
 
-using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
 using System.IO;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Model.Lib;
@@ -33,6 +34,11 @@ namespace pwiz.SkylineTest
         [TestMethod, NoParallelTesting(TestExclusionReason.SHARED_DIRECTORY_WRITE)]
         public void TestConvertFastaToKoinaInputCsv()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive(@"EncyclopeDIA runs on the Windows Java runtime Skyline downloads");
+                return;
+            }
             TestFilesDir = new TestFilesDir(TestContext, TEST_ZIP_PATH);
             string koinaCsvOutputFilepath = TestFilesDir.GetTestPath("pan_human_library_690to705-z3_nce33.csv");
             string koinaExpectedCsvOutputFilepath = TestFilesDir.GetTestPath("pan_human_library_690to705-z3_nce33-expected.csv");

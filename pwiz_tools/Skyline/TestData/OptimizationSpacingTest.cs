@@ -37,8 +37,25 @@ namespace pwiz.SkylineTestData
     [TestClass]
     public class OptimizationSpacingTest : AbstractUnitTest
     {
-        private const string TEST_FILES_ZIP_PATH = @"TestData\OptimizationSpacingTest.zip";
-        private const string WIFF_FILE_NAME = "04152024_HWAP8_LAMP1_NOTCH2_HHL_schedul_21min_R1_1.wiff";
+        private const string RESULTS_BASE_NAME = "04152024_HWAP8_LAMP1_NOTCH2_HHL_schedul_21min_R1_1";
+
+        /// <summary>
+        /// The .wiff file, or its mzML conversion in a zip file of its own when the Sciex reader is not available.
+        /// </summary>
+        private static string TestFilesZipPath
+        {
+            get
+            {
+                return ExtensionTestContext.CanImportAbWiff
+                    ? @"TestData\OptimizationSpacingTest.zip"
+                    : @"TestData\OptimizationSpacingTestMzml.zip";
+            }
+        }
+
+        private static string ResultsFileName
+        {
+            get { return RESULTS_BASE_NAME + ExtensionTestContext.ExtAbWiff; }
+        }
         /// <summary>
         /// The chromatograms in the test wiff file did not have any CE values which were less than 10.
         /// <see cref="AbiMassListExporter.WriteTransition"/>
@@ -66,8 +83,8 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void TestVerifyOptimizationSpacingInFile()
         {
-            TestFilesDir = new TestFilesDir(TestContext, TEST_FILES_ZIP_PATH);
-            var msDataFileUri = new MsDataFilePath(TestFilesDir.GetTestPath(WIFF_FILE_NAME));
+            TestFilesDir = new TestFilesDir(TestContext, TestFilesZipPath);
+            var msDataFileUri = new MsDataFilePath(TestFilesDir.GetTestPath(ResultsFileName));
             foreach (var chromKeyGroup in ReadChromatogramKeys(msDataFileUri)
                          .GroupBy(key => Tuple.Create(Math.Round(key.Precursor), Math.Round(key.Product))))
             {
@@ -101,10 +118,10 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void TestImportOptimizationChromatograms()
         {
-            TestFilesDir = new TestFilesDir(TestContext, TEST_FILES_ZIP_PATH);
+            TestFilesDir = new TestFilesDir(TestContext, TestFilesZipPath);
             var docPath = TestFilesDir.GetTestPath("OptimizationSpacingTest.sky");
             using var docContainer = new ResultsTestDocumentContainer(ResultsUtil.DeserializeDocument(docPath), docPath);
-            var resultsPath = TestFilesDir.GetTestPath(WIFF_FILE_NAME);
+            var resultsPath = TestFilesDir.GetTestPath(ResultsFileName);
             var optRegression = docContainer.Document.Settings.TransitionSettings.Prediction.CollisionEnergy;
             var resultsUri = new MsDataFilePath(resultsPath);
             var chromSet = new ChromatogramSet("Optimize", new[] { resultsUri }, Annotations.EMPTY, optRegression);

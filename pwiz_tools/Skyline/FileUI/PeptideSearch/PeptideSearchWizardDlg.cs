@@ -35,9 +35,10 @@ using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.FileUI.PeptideSearch
 {
@@ -155,7 +156,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 _tabPageNames[(Pages)i] = wizardPagesImportPeptideSearch.TabPages[i].Name;
             }
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
 
             btnEarlyFinish.Location = btnBack.Location;
 
@@ -1419,7 +1420,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
             catch (Exception x)
             {
-                ExceptionUtil.DisplayOrReportException(this, x,
+                ExceptionUtilUI.DisplayOrReportException(this, x,
                     string.Format(ModelResources.ImportPeptideSearch_Failed_to_build_the_library__0__,
                         Path.GetFileName(BiblioSpecLiteSpec.GetLibraryFileName(DocumentFilePath))));
                 e.Cancel = true;

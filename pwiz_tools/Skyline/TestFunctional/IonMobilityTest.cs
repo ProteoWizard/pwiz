@@ -31,10 +31,10 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.IonMobility;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.SettingsUI.IonMobility;
-using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -82,7 +82,8 @@ namespace pwiz.SkylineTestFunctional
             TestEditEmptyLibrary();
 
             // Verify fix for handling vendor files with bad CCS calibrations
-            TestBadCalibrationCCS();
+            if (ExtensionTestContext.CanImportAgilentRaw) // The data is Agilent's, with no mzML copy of it
+                TestBadCalibrationCCS();
 
             // Verify fix for issue where we would not preserve a simple change to IM window width
             TestMobilityWindowWidth();

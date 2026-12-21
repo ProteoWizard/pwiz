@@ -20,7 +20,7 @@ using System.Text;
 using System.Windows.Forms;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.SettingsUI
 {
@@ -30,7 +30,7 @@ namespace pwiz.Skyline.SettingsUI
         {
             InitializeComponent();
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
 
             for (int i = 0; i < statistics.Peptides.Count; i++)
             {

@@ -19,9 +19,11 @@
  */
 using System;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 
 namespace pwiz.Common.SystemUtil.PInvoke
 {
+    [SupportedOSPlatform("windows")]
     public static class Wintrust
     {
         /// <summary>

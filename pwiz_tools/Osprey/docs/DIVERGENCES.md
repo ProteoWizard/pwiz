@@ -257,6 +257,7 @@ Legend — Classification: **STALE** = STALE-RUST-DOC, **INTENT** = INTENTIONAL-
 | Classification | Title | Rust says | C# does | Evidence | Sev |
 |---|---|---|---|---|---|
 | INTENT | HPC stage split with JSON envelope | In-process step inside `run_analysis` | Stage 5 plan / `reconciliation.json` v3 handoff / Stage 6 apply / Stage 7 FDR; envelope byte-parity | `ReconciliationFile.cs:52-107`; `Stage6Planner.cs:48-100` | info |
+| INTENT | Width floor on reconciled peaks (C#-only until the Rust port) | Kept peaks keep their first-pass boundaries; a re-picked CWT candidate keeps its own | Kept peaks and re-picked candidates narrower than the consensus `MedianPeakWidth` are widened around their apex (`WidenPeak`, `widen_peak_actions` in reconciliation.json v5) and rescored | `ReconciliationPlanner.cs` (`MIN_PEAK_WIDTH_FRACTION`, `SelectMoves`, `DetermineAction`); `ReconcileAction.cs` | major |
 | STALE | `--no-reconciliation` CLI flag absent | Flag disables reconciliation | No such arg; disable only via `Reconciliation.Enabled=false` | `OspreyCommandArgs.cs:116-117`; `ReconciliationConfig.cs:33` | minor |
 | STALE | Worked example still uses coelution_sum | Example weights by `coelution_sum` | `max(1e-6, sigmoid(score))` (matches current Rust + same doc's Step 2) | `ConsensusRts.cs:178` | info |
 | STALE | Planner passing-precursor precondition undocumented | "For each scored entry" no per-entry gate | Also requires `(base_id,charge)` in `passingBaseIds`; ties to Rust `reconciliation.rs:560-576` | `ReconciliationPlanner.cs:131-144,209` | minor |
@@ -290,7 +291,7 @@ Legend — Classification: **STALE** = STALE-RUST-DOC, **INTENT** = INTENTIONAL-
 | STALE | RetentionTimes best-run ID-line fallback undocumented | RT NULL if run fails FDR | Fallback: lowest-q run still gets RT so every RefSpectra has an ID line | `BlibOutputWriter.cs:288-313` | minor |
 | INTENT | The four `Osprey*` tool tables are not written | OspreyPeakBoundaries, OspreyRunScores, OspreyExperimentScores, OspreyCoefficients beside the standard tables | Dropped 2026-10-15; every value they held is in RefSpectra / RetentionTimes; cross-impl blib comparison skips them | `OspreyBlibTables.cs` | minor |
 | INTENT | Metadata table is `LibMetadata` with namespaced keys | OspreyMetadata: osprey_version, search_mode, run_fdr, experiment_fdr | LibMetadata (shared by every tool of ours): osprey.version, osprey.search_mode, osprey.run_fdr, osprey.experiment_fdr, osprey.command, osprey.validity; cross-impl comparison strips the prefix | `BlibOutputWriter.cs` (`WriteMetadata`); `BlibMetadata.cs` | minor |
-| INTENT | Native managed SQLite writer, not PWiz BiblioSpec | README frames as reusing PWiz BiblioSpec | Hand-rolled `System.Data.SQLite`, reuses only schema + Skyline Ionic.Zlib L6 convention (byte-identical to flate2) | `BlibWriter.cs:37,980-1008` | info |
+| INTENT | Native managed SQLite writer, not PWiz BiblioSpec | README frames as reusing PWiz BiblioSpec | Hand-rolled `Microsoft.Data.Sqlite`, reuses only schema + Skyline Ionic.Zlib L6 convention (byte-identical to flate2) | `BlibWriter.cs:37,980-1008` | info |
 | INTENT | Extra schema columns/index not in doc | Omits workflowType/probabilityType | Declares both columns and `idx_rettimes_refid` for BiblioSpecLite/Skyline compat | `BlibSchema.cs`; `BlibWriter.cs` | info |
 
 ### [14-intermediate-files.md](14-intermediate-files.md) — matches-with-notes
@@ -375,7 +376,7 @@ These are the deliberate, output-preserving architectural choices in the C# port
 
 4. **No BLAS/OpenBLAS; pure managed numerics.** XCorr and cosine are managed scalar loops; the only explicit SIMD is the SVM dual-coordinate descent (`System.Numerics.Vector<double>`). The calibration "one big `sgemm`/`dot`" matmul is replaced by per-candidate scoring. All results stay on the 1e-9 gate. Adds managed-only LOH/GC-avoidance infra (`SparseXcorrSpectrum`, `XcorrScratchPool`). (docs 02, 04, 17)
 
-5. **ProteoWizard/Skyline blib reuse is schema-only.** `BlibWriter` is a hand-rolled `System.Data.SQLite` writer that reuses the BiblioSpec schema and Skyline's Ionic.Zlib level-6 byte convention (byte-identical to Rust `flate2`), not the C++ BiblioSpec code. (doc 13)
+5. **ProteoWizard/Skyline blib reuse is schema-only.** `BlibWriter` is a hand-rolled `Microsoft.Data.Sqlite` writer that reuses the BiblioSpec schema and Skyline's Ionic.Zlib level-6 byte convention (byte-identical to Rust `flate2`), not the C++ BiblioSpec code. (doc 13)
 
 6. **MSTest project instead of inline Rust tests.** All tests live in one `Osprey.Test` MSTest project (492 `[TestMethod]`s ported crate-for-crate) plus two CI gates with no Rust analog: `regression.ps1` (golden + resume + HPC-chain at 1e-9) and `Test-PerfGate.ps1` (A/B wall-time), and a `CodeInspectionTest` that forbids unstable `Array.Sort`/`List.Sort` and stray `DECOY_` literals in reconciliation code. (docs 16, 19)
 

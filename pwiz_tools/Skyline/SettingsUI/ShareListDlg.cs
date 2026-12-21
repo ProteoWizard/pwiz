@@ -25,7 +25,7 @@ using System.Windows.Forms;
 using pwiz.Common.Collections;
 using pwiz.Common.GUI;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.SettingsUI
 {
@@ -42,7 +42,7 @@ namespace pwiz.Skyline.SettingsUI
             AutoScaleDimensions = new SizeF(6F, 13F);
             AutoScaleMode = AutoScaleMode.Font;
             Text = title;
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
             FormBorderStyle = FormBorderStyle.Sizable;
             StartPosition = FormStartPosition.CenterParent;
             MaximizeBox = false;

@@ -32,10 +32,11 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.FileUI.PeptideSearch
 {
@@ -370,7 +371,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                         var updatedItem = Settings.Default.SearchToolList.EditItem(this, missingTool, allTools, null);
                         if (updatedItem == null)
                             return false; // user canceled
-                        Settings.Default.SearchToolList.Add(updatedItem);
+                        Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeAdd(updatedItem);
                     }
                 }
                 else
@@ -585,7 +586,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             {
                 _initializingEngine = false;
             }
-            ShowLogo(ImportPeptideSearch.SearchEngine.SearchEngineLogo);
+            ShowLogo(GetSearchEngineLogo(ImportPeptideSearch.SearchEngine));
             labelCutoff.Text = ImportPeptideSearch.SearchEngine.CutoffScoreLabel + @":";
             HandleSearchEngineBlurb();
             btnAdditionalSettings.Enabled = ImportPeptideSearch.SearchEngine.AdditionalSettings != null;
@@ -648,6 +649,29 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 btnImportSettings.Visible = false;
             if (_ospreySettingsControl != null)
                 _ospreySettingsControl.Visible = isOsprey;
+        }
+
+        private static Image GetSearchEngineLogo(AbstractDdaSearchEngine searchEngine)
+        {
+            switch (searchEngine)
+            {
+                case HardklorSearchEngine _:
+                    return ImageResources.HardklorLogo;
+                case MSAmandaSearchWrapper _:
+                    return ImageResources.MSAmandaLogo;
+                case CometSearchEngine _:
+                    return ImageResources.CometLogo;
+                case MsFraggerSearchEngine _:
+                    return ImageResources.MSFraggerLogo;
+                case TideSearchEngine _:
+                    return ImageResources.CruxLogo; // Tide is part of Crux
+                case DiannSearchEngine _:
+                    return ImageResources.DiannLogo;
+                case OspreySearchEngine _:
+                    return ImageResources.OspreyLogo;
+                default:
+                    return null;
+            }
         }
 
         // Arrange and populate the search engine blurb, if any, below the search engine logo
@@ -1055,7 +1079,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                             false, MessageBoxButtons.YesNo);
                         if (result != DialogResult.Yes)
                             return;
-                        Settings.Default.SearchSettingsPresets.Remove(existingPreset);
+                        Settings.Default.SearchSettingsPresets = Settings.Default.SearchSettingsPresets.ChangeRemove(existingPreset);
                     }
 
                     _documentContainer.AddImportedPreset(preset);

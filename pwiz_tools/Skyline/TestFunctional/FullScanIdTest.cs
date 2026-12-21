@@ -77,8 +77,7 @@ namespace pwiz.SkylineTestFunctional
             WaitForConditionUI(() => buildLibraryDlg.Grid.ScoreTypesLoaded);
             WaitForOpenForm<BuildLibraryDlg>(); // Files page
             OkDialog(buildLibraryDlg, buildLibraryDlg.OkWizardPage);
-            Assert.IsTrue(WaitForCondition(() =>
-                peptideSettingsUI.AvailableLibraries.Contains(libraryName)));
+            WaitForConditionUI(() => peptideSettingsUI.AvailableLibraries.Contains(libraryName));
 
             // Add the library to the document
             RunUI(() => peptideSettingsUI.PickedLibraries = new[] { libraryName });
