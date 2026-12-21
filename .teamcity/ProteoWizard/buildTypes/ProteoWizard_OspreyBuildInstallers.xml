@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<build-type xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" uuid="9bf02e09-c4c5-42cf-b043-a50eea5172b9" xsi:noNamespaceSchemaLocation="https://www.jetbrains.com/teamcity/schemas/2025.3/project-config.xsd">
+  <name>Osprey - Build installers</name>
+  <description>On click: packages the chosen commit of Osprey (win-x64 and linux-x64 ZIPs, the Setup.exe), tests the installer, and keeps the packages as this build's artifacts for 30 days. Unsigned by default, for a test build of a branch to share; check "Sign" for a release candidate (3 KeyLocker signatures: Osprey.exe, the uninstaller, the Setup.exe). Nothing here is a release: "Osprey - Release" makes a signed master build one.</description>
+  <settings>
+    <options>
+      <option name="buildNumberPattern" value="%build.counter% (%system.build.vcs.number%)" />
+      <option name="checkoutDirectory" value="osprey-release" />
+      <option name="checkoutMode" value="ON_AGENT" />
+      <option name="executionTimeoutMin" value="60" />
+    </options>
+    <parameters>
+      <param name="osprey.sign" value="false" spec="checkbox checkedValue='true' uncheckedValue='false' label='Sign' description='Sign Osprey.exe, the uninstaller and the Setup.exe with the KeyLocker certificate (3 of the yearly signatures). Needed for a release candidate; leave off for a test build.' display='prompt'" />
+      <param name="sign.cert.file" value="C:\KeyLocker\University of Washington (MacCoss Lab).crt" spec="text label='Signing certificate' description='Path on the signing agent (MacCoss TeamCity Agent 1) to the public certificate (.crt) of the KeyLocker key' validationMode='not_empty' display='normal'" />
+      <param name="sign.key.alias" value="key_637015839" spec="text label='KeyLocker key alias' description='The KeyLocker keypair alias a signed build is signed with' validationMode='not_empty' display='normal'" />
+    </parameters>
+    <build-runners order="Prepare_release, Clean, Package, Test_installer, Describe">
+      <runner id="Prepare_release" name="Clear earlier runs' packages" type="simpleRunner">
+        <parameters>
+          <param name="script.content"><![CDATA[REM This checkout persists between runs, and package.ps1 names its packages by version
+if exist pwiz_tools\Osprey\dist rmdir /s /q pwiz_tools\Osprey\dist
+exit /b 0]]></param>
+          <param name="teamcity.step.mode" value="default" />
+          <param name="use.custom.script" value="true" />
+        </parameters>
+      </runner>
+      <runner id="Clean" name="Clean build outputs" type="simpleRunner">
+        <parameters>
+          <param name="script.content"><![CDATA[REM Build from scratch: an incremental build would carry earlier commits' outputs into the packages
+call clean.bat]]></param>
+          <param name="teamcity.step.mode" value="default" />
+          <param name="use.custom.script" value="true" />
+        </parameters>
+      </runner>
+      <runner id="Package" name="Package Osprey" type="simpleRunner">
+        <parameters>
+          <param name="script.content"><![CDATA[REM Both ZIPs (win-x64, linux-x64) and the Setup.exe, with the vendor readers; package.ps1
+REM publishes each as an artifact of this build. With "Sign", Osprey.exe, the uninstaller and
+REM the Setup.exe are signed; the Linux package has no Windows signature to carry.
+set SIGN_ARGS=
+if "%osprey.sign%"=="true" set SIGN_ARGS=-Sign -SignKeyAlias %sign.key.alias% -SignCertFile "%sign.cert.file%"
+pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Osprey\package.ps1 -TeamCity -Setup -IAgreeToVendorLicenses %%SIGN_ARGS%%]]></param>
+          <param name="teamcity.step.mode" value="default" />
+          <param name="use.custom.script" value="true" />
+        </parameters>
+      </runner>
+      <runner id="Test_installer" name="Test the installer" type="simpleRunner">
+        <parameters>
+          <param name="script.content"><![CDATA[REM Installs the Setup.exe per-user in a temporary folder, runs Osprey.exe, checks every
+REM signature of a signed build, and uninstalls
+set CERT_ARGS=
+if "%osprey.sign%"=="true" set CERT_ARGS=-SignCertFile "%sign.cert.file%"
+pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Osprey\Installer\Test-OspreyInstaller.ps1 -Setup pwiz_tools\Osprey\dist -ExpectVendorEulas %%CERT_ARGS%%]]></param>
+          <param name="teamcity.step.mode" value="default" />
+          <param name="use.custom.script" value="true" />
+        </parameters>
+      </runner>
+      <runner id="Describe" name="Record what was built" type="simpleRunner">
+        <parameters>
+          <param name="script.content"><![CDATA[REM release-info.json: the version, the commit, and each package's SHA-256 and signature.
+REM "Osprey - Release" checks the packages against it before it releases them.
+pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\misc\Publish-InstallerRelease.ps1 -Mode Describe -Product Osprey -InstallerDir pwiz_tools\Osprey\dist -Commit %build.vcs.number% -TeamCity]]></param>
+          <param name="teamcity.step.mode" value="default" />
+          <param name="use.custom.script" value="true" />
+        </parameters>
+      </runner>
+    </build-runners>
+    <vcs-settings>
+      <vcs-entry-ref root-id="ProteoWizard_PwizGithubMasterWithPRs" />
+    </vcs-settings>
+    <requirements>
+      <!-- The KeyLocker tools and credentials are only on this agent -->
+      <equals id="RQ_signing_agent" name="teamcity.agent.name" value="MacCoss TeamCity Agent 1" />
+    </requirements>
+    <build-triggers />
+    <!-- No build here is kept for good: a release is archived by "Osprey - Release", and a test
+         build or a scrapped release candidate expires -->
+    <cleanup>
+      <policy type="days" cleanup-level="ARTIFACTS">
+        <parameters>
+          <param name="artifactPatterns" value="+:**/*" />
+          <param name="keepDays.count" value="30" />
+        </parameters>
+      </policy>
+    </cleanup>
+  </settings>
+</build-type>
