@@ -341,8 +341,6 @@ end;
   display-name code the [Setup] section routes through. }
 #include "common\InstallType.iss"
 
-[Code]
-function IsOurPrivateRuntime(): Boolean;
-begin
-  Result := FileExists(ExpandConstant('{app}\dotnet\private-runtime.txt'));
-end;
+{ IsOurPrivateRuntime for [InstallDelete], and the refusal of a folder that already has
+  someone else's dotnet directory in it. }
+#include "common\PrivateDotNetRuntime.iss"

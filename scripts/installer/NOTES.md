@@ -96,6 +96,8 @@ scripts/installer/
 │   ├── DotNetDesktopRuntime.iss   the NoNetRuntime check for an installed runtime
 │   ├── PrivateDotNetRuntime.ps1   makes a stage's executables look for a runtime
 │   │                              beside them, and puts the pinned runtime there
+│   ├── PrivateDotNetRuntime.iss   which {app}\dotnet is ours; refuses a folder
+│   │                              with someone else's
 │   ├── RewriteAppHost.proj        the step that rewrites one executable
 │   └── InstallType.iss            standard vs version-specific install page
 ├── build.ps1              ← orchestrator: refresh pins → dotnet build →
@@ -123,7 +125,7 @@ scripts/installer/
 
 `pwiz_tools/Osprey/Installer/Setup.iss` and
 `pwiz_tools/Skyline/Executables/Installer/Setup.iss` are built the same way (a
-`.ps1` stages a build output and runs ISCC) and `#include` the two files under
+`.ps1` stages a build output and runs ISCC) and `#include` the files under
 `common/` rather than carrying their own copies:
 
 - `DotNetDesktopRuntime.iss` - the runtime detection, the bundled-EXE `[Files]` +
@@ -134,6 +136,9 @@ scripts/installer/
   `{code:...}` functions `AppId`, `DefaultDirName`-adjustment and
   `UninstallDisplayName` route through. pwiz-sharp and Osprey use it; Skyline
   does not (a Skyline channel always upgrades in place).
+- `PrivateDotNetRuntime.iss` - `IsOurPrivateRuntime` for `[InstallDelete]`, and
+  a `PrepareToInstall` that refuses a folder with someone else's `dotnet`
+  directory in it. pwiz-sharp and Skyline use it.
 
 Both attach their event handlers with Inno 6.1+ event attributes
 (`<event('InitializeWizard')>` etc.), so an including script keeps its own
@@ -192,11 +197,9 @@ same arrangement). Installing only copies files. How it works, and what it costs
   uses, and the program fails to start even with .NET 10 installed.
 - **And the NoNetRuntime installer uses a `dotnet` folder too.** Its executables
   are the same files, so one installed into a folder that already has a `dotnet`
-  directory runs on that, not on the machine's .NET. Our installers leave none
-  behind: `[InstallDelete]` removes ours before every install, NoNetRuntime
-  included. The case left is installing into a folder holding someone else's
-  `dotnet` without .NET 10 (a portable SDK of another version), which fails to
-  start. That is accepted as too unlikely to design around.
+  directory would run on that, not on the machine's .NET. Our installers leave
+  none behind (`[InstallDelete]` below), and every variant refuses a folder that
+  already has someone else's `dotnet` directory in it.
 - **So the build proves it.** `build.ps1` runs the staged msconvert with the .NET
   host's trace on and fails unless it reports the app-relative runtime, which the
   host writes only when it took the runtime from the folder; Installer.Tests does
@@ -208,7 +211,11 @@ same arrangement). Installing only copies files. How it works, and what it costs
 upgrade in place never leaves an older runtime version beside the new one. It
 does so only when the folder holds the `private-runtime.txt` marker the build
 puts there: an install can be pointed at any folder, and a `dotnet` directory
-that is not ours must not be deleted.
+that is not ours must not be deleted. A `dotnet` directory without the marker
+makes the install stop before copying anything (`PrepareToInstall` in
+`common/PrivateDotNetRuntime.iss`): copying our runtime into it would add the
+marker, and the next install would then delete the whole directory, someone
+else's files included.
 
 This is cheaper to maintain than two parallel `.iss` files (the bulk of the
 script - install dirs, shortcuts, registry entries, AppId - is identical and

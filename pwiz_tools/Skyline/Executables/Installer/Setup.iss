@@ -269,11 +269,11 @@ Filename: "{app}\{#MyAppExe}"; Flags: nowait runasoriginaluser; \
 ; into the same %ProgramFiles% folder; refuse a per-machine install over it.
 #include "..\..\..\..\scripts\installer\common\LegacyMsi.iss"
 
+{ IsOurPrivateRuntime for [InstallDelete], and the refusal of a folder that already has
+  someone else's dotnet directory in it. }
+#include "..\..\..\..\scripts\installer\common\PrivateDotNetRuntime.iss"
+
 [Code]
-function IsOurPrivateRuntime(): Boolean;
-begin
-  Result := FileExists(ExpandConstant('{app}\dotnet\private-runtime.txt'));
-end;
 
 #if SkylineAppName == "Skyline"
   #define LegacyMsiUpgradeCode "{AADA455D-DB0C-4245-A844-AB81329B9E4F}"
