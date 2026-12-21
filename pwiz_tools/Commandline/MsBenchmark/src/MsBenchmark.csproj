@@ -27,6 +27,24 @@
     <ProjectReference Include="$(PwizRepoRoot)pwiz\data\vendor_readers\UNIFI\UNIFI.csproj" />
     <ProjectReference Include="$(PwizRepoRoot)pwiz\data\vendor_readers\UIMF\UIMF.csproj" />
     <ProjectReference Include="$(PwizRepoRoot)pwiz\data\vendor_readers\Mobilion\Mobilion.csproj" />
+    <!-- Runtime-only plugin; see the identical block in MsConvert.csproj. -->
+    <ProjectReference Include="$(PwizRepoRoot)pwiz\data\vendor_readers\Sciex\Wiff2\Sciex.Wiff2.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <OutputItemType>Content</OutputItemType>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </ProjectReference>
+    <ProjectReference Include="$(PwizRepoRoot)pwiz\data\vendor_readers\Sciex\OfxLoggingStub\OfxLoggingStub.csproj"
+                      Condition="'$(NativeVendorsAvailable)' == 'true'">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <OutputItemType>Content</OutputItemType>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </ProjectReference>
   </ItemGroup>
+
+  <!-- VC++ redistributable beside the vendor DLLs; see the targets file. -->
+  <Import Project="$(PwizToolsRoot)\Shared\Lib\VendorNativeCrt.targets" />
+
+  <!-- The wiff2\ plugin folder; see the targets file. -->
+  <Import Project="$(PwizToolsRoot)\Shared\Lib\SciexWiff2Staging.targets" />
 
 </Project>

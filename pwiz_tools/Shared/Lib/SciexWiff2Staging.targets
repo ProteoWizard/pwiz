@@ -1,7 +1,7 @@
 <Project>
 
   <!-- Side-by-side wiff2 dlls, for every project whose output loads the Sciex wiff2 plugin
-       (Pwiz.Vendor.Sciex.Wiff2.dll): msconvert, MsDiff, SeeMS, MSConvertGUI and Sciex.Tests.
+       (Pwiz.Vendor.Sciex.Wiff2.dll): msconvert, MsDiff, msbenchmark, SeeMS, MSConvertGUI and Sciex.Tests.
        Import this file in each; without the wiff2\ folder every .wiff2 fails to open.
 
        Skyline reads .wiff2 in-process too but does not import this file: it gets wiff2\ by
