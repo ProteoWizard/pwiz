@@ -69,12 +69,8 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\misc\Publish-InstallerRele
       <vcs-entry-ref root-id="ProteoWizard_PwizGithubMasterWithPRs" />
     </vcs-settings>
     <requirements>
-      <!-- The KeyLocker tools and credentials are only on this agent -->
       <equals id="RQ_signing_agent" name="teamcity.agent.name" value="MacCoss TeamCity Agent 1" />
     </requirements>
-    <build-triggers />
-    <!-- No build here is kept for good: a release is archived by "Osprey - Release", and a test
-         build or a scrapped release candidate expires -->
     <cleanup>
       <policy type="days" cleanup-level="ARTIFACTS">
         <parameters>
@@ -85,3 +81,4 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\misc\Publish-InstallerRele
     </cleanup>
   </settings>
 </build-type>
+

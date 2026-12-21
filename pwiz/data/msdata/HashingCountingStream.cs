@@ -36,6 +36,13 @@ internal sealed class HashingCountingStream : Stream
     /// <summary>Returns the SHA-1 digest of everything written while hashing was active.</summary>
     public byte[] GetCurrentHash() => _hash.GetCurrentHash();
 
+    /// <summary>Adds bytes to the hash that the XmlWriter has not yet written to the stream (the
+    /// '&gt;' it holds back after a start tag), without writing them.</summary>
+    public void AppendToHash(ReadOnlySpan<byte> bytes)
+    {
+        if (_hashActive) _hash.AppendData(bytes);
+    }
+
     /// <summary>Stops appending to the hash. Any bytes written after this are excluded from the digest.</summary>
     public void StopHashing() => _hashActive = false;
 
