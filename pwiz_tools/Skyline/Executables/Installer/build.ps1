@@ -379,10 +379,15 @@ Invoke-Iscc -OutputBaseFilename $setupName -StageDir $privateStageDir
 Invoke-Iscc -OutputBaseFilename $lightSetupName -StageDir $stagingDir -ExtraDefines @('/DNoNetRuntime')
 
 # 7. Record what was built, and report.
-if (-not $Commit) { $Commit = (git -C $repoRoot rev-parse HEAD).Trim() }
-& (Join-Path $repoRoot 'scripts\misc\Publish-InstallerRelease.ps1') -Mode Describe -Product $productName -Version $appVersion `
-    -InstallerDir $OutputDir -InstallUrl $installUrl -Commit $Commit
-if ($LASTEXITCODE -ne 0) { throw "Recording the build in release-info.json failed (exit $LASTEXITCODE)" }
+#    Only a product named in letters, digits and hyphens can be released on TeamCity; a
+#    private build under any other name is still built, without the record.
+if ($productName -match '^[A-Za-z0-9-]+$') {
+    if (-not $Commit) { $Commit = (git -C $repoRoot rev-parse HEAD).Trim() }
+    & (Join-Path $repoRoot 'scripts\misc\Publish-InstallerRelease.ps1') -Mode Describe -Product $productName -Version $appVersion `
+        -InstallerDir $OutputDir -InstallUrl $installUrl -Commit $Commit
+    if ($LASTEXITCODE -ne 0) { throw "Recording the build in release-info.json failed (exit $LASTEXITCODE)" }
+}
+else { Write-Host "No release-info.json: '$productName' is not a name the TeamCity release takes (letters, digits, hyphens)." -ForegroundColor Yellow }
 Write-Host ""
 foreach ($base in @($setupName, $lightSetupName)) {
     $setupPath = Join-Path $OutputDir "$base.exe"

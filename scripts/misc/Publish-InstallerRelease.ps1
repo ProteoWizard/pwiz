@@ -187,8 +187,9 @@ if ($Mode -eq 'Describe') {
         $Version = $setups[0].BaseName.Substring("$Product-Setup-".Length)
     }
     # This product's and version's files only: a folder built in more than once holds earlier ones too
-    $found = @(Get-ChildItem -LiteralPath $InstallerDir -File | Sort-Object Name |
-        Where-Object { $_.Extension -in '.exe', '.zip' -and $_.Name.StartsWith("$Product-") -and $_.Name.Contains($Version) })
+    # <Product>-Setup-<version>.exe, <Product>-<version>.zip, with Skyline's NoNetRuntime- and Osprey's -<platform>
+    $ownName = '^' + [regex]::Escape($Product) + '-(NoNetRuntime-)?(Setup-)?' + [regex]::Escape($Version) + '(-[A-Za-z0-9-]+)?\.(exe|zip)$'
+    $found = @(Get-ChildItem -LiteralPath $InstallerDir -File | Sort-Object Name | Where-Object { $_.Name -match $ownName })
     if ($found.Count -eq 0) { Fail "No $Product $Version installers (.exe, .zip) in $InstallerDir" }
     $files = foreach ($file in $found) {
         $entry = [ordered]@{ name = $file.Name; sha256 = (Get-Sha256 $file.FullName) }
@@ -225,7 +226,7 @@ if (-not $WorkDir) { Fail '-Mode Release needs -WorkDir, an empty folder to gath
 if ([bool]$BuildId -eq [bool]$SourceDir) { Fail '-Mode Release needs one of -BuildId (a TeamCity build) or -SourceDir (a local folder)' }
 # -WorkDir is emptied, so it must not be, or hold, the folder to release or the folder to publish to
 $workFull = [IO.Path]::GetFullPath($WorkDir).TrimEnd('\', '/')
-foreach ($other in @($SourceDir, $(if ($PublishTo -notmatch '^https://') { $PublishTo }))) {
+foreach ($other in @($SourceDir) + @($PublishTo -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -notmatch '^https://' })) {
     if (-not $other) { continue }
     $otherFull = [IO.Path]::GetFullPath($other).TrimEnd('\', '/')
     if ("$otherFull\".StartsWith("$workFull\", [StringComparison]::OrdinalIgnoreCase)) { Fail "-WorkDir $WorkDir would be emptied, and it is or holds $other" }
@@ -300,7 +301,8 @@ $tag = "$($info.product)-$($info.version)"
 # The download folder: the one the build names as its own, which must be one this config
 # publishes to; without that, the one folder this config has
 $folders = @($PublishTo -split ',' | Where-Object { $_.Trim() } | ForEach-Object { Get-FolderKey $_ })
-if ($folders.Count -gt 0) {
+if ($folders.Count -eq 1 -and $folders[0] -notmatch '^https://') { $PublishTo = $folders[0] }   # a local trial: as given
+elseif ($folders.Count -gt 0) {
     if ($info.installUrl) {
         $own = Get-FolderKey $info.installUrl
         if ($own -match '^(.+)[/\\]test$') {
@@ -328,8 +330,16 @@ if ($SignCertFile) {
     $expectedThumbprint = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new((Resolve-Path -LiteralPath $SignCertFile).Path).Thumbprint
 }
 elseif ($real) { Fail 'A release needs -SignCertFile, the certificate its installers must be signed with' }
-foreach ($file in @($info.files) + @($info.replaced | Where-Object { $_ })) {
+# Only the product's download page and update manifest are ever replaced; any other name could
+# be an installer that is already published
+$manifestName = "$($info.product).json"
+$replaced = @($info.replaced | Where-Object { $_ })
+foreach ($file in $replaced) {
+    if ($file.name -notin "$($info.product).html", $manifestName) { Fail "$sourceName's $InfoName asks to replace '$($file.name)', which is not this product's download page or update manifest" }
+}
+foreach ($file in @($info.files) + $replaced) {
     if ($file.name -notmatch '^[A-Za-z0-9._-]+$' -or $file.name -eq $InfoName) { Fail "$sourceName's $InfoName names a file '$($file.name)'" }
+    if ($file.name -in "$($info.product).html", $manifestName -and $file -notin $replaced) { Fail "$sourceName's $InfoName lists '$($file.name)' as an installer" }
     $path = Join-Path $WorkDir $file.name
     try { & $fetch $file.name $path }
     catch { Fail "Could not get $($file.name) from ${sourceName}: $($_.Exception.Message)" }
@@ -435,19 +445,26 @@ else {
     }
     # The download page and the update manifest are the same names for every version, so a
     # release replaces them: after the installers they point at are in place, the manifest last
-    $toReplace = foreach ($file in @($info.replaced | Where-Object { $_ })) {
+    $toReplace = foreach ($file in $replaced) {
         $target = Join-Target $targetDir $file.name
         try { $existing = Get-TargetSha256 $target }
         catch { Fail "Could not check ${target}: $($_.Exception.Message)" }
         if ($existing -eq $file.sha256) { Write-Host "    already current: $($file.name)"; continue }
-        if ($existing -and $file.name -eq $info.manifest -and -not $AllowOlder) {
+        if ($existing -and $file.name -eq $manifestName -and -not $AllowOlder) {
             $download = Join-Path $WorkDir '.published-manifest'
+            $liveVersion = $null
             try {
-                if ($isUrl) { Invoke-WebDav GET $target @{ OutFile = $download } | Out-Null } else { Copy-Item -LiteralPath $target -Destination $download }
+                if ($isUrl) {
+                    $response = Invoke-WebDav GET $target @{ OutFile = $download; PassThru = $true }
+                    if ($response.StatusCode -ne 200) { throw "GET answered $($response.StatusCode)" }
+                }
+                else { Copy-Item -LiteralPath $target -Destination $download }
                 $liveVersion = (Get-Content -Raw -LiteralPath $download | ConvertFrom-Json).version
             }
             catch { Fail "Could not read the published ${target}: $($_.Exception.Message)" }
             finally { Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue }
+            # A manifest that names no readable version cannot be shown to be older
+            if ("$liveVersion" -notmatch '^\d+(\.\d+){1,3}$') { Fail "$target names version '$liveVersion', which cannot be compared with $($info.version). Replacing it needs -AllowOlder." }
             if ([version]$liveVersion -gt [version]$info.version) {
                 Fail "$target names version $liveVersion, newer than $($info.version). Going back to an earlier release needs -AllowOlder."
             }
@@ -487,12 +504,22 @@ else {
         foreach ($file in $toReplace) {
             $target = Join-Target $targetDir $file.name
             try {
+                # Uploaded whole under a temporary name and checked before it takes the live
+                # file's place, so installed copies never read half a manifest
+                $partial = "$target.partial"
                 if ($isUrl) {
-                    $response = Invoke-WebDav PUT $target @{ InFile = (Join-Path $WorkDir $file.name); ContentType = 'application/octet-stream' }
-                    if ($response.StatusCode -notin 200, 201, 204) { throw "PUT answered $($response.StatusCode)" }
+                    $response = Invoke-WebDav PUT $partial @{ InFile = (Join-Path $WorkDir $file.name); ContentType = 'application/octet-stream' }
+                    if ($response.StatusCode -notin 200, 201, 204) { throw "PUT $partial answered $($response.StatusCode)" }
+                    if ((Get-TargetSha256 $partial) -ne $file.sha256) { Remove-Target $partial; throw 'the uploaded copy is not the file the build recorded' }
+                    $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'T' } }
+                    if ($response.StatusCode -notin 201, 204) { throw "MOVE over $target answered $($response.StatusCode)" }
                     if ((Get-TargetSha256 $target -Anonymous) -ne $file.sha256) { throw 'downloaded without signing in, it is not the file that was uploaded' }
                 }
-                else { Copy-Item -LiteralPath (Join-Path $WorkDir $file.name) -Destination $target -Force }
+                else {
+                    Copy-Item -LiteralPath (Join-Path $WorkDir $file.name) -Destination $partial -Force
+                    if ((Get-Sha256 $partial) -ne $file.sha256) { throw "the copy $partial does not match the build's" }
+                    Move-Item -LiteralPath $partial -Destination $target -Force
+                }
             }
             # The installers stay: they are this version's, and running the release again finishes it
             catch { Fail "Could not replace ${target}: $($_.Exception.Message). The installers are published; run the release again to finish it." }
