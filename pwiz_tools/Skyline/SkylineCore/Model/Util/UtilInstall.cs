@@ -275,7 +275,7 @@ namespace pwiz.Skyline.Model.Util
             {
                 Trace.WriteLine(@"# (ReSharper Analysis Trace) " + message);
             }
-            Console.WriteLine(@"# " + message);
+            Console.WriteLine(@"# " + message); // Purposely using Console here
         }
 
         public static bool DownloadRequiredFiles(IEnumerable<FileDownloadInfo> filesToDownload, IProgressMonitor waitBroker)
