@@ -275,7 +275,7 @@ the two clicks:
 
 Run on any other branch, the release config makes a *test release* of any build,
 signed or not: the same checks, no Git tag, the upload in the download folder's
-`release-test` subfolder, and artifacts that expire. That is how to try the release steps themselves.
+`test` subfolder, and artifacts that expire. That is how to try the release steps themselves.
 
 A build that is never released needs no cleanup: it expires. To withdraw a release
 that was made, delete its `Osprey-<version>` tag on GitHub, remove its files from

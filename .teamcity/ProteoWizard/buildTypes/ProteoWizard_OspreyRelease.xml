@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <build-type xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" uuid="08da13aa-ba72-4f55-bf7a-6660bb55018f" xsi:noNamespaceSchemaLocation="https://www.jetbrains.com/teamcity/schemas/2025.3/project-config.xsd">
   <name>Osprey - Release</name>
-  <description>On click, on master: makes a signed master build of "Osprey - Build installers" a release. Downloads that build's packages, checks them against what the build recorded and checks their signatures again, uploads them to the download folder on skyline.ms, tags the commit Osprey-&lt;version&gt; on GitHub, and keeps the packages as this build's artifacts permanently (the release archive). Run on any other branch it makes a test release of any build: the same checks, no Git tag, the release-test subfolder on skyline.ms, and artifacts that expire.</description>
+  <description>On click, on master: makes a signed master build of "Osprey - Build installers" a release. Downloads that build's packages, checks them against what the build recorded and checks their signatures again, uploads them to the download folder on skyline.ms, tags the commit Osprey-&lt;version&gt; on GitHub, and keeps the packages as this build's artifacts permanently (the release archive). Run on any other branch it makes a test release of any build: the same checks, no Git tag, the test subfolder on skyline.ms, and artifacts that expire.</description>
   <settings>
     <options>
       <option name="buildNumberPattern" value="%build.counter% (%release.build.id%)" />
@@ -14,7 +14,7 @@
       <param name="release.dryrun" value="" spec="checkbox checkedValue='-DryRun' uncheckedValue='' label='Dry run' description='Check everything and report what would be done, without copying, tagging or keeping anything' display='normal'" />
       <param name="release.github.token.file" value="C:\KeyLocker\release-github-token.txt" spec="text label='GitHub token file' description='A file on the agent holding a GitHub token that may create tags in ProteoWizard/pwiz. No such file: the release is not tagged, and says so.' display='normal'" />
       <param name="release.upload.key.file" value="C:\KeyLocker\skyline-upload-apikey.txt" spec="text label='skyline.ms API key file' description='A file on the agent holding the LabKey API key of a skyline.ms user that may write to the download folder. No such file: nothing is uploaded to skyline.ms, and the release says so.' display='normal'" />
-      <param name="release.publish.to" value="https://skyline.ms/_webdav/home/software/Osprey/installers/%%40files/" spec="text label='Download folder' description='The WebDAV folder on skyline.ms users download Osprey from. A test release uploads to its release-test subfolder.' display='normal'" />
+      <param name="release.publish.to" value="https://skyline.ms/_webdav/home/software/Osprey/installers/%%40files/" spec="text label='Download folder' description='The WebDAV folder on skyline.ms users download Osprey from. A test release uploads to its test subfolder.' display='normal'" />
       <param name="sign.cert.file" value="C:\KeyLocker\University of Washington (MacCoss Lab).crt" spec="text label='Signing certificate' description='Path on the agent to the public certificate (.crt) a release must be signed with' validationMode='not_empty' display='normal'" />
     </parameters>
     <build-runners order="Release">

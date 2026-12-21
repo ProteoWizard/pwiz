@@ -25,7 +25,7 @@
     A real release needs all of: a signed build of the default branch (or a -ReleaseBranch),
     that was not a personal build; and a release build that itself runs on such a branch and is
     not personal. Run on any other branch, the release config makes a test release of any
-    build, signed or not: the same checks, the files published to the release-test subfolder
+    build, signed or not: the same checks, the files published to the test subfolder
     of -PublishTo instead, no Git tag, and artifacts that expire. -SourceDir (a folder holding
     release-info.json and the installers) does the same without TeamCity, for testing this
     script. -DryRun checks everything and writes nothing outside -WorkDir.
@@ -280,7 +280,7 @@ if ($real) {
     }
 }
 
-# The copy for users: -PublishTo, or its release-test subfolder for a test release. A WebDAV
+# The copy for users: -PublishTo, or its test subfolder for a test release. A WebDAV
 # folder (https://) is written with the upload API key; anything else is
 # a folder on disk.
 $isUrl = $PublishTo -match '^https://'
@@ -334,7 +334,7 @@ function Publish-Target([string]$source, [string]$target, [string]$sha256) {
 if (-not $PublishTo) { Write-Skipped "No -PublishTo folder is configured: $tag was not published for users" }
 elseif ($isUrl -and -not $uploadKey) { Write-Skipped "No upload API key is configured: $tag was not uploaded to $PublishTo" }
 else {
-    $targetDir = if ($real) { $PublishTo.TrimEnd('/', '\') } else { Join-Target $PublishTo 'release-test' }
+    $targetDir = if ($real) { $PublishTo.TrimEnd('/', '\') } else { Join-Target $PublishTo 'test' }
     if (-not $isUrl -and -not (Test-Path -LiteralPath $PublishTo -PathType Container)) {
         Fail "The folder $PublishTo is not reachable from $([Environment]::MachineName) as $([Environment]::UserName)"
     }
