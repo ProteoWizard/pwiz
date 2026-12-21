@@ -414,8 +414,9 @@ function Get-WebDavAnswer($response) {
     "$($response.StatusCode)$(if ($text) { " ($text)" })"
 }
 # Puts the checked temporary copy in the live file's place. One rename is best, since no reader
-# ever sees the file missing or half written; a server that refuses it gets the next best way,
-# and the log says which way worked.
+# ever sees the file missing or half written. A server that refuses it gets what FileSaver in
+# CommonUtil does: the live file is renamed away, the new one renamed into place, and the old one
+# put back if that fails. Writing over the live file is the last resort. The log says which way worked.
 function Move-Replacement([string]$partial, [string]$target, [string]$source) {
     $tried = @()
     $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'T' } }
@@ -427,6 +428,23 @@ function Move-Replacement([string]$partial, [string]$target, [string]$source) {
         $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'F' } }
         if ($response.StatusCode -in 201, 204) { Write-Host "    $($tried[-1]); renamed without overwrite instead"; return }
         $tried += "MOVE without overwrite answered $(Get-WebDavAnswer $response)"
+    }
+    else {
+        $old = "$target.old"
+        try { Remove-Target $old } catch { $tried += "removing an earlier $old failed: $($_.Exception.Message)" }
+        $response = Invoke-WebDav MOVE $target @{ Headers = @{ Destination = $old; Overwrite = 'F' } }
+        if ($response.StatusCode -in 201, 204) {
+            $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'F' } }
+            if ($response.StatusCode -in 201, 204) {
+                Write-Host "    $($tried[0]); renamed the earlier file away and the new one into place instead"
+                try { Remove-Target $old } catch { Write-Host "    could not remove ${old}: $($_.Exception.Message)" }
+                return
+            }
+            $tried += "MOVE into place answered $(Get-WebDavAnswer $response)"
+            $response = Invoke-WebDav MOVE $old @{ Headers = @{ Destination = $target; Overwrite = 'F' } }
+            if ($response.StatusCode -notin 201, 204) { $tried += "putting the earlier file back answered $(Get-WebDavAnswer $response): it is at $old" }
+        }
+        else { $tried += "renaming the earlier file away answered $(Get-WebDavAnswer $response)" }
     }
     # Written straight over the live file: a few kilobytes, so the time a reader could see less is
     # short. A write that leaves something else there is tried once more before giving up, and the
