@@ -138,7 +138,7 @@ namespace TestPerf
             return result;
         }
 
-        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)]
+        [TestMethod, ExclusiveTestData("DIA-TTOF")] // Writes -diaumpire files beside the shared DIA-TTOF data
         public void TestDiaTtofDiaUmpireTutorial()
         {
             // Not yet translated
@@ -156,8 +156,9 @@ namespace TestPerf
             TestTtofData();
         }
 
-        [TestMethod, 
-         NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE), 
+        [TestMethod,
+         NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE),
+         ExclusiveTestData("DIA-TTOF"),
          NoNightlyTesting(TestExclusionReason.EXCESSIVE_TIME)]
         public void TestDiaTtofDiaUmpireTutorialFullFileset()
         {
@@ -203,7 +204,7 @@ namespace TestPerf
             RunTest();
         }
 
-        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)]
+        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE), ExclusiveTestData("DIA-QE")]
         public void TestDiaQeDiaUmpireTutorialExtra()
         {
             ReadExpectedValues("TestDiaQeDiaUmpireTutorialExtra");
@@ -220,8 +221,9 @@ namespace TestPerf
                 TestQeData();
         }
 
-        [TestMethod, 
-         NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE), 
+        [TestMethod,
+         NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE),
+         ExclusiveTestData("DIA-QE"),
          NoNightlyTesting(TestExclusionReason.EXCESSIVE_TIME)] // do not run full filesets for nightly tests
         public void TestDiaQeDiaUmpireTutorialFullFileset()
         {

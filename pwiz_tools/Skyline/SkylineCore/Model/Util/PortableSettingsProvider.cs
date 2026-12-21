@@ -25,6 +25,7 @@ using System.Configuration;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Versioning;
 using System.Security.Principal;
 using System.Xml.Linq;
 
@@ -190,9 +191,7 @@ namespace pwiz.Skyline.Model.Util
         }
 
         /// <summary>
-        /// Whether the folder's owner is the current user, or a group the current user is an
-        /// enabled member of. The latter is how an elevated administrator owns a folder owned by
-        /// Administrators; the same administrator without elevation does not. A folder whose
+        /// Whether the current user owns the folder, by <see cref="IsOwner"/>. A folder whose
         /// owner cannot be read, such as one on a file system without security, counts as owned,
         /// which keeps the settings beside the executable. Off Windows there are no ACLs to read,
         /// and a folder does not count as owned, so the settings go in the user's own folder rather
@@ -209,12 +208,32 @@ namespace pwiz.Skyline.Model.Util
                 if (owner == null)
                     return true;
                 using var identity = WindowsIdentity.GetCurrent();
-                return owner.Equals(identity.User) || new WindowsPrincipal(identity).IsInRole(owner);
+                return IsOwner(identity, owner, folder);
             }
             catch (Exception)
             {
                 return true;
             }
+        }
+
+        /// <summary>
+        /// Whether a user owns a folder with the given owner: the owner is the user, or, for an
+        /// installation for everyone (see <see cref="UninstallRegistry.IsMachineInstallationFolder"/>),
+        /// a group the user is an enabled member of. The latter is how an elevated administrator
+        /// owns a folder the installer made, owned by Administrators; the same administrator
+        /// without elevation does not. Anywhere else a group does not count: a build is also owned
+        /// by Administrators when made by a process with a full administrator token, as on a build
+        /// agent, and every such administrator, service account and container user would then
+        /// share, and write at once, the one user.config beside it.
+        /// </summary>
+        [SupportedOSPlatform("windows")]
+        public static bool IsOwner(WindowsIdentity identity, SecurityIdentifier owner, string folder)
+        {
+            if (owner.Equals(identity.User))
+                return true;
+            // The group test first, since it is cheap and the registry search is not.
+            return new WindowsPrincipal(identity).IsInRole(owner) &&
+                   UninstallRegistry.IsMachineInstallationFolder(folder);
         }
 
         private readonly LocalFileSettingsProvider _applicationScopedProvider = new LocalFileSettingsProvider();

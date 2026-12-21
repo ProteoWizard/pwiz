@@ -1145,6 +1145,10 @@ namespace TestRunner
         /// </summary>
         private const int MISSED_HEARTBEATS_BEFORE_DEAD = 3;
 
+        // How many workers may go away while running one test before the test counts as failed.
+        // Before that it goes back in the queue for another worker, and passing there is passing.
+        private const int MAX_LOST_WORKERS_PER_TEST = 3;
+
         /// <summary>
         /// How long one worker may spend on one dispatch before it is taken to have wedged rather than
         /// to be slow. Generous on purpose - it has to sit above the longest test anyone legitimately
@@ -1262,6 +1266,21 @@ namespace TestRunner
             }
 
             /// <summary>
+            /// How many workers went away while holding this entry, without returning a result.
+            /// </summary>
+            public int LostWorkerCount { get; private set; }
+
+            /// <summary>
+            /// Counts one more worker lost while holding this entry, and says whether it should be
+            /// given another worker: a worker that stops responding once says more about the worker
+            /// than the test, so only the <see cref="MAX_LOST_WORKERS_PER_TEST"/>th one fails it.
+            /// </summary>
+            public bool RecordLostWorker()
+            {
+                return ++LostWorkerCount < MAX_LOST_WORKERS_PER_TEST;
+            }
+
+            /// <summary>
             /// The tools directories running <see cref="Pass"/> will touch, which a worker must have all
             /// of to check this entry out. Normally just the one for the language the entry was queued
             /// under, but pass 1 cycles every language itself, so it needs all of them.
@@ -1283,6 +1302,15 @@ namespace TestRunner
                         PathEx.GetTestDirectoryName(TestInfo.TestMethod.Name, ResolvedCultureName(culture)));
                 }
             }
+
+            /// <summary>
+            /// Everything a worker must claim to check this entry out: its
+            /// <see cref="RequiredToolsDirectories"/>, and the shared test data the test names with
+            /// ExclusiveTestDataAttribute, which no two tests may use at once in any language. The
+            /// data claims are prefixed so that none can ever equal a directory name.
+            /// </summary>
+            public IEnumerable<string> RequiredClaims =>
+                RequiredToolsDirectories.Concat(TestInfo.ExclusiveTestData.Select(name => @"test data: " + name));
 
             /// <summary>
             /// The culture name the CLIENT ends up running under, which is what its tools directory
@@ -1492,7 +1520,7 @@ namespace TestRunner
                 claimed = null;
                 while (queue.TryDequeue(out var candidate))
                 {
-                    var required = candidate.RequiredToolsDirectories.ToList();
+                    var required = candidate.RequiredClaims.ToList();
 
                     // Nothing is ever going to free these, so this entry can never run. Putting it back
                     // would leave the queue permanently non-empty, and no worker would ever conclude
@@ -1591,7 +1619,10 @@ namespace TestRunner
 
             // check docker daemon is working and build always_up_runner if necessary
             if (dockerWorkerCount > 0)
+            {
                 CheckDocker(commandLineArgs);
+                WorkerFirewall.EnsureWorkersCanConnect();
+            }
 
             // open socket that listens for workers to connect
             // workerNames is declared out here so the teardown scope can read the names as they
@@ -1868,12 +1899,56 @@ namespace TestRunner
                                     bool wedged = !gotResult && workerInfo.Wedged;
                                     if (!gotResult && !wedged)
                                     {
+                                        // A worker given up on for missed heartbeats may still be running
+                                        // its test, starved of CPU rather than dead. Stop its container
+                                        // before its claims are released below, or the next worker to take
+                                        // the same tools directory or test data would share it with a
+                                        // process still using it.
+                                        if (!workerName.Contains(HOST_WORKER_NAME) && !cts.IsCancellationRequested)
+                                        {
+                                            try
+                                            {
+                                                RunTests.RunCommand("docker", $"kill {workerName}", $"Failed to stop {workerName}");
+                                            }
+                                            catch (Exception e)
+                                            {
+                                                // Usually gone already, which is the outcome wanted
+                                                Console.Error.WriteLine(e.Message);
+                                            }
+                                        }
                                         // Put it back even when the run is being cancelled and nobody
                                         // will pick it up again. A test that got no result did not run,
                                         // and leaving it in the queue is what lets the end of the run
-                                        // notice that and say so instead of reporting success.
-                                        Console.Error.WriteLine($"No result for test {workerInfo.CurrentTest}; requeuing...");
-                                        QueueFor(testInfo).Enqueue(testInfo);
+                                        // notice that and say so instead of reporting success. Only a
+                                        // test that has now lost MAX_LOST_WORKERS_PER_TEST workers stays
+                                        // out, failed: by then it is the likelier cause.
+                                        if (testInfo.RecordLostWorker() || cts.IsCancellationRequested)
+                                        {
+                                            Console.Error.WriteLine($"No result for test {workerInfo.CurrentTest}; requeuing " +
+                                                                    $"(worker {testInfo.LostWorkerCount} of {MAX_LOST_WORKERS_PER_TEST} it may lose)...");
+                                            QueueFor(testInfo).Enqueue(testInfo);
+                                        }
+                                        else
+                                        {
+                                            Interlocked.Increment(ref testsFailed);
+                                            // The !!! shape Report() and SkylineNightly parse, in the log
+                                            lock (workerInfoByName)
+                                            {
+                                                foreach (var line in new[]
+                                                {
+                                                    $"!!! {testName} FAILED",
+                                                    $"{MAX_LOST_WORKERS_PER_TEST} workers stopped responding while running " +
+                                                    $"{workerInfo.CurrentTest}, each given up on without a result, so the test " +
+                                                    @"is not tried again. No stack trace: nothing came back from the workers.",
+                                                    @"!!!"
+                                                })
+                                                {
+                                                    Console.WriteLine(line);
+                                                    log?.WriteLine(line);
+                                                }
+                                                log?.Flush();
+                                            }
+                                        }
                                     }
 
                                     // Only stop counting this test as in flight once it is either queued
@@ -1951,26 +2026,16 @@ namespace TestRunner
                                     // pair it usually is, which would mean never noticing a worker died
                                     if (workerInfo.Retired || cts.IsCancellationRequested)
                                         return;
-                                    // Reported as a FAILURE of the TEST, in the shape Report() and
-                                    // SkylineNightly parse, and written to the LOG rather than only to
-                                    // the console. Deliberately says nothing about WHY the worker went
-                                    // quiet: all this detection knows is that heartbeats stopped, and a
-                                    // container starved of CPU can miss its window while its test runs
-                                    // on - see MISSED_HEARTBEATS_BEFORE_DEAD. The exit code would settle
-                                    // it, but `docker run --rm` deletes the container before anything
-                                    // can ask. What IS known is that no result ever came back, which is
-                                    // a failure of the test whatever caused it.
-                                    // A lost worker used to be one plain line among thousands of
-                                    // results: it named the test but counted for nothing, so a run
-                                    // that shed half its workers still ended saying "No failures" and
-                                    // read as a 40% performance regression instead of five crashes.
-                                    // CurrentTest is "Name/Language/Pass"; the bare name goes on the
-                                    // !!! line because that is what the parsers key on.
-                                    // Only a worker that was HOLDING a test failed one. Between tests it
-                                    // takes nothing down with it, and naming a test there is worse than
-                                    // saying nothing: the !!! shape makes Report() and SkylineNightly
-                                    // record whatever word follows as a failing test, so a placeholder
-                                    // becomes a test called "(no test)" in the failure list.
+                                    // Written to the LOG rather than only to the console, so a run that
+                                    // sheds workers says so. Deliberately says nothing about WHY the
+                                    // worker went quiet: all this detection knows is that heartbeats
+                                    // stopped, and a container starved of CPU can miss its window while
+                                    // its test runs on - see MISSED_HEARTBEATS_BEFORE_DEAD. The exit code
+                                    // would settle it, but `docker run --rm` deletes the container before
+                                    // anything can ask. Not a failure of the test it held: that goes back
+                                    // in the queue for another worker, and fails only when
+                                    // MAX_LOST_WORKERS_PER_TEST workers are lost running it - see where
+                                    // the worker's connection gives up waiting for its result.
                                     var lostTest = workerInfo.CurrentTest;
                                     var report = lostTest == null
                                         ? new[]
@@ -1980,11 +2045,8 @@ namespace TestRunner
                                         }
                                         : new[]
                                         {
-                                            $"!!! {lostTest.Split('/')[0]} FAILED",
                                             $"Worker {workerName} stopped responding while running {lostTest} and " +
-                                            @"was given up on. No result was ever produced for it, and no stack " +
-                                            @"trace: nothing came back from the worker to write one.",
-                                            @"!!!"
+                                            @"was given up on. No result came back for that test."
                                         };
                                     lock (workerInfoByName)   // Every worker's heartbeat runs its own thread
                                     {

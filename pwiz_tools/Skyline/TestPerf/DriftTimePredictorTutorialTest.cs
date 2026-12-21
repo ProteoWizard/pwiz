@@ -55,7 +55,7 @@ namespace TestPerf // This would be in tutorial tests if it didn't take about 10
 
         private const string EXT_ZIP = ".zip";
 
-        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)]
+        [TestMethod, ExclusiveTestData("IMSFiltering")] // The Agilent reader locks the .d files it reads
         public void TestDriftTimePredictorTutorial()
         {
             // Not yet translated

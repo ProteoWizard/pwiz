@@ -25,8 +25,8 @@ REM #       REQUIRED -- without it the vendor-format tests fail to open their in
 REM #   --require-vendor-support  Fail unless vendor support is enabled.
 REM #   --automated  Tag InformationalVersion "(automated build)".
 REM #   --parallel   Spread tests across Docker workers (parallelmode=server).
-REM #       NOTE: most perf tests are marked NoParallelTesting(RESOURCE_INTENSIVE);
-REM #       the default host-sequential run is the reliable mode for them.
+REM #       Tests marked NoParallelTesting still run one at a time on the host. On
+REM #       the MacCoss agents this script turns it on itself (see below).
 REM #
 REM # Environment:
 REM #   SKYLINE_TEST_WORKERS   parallel worker count (1 host + N-1 Docker); default 8.
@@ -70,6 +70,12 @@ set SEQUENTIAL=1
 set ERROR_TEXT=
 
 if "%SKYLINE_TEST_PARALLEL%"=="1" set SEQUENTIAL=0
+REM # The MacCoss lab's own agents (TCA1, TCA26-1, TCA26-2), which all run as maccoss-teamcity,
+REM # run the tests across Docker workers, as tcbuild.bat does; the AWS agents stay sequential.
+REM # The worker count comes from the TeamCity parameter env.PARALLEL_WORKER_COUNT unless
+REM # SKYLINE_TEST_WORKERS is set.
+if /i "%USERNAME%"=="maccoss-teamcity" set SEQUENTIAL=0
+if not defined SKYLINE_TEST_WORKERS if defined PARALLEL_WORKER_COUNT set SKYLINE_TEST_WORKERS=%PARALLEL_WORKER_COUNT%
 if not defined SKYLINE_TEST_WORKERS set SKYLINE_TEST_WORKERS=8
 if not defined SKYLINE_PERF_LANGUAGE set SKYLINE_PERF_LANGUAGE=en
 

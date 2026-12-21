@@ -38,8 +38,9 @@ REM # The zip names are appended by this script, not taken from the caller. For 
 REM # one-off artifact (e.g. SkylineTesterWithTestData.zip) call build.bat directly.
 REM #
 REM # Args are forwarded verbatim to build.bat; see that script for flag
-REM # semantics. TC should pass --automated for the standard CI run, and
-REM # --parallel to spread the tests across Docker workers (needs Docker).
+REM # semantics. TC should pass --automated for the standard CI run. --parallel
+REM # spreads the tests across Docker workers (needs Docker); this script adds it
+REM # itself on the MacCoss agents (see PARALLEL_ARG below).
 REM #
 REM # Scope note:
 REM #   build.bat builds and stages every test project, TestTutorial and TestPerf
@@ -97,6 +98,15 @@ for %%A in (%*) do if /i "%%~A"=="--with-tutorial-perf" set TUTORIAL_ARG=
 REM # TestConnected stays out unconditionally - see the scope note above.
 set CONNECTED_ARG=--skip-connected-tests
 
+REM # The MacCoss lab's own agents (TCA1, TCA26-1, TCA26-2), which all run as maccoss-teamcity,
+REM # have Docker in Windows-container mode and the always_up_runner image, so the full suite
+REM # runs there across Docker workers. The AWS agents stay sequential: Docker has never been
+REM # dependable on them. The worker count comes from the TeamCity parameter
+REM # env.PARALLEL_WORKER_COUNT unless SKYLINE_TEST_WORKERS is set.
+set PARALLEL_ARG=
+if /i "%USERNAME%"=="maccoss-teamcity" set PARALLEL_ARG=--parallel
+if not defined SKYLINE_TEST_WORKERS if defined PARALLEL_WORKER_COUNT set SKYLINE_TEST_WORKERS=%PARALLEL_WORKER_COUNT%
+
 REM # Osprey, built from this tree, so the tests that run it (Build Library's Carafe source,
 REM # the Osprey Search wizard) find the sibling build as a developer's tests do, instead of
 REM # downloading the latest master package: a change to Osprey and Skyline together is then
@@ -107,8 +117,8 @@ echo ##teamcity[progressMessage 'dotnet build Osprey.csproj (Release, x64)']
 dotnet build "%REPO_ROOT%\pwiz_tools\Osprey\Osprey\Osprey.csproj" -c Release -p:Platform=x64 -nologo
 set EXIT=%ERRORLEVEL%
 if %EXIT% NEQ 0 (set "ERROR_TEXT=dotnet build Osprey.csproj failed" & goto error)
-echo ##teamcity[progressMessage 'Skyline build.bat %* %TUTORIAL_ARG% %CONNECTED_ARG% %DISTRO_ZIPS%']
-call "%SCRIPT_DIR%\build.bat" %* %TUTORIAL_ARG% %CONNECTED_ARG% %DISTRO_ZIPS%
+echo ##teamcity[progressMessage 'Skyline build.bat %* %TUTORIAL_ARG% %CONNECTED_ARG% %PARALLEL_ARG% %DISTRO_ZIPS%']
+call "%SCRIPT_DIR%\build.bat" %* %TUTORIAL_ARG% %CONNECTED_ARG% %PARALLEL_ARG% %DISTRO_ZIPS%
 set EXIT=%ERRORLEVEL%
 if %EXIT% NEQ 0 (set "ERROR_TEXT=build.bat failed" & goto error)
 

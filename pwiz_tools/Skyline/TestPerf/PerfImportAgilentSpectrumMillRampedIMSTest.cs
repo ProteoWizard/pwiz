@@ -56,7 +56,7 @@ namespace TestPerf // Note: tests in the "TestPerf" namespace only run when the 
             AgilentSpectrumMillTest(2);
         }
 
-        [TestMethod, NoParallelTesting(TestExclusionReason.VENDOR_FILE_LOCKING)] // No parallel testing as Agilent reader locks the files it reads
+        [TestMethod, ExclusiveTestData("PerfImportAgilentSpectrumMillRampedIMS2")] // The Agilent reader locks the files it reads
         public void AgilentSpectrumMillRampedIMSImportTest()
         {
             AgilentSpectrumMillTest(1);

@@ -531,14 +531,14 @@ namespace TestPerf
         private DiaSwathTestInfo.InstrumentSpecificValues _instrumentValues => _testInfo._instrumentValues;
         private DiaSwathTestInfo.ExpectedValues _expectedValues => _testInfo._expectedValues;
 
-        [TestMethod]
+        [TestMethod, ExclusiveTestData("DIA-TTOF")]
         public void TestDiaTtofTutorial()
         {
             _testInfo.TestTtofData(false);
             RunTest();
         }
 
-        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)] // Times out on slower worker VMs
+        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE), ExclusiveTestData("DIA-TTOF")] // Times out on slower worker VMs
         public void TestDiaTtofFullSearchTutorialExtra()
         {
             _testInfo.TestTtofData(true);
@@ -547,14 +547,14 @@ namespace TestPerf
         }
 
 
-        [TestMethod]
+        [TestMethod, ExclusiveTestData("DIA-QE")]
         public void TestDiaQeTutorial()
         {
             _testInfo.TestQeData(false);
             RunTest();
         }
 
-        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)] // Times out on slower VMs
+        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE), ExclusiveTestData("DIA-QE")] // Times out on slower VMs
         public void TestDiaQeFullSearchTutorialExtra()
         {
             _testInfo.TestQeData(true);
@@ -563,14 +563,14 @@ namespace TestPerf
         }
 
 
-        [TestMethod]
+        [TestMethod, ExclusiveTestData("DIA-QE")] // Extracts its DIA-NN zip into the shared DIA-QE data
         public void TestDiaQeDiaNnTutorialDraft()
         {
             _testInfo.TestQeDataDiaNN(false);
             RunTest();
         }
 
-        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)] // Times out on slower VMs
+        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE), ExclusiveTestData("DIA-QE")] // Times out on slower VMs
         public void TestDiaQeDiaNnFullSearchTutorialExtra()
         {
             _testInfo.TestQeDataDiaNN(true);
@@ -1626,14 +1626,14 @@ namespace TestPerf
         private DiaSwathTestInfo.AnalysisValues _analysisValues => _testInfo._analysisValues;
         private DiaSwathTestInfo.InstrumentSpecificValues _instrumentValues => _testInfo._instrumentValues;
 
-        [TestMethod]
+        [TestMethod, ExclusiveTestData("DIA-TTOF")]
         public void ConsoleTestDiaTtof()
         {
             _testInfo.TestTtofData(false);
             RunTest();
         }
 
-        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)] // Times out on slower worker VMs
+        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE), ExclusiveTestData("DIA-TTOF")] // Times out on slower worker VMs
         public void ConsoleTestDiaTtofFullSearch()
         {
             _testInfo.TestTtofData(true);
@@ -1641,14 +1641,14 @@ namespace TestPerf
         }
 
 
-        [TestMethod]
+        [TestMethod, ExclusiveTestData("DIA-QE")]
         public void ConsoleTestDiaQe()
         {
             _testInfo.TestQeData(false);
             RunTest();
         }
 
-        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)] // Times out on slower VMs
+        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE), ExclusiveTestData("DIA-QE")] // Times out on slower VMs
         public void ConsoleTestDiaQeFullSearch()
         {
             _testInfo.TestQeData(true);
