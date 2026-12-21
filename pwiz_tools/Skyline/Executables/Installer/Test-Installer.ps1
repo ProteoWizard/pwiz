@@ -31,6 +31,12 @@ UAC prompt, so the script refuses instead.
 .PARAMETER WithAssociations
 Install and verify the file associations too (see above).
 
+.PARAMETER SignCertFile
+The public certificate (.crt) a release is signed with. With it, the installed Skyline
+executables build.ps1 signs (the channel exe, SkylineCmd, SkylineProcessRunner), the
+uninstaller and the Setup.exe must each be validly signed by that certificate and
+timestamped.
+
 .USAGE
     pwsh -File pwiz_tools/Skyline/Executables/Installer/Test-Installer.ps1
     pwsh -File pwiz_tools/Skyline/Executables/Installer/Test-Installer.ps1 -SetupPath C:\path\Skyline-daily-Setup-26.1.1.245.exe
@@ -40,7 +46,8 @@ Install and verify the file associations too (see above).
 param(
     [string] $SetupPath,
     [switch] $AllUsers,
-    [switch] $WithAssociations
+    [switch] $WithAssociations,
+    [string] $SignCertFile
 )
 $ErrorActionPreference = 'Stop'
 
@@ -194,6 +201,24 @@ try {
         }
         Remove-Item $traceFile
         Write-Host "    SkylineCmd ran on the private runtime in $installDir\dotnet"
+    }
+
+    # ----- signatures (a release): valid, by the release certificate, and timestamped -----
+    if ($SignCertFile) {
+        # The constructor, not X509CertificateLoader: that needs .NET 9, and PowerShell 7.4 runs on .NET 8
+        $expected = [Security.Cryptography.X509Certificates.X509Certificate2]::new((Resolve-Path -LiteralPath $SignCertFile).Path).Thumbprint
+        $uninstaller = (Get-RegistryValue $uninstallKeyPath 'UninstallString').Trim('"')
+        $signed = @($channelExe, 'SkylineCmd.exe', 'SkylineProcessRunner.exe' | ForEach-Object { Join-Path $installDir $_ }) +
+                  @($uninstaller, $SetupPath)
+        $unsignedFiles = foreach ($file in $signed) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $file
+            $leaf = Split-Path -Leaf $file
+            if ($signature.Status -ne 'Valid') { "${leaf}: signature status $($signature.Status)" }
+            elseif ($signature.SignerCertificate.Thumbprint -ne $expected) { "${leaf}: signed by $($signature.SignerCertificate.Thumbprint), not $expected" }
+            elseif (-not $signature.TimeStamperCertificate) { "${leaf}: signed but not timestamped" }
+            else { Write-Host "    signed: $leaf" }
+        }
+        if ($unsignedFiles) { throw "Not signed for release: $($unsignedFiles -join '; ')" }
     }
 
     # What a per-user Skyline writes beside itself: its settings, and downloads in Tools\.

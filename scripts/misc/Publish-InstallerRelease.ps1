@@ -9,7 +9,10 @@
 
       -Mode Describe  (the build config, after packaging and the installer test) writes
                       release-info.json beside the installers: product, version, commit, and
-                      the SHA-256 and signature of each file. The build keeps its installers for
+                      the SHA-256 and signature of each file. It also records the files a
+                      release replaces in the download folder, when the product has them:
+                      <Product>.html (a download page) and <Product>.json (the update
+                      manifest installed copies read to learn the published version). The build keeps its installers for
                       a limited time only. A build that is never released (a test build of a
                       branch, a release candidate that is scrapped) expires on its own.
 
@@ -17,6 +20,8 @@
                       build's installers, checks each against release-info.json and checks its
                       signature again, then:
                         * publishes them for users in the product's folder on skyline.ms (-PublishTo)
+                        * replaces the download page and, last, the update manifest there:
+                          that is the moment installed copies start to see the new version
                         * tags the commit <Product>-<version> on GitHub (-GitHubTokenFile)
                         * keeps them as this build's own artifacts, which the release config
                           keeps permanently: the archive of every release
@@ -37,6 +42,16 @@
 
 .PARAMETER Product
     The product name the files and the tag carry: Osprey-Setup-<version>.exe, tag Osprey-<version>.
+    Release: the products this config releases, separated by commas (Skyline-daily,Skyline).
+    A build of any other product (a test build under its own name) can only be a test release.
+
+.PARAMETER InstallUrl
+    Describe: the folder the build's installed copies get their updates from, when the build
+    knows one. A release then publishes to that folder, which must be one of -PublishTo. A
+    folder named test marks a test build, which can only be a test release.
+
+.PARAMETER AllowOlder
+    Release: replace the update manifest even though the published one names a newer version.
 
 .PARAMETER InstallerDir
     Describe: the folder holding the installers (.exe and .zip files).
@@ -67,7 +82,8 @@
     Branch name patterns, besides the default branch, that releases are made from.
 
 .PARAMETER PublishTo
-    Release: where users download the product from. A WebDAV folder on skyline.ms
+    Release: where users download the product from; several folders, separated by commas, when
+    the build records which one is its own (-InstallUrl). A WebDAV folder on skyline.ms
     (https://skyline.ms/_webdav/home/software/<product>/installers/@files/), written with the
     LabKey API key of -UploadKeyFile and read back without signing in; or a folder on disk.
     Empty, or a WebDAV folder with no key: nothing is published.
@@ -88,10 +104,11 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)] [ValidateSet('Describe', 'Release')] [string]$Mode,
-    [Parameter(Mandatory = $true)] [ValidatePattern('^[A-Za-z0-9-]+$')] [string]$Product,
+    [Parameter(Mandatory = $true)] [ValidatePattern('^[A-Za-z0-9-]+(,[A-Za-z0-9-]+)*$')] [string]$Product,
     [string]$InstallerDir,
     [string]$Version,
     [string]$Commit,
+    [string]$InstallUrl,
     [string]$BuildId,
     [string]$BuildType,
     [string]$SourceDir,
@@ -106,6 +123,7 @@ param(
     [string]$GitHubTokenFile,
     [string]$GitHubRepo = 'ProteoWizard/pwiz',
     [switch]$TestRelease,
+    [switch]$AllowOlder,
     [switch]$DryRun,
     [switch]$TeamCity
 )
@@ -136,6 +154,12 @@ function Write-Skipped([string]$message) {
     if ($TeamCity) { Write-Host "##teamcity[message text='$(Format-TcMessage $message)' status='WARNING']" }
     Write-Host "Skipped: $message" -ForegroundColor Yellow
 }
+# A folder as it is compared: no trailing separator, LabKey's @files escaped
+function Get-FolderKey([string]$folder) {
+    $key = $folder.Trim().TrimEnd('/', '\')
+    if ($key -match '^https://') { $key = $key.Replace('/@', '/%40') }
+    $key
+}
 function Get-Sha256([string]$path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
 function Test-ReleaseBranch([string]$branch, [bool]$isDefault) {
     if ($isDefault) { return $true }
@@ -155,14 +179,18 @@ function Get-SignatureRecord([string]$path) {
 # ----- Describe -----
 if ($Mode -eq 'Describe') {
     if (-not $InstallerDir) { Fail '-Mode Describe needs -InstallerDir' }
+    if ($Product.Contains(',')) { Fail '-Mode Describe needs one -Product' }
     $InstallerDir = (Resolve-Path -LiteralPath $InstallerDir).Path
     if (-not $Version) {
         $setups = @(Get-ChildItem -LiteralPath $InstallerDir -Filter "$Product-Setup-*.exe" -File)
         if ($setups.Count -ne 1) { Fail "Expected one $Product-Setup-*.exe in $InstallerDir, found $($setups.Count)" }
         $Version = $setups[0].BaseName.Substring("$Product-Setup-".Length)
     }
-    $found = @(Get-ChildItem -LiteralPath $InstallerDir -File | Where-Object { $_.Extension -in '.exe', '.zip' } | Sort-Object Name)
-    if ($found.Count -eq 0) { Fail "No installers (.exe, .zip) in $InstallerDir" }
+    # This product's and version's files only: a folder built in more than once holds earlier ones too
+    # <Product>-Setup-<version>.exe, <Product>-<version>.zip, with Skyline's NoNetRuntime- and Osprey's -<platform>
+    $ownName = '^' + [regex]::Escape($Product) + '-(NoNetRuntime-)?(Setup-)?' + [regex]::Escape($Version) + '(-[A-Za-z0-9-]+)?\.(exe|zip)$'
+    $found = @(Get-ChildItem -LiteralPath $InstallerDir -File | Sort-Object Name | Where-Object { $_.Name -match $ownName })
+    if ($found.Count -eq 0) { Fail "No $Product $Version installers (.exe, .zip) in $InstallerDir" }
     $files = foreach ($file in $found) {
         $entry = [ordered]@{ name = $file.Name; sha256 = (Get-Sha256 $file.FullName) }
         # Only the Windows executables carry a signature; a ZIP's contents were checked by the installer test
@@ -172,6 +200,19 @@ if ($Mode -eq 'Describe') {
     $executables = @($files | Where-Object { $_.Contains('signature') })
     $signed = $executables.Count -gt 0 -and -not ($executables | Where-Object { $_.signature.status -ne 'Valid' })
     $info = [ordered]@{ product = $Product; version = $Version; commit = $Commit; signed = [bool]$signed; files = @($files) }
+    # What a release replaces in the download folder, the manifest last
+    $replaced = foreach ($name in "$Product.html", "$Product.json") {
+        $path = Join-Path $InstallerDir $name
+        if (Test-Path -LiteralPath $path -PathType Leaf) { [ordered]@{ name = $name; sha256 = (Get-Sha256 $path) } }
+    }
+    $manifestPath = Join-Path $InstallerDir "$Product.json"
+    if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+        $manifestVersion = (Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json).version
+        if ($manifestVersion -ne $Version) { Fail "$manifestPath names version '$manifestVersion', not $Version" }
+        $info.manifest = "$Product.json"
+    }
+    if ($replaced) { $info.replaced = @($replaced) }
+    if ($InstallUrl) { $info.installUrl = $InstallUrl }
     $infoPath = Join-Path $InstallerDir $InfoName
     $info | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $infoPath -Encoding utf8
     Write-Host "$Product $Version ($(if ($signed) { 'signed' } else { 'NOT signed' })): $($files.Count) files recorded in $infoPath"
@@ -185,7 +226,7 @@ if (-not $WorkDir) { Fail '-Mode Release needs -WorkDir, an empty folder to gath
 if ([bool]$BuildId -eq [bool]$SourceDir) { Fail '-Mode Release needs one of -BuildId (a TeamCity build) or -SourceDir (a local folder)' }
 # -WorkDir is emptied, so it must not be, or hold, the folder to release or the folder to publish to
 $workFull = [IO.Path]::GetFullPath($WorkDir).TrimEnd('\', '/')
-foreach ($other in @($SourceDir, $(if ($PublishTo -notmatch '^https://') { $PublishTo }))) {
+foreach ($other in @($SourceDir) + @($PublishTo -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -notmatch '^https://' })) {
     if (-not $other) { continue }
     $otherFull = [IO.Path]::GetFullPath($other).TrimEnd('\', '/')
     if ("$otherFull\".StartsWith("$workFull\", [StringComparison]::OrdinalIgnoreCase)) { Fail "-WorkDir $WorkDir would be emptied, and it is or holds $other" }
@@ -247,14 +288,33 @@ else {
 try { & $fetch $InfoName (Join-Path $WorkDir $InfoName) }
 catch { Fail "No $InfoName in ${sourceName}: $($_.Exception.Message)" }
 $info = Get-Content -Raw -LiteralPath (Join-Path $WorkDir $InfoName) | ConvertFrom-Json
-if ($info.product -ne $Product) { Fail "$sourceName holds $($info.product), not $Product" }
+if ($info.product -notmatch '^[A-Za-z0-9-]+$') { Fail "$sourceName's $InfoName names product '$($info.product)'" }
+if ($info.product -notin ($Product -split ',')) { $notReleasable.Add("it is a build of $($info.product), not of $($Product -replace ',', ' or ')") }
 if ($info.version -notmatch '^\d+(\.\d+){1,3}$') { Fail "$sourceName's $InfoName names version '$($info.version)'" }
 if ($build -and $build.revisions.revision -and $info.commit -notin @($build.revisions.revision | ForEach-Object version)) {
     Fail "$sourceName's $InfoName names commit $($info.commit), which is not the commit TeamCity built"
 }
 if (-not $info.signed) { $notReleasable.Add('its installers are not signed') }
 if ($info.commit -notmatch '^[0-9a-f]{40}$') { $notReleasable.Add("it records no commit ('$($info.commit)')") }
-$tag = "$Product-$($info.version)"
+$tag = "$($info.product)-$($info.version)"
+
+# The download folder: the one the build names as its own, which must be one this config
+# publishes to; without that, the one folder this config has
+$folders = @($PublishTo -split ',' | Where-Object { $_.Trim() } | ForEach-Object { Get-FolderKey $_ })
+if ($folders.Count -eq 1 -and $folders[0] -notmatch '^https://') { $PublishTo = $folders[0] }   # a local trial: as given
+elseif ($folders.Count -gt 0) {
+    if ($info.installUrl) {
+        $own = Get-FolderKey $info.installUrl
+        if ($own -match '^(.+)[/\\]test$') {
+            $own = $Matches[1]
+            $notReleasable.Add('it is a test build, which gets its updates from a test folder')
+        }
+        if ($own -notin $folders) { Fail "$sourceName is published from $($info.installUrl), which is not a folder this config publishes to ($($folders -join ', '))" }
+        $PublishTo = $own
+    }
+    elseif ($folders.Count -gt 1) { Fail "$sourceName's $InfoName does not say which of this config's folders it is published from" }
+    else { $PublishTo = $folders[0] }
+}
 
 if ($real -and $notReleasable.Count -gt 0) {
     Fail "$sourceName cannot be released: $($notReleasable -join '; '). To try the release steps on it, make a test release."
@@ -270,8 +330,16 @@ if ($SignCertFile) {
     $expectedThumbprint = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new((Resolve-Path -LiteralPath $SignCertFile).Path).Thumbprint
 }
 elseif ($real) { Fail 'A release needs -SignCertFile, the certificate its installers must be signed with' }
-foreach ($file in $info.files) {
-    if ($file.name -notmatch '^[A-Za-z0-9._-]+$') { Fail "$sourceName's $InfoName names a file '$($file.name)'" }
+# Only the product's download page and update manifest are ever replaced; any other name could
+# be an installer that is already published
+$manifestName = "$($info.product).json"
+$replaced = @($info.replaced | Where-Object { $_ })
+foreach ($file in $replaced) {
+    if ($file.name -notin "$($info.product).html", $manifestName) { Fail "$sourceName's $InfoName asks to replace '$($file.name)', which is not this product's download page or update manifest" }
+}
+foreach ($file in @($info.files) + $replaced) {
+    if ($file.name -notmatch '^[A-Za-z0-9._-]+$' -or $file.name -eq $InfoName) { Fail "$sourceName's $InfoName names a file '$($file.name)'" }
+    if ($file.name -in "$($info.product).html", $manifestName -and $file -notin $replaced) { Fail "$sourceName's $InfoName lists '$($file.name)' as an installer" }
     $path = Join-Path $WorkDir $file.name
     try { & $fetch $file.name $path }
     catch { Fail "Could not get $($file.name) from ${sourceName}: $($_.Exception.Message)" }
@@ -309,7 +377,7 @@ if ($real) {
 # a folder on disk.
 $isUrl = $PublishTo -match '^https://'
 # LabKey's @files folder, written escaped: a percent sign does not survive a TeamCity command line
-if ($isUrl) { $PublishTo = $PublishTo.Replace('/@', '/%40') }
+if ($isUrl) { $PublishTo = Get-FolderKey $PublishTo }
 $webDavAuth = @{}
 if ($isUrl -and $uploadKey) {
     $key = ConvertTo-SecureString $uploadKey -AsPlainText -Force
@@ -375,7 +443,38 @@ else {
         if ($existing -eq $file.sha256) { Write-Host "    already there: $($file.name)"; continue }
         Fail "$target is a different file from this build's $($file.name). Releases built on one day share a version; this one cannot replace that one."
     }
-    if ($DryRun) { $toCopy | ForEach-Object { Write-Host "    would publish to ${targetDir}: $($_.name)" } }
+    # The download page and the update manifest are the same names for every version, so a
+    # release replaces them: after the installers they point at are in place, the manifest last
+    $toReplace = foreach ($file in $replaced) {
+        $target = Join-Target $targetDir $file.name
+        try { $existing = Get-TargetSha256 $target }
+        catch { Fail "Could not check ${target}: $($_.Exception.Message)" }
+        if ($existing -eq $file.sha256) { Write-Host "    already current: $($file.name)"; continue }
+        if ($existing -and $file.name -eq $manifestName -and -not $AllowOlder) {
+            $download = Join-Path $WorkDir '.published-manifest'
+            $liveVersion = $null
+            try {
+                if ($isUrl) {
+                    $response = Invoke-WebDav GET $target @{ OutFile = $download; PassThru = $true }
+                    if ($response.StatusCode -ne 200) { throw "GET answered $($response.StatusCode)" }
+                }
+                else { Copy-Item -LiteralPath $target -Destination $download }
+                $liveVersion = (Get-Content -Raw -LiteralPath $download | ConvertFrom-Json).version
+            }
+            catch { Fail "Could not read the published ${target}: $($_.Exception.Message)" }
+            finally { Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue }
+            # A manifest that names no readable version cannot be shown to be older
+            if ("$liveVersion" -notmatch '^\d+(\.\d+){1,3}$') { Fail "$target names version '$liveVersion', which cannot be compared with $($info.version). Replacing it needs -AllowOlder." }
+            if ([version]$liveVersion -gt [version]$info.version) {
+                Fail "$target names version $liveVersion, newer than $($info.version). Going back to an earlier release needs -AllowOlder."
+            }
+        }
+        $file
+    }
+    if ($DryRun) {
+        $toCopy | ForEach-Object { Write-Host "    would publish to ${targetDir}: $($_.name)" }
+        $toReplace | ForEach-Object { Write-Host "    would replace in ${targetDir}: $($_.name)" }
+    }
     else {
         # A failure removes what this run published, so a rerun is not blocked by its leftovers
         $published = [System.Collections.Generic.List[string]]::new()
@@ -401,6 +500,30 @@ else {
                 try { Remove-Target $path } catch { Write-Host "    could not remove ${path}: $($_.Exception.Message)" }
             }
             Fail "Publishing to $targetDir failed and was undone: $failure"
+        }
+        foreach ($file in $toReplace) {
+            $target = Join-Target $targetDir $file.name
+            try {
+                # Uploaded whole under a temporary name and checked before it takes the live
+                # file's place, so installed copies never read half a manifest
+                $partial = "$target.partial"
+                if ($isUrl) {
+                    $response = Invoke-WebDav PUT $partial @{ InFile = (Join-Path $WorkDir $file.name); ContentType = 'application/octet-stream' }
+                    if ($response.StatusCode -notin 200, 201, 204) { throw "PUT $partial answered $($response.StatusCode)" }
+                    if ((Get-TargetSha256 $partial) -ne $file.sha256) { Remove-Target $partial; throw 'the uploaded copy is not the file the build recorded' }
+                    $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'T' } }
+                    if ($response.StatusCode -notin 201, 204) { throw "MOVE over $target answered $($response.StatusCode)" }
+                    if ((Get-TargetSha256 $target -Anonymous) -ne $file.sha256) { throw 'downloaded without signing in, it is not the file that was uploaded' }
+                }
+                else {
+                    Copy-Item -LiteralPath (Join-Path $WorkDir $file.name) -Destination $partial -Force
+                    if ((Get-Sha256 $partial) -ne $file.sha256) { throw "the copy $partial does not match the build's" }
+                    Move-Item -LiteralPath $partial -Destination $target -Force
+                }
+            }
+            # The installers stay: they are this version's, and running the release again finishes it
+            catch { Fail "Could not replace ${target}: $($_.Exception.Message). The installers are published; run the release again to finish it." }
+            Write-Host "    replaced in ${targetDir}: $($file.name)"
         }
     }
 }
