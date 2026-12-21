@@ -765,6 +765,32 @@ namespace TestRunner
         private static long MinBytesPerBigWorker => MemoryInfo.Gibibyte * 6;
         //static bool testRequeue = true;
 
+        private const string ALWAYS_UP_PASSWORD_VARIABLE = "ALWAYS_UP_PASSWORD";
+
+        /// <summary>
+        /// The password for the AlwaysUpCLT binaries the Docker worker image is built with: the
+        /// alwaysupcltpassword argument, else the ALWAYS_UP_PASSWORD environment variable, as a build
+        /// agent sets it, else typed at the console. A run nobody can type it into stops and says what
+        /// to set rather than waiting forever.
+        /// </summary>
+        private static string GetAlwaysUpPassword(CommandLineArgs commandLineArgs)
+        {
+            var pass = commandLineArgs.ArgAsStringOrDefault("alwaysupcltpassword");
+            if (string.IsNullOrEmpty(pass))
+                pass = Environment.GetEnvironmentVariable(ALWAYS_UP_PASSWORD_VARIABLE);
+            if (!string.IsNullOrEmpty(pass))
+                return pass;
+            if (Console.IsInputRedirected || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TEAMCITY_VERSION")))
+            {
+                throw new InvalidOperationException(
+                    $"Building the {RunTests.DOCKER_IMAGE_NAME} Docker image needs the password for the AlwaysUpCLT " +
+                    $"binaries, and nobody can type it here. Set the {ALWAYS_UP_PASSWORD_VARIABLE} environment variable " +
+                    "or pass alwaysupcltpassword=. " + RunTests.GETTING_PARALLEL_TESTING_WORKING);
+            }
+            Console.Write("Enter password to extract AlwaysUpCLT_licensed_binaries: ");
+            return GetPasswordFromConsole();
+        }
+
         private static string GetPasswordFromConsole()
         {
             ConsoleKey key;
@@ -816,6 +842,7 @@ namespace TestRunner
                 string checkOutput = RunTests.RunCommand("docker", dockerArgs, "Error checking whether always_up_runner can start");
                 if (checkOutput.Contains("StartService FAILED"))
                 {
+                    Console.WriteLine(checkOutput.Trim());
                     Console.WriteLine("Check failed. Deleting and rebuilding always_up_runner image.");
                     // rebuild image
                     RunTests.RunCommand("docker", $"rmi {RunTests.DOCKER_IMAGE_NAME}", "Error deleting always_up_runner");
@@ -845,9 +872,16 @@ namespace TestRunner
                         throw new IOException($"Cannot build Docker image without AlwaysUpRunner. {ex.Message}", ex);
                     }
 
-                    Console.Write("Enter password to extract AlwaysUpCLT_licensed_binaries: ");
-                    var pass = commandLineArgs.ArgAsStringOrDefault("alwaysupcltpassword") ?? GetPasswordFromConsole();
-                    RunTests.RunCommand(Path.Combine(buildPath, "AlwaysUpCLT_licensed_binaries.exe"), $"-y \"-p{pass}\" \"-o{buildPath}\"", "Wrong password?");
+                    var pass = GetAlwaysUpPassword(commandLineArgs);
+                    try
+                    {
+                        RunTests.RunCommand(Path.Combine(buildPath, "AlwaysUpCLT_licensed_binaries.exe"), $"-y \"-p{pass}\" \"-o{buildPath}\"", "Wrong password?");
+                    }
+                    catch (InvalidOperationException e) when (!string.IsNullOrEmpty(pass))
+                    {
+                        // The message repeats the command line, and with it the password, into the build log
+                        throw new InvalidOperationException(e.Message.Replace(pass, @"********"));
+                    }
                 }
 
                 string productName = (string) Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "ProductName", null);
