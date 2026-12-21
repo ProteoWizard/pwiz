@@ -92,7 +92,11 @@ Releases and test builds on TeamCity are two on-click configs:
      on skyline.ms, replaces the download page and then the update manifest
      there (which is when installed copies see the new version), tags the
      commit <product>-<version> on GitHub, and keeps the files as its own
-     artifacts for good. With "Test release" checked it publishes any build,
+     artifacts for good. The manifest it publishes is not the build's copy:
+     it is the published one with this release added, so it also lists
+     every release in the folder with each file's size and SHA-256, for the
+     download page and the command-line update. "version" stays the current
+     release, which is all an installed copy reads. With "Test release" checked it publishes any build,
      test builds included, to the folder's test subfolder, with no tag.
   Both steps are scripts\misc\Publish-InstallerRelease.ps1, shared with
   Osprey. A product released this way has a name of letters, digits and

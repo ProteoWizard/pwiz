@@ -20,8 +20,9 @@
                       build's installers, checks each against release-info.json and checks its
                       signature again, then:
                         * publishes them for users in the product's folder on skyline.ms (-PublishTo)
-                        * replaces the download page and, last, the update manifest there:
-                          that is the moment installed copies start to see the new version
+                        * replaces the download page, when the build made one, and, last, the
+                          manifest <Product>.json there: that is the moment installed copies
+                          and the install page start to see the new version
                         * tags the commit <Product>-<version> on GitHub (-GitHubTokenFile)
                         * keeps them as this build's own artifacts, which the release config
                           keeps permanently: the archive of every release
@@ -39,6 +40,19 @@
 
     Never replaces a different file of the same name, in the folder or as a Git tag: the name
     carries the version, which two builds of one day share.
+
+    The manifest <Product>.json is one file for every reader: the update check of installed
+    copies (which reads only "version"), the install page and the command-line update. The
+    release composes it from the published one, so it lists every release still published:
+
+      { "format": 1, "product": "Osprey", "version": "<the current release>",
+        "releases": [ { "version", "date", "commit",
+                        "files": [ { "name", "kind": "installer" | "zip", "platform": "win-x64",
+                                     "runtime": "none" (only when it needs .NET installed),
+                                     "size", "sha256" } ] } ] }
+
+    Newest first. File names are relative to the manifest's own folder. Readers ignore the
+    properties they do not know; "format" rises only for a change an old reader cannot survive.
 
 .PARAMETER Product
     The product name the files and the tag carry: Osprey-Setup-<version>.exe, tag Osprey-<version>.
@@ -161,6 +175,20 @@ function Get-FolderKey([string]$folder) {
     $key
 }
 function Get-Sha256([string]$path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
+# A release's file as the manifest lists it. This is the one place a file name is taken apart,
+# so that no reader of the manifest has to: <Product>-[NoNetRuntime-][Setup-]<version>[-<platform>]
+function Get-ManifestFile($file, [string]$folder) {
+    $entry = [ordered]@{
+        name     = $file.name
+        kind     = if ($file.name -like '*.exe') { 'installer' } else { 'zip' }
+        platform = if ($file.name -match '-((?:win|linux|osx)-(?:x64|arm64))\.[A-Za-z]+$') { $Matches[1] } else { 'win-x64' }
+    }
+    if ($file.name -match '-NoNetRuntime-') { $entry.runtime = 'none' }
+    $entry.size = (Get-Item -LiteralPath (Join-Path $folder $file.name)).Length
+    $entry.sha256 = $file.sha256
+    $entry
+}
+function Get-FileListKey($files) { (@($files) | ForEach-Object { "$($_.name):$($_.sha256)" } | Sort-Object) -join '|' }
 function Test-ReleaseBranch([string]$branch, [bool]$isDefault) {
     if ($isDefault) { return $true }
     foreach ($pattern in $ReleaseBranch) { if ($branch -like $pattern) { return $true } }
@@ -427,6 +455,24 @@ function Publish-Target([string]$source, [string]$target, [string]$sha256, [Syst
         $placed.Add($target)
     }
 }
+# Replaces a published file: uploaded whole under a temporary name and checked before it
+# takes the live file's place, so nobody ever reads half a manifest
+function Publish-Replacement([string]$source, [string]$target, [string]$sha256) {
+    $partial = "$target.partial"
+    if ($isUrl) {
+        $response = Invoke-WebDav PUT $partial @{ InFile = $source; ContentType = 'application/octet-stream' }
+        if ($response.StatusCode -notin 200, 201, 204) { throw "PUT $partial answered $($response.StatusCode)" }
+        if ((Get-TargetSha256 $partial) -ne $sha256) { Remove-Target $partial; throw 'the uploaded copy is not the file that was sent' }
+        $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'T' } }
+        if ($response.StatusCode -notin 201, 204) { throw "MOVE over $target answered $($response.StatusCode)" }
+        if ((Get-TargetSha256 $target -Anonymous) -ne $sha256) { throw 'downloaded without signing in, it is not the file that was uploaded' }
+    }
+    else {
+        Copy-Item -LiteralPath $source -Destination $partial -Force
+        if ((Get-Sha256 $partial) -ne $sha256) { throw "the copy $partial does not match" }
+        Move-Item -LiteralPath $partial -Destination $target -Force
+    }
+}
 
 if (-not $PublishTo) { Write-Skipped "No -PublishTo folder is configured: $tag was not published for users" }
 elseif ($isUrl -and -not $uploadKey) { Write-Skipped "No upload API key is configured: $tag was not uploaded to $PublishTo" }
@@ -443,37 +489,65 @@ else {
         if ($existing -eq $file.sha256) { Write-Host "    already there: $($file.name)"; continue }
         Fail "$target is a different file from this build's $($file.name). Releases built on one day share a version; this one cannot replace that one."
     }
-    # The download page and the update manifest are the same names for every version, so a
-    # release replaces them: after the installers they point at are in place, the manifest last
+    # The download page is one name for every version, so a release replaces it, once the
+    # installers it points at are in place
     $toReplace = foreach ($file in $replaced) {
+        if ($file.name -eq $manifestName) { continue }   # composed below, not the build's copy
         $target = Join-Target $targetDir $file.name
         try { $existing = Get-TargetSha256 $target }
         catch { Fail "Could not check ${target}: $($_.Exception.Message)" }
         if ($existing -eq $file.sha256) { Write-Host "    already current: $($file.name)"; continue }
-        if ($existing -and $file.name -eq $manifestName -and -not $AllowOlder) {
-            $download = Join-Path $WorkDir '.published-manifest'
-            $liveVersion = $null
-            try {
-                if ($isUrl) {
-                    $response = Invoke-WebDav GET $target @{ OutFile = $download; PassThru = $true }
-                    if ($response.StatusCode -ne 200) { throw "GET answered $($response.StatusCode)" }
-                }
-                else { Copy-Item -LiteralPath $target -Destination $download }
-                $liveVersion = (Get-Content -Raw -LiteralPath $download | ConvertFrom-Json).version
-            }
-            catch { Fail "Could not read the published ${target}: $($_.Exception.Message)" }
-            finally { Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue }
-            # A manifest that names no readable version cannot be shown to be older
-            if ("$liveVersion" -notmatch '^\d+(\.\d+){1,3}$') { Fail "$target names version '$liveVersion', which cannot be compared with $($info.version). Replacing it needs -AllowOlder." }
-            if ([version]$liveVersion -gt [version]$info.version) {
-                Fail "$target names version $liveVersion, newer than $($info.version). Going back to an earlier release needs -AllowOlder."
-            }
-        }
         $file
     }
+    # The manifest: the published one with this release added, replaced last
+    $manifestTarget = Join-Target $targetDir $manifestName
+    $manifestPath = Join-Path $WorkDir $manifestName
+    $download = Join-Path $WorkDir '.published-manifest'
+    $publishedText = $null
+    try {
+        if ($isUrl) {
+            $response = Invoke-WebDav GET $manifestTarget @{ OutFile = $download; PassThru = $true }
+            if ($response.StatusCode -eq 200) { $publishedText = Get-Content -Raw -LiteralPath $download }
+            elseif ($response.StatusCode -ne 404) { throw "GET answered $($response.StatusCode)" }
+        }
+        elseif (Test-Path -LiteralPath $manifestTarget -PathType Leaf) { $publishedText = Get-Content -Raw -LiteralPath $manifestTarget }
+    }
+    catch { Fail "Could not read the published ${manifestTarget}: $($_.Exception.Message)" }
+    finally { Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue }
+    $published = $null
+    if ($publishedText) {
+        try { $published = $publishedText | ConvertFrom-Json }
+        catch { if (-not $AllowOlder) { Fail "$manifestTarget is not readable JSON ($($_.Exception.Message)). Replacing it, and losing its list of releases, needs -AllowOlder." } }
+        if ($published -and -not $AllowOlder) {
+            # A manifest that names no readable version cannot be shown to be older
+            $liveVersion = "$($published.version)"
+            if ($liveVersion -notmatch '^\d+(\.\d+){1,3}$') { Fail "$manifestTarget names version '$liveVersion', which cannot be compared with $($info.version). Replacing it needs -AllowOlder." }
+            if ([version]$liveVersion -gt [version]$info.version) {
+                Fail "$manifestTarget names version $liveVersion, newer than $($info.version). Going back to an earlier release needs -AllowOlder."
+            }
+        }
+    }
+    $earlier = @($published.releases | Where-Object { $_ -and "$($_.version)" -match '^\d+(\.\d+){1,3}$' })
+    $entry = [ordered]@{
+        version = $info.version
+        date    = (Get-Date).ToString('yyyy-MM-dd')
+        commit  = $info.commit
+        files   = @($info.files | ForEach-Object { Get-ManifestFile $_ $WorkDir })
+    }
+    # A rerun keeps the entry as it was published, with its date
+    $same = $earlier | Where-Object { $_.version -eq $info.version } | Select-Object -First 1
+    if ($same -and (Get-FileListKey $same.files) -eq (Get-FileListKey $entry.files)) { $entry = $same }
+    $releases = @(@($entry) + @($earlier | Where-Object { $_.version -ne $info.version }) | Sort-Object { [version]$_.version } -Descending)
+    $manifest = [ordered]@{ format = 1; product = $info.product; version = $info.version; releases = $releases }
+    if ($published) { foreach ($property in $published.PSObject.Properties) { if (-not $manifest.Contains($property.Name)) { $manifest[$property.Name] = $property.Value } } }
+    $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $manifestPath -Encoding utf8NoBOM
+    $manifestCurrent = $published -and ($published | ConvertTo-Json -Depth 8 -Compress) -eq ($manifest | ConvertTo-Json -Depth 8 -Compress)
+    $manifestSummary = "$manifestName (version $($info.version), $($releases.Count) release$(if ($releases.Count -ne 1) { 's' }) listed)"
+    if ($manifestCurrent) { Write-Host "    already current: $manifestSummary" }
     if ($DryRun) {
         $toCopy | ForEach-Object { Write-Host "    would publish to ${targetDir}: $($_.name)" }
         $toReplace | ForEach-Object { Write-Host "    would replace in ${targetDir}: $($_.name)" }
+        if (-not $manifestCurrent) { Write-Host "    would replace in ${targetDir}: $manifestSummary" }
     }
     else {
         # A failure removes what this run published, so a rerun is not blocked by its leftovers
@@ -501,29 +575,17 @@ else {
             }
             Fail "Publishing to $targetDir failed and was undone: $failure"
         }
+        # The installers stay when this fails: they are this version's, and running the release again finishes it
         foreach ($file in $toReplace) {
             $target = Join-Target $targetDir $file.name
-            try {
-                # Uploaded whole under a temporary name and checked before it takes the live
-                # file's place, so installed copies never read half a manifest
-                $partial = "$target.partial"
-                if ($isUrl) {
-                    $response = Invoke-WebDav PUT $partial @{ InFile = (Join-Path $WorkDir $file.name); ContentType = 'application/octet-stream' }
-                    if ($response.StatusCode -notin 200, 201, 204) { throw "PUT $partial answered $($response.StatusCode)" }
-                    if ((Get-TargetSha256 $partial) -ne $file.sha256) { Remove-Target $partial; throw 'the uploaded copy is not the file the build recorded' }
-                    $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'T' } }
-                    if ($response.StatusCode -notin 201, 204) { throw "MOVE over $target answered $($response.StatusCode)" }
-                    if ((Get-TargetSha256 $target -Anonymous) -ne $file.sha256) { throw 'downloaded without signing in, it is not the file that was uploaded' }
-                }
-                else {
-                    Copy-Item -LiteralPath (Join-Path $WorkDir $file.name) -Destination $partial -Force
-                    if ((Get-Sha256 $partial) -ne $file.sha256) { throw "the copy $partial does not match the build's" }
-                    Move-Item -LiteralPath $partial -Destination $target -Force
-                }
-            }
-            # The installers stay: they are this version's, and running the release again finishes it
+            try { Publish-Replacement (Join-Path $WorkDir $file.name) $target $file.sha256 }
             catch { Fail "Could not replace ${target}: $($_.Exception.Message). The installers are published; run the release again to finish it." }
             Write-Host "    replaced in ${targetDir}: $($file.name)"
+        }
+        if (-not $manifestCurrent) {
+            try { Publish-Replacement $manifestPath $manifestTarget (Get-Sha256 $manifestPath) }
+            catch { Fail "Could not replace ${manifestTarget}: $($_.Exception.Message). The installers are published; run the release again to finish it." }
+            Write-Host "    replaced in ${targetDir}: $manifestSummary"
         }
     }
 }
