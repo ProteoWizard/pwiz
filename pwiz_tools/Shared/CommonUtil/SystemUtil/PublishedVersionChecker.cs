@@ -107,9 +107,13 @@ namespace pwiz.Common.SystemUtil
 
         /// <summary>
         /// Downloads a file of the published folder into the temporary folder and returns its path.
+        /// The name must be a file name alone: one with a folder in it, as a name taken from a
+        /// manifest could have, would be written outside the temporary folder.
         /// </summary>
         public string DownloadPublishedFile(IProgressMonitor progressMonitor, string fileName)
         {
+            if (string.IsNullOrEmpty(fileName) || !Equals(fileName, Path.GetFileName(fileName)))
+                throw new ArgumentException($@"Not a file name: {fileName}", nameof(fileName));
             string filePath = Path.Combine(Path.GetTempPath(), fileName);
             using var httpClient = new HttpClientWithProgress(progressMonitor);
             httpClient.DownloadFile(GetPublishedUri(fileName), filePath);
