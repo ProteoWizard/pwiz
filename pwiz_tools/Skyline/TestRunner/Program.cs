@@ -543,6 +543,7 @@ namespace TestRunner
             catch (Exception e)
             {
                 Console.WriteLine("\nCaught exception in TestRunnner.Program.Main:\n" + e.Message);
+                ReportBuildProblem(e.Message);
                 if (string.IsNullOrEmpty(e.StackTrace))
                     Console.WriteLine("No stacktrace");
                 else
@@ -764,6 +765,27 @@ namespace TestRunner
         private static long MinBytesPerNormalWorker => MemoryInfo.Gibibyte * 2;
         private static long MinBytesPerBigWorker => MemoryInfo.Gibibyte * 6;
         //static bool testRequeue = true;
+
+        /// <summary>
+        /// Under TeamCity, marks the build failed the moment TestRunner stops, with its reason. The
+        /// scripts that call it go on to the other test passes and fail the step only at the end,
+        /// so a run that never started a test - no firewall rule, no Docker image - would otherwise
+        /// show as passing until then, and as an exit code and a short test count after.
+        /// </summary>
+        private static void ReportBuildProblem(string message)
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TEAMCITY_VERSION")))
+                return;
+            var firstLine = (message ?? string.Empty).Split('\n')[0].Trim();
+            var description = $"TestRunner stopped: {firstLine}";
+            if (description.Length > 1000)
+                description = description.Substring(0, 997) + "...";
+            var escaped = new StringBuilder(description)
+                .Replace("|", "||").Replace("'", "|'").Replace("\n", "|n").Replace("\r", "|r")
+                .Replace("[", "|[").Replace("]", "|]");
+            Console.WriteLine($"##teamcity[buildProblem description='{escaped}']");
+            Console.Out.Flush();
+        }
 
         private const string ALWAYS_UP_PASSWORD_VARIABLE = "ALWAYS_UP_PASSWORD";
 
