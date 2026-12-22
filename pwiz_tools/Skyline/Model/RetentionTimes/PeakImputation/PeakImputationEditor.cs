@@ -150,6 +150,81 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
         }
 
         /// <summary>
+        /// Chooses the current peak of the molecule in one data file as the exemplary peak, or takes
+        /// that choice away, and then imputes the peaks again in the other data files whose peaks
+        /// were not set by the user.
+        /// Choosing a data file takes away the choice of any other data file in the same batch, and
+        /// marks the peak in the chosen data file as set by the user so that it stays where it is.
+        /// Returns true if anything changed.
+        /// </summary>
+        public bool SetExemplary(IdentityPath peptidePath, int replicateIndex, MsDataFileUri filePath, bool exemplary)
+        {
+            var peptideDocNode = (PeptideDocNode)_document.FindNode(peptidePath);
+            var measuredResults = _document.Settings.MeasuredResults;
+            if (peptideDocNode?.Results == null || measuredResults == null)
+            {
+                return false;
+            }
+
+            var chosenPeak = ReplicatePeakImputation.GetReplicatePeakImputations(Imputer, peptideDocNode)
+                .FirstOrDefault(peak => peak.ReplicateIndex == replicateIndex && Equals(peak.FilePath, filePath));
+            if (chosenPeak == null || exemplary && chosenPeak.CurrentPeak == null)
+            {
+                return false;
+            }
+
+            var documentBefore = _document;
+            string batchName = chosenPeak.ChromatogramSet.BatchName;
+            bool resultsChanged = false;
+            var newResults = new List<ChromInfoList<PeptideChromInfo>>();
+            for (int iReplicate = 0; iReplicate < peptideDocNode.Results.Count; iReplicate++)
+            {
+                var peptideChromInfos = peptideDocNode.Results[iReplicate];
+                bool sameBatch = iReplicate < measuredResults.Chromatograms.Count &&
+                                 measuredResults.Chromatograms[iReplicate].BatchName == batchName;
+                var newChromInfos = new List<PeptideChromInfo>();
+                foreach (var peptideChromInfo in peptideChromInfos)
+                {
+                    var newChromInfo = peptideChromInfo;
+                    if (iReplicate == replicateIndex && ReferenceEquals(peptideChromInfo.FileId, chosenPeak.ChromFileInfo.FileId))
+                    {
+                        newChromInfo = peptideChromInfo.ChangeExemplary(exemplary);
+                    }
+                    else if (exemplary && sameBatch)
+                    {
+                        newChromInfo = peptideChromInfo.ChangeExemplary(false);
+                    }
+                    resultsChanged = resultsChanged || !ReferenceEquals(newChromInfo, peptideChromInfo);
+                    newChromInfos.Add(newChromInfo);
+                }
+                newResults.Add(new ChromInfoList<PeptideChromInfo>(newChromInfos));
+            }
+
+            if (resultsChanged)
+            {
+                _document = (SrmDocument)_document.ReplaceChild(peptidePath.Parent,
+                    peptideDocNode.ChangeResults(new Results<PeptideChromInfo>(newResults)));
+            }
+
+            if (exemplary && !chosenPeak.SetByUser)
+            {
+                SetPeak(peptidePath, peptideDocNode, chosenPeak, chosenPeak.CurrentPeak, UserSet.TRUE);
+            }
+
+            var changedDocNode = (PeptideDocNode)_document.FindNode(peptidePath);
+            bool IsImputable(ReplicatePeakImputation replicatePeak)
+            {
+                return !replicatePeak.SetByUser &&
+                       !(replicatePeak.ReplicateIndex == replicateIndex && Equals(replicatePeak.FilePath, filePath));
+            }
+            ChooseAutomaticPeaks(peptidePath, changedDocNode,
+                ReplicatePeakImputation.GetReplicatePeakImputations(Imputer, changedDocNode).Where(IsImputable),
+                IsImputable);
+
+            return !ReferenceEquals(documentBefore, _document);
+        }
+
+        /// <summary>
         /// Returns the document with all of the changes made so far.
         /// </summary>
         public SrmDocument GetModifiedDocument(CancellationToken cancellationToken)

@@ -538,6 +538,10 @@ namespace pwiz.Skyline.Model.Serialization
             writer.WriteAttributeNullable(ATTR.retention_time, chromInfo.RetentionTime);
             writer.WriteAttribute(ATTR.exclude_from_calibration, chromInfo.ExcludeFromCalibration);
             writer.WriteAttributeNullable(ATTR.analyte_concentration, chromInfo.AnalyteConcentration);
+            if (DocumentFormat >= DocumentFormat.EXEMPLARY_PEAK)
+            {
+                writer.WriteAttribute(ATTR.exemplary, chromInfo.Exemplary);
+            }
             if (scoreCalc.HasValue)
             {
                 double? rt = Settings.PeptideSettings.Prediction.RetentionTime.GetRetentionTime(scoreCalc.Value,

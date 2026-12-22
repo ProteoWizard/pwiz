@@ -100,7 +100,8 @@ namespace pwiz.Skyline.Model.Databinding.Entities
                     return null;
                 }
 
-                if (PeakBoundaryImputer.IsNotDetected(Peptide.DocNode))
+                if (PeakBoundaryImputer.IsNotDetected(Peptide.DocNode) &&
+                    DataSchema.PeakBoundaryImputer.GetExemplaryPeak(Peptide.DocNode) == null)
                 {
                     return EntitiesResources.MoleculePeakImputation_ImputationWarning_Not_detected;
                 }

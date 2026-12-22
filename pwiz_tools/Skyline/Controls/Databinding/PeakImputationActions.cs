@@ -38,10 +38,10 @@ namespace pwiz.Skyline.Controls.Databinding
     {
         /// <summary>
         /// For each molecule, changes the peaks in the data files that the filter accepts to the peak
-        /// that the choice names.
+        /// that the choice names. The filter is given the molecule's identity path and the data file.
         /// </summary>
         public static void ChoosePeaks(SkylineWindow skylineWindow, IList<IdentityPath> peptidePaths,
-            Func<ReplicatePeakImputation, bool> fileFilter, PeakImputationChoice choice)
+            Func<IdentityPath, ReplicatePeakImputation, bool> fileFilter, PeakImputationChoice choice)
         {
             MessageType singular, plural;
             string description;
@@ -65,7 +65,8 @@ namespace pwiz.Skyline.Controls.Databinding
             }
 
             ModifyPeaks(skylineWindow, peptidePaths, (editor, peptidePath) =>
-                    editor.ChoosePeaks(peptidePath, fileFilter, choice), description,
+                    editor.ChoosePeaks(peptidePath, replicatePeak => fileFilter(peptidePath, replicatePeak), choice),
+                description,
                 (document, changedPeptides) => AuditLogEntry.CreateCountChangeEntry(singular, plural,
                     document.DocumentType, changedPeptides));
         }

@@ -78,10 +78,12 @@ namespace pwiz.Skyline.Model.Serialization
             float peakCountRatio = reader.GetFloatAttribute(ATTR.peak_count_ratio);
             float? retentionTime = reader.GetNullableFloatAttribute(ATTR.retention_time);
             bool excludeFromCalibration = reader.GetBoolAttribute(ATTR.exclude_from_calibration);
+            bool exemplary = reader.GetBoolAttribute(ATTR.exemplary);
             double? analyteConcentration = reader.GetNullableDoubleAttribute(ATTR.analyte_concentration);
             return new PeptideChromInfo(fileInfo.FileId, peakCountRatio, retentionTime, ImmutableList<PeptideLabelRatio>.EMPTY)
                 .ChangeExcludeFromCalibration(excludeFromCalibration)
-                .ChangeAnalyteConcentration(analyteConcentration);
+                .ChangeAnalyteConcentration(analyteConcentration)
+                .ChangeExemplary(exemplary);
         }
 
         private SpectrumHeaderInfo ReadTransitionGroupLibInfo(XmlReader reader)

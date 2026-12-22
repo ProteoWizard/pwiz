@@ -1923,6 +1923,14 @@
           </xs:annotation>
         </xs:attribute>
         <xs:attribute name="analyte_concentration" type="xs:double" />
+        <xs:attribute name="exemplary" type="xs:boolean">
+          <xs:annotation>
+            <xs:documentation>
+              When true, the user chose the peak in this sample file as the exemplary peak that peak
+              imputation uses for the other sample files, instead of the best scoring peak.
+            </xs:documentation>
+          </xs:annotation>
+        </xs:attribute>
       </xs:extension>
     </xs:complexContent>
   </xs:complexType>

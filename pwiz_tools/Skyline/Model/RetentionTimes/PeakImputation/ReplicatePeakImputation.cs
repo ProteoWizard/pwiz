@@ -152,7 +152,7 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
         public PeakImputationStatus Status { get; }
 
         /// <summary>
-        /// True if the user chose the current peak, or chose to have no peak.
+        /// True if the user chose the current peak, or chose to have no peak, so that imputation leaves it as it is.
         /// </summary>
         public bool SetByUser { get; }
 
@@ -231,7 +231,7 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
             return setByUser ? PeakImputationStatus.user_set : PeakImputationStatus.imputed;
         }
 
-        private static PeakBounds GetCurrentPeak(IList<TransitionGroupChromInfo> chromInfos)
+        public static PeakBounds GetCurrentPeak(IList<TransitionGroupChromInfo> chromInfos)
         {
             var startTimes = chromInfos.Where(chromInfo => chromInfo.StartRetentionTime.HasValue)
                 .Select(chromInfo => (double)chromInfo.StartRetentionTime.Value).ToList();
