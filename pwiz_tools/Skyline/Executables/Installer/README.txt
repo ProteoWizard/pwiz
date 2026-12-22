@@ -89,8 +89,9 @@ Releases and test builds on TeamCity are two on-click configs:
   "Skyline - Release", given the id of a release candidate built from master
      or a release branch, checks its files against release-info.json and
      their signatures again, uploads them to the build's InstallUrl folder
-     on skyline.ms, replaces the download page and then the update manifest
-     there (which is when installed copies see the new version), tags the
+     on skyline.ms, replaces the update manifest there (which is when
+     installed copies see the new version; the download page is not
+     uploaded, since skyline.ms takes no .html file over WebDAV), tags the
      commit <product>-<version> on GitHub, and keeps the files as its own
      artifacts for good. The manifest it publishes is not the build's copy:
      it is the published one with this release added, so it also lists

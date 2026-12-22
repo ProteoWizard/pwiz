@@ -20,7 +20,8 @@
                       build's installers, checks each against release-info.json and checks its
                       signature again, then:
                         * publishes them for users in the product's folder on skyline.ms (-PublishTo)
-                        * replaces the download page, when the build made one, and, last, the
+                        * replaces the download page, when the build made one (in a folder on
+                          disk only: skyline.ms takes no .html file), and, last, the
                           manifest <Product>.json there: that is the moment installed copies
                           and the install page start to see the new version
                         * tags the commit <Product>-<version> on GitHub (-GitHubTokenFile)
@@ -248,7 +249,8 @@ function Test-Target([string]$target) {
     # One byte of it, not HEAD: skyline.ms answers HEAD with 401 for a file a guest can GET
     $response = Invoke-WebDav GET $target @{ Headers = @{ Range = 'bytes=0-0' } }
     if ($response.StatusCode -eq 404) { return $false }
-    if ($response.StatusCode -notin 200, 206) { throw "GET $target answered $($response.StatusCode)" }
+    # 416: there, and empty
+    if ($response.StatusCode -notin 200, 206, 416) { throw "GET $target answered $($response.StatusCode)" }
     return $true
 }
 function Remove-Target([string]$target) {
@@ -276,6 +278,57 @@ function Publish-Target([string]$source, [string]$target, [string]$sha256, [Syst
         $placed.Add($target)
     }
 }
+# What a WebDAV server said when it refused, as far as it fits in a message
+function Get-WebDavAnswer($response) {
+    $text = ("$($response.Content)" -replace '(?s)<(style|script|title)\b.*?</\1>', ' ' -replace '<[^>]+>', ' ' -replace '\s+', ' ').Trim()
+    if ($text.Length -gt 200) { $text = $text.Substring(0, 200) }
+    "$($response.StatusCode)$(if ($text) { " ($text)" })"
+}
+# Puts the checked temporary copy in the live file's place. One rename is best, since no reader
+# ever sees the file missing or half written. A server that refuses it gets what FileSaver in
+# CommonUtil does: the live file is renamed away, the new one renamed into place, and the old one
+# put back if that fails. Writing over the live file is the last resort. The log says which way worked.
+function Move-Replacement([string]$partial, [string]$target, [string]$source) {
+    $tried = @()
+    $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'T' } }
+    if ($response.StatusCode -in 201, 204) { return }
+    $tried += "MOVE with overwrite answered $(Get-WebDavAnswer $response)"
+    # When it cannot be told whether a live file is there, the rename that needs none is skipped
+    $present = try { Test-Target $target } catch { $tried += $_.Exception.Message; $true }
+    if (-not $present) {
+        $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'F' } }
+        if ($response.StatusCode -in 201, 204) { Write-Host "    $($tried[-1]); renamed without overwrite instead"; return }
+        $tried += "MOVE without overwrite answered $(Get-WebDavAnswer $response)"
+    }
+    else {
+        $old = "$target.old"
+        try { Remove-Target $old } catch { $tried += "removing an earlier $old failed: $($_.Exception.Message)" }
+        $response = Invoke-WebDav MOVE $target @{ Headers = @{ Destination = $old; Overwrite = 'F' } }
+        if ($response.StatusCode -in 201, 204) {
+            $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'F' } }
+            if ($response.StatusCode -in 201, 204) {
+                Write-Host "    $($tried[0]); renamed the earlier file away and the new one into place instead"
+                try { Remove-Target $old } catch { Write-Host "    could not remove ${old}: $($_.Exception.Message)" }
+                return
+            }
+            $tried += "MOVE into place answered $(Get-WebDavAnswer $response)"
+            $response = Invoke-WebDav MOVE $old @{ Headers = @{ Destination = $target; Overwrite = 'F' } }
+            if ($response.StatusCode -notin 201, 204) { $tried += "putting the earlier file back answered $(Get-WebDavAnswer $response): it is at $old" }
+        }
+        else { $tried += "renaming the earlier file away answered $(Get-WebDavAnswer $response)" }
+    }
+    # Written straight over the live file: a few kilobytes, so the time a reader could see less is
+    # short. A write that leaves something else there is tried once more before giving up, and the
+    # checked temporary copy stays until the caller has read the live file back.
+    $sha256 = Get-Sha256 $source
+    foreach ($attempt in 1, 2) {
+        $response = Invoke-WebDav PUT $target @{ InFile = $source; ContentType = 'application/octet-stream' }
+        if ($response.StatusCode -notin 200, 201, 204) { $tried += "PUT answered $(Get-WebDavAnswer $response)"; break }
+        if ((Get-TargetSha256 $target) -eq $sha256) { Write-Host "    $($tried -join '; '); wrote over the file instead"; return }
+        $tried += 'PUT left a file that is not the one sent'
+    }
+    throw ($tried -join '; ')
+}
 # Replaces a published file: uploaded whole under a temporary name and checked before it
 # takes the live file's place, so nobody ever reads half a manifest
 function Publish-Replacement([string]$source, [string]$target, [string]$sha256) {
@@ -284,9 +337,10 @@ function Publish-Replacement([string]$source, [string]$target, [string]$sha256) 
         $response = Invoke-WebDav PUT $partial @{ InFile = $source; ContentType = 'application/octet-stream' }
         if ($response.StatusCode -notin 200, 201, 204) { throw "PUT $partial answered $($response.StatusCode)" }
         if ((Get-TargetSha256 $partial) -ne $sha256) { Remove-Target $partial; throw 'the uploaded copy is not the file that was sent' }
-        $response = Invoke-WebDav MOVE $partial @{ Headers = @{ Destination = $target; Overwrite = 'T' } }
-        if ($response.StatusCode -notin 201, 204) { throw "MOVE over $target answered $($response.StatusCode)" }
+        Move-Replacement $partial $target $source
         if ((Get-TargetSha256 $target -Anonymous) -ne $sha256) { throw 'downloaded without signing in, it is not the file that was uploaded' }
+        # Still there only when the file was written over instead of renamed
+        try { Remove-Target $partial } catch { Write-Host "    could not remove ${partial}: $($_.Exception.Message)" }
     }
     else {
         Copy-Item -LiteralPath $source -Destination $partial -Force
@@ -610,6 +664,14 @@ else {
     $toReplace = foreach ($file in $replaced) {
         if ($file.name -eq $manifestName) { continue }   # composed below, not the build's copy
         $target = Join-Target $targetDir $file.name
+        # skyline.ms takes no .html file over WebDAV, by any name-changing or writing request (403).
+        # The page stays an artifact of the build; the install pages people use are wiki pages.
+        if ($isUrl -and $file.name -like '*.html') {
+            Write-Host "    not published to a WebDAV folder: $($file.name)"
+            # What an earlier release left when it tried
+            if (-not $DryRun) { try { Remove-Target "$target.partial" } catch { Write-Host "    could not remove $target.partial: $($_.Exception.Message)" } }
+            continue
+        }
         try { $existing = Get-TargetSha256 $target }
         catch { Fail "Could not check ${target}: $($_.Exception.Message)" }
         if ($existing -eq $file.sha256) { Write-Host "    already current: $($file.name)"; continue }
