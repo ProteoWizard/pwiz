@@ -1080,8 +1080,9 @@ namespace TestRunner
             return Path.ChangeExtension(GetContainerTestRunnerExe(), ".dll") + " ";
         }
 
-        // Environment fragment spliced into `docker run` for the Docker workers. Currently empty:
-        // container workers no longer need SKYLINE_TESTRUNNER_SKIP_SYSTEM_HEAPS to dodge the segment-heap
+        // Options spliced into `docker run` for the Docker workers: the --isolation from
+        // SKYLINE_DOCKER_ISOLATION, if set. No environment variables are passed: container workers
+        // no longer need SKYLINE_TESTRUNNER_SKIP_SYSTEM_HEAPS to dodge the segment-heap
         // AccessViolation -- on net8 GetProcessHeapSizes reads committed/reserved with HeapSummary instead
         // of walking the heaps a Windows Server container uses by default, so the committed-heap
         // leak-tracking number keeps working in the container. Kept as the single seam for any future
@@ -1089,7 +1090,25 @@ namespace TestRunner
         // GetTestRunnerExe - not by an environment variable.)
         private static string GetDockerEnvArgs()
         {
-            return string.Empty;
+            return GetDockerIsolationArg();
+        }
+
+        private const string DOCKER_ISOLATION_VARIABLE = "SKYLINE_DOCKER_ISOLATION";
+
+        /// <summary>
+        /// The --isolation for the worker containers, from SKYLINE_DOCKER_ISOLATION (process or
+        /// hyperv), or Docker's default when it is not set: hyperv on Windows 10 and 11, process on
+        /// Windows Server. Process isolation shares the host's CPUs where hyperv gives each container
+        /// 2, which is what makes the choice worth measuring.
+        /// </summary>
+        private static string GetDockerIsolationArg()
+        {
+            var isolation = Environment.GetEnvironmentVariable(DOCKER_ISOLATION_VARIABLE)?.Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(isolation))
+                return string.Empty;
+            if (isolation != "process" && isolation != "hyperv")
+                throw new ArgumentException($"{DOCKER_ISOLATION_VARIABLE} must be process or hyperv, not '{isolation}'");
+            return $"--isolation={isolation} ";
         }
 
         private static void LaunchAndWaitForDockerWorker(int i, CommandLineArgs commandLineArgs, ref string workerNames, bool bigWorker,
@@ -1724,7 +1743,23 @@ namespace TestRunner
                     long normalWorkerBytes = MinBytesPerNormalWorker * normalWorkerCount;
                     long totalWorkerBytes = normalWorkerBytes + MinBytesPerBigWorker;
                     if (availableBytesForNormalWorkers < normalWorkerBytes)
-                        throw new ArgumentException($"not enough free memory ({MemoryInfo.AvailableBytes / MemoryInfo.Mebibyte} MB) for {workerCount} workers: need at least {totalWorkerBytes / MemoryInfo.Mebibyte} MB");
+                    {
+                        // As many workers as the free memory holds rather than none: on a shared
+                        // machine something else can be holding memory the run counted on, and
+                        // fewer workers is a slower run where stopping is a failed one
+                        long fitting = Math.Max(0, availableBytesForNormalWorkers / MinBytesPerNormalWorker);
+                        if (fitting < 1)
+                            throw new ArgumentException($"not enough free memory ({MemoryInfo.AvailableBytes / MemoryInfo.Mebibyte} MB) for {workerCount} workers: need at least {totalWorkerBytes / MemoryInfo.Mebibyte} MB");
+                        var reduced = $"Only {MemoryInfo.AvailableBytes / MemoryInfo.Mebibyte} MB of memory is free, " +
+                                      $"enough for {fitting} of the {normalWorkerCount} Docker workers asked for " +
+                                      $"({totalWorkerBytes / MemoryInfo.Mebibyte} MB needed); running with {fitting}.";
+                        Console.WriteLine(reduced);
+                        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TEAMCITY_VERSION")))
+                            Console.WriteLine($"##teamcity[message text='{reduced}' status='WARNING']");
+                        normalWorkerCount = (int) fitting;
+                        dockerWorkerCount = normalWorkerCount;
+                        workerCount = normalWorkerCount + 1;
+                    }
 
                     long perWorkerBytes = availableBytesForNormalWorkers / normalWorkerCount;
 
