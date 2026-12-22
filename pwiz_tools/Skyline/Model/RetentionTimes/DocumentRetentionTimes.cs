@@ -51,7 +51,7 @@ namespace pwiz.Skyline.Model.RetentionTimes
 
         public bool AnyAlignments()
         {
-            return AnyLibraryAlignments() || ResultFileAlignments.GetAlignmentFunctions().Any(kvp => null == kvp.Value);
+            return AnyLibraryAlignments() || ResultFileAlignments.GetAlignmentFunctions().Any(kvp => null != kvp.Value);
         }
         public bool AnyLibraryAlignments()
         {
@@ -179,12 +179,19 @@ namespace pwiz.Skyline.Model.RetentionTimes
             return false;
         }
 
+        /// <summary>
+        /// Returns a copy with only the alignment functions, so that two objects which align
+        /// retention times the same way are equal. Libraries in which nothing could be aligned and
+        /// the median retention times do not affect how times are aligned.
+        /// </summary>
         private DocumentRetentionTimes UnloadLibraries()
         {
             return ChangeProp(ImClone(this), im =>
             {
-                im._libraryAlignments = _libraryAlignments.ToDictionary(kvp => kvp.Key,
-                    kvp => new LibraryAlignment(null, kvp.Value.Alignments));
+                im._libraryAlignments = _libraryAlignments
+                    .Where(kvp => kvp.Value.Alignments.GetAllAlignmentFunctions().Any())
+                    .ToDictionary(kvp => kvp.Key, kvp => new LibraryAlignment(null, kvp.Value.Alignments));
+                im.MedianDocumentRetentionTimes = null;
                 im._deserializedAlignmentFunctions ??= CollectionUtil.SafeToDictionary(im.ResultFileAlignments.GetAlignmentFunctions());
                 im.ResultFileAlignments = ResultFileAlignments.EMPTY;
             });
