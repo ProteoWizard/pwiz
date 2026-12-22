@@ -23,6 +23,12 @@ WiX admin .msi (per-machine) of the .NET Framework build:
     ships no runtime and refuses to install unless the .NET 10 Desktop Runtime
     is installed. An update downloads the same kind as the installation: the
     NoNetRuntime one when Skyline runs on the machine's runtime
+  * The command line under a name of the product's own, alone in
+    <install>\cmd: SkylineCmd.exe for Skyline, SkylineDailyCmd.exe for
+    Skyline-daily. It runs the SkylineCmd in <install>, with the same
+    settings. The installer offers to put that folder on the PATH (off by
+    default), so the two products can both be there, and msconvert, BlibBuild
+    and the rest of <install> are not. <install>\SkylineCmd.exe stays as it was
   * Portable zips beside them, the installed tree under a <channel>\ folder:
     extract one and run <channel>.exe without installing (as the ClickOnce
     "unplugged" zip allowed). <channel>-<version>.zip has the private runtime;

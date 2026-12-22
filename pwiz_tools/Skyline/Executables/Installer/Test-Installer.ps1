@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
 End-to-end test of a built Skyline / Skyline-daily installer: silent install, deployment
-and registry checks, a SkylineCmd smoke, silent uninstall, cleanup checks.
+and registry checks, a SkylineCmd smoke, the command line on the PATH, silent uninstall,
+cleanup checks.
 
 .DESCRIPTION
 The successor of the Jamfile's TestSkylineInstall / TestSkylineUninstall (which drove the
@@ -18,6 +19,11 @@ test would take them over for its channel and then release them on uninstall, le
 developer's real registration undone. Pass -WithAssociations on a machine where that does
 not matter (a CI agent) to have them installed and checked as well.
 
+The install is made with the "addtopath" task, which adds <install folder>\cmd to the PATH
+of the current user (the machine's with -AllUsers), and the uninstall must take it off
+again. No other PATH entry is changed, and a process already running, this one included,
+keeps the PATH it started with.
+
 .PARAMETER SetupPath
 The Setup.exe to test. Default: the newest <channel>-Setup-*.exe under ..\..\bin\installer
 (the NoNetRuntime variant is excluded; it is the same payload without the private runtime
@@ -33,7 +39,7 @@ Install and verify the file associations too (see above).
 
 .PARAMETER SignCertFile
 The public certificate (.crt) a release is signed with. With it, the installed Skyline
-executables build.ps1 signs (the channel exe, SkylineCmd, SkylineProcessRunner), the
+executables build.ps1 signs (the channel exe, SkylineCmd, its launcher, SkylineProcessRunner), the
 uninstaller and the Setup.exe must each be validly signed by that certificate and
 timestamped.
 
@@ -86,6 +92,16 @@ function Get-RegistryValue([string] $path, [string] $name) {
     try { return $key.GetValue($name) } finally { $key.Dispose() }
 }
 
+# The PATH Setup edits, as stored: unexpanded, the current user's or the machine's.
+function Get-StoredPathEntries {
+    $path = if ($AllUsers) { 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' } else { 'Environment' }
+    $key = Open-RegistryKey $path
+    if ($null -eq $key) { return @() }
+    try { $value = $key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) }
+    finally { $key.Dispose() }
+    return @("$value" -split ';' | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') })
+}
+
 # ----- locate the installer, read channel + version off it -----
 
 if (-not $SetupPath) {
@@ -122,7 +138,7 @@ if ($null -ne (Get-RegistryValue $uninstallKeyPath 'InstallLocation')) {
 
 # ----- install -----
 
-$tasks = if ($WithAssociations) { 'associate' } else { '' }
+$tasks = if ($WithAssociations) { 'associate,addtopath' } else { 'addtopath' }
 $log = Join-Path ([System.IO.Path]::GetTempPath()) "$appName-$version-install.log"
 $installArgs = @(
     $(if ($AllUsers) { '/ALLUSERS' } else { '/CURRENTUSER' }),
@@ -203,12 +219,44 @@ try {
         Write-Host "    SkylineCmd ran on the private runtime in $installDir\dotnet"
     }
 
+    # ----- the command line for the PATH: one executable alone in cmd\, named for the product
+    #        as build.ps1 names it, which runs the same SkylineCmd, and its folder on the PATH -----
+    $cmdDir = Join-Path $installDir 'cmd'
+    $cmdLauncherName = (($appName -split '[^A-Za-z0-9]+' | Where-Object { $_ } |
+        ForEach-Object { $_.Substring(0, 1).ToUpperInvariant() + $_.Substring(1) }) -join '') + 'Cmd'
+    $inCmdDir = @(Get-ChildItem $cmdDir -ErrorAction SilentlyContinue | ForEach-Object Name)
+    if ($inCmdDir.Count -ne 1 -or $inCmdDir[0] -ne "$cmdLauncherName.exe") {
+        throw "$cmdDir should hold $cmdLauncherName.exe and nothing else, but holds: $($inCmdDir -join ', ')"
+    }
+    $launcher = Join-Path $cmdDir "$cmdLauncherName.exe"
+    if ($privateRuntime) {
+        $env:COREHOST_TRACE = '1'
+        $env:COREHOST_TRACEFILE = $traceFile
+    }
+    # From another folder, as a command found on the PATH is run
+    Push-Location ([System.IO.Path]::GetTempPath())
+    try { $output = & $launcher --version 2>&1 | Out-String }
+    finally {
+        Pop-Location
+        Remove-Item Env:COREHOST_TRACE, Env:COREHOST_TRACEFILE -ErrorAction SilentlyContinue
+    }
+    if ($LASTEXITCODE -ne 0) { throw "$cmdLauncherName --version exited with ${LASTEXITCODE}: $output" }
+    if ($output -notlike "*$version*") { throw "$cmdLauncherName --version did not report ${version}: $output" }
+    if ($privateRuntime) {
+        if (-not (Select-String -Path $traceFile -Pattern 'app-relative location' -SimpleMatch -Quiet)) {
+            throw "$cmdLauncherName did not run on the runtime in $installDir\dotnet; see $traceFile."
+        }
+        Remove-Item $traceFile
+    }
+    if ((Get-StoredPathEntries) -notcontains $cmdDir) { throw "$cmdDir is not on the PATH after an install with the addtopath task." }
+    Write-Host "    $cmdLauncherName runs from $cmdDir, which is on the PATH"
+
     # ----- signatures (a release): valid, by the release certificate, and timestamped -----
     if ($SignCertFile) {
         # The constructor, not X509CertificateLoader: that needs .NET 9, and PowerShell 7.4 runs on .NET 8
         $expected = [Security.Cryptography.X509Certificates.X509Certificate2]::new((Resolve-Path -LiteralPath $SignCertFile).Path).Thumbprint
         $uninstaller = (Get-RegistryValue $uninstallKeyPath 'UninstallString').Trim('"')
-        $signed = @($channelExe, 'SkylineCmd.exe', 'SkylineProcessRunner.exe' | ForEach-Object { Join-Path $installDir $_ }) +
+        $signed = @($channelExe, 'SkylineCmd.exe', "cmd\$cmdLauncherName.exe", 'SkylineProcessRunner.exe' | ForEach-Object { Join-Path $installDir $_ }) +
                   @($uninstaller, $SetupPath)
         $unsignedFiles = foreach ($file in $signed) {
             $signature = Get-AuthenticodeSignature -LiteralPath $file
@@ -254,6 +302,7 @@ if ($null -ne (Get-RegistryValue $uninstallKeyPath 'UninstallString')) { Fail "T
 if (Test-Path $installDir) { Fail "The install directory is still present after uninstall: $installDir" }
 if ($null -ne (Open-RegistryKey "Software\MacCossLabUW\$appName")) { Fail "Software\MacCossLabUW\$appName is still present after uninstall." }
 if (Test-Path $shortcut) { Fail "The Start Menu shortcut is still present after uninstall: $shortcut" }
+if ((Get-StoredPathEntries) -contains (Join-Path $installDir 'cmd')) { Fail "$installDir\cmd is still on the PATH after uninstall." }
 if ($WithAssociations -and (Get-RegistryValue 'Software\Classes\.sky' '') -eq $progId) {
     Fail ".sky is still associated with $progId after uninstall."
 }
