@@ -297,6 +297,9 @@ namespace pwiz.Skyline.Model.Results
         {
             lock (_disposeLock)
             {
+                // The extractor thread can start after Dispose has already disposed _spectra
+                if (_isDisposing)
+                    return;
                 ExtractChromatogramsLocked();
             }
         }
