@@ -601,8 +601,9 @@ namespace SkylineTool
         /// Shows the Full-Scan graph for the scan at a retention time, as clicking the selected precursor's
         /// chromatogram at that time would, and marks the scan with the selection circle on the chromatogram.
         /// The circle is on the chromatogram of the given transition, or of the transition most intense at that
-        /// time, and the Full-Scan graph zooms to that transition. Waits a few seconds for the spectrum to load;
-        /// the result's Message then describes what is shown, or says it is still loading, for the caller to poll.
+        /// time, and the Full-Scan graph zooms to that transition. Returns once the spectrum has loaded, and
+        /// the result's Message then describes what is shown. When it cannot be loaded, the result names the dialog
+        /// that says why.
         /// </summary>
         /// <param name="retentionTime">Measured retention time, in minutes.</param>
         /// <param name="replicateName">Replicate to show; null for the active replicate.</param>

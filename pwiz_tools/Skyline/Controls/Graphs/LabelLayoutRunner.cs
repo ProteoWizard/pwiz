@@ -46,13 +46,25 @@ namespace pwiz.Skyline.Controls.Graphs
         /// </summary>
         public static bool AnyPending
         {
-            get
+            get { return AnyRunner(runner => runner.IsPending); }
+        }
+
+        /// <summary>
+        /// True if a layout is waiting or running for a graph on <paramref name="form"/>. Must be called on the
+        /// event thread.
+        /// </summary>
+        public static bool IsPendingOn(System.Windows.Forms.Control form)
+        {
+            return AnyRunner(runner => runner.IsPending &&
+                                       form.Contains((runner._pendingRequest ?? runner._currentRequest).GraphControl));
+        }
+
+        private static bool AnyRunner(Func<LabelLayoutRunner, bool> predicate)
+        {
+            lock (RUNNERS)
             {
-                lock (RUNNERS)
-                {
-                    RUNNERS.RemoveAll(r => !r.TryGetTarget(out _));
-                    return RUNNERS.Any(r => r.TryGetTarget(out var runner) && runner.IsPending);
-                }
+                RUNNERS.RemoveAll(r => !r.TryGetTarget(out _));
+                return RUNNERS.Any(r => r.TryGetTarget(out var runner) && predicate(runner));
             }
         }
 

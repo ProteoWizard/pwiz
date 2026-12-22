@@ -91,6 +91,21 @@ namespace pwiz.Skyline.ToolsUI
             return PerformActionAndWait(control, IntPtr.Zero, action, null, cancellationToken);
         }
 
+        /// <summary>Posts <paramref name="action"/> onto <paramref name="control"/>'s UI thread and waits until
+        /// <paramref name="waitCondition"/>, judged on that thread once the action has run, holds -- or until a modal
+        /// that must be dismissed opens. For work that goes on in the background after the action: it waits as long
+        /// as the work takes, and a caller that will not wait that long disconnects.</summary>
+        public static ActionResult PerformActionUntil(Control control, Action action, Func<bool> waitCondition,
+            CancellationToken cancellationToken)
+        {
+            bool actionRan = false;
+            return PerformActionAndWait(control, IntPtr.Zero, () =>
+            {
+                action?.Invoke();
+                actionRan = true;
+            }, () => actionRan && waitCondition(), cancellationToken, false);
+        }
+
         /// <summary>Accepts or cancels the dialog at <paramref name="hwndDlg"/>: posts <paramref name="dismissAction"/>
         /// onto its UI thread, then waits until that window has closed AND the nesting count has dropped back to the
         /// level recorded when the dialog was shown -- i.e. the action that opened it has returned -- stopping early
@@ -137,10 +152,10 @@ namespace pwiz.Skyline.ToolsUI
         /// returns Completed = false on a new interactive modal (recording its pre-show count); re-throws an exception
         /// <paramref name="action"/> raised; returns Completed = true once it has run and <paramref name="waitCondition"/>
         /// holds; and trips the watchdog after <see cref="NO_PROGRESS_LIMIT"/> message-loop pumps with no LongWaitDlg
-        /// and no completion. Must be called off the UI thread.
+        /// and no completion, unless <paramref name="requireProgress"/> is false. Must be called off the UI thread.
         /// </summary>
         private static ActionResult PerformActionAndWait(Control control, IntPtr hwnd, Action action, Func<bool> waitCondition,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken, bool requireProgress = true)
         {
             // Called ON the control's own UI thread this cannot work, ever: the action is posted to that thread and
             // then WAITED for, so the post cannot run until the wait returns and the wait cannot return until the
@@ -270,7 +285,7 @@ namespace pwiz.Skyline.ToolsUI
                         }
                         // A returning Send that did not satisfy the condition is one message-loop pump with no
                         // completion; count it toward the watchdog unless a LongWaitDlg reporting progress shows work advancing.
-                        if (!done)
+                        if (!done && requireProgress)
                         {
                             if (openModals.Any(m => m.IsProgressing))
                                 noProgress = 0;

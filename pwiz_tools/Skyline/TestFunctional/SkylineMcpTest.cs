@@ -482,6 +482,24 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             // the pipe produces an error with the Skyline version, so the LLM can
             // diagnose version mismatches between SkylineMcpServer and Skyline.
             TestVersionMismatchError(server);
+
+            TestConcurrentConnections(server);
+        }
+
+        /// <summary>
+        /// A client holding its connection open must not keep a second client out: an external tool that stays
+        /// connected would otherwise lock the AI Connector out of Skyline, and the reverse.
+        /// </summary>
+        private void TestConcurrentConnections(JsonToolServer server)
+        {
+            using var firstClient = SkylineJsonToolClient.Connect(server.PipeName);
+            Assert.IsFalse(string.IsNullOrEmpty(firstClient.GetVersion()));
+
+            using var secondClient = SkylineJsonToolClient.Connect(server.PipeName, 2000);
+            Assert.IsFalse(string.IsNullOrEmpty(secondClient.GetVersion()));
+
+            // The first connection is still served after the second one was.
+            Assert.IsFalse(string.IsNullOrEmpty(firstClient.GetVersion()));
         }
 
         /// <summary>
@@ -507,9 +525,7 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             // grepping the message text (see SkylineTools.IsMethodNotFound) -
             // without this contract, any unrelated InvalidOperationException
             // whose message happens to contain "Unknown method:" could silently
-            // trigger fallback. Runs AFTER the using-block above closes the
-            // first pipe, since the JsonToolServer is single-instance and a
-            // second concurrent connection would block on the semaphore.
+            // trigger fallback.
             AssertEx.ThrowsException<JsonRpcException>(
                 () => SendRawJsonRpc(server.PipeName, @"GetFutureFeature"),
                 thrown =>

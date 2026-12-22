@@ -937,6 +937,20 @@ namespace pwiz.Skyline
         }
 
         /// <summary>
+        /// Returns true if <paramref name="graphForm"/> still needs to be updated to show the current selection,
+        /// whatever the other graphs are doing. Must be called on the event thread.
+        /// </summary>
+        public bool IsUpdatePending(Control graphForm)
+        {
+            var queued = _timerGraphs.Enabled ? _timerGraphs.Tag as ICollection<IUpdatable> : null;
+            return queued?.Any(graph => ReferenceEquals(graph, graphForm)) == true ||
+                   (graphForm as GraphSpectrum)?.IsGraphUpdatePending == true ||
+                   (graphForm as GraphFullScan)?.IsLoaded == false ||
+                   ProductionFacility.DEFAULT.IsWaiting(graphForm) ||
+                   LabelLayoutRunner.IsPendingOn(graphForm);
+        }
+
+        /// <summary>
         /// Names which of the things <see cref="IsGraphUpdatePending"/> looks at is still pending,
         /// and what the graph update timer still has queued. Used for testing: a wait that expires
         /// on that property otherwise reports only that it expired, which does not say where to

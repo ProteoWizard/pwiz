@@ -903,7 +903,19 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private void SetSpectra(MsDataSpectrum[] spectra)
         {
-            PostToUiThread(() => SetSpectraUI(spectra));
+            PostToUiThread(() =>
+            {
+                try
+                {
+                    SetSpectraUI(spectra);
+                }
+                finally
+                {
+                    // The load is over even when there is nothing to draw: the file had no spectrum there, or the
+                    // graph is hidden.
+                    IsLoaded = true;
+                }
+            });
         }
 
         private void SetSpectraUI(MsDataSpectrum[] spectra)
@@ -975,6 +987,7 @@ namespace pwiz.Skyline.Controls.Graphs
         {
             SetScanTitle(GraphsResources.GraphFullScan_LoadScan_Spectrum_unavailable);
             MessageDlg.ShowException(this, ex);
+            IsLoaded = true;
         }
 
         private SrmDocument DocumentUI
@@ -1062,6 +1075,8 @@ namespace pwiz.Skyline.Controls.Graphs
 
                 // No full scans can be displayed.
                 _graphHelper.SetErrorGraphItem(new UnavailableMSGraphItem());
+                // Taking the scan provider away drops a load that had not started
+                IsLoaded = true;
             }
 
             UpdateUI(false);
@@ -1069,8 +1084,6 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private void LoadScan(bool zoomXAxis, bool zoomYAxis)
         {
-            IsLoaded = false;
-
             _zoomXAxis = zoomXAxis;
             _zoomYAxis = zoomYAxis;
 
@@ -1086,6 +1099,9 @@ namespace pwiz.Skyline.Controls.Graphs
 
             // Display scan id as 1-based to match SeeMS.
             lblScanId.Text = (scanId+1).ToString(@"D");
+
+            // SetSpectra or HandleLoadScanException is called when the load below ends
+            IsLoaded = false;
 
             RunBackground(LoadingTextIfNoChange);
 
@@ -2292,7 +2308,11 @@ namespace pwiz.Skyline.Controls.Graphs
                     : new SelectedScanEventArgs(null, 0, null, null));
         }
 
-        public bool IsLoaded { get; private set; }
+        /// <summary>
+        /// False only while a spectrum is being loaded in the background. A load that fails or finds no spectrum
+        /// ends it too, so this always becomes true again.
+        /// </summary>
+        public bool IsLoaded { get; private set; } = true;
 
         public void OnDocumentUIChanged(object sender, DocumentChangedEventArgs e)
         {

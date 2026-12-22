@@ -936,10 +936,9 @@ public static class SkylineTools
         "or peptide selected (skyline_set_selection), unless a transition is given. Given a transition, it is " +
         "selected and the circle is on its chromatogram; without one, the selection is left alone and the circle " +
         "is on the transition most intense at that time. Either way the Full-Scan graph zooms to the m/z of the " +
-        "transition the circle is on. Waits up to 10 seconds for the spectrum to load, then reports the scan " +
-        "type and time, the transition and the m/z range shown; a slower load returns saying it is still " +
-        "loading, to check again shortly. See the graph with skyline_get_graph_image on the 'GraphFullScan' " +
-        "form (skyline_get_form_image adds its toolbar), and read its points with skyline_get_graph_data.")]
+        "transition the circle is on. Waits for the spectrum to load, then reports the scan " +
+        "type and time, the transition and the m/z range shown. See the graph with skyline_get_graph_image on " +
+        "the 'GraphFullScan' form (skyline_get_form_image adds its toolbar), and read its points with skyline_get_graph_data.")]
     public static string ShowFullScan(
         [Description("Measured retention time in minutes, e.g. from a report's RetentionTime column")] double retentionTime,
         [Description("Replicate to show; omit for the active replicate")] string replicateName = null,
@@ -951,7 +950,7 @@ public static class SkylineTools
             var result = connection.ShowFullScan(retentionTime,
                 string.IsNullOrEmpty(replicateName) ? null : replicateName,
                 string.IsNullOrEmpty(transitionLocator) ? null : transitionLocator);
-            // A completed call says what the graph shows, or that it is still loading (to poll for)
+            // A completed call says what the graph shows
             if (result.Completed && !string.IsNullOrEmpty(result.Message))
                 return result.Message;
             return DescribeAction(result, $"Showing the full scan at {Coordinate(retentionTime)} minutes.");
@@ -1386,20 +1385,25 @@ public static class SkylineTools
             if (jobs.Length == 0)
                 return "No jobs are running.";
 
-            var sb = new StringBuilder();
-            foreach (var job in jobs)
-            {
-                sb.Append($"{job.Id}  {job.Description}");
-                if (job.PercentComplete >= 0)
-                    sb.Append($"  {job.PercentComplete}%");
-                if (!string.IsNullOrEmpty(job.Message))
-                    sb.Append($"  {job.Message}");
-                if (job.CancelRequested)
-                    sb.Append("  (cancel requested)");
-                sb.AppendLine();
-            }
-            return sb.ToString().TrimEnd();
+            return DescribeJobs(jobs);
         });
+    }
+
+    private static string DescribeJobs(IEnumerable<JobInfo> jobs)
+    {
+        var sb = new StringBuilder();
+        foreach (var job in jobs)
+        {
+            sb.Append($"{job.Id}  {job.Description}");
+            if (job.PercentComplete >= 0)
+                sb.Append($"  {job.PercentComplete}%");
+            if (!string.IsNullOrEmpty(job.Message))
+                sb.Append($"  {job.Message}");
+            if (job.CancelRequested)
+                sb.Append("  (cancel requested)");
+            sb.AppendLine();
+        }
+        return sb.ToString().TrimEnd();
     }
 
     [McpServerTool(Name = "skyline_cancel_job"),
@@ -1695,22 +1699,53 @@ public static class SkylineTools
     }
 
     /// <summary>
-    /// How long one Skyline call may block before the MCP gives up on it. Skyline's pipe server is single-instance
-    /// and serves one request at a time, so a verb riding a long operation (a big document load sitting behind its
-    /// LongWaitDlg) would otherwise pin the connection and lock out every later call -- including the very call that
-    /// would cancel the dialog. On timeout we drop the connection; Skyline peeks the pipe, sees the client is gone,
-    /// abandons the waiting call (the work itself keeps running) and is immediately free to serve the next one.
+    /// How long one Skyline call may block before the MCP gives up on it, so a verb riding a long operation (a big
+    /// document load sitting behind its LongWaitDlg) cannot leave the model waiting with nothing to tell its user.
+    /// On timeout we drop the connection; Skyline peeks the pipe, sees the client is gone and abandons the waiting
+    /// call (the work itself keeps running).
     /// </summary>
     private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(30);
 
     // The message a timed-out call returns. It has to tell the caller two non-obvious things: the operation is still
     // running (nothing was undone), and Skyline is nevertheless reachable again right now.
     private const string CALL_TIMED_OUT_MESSAGE =
-        "This call did not finish in time and was abandoned, so the connection to Skyline was dropped and Skyline " +
-        "can accept new commands again. Skyline is STILL DOING the work it started (a long document load, an " +
-        "import) -- nothing was undone or cancelled. Call skyline_get_running_jobs to see what is still running and " +
-        "skyline_cancel_job to stop it; for work running behind a progress dialog, call skyline_get_open_forms to " +
-        "find the dialog and skyline_dismiss_with_cancel_button on it. Or simply wait and retry.";
+        "This call did not finish in time and was abandoned. Skyline can accept new commands. It is STILL DOING the " +
+        "work it started (a document load, an import, a report export, updating a graph) -- nothing was undone or " +
+        "cancelled, except that reading report rows stops. For work running behind a progress dialog, call " +
+        "skyline_get_open_forms to find the dialog and skyline_dismiss_with_cancel_button on it to stop it. " +
+        "Otherwise wait and retry.";
+
+    /// <summary>
+    /// What a timed-out call returns: <see cref="CALL_TIMED_OUT_MESSAGE"/> and the jobs Skyline is running, asked for
+    /// on a connection of its own, since the timed-out one was dropped.
+    /// </summary>
+    private static string GetCallTimedOutMessage()
+    {
+        try
+        {
+            var (connection, _) = SkylineConnection.TryConnect();
+            if (connection == null)
+                return CALL_TIMED_OUT_MESSAGE;
+            using (connection)
+            using (var timeout = new CancellationTokenSource(JobsTimeout))
+            {
+                connection.CancellationToken = timeout.Token;
+                var jobs = connection.GetRunningJobs();
+                if (jobs.Length == 0)
+                    return CALL_TIMED_OUT_MESSAGE;
+                return CALL_TIMED_OUT_MESSAGE + "\n\nJobs running now:\n" + DescribeJobs(jobs) +
+                       "\n\nCall skyline_get_running_jobs to check on a job, or skyline_cancel_job to stop one.";
+            }
+        }
+        catch (Exception)
+        {
+            // An older Skyline without jobs, or one that does not answer: the timeout is still what to report
+            return CALL_TIMED_OUT_MESSAGE;
+        }
+    }
+
+    // How long a call that already timed out may take to ask what Skyline is running
+    private static readonly TimeSpan JobsTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Runs one call to Skyline, giving up after <see cref="CallTimeout"/>. The deadline is applied to the response
@@ -1747,7 +1782,7 @@ public static class SkylineTools
             // Gave up waiting. The read was cancelled and the connection dropped (the using block above) -- which is
             // what tells Skyline to abandon the call it was still working on.
             if (ex is OperationCanceledException)
-                return CALL_TIMED_OUT_MESSAGE;
+                return GetCallTimedOutMessage();
 
             // Check if this is a broken pipe (Skyline exited mid-call)
             if (ex is IOException)
@@ -1869,7 +1904,7 @@ public static class SkylineTools
         catch (Exception ex)
         {
             if (ex is OperationCanceledException)
-                return ErrorResult(CALL_TIMED_OUT_MESSAGE);
+                return ErrorResult(GetCallTimedOutMessage());
 
             if (ex is IOException)
             {

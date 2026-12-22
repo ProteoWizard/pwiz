@@ -128,9 +128,8 @@ namespace pwiz.Skyline.ToolsUI
         private readonly Dictionary<string, MethodInfo> _methods;
         private volatile bool _stopping;
 
-        // The diagnostic log of the request being served ON THIS THREAD. Thread-local for the same reason
-        // _requestCancellation is: a request whose client disconnected goes on running on its own thread while the
-        // next one is already being served, and the two must not write into each other's log.
+        // The diagnostic log of the request being served on this thread, or null when that request did not ask for
+        // one. Thread-local for the same reason as the cancellation below: each connection is served on its own thread.
         private static readonly ThreadLocal<ToolLog> _currentLog = new ThreadLocal<ToolLog>();
 
         // ===== Client-disconnect cancellation =====
@@ -265,43 +264,67 @@ namespace pwiz.Skyline.ToolsUI
             }
         }
 
+        /// <summary>
+        /// Accepts connections and hands each to its own thread, then goes straight back to waiting, so a client
+        /// parked in a long verb never keeps another client out. The pipe allows any number of instances, as the
+        /// legacy <see cref="RemoteService"/> does.
+        /// </summary>
         private void ServerLoop()
         {
             while (!_stopping)
             {
+                NamedPipeServerStream pipe = null;
                 try
                 {
-                    using var pipe = new NamedPipeServerStream(
+                    pipe = new NamedPipeServerStream(
                         _pipeName,
                         PipeDirection.InOut,
-                        1,
+                        NamedPipeServerStream.MaxAllowedServerInstances,
                         PipeTransmissionMode.Message);
                     pipe.WaitForConnection();
                     if (_stopping)
-                        break;
-
-                    // Handle requests on this connection until client disconnects
-                    while (pipe.IsConnected && !_stopping)
                     {
-                        try
-                        {
-                            var requestBytes = ReadAllBytes(pipe);
-                            if (requestBytes.Length == 0)
-                                break;
-
-                            var responseJson = HandleRequestWatchingForDisconnect(pipe, requestBytes);
-                            SendResponse(pipe, responseJson);
-                        }
-                        catch (IOException)
-                        {
-                            break; // Client disconnected
-                        }
+                        pipe.Dispose();
+                        break;
                     }
+
+                    var connectionPipe = pipe;
+                    new Thread(() => ServeConnection(connectionPipe))
+                    {
+                        Name = @"JsonToolServerConnection-" + _pipeName,
+                        IsBackground = true
+                    }.Start();
                 }
                 catch (Exception)
                 {
+                    pipe?.Dispose();
                     if (!_stopping)
                         Thread.Sleep(100); // Brief pause before retrying
+                }
+            }
+        }
+
+        // Handles requests on one connection until the client disconnects or the server stops.
+        private void ServeConnection(NamedPipeServerStream pipe)
+        {
+            using (pipe)
+            {
+                while (pipe.IsConnected && !_stopping)
+                {
+                    try
+                    {
+                        var requestBytes = ReadAllBytes(pipe);
+                        // A client may keep its connection open between calls, so the server can stop while it waits.
+                        if (requestBytes.Length == 0 || _stopping)
+                            break;
+
+                        var responseJson = HandleRequestWatchingForDisconnect(pipe, requestBytes);
+                        SendResponse(pipe, responseJson);
+                    }
+                    catch (Exception)
+                    {
+                        break; // Client disconnected, or the pipe broke: either way this connection is done
+                    }
                 }
             }
         }
@@ -321,75 +344,51 @@ namespace pwiz.Skyline.ToolsUI
 
         /// <summary>
         /// Serves one request with a fresh cancellation, watching the pipe for the whole call so a client that gives
-        /// up and disconnects abandons it. Without this the server thread stays parked in a long verb (a document
-        /// load riding its LongWaitDlg) and -- being the single instance's only thread -- nothing else can get in,
-        /// not even the request that would cancel the dialog.
-        ///
-        /// <para>The request runs on a thread of its own, and only the WAIT for it is given up when the client
-        /// disconnects: this returns while the WORK GOES ON. That is what frees the single-instance server to take
-        /// the next connection -- the one that lists what is still running (<see cref="GetRunningJobs"/>) and stops
-        /// it (<see cref="CancelJob"/>). A verb that watches <see cref="RequestCancellation"/> itself gives up its
-        /// own wait when the client goes (that is how a verb driving the UI thread lets go of a LongWaitDlg it will
-        /// never see finish), but a verb with no such wait -- a report export grinding through rows -- has nothing
-        /// to notice the disconnect with, and would otherwise hold the server for as long as it ran.</para>
+        /// up and disconnects abandons it. Without this the connection's thread stays parked in a long verb (a
+        /// document load riding its LongWaitDlg) long after anyone wants the answer.
         /// </summary>
         private string HandleRequestWatchingForDisconnect(NamedPipeServerStream pipe, byte[] requestBytes)
         {
-            var cancellation = new CancellationTokenSource();
-            // How the thread serving the request reports back. The event is never disposed: nothing asks it for a
-            // WaitHandle, so it holds no handle to release, and the request may be inside Set() on it right up to
-            // the moment this returns.
-            var finished = new ManualResetEventSlim(false);
-            string response = null;
-
-            var threadName = @"JsonToolServerRequest-" + _pipeName;
-            // Purposely using new Thread() here: it must be a background thread, as the server thread is. An
-            // abandoned request whose verb never returns (one waiting on a dialog the user closed) must not keep
-            // the process alive after the main window has closed.
-            new Thread(() => CommonActionUtil.RunNow(() =>
+            using var cancellation = new CancellationTokenSource();
+            // The watchdog runs on ANOTHER thread, so it is given the source directly rather than reading it below.
+            var watchdog = new Thread(() => WatchForDisconnect(pipe, cancellation))
             {
-                try
-                {
-                    // Published HERE, on the thread that actually serves the request: the verbs read it
-                    // (RequestCancellation) and hand it to every element they build, and a thread-local can
-                    // only be read on the thread that set it.
-                    _requestCancellation.Value = cancellation;
-                    response = HandleRequest(requestBytes);
-                }
-                finally
-                {
-                    _requestCancellation.Value = null;
-                    finished.Set();     // LAST: this is what says the token is no longer being read
-                }
-            }, threadName)) { Name = threadName, IsBackground = true }.Start();
+                Name = @"JsonToolServerDisconnectWatchdog-" + _pipeName,
+                IsBackground = true
+            };
+            watchdog.Start();
+            try
+            {
+                // Publish it for this thread: the verbs read it (RequestCancellation) and hand it to every element
+                // they build. Set and cleared inside the try/finally, so a verb that throws leaves nothing behind.
+                _requestCancellation.Value = cancellation;
+                return HandleRequest(requestBytes);
+            }
+            finally
+            {
+                _requestCancellation.Value = null;
+                // Cancelling is ALSO how the watchdog is told the request is over -- on every path, not just a
+                // disconnect. Nothing reads the token by now (the call has returned), so cancelling it costs nothing
+                // and saves a second signal. Then WAIT for the watchdog before the source is disposed: it may be in
+                // the middle of cancelling, and cancelling a disposed source throws, on a thread with no one to catch it.
+                cancellation.Cancel();
+                watchdog.Join();
+            }
+        }
 
-            // Wait for the request, peeking the pipe as we go -- this thread has nothing else to do until one of
-            // the two happens. Waking to peek costs nothing: the wait returns the instant the request finishes,
-            // whatever the poll interval, so the interval only bounds how long a client that has gone goes
-            // unnoticed. (Peeking is the only way to notice: NamedPipeServerStream.IsConnected does not detect a
-            // disconnect without I/O, and there is no read in progress while a request is being served.)
-            while (!finished.Wait(DISCONNECT_POLL_MILLIS))
+        // Peeks the pipe until the client goes away (abandoning the request) or the request ends -- which the request
+        // thread signals by cancelling the source, so this parks on the token itself and wakes the moment either
+        // happens. Takes the source as an argument: it runs on its own thread, so it cannot read the request thread's
+        // thread-local.
+        private static void WatchForDisconnect(NamedPipeServerStream pipe, CancellationTokenSource cancellation)
+        {
+            while (!cancellation.Token.WaitHandle.WaitOne(DISCONNECT_POLL_MILLIS))
             {
                 if (IsClientConnected(pipe))
                     continue;
-
-                // The client is gone. Tell the verbs still running on the other thread that no one is listening,
-                // and stop waiting -- the work goes on as a job, and this thread goes back to accept the next
-                // connection, which is the one that can list and cancel that job.
                 cancellation.Cancel();
-                // This response goes nowhere -- writing it fails on the closed pipe, which is what ends this
-                // connection -- but the server answers every request it reads, and an abandoned call is an error.
-                // The id is not known here (the request is parsed on the other thread), so it is reported as 0,
-                // the same as for a request that could not be parsed at all.
-                return SerializeError(new OperationCanceledException(
-                    @"The client disconnected before this call finished. The work is still running as a job."),
-                    0, JsonToolConstants.ERROR_INTERNAL);
+                return;
             }
-
-            // The request is over, so nothing can be reading the token any more. (An ABANDONED request still is,
-            // which is why the source is disposed only here, on the path that waited for the end.)
-            cancellation.Dispose();
-            return response;
         }
 
         // Reliable "client still connected" check while a request is being served (no read in progress).
@@ -1255,38 +1254,33 @@ namespace pwiz.Skyline.ToolsUI
 
         public string GetGraphData(string formId, string filePath = null)
         {
-            WaitForGraphs();
+            WaitForGraph(formId);
             return CallOnForm<StandaloneForm, string>(formId, form => form.FindGraph().GetData(filePath));
         }
 
         public string GetGraphImage(string formId, string filePath = null)
         {
-            WaitForGraphs();
+            WaitForGraph(formId);
             return CallOnForm<StandaloneForm, string>(formId, form => form.FindGraph().GetImage(filePath));
         }
 
         public ImageBytesMetadata GetGraphImageBytes(string formId)
         {
-            WaitForGraphs();
+            WaitForGraph(formId);
             return CallOnForm<StandaloneForm, ImageBytesMetadata>(formId, form => form.FindGraph().GetImageBytes());
         }
 
-        private const int GRAPH_POLL_MILLIS = 50;
-        private const int GRAPH_WAIT_MAX_MILLIS = 10000;
-
-        // The graphs redraw a moment after the selection or the view changes -- on a timer, and then with their
-        // data calculated in the background -- so a graph read at once can still show what was there before
-        // (e.g. the previous peptide's peak areas across 40 replicates). Wait for them first, as a test's
-        // WaitForGraphs does. Called off the UI thread, which is released between polls.
-        private static void WaitForGraphs()
+        // A graph redraws a moment after the selection or the view changes -- on a timer, and then with its data
+        // calculated in the background -- so a graph read at once can still show what was there before (e.g. the
+        // previous peptide's peak areas across 40 replicates). Waits for the graph being read, and only for that one.
+        private void WaitForGraph(string formId)
         {
-            var mainWindow = Program.MainWindow;
-            if (mainWindow == null)
+            var form = (ResolveForm(formId) as StandaloneForm)?.Form as DockableFormEx;
+            if (form == null)
                 return;
-            for (int waited = 0;
-                 waited < GRAPH_WAIT_MAX_MILLIS && mainWindow.Invoke((Func<bool>) (() => mainWindow.IsGraphUpdatePending));
-                 waited += GRAPH_POLL_MILLIS)
-                Thread.Sleep(GRAPH_POLL_MILLIS);
+            var mainWindow = JsonUiService.RequireMainWindow();
+            EnsureCompleted(DialogWatcher.PerformActionUntil(mainWindow, null,
+                () => !mainWindow.IsUpdatePending(form), RequestCancellation));
         }
 
         // The geometry verbs go through the graph's UiActions, so what each one MEANS lives in one place and is
@@ -1315,38 +1309,29 @@ namespace pwiz.Skyline.ToolsUI
         public ActionResult ShowFullScan(double retentionTime, string replicateName = null, string transitionLocator = null)
         {
             JsonUiService.PrepareFullScan(replicateName, transitionLocator);
-            WaitForGraphs();
-            var result = InvokeOnMainWindow(mainWindow =>
-                JsonUiService.ShowFullScan(mainWindow.SkylineWindow, retentionTime, transitionLocator));
+            var mainWindow = JsonUiService.RequireMainWindow();
+            var result = DialogWatcher.PerformActionUntil(mainWindow, null,
+                () => !IsChromatogramUpdatePending(mainWindow), RequestCancellation);
             if (!result.Completed)
                 return result;
-            result.Message = WaitForFullScan()
-                ? JsonUiService.InvokeOnUiThread(() => JsonUiService.DescribeFullScan(Program.MainWindow))
-                : LlmInstruction.Format(
-                    @"The Full-Scan graph was sent to the scan at {0} minutes and is still loading it after {1} seconds. Skyline finishes on its own, so carry on: read the graph with skyline_get_form_image or skyline_get_graph_image on 'GraphFullScan:Full Scan' in a few seconds, and again if it still shows 'Loading...'.",
-                    retentionTime, FULL_SCAN_WAIT_MAX_MILLIS / 1000);
+            // The spectrum loads in the background (seconds for ion mobility data), and only then does the
+            // chromatogram draw the selection circle, so a graph read at once shows "Loading..." and no circle
+            result = DialogWatcher.PerformActionUntil(mainWindow,
+                () => JsonUiService.ShowFullScan(mainWindow, retentionTime, transitionLocator),
+                () => mainWindow.GraphFullScan?.IsLoaded != false && !IsChromatogramUpdatePending(mainWindow),
+                RequestCancellation);
+            if (!result.Completed)
+                return result;
+            result.Message = JsonUiService.InvokeOnUiThread(() =>
+                JsonUiService.DescribeFullScan(mainWindow, retentionTime));
             return result;
         }
 
-        // Short, and well inside the MCP call timeout: an LLM blocked on the UI cannot tell its user what is going on,
-        // so a slow load returns "issued, still loading" for the LLM to poll rather than holding the call.
-        private const int FULL_SCAN_WAIT_MAX_MILLIS = 10000;
-
-        // The click loads the spectrum in the background (seconds for ion mobility data), and only then does the
-        // chromatogram draw the selection circle, so a graph read at once shows "Loading..." and no circle. Waits
-        // for both, as a test's CheckFullScanSelection does, and returns false when the spectrum has not loaded in time.
-        private static bool WaitForFullScan()
+        // Whether the active replicate's chromatogram, the one a full scan is clicked on, is still to be redrawn
+        private static bool IsChromatogramUpdatePending(SkylineWindow mainWindow)
         {
-            var mainWindow = Program.MainWindow;
-            if (mainWindow == null)
-                return false;
-            bool IsLoaded() => mainWindow.Invoke((Func<bool>) (() => mainWindow.GraphFullScan?.IsLoaded ?? false));
-            for (int waited = 0; waited < FULL_SCAN_WAIT_MAX_MILLIS && !IsLoaded(); waited += GRAPH_POLL_MILLIS)
-                Thread.Sleep(GRAPH_POLL_MILLIS);
-            if (!IsLoaded())
-                return false;
-            WaitForGraphs();
-            return true;
+            var graphChrom = mainWindow.GetGraphChrom(mainWindow.SelectedGraphChromName);
+            return graphChrom != null && mainWindow.IsUpdatePending(graphChrom);
         }
 
         // Both find the control the way set_value does (by the label/type GetControls reports). InvokeNow gates
@@ -1370,13 +1355,13 @@ namespace pwiz.Skyline.ToolsUI
 
         public string GetFormImage(string formId, string filePath = null)
         {
-            WaitForGraphs();
+            WaitForGraph(formId);
             return JsonUiService.GetFormImage(formId, filePath, RequestCancellation);
         }
 
         public ImageBytesMetadata GetFormImageBytes(string formId)
         {
-            WaitForGraphs();
+            WaitForGraph(formId);
             return JsonUiService.GetFormImageBytes(formId, RequestCancellation);
         }
 
@@ -2302,7 +2287,7 @@ namespace pwiz.Skyline.ToolsUI
             {
                 Result = result,
                 Id = id,
-                Log = _currentLog.Value?.HasContent == true ? _currentLog.Value.ToString() : null,
+                Log = GetCurrentLogText(),
             };
             return JsonConvert.SerializeObject(response, _snakeCaseSettings);
         }
@@ -2313,9 +2298,15 @@ namespace pwiz.Skyline.ToolsUI
             {
                 Error = new JsonRpcError { Code = code, Message = ex.Message },
                 Id = id,
-                Log = _currentLog.Value?.HasContent == true ? _currentLog.Value.ToString() : null,
+                Log = GetCurrentLogText(),
             };
             return JsonConvert.SerializeObject(response);
+        }
+
+        private static string GetCurrentLogText()
+        {
+            var log = _currentLog.Value;
+            return log?.HasContent == true ? log.ToString() : null;
         }
 
         private static int GetErrorCode(Exception ex)

@@ -229,6 +229,8 @@ namespace pwiz.Common.SystemUtil.Caching
                 Receiver.OnProductStatusChanged();
             }
 
+            public object Owner => Receiver.OwnerControl;
+
             public bool HasPendingNotifications
             {
                 get

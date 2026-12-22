@@ -435,6 +435,9 @@ namespace pwiz.Skyline.Controls.Graphs
 
             public bool HasPendingNotifications => false;
 
+            // Fills the cache for a view the graph has been switched away from
+            public object Owner => null;
+
             public void Unlisten()
             {
                 // Atomic check-and-set to prevent double Unlisten from concurrent threads

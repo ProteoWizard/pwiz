@@ -380,7 +380,7 @@ namespace pwiz.Skyline.ToolsUI
         /// <summary>
         /// Brings up the chromatogram graph that <see cref="ShowFullScan"/> will click: the replicate's (the active one
         /// when <paramref name="replicateName"/> is null), with the precursor of <paramref name="transitionLocator"/>
-        /// selected when one is given. The graph redraws a moment later, so wait for the graphs before calling
+        /// selected when one is given. The graph redraws a moment later, so wait for it before calling
         /// <see cref="ShowFullScan"/>.
         /// </summary>
         public static void PrepareFullScan(string replicateName, string transitionLocator)
@@ -433,11 +433,18 @@ namespace pwiz.Skyline.ToolsUI
         /// <summary>
         /// What the Full-Scan graph shows once its scan has loaded, so the caller knows without an image: the scan's
         /// type and time, the transition the selection circle is on, and the m/z range the graph is zoomed to.
-        /// Call on the UI thread.
+        /// Throws if the graph has no spectrum. Call on the UI thread.
         /// </summary>
-        public static string DescribeFullScan(SkylineWindow skylineWindow)
+        public static string DescribeFullScan(SkylineWindow skylineWindow, double retentionTime)
         {
             var graphFullScan = skylineWindow.GraphFullScan;
+            var spectra = graphFullScan?.MsDataFileScanHelper.MsDataSpectra;
+            if (graphFullScan == null || spectra == null || spectra.Length == 0)
+            {
+                throw new InvalidOperationException(LlmInstruction.Format(
+                    @"The Full-Scan graph has no spectrum to show at {0} minutes: the data file has none there, or the graph was closed.",
+                    retentionTime));
+            }
             var scanHelper = graphFullScan.MsDataFileScanHelper;
             var xScale = graphFullScan.ZedGraphControl.GraphPane.XAxis.Scale;
             return LlmInstruction.Format(

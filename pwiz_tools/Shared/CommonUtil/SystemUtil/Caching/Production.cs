@@ -70,6 +70,11 @@ namespace pwiz.Common.SystemUtil.Caching
         public void OnProductAvailable(WorkOrder key, ProductionResult result);
         public void OnProductStatusChanged(WorkOrder key, int progress);
         public bool HasPendingNotifications { get; }
+
+        /// <summary>
+        /// The object which displays the product, or null if the product is not for display.
+        /// </summary>
+        public object Owner { get; }
     }
     public class ProductionResult
     {
