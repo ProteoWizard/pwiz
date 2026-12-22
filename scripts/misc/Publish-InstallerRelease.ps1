@@ -73,6 +73,7 @@
 
 .PARAMETER AllowOlder
     Release: replace the update manifest even though the published one names a newer version.
+    Withdraw: withdraw the only release the manifest lists, which deletes the manifest.
 
 .PARAMETER InstallerDir
     Describe: the folder holding the installers (.exe and .zip files).
@@ -448,11 +449,22 @@ if ($Mode -eq 'Withdraw') {
         try { $names = @($candidates | Where-Object { Test-Target (Join-Target $targetDir $_) }) }
         catch { Fail "Could not look for files of $Product $Version in ${targetDir}: $($_.Exception.Message)" }
         if ($names.Count -eq 0) { Fail "$manifestTarget does not list a release $Version, and no file of it is in $targetDir" }
+        # A manifest from before releases were listed: deleting the files would leave it naming them
+        if ("$($published.version)" -eq $Version) {
+            Fail "$manifestTarget names $Version as the current release without listing it, so there is nothing to go back to. Release the version that replaces it first, or correct the manifest by hand."
+        }
     }
     $remaining = @($listed | Where-Object { $_.version -ne $Version } | Sort-Object { [version]$_.version } -Descending)
     # The current release stays current unless it is the one withdrawn, or the manifest named none that it lists
     $current = "$($published.version)"
-    if ($remaining.Count -eq 0) { $current = $null }
+    if ($remaining.Count -eq 0) {
+        # Releases published before the manifest listed them may still be in the folder, and
+        # nothing would name one of them as current
+        if ($inManifest -and -not $AllowOlder) {
+            Fail "$Version is the only release $manifestTarget lists, so withdrawing it deletes the manifest: installed copies and the install page would then find no release. Release the version that replaces it first, or pass -AllowOlder to delete the manifest."
+        }
+        $current = $null
+    }
     elseif ($current -notin @($remaining | ForEach-Object version)) { $current = $remaining[0].version }
     $where = if ($real) { $targetDir } else { "$targetDir (test releases)" }
     Write-Host "==> $(if ($DryRun) { 'dry run of withdrawing' } else { 'withdrawing' }) $Product $Version from $where" -ForegroundColor Cyan
@@ -680,18 +692,22 @@ else {
     # The manifest: the published one with this release added, replaced last
     $manifestTarget = Join-Target $targetDir $manifestName
     $manifestPath = Join-Path $WorkDir $manifestName
-    $download = Join-Path $WorkDir '.published-manifest'
-    $publishedText = $null
-    try {
-        if ($isUrl) {
-            $response = Invoke-WebDav GET $manifestTarget @{ OutFile = $download; PassThru = $true }
-            if ($response.StatusCode -eq 200) { $publishedText = Get-Content -Raw -LiteralPath $download }
-            elseif ($response.StatusCode -ne 404) { throw "GET answered $($response.StatusCode)" }
+    # The text of the published manifest, or $null when there is none
+    function Get-PublishedManifestText {
+        $download = Join-Path $WorkDir '.published-manifest'
+        try {
+            if ($isUrl) {
+                $response = Invoke-WebDav GET $manifestTarget @{ OutFile = $download; PassThru = $true }
+                if ($response.StatusCode -eq 200) { return Get-Content -Raw -LiteralPath $download }
+                if ($response.StatusCode -ne 404) { throw "GET answered $($response.StatusCode)" }
+            }
+            elseif (Test-Path -LiteralPath $manifestTarget -PathType Leaf) { return Get-Content -Raw -LiteralPath $manifestTarget }
+            return $null
         }
-        elseif (Test-Path -LiteralPath $manifestTarget -PathType Leaf) { $publishedText = Get-Content -Raw -LiteralPath $manifestTarget }
+        finally { Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue }
     }
+    try { $publishedText = Get-PublishedManifestText }
     catch { Fail "Could not read the published ${manifestTarget}: $($_.Exception.Message)" }
-    finally { Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue }
     $published = $null
     if ($publishedText) {
         try { $published = $publishedText | ConvertFrom-Json }
@@ -767,6 +783,11 @@ else {
             Write-Host "    replaced in ${targetDir}: $($file.name)"
         }
         if (-not $manifestCurrent) {
+            # The manifest was composed before the installers were uploaded, which takes minutes.
+            # Another release or a withdrawal since then would be undone by writing it now.
+            try { $changed = (Get-PublishedManifestText) -ne $publishedText }
+            catch { Fail "Could not read the published ${manifestTarget} again: $($_.Exception.Message). The installers are published; run the release again to finish it." }
+            if ($changed) { Fail "$manifestTarget changed while this release was uploading. The installers are published; run the release again to add it to the manifest as it is now." }
             try { Publish-Replacement $manifestPath $manifestTarget (Get-Sha256 $manifestPath) }
             catch { Fail "Could not replace ${manifestTarget}: $($_.Exception.Message). The installers are published; run the release again to finish it." }
             Write-Host "    replaced in ${targetDir}: $manifestSummary"
