@@ -936,7 +936,7 @@
       <Value Profile="(Default)">https://msfragger-upgrader.nesvilab.org/upgrader/download.php</Value>
     </Setting>
     <Setting Name="InstallUrl" Type="System.String" Scope="Application">
-      <Value Profile="(Default)">https://skyline.ms/software/Skyline-daily-net10/</Value>
+      <Value Profile="(Default)">https://skyline.ms/_webdav/home/software/Skyline/daily/installers/%40files/</Value>
     </Setting>
     <Setting Name="ProductName" Type="System.String" Scope="Application">
       <Value Profile="(Default)">Skyline-daily</Value>
@@ -961,6 +961,9 @@
     </Setting>
     <Setting Name="CheckedForSettingsToImport" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>
+    </Setting>
+    <Setting Name="ToolStoreUrl" Type="System.String" Scope="User">
+      <Value Profile="(Default)">https://skyline.ms</Value>
     </Setting>
   </Settings>
 </SettingsFile>

@@ -29,7 +29,8 @@ Packaging pipeline on top of the Skyline build (build.bat):
      private-runtime stage, which needs no runtime on the machine and so never
      needs administrator rights, and <ProductName>-NoNetRuntime-Setup-<version>.exe,
      which only checks that the .NET 10 Desktop Runtime is installed.
-  7. Report, including the two URLs to upload the manifest and the installer to.
+  7. Record what was built in release-info.json (scripts\misc\Publish-InstallerRelease.ps1
+     -Mode Describe), which is what a release is later checked against, and report.
 
 The installer itself is described in Setup.iss. Test-Installer.ps1 exercises a built
 installer end to end (silent install, SkylineCmd smoke, uninstall).
@@ -44,6 +45,15 @@ Where the installers land. Default ..\..\bin\installer (gitignored).
 A release build: the assemblies carry neither "(developer build)" nor "(automated build)"
 (-p:OfficialBuild=true). Give build.bat --official for the build before this one, or the
 projects Skyline references are all rebuilt here.
+
+.PARAMETER TestName
+A test build, to hand to someone without touching their Skyline: the product is called
+<ProductName>-<TestName>, so it installs beside the real one and never replaces it, and its
+InstallUrl is the test subfolder of the real one, so it is never offered a release as an
+update. Not with -Official.
+
+.PARAMETER Commit
+The commit release-info.json records. Default: the checkout's HEAD.
 
 .PARAMETER SignKeyAlias
 The KeyLocker key alias to sign with; given together with -SignCertFile. Skyline's own
@@ -68,11 +78,14 @@ param(
     [ValidateSet('Debug', 'Release')] [string] $Configuration = 'Release',
     [string] $OutputDir,
     [switch] $Official,
+    [ValidatePattern('^[A-Za-z0-9]*$')] [string] $TestName,
+    [string] $Commit,
     [string] $SignKeyAlias,
     [string] $SignCertFile
 )
 $ErrorActionPreference = 'Stop'
 
+if ($Official -and $TestName) { throw "-TestName makes a test build, which cannot be -Official" }
 $sign = [bool]($SignKeyAlias -or $SignCertFile)
 if ($sign -and -not ($SignKeyAlias -and $SignCertFile)) {
     throw "-SignKeyAlias and -SignCertFile must be given together"
@@ -240,6 +253,16 @@ if ($installUrl -notmatch '^https?://.+/$') {
     throw "InstallUrl '$installUrl' must be an http(s) folder URL ending in /."
 }
 if (-not $productName) { $productName = $appName }
+if ($TestName) {
+    # Written to the staged config, which both stages, both zips and both installers are made
+    # from, so the installed test build is the one that reads them
+    $productName = "$productName-$TestName"
+    $installUrl += 'test/'
+    $productNode.InnerText = $productName
+    $urlNode.InnerText = $installUrl
+    $config.Save($configPath)
+    Write-Host "    test build: named and published apart from the release"
+}
 # Escaped as one path segment, the same as UpdateChecker and the download page do.
 $manifestUrl = $installUrl + [uri]::EscapeDataString("$productName.json")
 $installerUrl = $installUrl + [uri]::EscapeDataString("$productName-Setup-$appVersion.exe")
@@ -367,7 +390,16 @@ $lightSetupName = "$productName-NoNetRuntime-Setup-$appVersion"
 Invoke-Iscc -OutputBaseFilename $setupName -StageDir $privateStageDir
 Invoke-Iscc -OutputBaseFilename $lightSetupName -StageDir $stagingDir -ExtraDefines @('/DNoNetRuntime')
 
-# 7. Report.
+# 7. Record what was built, and report.
+#    Only a product named in letters, digits and hyphens can be released on TeamCity; a
+#    private build under any other name is still built, without the record.
+if ($productName -match '^[A-Za-z0-9-]+$') {
+    if (-not $Commit) { $Commit = (git -C $repoRoot rev-parse HEAD).Trim() }
+    & (Join-Path $repoRoot 'scripts\misc\Publish-InstallerRelease.ps1') -Mode Describe -Product $productName -Version $appVersion `
+        -InstallerDir $OutputDir -InstallUrl $installUrl -Commit $Commit
+    if ($LASTEXITCODE -ne 0) { throw "Recording the build in release-info.json failed (exit $LASTEXITCODE)" }
+}
+else { Write-Host "No release-info.json: '$productName' is not a name the TeamCity release takes (letters, digits, hyphens)." -ForegroundColor Yellow }
 Write-Host ""
 foreach ($base in @($setupName, $lightSetupName)) {
     $setupPath = Join-Path $OutputDir "$base.exe"
