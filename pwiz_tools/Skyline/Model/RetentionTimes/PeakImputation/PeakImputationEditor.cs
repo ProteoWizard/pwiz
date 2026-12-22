@@ -247,12 +247,22 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
                 SetPeak(peptidePath, peptideDocNode, replicatePeak, replicatePeak.PickedPeak?.PeakBounds, UserSet.FALSE);
             }
 
-            var pickedDocNode = (PeptideDocNode)_document.FindNode(peptidePath);
+            var pickedDocNode = UpdateResultsSummary((PeptideDocNode)_document.FindNode(peptidePath));
             foreach (var replicatePeak in ReplicatePeakImputation.GetReplicatePeakImputations(Imputer, pickedDocNode)
                          .Where(fileFilter).Where(peak => peak.AutomaticIsImputed))
             {
                 SetPeak(peptidePath, pickedDocNode, replicatePeak, replicatePeak.ImputedPeak.PeakBounds, UserSet.REINTEGRATED);
             }
+        }
+
+        /// <summary>
+        /// Returns the molecule with its precursor results updated from its transition results.
+        /// Changing peaks while settings changes are deferred changes only the transitions, but the
+        /// exemplary peak is chosen by looking at the peak boundaries and UserSet of the precursors.
+        /// </summary>
+        private PeptideDocNode UpdateResultsSummary(PeptideDocNode peptideDocNode)
+        {
+            return peptideDocNode.ChangeSettings(_document.Settings, new SrmSettingsDiff(_document.Settings, true));
         }
 
         private void SetPeak(IdentityPath peptidePath, PeptideDocNode peptideDocNode,
