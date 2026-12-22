@@ -47,6 +47,7 @@ using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
@@ -2414,9 +2415,34 @@ namespace pwiz.SkylineTestFunctional
                 @"Expected extracted .sky path after opening .sky.zip, got " + SkylineWindow.DocumentFilePath);
             AssertEx.AreEqual(sharedGroups, SkylineWindow.Document.MoleculeGroupCount);
 
+            VerifyOpenWithUnreadableLibrary(server);
+
             // --new to leave a clean state for subsequent tests
             string tempPath = TestFilesDir.GetTestPath(@"doc_ops_temp.sky");
             server.RunCommand(CommandArgs.ARG_NEW + tempPath, CommandArgs.ARG_OVERWRITE);
+        }
+
+        /// <summary>
+        /// A document whose library cannot be read never becomes loaded. The error ends the wait of the command that
+        /// opened it, and dismissing the error ends the command.
+        /// </summary>
+        private void VerifyOpenWithUnreadableLibrary(JsonToolServer server)
+        {
+            const string libraryName = @"doc_ops_unreadable";
+            string libraryPath = TestFilesDir.GetTestPath(libraryName + BiblioSpecLiteSpec.EXT);
+            File.WriteAllText(libraryPath, @"This is not a library");
+            string documentPath = TestFilesDir.GetTestPath(libraryName + SrmDocument.EXT);
+            var document = new SrmDocument(SrmSettingsList.GetDefault().ChangePeptideLibraries(libraries =>
+                libraries.ChangeLibrarySpecs(new LibrarySpec[] { new BiblioSpecLiteSpec(libraryName, libraryPath) })));
+            document.SerializeToFile(documentPath, documentPath, SkylineVersion.CURRENT, null);
+
+            AssertEx.ThrowsException<InvalidOperationException>(() =>
+                server.RunCommand(CommandArgs.ARG_IN + documentPath, CommandArgs.ARG_DISCARD_CHANGES));
+            var messageDlg = FindOpenForm<MessageDlg>();
+            Assert.IsNotNull(messageDlg);
+            OkDialog(messageDlg, messageDlg.OkDialog);
+            WaitForClosedForm<LongWaitDlg>();
+            RunUI(() => Assert.IsFalse(SkylineWindow.Document.IsLoaded));
         }
 
         /// <summary>

@@ -2476,19 +2476,12 @@ namespace pwiz.Skyline.ToolsUI
 
             public SrmDocument OpenDocument(string skylineFile)
             {
-                bool success = false;
-                InvokeOnMainWindow(mainWindow =>
-                {
-                    success = mainWindow.OpenDocumentFilePath(skylineFile);
-                });
-                if (!success)
-                    return null;
-                return WaitForDocumentLoaded();
+                return OpenAndLoad(mainWindow => mainWindow.OpenDocumentFilePath(skylineFile));
             }
 
             public SrmDocument NewDocument(string skylineFile, bool overwrite)
             {
-                InvokeOnMainWindow(mainWindow =>
+                return OpenAndLoad(mainWindow =>
                 {
                     if (skylineFile != null && overwrite)
                     {
@@ -2504,43 +2497,28 @@ namespace pwiz.Skyline.ToolsUI
                         // --save commands know the correct path
                         mainWindow.SaveDocument(skylineFile);
                     }
+                    return true;
                 });
-                return WaitForDocumentLoaded();
             }
 
             /// <summary>
-            /// Wait for background loaders to finish so that the document returned
-            /// to <see cref="CommandLine"/> is fully loaded, matching the contract
-            /// of the command-line <see cref="IDocumentOperations"/> implementation.
-            /// Without this wait, background loading can advance the MainWindow document
-            /// past the snapshot returned here, causing stale-document undo entries.
+            /// Runs <paramref name="open"/> and waits for the background loaders to finish, so that the document
+            /// returned to <see cref="CommandLine"/> is fully loaded, matching the contract of the command-line
+            /// <see cref="IDocumentOperations"/> implementation. Without this wait, background loading can advance
+            /// the MainWindow document past the snapshot returned here, causing stale-document undo entries.
+            ///
+            /// <para>Waits as long as loading takes. A document that fails to load never becomes loaded, but the
+            /// error is shown in a message box, which ends the wait by throwing. So does canceling the command.</para>
             /// </summary>
-            private static SrmDocument WaitForDocumentLoaded()
+            /// <returns>The loaded document, or null if <paramref name="open"/> returned false</returns>
+            private SrmDocument OpenAndLoad(Func<SkylineWindow, bool> open)
             {
-                var doc = Program.MainWindow.Document;
-                if (doc.IsLoaded)
-                    return doc;
-
-                using (var loaded = new ManualResetEventSlim())
-                {
-                    EventHandler<DocumentChangedEventArgs> handler = (s, e) =>
-                    {
-                        if (Program.MainWindow.Document.IsLoaded)
-                            loaded.Set();
-                    };
-                    ((IDocumentContainer)Program.MainWindow).Listen(handler);
-                    try
-                    {
-                        // Re-check after subscribing to avoid missed-signal race
-                        if (!Program.MainWindow.Document.IsLoaded)
-                            loaded.Wait(TimeSpan.FromMinutes(5));
-                    }
-                    finally
-                    {
-                        ((IDocumentContainer)Program.MainWindow).Unlisten(handler);
-                    }
-                }
-                return Program.MainWindow.Document;
+                var mainWindow = JsonUiService.RequireMainWindow();
+                bool success = false;
+                DialogWatcher.EnsureCompleted(DialogWatcher.PerformActionUntil(mainWindow,
+                    () => success = open(mainWindow),
+                    () => !success || mainWindow.Document.IsLoaded, _cancellationToken));
+                return success ? mainWindow.Document : null;
             }
 
             public bool SaveDocument(SrmDocument doc, string saveFile)
