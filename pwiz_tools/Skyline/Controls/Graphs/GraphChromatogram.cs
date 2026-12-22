@@ -44,9 +44,10 @@ using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Model.RetentionTimes.PeakImputation;
 using pwiz.Skyline.Model.Themes;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Graphs
@@ -3567,7 +3568,7 @@ namespace pwiz.Skyline.Controls.Graphs
                     // Uncomment to get coordinates for tests
 //                    double xScaled, yScaled;
 //                    GraphPaneFromPoint(clickPoint.Value).ReverseTransform(clickPoint.Value, out xScaled, out yScaled);
-//                    Console.WriteLine(@"Clicked x={0}, y={1}", xScaled, yScaled);
+//                    Console.WriteLine(@"Clicked x={0}, y={1}", xScaled, yScaled); // TESTING
 
                     // A click is not a zoom, even when the mouse moved more than ZedGraph requires to zoom.
                     graphControl.CancelZoom();

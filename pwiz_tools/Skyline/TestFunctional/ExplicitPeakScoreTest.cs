@@ -55,7 +55,7 @@ namespace pwiz.SkylineTestFunctional
             });
             WaitForConditionUI(() => buildLibraryDlg.Grid.ScoreTypesLoaded);
             OkDialog(buildLibraryDlg, buildLibraryDlg.OkWizardPage);
-            Assert.IsTrue(WaitForCondition(()=>peptideSettings.AvailableLibraries.Contains(libraryname)));
+            WaitForConditionUI(()=>peptideSettings.AvailableLibraries.Contains(libraryname));
             OkDialog(peptideSettings, peptideSettings.OkDialog);
             WaitForDocumentLoaded();
             ImportResultsFile(fileToImport);

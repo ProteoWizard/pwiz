@@ -22,10 +22,10 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using pwiz.Skyline.Model;
-using pwiz.Skyline.Util;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline;
 
 namespace pwiz.SkylineTestUtil

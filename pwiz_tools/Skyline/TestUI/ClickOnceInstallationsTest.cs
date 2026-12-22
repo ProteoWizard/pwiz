@@ -22,7 +22,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest

@@ -25,8 +25,7 @@ using System.Linq;
 using System.Runtime.Versioning;
 using System.Text;
 using System.Threading;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.CommonResources;
 using pwiz.Common.SystemUtil;
@@ -34,6 +33,7 @@ using pwiz.CommonMsData;
 using pwiz.PanoramaClient;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest

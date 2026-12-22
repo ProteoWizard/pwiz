@@ -586,7 +586,7 @@ namespace TestRunnerLib
             TestContext.Properties["TestPass"] = pass.ToString();
             if (IsParallelClient)
             {
-                Environment.SetEnvironmentVariable(@"SKYLINE_TESTER_PARALLEL_CLIENT_ID", ParallelClientId); // Accessed in pwiz_tools\Skyline\Util\Util.cs
+                Environment.SetEnvironmentVariable(@"SKYLINE_TESTER_PARALLEL_CLIENT_ID", ParallelClientId); // Read by TryHelper.IsParallelClient in pwiz_tools\Shared\CommonUtil
             }
 
             if (test.SetTestContext != null)

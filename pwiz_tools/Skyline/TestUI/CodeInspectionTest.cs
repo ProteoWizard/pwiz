@@ -49,8 +49,8 @@ using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.GroupComparison;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 using TestRunnerLib.PInvoke;
 using Environment = System.Environment;
@@ -91,6 +91,32 @@ namespace pwiz.SkylineTest
                 false, // Pattern is not a regular expression
                 @"use MessageDlg.Show instead - this ensures proper interaction with automated tests, small molecule interface operation, and other enhancements. If this really is a legitimate use add this comment to the offending line: '" + messageBoxExemptionComment + @"'", // Explanation for prohibition, appears in report
                 messageBoxExemptionComment); // There are one or two legitimate uses of this, look for this comment and ignore the violation when found
+
+            // Looking for model code writing to the console. The model does not know whether the Skyline window or
+            // SkylineCmd is above it, so it reports through IProgressMonitor or by throwing, and its caller decides
+            // how the user sees that.
+            const string consoleExemptionComment = @"// Purposely using Console here";
+            AddTextInspection(@"*.cs", // Examine files with this mask
+                Inspection.Forbidden, // This is a test for things that should NOT be in such files
+                Level.Error, // Any failure is treated as an error, and overall test fails
+                null, // There are no parts of the codebase that should skip this check
+                @"namespace pwiz.Skyline.Model", // Only files containing this string get inspected for this
+                @"^(?!\s*//).*\bConsole\.(Write|WriteLine|Out|Error|OpenStandardOutput|OpenStandardError|SetOut|SetError)\b", // Forbidden pattern (not commented out)
+                true, // Pattern is a regular expression
+                @"Skyline model code must not write to the console - report through IProgressMonitor or throw an exception, and let the caller tell the user. For a message with no caller to report it, use Messages.WriteAsyncUserMessage, which reaches the Immediate Window or the SkylineCmd output. If this really is a legitimate use add this comment to the offending line: '" + consoleExemptionComment + @"'",
+                consoleExemptionComment); // Test diagnostics are a legitimate use, look for this comment and ignore the violation when found
+
+            // Looking for commented-out console output with no stated reason to stay. Most of it is left over from
+            // debugging; the rest is worth keeping (the graph click handler that prints coordinates for tests),
+            // and a marker says so. Product code only: tests and tools write to the console freely.
+            AddTextInspection(@"*.cs", // Examine files with this mask
+                Inspection.Forbidden, // This is a test for things that should NOT be in such files
+                Level.Error, // Any failure is treated as an error, and overall test fails
+                NonSkylineDirectories().Append(@"\Test").Append(@"\Shared\").Append(@"\obj\").ToArray(), // Skyline and SkylineCore only
+                string.Empty, // No file content required for inspection
+                @"^\s*//(?!/)(?!.*//\s*(DEBUGGING|TESTING)\s*$).*\bConsole\.(Write|WriteLine|Out|Error)\b", // Forbidden pattern (commented out, not a doc comment, no marker)
+                true, // Pattern is a regular expression
+                @"Commented-out console output looks like leftover debugging code. Delete it, or if it is worth keeping end the line with // DEBUGGING or // TESTING to say why it stays");
 
             // Looking for forgotten PauseTest() calls that will mess up automated tests
             AddTextInspection(@"*.cs", // Examine files with this mask
@@ -228,12 +254,7 @@ namespace pwiz.SkylineTest
                 false, // Pattern is not a regular expression
                 @"nonstandard {0} found instead"); // Explanation for requirement, appears in report
 
-            // Looking for Model code depending on UI code.
-            // SkylineCore types are not UI even when they share a UI-looking namespace with the UI project
-            // (ClusterInput in SkylineCore and HeatMapGraph in Skyline are both in pwiz.Skyline.Controls.Clustering),
-            // so references to them are not flagged: a using of a namespace SkylineCore declares (SkylineCore code
-            // sees only its own types there), and a fully qualified reference to a type SkylineCore declares.
-            var uiNamespacePattern = @"pwiz\.Skyline\." + SkylineCoreTypesInUINamespacesLookahead() + @"(Alerts|Controls|.*UI)";
+            // Looking for Model code depending on UI code
             void AddForbiddenUIInspection(string fileMask, string cue, string why, int numberToleratedAsWarnings = 0)
             {
                 AddTextInspection(fileMask, // Examine files with this mask
@@ -241,7 +262,7 @@ namespace pwiz.SkylineTest
                     Level.Error, // Any failure is treated as an error, and overall test fails
                     null, // There are no parts of the codebase that should skip this check
                     cue, // If the file contains this, then check for forbidden pattern
-                    @"using.*(" + uiNamespacePattern + @"|System\.Windows\.Forms|pwiz\.Common\.GUI)",
+                    @"using.*(pwiz\.Skyline\.(Alerts|Controls|.*UI)|System\.Windows\.Forms|pwiz\.Common\.GUI)",
                     true, // Pattern is a regular expression
                     why, // Explanation for prohibition, appears in report
                     null, // No explicit exceptions to this rule
@@ -254,7 +275,7 @@ namespace pwiz.SkylineTest
                     Level.Error,
                     null,
                     cue,
-                    @"^(?!\s*///).*?\b(" + uiNamespacePattern + @"|System\.Windows\.Forms|pwiz\.Common\.GUI)\.",
+                    @"^(?!\s*///).*?\b(pwiz\.Skyline\.(Alerts|Controls|.*UI)|System\.Windows\.Forms|pwiz\.Common\.GUI)\.",
                     true,
                     why);
             }
@@ -263,6 +284,32 @@ namespace pwiz.SkylineTest
             // Looking for CommandLine.cs and CommandArgs.cs code depending on UI code
             AddForbiddenUIInspection(@"CommandLine.cs", @"namespace pwiz.Skyline", @"CommandLine code must not depend on UI code");
             AddForbiddenUIInspection(@"CommandArgs.cs", @"namespace pwiz.Skyline", @"CommandArgs code must not depend on UI code");
+
+            // A Skyline namespace says which side of the UI line a type is on. SkylineCore holds
+            // pwiz.Skyline, pwiz.Skyline.Model.* and pwiz.Skyline.Properties, and nothing else:
+            // the inspection above looks for model code by its namespace, so a type in SkylineCore
+            // under a UI-style namespace would both escape it and mislead a reader.
+            AddTextInspection(@"*.cs",
+                Inspection.Forbidden,
+                Level.Error,
+                new[] { @"\obj\" }, // Generated protocol buffer code, in the namespaces its .proto files name
+                null, // No cue - every other file under SkylineCore is subject to this
+                @"^\s*namespace\s+(?!pwiz\.Skyline(\.(Model|Properties)(\.\w+)*)?\s*(\{|;|$))",
+                true,
+                @"SkylineCore declares only the namespaces pwiz.Skyline, pwiz.Skyline.Model.* and pwiz.Skyline.Properties",
+                null,
+                0,
+                new[] { @"Skyline\SkylineCore\" });
+
+            // pwiz.Skyline.Util was split so that model code cannot reach UI helpers through it
+            AddTextInspection(@"*.cs",
+                Inspection.Forbidden,
+                Level.Error,
+                null,
+                null,
+                @"^\s*(namespace|using|using\s+static)\s+pwiz\.Skyline\.Util\b",
+                true,
+                @"There is no pwiz.Skyline.Util. Model utilities are in pwiz.Skyline.Model.Util (SkylineCore\Model\Util) and UI utilities in pwiz.Skyline.UtilUI (Skyline\UtilUI)");
 
             // CommonUtil must stay WinForms-free. It is the portable half of what used to be one
             // assembly: ProteowizardWrapper depends on it, and the wrapper has to build as plain
@@ -1221,40 +1268,6 @@ namespace pwiz.SkylineTest
             }
             AssertEx.Fail("Could not find the folder containing Skyline.csproj above " + thisFile);
             return null;
-        }
-
-        /// <summary>
-        /// Returns a regex negative lookahead, to follow "pwiz\.Skyline\.", that keeps the
-        /// Model-depends-on-UI rule from flagging SkylineCore types in namespaces it treats as UI
-        /// (Alerts, Controls, *UI): a using of such a namespace, or a fully qualified reference to
-        /// one of SkylineCore's types in it. SkylineCore is plain net10.0 with no WinForms, so the
-        /// compiler already keeps UI types out of it. Built from the assembly so it stays current
-        /// as types move into SkylineCore.
-        /// </summary>
-        private static string SkylineCoreTypesInUINamespacesLookahead()
-        {
-            const string skylinePrefix = @"pwiz.Skyline.";
-            var uiNamespace = new Regex(@"^(Alerts|Controls|.*UI)(\.|$)");
-            Type[] coreTypes;
-            try
-            {
-                coreTypes = typeof(SrmDocument).Assembly.GetTypes();
-            }
-            catch (ReflectionTypeLoadException ex)
-            {
-                // A type that cannot load is simply not exempted, which only makes the rule stricter
-                coreTypes = ex.Types.Where(t => t != null).ToArray();
-            }
-            var alternatives = coreTypes
-                .Where(t => !t.IsNested && t.Namespace != null && t.Namespace.StartsWith(skylinePrefix) && !t.Name.StartsWith(@"<"))
-                .GroupBy(t => t.Namespace.Substring(skylinePrefix.Length))
-                .Where(g => uiNamespace.IsMatch(g.Key))
-                .OrderBy(g => g.Key)
-                .Select(g => Regex.Escape(g.Key) + @"(\s*;|\.(" +
-                             string.Join(@"|", g.Select(t => Regex.Escape(t.Name.Split('`')[0])).Distinct().OrderBy(n => n)) +
-                             @")\b)")
-                .ToList();
-            return alternatives.Count == 0 ? string.Empty : @"(?!(" + string.Join(@"|", alternatives) + @"))";
         }
 
         private void PerformInspections()

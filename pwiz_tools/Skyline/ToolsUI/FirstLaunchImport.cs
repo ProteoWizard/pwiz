@@ -25,7 +25,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.ToolsUI
 {

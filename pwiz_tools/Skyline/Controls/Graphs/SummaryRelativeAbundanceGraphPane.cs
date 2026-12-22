@@ -39,11 +39,12 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using ZedGraph;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using Peptide = pwiz.Skyline.Model.Databinding.Entities.Peptide;
 using pwiz.Skyline.Model.Proteome;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Controls.Graphs
 {

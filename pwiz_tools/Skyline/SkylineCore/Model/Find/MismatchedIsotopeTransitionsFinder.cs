@@ -17,7 +17,7 @@
  * limitations under the License.
  */
 using System.Collections.Generic;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.Find
 {

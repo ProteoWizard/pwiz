@@ -20,7 +20,7 @@ using System;
 using pwiz.Common.DataAnalysis;
 using pwiz.Common.DataBinding.Attributes;
 using pwiz.Skyline.Model.Hibernate;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.GroupComparison
 {

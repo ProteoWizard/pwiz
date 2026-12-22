@@ -28,7 +28,7 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Crosslinking;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model
 {
@@ -1169,6 +1169,7 @@ namespace pwiz.Skyline.Model
 
 
             // ReSharper disable CharImplicitlyConvertedToNumeric
+            // ReSharper disable ConfusingCharAsIndex
             // Handle values for non-amino acids
             // Wikipedia says Aspartic acid or Asparagine, this seems to be average of Cytosine and Cyanoalanine
             _aminoMasses['b'] = _aminoMasses['B'] =
@@ -1178,6 +1179,7 @@ namespace pwiz.Skyline.Model
             // Wikipedia says Glutamic acid or Glutamine
             _aminoMasses['z'] = _aminoMasses['Z'] =
                 (_massCalc.CalculateMassFromFormula(@"C5H6ON2") + _massCalc.CalculateMassFromFormula(@"C5H8N2O2")) / 2;
+            // ReSharper restore ConfusingCharAsIndex
             // ReSharper restore CharImplicitlyConvertedToNumeric
         }
 
@@ -1189,6 +1191,7 @@ namespace pwiz.Skyline.Model
 
 
             // ReSharper disable CharImplicitlyConvertedToNumeric
+            // ReSharper disable ConfusingCharAsIndex
             // ReSharper disable LocalizableElement
             // CONSIDER(bspratt): what about B and Z? (see average values above for masses)
             AMINO_FORMULAS['a'] = AMINO_FORMULAS['A'] = ParsedMolecule.Create("C3H5ON");
@@ -1214,6 +1217,7 @@ namespace pwiz.Skyline.Model
             AMINO_FORMULAS['w'] = AMINO_FORMULAS['W'] = ParsedMolecule.Create("C11H10ON2");
             AMINO_FORMULAS['y'] = AMINO_FORMULAS['Y'] = ParsedMolecule.Create("C9H9O2N");
             // ReSharper restore LocalizableElement
+            // ReSharper restore ConfusingCharAsIndex
             // ReSharper restore CharImplicitlyConvertedToNumeric
         }
 

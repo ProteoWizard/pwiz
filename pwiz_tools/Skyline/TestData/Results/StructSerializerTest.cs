@@ -63,7 +63,7 @@ namespace pwiz.SkylineTestData.Results
 
         /// <summary>
         /// Tests using the <see cref="StructSerializer{TItem}.DirectSerializer"/> to read and write
-        /// arrays using the <see cref="Skyline.Util.FastWrite"/> functions.
+        /// arrays using the <see cref="Skyline.Model.Util.FastWrite"/> functions.
         /// </summary>
         [TestMethod]
         public void TestDirectSerializer()

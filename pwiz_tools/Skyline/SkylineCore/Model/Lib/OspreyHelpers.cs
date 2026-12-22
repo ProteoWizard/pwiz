@@ -33,9 +33,9 @@ using pwiz.Common.Database;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using CarafeEnzyme = pwiz.CarafeSharp.Proteome.Enzyme;
 
 namespace pwiz.Skyline.Model.Lib

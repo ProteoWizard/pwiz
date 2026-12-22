@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<build-type xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" uuid="90df3498-c45c-40fd-b5d4-d3017fae7aa4" xsi:noNamespaceSchemaLocation="https://www.jetbrains.com/teamcity/schemas/2025.3/project-config.xsd">
+  <name>Skyline - Release</name>
+  <description>On click: makes a release candidate built by "Skyline - Build installers" from master (Skyline-daily) or a release branch (Skyline) a release. Downloads that build's installers and zips, checks them against what the build recorded and checks their signatures again, uploads them to the build's download folder on skyline.ms, replaces the download page and then the update manifest there (the moment installed copies see the new version), tags the commit &lt;product&gt;-&lt;version&gt; on GitHub, and keeps the files as this build's artifacts permanently (the release archive). With "Test release" checked it does the same for any build, test builds included, without the Git tag: the upload goes to the test subfolder and nothing is archived. Always runs the release script from master, because this configuration holds the upload key and the GitHub token.</description>
+  <settings>
+    <options>
+      <option name="allowPersonalBuildTriggering" value="false" />
+      <option name="buildNumberPattern" value="%build.counter% (%release.build.id%)" />
+      <option name="checkoutDirectory" value="skyline-release-publish" />
+      <option name="checkoutMode" value="ON_AGENT" />
+      <option name="executionTimeoutMin" value="30" />
+    </options>
+    <parameters>
+      <param name="env.RELEASE_GITHUB_TOKEN" value="credentialsJSON:2295bd9c-c703-45df-9898-88c7760c2d3f" spec="password label='GitHub token' description='A GitHub token that may create tags in ProteoWizard/pwiz. Held by the TeamCity server and given only to builds of this configuration.' display='hidden'" />
+      <param name="env.RELEASE_UPLOAD_APIKEY" value="credentialsJSON:352ceec7-5c56-4fd2-a78a-64a33b90cea6" spec="password label='skyline.ms API key' description='The LabKey API key of the skyline.ms user that may write to the download folder. Held by the TeamCity server and given only to builds of this configuration.' display='hidden'" />
+      <param name="release.allowolder" value="" spec="checkbox checkedValue='-AllowOlder' uncheckedValue='' label='Allow an older version' description='Release even though the published update manifest names a newer version (going back to an earlier release)' display='normal'" />
+      <param name="release.build.id" value="" spec="text label='Build id' description='The TeamCity build id (the number in the build page address, not the build number) of the &quot;Skyline - Build installers&quot; build to release' validationMode='not_empty' display='prompt'" />
+      <param name="release.dryrun" value="" spec="checkbox checkedValue='-DryRun' uncheckedValue='' label='Dry run' description='Check everything and report what would be done, without copying, tagging or keeping anything' display='normal'" />
+      <param name="release.publish.to" value="https://skyline.ms/_webdav/home/software/Skyline/daily/installers/@files/,https://skyline.ms/_webdav/home/software/Skyline/@files/installers/" spec="text label='Download folders' description='The WebDAV folders on skyline.ms this config may publish to, separated by commas: Skyline-daily, then Skyline. A build is published to the one it names as its own (its InstallUrl). A test release uploads to the test subfolder of that folder.' display='normal'" />
+      <param name="release.test" value="" spec="checkbox checkedValue='-TestRelease' uncheckedValue='' label='Test release' description='Try the release steps on any build, signed or not: upload to the test subfolder on skyline.ms, no Git tag, no packages archived' display='prompt'" />
+      <param name="sign.cert.file" value="C:\KeyLocker\University of Washington (MacCoss Lab).crt" spec="text label='Signing certificate' description='Path on the agent to the public certificate (.crt) a release must be signed with' validationMode='not_empty' display='normal'" />
+    </parameters>
+    <build-runners order="Release">
+      <runner id="Release" name="Release the build" type="simpleRunner">
+        <parameters>
+          <param name="script.content"><![CDATA[REM A release unless Test release is checked; the script refuses to release anything but a signed
+REM release candidate of master or a release branch
+pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\misc\Publish-InstallerRelease.ps1 -Mode Release -Product Skyline-daily,Skyline -BuildId %release.build.id% -BuildType ProteoWizard_SkylineBuildInstallers -TeamCityUrl %teamcity.serverUrl% -WorkDir "%system.teamcity.build.tempDir%\skyline-release" -SignCertFile "%sign.cert.file%" -Branch "%teamcity.build.branch%" -IsDefaultBranch %teamcity.build.branch.is_default% -PublishTo "%release.publish.to%" -ReleaseBranch "skyline_*" -TeamCity %release.test% %release.allowolder% %release.dryrun%]]></param>
+          <param name="teamcity.step.mode" value="default" />
+          <param name="use.custom.script" value="true" />
+        </parameters>
+      </runner>
+    </build-runners>
+    <vcs-settings>
+      <vcs-entry-ref root-id="ProteoWizard_PwizGithubMasterWithoutPRs">
+        <checkout-rule rule="+:scripts/misc" />
+      </vcs-entry-ref>
+    </vcs-settings>
+    <requirements>
+      <equals id="RQ_release_agent" name="teamcity.agent.name" value="MacCoss TeamCity Agent 1" />
+    </requirements>
+    <build-extensions>
+      <extension id="KEEP_RULE_SKYLINE_RELEASES" type="keepRules">
+        <parameters>
+          <param name="filters.1.pattern" value="+:&lt;default&gt;" />
+          <param name="filters.1.type" value="branchPattern" />
+          <param name="keepData.1.type" value="everything" />
+          <param name="limit.buildsCount" value="100000" />
+          <param name="limit.type" value="lastNBuilds" />
+          <param name="partitions.1.type" value="perBranch" />
+          <param name="preserveArtifacts" value="true" />
+          <param name="ruleDisabled" value="false" />
+        </parameters>
+      </extension>
+    </build-extensions>
+    <cleanup>
+      <policy type="days" cleanup-level="ARTIFACTS">
+        <parameters>
+          <param name="artifactPatterns" value="+:**/*" />
+          <param name="keepDays.count" value="14" />
+        </parameters>
+      </policy>
+    </cleanup>
+  </settings>
+</build-type>
+

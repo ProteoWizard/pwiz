@@ -24,8 +24,8 @@ using System.Globalization;
 using System.Linq;
 using pwiz.CarafeSharp.Proteome;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model.Lib.AlphaPeptDeep
 {
