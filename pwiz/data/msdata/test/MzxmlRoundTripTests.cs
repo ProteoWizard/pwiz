@@ -92,6 +92,23 @@ public class MzxmlRoundTripTests
         StringAssert.Contains(xml, "</mzXML>", StringComparison.Ordinal);
         StringAssert.Contains(xml, "<scan ", StringComparison.Ordinal);
         StringAssert.Contains(xml, "<peaks", StringComparison.Ordinal);
+
+        // The index footer: <indexOffset> points at the '<' of <index, not at the indent before
+        // it, and <sha1> covers the file up to and including its own open tag, '>' too.
+        var ms = new MemoryStream();
+        new MzxmlWriter().Write(BuildSynthetic(), ms);
+        byte[] bytes = ms.ToArray();
+        string text = System.Text.Encoding.UTF8.GetString(bytes);
+        int valueStart = text.IndexOf("<indexOffset>", StringComparison.Ordinal) + "<indexOffset>".Length;
+        long indexOffset = long.Parse(text.AsSpan(valueStart, text.IndexOf('<', valueStart) - valueStart),
+            System.Globalization.CultureInfo.InvariantCulture);
+        Assert.AreEqual((long)text.LastIndexOf("<index ", StringComparison.Ordinal), indexOffset, "indexOffset points at <index");
+        int hashBoundary = text.IndexOf("<sha1>", StringComparison.Ordinal) + "<sha1>".Length;
+        string digest = text[hashBoundary..text.IndexOf("</sha1>", hashBoundary, StringComparison.Ordinal)];
+#pragma warning disable CA5350 // SHA-1 is the digest the mzXML index schema mandates.
+        string expected = Convert.ToHexStringLower(System.Security.Cryptography.SHA1.HashData(bytes.AsSpan(0, hashBoundary)));
+#pragma warning restore CA5350
+        Assert.AreEqual(expected, digest, "sha1");
     }
 
     [TestMethod]
