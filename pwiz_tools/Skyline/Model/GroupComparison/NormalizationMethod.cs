@@ -260,7 +260,16 @@ namespace pwiz.Skyline.Model.GroupComparison
 
             public override string AuditLogText
             {
-                get { return Label; }
+                get
+                {
+                    if (_isotopeLabelType == null)
+                    {
+                        return AuditLogFormat.Format(GroupComparisonResources.ResourceManager,
+                            nameof(GroupComparisonResources.RatioToSurrogate_ToString_Ratio_to_surrogate__0_), _surrogateName);
+                    }
+                    return AuditLogFormat.Format(Resources.ResourceManager,
+                        nameof(Resources.RatioToSurrogate_ToString_Ratio_to_surrogate__0____1__), _surrogateName, _isotopeLabelType.Title);
+                }
             }
 
             public override string Label

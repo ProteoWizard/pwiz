@@ -1,0 +1,515 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <metadata name="modeUIHandler.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>17, 17</value>
+  </metadata>
+  <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
+  <!-- averageReplicatesContextMenuItem, singleReplicateRTContextMenuItem, bestReplicateRTContextMenuItem,
+       replicatesRTContextMenuItem moved to ContextMenuControl.resx -->
+  <!-- peptideOrderContextMenuItem, peptideOrderDocumentContextMenuItem, peptideOrderRTContextMenuItem,
+       peptideOrderAreaContextMenuItem, peptideOrderMassErrorContextMenuItem moved to ContextMenuControl.resx -->
+  <!-- replicateOrderContextMenuItem, replicateOrderDocumentContextMenuItem, replicateOrderAcqTimeContextMenuItem moved to ContextMenuControl.resx -->
+  <!-- scopeContextMenuItem, documentScopeContextMenuItem, proteinScopeContextMenuItem moved to ContextMenuControl.resx -->
+  <!-- groupReplicatesByContextMenuItem, groupByReplicateContextMenuItem moved to ContextMenuControl.resx -->
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <metadata name="statusStrip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>267, 17</value>
+  </metadata>
+  <data name="statusGeneral.Text" xml:space="preserve">
+    <value>Bereit</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="statusSequences.Text" xml:space="preserve">
+    <value>0 prot</value>
+  </data>
+  <data name="statusPeptides.Text" xml:space="preserve">
+    <value>0 pep</value>
+  </data>
+  <data name="statusPrecursors.Text" xml:space="preserve">
+    <value>0 prec</value>
+  </data>
+  <data name="statusIons.Text" xml:space="preserve">
+    <value>0 tran</value>
+  </data>
+  <metadata name="mainToolStrip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>376, 17</value>
+  </metadata>
+  <data name="newToolBarButton.Text" xml:space="preserve">
+    <value>Neues Dokument</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="openToolBarButton.Text" xml:space="preserve">
+    <value>Öffnen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="saveToolBarButton.Text" xml:space="preserve">
+    <value>Speichern</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="publishToolbarButton.Text" xml:space="preserve">
+    <value>toolStripButton1</value>
+  </data>
+  <data name="publishToolbarButton.ToolTipText" xml:space="preserve">
+    <value>In Panorama hochladen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cutToolBarButton.Text" xml:space="preserve">
+    <value>Ausschneiden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="copyToolBarButton.Text" xml:space="preserve">
+    <value>Kopieren</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pasteToolBarButton.Text" xml:space="preserve">
+    <value>Einfügen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="undoToolBarButton.Text" xml:space="preserve">
+    <value>Rückgängig</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="redoToolBarButton.Text" xml:space="preserve">
+    <value>Wiederholen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="modeUIToolBarDropDownButton.Text" xml:space="preserve">
+    <value>Auswahl der Benutzeroberfläche</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="mainToolStrip.Text" xml:space="preserve">
+    <value>toolStrip1</value>
+  </data>
+  <metadata name="menuMain.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>155, 17</value>
+  </metadata>
+  <data name="startPageMenuItem.Text" xml:space="preserve">
+    <value>S&amp;tart...</value>
+  </data>
+  <data name="newMenuItem.Text" xml:space="preserve">
+    <value>&amp;Neu</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="openMenuItem.Text" xml:space="preserve">
+    <value>Ö&amp;ffnen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="openPanoramaMenuItem.Text" xml:space="preserve">
+    <value>Aus Panora&amp;ma öffnen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="openContainingFolderMenuItem.Text" xml:space="preserve">
+    <value>Enthaltenden &amp;Ordner öffnen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="saveMenuItem.Text" xml:space="preserve">
+    <value>&amp;Speichern</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="saveAsMenuItem.Text" xml:space="preserve">
+    <value>Speichern &amp;unter...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="shareDocumentMenuItem.Text" xml:space="preserve">
+    <value>Frei&amp;geben...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="publishMenuItem.Text" xml:space="preserve">
+    <value>In Panorama &amp;hochladen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ardiaPublishMenuItem.Text" xml:space="preserve">
+    <value>In Ardia hoch&amp;laden...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="runPeptideSearchToolStripMenuItem.Text" xml:space="preserve">
+    <value>Peptidsuche &amp;ausführen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="encyclopeDiaSearchMenuItem.Text" xml:space="preserve">
+    <value>&amp;EncyclopeDIA-Suche...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="diannSearchMenuItem.Text" xml:space="preserve">
+    <value>&amp;DIA-NN-Suche...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ospreySearchMenuItem.Text" xml:space="preserve">
+    <value>&amp;Osprey-Suche...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="importFeatureDetectionMenuItem.Text" xml:space="preserve">
+    <value>&amp;Feature-Erkennung...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="searchStripMenuItem.Text" xml:space="preserve">
+    <value>Su&amp;che</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="importResultsMenuItem.Text" xml:space="preserve">
+    <value>&amp;Ergebnisse...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="peakBoundariesToolStripMenuItem.Text" xml:space="preserve">
+    <value>Pea&amp;kgrenzen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="importPeptideSearchMenuItem.Text" xml:space="preserve">
+    <value>&amp;Peptidsuche...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="importFASTAMenuItem.Text" xml:space="preserve">
+    <value>&amp;FASTA...</value>
+  </data>
+  <data name="importAssayLibraryMenuItem.Text" xml:space="preserve">
+    <value>&amp;Assay-Bibliothek...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="importMassListMenuItem.Text" xml:space="preserve">
+    <value>Über&amp;gangsliste...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="importDocumentMenuItem.Text" xml:space="preserve">
+    <value>&amp;Dokument...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="importAnnotationsMenuItem.Text" xml:space="preserve">
+    <value>A&amp;nnotationen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="importLayoutMenuItem.Text" xml:space="preserve">
+    <value>Fenster&amp;layout...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="importToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Importieren</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="exportTransitionListMenuItem.Text" xml:space="preserve">
+    <value>Über&amp;gangsliste...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="exportIsolationListMenuItem.Text" xml:space="preserve">
+    <value>&amp;Isolationsliste...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="exportMethodMenuItem.Text" xml:space="preserve">
+    <value>&amp;Methode...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="exportReportMenuItem.Text" xml:space="preserve">
+    <value>&amp;Bericht...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="exportSpectralLibraryMenuItem.Text" xml:space="preserve">
+    <value>&amp;Spektralbibliothek...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="chromatogramsToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Chromatogramme...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="mProphetFeaturesMenuItem.Text" xml:space="preserve">
+    <value>m&amp;Prophet-Features...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="exportAnnotationsMenuItem.Text" xml:space="preserve">
+    <value>&amp;Annotationen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="exportLayoutMenuItem.Text" xml:space="preserve">
+    <value>Fenster&amp;layout...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="exportToolStripMenuItem.Text" xml:space="preserve">
+    <value>E&amp;xportieren</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="exitMenuItem.Text" xml:space="preserve">
+    <value>&amp;Beenden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="fileToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Datei</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="editToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Bearbeiten</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="refineToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Verfeinern</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="viewToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Ansicht</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="saveCurrentMenuItem.Text" xml:space="preserve">
+    <value>Aktuelle &amp;speichern...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="editSettingsMenuItem.Text" xml:space="preserve">
+    <value>&amp;Liste bearbeiten...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="shareSettingsMenuItem.Text" xml:space="preserve">
+    <value>&amp;Freigeben...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="importSettingsMenuItem1.Text" xml:space="preserve">
+    <value>&amp;Importieren...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="peptideSettingsMenuItem.Text" xml:space="preserve">
+    <value>&amp;Peptideinstellungen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="transitionSettingsMenuItem.Text" xml:space="preserve">
+    <value>Über&amp;gangseinstellungen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="documentSettingsMenuItem.Text" xml:space="preserve">
+    <value>&amp;Dokumenteinstellungen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="integrateAllMenuItem.Text" xml:space="preserve">
+    <value>Alle i&amp;ntegrieren</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="settingsToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Einstellungen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="placeholderToolsMenuItem.Text" xml:space="preserve">
+    <value>&lt;placeholder&gt;</value>
+  </data>
+  <data name="updatesToolsMenuItem.Text" xml:space="preserve">
+    <value>&amp;Updates...</value>
+  </data>
+  <data name="toolStoreMenuItem.Text" xml:space="preserve">
+    <value>&amp;Tool Store...</value>
+  </data>
+  <data name="configureToolsMenuItem.Text" xml:space="preserve">
+    <value>&amp;Externe Tools...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="searchToolsMenuItem.Text" xml:space="preserve">
+    <value>Su&amp;chtools...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="immediateWindowToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Direktfenster</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="optionsToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Optionen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="toolsMenu.Text" xml:space="preserve">
+    <value>E&amp;xtras</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="homeMenuItem.Text" xml:space="preserve">
+    <value>&amp;Homepage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="videosMenuItem.Text" xml:space="preserve">
+    <value>&amp;Videos</value>
+  </data>
+  <data name="webinarsMenuItem.Text" xml:space="preserve">
+    <value>&amp;Webinare</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tutorialsMenuItem.Text" xml:space="preserve">
+    <value>&amp;Tutorials</value>
+  </data>
+  <data name="reportsHelpMenuItem.Text" xml:space="preserve">
+    <value>&amp;Berichte</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="commandLineHelpMenuItem.Text" xml:space="preserve">
+    <value>Befehls&amp;zeile</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="keyboardShortcutsHelpMenuItem.Text" xml:space="preserve">
+    <value>&amp;Tastenkombinationen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="otherDocsHelpMenuItem.Text" xml:space="preserve">
+    <value>&amp;Sonstiges</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="documentationToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Dokumentation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="supportMenuItem.Text" xml:space="preserve">
+    <value>&amp;Support</value>
+  </data>
+  <data name="issuesMenuItem.Text" xml:space="preserve">
+    <value>&amp;Probleme</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="submitErrorReportMenuItem.Text" xml:space="preserve">
+    <value>Fehlerbericht senden...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="crashSkylineMenuItem.Text" xml:space="preserve">
+    <value>Skyline abstürzen lassen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="checkForUpdatesMenuItem.Text" xml:space="preserve">
+    <value>Nach &amp;Updates suchen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="aboutMenuItem.Text" xml:space="preserve">
+    <value>&amp;Info</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="helpToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Hilfe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="menuMain.Text" xml:space="preserve">
+    <value>menuStrip1</value>
+  </data>
+  <data name="eSPFeaturesMenuItem.Text" xml:space="preserve">
+    <value>&amp;ESP-Features...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <metadata name="$this.TrayHeight" type="System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>89</value>
+  </metadata>
+  <data name="$this.Text" xml:space="preserve">
+    <value>Skyline</value>
+  </data>
+  <!-- >>replicatesRTContextMenuItem, >>averageReplicatesContextMenuItem, >>singleReplicateRTContextMenuItem,
+       >>bestReplicateRTContextMenuItem moved to ContextMenuControl.resx -->
+  <!-- >>peptideOrderContextMenuItem, >>peptideOrderDocumentContextMenuItem, >>peptideOrderRTContextMenuItem,
+       >>peptideOrderAreaContextMenuItem, >>peptideOrderMassErrorContextMenuItem moved to ContextMenuControl.resx -->
+  <!-- >>replicateOrderContextMenuItem, >>replicateOrderDocumentContextMenuItem, >>replicateOrderAcqTimeContextMenuItem moved to ContextMenuControl.resx -->
+  <!-- >>scopeContextMenuItem, >>documentScopeContextMenuItem, >>proteinScopeContextMenuItem moved to ContextMenuControl.resx -->
+  <!-- >>groupReplicatesByContextMenuItem, >>groupByReplicateContextMenuItem moved to ContextMenuControl.resx -->
+</root>

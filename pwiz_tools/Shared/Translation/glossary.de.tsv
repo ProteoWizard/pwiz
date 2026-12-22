@@ -1,0 +1,450 @@
+# German (de) term base for Skyline, SkylineCmd, Osprey and CarafeSharp. One rendering per term; drafters must use the `de` cell.
+# Gender and plural are in `note` (der/die/das; Pl.), never in the `de` cell. Lines starting with # are comments.
+# STYLE: Microsoft German UI style. Address the user formally with "Sie" ("Möchten Sie ...?", "Wählen Sie ... aus."). Never "du".
+# COMMANDS (menus, buttons): infinitive or noun, no article: Öffnen, Speichern, Speichern unter..., Durchsuchen..., Hinzufügen, Entfernen, Löschen, Bearbeiten, Abbrechen, OK, Übernehmen, Schließen, Weiter >, Fertig stellen.
+# MENUS: Datei, Bearbeiten, Ansicht, Einstellungen (Settings), Verfeinern (Refine), Extras (Tools), Hilfe. "Options" = Optionen, "Settings" = Einstellungen; keep them distinct.
+# LABELS: noun phrase, first word and all nouns capitalized, keep the colon and "..." of the English; no sentence-final period on labels. Keep the & accelerator on a letter that is unique in the menu.
+# SPELLING: reformed spelling, ß kept (Schließen, Größe, Stoßquerschnitt, Ausreißer). Use real umlauts, never ae/oe/ue. Typographic quotes are not required; keep the quote characters of the English string.
+# COMPOUNDS: write closed compounds (Peakfläche, Retentionszeit, Spektralbibliothek); hyphenate with acronyms, numbers, letters and English parts: MS1-Filterung, iRT-Standard, FASTA-Datei, m/z-Wert, q-Wert, y-Ion, N-terminal, Fold-Change-Schwellenwert, Volcano-Plot.
+# NEVER TRANSLATE: acronyms and names: SRM, MRM, PRM, DIA, DDA, FDR, PEP, XIC, TIC, CCS, CV, CE, DP, NCE, FWHM, LOD, LOQ, m/z, ppm, iRT, FASTA, MS1, MS/MS, dotp, idotp, Skyline, SkylineCmd, Panorama, Osprey, Carafe, Koina, DIA-NN, mProphet, Percolator, Unimod names, file extensions, command-line arguments (--xyz), task names, column identifiers.
+# UNITS: Da, Th, ppm, min, ms, s, V, eV, Å²; space between number and unit; decimal formatting is done by code, do not change {0} placeholders or their order unless German grammar requires it.
+# ANGLICISMS German labs really use stay English: Peak, Decoy, Target, Score, Fold Change, Dwell Time, Declustering Potential, Volcano-Plot, Batch, Scan, Full-Scan, Feature, Crosslink, Tool, Layout. English nouns get a capital letter and a gender (see note).
+# FALSE FRIENDS: Fragmention, never "Produktion". "Charge" in German means batch: charge = Ladung, batch = Batch. Blank (sample type) = Nullprobe, Double Blank = Leerprobe (GTFCh usage; the literal word names the wrong sample).
+# FALSE FRIENDS 2: "Standard" = internal/iRT standard; for "default" prefer "Standard-" only as prefix (Standardwert) or "standardmäßig", never ambiguous bare "Standard". "column" = Spalte (table) but Säule (LC column).
+# FDR is the Falscherkennungsrate, not the "Falsch-Positiv-Rate". Resolution = Auflösung, resolving power = Auflösungsvermögen. Mass accuracy = Massengenauigkeit, mass error = Massenfehler.
+# RUN: an LC-MS acquisition is "Lauf" (Pl. Läufe); running a program is "Ausführung" / "ausführen". Replicate = Replikat. Injection = Injektion (injection time = Injektionszeit, ion accumulation).
+# PREFIXES matched by code, write exactly: "Fehler:" for "Error:" and "Warnung:" for "Warning:" (colon directly after the word, then one space).
+# MESSAGES: full sentences with period. "Cannot/Unable to X" = "X ist nicht möglich." or "... kann nicht ... werden."; "Failed to X" = "Fehler beim X." / "... ist fehlgeschlagen."; "not found" = "wurde nicht gefunden"; "invalid" = "ungültig"; "Please ..." = "Bitte ... Sie ..." or plain imperative with Sie.
+# QUESTIONS: "Do you want to ...?" = "Möchten Sie ...?"; "Are you sure ...?" = "Möchten Sie ... wirklich ...?".
+# PLURAL/GENITIVE: prefer compounds to genitive chains (Peptideinstellungen, Übergangsliste, Peakgrenzen). Plurals: Peaks, Scores, Targets, Decoys, Scans, Features; Spektren, Peptide, Proteine, Übergänge, Vorläufer, Replikate, Läufe.
+# Evidence "TrickyTerminology.md" = decided in pwiz_tools/Skyline/Translation/Terminology/TrickyTerminology.md (researched German sources); do not deviate. confidence low/medium = a native-speaking scientist should confirm.
+en	de	status	evidence	alternatives	confidence	note
+precursor	Vorläufer	new	TrickyTerminology.md	Vorläuferion; Precursor	high	der; Pl. Vorläufer. Short form for labels and tree items; Vorläuferion in prose. Compounds: Vorläufer-m/z, Vorläuferladung.
+transition	Übergang	new	TrickyTerminology.md	MRM-Übergang; SRM-Übergang; Transition	high	der; Pl. Übergänge. Compounds: Übergangsliste, Übergangseinstellungen.
+run (MS acquisition)	Lauf	new	TrickyTerminology.md	LC-MS-Lauf; Messung; Run	medium	der; Pl. Läufe. One acquisition of one sample. Not for program execution (Ausführung).
+m/z	m/z	new		Masse-zu-Ladung-Verhältnis	high	Never translated. Hyphenate in compounds: m/z-Wert, Vorläufer-m/z, m/z-Bereich.
+ion mobility	Ionenmobilität	new		Ionenbeweglichkeit	high	die. Compounds: Ionenmobilitätsbibliothek, Ionenmobilitätsfilterung.
+method; export method	Methode; Methode exportieren	new		Messmethode; Gerätemethode	high	die; Pl. Methoden. Instrument acquisition method. Not Verfahren.
+charge; charge state	Ladung; Ladungszustand	new			high	die Ladung, Pl. Ladungen; der Ladungszustand, Pl. -zustände. Never German "Charge" (= batch).
+DIA	DIA	new		datenunabhängige Aufnahme (DIA); datenunabhängige Akquisition	high	Acronym kept; expansion only in explanatory text. Compounds: DIA-Daten, DIA-Lauf.
+instrument	Gerät	new		Instrument; Massenspektrometer	medium	das; Pl. Geräte. Compounds: Gerätemodell, Gerätehersteller, Geräteeinstellungen.
+scan	Scan	new		Spektrum (one scan)	high	der; Pl. Scans. Process: Scannen. Compounds: MS1-Scan, Scan-Nummer, Scanbereich.
+transition list	Übergangsliste	new		Transition List; Transitionsliste	high	die; Pl. Übergangslisten.
+tolerance	Toleranz	new		Massentoleranz; zulässige Abweichung	high	die. Compounds: Fragmenttoleranz, Vorläufertoleranz, m/z-Toleranz.
+MS/MS	MS/MS	new		MS2; Tandem-MS	high	Never translated. Hyphenate: MS/MS-Spektrum, MS/MS-Scan.
+product ion	Fragmention	new	TrickyTerminology.md	Produkt-Ion	medium	das; Pl. Fragmentionen. Never "Produktion". "Product m/z" = Fragment-m/z; "Product Charge" = Fragmentladung; column header "Product" = Fragment.
+precursor m/z	Vorläufer-m/z	new		m/z des Vorläufers; m/z des Vorläuferions	high	das (bare m/z is neuter: das m/z). In sentences "m/z-Wert des Vorläufers".
+acquisition	Aufnahme	new		Datenaufnahme; Akquisition; Messung	medium	die. "Acquisition method" = Aufnahmemethode; "acquired" = aufgenommen. Datenaufnahme where bare Aufnahme is unclear.
+collision energy	Kollisionsenergie	new	TrickyTerminology.md	Stoßenergie; CE	high	die. Abbreviation CE kept. NCE = normalisierte Kollisionsenergie (NCE).
+injection	Injektion	new	TrickyTerminology.md	Einspritzung	high	die; Pl. Injektionen. One sample introduction = one file. "Injection time" (ion accumulation) = Injektionszeit.
+resolution	Auflösung	new		Massenauflösung	high	die. Do not confuse with resolving power (Auflösungsvermögen).
+DDA	DDA	new		datenabhängige Aufnahme (DDA); datenabhängige Akquisition	high	Acronym kept; expansion only in explanatory text.
+isolation window; isolation scheme	Isolationsfenster; Isolationsschema	new	TrickyTerminology.md	Isolierungsfenster	high	das Isolationsfenster, Pl. = ; das Isolationsschema, Pl. Isolationsschemata.
+adduct	Addukt	new	TrickyTerminology.md		high	das; Pl. Addukte. Compounds: Vorläuferaddukt, Fragmentaddukt.
+declustering potential	Declustering Potential	new	TrickyTerminology.md	Declustering-Potential; DP	medium	das. SCIEX term kept in English; abbreviation DP.
+monoisotopic	monoisotopisch	new			high	Adj. "Monoisotopic mass" = monoisotopische Masse.
+ppm	ppm	new			high	Unit, never translated.
+mass error; mass accuracy	Massenfehler; Massengenauigkeit	new	TrickyTerminology.md	Massenabweichung	high	der Massenfehler, Pl. =; die Massengenauigkeit. Massenfehler is the measured deviation in ppm, Massengenauigkeit the setting.
+compensation voltage	Kompensationsspannung	new	TrickyTerminology.md	CV; CoV	high	die. FAIMS. Keep the abbreviation the English string uses (CoV / CV); CV is also Variationskoeffizient.
+scheduled	zeitgesteuert	new	TrickyTerminology.md	scheduled; geplant	medium	Adj. "Scheduled method" = zeitgesteuerte Methode; "unscheduled" = nicht zeitgesteuert. Not "geplant" (reads as planned).
+resolving power	Auflösungsvermögen	new	TrickyTerminology.md		high	das. Not Auflösung (= resolution).
+precursor ion	Vorläuferion	new	TrickyTerminology.md	Precursor-Ion; Mutterion (old)	high	das; Pl. Vorläuferionen.
+full-scan	Full-Scan	new		Übersichtsscan; Vollscan	medium	der. Skyline tab and settings name: Full-Scan. Adjectival: Full-Scan-Einstellungen, Full-Scan-Spektren.
+positive	positiv	new		Positivmodus	high	Adj. Polarity value: Positiv.
+negative	negativ	new		Negativmodus	high	Adj. Polarity value: Negativ.
+collisional cross section	Stoßquerschnitt	new	TrickyTerminology.md	Kollisionsquerschnitt	high	der; Pl. Stoßquerschnitte. With acronym: Stoßquerschnitt (CCS).
+drift time	Driftzeit	new			high	die; Pl. Driftzeiten.
+PRM	PRM	new		Parallel Reaction Monitoring	high	Acronym kept.
+mass analyzer	Massenanalysator	new		Analysator	high	der; Pl. Massenanalysatoren. "Precursor mass analyzer" = Vorläufer-Massenanalysator.
+total ion current	Totalionenstrom	new		Gesamtionenstrom	medium	der. Abbreviation TIC kept. Chromatogram: Totalionenchromatogramm (TIC).
+scheduling	Zeitsteuerung	new	TrickyTerminology.md	Scheduling	medium	die. Derived from zeitgesteuert. Graph name "Scheduling" = Zeitsteuerung.
+neutral loss	Neutralverlust	new			high	der; Pl. Neutralverluste.
+MS1 filtering	MS1-Filterung	new	TrickyTerminology.md		medium	die. Skyline-specific; always with hyphen.
+SRM	SRM	new		Selected Reaction Monitoring	high	Acronym kept.
+retention time window	Retentionszeitfenster	new			high	das; Pl. =.
+centroided; profile	centroidiert; Profil	new	TrickyTerminology.md	zentroidiert; Profilmodus	medium	centroidiert Adj.; das Profil. "Profile mode" = Profilmodus; "profile spectra" = Profilspektren.
+CCS	CCS	new	TrickyTerminology.md	Stoßquerschnitt	high	Acronym kept in labels and column names; first mention in prose: Stoßquerschnitt (CCS).
+fragmentation	Fragmentierung	new			high	die. "Dissociation method" = Dissoziationsmethode.
+Orbitrap	Orbitrap	new			high	Trademark, never translated. die Orbitrap.
+SWATH	SWATH	new			high	Trademark, never translated.
+high resolution	hohe Auflösung	new		hochauflösend	high	Adj. form: hochauflösend (hochauflösendes Massenspektrometer).
+base peak	Basispeak	new		Base Peak	medium	der. Chromatogram type: Basispeak-Chromatogramm (BPC). Not Hauptpeak.
+fragment ion	Fragmention	new	TrickyTerminology.md	Fragment-Ion; Produkt-Ion	high	das; Pl. Fragmentionen. Same rendering as product ion.
+polarity	Polarität	new			high	die.
+deconvolution	Dekonvolution	new		Entfaltung	medium	die.
+average mass	mittlere Masse	new		Durchschnittsmasse	medium	die. The average-isotope mass, opposite of monoisotopische Masse. A statistical mean of masses is "Mittelwert der Massen".
+neutral mass	Neutralmasse	new	TrickyTerminology.md	Masse des neutralen Moleküls	medium	die.
+mass shift	Massenverschiebung	new		Massendifferenz	high	die; Pl. Massenverschiebungen.
+TIC	TIC	new		Totalionenstrom	high	Acronym kept.
+isolation width	Isolationsbreite	new		Breite des Isolationsfensters	high	die.
+parallel reaction monitoring	Parallel Reaction Monitoring	new			high	English kept; normally only the acronym PRM.
+mass-to-charge	Masse-zu-Ladung-Verhältnis	new		Masse-Ladungs-Verhältnis	medium	das. Normally write m/z.
+dwell time	Dwell Time	new	TrickyTerminology.md	Verweilzeit	medium	die. English kept as German SRM users write it.
+ion type	Ionentyp	new		Ionenart	high	der; Pl. Ionentypen.
+reporter ion	Reporterion	new			high	das; Pl. Reporterionen.
+demultiplex	demultiplexen	new	TrickyTerminology.md	Demultiplexing (noun)	medium	Verb demultiplexen; noun das Demultiplexing.
+centroid	Centroid	new	TrickyTerminology.md	Zentroid	medium	der; Pl. Centroide. Spelled with C to match centroidiert.
+FAIMS	FAIMS	new			high	Acronym kept.
+MRM	MRM	new		Multiple Reaction Monitoring	high	Acronym kept.
+Da	Da	new		Dalton	high	Unit; kDa. Space before unit.
+low resolution	niedrige Auflösung	new		niedrigauflösend	high	
+cycle time	Zykluszeit	new			high	die.
+ion trap	Ionenfalle	new			high	die; Pl. Ionenfallen.
+MSX	MSX	new			high	Thermo term, never translated.
+ion mobility spectrometry	Ionenmobilitätsspektrometrie	new		IMS	high	die.
+high-energy	Hochenergie-	new		hochenergetisch	medium	Prefix: Hochenergie-Spektren, Hochenergie-Offset (Waters MSE). Counterpart: Niedrigenergie-.
+drift tube	Driftröhre	new		Driftrohr	medium	die.
+y ion	y-Ion	new			high	das; Pl. y-Ionen. Same pattern: b-Ion, a-Ion, c-Ion, x-Ion, z-Ion.
+peak	Peak	new		Signal	high	der; Pl. Peaks. Compounds closed: Peakfläche, Peakbreite, Peakgrenzen, Peakform, Peakauswahl.
+retention time	Retentionszeit	new	TrickyTerminology.md	RT	high	die; Pl. Retentionszeiten. Abbreviation RT kept.
+replicate	Replikat	new	TrickyTerminology.md	Wiederholung; Wiederholungsmessung	high	das; Pl. Replikate. Skyline unit of results. Compounds: Replikatname, Replikatvergleich.
+iRT	iRT	new		indexierte Retentionszeit	high	Never translated. Compounds: iRT-Standard, iRT-Datenbank, iRT-Rechner, iRT-Wert.
+chromatogram	Chromatogramm	new			high	das; Pl. Chromatogramme.
+regression	Regression	new			high	die. "Slope" = Steigung; "Intercept" = Achsenabschnitt.
+intensity	Intensität	new			high	die; Pl. Intensitäten.
+background	Hintergrund	new		Untergrund	high	der. Signal background and background proteome (Hintergrundproteom).
+mean / average; median	Mittelwert; Median	new		Durchschnitt	high	der Mittelwert; der Median. Adj. mittlere/r/s.
+peak boundaries	Peakgrenzen	new		Integrationsgrenzen	high	die (Pl.); Sg. Peakgrenze.
+threshold; cutoff	Schwellenwert	new		Grenzwert; Cut-off	high	der; Pl. Schwellenwerte. One word for both English terms: "Q value cutoff" = q-Wert-Schwellenwert, "CV cutoff" = CV-Schwellenwert.
+concentration	Konzentration	new			high	die; Pl. Konzentrationen.
+peak area	Peakfläche	new		Fläche	high	die; Pl. Peakflächen. Bare "Area" in column names = Fläche.
+abundance	Abundanz	new		Häufigkeit; Menge	medium	die. Protein/peptide abundance. For isotope peaks "Häufigkeit" (relative Isotopenhäufigkeit).
+analyte	Analyt	new			high	der; Pl. Analyten (Gen. des Analyten).
+sample; sample type	Probe; Probentyp	new			high	die Probe, Pl. Proben; der Probentyp, Pl. Probentypen.
+quantification	Quantifizierung	new		quantitative Bestimmung	high	die. Adj. quantitativ.
+rank	Rang	new			high	der; Pl. Ränge.
+blank	Nullprobe	new	TrickyTerminology.md	Blank	medium	die; Pl. Nullproben. Skyline Blank = matrix with internal standard, no analyte. NOT Leerprobe (that is Double Blank). "Blank plus 2 * SD" = Nullprobe plus 2 * SD.
+internal standard; surrogate standard	interner Standard; Surrogatstandard	new	TrickyTerminology.md	IS; ISTD	high	der interne Standard, Pl. interne Standards; der Surrogatstandard. In labels capitalize: Interner Standard.
+fold change	Fold Change	new	TrickyTerminology.md	x-fache Änderung; Änderungsfaktor	medium	der. English kept. Hyphenate in compounds: Fold-Change-Schwellenwert, log2-Fold-Change.
+calibration curve	Kalibrierkurve	new	TrickyTerminology.md	Kalibrationskurve; Kalibriergerade	high	die; Pl. Kalibrierkurven.
+normalization; normalize	Normalisierung; normalisieren	new		Normierung	high	die. "Normalization method" = Normalisierungsmethode; "normalized area" = normalisierte Fläche (TrickyTerminology.md).
+batch	Batch	new		Messserie; Charge	medium	der; Pl. Batches. Not "Charge" in the UI (confusable with English charge).
+FWHM	FWHM	new		Halbwertsbreite	high	Acronym kept in labels and columns; expansion in tooltips: Halbwertsbreite (die).
+group comparison	Gruppenvergleich	new			high	der; Pl. Gruppenvergleiche.
+gradient	Gradient	new			high	der; Pl. Gradienten. "Gradient length" = Gradientendauer.
+peak picking	Peakauswahl	new	TrickyTerminology.md	Peak Picking; Peakerkennung	medium	die. Choosing the peak among candidates. Vendor centroiding "peak picking" (msconvert) = Peak-Picking.
+coefficient of variation (CV)	Variationskoeffizient (CV)	new		VK; relative Standardabweichung	high	der. Abbreviation CV kept.
+integrate / integration	integrieren / Integration	new			high	die Integration. "Reintegrate" = Neu integrieren.
+extracted	extrahiert	new			high	Adj./participle for chromatograms and files. "Chromatogram extraction" = Chromatogrammextraktion; "Extract Chromatograms" = Chromatogramme extrahieren.
+standard deviation	Standardabweichung	new		SD	high	die. Abbreviation SD kept in formulas.
+retention time alignment	Retentionszeit-Alignment	new		Retentionszeitangleichung; Retentionszeitabgleich	medium	das. Verb: ausrichten ("align" = ausrichten).
+peak width	Peakbreite	new			high	die.
+retention time prediction	Retentionszeitvorhersage	new	TrickyTerminology.md		high	die. "Retention time predictor" = Retentionszeit-Prädiktor; "Prediction" tab = Vorhersage.
+predicted retention time	vorhergesagte Retentionszeit	new	TrickyTerminology.md		high	die.
+noise	Rauschen	new			high	das.
+limit of detection / quantification	Nachweisgrenze / Bestimmungsgrenze	new	TrickyTerminology.md	LOD / LOQ	high	die; die. Acronyms LOD, LOQ, LLOQ kept.
+relative abundance	relative Abundanz	new		relative Häufigkeit	medium	die. For fragment/isotope peaks in a spectrum: relative Intensität / relative Häufigkeit.
+imputation	Imputation	new	TrickyTerminology.md	Auffüllen fehlender Werte	medium	die. Verb imputieren. "Impute Peak Boundaries" = Peakgrenzen imputieren.
+p-value	p-Wert	new			high	der; Pl. p-Werte.
+matrix	Matrix	new			high	die; Pl. Matrizes. "Matrix effect" = Matrixeffekt.
+confidence interval	Konfidenzintervall	new		Vertrauensbereich	high	das.
+interference	Interferenz	new		Störung; Störsignal	high	die; Pl. Interferenzen.
+coelution	Koelution	new		Co-Elution	medium	die. Verb/Adj.: koeluieren, koeluierend.
+fold change cutoff	Fold-Change-Schwellenwert	new	TrickyTerminology.md	Fold-Change-Grenzwert	medium	der.
+quality control	Qualitätskontrolle	new	TrickyTerminology.md	QC	high	die. As a sample-type value: QC-Probe (die). Abbreviation QC kept.
+hydrophobicity	Hydrophobizität	new		Hydrophobie	high	die.
+volcano plot	Volcano-Plot	new	TrickyTerminology.md	Vulkan-Diagramm	medium	der; Pl. Volcano-Plots.
+weighting	Gewichtung	new	TrickyTerminology.md	Wichtung	high	die. "Regression weighting" = Regressionsgewichtung. Values None, 1/x, 1/(x*x) stay.
+ratio to standard	Verhältnis zum Standard	new			high	das. "Ratio" alone = Verhältnis (Pl. Verhältnisse).
+adjusted p-value	adjustierter p-Wert	new		korrigierter p-Wert	medium	der. Label: Adjustierter p-Wert.
+Savitzky-Golay	Savitzky-Golay	new			high	Name kept. "Savitzky-Golay Smoothing" = Savitzky-Golay-Glättung.
+smoothing	Glättung	new			high	die.
+dilution	Verdünnung	new			high	die. "Dilution factor" = Verdünnungsfaktor.
+solvent	Lösungsmittel	new		Laufmittel; Eluent	high	das.
+ranked	nach Rang geordnet	new		gerankt	medium	Participle phrase; in labels often rephrase with Rang.
+extracted ion chromatogram (XIC)	extrahiertes Ionenchromatogramm (XIC)	new	TrickyTerminology.md	EIC	high	das; Pl. extrahierte Ionenchromatogramme. Acronym XIC kept.
+biological replicate	biologisches Replikat	new			high	das. Technical: technisches Replikat.
+signal-to-noise	Signal-Rausch-Verhältnis	new		S/N; Signal-zu-Rausch-Verhältnis	high	das.
+chromatography	Chromatographie	new		Chromatografie	high	die. ph spelling as in scientific usage.
+missing value	fehlender Wert	new	TrickyTerminology.md	Fehlwert	high	der; Pl. fehlende Werte.
+peak shape	Peakform	new			high	die.
+label-free	markierungsfrei	new		label-frei	medium	Adj. "Label-free quantification" = markierungsfreie Quantifizierung.
+baseline	Basislinie	new		Grundlinie	high	die.
+outlier	Ausreißer	new			high	der; Pl. =.
+peptide / peptides	Peptid / Peptide	new			high	das; Pl. Peptide. Compounds: Peptidliste, Peptidsequenz, Peptideinstellungen.
+protein	Protein	new		Eiweiß (never)	high	das; Pl. Proteine. Compounds: Proteinname, Proteingruppe.
+search (peptide search)	Suche (Peptidsuche); Datenbanksuche	new			high	die. "Run Peptide Search" = Peptidsuche ausführen; "Import Peptide Search" = Peptidsuche importieren.
+spectrum / spectra	Spektrum / Spektren	new		Massenspektrum	high	das; Pl. Spektren (not Spektra).
+target (vs decoy)	Target	new	TrickyTerminology.md	Ziel- (in compounds)	medium	das; Pl. Targets. Contrast pair Target / Decoy. "Targets at 1% FDR" = Targets bei 1 % FDR.
+sequence; modified sequence	Sequenz; modifizierte Sequenz	new		Aminosäuresequenz	high	die; Pl. Sequenzen.
+score (noun / verb)	Score / bewerten	new	TrickyTerminology.md	Bewertung; Punktzahl	medium	der Score; Pl. Scores. Verb bewerten; "scoring" = Scoring (das) in compounds, Bewertung in prose; "re-score" = neu bewerten.
+spectral library; library	Spektralbibliothek; Bibliothek	new		Spektrenbibliothek	medium	die; Pl. Bibliotheken. Use Spektralbibliothek everywhere, never mix with Spektrenbibliothek.
+match	Übereinstimmung	new		Treffer; Zuordnung	medium	die; Pl. Übereinstimmungen. Verb: übereinstimmen (match each other), zuordnen (match A to B). "Library Match" = Bibliotheksübereinstimmung.
+FDR	FDR	new	TrickyTerminology.md	Falscherkennungsrate	high	die FDR. Acronym kept; never "Falsch-Positiv-Rate".
+decoy (adj / noun)	Decoy	new	TrickyTerminology.md	Köder (never)	high	das; Pl. Decoys. Compounds with hyphen: Decoy-Peptid, Decoy-Datenbank, Decoy-Vorläufer.
+isotope; isotope label; label type	Isotop; Isotopenmarkierung; Markierungstyp	new		Isotopenlabel; Labeltyp	medium	das Isotop, Pl. Isotope; die Isotopenmarkierung; der Markierungstyp. "Isotope label type" = Isotopenmarkierungstyp. Adj. isotopenmarkiert.
+modification	Modifikation	new		Modifizierung	high	die; Pl. Modifikationen. Variable = variable Modifikation; fixed/static = feste Modifikation.
+feature	Feature	new		Merkmal	medium	das; Pl. Features. Both LC-MS features (Feature-Erkennung) and model input features (Feature-Scores). Software "features" = Funktionen.
+background proteome	Hintergrundproteom	new	TrickyTerminology.md		medium	das; Pl. Hintergrundproteome.
+q-value	q-Wert	new	TrickyTerminology.md		high	der; Pl. q-Werte. Lowercase q.
+FASTA file	FASTA-Datei	new			high	die; Pl. FASTA-Dateien.
+mProphet	mProphet	new			high	Name, never translated.
+peak scoring model	Peak-Scoring-Modell	new		Modell zur Peakbewertung	medium	das; Pl. Peak-Scoring-Modelle.
+q value	q-Wert	new	TrickyTerminology.md		high	Same as q-value; always hyphenated in German.
+gene; species	Gen; Spezies	new		Art; Organismus	high	das Gen, Pl. Gene; die Spezies, Pl. =.
+library spectrum	Bibliotheksspektrum	new		Spektrum aus der Bibliothek	high	das; Pl. Bibliotheksspektren.
+dot product (dotp)	Skalarprodukt (dotp)	new	TrickyTerminology.md	Punktprodukt	high	das. dotp, idotp, rdotp kept.
+N-terminal	N-terminal	new			high	Adj. Noun: N-Terminus.
+heavy / light	schwer / leicht	new	TrickyTerminology.md	Heavy / Light	high	Adj. Label type names in data (heavy, light) that are identifiers stay as in English if the string is a key; UI text: schwer, leicht.
+accession	Accession	new		Zugangsnummer; Accession-Nummer	medium	die. Database identifier (UniProt). Column "Accession" = Accession.
+peptide list	Peptidliste	new			high	die; Pl. Peptidlisten.
+Percolator	Percolator	new			high	Name, never translated.
+enzyme; digestion; cleavage	Enzym; Verdau; Spaltung	new	TrickyTerminology.md	Protease; Verdauung (never)	high	das Enzym; der Verdau; die Spaltung. "Cleave C-terminal to" = Spaltung C-terminal von; "cleavage site" = Schnittstelle.
+redundant library	redundante Bibliothek	new			high	die.
+cosine	Kosinus	new		Kosinusähnlichkeit	medium	der. Named scores: Kosinusähnlichkeit (die).
+isotope distribution	Isotopenverteilung	new		Isotopenmuster	high	die.
+C-terminal	C-terminal	new			high	Adj. Noun: C-Terminus.
+protein group	Proteingruppe	new	TrickyTerminology.md		high	die; Pl. Proteingruppen.
+terminus	Terminus	new		Ende	high	der; Pl. Termini.
+false discovery rate	Falscherkennungsrate	new	TrickyTerminology.md	False Discovery Rate	high	die. With acronym: Falscherkennungsrate (FDR). Not Falsch-Positiv-Rate.
+crosslink	Crosslink	new		Quervernetzung	medium	der; Pl. Crosslinks. Crosslinker (der) for the reagent.
+search engine	Suchmaschine	new	TrickyTerminology.md	Suchalgorithmus	high	die; Pl. Suchmaschinen. Peptide search software (Mascot, MSFragger).
+posterior error probability	A-posteriori-Fehlerwahrscheinlichkeit	new		Posterior Error Probability	medium	die. Acronym PEP kept; normally write PEP.
+targeted proteomics	zielgerichtete Proteomik	new		Targeted Proteomics; gezielte Proteomik	medium	die. Adj. "targeted" (method) = zielgerichtet.
+isotope dot product	Isotopen-Skalarprodukt	new	TrickyTerminology.md		medium	das. With abbreviation: Isotopen-Skalarprodukt (idotp).
+carbamidomethyl	Carbamidomethyl	new		Carbamidomethylierung (prose)	high	Unimod names such as Carbamidomethyl (C) are never translated.
+parsimony	Parsimonie	new		Sparsamkeitsprinzip	medium	die. "Protein parsimony options" = Optionen für Protein-Parsimonie.
+protein inference	Proteininferenz	new		Proteinzuordnung	medium	die.
+stable isotope	stabiles Isotop	new			high	das. Compounds: Stabilisotopenmarkierung, stabilisotopenmarkiert.
+non-redundant	nicht redundant	new			high	Adj. "Non-redundant library" = nicht redundante Bibliothek.
+oxidation	Oxidation	new			high	die. Unimod name Oxidation (M) kept.
+structural modification	strukturelle Modifikation	new		Strukturmodifikation	medium	die. Skyline category opposite Isotopenmodifikation.
+crosslinked peptides	quervernetzte Peptide	new		gecrosslinkte Peptide	medium	die (Pl.).
+library dot product	Bibliotheks-Skalarprodukt	new	TrickyTerminology.md		medium	das. With abbreviation: Bibliotheks-Skalarprodukt (dotp).
+unique peptide	eindeutiges Peptid	new	TrickyTerminology.md	unikales Peptid	high	das; Pl. eindeutige Peptide. Not proteotypisch (a different term).
+cut-off score	Score-Schwellenwert	new	TrickyTerminology.md	Cut-off-Score	medium	der.
+protein-level	auf Proteinebene	new		Protein-	high	Adverbial phrase; as modifier use compound: Protein-FDR.
+missed cleavage	überlesene Schnittstelle	new	TrickyTerminology.md	Fehlschnitt; Missed Cleavage	medium	die; Pl. überlesene Schnittstellen. "Max missed cleavages" = Max. überlesene Schnittstellen.
+semi-supervised	semi-überwacht	new		halbüberwacht	medium	Adj. "Semi-supervised learning" = semi-überwachtes Lernen.
+peptide-level	auf Peptidebene	new		Peptid-	high	
+document	Dokument	new			high	das; Pl. Dokumente. The .sky file.
+settings; Peptide Settings; Transition Settings	Einstellungen; Peptideinstellungen; Übergangseinstellungen	new	Microsoft German UI		high	die (Pl.). Menu "Settings" = Einstellungen. "Document Settings" = Dokumenteinstellungen. Options = Optionen.
+results / result file	Ergebnisse / Ergebnisdatei	new		Resultate	high	die Ergebnisse (Pl.); die Ergebnisdatei, Pl. -dateien. "Import Results" = Ergebnisse importieren.
+import (verb / noun)	importieren / Import	new	Microsoft German UI		high	der Import. Command: Importieren.
+default	Standard-	new	Microsoft German UI	standardmäßig; Vorgabe	high	Prefix or adverb: Standardwert, Standardeinstellung, standardmäßig. "Default ({0})" = Standard ({0}). Beware confusion with analytical standard.
+target(s) (Skyline tree items)	Targets	new	TrickyTerminology.md	Ziele (never: reads as goals)	medium	das Target; Pl. Targets. Pane title "Targets". Individual items in compounds: Zielpeptid, Zielprotein, Zielmolekül.
+tool; external tool	Tool; externes Tool	new	Microsoft German UI	Werkzeug	medium	das; Pl. Tools. Menu "Tools" = Extras; dialog "External Tools" = Externe Tools.
+report	Bericht	new	Microsoft German UI	Report	high	der; Pl. Berichte. "Edit Report" = Bericht bearbeiten.
+molecule; small molecule	Molekül; kleines Molekül	new		niedermolekulare Verbindung	high	das; Pl. Moleküle. Pl. kleine Moleküle.
+filter	Filter	new	Microsoft German UI		high	der; Pl. =. Verb filtern.
+export	exportieren / Export	new	Microsoft German UI		high	der Export. Command: Exportieren.
+formula	Formel	new			high	die; Pl. Formeln.
+explicit (value)	explizit	new	TrickyTerminology.md	ausdrücklich; vorgegeben	medium	Adj. "Explicit retention time" = explizite Retentionszeit; "Explicit values" = Explizite Werte.
+annotation	Annotation	new		Anmerkung	high	die; Pl. Annotationen. Skyline custom annotations. A free-text "Note" = Notiz.
+grid; Document Grid	Tabelle; Dokumenttabelle	new		Raster; Dokumentraster; Document Grid	medium	die. "Results Grid" = Ergebnistabelle. Not Gitter.
+graph; plot; chart	Diagramm; Plot; Diagramm	new	Microsoft German UI	Grafik; Graph	medium	das Diagramm, Pl. Diagramme; der Plot, Pl. Plots. Default is Diagramm; Plot only in fixed names (Volcano-Plot).
+molecule list	Molekülliste	new			high	die; Pl. Moleküllisten.
+custom	benutzerdefiniert	new	Microsoft German UI		high	Adj. "Custom report" = benutzerdefinierter Bericht.
+upload; download	hochladen; herunterladen	new	Microsoft German UI	Upload; Download	high	Verbs. Nouns: der Upload, der Download.
+node (tree)	Knoten	new	Microsoft German UI		high	der; Pl. =.
+layout	Layout	new	Microsoft German UI	Anordnung	high	das; Pl. Layouts. "Window Layout" = Fensterlayout.
+chemical formula	chemische Formel	new		Summenformel	medium	die. "Molecular formula" = Summenformel.
+audit log	Audit-Log	new		Überwachungsprotokoll; Audit-Trail	medium	das; Pl. Audit-Logs. "Audit Logging" = Audit-Protokollierung.
+axis; legend; zoom	Achse; Legende; Zoom	new	Microsoft German UI		high	die Achse, Pl. Achsen; die Legende; der Zoom. "Zoom In/Out" = Vergrößern / Verkleinern.
+Refine	Verfeinern	new		Bereinigen; Filtern	medium	Menu and command: Verfeinern. Noun: Verfeinerung (die).
+small molecule	kleines Molekül	new		niedermolekulare Verbindung	high	das; Pl. kleine Moleküle. UI mode "Small Molecules" = Kleine Moleküle.
+HMDB	HMDB	new			high	Never translated.
+raw file	Rohdatei	new		Rohdatendatei	medium	die; Pl. Rohdateien. "Raw data" = Rohdaten.
+InChI	InChI	new			high	Never translated.
+SMILES	SMILES	new			high	Never translated.
+precursor candidate	Vorläuferkandidat	new			medium	der; Pl. Vorläuferkandidaten. Osprey: a candidate peak for a precursor.
+precursor candidate peak	Kandidatenpeak des Vorläufers	new		Vorläufer-Kandidatenpeak	medium	der. "Candidate Peaks" = Kandidatenpeaks.
+protein parsimony	Protein-Parsimonie	new			medium	die. See parsimony.
+fragment	Fragment	new			high	das; Pl. Fragmente. Compounds: Fragment-m/z, Fragmenttoleranz, Fragmentladung.
+apex	Apex	new		Peakmaximum; Scheitelpunkt	medium	der. Peak apex. "Apex time" = Apex-Zeit.
+spectra cache	Spektren-Cache	new			medium	der. Osprey .spectra.bin file.
+target-decoy competition	Target-Decoy-Konkurrenz	new		Target-Decoy-Wettbewerb	medium	die.
+PEP	PEP	new		A-posteriori-Fehlerwahrscheinlichkeit	high	Acronym kept.
+calibration	Kalibrierung	new		Kalibration	high	die. Compounds use Kalibrier-: Kalibrierkurve, Kalibrierpunkt.
+calibrator	Kalibrator	new		Kalibrierstandard	medium	der; Pl. Kalibratoren.
+run (Osprey invocation)	Ausführung	new		Programmlauf	medium	die. Running the program; verb ausführen. "This run" = diese Ausführung. Not Lauf (= acquisition).
+per-run	pro Lauf	new		je Lauf	high	Refers to acquisition runs.
+cross-run	laufübergreifend	new		über Läufe hinweg	medium	Adj. "Cross-run reconciliation" = laufübergreifender Abgleich.
+file	Datei	new	Microsoft German UI		high	die; Pl. Dateien. Menu "File" = Datei.
+input file	Eingabedatei	new	Microsoft German UI		high	die.
+output file	Ausgabedatei	new	Microsoft German UI		high	die.
+intermediate file	Zwischendatei	new			high	die; Pl. Zwischendateien. Osprey per-stage files.
+temporary file	temporäre Datei	new	Microsoft German UI		high	die.
+cache	Cache	new	Microsoft German UI	Zwischenspeicher	high	der; Pl. Caches.
+folder	Ordner	new	Microsoft German UI		high	der; Pl. =.
+directory	Verzeichnis	new	Microsoft German UI		high	das; Pl. Verzeichnisse. Use where English says directory (command line); Ordner where it says folder.
+path	Pfad	new	Microsoft German UI		high	der; Pl. Pfade. "File path" = Dateipfad.
+window	Fenster	new	Microsoft German UI		high	das; Pl. =. Both UI window and m/z or time window (Zeitfenster).
+ion	Ion	new			high	das; Pl. Ionen.
+ion series	Ionenserie	new			high	die; Pl. Ionenserien.
+score (verb) / scoring	bewerten / Scoring	new		Bewertung	medium	das Scoring. "Scoring model" = Scoring-Modell; "scored" = bewertet.
+scores file	Score-Datei	new			high	die. Osprey .scores.parquet.
+model	Modell	new			high	das; Pl. Modelle.
+training	Training	new			high	das. Verb trainieren. "Train Model" = Modell trainieren.
+iteration	Iteration	new		Durchlauf	high	die; Pl. Iterationen.
+cross-validation	Kreuzvalidierung	new			high	die.
+fold (cross-validation)	Fold	new		Teilmenge	medium	der; Pl. Folds. "5-fold" = 5-fach. Not the same as Fold Change.
+learning rate	Lernrate	new			high	die.
+regularization	Regularisierung	new			high	die.
+coefficient	Koeffizient	new			high	der; Pl. Koeffizienten.
+linear model	lineares Modell	new			high	das.
+correlation	Korrelation	new			high	die.
+residual	Residuum	new		Restwert	high	das; Pl. Residuen.
+experiment	Experiment	new			high	das; Pl. Experimente.
+experiment-level	auf Experimentebene	new		Experiment-	high	As modifier: Experiment-FDR.
+search settings	Sucheinstellungen	new			high	die (Pl.).
+task	Task	new		Aufgabe	medium	der; Pl. Tasks. Task NAMES (PerFileScoring ...) are never translated.
+diagnostics	Diagnose	new		Diagnostik	medium	die. "Model diagnostics" = Modelldiagnose.
+model diagnostics	Modelldiagnose	new			medium	die.
+reconciliation (cross-run)	Abgleich	new		Harmonisierung	low	der. Osprey: aligning integration boundaries across runs. "Cross-run reconciliation" = laufübergreifender Abgleich.
+peak co-assignment	Peak-Mehrfachzuordnung	new		Peak-Co-Zuordnung	low	die. One detected peak claimed by more than one precursor.
+entrapment	Entrapment	new			medium	das. FDR-validation jargon kept in English: Entrapment-Peptide, Entrapment-Datenbank.
+first pass	erster Durchgang	new		First Pass	medium	der. Osprey two-pass FDR. Modifier: Erstdurchgangs- avoided; write "des ersten Durchgangs".
+second pass	zweiter Durchgang	new			medium	der.
+residue	Rest	new		Aminosäurerest	high	der; Pl. Reste. In peptide context prefer Aminosäurerest.
+amino acid	Aminosäure	new			high	die; Pl. Aminosäuren.
+candidate	Kandidat	new			high	der; Pl. Kandidaten.
+vendor	Hersteller	new		Anbieter	high	der; Pl. =. Instrument vendor.
+mass spectrometry	Massenspektrometrie	new		MS	high	die. Instrument: Massenspektrometer (das).
+option	Option	new	Microsoft German UI		high	die; Pl. Optionen. Dialog "Options" = Optionen.
+argument	Argument	new		Parameter	high	das; Pl. Argumente. Command-line argument; the --name itself is never translated.
+value	Wert	new	Microsoft German UI		high	der; Pl. Werte.
+column	Spalte	new	Microsoft German UI		high	die; Pl. Spalten. Table column. An LC column is Säule (die).
+row	Zeile	new	Microsoft German UI		high	die; Pl. Zeilen. Also "line" of a file ("On line {0}" = In Zeile {0}).
+row group	Zeilengruppe	new		Row Group	medium	die. Parquet term.
+header	Kopfzeile	new	Microsoft German UI	Überschrift; Header	medium	die. Table header row. "Column headers" = Spaltenüberschriften; "Row headers" = Zeilenüberschriften.
+index	Index	new			high	der; Pl. Indizes.
+version	Version	new	Microsoft German UI		high	die; Pl. Versionen.
+format	Format	new	Microsoft German UI		high	das; Pl. Formate.
+memory	Arbeitsspeicher	new	Microsoft German UI	Speicher	high	der. RAM.
+parallel	parallel	new			high	Adj./Adv.
+cores (CPU)	Kerne	new		CPU-Kerne	high	der Kern; Pl. Kerne. "Threads" = Threads.
+estimate	Schätzung / schätzen	new		Schätzwert	high	die Schätzung; verb schätzen. "Estimated" = geschätzt.
+aggregation	Aggregation	new		Zusammenfassung	medium	die.
+unique	eindeutig	new	Microsoft German UI	einzigartig	high	Adj. Unique names and unique peptides both: eindeutig.
+duplicate	Duplikat / doppelt	new	Microsoft German UI		high	das Duplikat; Adj. doppelt. "Remove duplicate peptides" = Doppelte Peptide entfernen.
+damaged / corrupt	beschädigt	new	Microsoft German UI	korrupt	high	Adj.
+missing	fehlend / fehlt	new		nicht vorhanden	high	Attributive fehlend; predicate "fehlt" / "fehlen".
+not found	nicht gefunden	new	Microsoft German UI		high	"{0} wurde nicht gefunden."
+invalid	ungültig	new	Microsoft German UI		high	Adj.
+unsupported	nicht unterstützt	new	Microsoft German UI		high	"wird nicht unterstützt".
+failed	fehlgeschlagen	new	Microsoft German UI	Fehler beim ...	high	"X ist fehlgeschlagen." or "Fehler beim X." Use one pattern per message family.
+permission	Berechtigung	new	Microsoft German UI		high	die; Pl. Berechtigungen.
+Error:	Fehler:	new			high	Prefix matched by code. Exactly "Fehler:" plus one space.
+Warning:	Warnung:	new			high	Prefix matched by code. Exactly "Warnung:" plus one space.
+elapsed	verstrichen	new	Microsoft German UI	abgelaufen	high	"Elapsed time: {0}" = Verstrichene Zeit: {0}.
+LOESS	LOESS	new			high	Algorithm names stay (LOESS, Lowess, KDE).
+kernel density	Kerndichte	new			high	die. "Kernel density estimation" = Kerndichteschätzung.
+consensus	Konsens	new		Consensus	medium	der. Compounds: Konsens-Retentionszeit, Konsensbibliothek.
+sharpness	Schärfe	new			medium	die. Peak sharpness score.
+detection(s)	Detektion	new		Nachweis; Erkennung	medium	die; Pl. Detektionen. Passing the q-value cutoff. "Minimum Detections" = Mindestanzahl Detektionen. "Feature Detection" = Feature-Erkennung.
+impute (peak boundaries)	imputieren	new		übertragen; auffüllen	medium	Verb. "Impute Missing Peaks" = Fehlende Peaks imputieren.
+missing peak	fehlender Peak	new			high	der; Pl. fehlende Peaks.
+re-pick (a peak)	neu auswählen	new			medium	Verb phrase. "Peaks re-picked" = Peaks neu ausgewählt.
+Browse	Durchsuchen	new	Microsoft German UI		high	Button "Browse..." = Durchsuchen...
+Open	Öffnen	new	Microsoft German UI		high	Command.
+Save; Save As	Speichern; Speichern unter	new	Microsoft German UI		high	Commands; keep "...".
+Cancel	Abbrechen	new	Microsoft German UI		high	Button.
+OK	OK	new	Microsoft German UI		high	Button; never "Ok" or "Okay".
+Apply	Übernehmen	new	Microsoft German UI	Anwenden	high	Dialog button. Applying a peak/filter to data = anwenden ("Apply Peak to All" = Peak auf alle anwenden).
+Close	Schließen	new	Microsoft German UI		high	Command.
+Add; Remove; Delete	Hinzufügen; Entfernen; Löschen	new	Microsoft German UI		high	Commands. "Add All" = Alle hinzufügen; "Remove All" = Alle entfernen.
+Edit	Bearbeiten	new	Microsoft German UI		high	Menu and command. "Edit List" = Liste bearbeiten.
+Rename	Umbenennen	new	Microsoft German UI		high	Command.
+Copy; Cut; Paste	Kopieren; Ausschneiden; Einfügen	new	Microsoft German UI		high	Commands. "Insert" = Einfügen as well.
+Undo; Redo	Rückgängig; Wiederholen	new	Microsoft German UI		high	Commands.
+Find	Suchen	new	Microsoft German UI		high	Command. "Find in Folder" = In Ordner suchen.
+Select; Choose	Auswählen	new	Microsoft German UI	Wählen	high	Verb. "Select All" = Alle auswählen. "Selection" = Auswahl (die).
+Next; Finish; Back	Weiter; Fertig stellen; Zurück	new	Microsoft German UI		high	Wizard buttons: "Next >" = Weiter >; "< Back" = < Zurück.
+Yes; No	Ja; Nein	new	Microsoft German UI		high	Buttons.
+Retry; Skip; Ignore; Abort	Wiederholen; Überspringen; Ignorieren; Abbrechen	new	Microsoft German UI		high	Buttons.
+Help	Hilfe	new	Microsoft German UI		high	Menu and button.
+View	Ansicht	new	Microsoft German UI		high	Menu. Verb "view" = anzeigen.
+Show; Hide	Anzeigen; Ausblenden	new	Microsoft German UI	Einblenden	high	Commands. "Show Graph" = Diagramm anzeigen.
+Options	Optionen	new	Microsoft German UI		high	Dialog under Extras. Not Einstellungen.
+Properties	Eigenschaften	new	Microsoft German UI		high	die (Pl.). "Property" = Eigenschaft.
+Preview	Vorschau	new	Microsoft German UI		high	die.
+Advanced	Erweitert	new	Microsoft German UI		high	"Show Advanced >>" = Erweitert anzeigen >>.
+Name; Description; Type	Name; Beschreibung; Typ	new	Microsoft German UI		high	der Name; die Beschreibung; der Typ, Pl. Typen.
+Details; Message	Details; Meldung	new	Microsoft German UI		high	"Message" in error dialogs = Meldung (not Nachricht).
+Install; Update; Upgrade	Installieren; Aktualisieren; Upgrade durchführen	new	Microsoft German UI		high	Nouns: Installation, Aktualisierung, Upgrade (das).
+Refresh; Reset; Clear	Aktualisieren; Zurücksetzen; Löschen	new	Microsoft German UI		high	"Clear Filter" = Filter löschen; "Clear All" = Alle löschen.
+Build; Create	Erstellen	new	Microsoft German UI	Erzeugen	high	"Build Spectral Library" = Spektralbibliothek erstellen.
+Share	Freigeben	new	Microsoft German UI		high	Command (File > Share).
+Print; Copy to Clipboard	Drucken; In Zwischenablage kopieren	new	Microsoft German UI		high	Clipboard = Zwischenablage.
+Start Page	Startseite	new	Microsoft German UI		high	die.
+Tutorial	Tutorial	new		Lernprogramm	high	das; Pl. Tutorials.
+Server; Account	Server; Konto	new	Microsoft German UI		high	der Server, Pl. =; das Konto, Pl. Konten.
+Language	Sprache	new	Microsoft German UI		high	die.
+command line	Befehlszeile	new	Microsoft German UI	Kommandozeile	high	die. "Command" = Befehl (der).
+Immediate Window	Direktfenster	new	Microsoft German UI		medium	das. Visual Studio rendering.
+Keyboard Shortcuts	Tastenkombinationen	new	Microsoft German UI	Tastaturkürzel	high	die (Pl.).
+Results Grid	Ergebnistabelle	new		Ergebnisraster	medium	die. See Document Grid.
+Live Reports	Live-Berichte	new			medium	die (Pl.).
+Candidate Peaks	Kandidatenpeaks	new			medium	die (Pl.). Window title.
+Library Match	Bibliotheksübereinstimmung	new		Library Match	medium	die. View name.
+Spectral Library Explorer	Spektralbibliothek-Explorer	new			medium	der.
+Manage Results	Ergebnisse verwalten	new			high	"Manage" = verwalten.
+Import Peptide Search	Peptidsuche importieren	new			high	Wizard title.
+Reintegrate	Neu integrieren	new		Reintegrieren	medium	Command. Noun: Neuintegration (die).
+Synchronize Integration	Integration synchronisieren	new			high	"Synchronized Integration" = Synchronisierte Integration. "Synchronize Zooming" = Zoom synchronisieren.
+Remove Peak	Peak entfernen	new			high	
+Best Peak	Bester Peak	new			high	
+standard type	Standardtyp	new			high	der. "Global Standard" = Globaler Standard; "Set Standard Type" = Standardtyp festlegen.
+iRT standard	iRT-Standard	new			high	der; Pl. iRT-Standards. "iRT standard peptides" = iRT-Standardpeptide.
+iRT calculator	iRT-Rechner	new		iRT-Kalkulator	medium	der. "Calculator" = Rechner. "Retention time calculator" = Retentionszeitrechner.
+iRT database	iRT-Datenbank	new			high	die. "Database" = Datenbank.
+retention time predictor	Retentionszeit-Prädiktor	new		Retentionszeitvorhersage	medium	der. The named regression object; the tab is "Vorhersage".
+optimization library	Optimierungsbibliothek	new			high	die. "Optimization" = Optimierung; "optimize" = optimieren.
+ion mobility library	Ionenmobilitätsbibliothek	new			high	die.
+assay library	Assay-Bibliothek	new			medium	die.
+chromatogram library	Chromatogrammbibliothek	new			high	die.
+isolation list	Isolationsliste	new			high	die; Pl. Isolationslisten.
+isotope modification	Isotopenmodifikation	new			medium	die. "Heavy modifications" = Schwere Modifikationen.
+variable modification; fixed modification	variable Modifikation; feste Modifikation	new		fixe / statische Modifikation	medium	"Max variable mods" = Max. variable Modifikationen.
+Auto-select	Automatisch auswählen	new		Auto-Auswahl	medium	"Auto-select all peptides" = Alle Peptide automatisch auswählen.
+Pick (children)	Auswählen	new			medium	"Pick" in tree context menus and "Pick product ions" = Fragmentionen auswählen.
+Note	Notiz	new		Anmerkung	high	die. Free-text note on a node. Not Annotation.
+unit; units	Einheit; Einheiten	new	Microsoft German UI		high	die. "Ion mobility units" = Ionenmobilitätseinheiten.
+slope; intercept	Steigung; Achsenabschnitt	new		y-Achsenabschnitt	high	die Steigung; der Achsenabschnitt.
+histogram	Histogramm	new			high	das. "CV Histogram" = CV-Histogramm; "2D Histogram" = 2D-Histogramm.
+Replicate Comparison; Peptide Comparison	Replikatvergleich; Peptidvergleich	new			high	der. Graph types.
+Split Graph	Diagramm teilen	new			medium	Command.
+Transform	Transformation	new			medium	die. Chromatogram transform menu: Interpoliert, Zweite Ableitung, Savitzky-Golay-Glättung.
+ratio	Verhältnis	new		Quotient	high	das; Pl. Verhältnisse.
+area	Fläche	new			high	die. Short for Peakfläche in column names; "Total Area" = Gesamtfläche; "Normalized Area" = Normalisierte Fläche.
+total	gesamt / Gesamt-	new		Summe	high	"Total" column = Gesamt; compounds: Gesamtfläche.
+count	Anzahl	new	Microsoft German UI		high	die. "Peptide count" = Peptidanzahl; "Step count" = Schrittanzahl; "Step size" = Schrittweite.
+minimum; maximum	Minimum; Maximum	new		Min.; Max.	high	In labels abbreviate as English does: Min. / Max. (with period). Adj. minimal / maximal.
+range	Bereich	new	Microsoft German UI		high	der. "m/z range" = m/z-Bereich.
+width	Breite	new			high	die. "Fixed width" = Feste Breite.
+data points	Datenpunkte	new			high	die (Pl.). "Points across peak" = Punkte über den Peak.
+rough tune; medium tune; fine tune	Grobabstimmung; mittlere Abstimmung; Feinabstimmung	new		Rough/Medium/Fine Tune	low	die. Compensation voltage optimization steps.
+MS level	MS-Stufe	new		MS-Level	medium	die.
+NCE	NCE	new		normalisierte Kollisionsenergie	high	Acronym kept.
+cone voltage	Cone-Spannung	new		Konusspannung	medium	die. Waters term.
+gas phase fractionation	Gasphasenfraktionierung	new		GPF	medium	die.
+triggered acquisition	getriggerte Aufnahme	new			medium	die.
+ionization	Ionisierung	new		Ionisation	high	die. "Ion source" = Ionenquelle.
+detector	Detektor	new			high	der.
+serial number	Seriennummer	new	Microsoft German UI		high	die.
+sample name	Probenname	new			high	der.
+timestamp	Zeitstempel	new	Microsoft German UI		high	der.
+shared peptides	gemeinsame Peptide	new		geteilte Peptide	medium	die (Pl.). Peptides occurring in more than one protein.
+ambiguous	mehrdeutig	new		nicht eindeutig	high	Adj. "Include ambiguous matches" = Mehrdeutige Übereinstimmungen einschließen.
+gene level	Genebene	new			high	die. "Group at gene level" = Auf Genebene gruppieren.
+control group	Kontrollgruppe	new			high	die.
+quantitative	quantitativ	new			high	Adj. "Only Quantitative" = Nur quantitative.
+exclude; include	ausschließen; einschließen	new	Microsoft German UI		high	"Exclude From Calibration" = Von Kalibrierung ausschließen.
+associate proteins	Proteine zuordnen	new		Proteine assoziieren	medium	"Protein association" = Proteinzuordnung (die).
+enrichment	Anreicherung	new			high	die. "Enrichment percentage" = Anreicherungsgrad in Prozent.
+rule set	Regelsatz	new			medium	der; Pl. Regelsätze.
+regular expression	regulärer Ausdruck	new	Microsoft German UI		high	der. "Expression" = Ausdruck.
+template	Vorlage	new	Microsoft German UI		high	die; Pl. Vorlagen.
+workflow	Workflow	new		Arbeitsablauf	high	der.
+UI modes: Proteomics; Molecule; Mixed	Proteomik; Moleküle; Gemischt	new			medium	User interface selection values.
+color; font size; line width	Farbe; Schriftgrad; Linienbreite	new	Microsoft German UI	Schriftgröße	high	die Farbe; der Schriftgrad; die Linienbreite.
+mirror	Spiegeln	new			medium	Spectrum mirror plot command; noun: Spiegeldiagramm.
+calculate; calculated	berechnen; berechnet	new			high	"Calculating..." = Berechnung läuft...
+measured	gemessen	new			high	Adj. "Measured peptides" = Gemessene Peptide.
+loading; importing; exporting (progress)	Wird geladen; Wird importiert; Wird exportiert	new	Microsoft German UI		high	Progress text: "Loading {0}" = {0} wird geladen.
+empty	leer	new	Microsoft German UI		high	Adj. "Remove empty proteins" = Leere Proteine entfernen.
+overwrite	überschreiben	new	Microsoft German UI		high	Verb.
+existing	vorhanden	new	Microsoft German UI	bestehend	high	"already exists" = ist bereits vorhanden.
+specify	angeben	new	Microsoft German UI		high	Verb. "Please specify ..." = Geben Sie ... an.
+product names	Skyline; SkylineCmd; SkylineRunner; Panorama; Osprey; Carafe; Koina; DIA-NN; EncyclopeDIA; Hardklor; MSFragger; Unimod; TurnoveR; Ardia; waters_connect	new			high	Never translated or inflected; hyphenate in compounds (Panorama-Server, Koina-Modell).

@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <metadata name="modeUIHandler.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>17, 17</value>
+  </metadata>
+  <metadata name="menuStrip1.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>155, 17</value>
+  </metadata>
+  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="undoMenuItem.Text" xml:space="preserve">
+    <value>&amp;Отменить</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="redoMenuItem.Text" xml:space="preserve">
+    <value>&amp;Повторить</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cutMenuItem.Text" xml:space="preserve">
+    <value>&amp;Вырезать</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="copyMenuItem.Text" xml:space="preserve">
+    <value>&amp;Копировать</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="pasteMenuItem.Text" xml:space="preserve">
+    <value>Вст&amp;авить</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="deleteMenuItem.Text" xml:space="preserve">
+    <value>&amp;Удалить</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="selectAllMenuItem.Text" xml:space="preserve">
+    <value>Выд&amp;елить все</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="findPeptideMenuItem.Text" xml:space="preserve">
+    <value>&amp;Найти...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="findNextMenuItem.Text" xml:space="preserve">
+    <value>Найти &amp;далее</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="editNoteToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Изменить примечание</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="applyPeakAllToolStripMenuItem.Text" xml:space="preserve">
+    <value>Применить пик ко &amp;всем</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="applyPeakSubsequentToolStripMenuItem.Text" xml:space="preserve">
+    <value>Применить пик к &amp;последующим</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="groupApplyToByToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Групповое применение по</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="removePeakToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Удалить пик</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="imputePeakBoundariesMenuItem.Text" xml:space="preserve">
+    <value>Импутировать пик для всех</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="synchronizedIntegrationToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Синхронизировать интегрирование...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="integrationToolStripMenuItem.Text" xml:space="preserve">
+    <value>Инте&amp;грирование</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="insertToolStripMenuItem.Text" xml:space="preserve">
+    <value>До&amp;бавить</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="expandAllToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Развернуть все</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="collapseAllToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Свернуть все</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="setStandardTypeMenuItem.Text" xml:space="preserve">
+    <value>Задать &amp;тип стандарта</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="modifyPeptideMenuItem.Text" xml:space="preserve">
+    <value>&amp;Модифицировать пептид...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="manageUniquePeptidesMenuItem.Text" xml:space="preserve">
+    <value>Уника&amp;льные пептиды...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="editSpectrumFilterMenuItem.Text" xml:space="preserve">
+    <value>Изменить &amp;фильтр спектров...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="manageResultsMenuItem.Text" xml:space="preserve">
+    <value>Управление ре&amp;зультатами...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="editToolStripMenuItem.Text" xml:space="preserve">
+    <value>&amp;Правка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="insertProteinsMenuItem.Text" xml:space="preserve">
+    <value>&amp;Белки...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="insertPeptidesMenuItem.Text" xml:space="preserve">
+    <value>&amp;Пептиды...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="insertTransitionListMenuItem.Text" xml:space="preserve">
+    <value>&amp;Список переходов...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="expandProteinsMenuItem.Text" xml:space="preserve">
+    <value>&amp;Белки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="expandPeptidesMenuItem.Text" xml:space="preserve">
+    <value>&amp;Пептиды</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="expandPrecursorsMenuItem.Text" xml:space="preserve">
+    <value>П&amp;рекурсоры</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="collapseProteinsMenuItem.Text" xml:space="preserve">
+    <value>&amp;Белки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="collapsePeptidesMenuItem.Text" xml:space="preserve">
+    <value>&amp;Пептиды</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="collapsePrecursorsMenuItem.Text" xml:space="preserve">
+    <value>П&amp;рекурсоры</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="noStandardMenuItem.Text" xml:space="preserve">
+    <value>&amp;Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="normStandardMenuItem.Text" xml:space="preserve">
+    <value>&amp;Глобальный стандарт</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="surrogateStandardMenuItem.Text" xml:space="preserve">
+    <value>&amp;Суррогатный стандарт</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+</root>

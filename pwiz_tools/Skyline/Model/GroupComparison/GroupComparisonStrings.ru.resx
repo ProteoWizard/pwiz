@@ -1,0 +1,501 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="FoldChangeOptionsUi_UpdateSettings_Elapsed_time___0_" xml:space="preserve">
+    <value>Прошло времени: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlot_VolcanoPlot_One_Over_Adjusted_P_value" xml:space="preserve">
+    <value>1/скорректированное p-значение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlot_VolcanoPlot_Fold_Change" xml:space="preserve">
+    <value>Кратное изменение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlot_VolcanoPlot_Volcano_Plot" xml:space="preserve">
+    <value>График volcano plot</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditGroupComparisonDlg_btnOK_Click_There_is_already_a_group_comparison_named__0__" xml:space="preserve">
+    <value>Сравнение групп с именем {0} уже существует.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SummarizationMethod_REGRESSION_Regression" xml:space="preserve">
+    <value>Регрессия</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SummarizationMethod_AVERAGING_Averaging" xml:space="preserve">
+    <value>Усреднение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeDetails_UpdateUi_Details_for_protein__0_" xml:space="preserve">
+    <value>Сведения о белке {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeDetails_UpdateUi_Select_a_protein_to_see_details_for_that_calculation_" xml:space="preserve">
+    <value>Выберите белок, чтобы просмотреть подробные сведения об этом расчете.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonWindow_timer_Tick_Group_Comparison" xml:space="preserve">
+    <value>Сравнение групп</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonWindow_timer_Tick_Group_Comparision" xml:space="preserve">
+    <value>Сравнение групп</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonSettingsForm_GroupComparisonDef_Change_Group_Comparison" xml:space="preserve">
+    <value>Изменение сравнения групп</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonDefList_Title_Define_Group_Comparisons" xml:space="preserve">
+    <value>Определение сравнений групп</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonDefList_Label_Group_Comparisons" xml:space="preserve">
+    <value>Сравнения групп</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeBarGraph_UpdateGraph_Protein" xml:space="preserve">
+    <value>Белок</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeBarGraph_UpdateGraph_Peptide" xml:space="preserve">
+    <value>Пептид</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeBarGraph_UpdateGraph_Log_2_Fold_Change" xml:space="preserve">
+    <value>Log2 кратного изменения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeGrid_GetTitle_Grid" xml:space="preserve">
+    <value>Таблица</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeForm_GetTitle_New_Group_Comparison" xml:space="preserve">
+    <value>Новое сравнение групп</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationMethod_NONE_None" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationMethod_EQUALIZE_MEDIANS_Equalize_Medians" xml:space="preserve">
+    <value>Выравнивание медиан</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationMethod_QUANTILE_Quantile" xml:space="preserve">
+    <value>Квантиль</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationMethod_GLOBAL_STANDARDS_Ratio_to_Global_Standards" xml:space="preserve">
+    <value>Отношение к глобальным стандартам</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationMethod_FromName_Ratio_to__0_" xml:space="preserve">
+    <value>Отношение к {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonViewContext_Delete_No_rows_are_selected" xml:space="preserve">
+    <value>Строки не выбраны.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonViewContext_Delete_Are_you_sure_you_want_to_delete_the_peptide__0_" xml:space="preserve">
+    <value>Вы действительно хотите удалить пептид {0}?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonViewContext_Delete_Are_you_sure_you_want_to_delete_the_protein__0_" xml:space="preserve">
+    <value>Вы действительно хотите удалить белок {0}?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonViewContext_Delete_Are_you_sure_you_want_to_delete_these__0__peptides" xml:space="preserve">
+    <value>Вы действительно хотите удалить эти пептиды ({0})?</value>
+    <comment>Example: Are you sure you want to delete these 7 peptides?
+Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonViewContext_Delete_Are_you_sure_you_want_to_delete_these__0__proteins" xml:space="preserve">
+    <value>Вы действительно хотите удалить эти белки ({0})?</value>
+    <comment>Example: Are you sure you want to delete these 7 proteins?
+Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonViewContext_Delete_Delete_items" xml:space="preserve">
+    <value>Удалить элементы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SummarizationMethod_AVERAGING_Sum_of_transition_areas" xml:space="preserve">
+    <value>Сумма площадей переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SummarizationMethod_MEDIANPOLISH_Tukey_s_Median_Polish" xml:space="preserve">
+    <value>Медианная полировка Тьюки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeBarGraph_GetTitle_Bar_Graph" xml:space="preserve">
+    <value>Столбчатая диаграмма</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeVolcanoPlot_BuildContextMenu_Selection" xml:space="preserve">
+    <value>Выделение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeVolcanoPlot_GetTitle_Volcano_Plot" xml:space="preserve">
+    <value>График volcano plot</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeRowTipProvider_RenderTip_Peptide" xml:space="preserve">
+    <value>Пептид</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeRowTipProvider_RenderTip_Protein" xml:space="preserve">
+    <value>Белок</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeRowTipProvider_RenderTip_Fold_Change" xml:space="preserve">
+    <value>Кратное изменение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeRowTipProvider_RenderTip_P_Value" xml:space="preserve">
+    <value>p-значение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChange_Log2_Fold_Change_" xml:space="preserve">
+    <value>Log2(кратное изменение)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChange__Log10_P_Value_" xml:space="preserve">
+    <value>-Log10(p-значение)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeVolcanoPlot_BuildContextMenu_Properties___" xml:space="preserve">
+    <value>Свойства...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeVolcanoPlot_BuildContextMenu_Remove_Below_Cutoffs" xml:space="preserve">
+    <value>Удалить ниже пороговых значений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeVolcanoPlot_RemoveBelowCutoffs_Remove_peptides_below_cutoffs" xml:space="preserve">
+    <value>Удалить пептиды ниже пороговых значений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateMatchExpression_PopulateComboBoxes_None" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateMatchExpression_PopulateComboBoxes_Protein_Name" xml:space="preserve">
+    <value>Имя белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateMatchExpression_PopulateComboBoxes_Protein_Accession" xml:space="preserve">
+    <value>Идентификатор белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateMatchExpression_PopulateComboBoxes_Protein_Preferred_Name" xml:space="preserve">
+    <value>Предпочтительное имя белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateMatchExpression_PopulateComboBoxes_Protein_Gene" xml:space="preserve">
+    <value>Ген белка</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateMatchExpression_PopulateComboBoxes_Peptide_Molecule_Name" xml:space="preserve">
+    <value>Имя пептида/молекулы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateMatchExpression_PopulateComboBoxes_Below_left_cutoff" xml:space="preserve">
+    <value>Ниже левого порогового значения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateMatchExpression_PopulateComboBoxes_Above_right_cutoff" xml:space="preserve">
+    <value>Выше правого порогового значения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateMatchExpression_PopulateComboBoxes_Below" xml:space="preserve">
+    <value>Ниже</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateMatchExpression_PopulateComboBoxes_Above" xml:space="preserve">
+    <value>Выше</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateMatchExpression_PopulateComboBoxes_Peptide_Modified_Sequence" xml:space="preserve">
+    <value>Модифицированная последовательность пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateMatchExpression_PopulateComboBoxes_Peptide_Sequence" xml:space="preserve">
+    <value>Последовательность пептида</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeVolcanoPlot_BuildContextMenu_Formatting___" xml:space="preserve">
+    <value>Форматирование...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_VolcanoPlotFormattingDlg_Expression" xml:space="preserve">
+    <value>Выражение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_VolcanoPlotFormattingDlg_Labeled" xml:space="preserve">
+    <value>С меткой</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateMatchExpression_PopulateComboBoxes_Molecula_Formula" xml:space="preserve">
+    <value>Молекулярная формула</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateMatchExpression_PopulateComboBoxes_Molecule_List_Name" xml:space="preserve">
+    <value>Имя списка молекул</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_VolcanoPlotFormattingDlg_Size" xml:space="preserve">
+    <value>Размер</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_VolcanoPlotFormattingDlg_Symbol" xml:space="preserve">
+    <value>Символ</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_VolcanoPlotFormattingDlg_X_Small" xml:space="preserve">
+    <value>Очень маленький</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_VolcanoPlotFormattingDlg_Small" xml:space="preserve">
+    <value>Маленький</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_VolcanoPlotFormattingDlg_Normal" xml:space="preserve">
+    <value>Обычный</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_VolcanoPlotFormattingDlg_Large" xml:space="preserve">
+    <value>Большой</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_VolcanoPlotFormattingDlg_X_Large" xml:space="preserve">
+    <value>Очень большой</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_VolcanoPlotFormattingDlg_None" xml:space="preserve">
+    <value>Нет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_VolcanoPlotFormattingDlg_Color" xml:space="preserve">
+    <value>Цвет</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_SymbolName_Circle" xml:space="preserve">
+    <value>Круг</value>
+    <comment>Accessible name announced by screen readers for the symbol glyph
+Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_SymbolName_Square" xml:space="preserve">
+    <value>Квадрат</value>
+    <comment>Accessible name announced by screen readers for the symbol glyph
+Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_SymbolName_Triangle" xml:space="preserve">
+    <value>Треугольник</value>
+    <comment>Accessible name announced by screen readers for the symbol glyph
+Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_SymbolName_TriangleDown" xml:space="preserve">
+    <value>Перевернутый треугольник</value>
+    <comment>Accessible name announced by screen readers for the symbol glyph
+Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_SymbolName_Diamond" xml:space="preserve">
+    <value>Ромб</value>
+    <comment>Accessible name announced by screen readers for the symbol glyph
+Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_SymbolName_Plus" xml:space="preserve">
+    <value>Плюс</value>
+    <comment>Accessible name announced by screen readers for the symbol glyph
+Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_SymbolName_Star" xml:space="preserve">
+    <value>Звезда</value>
+    <comment>Accessible name announced by screen readers for the symbol glyph
+Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_SymbolName_OutlineCircle" xml:space="preserve">
+    <value>Круг (контур)</value>
+    <comment>Accessible name announced by screen readers for the symbol glyph
+Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_SymbolName_OutlineSquare" xml:space="preserve">
+    <value>Квадрат (контур)</value>
+    <comment>Accessible name announced by screen readers for the symbol glyph
+Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_SymbolName_OutlineTriangle" xml:space="preserve">
+    <value>Треугольник (контур)</value>
+    <comment>Accessible name announced by screen readers for the symbol glyph
+Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_SymbolName_OutlineTriangleDown" xml:space="preserve">
+    <value>Перевернутый треугольник (контур)</value>
+    <comment>Accessible name announced by screen readers for the symbol glyph
+Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_SymbolName_OutlineDiamond" xml:space="preserve">
+    <value>Ромб (контур)</value>
+    <comment>Accessible name announced by screen readers for the symbol glyph
+Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationMethod_TIC_Total_Ion_Current" xml:space="preserve">
+    <value>Полный ионный ток</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationMethod_GLOBAL_STANDARDS__0__Ratio_to_Global_Standards" xml:space="preserve">
+    <value>{0}: отношение к глобальным стандартам</value>
+    <comment>Example: Peak Area Ratio to Global Standards
+Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationMethod_TIC_TIC_Normalized__0_" xml:space="preserve">
+    <value>{0} (нормализация по TIC)</value>
+    <comment>Example: TIC Normalized Peak Area
+Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationMethod_EQUALIZE_MEDIANS_Median_Normalized__0_" xml:space="preserve">
+    <value>{0} (нормализация по медиане)</value>
+    <comment>Example: Median Normalized Peak Area
+Needs Review:New resource</comment>
+  </data>
+  <data name="EditGroupComparisonDlg_GetNormalizeOptionText_Batch_Calibration_Curve" xml:space="preserve">
+    <value>Калибровочная кривая серии</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditGroupComparisonDlg_GroupComparisonDef_Group_comparisons_at_the_protein_level_using_calibrated_values_is_not_yet_supported_in_Skyline_" xml:space="preserve">
+    <value>Сравнение групп на уровне белков с использованием калиброванных значений пока не поддерживается в Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_Delete_rule" xml:space="preserve">
+    <value>Удалить правило</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_Move_rule_up" xml:space="preserve">
+    <value>Переместить правило вверх</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VolcanoPlotFormattingDlg_Move_rule_down" xml:space="preserve">
+    <value>Переместить правило вниз</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema
+
+    Version 1.3
+
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+
+    Example:
+
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">1.3</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1">this is my long string</data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+      [base64 mime encoded serialized .NET Framework object]
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+      [base64 mime encoded string representing a byte array form of the .NET Framework object]
+    </data>
+
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+      : System.Serialization.Formatters.Binary.BinaryFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+      : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+      : using a System.ComponentModel.TypeConverter
+      : and then encoded with base64 encoding.
+  -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ProteomeDb_AddFastaFile_Added__0__proteins" xml:space="preserve">
+    <value>{0} Proteine hinzugefügt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteomeDb_AddFastaFile_Finished_importing__0__proteins" xml:space="preserve">
+    <value>Import von {0} Proteinen abgeschlossen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteomeDb_Digest_Listing_existing_peptides" xml:space="preserve">
+    <value>Vorhandene Peptide werden aufgelistet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteomeDb_Digest_Listing_proteins" xml:space="preserve">
+    <value>Proteine werden aufgelistet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteomeDb_Digest_Digesting__0__proteins" xml:space="preserve">
+    <value>{0} Proteine werden verdaut</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteomeDb_Digest_Digested__0__proteins_into__1__unique_peptides" xml:space="preserve">
+    <value>{0} Proteine zu {1} eindeutigen Peptiden verdaut</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteomeDb_AddFastaFile_Saving_changes" xml:space="preserve">
+    <value>Änderungen werden gespeichert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SessionFactoryFactory_EnsureVersion_Background_proteome_file__0__has_a_format_which_is_newer_than_the_current_software___Please_update_to_the_latest_software_version_and_try_again_" xml:space="preserve">
+    <value>Die Proteomdatei {0} hat ein Format, das neuer ist als die aktuelle Software.  Bitte aktualisieren Sie auf die neueste Softwareversion und versuchen Sie es erneut.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteomeDb_LookupProteinMetadata_looking_for_unresolved_protein_details" xml:space="preserve">
+    <value>Nicht aufgelöste Proteindetails werden gesucht</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteomeDb_LookupProteinMetadata_Retrieving_details_for__0__proteins" xml:space="preserve">
+    <value>Zugriff auf Webdienste zum Abrufen von Details für {0} Proteine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinMetadata_DisplayText_Name___0__" xml:space="preserve">
+    <value>Name: {0} </value>
+  </data>
+  <data name="ProteinMetadata_DisplayText_Accession___0__" xml:space="preserve">
+    <value>Accession: {0} </value>
+  </data>
+  <data name="ProteinMetadata_DisplayText_Preferred_Name___0__" xml:space="preserve">
+    <value>Bevorzugter Name: {0} </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinMetadata_DisplayText_Gene___0__" xml:space="preserve">
+    <value>Gen: {0} </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinMetadata_DisplayText_Species___0__" xml:space="preserve">
+    <value>Spezies: {0} </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinMetadata_DisplayText_Searched__" xml:space="preserve">
+    <value>Gesucht: </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinMetadata_DisplayText_" xml:space="preserve">
+    <value>
+Beschreibung: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteomeDb_ProteomeDb__0__does_not_appear_to_be_a_valid___protDB__background_proteome_file_" xml:space="preserve">
+    <value>{0} scheint keine gültige Hintergrundproteomdatei ".protDB" zu sein.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteomeDb_ProteomeDb_The_file__0__does_not_exist_" xml:space="preserve">
+    <value>Die Datei {0} ist nicht vorhanden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteomeDb_DigestProteins_Analyzing_protein_sequences" xml:space="preserve">
+    <value>Proteinsequenzen werden analysiert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WebEnabledFastaImporter_ValidateProteinSequence_A_protein_sequence_cannot_contain_the_character___0___at_line__1_" xml:space="preserve">
+    <value>Eine Proteinsequenz darf das Zeichen '{0}' in Zeile {1} nicht enthalten</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

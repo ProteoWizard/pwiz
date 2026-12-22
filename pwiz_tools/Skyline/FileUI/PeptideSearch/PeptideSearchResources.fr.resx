@@ -1,0 +1,724 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="AlertDlg_GetDefaultButtonText__Retry" xml:space="preserve">
+    <value>&amp;Réessayer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteBuilder_Embedded" xml:space="preserve">
+    <value>Intégrés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryGridView__colFile_File" xml:space="preserve">
+    <value>Fichier</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryGridView__colScoreType_Score_Type" xml:space="preserve">
+    <value>Type de score</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryGridView__colThreshold_Score_Threshold" xml:space="preserve">
+    <value>Seuil de score</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryGridView_GetThresholds__0__scores_indicate_the_probability_that_an_identification_is__1__" xml:space="preserve">
+    <value>Les scores {0} indiquent la probabilité qu'une identification soit {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryGridView_GetThresholds_correct" xml:space="preserve">
+    <value>correcte</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryGridView_GetThresholds_incorrect" xml:space="preserve">
+    <value>incorrecte</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryGridView_GetThresholds_Score_threshold__0__for__1__is_unusually_permissive_" xml:space="preserve">
+    <value>Le seuil de score {0} pour {1} est inhabituellement permissif.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryGridView_GetThresholds_Score_threshold__0__for__1__will_include_all_identifications_" xml:space="preserve">
+    <value>Le seuil de score {0} pour {1} inclura toutes les identifications.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryGridView_GetThresholds_Score_threshold__0__for__1__will_only_include_identifications_with_perfect_scores_" xml:space="preserve">
+    <value>Le seuil de score {0} pour {1} n'inclura que les identifications ayant un score parfait.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryGridView_GetThresholds_Score_types_not_loaded_" xml:space="preserve">
+    <value>Types de scores non chargés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryGridView_GridUpdateScoreInfo_Score_type_not_found_" xml:space="preserve">
+    <value>Type de score introuvable.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryGridView_OnCellPainting_Score_threshold___0___is_invalid__must_be_a_decimal_value_between__1__and__2___" xml:space="preserve">
+    <value>Le seuil de score '{0}' n'est pas valide (il doit s'agir d'une valeur décimale comprise entre {1} et {2}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryGridView_OnRowPrepaint_Error_getting_score_type_for_this_file_" xml:space="preserve">
+    <value>Erreur lors de l'obtention du type de score pour ce fichier.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildLibraryGridView_Validate_Are_you_sure_you_want_to_continue_" xml:space="preserve">
+    <value>Voulez-vous vraiment continuer ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_AddExistingLibrary_This_library_contains_iRT_values__Do_you_want_to_create_a_retention_time_predictor_with_these_values_" xml:space="preserve">
+    <value>Cette bibliothèque contient des valeurs iRT. Voulez-vous créer un prédicteur de temps de rétention avec ces valeurs ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_AddIrtRunOptions_CiRT_peptides_tooltip" xml:space="preserve">
+    <value>Lorsque la bibliothèque contient suffisamment de peptides CiRT, ce nombre d'entre eux devient le standard iRT.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_AddIrtRunOptions_CiRT_standard_peptides_" xml:space="preserve">
+    <value>Peptides standards CiRT :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_AddIrtRunOptions_Recalibrate_iRT_standard_values" xml:space="preserve">
+    <value>Réétalonner les valeurs des standards iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_AddIrtRunOptions_Recalibrate_tooltip" xml:space="preserve">
+    <value>Réétalonner les valeurs des standards iRT par rapport aux peptides de la bibliothèque, lorsque celle-ci en contient suffisamment. Cela peut améliorer l'alignement des temps de rétention dans des conditions chromatographiques stables.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_BuildPeptideSearchLibrary_Add_document_spectral_library" xml:space="preserve">
+    <value>Ajouter la bibliothèque spectrale du document</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_BuildPeptideSearchLibrary_Building_document_library_for_peptide_search_" xml:space="preserve">
+    <value>Création de la bibliothèque du document pour la recherche de peptides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_BuildPeptideSearchLibrary_Building_Peptide_Search_Library" xml:space="preserve">
+    <value>Création de la bibliothèque de recherche de peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_Files_to_search_" xml:space="preserve">
+    <value>&amp;Fichiers pour la recherche :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_LoadPeptideSearchLibrary_An_error_occurred_attempting_to_import_the__0__library_" xml:space="preserve">
+    <value>Une erreur s'est produite lors de la tentative d'importation de la bibliothèque {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_LoadPeptideSearchLibrary_Loading_Library" xml:space="preserve">
+    <value>Chargement de la bibliothèque</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_Result_files_" xml:space="preserve">
+    <value>&amp;Fichiers de résultats :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_ConverterSettingsControl_Browse" xml:space="preserve">
+    <value>&amp;Parcourir...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_ConverterSettingsControl_Gas_phase_fractionation" xml:space="preserve">
+    <value>Fractionnement en phase &amp;gazeuse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_ConverterSettingsControl_Add_entrapment_peptides_to_the_predicted_library" xml:space="preserve">
+    <value>Ajouter des peptides d'&amp;entrapment à la bibliothèque prédite</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_ConverterSettingsControl_Entrapment____of_targets__" xml:space="preserve">
+    <value>Entrapment (% des &amp;cibles) :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_ConverterSettingsControl_In_target_proteins____of_targets__" xml:space="preserve">
+    <value>&amp;Dans les protéines cibles (% des cibles) :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_ConverterSettingsControl_Predict_the_spectral_library_from_the_FASTA" xml:space="preserve">
+    <value>Prédire la bibliothèque spectrale à partir du FASTA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_ConverterSettingsControl_Search_an_existing_spectral_library_" xml:space="preserve">
+    <value>Rechercher dans une bibliothèque spectrale existante :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_UpdateEngineControls__0__searches_DDA_spectra__so_DIA_Umpire_converts_the_DIA_spectra_into_pseudo_DDA_spectra_for_it_" xml:space="preserve">
+    <value>{0} effectue la recherche dans des spectres DDA ; DIA-Umpire convertit donc pour lui les spectres DIA en spectres pseudo-DDA.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_UpdateEngineControls_MSFragger_searches_the_DIA_spectra_directly__or_the_pseudo_DDA_spectra_DIA_Umpire_converts_them_into_" xml:space="preserve">
+    <value>MSFragger effectue la recherche directement dans les spectres DIA, ou dans les spectres pseudo-DDA en lesquels DIA-Umpire les convertit.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConverterSettingsControl_UpdateEngineControls_Osprey_searches_the_DIA_spectra_directly_with_a_spectral_library__one_it_predicts_from_the_FASTA__or_an_existing_library_" xml:space="preserve">
+    <value>Osprey recherche directement dans les spectres DIA avec une bibliothèque spectrale : une bibliothèque qu'il prédit à partir du FASTA ou une bibliothèque existante.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearch_SearchSettingsControl_Fragment_ions_must_be_selected" xml:space="preserve">
+    <value>Des ions fragments doivent être sélectionnés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearch_SearchSettingsControl_MS1_Tolerance_incorrect" xml:space="preserve">
+    <value>Tolérance MS1 incorrecte</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearch_SearchSettingsControl_MS2_analyzer_must_be_selected" xml:space="preserve">
+    <value>Un analyseur MS2 doit être sélectionné.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DdaSearch_SearchSettingsControl_MS2_Tolerance_incorrect" xml:space="preserve">
+    <value>Tolérance MS2 incorrecte</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DDASearchControl_RunSearch_Conversion_cancelled_" xml:space="preserve">
+    <value>Conversion annulée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DDASearchControl_RunSearch_Conversion_failed_" xml:space="preserve">
+    <value>Échec de la conversion.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DDASearchControl_SearchProgress_Search_failed" xml:space="preserve">
+    <value>Échec de la recherche.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DDASearchControl_SearchProgress_Starting_search" xml:space="preserve">
+    <value>Démarrage de la recherche...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaSearchControl_Search_Reusing_Koina_predictions_from___0_" xml:space="preserve">
+    <value>Réutilisation des prédictions Koina de : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaSearchDlg_ImportEncyclopediaLibrary_Ran_EncyclopeDIA_Search" xml:space="preserve">
+    <value>Recherche EncyclopeDIA exécutée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaSearchDlg_NextPage_A_FASTA_file_is_required_for_an_EncyclopeDia_Koina_search_" xml:space="preserve">
+    <value>Un fichier FASTA est requis pour une recherche EncyclopeDIA Koina.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaSearchDlg_NextPage_Run" xml:space="preserve">
+    <value>Exécuter</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaControl_browseFastaBtn_Click_Open_FASTA" xml:space="preserve">
+    <value>Ouvrir un fichier FASTA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaControl_cbAutoTrain_CheckedChanged_Cannot_automatically_train_mProphet_model_since_no_results_files_are_being_imported__Continue_without_automatically_training_an_mProphet_model__or_go_back_and_add_at_least_one_results_file_" xml:space="preserve">
+    <value>Impossible d'entraîner automatiquement le modèle mProphet, car aucun fichier de résultats n'est importé. Continuez sans entraînement automatique d'un modèle mProphet, ou revenez en arrière et ajoutez au moins un fichier de résultats.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaControl_GetFastaFileContent_Failed_reading_the_file__0__" xml:space="preserve">
+    <value>Échec de la lecture du fichier {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaControl_ImportFasta_Insert_FASTA" xml:space="preserve">
+    <value>Insérer FASTA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaControl_ImportFasta_Please_import_FASTA_to_add_peptides_to_the_document_" xml:space="preserve">
+    <value>Veuillez importer un fichier FASTA pour ajouter des peptides au document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaControl_ImportFasta_The_document_does_not_contain_any_precursor_transitions_" xml:space="preserve">
+    <value>Le document ne contient aucune transition de précurseur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaControl_ImportFasta_Would_you_like_to_change_the_document_settings_to_automatically_pick_the_precursor_transitions_specified_in_the_full_scan_settings_" xml:space="preserve">
+    <value>Voulez-vous modifier les paramètres du document pour sélectionner automatiquement les transitions de précurseur spécifiées dans les paramètres de balayage complet ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaControl_SetFastaContent_Error_adding_FASTA_file__0__" xml:space="preserve">
+    <value>Erreur lors de l'ajout du fichier FASTA {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_ConfigureFullScanChromatogramExtraction" xml:space="preserve">
+    <value>Configurer l'extraction des chromatogrammes en balayage complet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_Import" xml:space="preserve">
+    <value>&lt;Importer...&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_WarnAndConfirmPresetChange_Note_that_changing_preset_may_affect_settings_on_previous_pages" xml:space="preserve">
+    <value>Notez que changer de préréglage peut modifier les paramètres des pages précédentes (par exemple FASTA, workflow, modifications).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_WarnAndConfirmPresetChange_Dont_show_this_warning_again" xml:space="preserve">
+    <value>Ne plus afficher cet avertissement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_ImportPresetFromFile_Failed_to_import_settings_from_params_file" xml:space="preserve">
+    <value>Échec de l'importation des paramètres à partir du fichier params.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_ImportPresetFromFile_Params_files" xml:space="preserve">
+    <value>Fichiers params</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_ImportPeptideSearchDlg_Next" xml:space="preserve">
+    <value>&amp;Suivant &gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_NextPage_Cannot_build_library_from_OpenSWATH_results_mixed_with_results_from_other_tools_" xml:space="preserve">
+    <value>Impossible de créer une bibliothèque à partir de résultats OpenSWATH mélangés à des résultats d'autres outils.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_NextPage_FastFileMissing_DDASearch" xml:space="preserve">
+    <value>Un fichier FASTA est requis pour la recherche DDA.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_NextPage_Finish" xml:space="preserve">
+    <value>&amp;Terminer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_NextPage_Import_FASTA__optional_" xml:space="preserve">
+    <value>Importer FASTA (facultatif)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_NextPage_Import_FASTA__required_" xml:space="preserve">
+    <value>Importer FASTA (obligatoire)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_NextPage_No_isolation_windows_are_configured__" xml:space="preserve">
+    <value>Aucune fenêtre d'isolement n'est configurée, alors qu'elles sont nécessaires pour la déconvolution des fichiers bruts DIA par DIA-Umpire en préparation de la recherche DDA. Revenez aux paramètres de balayage complet pour configurer le schéma d'isolement.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_NextPage_No_results_files_were_specified__Are_you_sure_you_want_to_continue__Continuing_will_create_a_template_document_with_no_imported_results_" xml:space="preserve">
+    <value>Aucun fichier de résultats n'a été spécifié. Voulez-vous vraiment continuer ? Si vous continuez, un document modèle sans résultats importés sera créé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_NextPage_Some_results_files_are_still_missing__Are_you_sure_you_want_to_continue_" xml:space="preserve">
+    <value>Certains fichiers de résultats sont toujours manquants. Voulez-vous vraiment continuer ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_ImportPeptideSearchDlg_Feature_Detection" xml:space="preserve">
+    <value>Détection de caractéristiques</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_UpdateFullScanSettings_Full_scan_MS1_filtering_must_be_enabled_in_order_to_import_a_peptide_search_" xml:space="preserve">
+    <value>Le filtrage MS1 en balayage complet doit être activé pour importer une recherche de peptides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_UpdateFullScanSettings_Full_scan_MS1_or_MS_MS_filtering_must_be_enabled_in_order_to_import_a_peptide_search_" xml:space="preserve">
+    <value>Le filtrage MS1 ou MS/MS en balayage complet doit être activé pour importer une recherche de peptides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsControl_browseToResultsFileButton_Click_Import_Peptide_Search" xml:space="preserve">
+    <value>Importer une recherche de peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_btnAddFile_Click_Select_Files_to_Search" xml:space="preserve">
+    <value>Sélectionner les fichiers pour la recherche</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsControl_findResultsFilesButton_Click_Could_not_find_all_the_missing_results_files_" xml:space="preserve">
+    <value>Impossible de trouver tous les fichiers de résultats manquants.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsControl_findResultsFilesButton_Click_Results_Directory" xml:space="preserve">
+    <value>Dossier des résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsControl_GetPeptideSearchChromatograms_Import_results" xml:space="preserve">
+    <value>Importer les résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDIAControl_btnBrowse_Click_Browse_for_Results_Files" xml:space="preserve">
+    <value>Rechercher les fichiers de résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListBoxModification_ToString__fixed_" xml:space="preserve">
+    <value>(fixe)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListBoxModification_ToString__isotopic_label_" xml:space="preserve">
+    <value>(marquage isotopique)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListBoxModification_ToString__variable_" xml:space="preserve">
+    <value>(variable)</value>
+  </data>
+  <data name="MatchModificationsControl_Initialize__Edit_modifications" xml:space="preserve">
+    <value>&amp;Modifier les modifications</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MatchModificationsControl_Initialize_Edit__heavy_modifications___" xml:space="preserve">
+    <value>Modifier les modifications &amp;lourdes...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MatchModificationsControl_Initialize_Edit__structural_modifications___" xml:space="preserve">
+    <value>Modifier les modifications &amp;structurales...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MatchModificationsControl_ModificationLabelText_DDA_Search" xml:space="preserve">
+    <value>Indiquez toutes les modifications à inclure dans la recherche :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MessageBoxHelper_ValidateAdductListTextBox__0__must_contain_a_comma_separated_list_of_adducts_or_integers_describing_charge_states_with_absolute_values_from__1__to__2__" xml:space="preserve">
+    <value>{0} doit contenir une liste, séparée par des virgules, d'adduits ou d'entiers décrivant des états de charge dont la valeur absolue est comprise entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_AddSummary_After_dropping_proteins_in_the_iRT_standard__the_document_has__0__proteins___1__peptides___2__precursors_and__3__transitions_" xml:space="preserve">
+    <value>Après suppression des protéines du standard iRT, le document contient {0} protéines, {1} peptides, {2} précurseurs et {3} transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_AddSummary_Built_the_spectral_library__0__" xml:space="preserve">
+    <value>Bibliothèque spectrale {0} créée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_AddSummary_Calibrated__0__library_peptides_to__1__standard_peptides_chosen_from_the_library_" xml:space="preserve">
+    <value>{0} peptides de la bibliothèque étalonnés par rapport à {1} peptides standards choisis dans la bibliothèque.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_AddSummary_Calibrated__0__library_peptides_to_the_iRT_standard__1__" xml:space="preserve">
+    <value>{0} peptides de la bibliothèque étalonnés par rapport au standard iRT {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_AddSummary_Click_Finish_to_close_this_wizard_" xml:space="preserve">
+    <value>Cliquez sur Terminer pour fermer cet assistant.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from__0__files_" xml:space="preserve">
+    <value>Extraction des chromatogrammes de {0} fichiers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from_1_file_" xml:space="preserve">
+    <value>Extraction des chromatogrammes de 1 fichier.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_AddSummary_Peptides___0__mapped___1__unmapped___2__in_the_document_" xml:space="preserve">
+    <value>Peptides : {0} associés, {1} non associés, {2} dans le document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_AddSummary_Proteins___0__mapped___1__unmapped___2__in_the_document_" xml:space="preserve">
+    <value>Protéines : {0} associées, {1} non associées, {2} dans le document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_AddSummary_Several_known_iRT_standards_matched_the_library__used__0___which_has_the_most_peptides_" xml:space="preserve">
+    <value>Plusieurs standards iRT connus correspondent à la bibliothèque ; {0} a été utilisé, car il contient le plus de peptides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_AddSummary_The_document_has__0__proteins___1__peptides___2__precursors_and__3__transitions_" xml:space="preserve">
+    <value>Le document contient {0} protéines, {1} peptides, {2} précurseurs et {3} transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_ApplyPreset_The_preset__0__is_for_a_different_workflow__Go_back_to_the_first_page_to_apply_it_" xml:space="preserve">
+    <value>Le préréglage "{0}" est destiné à un autre flux de travail. Revenez à la première page pour l'appliquer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_FastaPageTitle_Select_FASTA_to_Search" xml:space="preserve">
+    <value>Sélectionner le fichier FASTA de recherche</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_LeaveSpectraPage_DDA_Search" xml:space="preserve">
+    <value>Recherche DDA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_LeaveSpectraPage_DIA_Search" xml:space="preserve">
+    <value>Recherche DIA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_PrepareRun_A_spectral_library_already_exists_at___0___Overwrite_it__or_append_the_new_results_to_it_" xml:space="preserve">
+    <value>Une bibliothèque spectrale existe déjà à l'emplacement :
+
+{0}
+
+Voulez-vous la remplacer ou y ajouter les nouveaux résultats de recherche ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_RunPeptideSearchDlg_Configure_Protein_Import_Settings" xml:space="preserve">
+    <value>Configurer les paramètres d'importation des protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_RunPeptideSearchDlg_Library_Model" xml:space="preserve">
+    <value>Modèle de bibliothèque</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_StartRun_The_search_settings_and_files_have_not_changed_since_the_last_search__using_its_results_" xml:space="preserve">
+    <value>Les paramètres et les fichiers de recherche n'ont pas changé depuis la dernière recherche ; ses résultats sont réutilisés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_UpdateButtons_Run" xml:space="preserve">
+    <value>&amp;Exécuter</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_ValidateExistingLibraryPath_The_library__0__cannot_be_searched__the_run_replaces_it_with_the_library_Osprey_writes_" xml:space="preserve">
+    <value>Impossible de rechercher dans la bibliothèque {0} : la recherche la remplace par la bibliothèque écrite par Osprey.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchSettingsControl_Additional_Settings" xml:space="preserve">
+    <value>Paramètres supplémentaires</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchSettingsControl_ApplySearchSettingsPreset_DiaNN_requires_ppm_tolerances_" xml:space="preserve">
+    <value>Le préréglage "{0}" spécifie des tolérances de masse qui ne sont pas en ppm. DIA-NN n'accepte que des tolérances en ppm ; le préréglage n'a pas été appliqué.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchSettingsControl_EnsureRequiredFilesDownloaded_Download__0_" xml:space="preserve">
+    <value>Télécharger {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchSettingsControl_ImportFromParamsFile" xml:space="preserve">
+    <value>Importer depuis un fichier params...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchSettingsControl_OverwriteSettingsPreset_A_settings_preset_named__0__already_exists__Do_you_want_to_replace_it_" xml:space="preserve">
+    <value>Un préréglage de paramètres nommé '{0}' existe déjà. Voulez-vous le remplacer ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchSettingsControl_SaveConfig" xml:space="preserve">
+    <value>&amp;Enregistrer la configuration</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchSettingsControl_SaveSettingsPreset" xml:space="preserve">
+    <value>Enregistrer le préréglage de paramètres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchSettingsControl_SettingsPreset" xml:space="preserve">
+    <value>Préréglage :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsControl_GetTransitionSettings_Max_m_z__0__must_not_be_less_than_min_m_z__1__" xml:space="preserve">
+    <value>Le m/z max. {0} ne doit pas être inférieur au m/z min. {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettingsControl_ValidateAdductListTextBox__0__must_contain_a_comma_separated_list_of_integers_describing_charge_states_between__1__and__2__" xml:space="preserve">
+    <value>{0} doit contenir une liste, séparée par des virgules, d'entiers décrivant des états de charge compris entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VendorIssueHelper_ShowLibraryMissingExternalSpectraError_ButtonDescriptions" xml:space="preserve">
+    <value>Cliquez sur « Intégrés » pour utiliser les spectres intégrés.
+Cliquez sur « Réessayer » pour relancer la création après avoir placé les fichiers de spectres d'origine dans l'un des répertoires indiqués ci-dessus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_BuildPeptideSearchLibrary_Add_spectral_library" xml:space="preserve">
+    <value>Ajouter une bibliothèque spectrale</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BuildPeptideSearchLibraryControl_BuildPeptideSearchLibrary_Building_Detected_Features_Library" xml:space="preserve">
+    <value>Création de la bibliothèque des caractéristiques détectées</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchControl_CanWizardClose_Cannot_close_wizard_while_the_search_is_running_" xml:space="preserve">
+    <value>Impossible de fermer l'assistant pendant l'exécution de la recherche. Voulez-vous annuler la recherche ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearchDlg_AddDetectedFeaturesToDocument_No_features_detected" xml:space="preserve">
+    <value>Aucune caractéristique n'a été détectée.
+Vérifiez vos paramètres et réessayez.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannSearchDlg_ImportDiannLibrary_Overwrite" xml:space="preserve">
+    <value>&amp;Remplacer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannSearchDlg_ImportDiannLibrary_Append" xml:space="preserve">
+    <value>&amp;Ajouter</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchControl_OpenLog_The_log_file__0__has_not_been_written_yet_" xml:space="preserve">
+    <value>Le fichier journal {0} n'a pas encore été écrit.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchDlg_FragmentUnit_m_z" xml:space="preserve">
+    <value>m/z</value>
+  </data>
+  <data name="OspreySearchDlg_FragmentUnit_ppm" xml:space="preserve">
+    <value>ppm</value>
+  </data>
+  <data name="OspreySearchDlg_Resolution_High_resolution__Orbitrap__TOF_" xml:space="preserve">
+    <value>Haute résolution (Orbitrap, TOF)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchDlg_Resolution_Unit_resolution__Stellar_" xml:space="preserve">
+    <value>Résolution unitaire (Stellar)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchDlg_StartSearch_The_document_library__0__already_exists__Overwrite_it_with_the_results_of_this_search_" xml:space="preserve">
+    <value>La bibliothèque du document {0} existe déjà. Voulez-vous la remplacer par les résultats de cette recherche ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchDlg_ValidateCurrentPage_A_FASTA_file_is_required_for_an_Osprey_search_" xml:space="preserve">
+    <value>Un fichier FASTA est requis pour une recherche Osprey.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchDlg_ValidateCurrentPage_Osprey_cannot_predict_a_library_for_the_enzyme__0___Choose_an_enzyme_with_a_standard_cleavage_rule_" xml:space="preserve">
+    <value>Osprey ne peut pas prédire de bibliothèque pour l'enzyme '{0}'. Choisissez une enzyme ayant une règle de clivage standard.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchDlg_ValidateCurrentPage_Osprey_cannot_predict_a_library_with_these_modifications_" xml:space="preserve">
+    <value>Osprey ne peut pas prédire de bibliothèque avec ces modifications :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchDlg_ValidateExistingLibraryPath_Osprey_searches__0__and__1__libraries__not__2__" xml:space="preserve">
+    <value>Osprey effectue ses recherches dans des bibliothèques {0} et {1}, pas {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchDlg_BrowseTuningFiles_Browse_for_Runs_to_Fine_Tune_On" xml:space="preserve">
+    <value>Rechercher les analyses sur lesquelles ajuster finement le modèle</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchDlg_ValidateLibraryModelPage_The_document_s_fine_tuned_model__0__already_exists__Continuing_will_overwrite_it_with_the_model_this_search_fine_tunes_" xml:space="preserve">
+    <value>Le modèle ajusté finement {0} du document existe déjà. Si vous continuez, il sera remplacé par le modèle que cette recherche ajuste finement.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchDlg_ValidateCurrentPage_Choose_at_least_one_run_to_fine_tune_the_model_on_" xml:space="preserve">
+    <value>Choisissez au moins une analyse sur laquelle ajuster finement le modèle.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchDlg_ValidateCurrentPage_The_runs__0__and__1__have_the_same_file_name__Osprey_keeps_one_spectra_cache_per_name__so_rename_one_of_them_" xml:space="preserve">
+    <value>Les analyses {0} et {1} ont le même nom de fichier. Osprey conserve un seul cache de spectres par nom ; renommez donc l'une d'elles.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchDlg_ValidateCurrentPage_The_tuning_run__0__does_not_exist_" xml:space="preserve">
+    <value>L'analyse d'ajustement {0} n'existe pas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyFastaControl_BrowseFasta_FASTA_files" xml:space="preserve">
+    <value>Fichiers FASTA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchSettingsControl_AdditionalSettings_The_additional_settings__0__are_set_on_the_pages_of_the_wizard_and_were_ignored_" xml:space="preserve">
+    <value>Les derniers paramètres supplémentaires utilisés, {0}, sont définis dans les pages de l'assistant ou ne sont pas valides pour la version installée d'Osprey ; ils ont été ignorés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_AskSearchFastaPath_Overwrite" xml:space="preserve">
+    <value>&amp;Remplacer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_AskSearchFastaPath_Rename" xml:space="preserve">
+    <value>&amp;Renommer...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_AskSearchFastaPath_The_FASTA_to_search_cannot_replace__0___which_it_is_made_from_" xml:space="preserve">
+    <value>Le fichier FASTA de recherche ne peut pas remplacer {0}, à partir duquel il est créé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_AskSearchFastaPath_The_file__0__already_exists__and_Skyline_did_not_write_it_" xml:space="preserve">
+    <value>Le fichier {0} existe déjà et n'a pas été écrit par Skyline. Skyline y écrit le fichier FASTA dans lequel il effectue la recherche : votre fichier FASTA, complété des peptides du standard iRT qui lui manquent. Voulez-vous remplacer le fichier ou enregistrer le fichier FASTA de recherche sous un autre nom ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchDlg_PerformSearchFastaWork_Preparing_the_FASTA_to_search" xml:space="preserve">
+    <value>Préparation du fichier FASTA de recherche</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

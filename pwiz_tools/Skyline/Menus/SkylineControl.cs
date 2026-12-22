@@ -101,6 +101,11 @@ namespace pwiz.Skyline.Menus
             get { return SkylineWindow.SelectedNode; }
         }
 
+        public string SelectedNodeLogText
+        {
+            get { return SkylineWindow.SelectedNodeLogText; }
+        }
+
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public int SelectedResultsIndex

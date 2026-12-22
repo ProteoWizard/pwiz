@@ -1,0 +1,2228 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AbsFoldChange">
+    <value>Fold change absoluto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbsLog2FoldChange">
+    <value>Log2 fold change absoluto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Abundance">
+    <value>Abundancia</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Accuracy">
+    <value>Exactitud</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AcquiredTime">
+    <value>Hora de adquisición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AdjustedPValue">
+    <value>Valor p ajustado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AllInfoMessage">
+    <value>Mensaje con toda la información</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalyteConcentration">
+    <value>Concentración del analito</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Analyzer">
+    <value>Analizador</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexAnalyteIonCount">
+    <value>Recuento de iones del analito en el ápice</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexAnalyteIonCountFragment">
+    <value>Recuento de iones del analito en el ápice (fragmento)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexAnalyteIonCountMS1">
+    <value>Recuento de iones del analito en el ápice (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexSpectrumId">
+    <value>ID del espectro en el ápice</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexSpectrumIdFragment">
+    <value>ID del espectro en el ápice (fragmento)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexSpectrumIdMS1">
+    <value>ID del espectro en el ápice (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTotalIonCount">
+    <value>Recuento total de iones en el ápice</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTotalIonCountFragment">
+    <value>Recuento total de iones en el ápice (fragmento)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTotalIonCountMS1">
+    <value>Recuento total de iones en el ápice (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTransitionIonCount">
+    <value>Recuento de iones de la transición en el ápice</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Area">
+    <value>Área</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaNormalized">
+    <value>Área normalizada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaRatio">
+    <value>Relación de áreas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AttributeAreaProportion">
+    <value>Proporción de área del atributo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AttributeGroupId">
+    <value>ID del grupo de atributos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogDetailRowId">
+    <value>ID de detalle</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogRow">
+    <value>Fila del registro de auditoría</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogRowId">
+    <value>ID de entrada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectMolecules">
+    <value>Selección automática de moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectPeptides">
+    <value>Selección automática de péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectPrecursors">
+    <value>Selección automática de precursores</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectTransitions">
+    <value>Selección automática de transiciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AverageMassErrorPPM">
+    <value>Error de masa medio (ppm)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AverageMasses">
+    <value>Masas promedio</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AverageMeasuredRetentionTime">
+    <value>Tiempo de retención medido medio</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Background">
+    <value>Fondo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchFiguresOfMerit">
+    <value>Cifras de mérito del lote</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchLimitOfDetection">
+    <value>Límite de detección del lote</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchLimitOfQuantification">
+    <value>Límite de cuantificación del lote</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchName">
+    <value>Nombre del lote</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchTargetQualitativeIonRatio">
+    <value>Relación de iones cualitativos de referencia del lote</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BeginPos">
+    <value>Pos. inicial</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BestReplicate">
+    <value>Mejor réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BestRetentionTime">
+    <value>Mejor tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentration">
+    <value>Concentración calculada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentrationMessage">
+    <value>Mensaje de concentración calculada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentrationRaw">
+    <value>Concentración calculada (sin procesar)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentrationStrict">
+    <value>Concentración calculada (estricta)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurve">
+    <value>Curva de calibración</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CandidatePeakGroup">
+    <value>Grupo de picos candidatos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CAS">
+    <value>CAS</value>
+  </data>
+  <data name="Chosen">
+    <value>Elegido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Chromatogram">
+    <value>Cromatograma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramEndTime">
+    <value>Tiempo final del cromatograma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramExtractionWidth">
+    <value>Ancho de extracción del cromatograma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramIonMobility">
+    <value>Movilidad iónica del cromatograma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramIonMobilityExtractionWidth">
+    <value>Ancho de extracción de movilidad iónica del cromatograma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramIonMobilityUnits">
+    <value>Unidades de movilidad iónica del cromatograma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramPrecursorMz">
+    <value>m/z del precursor del cromatograma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramProductMz">
+    <value>m/z del producto del cromatograma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramSource">
+    <value>Origen del cromatograma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramStartTime">
+    <value>Tiempo inicial del cromatograma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CleavageAa">
+    <value>Aminoácido de corte</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Coeluting">
+    <value>Coeluyente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionalCrossSection">
+    <value>Sección eficaz de colisión</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionCrossSection">
+    <value>Sección eficaz de colisión</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionEnergy">
+    <value>Energía de colisión</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CompensationVoltage">
+    <value>Voltaje de compensación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConcentrationMultiplier">
+    <value>Multiplicador de concentración</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfidenceLevel">
+    <value>Nivel de confianza</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConstantNeutralLoss">
+    <value>Pérdida neutra constante</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CountTruncated">
+    <value>Recuento de truncados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CurrentEndTime" xml:space="preserve">
+    <value>Tiempo final actual</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CurrentPeak" xml:space="preserve">
+    <value>Pico actual</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CurrentStartTime" xml:space="preserve">
+    <value>Tiempo inicial actual</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Cv">
+    <value>Cv</value>
+  </data>
+  <data name="CvArea">
+    <value>CV del área</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvAreaNormalized">
+    <value>CV del área normalizada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvAreaRatio">
+    <value>CV de la relación de áreas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvBestRetentionTime">
+    <value>CV del mejor tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvFwhm">
+    <value>CV de FWHM</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvMaxFwhm">
+    <value>CV de FWHM máx.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvMaxHeight">
+    <value>CV de altura máx.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvRetentionTime">
+    <value>CV del tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvTotalArea">
+    <value>CV del área total</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvTotalAreaNormalized">
+    <value>CV del área total normalizada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvTotalAreaRatio">
+    <value>CV de la relación de áreas totales</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CycleTimeAcrossPeak">
+    <value>Tiempo de ciclo a lo largo del pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DeclusteringPotential">
+    <value>Potencial de desagrupamiento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DecoyMzShift">
+    <value>Desplazamiento de m/z del señuelo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DegreesOfFreedom">
+    <value>Grados de libertad</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetailReason">
+    <value>Motivo detallado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Details">
+    <value>Detalles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionQValue">
+    <value>Valor q de detección</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionZScore">
+    <value>Puntuación z de detección</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DissociationMethod">
+    <value>Método de disociación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DriftTimeFragment">
+    <value>Tiempo de deriva (fragmento)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DriftTimeMS1">
+    <value>Tiempo de deriva (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DriftTimeWindow">
+    <value>Ventana de tiempo de deriva</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EndPos">
+    <value>Pos. final</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EndTime">
+    <value>Tiempo de fin</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ErrorMessage">
+    <value>Mensaje de error</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EstimatedValue">
+    <value>Valor estimado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExcludeFromCalibration">
+    <value>Excluir de la calibración</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Exemplary" xml:space="preserve">
+    <value>Ejemplar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryEndTime">
+    <value>Tiempo final ejemplar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryFilePath">
+    <value>Ruta del archivo ejemplar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryLibraryName">
+    <value>Nombre de la biblioteca ejemplar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryPeak">
+    <value>Pico ejemplar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryReplicateName">
+    <value>Nombre de la réplica ejemplar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryRetentionTime">
+    <value>Tiempo de retención ejemplar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryScore">
+    <value>Puntuación ejemplar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryStartTime">
+    <value>Tiempo inicial ejemplar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitAnalyteConcentration">
+    <value>Concentración explícita del analito</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitCollisionalCrossSection">
+    <value>Sección eficaz de colisión explícita</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitCollisionEnergy">
+    <value>Energía de colisión explícita</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitCompensationVoltage">
+    <value>Voltaje de compensación explícito</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitConeVoltage">
+    <value>Voltaje de cono explícito</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitDeclusteringPotential">
+    <value>Potencial de desagrupamiento explícito</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitDriftTimeHighEnergyOffsetMsec">
+    <value>Desplazamiento explícito del tiempo de deriva de alta energía (ms)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitDriftTimeMsec">
+    <value>Tiempo de deriva explícito (ms)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitGlobalStandardArea">
+    <value>Área explícita del estándar global</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitIonMobility">
+    <value>Movilidad iónica explícita</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitIonMobilityHighEnergyOffset">
+    <value>Desplazamiento explícito de movilidad iónica a alta energía</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitIonMobilityUnits">
+    <value>Unidades de movilidad iónica explícitas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitRetentionTime">
+    <value>Tiempo de retención explícito</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitRetentionTimeWindow">
+    <value>Ventana de tiempo de retención explícita</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitSLens">
+    <value>SLens explícito</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Features">
+    <value>Características</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FiguresOfMerit">
+    <value>Cifras de mérito</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileIndex">
+    <value>Índice de archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileName">
+    <value>Nombre de archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilePath">
+    <value>Ruta del archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Files">
+    <value>Archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPosition">
+    <value>Primera posición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChange">
+    <value>Fold change</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeResult">
+    <value>Resultado de fold change</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentIon">
+    <value>Ion fragmento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentIonOrdinal">
+    <value>Ordinal del ion fragmento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentIonType">
+    <value>Tipo de ion fragmento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullNames">
+    <value>Nombres completos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanFilterWidth">
+    <value>Ancho del filtro de barrido completo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Fwhm">
+    <value>FWHM</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FwhmDegenerate">
+    <value>FWHM degenerado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Group">
+    <value>Grupo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparison">
+    <value>Comparación de grupos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Height">
+    <value>Altura</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HMDB">
+    <value>HMDB</value>
+  </data>
+  <data name="Identified">
+    <value>Identificado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputationStatus" xml:space="preserve">
+    <value>Estado de imputación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputationWarning" xml:space="preserve">
+    <value>Advertencia de imputación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputedEndTime">
+    <value>Tiempo final imputado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputedPeak">
+    <value>Pico imputado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputedPeakCount" xml:space="preserve">
+    <value>Número de picos imputados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputedStartTime">
+    <value>Tiempo inicial imputado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InChI">
+    <value>InChI</value>
+  </data>
+  <data name="InChiKey">
+    <value>InChiKey</value>
+  </data>
+  <data name="InstrumentSerialNumber">
+    <value>Número de serie del instrumento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Intensities">
+    <value>Intensidades</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Intercept">
+    <value>Ordenada en el origen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InternalStandardConcentration">
+    <value>Concentración del estándar interno</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedData">
+    <value>Datos interpolados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedIntensities">
+    <value>Intensidades interpoladas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedMassErrors">
+    <value>Errores de masa interpolados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedNumberOfPoints">
+    <value>Número de puntos interpolados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedSpectrumIds">
+    <value>ID de espectros interpolados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedTimes">
+    <value>Tiempos interpolados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonFormula">
+    <value>Fórmula del ion</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityFragment">
+    <value>Movilidad iónica (fragmento)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityHighEnergyOffset">
+    <value>Desplazamiento de movilidad iónica de alta energía</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityMS1">
+    <value>Movilidad iónica (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityUnits">
+    <value>Unidades de movilidad iónica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityValue">
+    <value>Valor de movilidad iónica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityWindow">
+    <value>Ventana de movilidad iónica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonName">
+    <value>Nombre del ion</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsDecoy">
+    <value>Es señuelo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWindowWidth">
+    <value>Ancho de la ventana de aislamiento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDistIndex">
+    <value>Índice de dist. isotópica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDistProportion">
+    <value>Proporción en la distribución isotópica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDistRank">
+    <value>Rango en la distribución isotópica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDotProduct">
+    <value>Producto escalar isotópico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeLabelType">
+    <value>Tipo de marcaje isotópico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="KEGG">
+    <value>KEGG</value>
+  </data>
+  <data name="Key">
+    <value>Clave</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Kurtosis">
+    <value>Curtosis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LastPosition">
+    <value>Última posición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakAnalyteIonCount">
+    <value>Recuento de iones del analito en el pico LC</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakAnalyteIonCountFragment">
+    <value>Recuento de iones del analito en el pico LC (fragmentos)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakAnalyteIonCountMS1">
+    <value>Recuento de iones del analito en el pico LC (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakIonMetricsFragment">
+    <value>Métricas de iones del pico LC (fragmentos)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakIonMetricsMS1">
+    <value>Métricas de iones del pico LC (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCount">
+    <value>Recuento total de iones del pico LC</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCountFragment">
+    <value>Recuento total de iones del pico LC (fragmentos)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCountMS1">
+    <value>Recuento total de iones del pico LC (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCurrentArea">
+    <value>Área de corriente iónica total del pico LC</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCurrentAreaFragment">
+    <value>Área de corriente iónica total del pico LC (fragmentos)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCurrentAreaMS1">
+    <value>Área de corriente iónica total del pico LC (MS1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTransitionIonCount">
+    <value>Recuento de iones de la transición en el pico LC</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryCollisionCrossSection">
+    <value>Sección eficaz de colisión de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryDotProduct">
+    <value>Producto escalar con la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIntensity">
+    <value>Intensidad en la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobility">
+    <value>Movilidad iónica de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobilityHighEnergyOffset">
+    <value>Desplazamiento de alta energía de la movilidad iónica de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobilityUnits">
+    <value>Unidades de movilidad iónica de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobilityValue">
+    <value>Valor de movilidad iónica de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryName">
+    <value>Nombre de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryProbabilityScore">
+    <value>Puntuación de probabilidad de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryRank">
+    <value>Rango en la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryScore1">
+    <value>Puntuación 1 de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryScore2">
+    <value>Puntuación 2 de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryScore3">
+    <value>Puntuación 3 de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryType">
+    <value>Tipo de biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LimitOfDetection">
+    <value>Límite de detección</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LimitOfQuantification">
+    <value>Límite de cuantificación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LinearFit">
+    <value>Ajuste lineal</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Log2FoldChange">
+    <value>Log2 fold change</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Losses">
+    <value>Pérdidas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossFormulas">
+    <value>Fórmulas de las pérdidas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossNeutralMass">
+    <value>Masa neutra de la pérdida</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorPPM">
+    <value>Error de masa (ppm)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrors">
+    <value>Errores de masa</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MatchingPrecursors">
+    <value>Precursores coincidentes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Max">
+    <value>Máximo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxBestRetentionTime">
+    <value>Máx. del mejor tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxDetectionQValue" xml:space="preserve">
+    <value>Máx. del valor q de detección</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxEndTime">
+    <value>Tiempo final máx.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxFoldChange">
+    <value>Máx. del fold change</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxFwhm">
+    <value>FWHM máx.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxHeight">
+    <value>Altura máx.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxRetentionTime">
+    <value>Máx. del tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Mean">
+    <value>Media</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanArea">
+    <value>Media del área</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanAreaNormalized">
+    <value>Media del área normalizada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanAreaRatio">
+    <value>Media de la relación de áreas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanBestRetentionTime">
+    <value>Media del mejor tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanFwhm">
+    <value>Media de FWHM</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanMaxFwhm">
+    <value>Media de FWHM máx.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanMaxHeight">
+    <value>Media de la altura máx.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanRetentionTime">
+    <value>Media del tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanTotalArea">
+    <value>Media del área total</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanTotalAreaNormalized">
+    <value>Media del área total normalizada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanTotalAreaRatio">
+    <value>Media de la relación de áreas totales</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Median">
+    <value>Mediana</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MedianDetectionQValue" xml:space="preserve">
+    <value>Mediana del valor q de detección</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MedianPeakArea">
+    <value>Mediana del área del pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Message">
+    <value>Mensaje</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Min">
+    <value>Mínimo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinBestRetentionTime">
+    <value>Mín. del mejor tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinDetectionQValue" xml:space="preserve">
+    <value>Mín. del valor q de detección</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinFoldChange">
+    <value>Mín. del fold change</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinRetentionTime">
+    <value>Mín. del tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinStartTime">
+    <value>Tiempo de inicio mín.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MissedCleavages">
+    <value>Cortes omitidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MissingPeakCount" xml:space="preserve">
+    <value>Número de picos ausentes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelScore">
+    <value>Puntuación del modelo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedAreaProportion">
+    <value>Proporción de área modificada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequence">
+    <value>Secuencia modificada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceAverageMasses">
+    <value>Secuencia modificada (masas promedio)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceFullNames">
+    <value>Secuencia modificada (nombres completos)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceMonoisotopicMasses">
+    <value>Secuencia modificada (masas monoisotópicas)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceThreeLetterCodes">
+    <value>Secuencia modificada (códigos de tres letras)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceUnimodIds">
+    <value>Secuencia modificada (ID de Unimod)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedTime">
+    <value>Hora de modificación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Molecule">
+    <value>Molécula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeFormula">
+    <value>Fórmula de la molécula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeList">
+    <value>Lista de moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundance">
+    <value>Abundancia de la lista de moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceMessage">
+    <value>Abundancia de la lista de moléculas (mensaje)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceRaw">
+    <value>Abundancia de la lista de moléculas (sin procesar)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceStrict">
+    <value>Abundancia de la lista de moléculas (estricta)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceTransitionAveraged">
+    <value>Abundancia de la lista de moléculas (promedio de transiciones)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceTransitionSummed">
+    <value>Abundancia de la lista de moléculas (suma de transiciones)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListLocator">
+    <value>Localizador de la lista de moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListName">
+    <value>Nombre de la lista de moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListNote">
+    <value>Nota de la lista de moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListResult">
+    <value>Resultado de la lista de moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListResults">
+    <value>Resultados de la lista de moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeLists">
+    <value>Listas de moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeLocator">
+    <value>Localizador de la molécula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeName">
+    <value>Nombre de la molécula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeNote">
+    <value>Nota de la molécula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculePeakFoundRatio">
+    <value>Relación de picos encontrados de la molécula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeResult">
+    <value>Resultado de la molécula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeResultLocator">
+    <value>Localizador del resultado de la molécula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeResults">
+    <value>Resultados de la molécula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeRetentionTime">
+    <value>Tiempo de retención de la molécula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Molecules">
+    <value>Moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MonoisotopicMasses">
+    <value>Masas monoisotópicas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Ms1Precursors">
+    <value>Precursores MS1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Ms2Precursors">
+    <value>Precursores MS2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MsLevel">
+    <value>Nivel de MS</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NextAa">
+    <value>Aminoácido siguiente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationDivisor">
+    <value>Divisor de normalización</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationMethod">
+    <value>Método de normalización</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedArea">
+    <value>Área normalizada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedAreaMessage">
+    <value>Área normalizada (mensaje)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedAreaRaw">
+    <value>Área normalizada (sin procesar)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedAreaStrict">
+    <value>Área normalizada (estricta)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NumberOfPoints">
+    <value>Número de puntos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptCollisionEnergy">
+    <value>Energía de colisión ópt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptCompensationVoltage">
+    <value>Voltaje de compensación ópt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptDeclusteringPotential">
+    <value>Potencial de desagrupamiento opt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptStep">
+    <value>Paso de opt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalEndTime">
+    <value>Tiempo final original</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalPeak">
+    <value>Pico original</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalRetentionTime">
+    <value>Tiempo de retención original</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalScore">
+    <value>Puntuación original</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalStartTime">
+    <value>Tiempo inicial original</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakGroupEndTime">
+    <value>Tiempo final del grupo de picos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakGroupRetentionTime" xml:space="preserve">
+    <value>Tiempo de retención del grupo de picos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakGroupStartTime">
+    <value>Tiempo inicial del grupo de picos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakQValue">
+    <value>Valor q del pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakRank">
+    <value>Rango del pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakRankByLevel">
+    <value>Rango del pico por nivel</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakScores">
+    <value>Puntuaciones del pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakStandardDeviation">
+    <value>Desv. est. del pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Peptide">
+    <value>Péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideDocumentLocation">
+    <value>Ubicación del péptido en el documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLocator">
+    <value>Localizador del péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequence">
+    <value>Secuencia modificada del péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceAverageMasses">
+    <value>Secuencia modificada del péptido (masas promedio)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceFullNames">
+    <value>Secuencia modificada del péptido (nombres completos)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceMonoisotopicMasses">
+    <value>Secuencia modificada del péptido (masas monoisotópicas)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceThreeLetterCodes">
+    <value>Secuencia modificada del péptido (códigos de tres letras)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceUnimodIds">
+    <value>Secuencia modificada del péptido (ID de Unimod)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideNote">
+    <value>Nota del péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePeakFoundRatio">
+    <value>Relación de picos encontrados del péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResult">
+    <value>Resultado del péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResultDocumentLocation">
+    <value>Ubicación del resultado del péptido en el documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResultLocator">
+    <value>Localizador del resultado del péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResults">
+    <value>Resultados del péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideRetentionTime">
+    <value>Tiempo de retención del péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Peptides">
+    <value>Péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSequence">
+    <value>Secuencia del péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSequenceLength">
+    <value>Longitud de la secuencia del péptido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSpectrumMatchCount">
+    <value>Número de coincidencias péptido-espectro</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PickedEndTime" xml:space="preserve">
+    <value>Tiempo final seleccionado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PickedPeak" xml:space="preserve">
+    <value>Pico seleccionado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PickedPeakAcceptable" xml:space="preserve">
+    <value>Pico seleccionado aceptable</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PickedPeakCount" xml:space="preserve">
+    <value>Número de picos seleccionados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PickedRetentionTime" xml:space="preserve">
+    <value>Tiempo de retención seleccionado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PickedScore" xml:space="preserve">
+    <value>Puntuación seleccionada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PickedStartTime" xml:space="preserve">
+    <value>Tiempo inicial seleccionado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointCount">
+    <value>Número de puntos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointsAcrossPeak">
+    <value>Puntos a lo largo del pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Precursor">
+    <value>Precursor</value>
+  </data>
+  <data name="PrecursorAccuracy">
+    <value>Exactitud del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorAdduct">
+    <value>Aducto del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentration">
+    <value>Concentración calculada del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentrationMessage">
+    <value>Concentración calculada del precursor (mensaje)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentrationRaw">
+    <value>Concentración calculada del precursor (sin procesar)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentrationStrict">
+    <value>Concentración calculada del precursor (estricta)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCharge">
+    <value>Carga del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorConcentration">
+    <value>Concentración del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorExplicitCollisionEnergy">
+    <value>Energía de colisión explícita del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorIonFormula">
+    <value>Fórmula del ion precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorIonName">
+    <value>Nombre del ion precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorLocator">
+    <value>Localizador del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorMz">
+    <value>m/z del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNeutralFormula">
+    <value>Fórmula neutra del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNeutralMass">
+    <value>Masa neutra del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedArea">
+    <value>Área normalizada del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedAreaMessage">
+    <value>Área normalizada del precursor (mensaje)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedAreaRaw">
+    <value>Área normalizada del precursor (sin procesar)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedAreaStrict">
+    <value>Área normalizada del precursor (estricta)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNote">
+    <value>Nota del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorPeakFoundRatio">
+    <value>Relación de picos del precursor encontrados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorQuantification">
+    <value>Cuantificación del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorReplicateNote">
+    <value>Nota de réplica del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResult">
+    <value>Resultado del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResultLocator">
+    <value>Localizador del resultado del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResults">
+    <value>Resultados del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResultsSummary">
+    <value>Resumen de resultados del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Precursors">
+    <value>Precursores</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PredictedResultRetentionTime">
+    <value>Tiempo de retención predicho del resultado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PredictedRetentionTime">
+    <value>Tiempo de retención predicho</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PresetScanConfiguration">
+    <value>Configuración de barrido predefinida</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PreviousAa">
+    <value>Aminoácido anterior</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductAdduct">
+    <value>Aducto del producto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductCharge">
+    <value>Carga del producto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductDecoyMzShift">
+    <value>Desplazamiento de m/z del producto señuelo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductIonFormula">
+    <value>Fórmula del ion producto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductMz">
+    <value>m/z del producto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductNeutralFormula">
+    <value>Fórmula neutra del producto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductNeutralMass">
+    <value>Masa neutra del producto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProportionTruncated">
+    <value>Proporción de truncados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Protein">
+    <value>Proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundance">
+    <value>Abundancia de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceMessage">
+    <value>Abundancia de la proteína (mensaje)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceRaw">
+    <value>Abundancia de la proteína (sin procesar)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceStrict">
+    <value>Abundancia de la proteína (estricta)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceTransitionAveraged">
+    <value>Abundancia de la proteína (promedio de transiciones)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceTransitionSummed">
+    <value>Abundancia de la proteína (suma de transiciones)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAccession">
+    <value>Número de acceso de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinDescription">
+    <value>Descripción de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinGene">
+    <value>Gen de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinLocator">
+    <value>Localizador de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinName">
+    <value>Nombre de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinNote">
+    <value>Nota de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinPreferredName">
+    <value>Nombre preferido de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinResult">
+    <value>Resultado de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinResults">
+    <value>Resultados de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Proteins">
+    <value>Proteínas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinSequence">
+    <value>Secuencia de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinSequenceCoverage">
+    <value>Cobertura de secuencia de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinSpecies">
+    <value>Especie de la proteína</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PValue">
+    <value>Valor p</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuadraticCoefficient">
+    <value>Coeficiente cuadrático</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QualitativeIonRatio">
+    <value>Relación de iones cualitativos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QualitativeIonRatioStatus">
+    <value>Estado de la relación de iones cualitativos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Quantification">
+    <value>Cuantificación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Quantitative">
+    <value>Cuantitativo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Range">
+    <value>Intervalo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RangeBestRetentionTime">
+    <value>Intervalo del mejor tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RangeRetentionTime">
+    <value>Intervalo del tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RatioDotProduct">
+    <value>Producto escalar de relaciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RatioToStandard">
+    <value>Relación con el estándar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Raw">
+    <value>Sin procesar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawData">
+    <value>Datos sin procesar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawIntensities">
+    <value>Intensidades sin procesar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawMassErrors">
+    <value>Errores de masa sin procesar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawNumberOfPoints">
+    <value>Número de puntos sin procesar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawSpectrumIds">
+    <value>ID de espectros sin procesar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawTimes">
+    <value>Tiempos sin procesar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Reason">
+    <value>Motivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedEndTime">
+    <value>Tiempo final reintegrado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedPeak">
+    <value>Pico reintegrado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedRetentionTime">
+    <value>Tiempo de retención reintegrado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedScore">
+    <value>Puntuación reintegrada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedStartTime">
+    <value>Tiempo inicial reintegrado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Replicate">
+    <value>Réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateAbundance">
+    <value>Abundancia en la réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateAbundances">
+    <value>Abundancias en las réplicas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateCalibrationCurve">
+    <value>Curva de calibración de la réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateCount">
+    <value>Número de réplicas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateErrorMessage">
+    <value>Mensaje de error de la réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateGroup">
+    <value>Grupo de réplicas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateIndex">
+    <value>Índice de la réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateIntercept">
+    <value>Ordenada en el origen de la réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateLocator">
+    <value>Localizador de la réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateName">
+    <value>Nombre de réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicatePath">
+    <value>Ruta de la réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicatePointCount">
+    <value>Número de puntos de la réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateQuadraticCoefficient">
+    <value>Coeficiente cuadrático de la réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateRSquared">
+    <value>R cuadrado de la réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Replicates">
+    <value>Réplicas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateSampleIdentity">
+    <value>Identidad de muestra de la réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateSlope">
+    <value>Pendiente de la réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateTurningPoint">
+    <value>Punto de quiebre de la réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ResultFile">
+    <value>Archivo de resultados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ResultFileLocator">
+    <value>Localizador del archivo de resultados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTime">
+    <value>Tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeCalculatorScore">
+    <value>Puntuación de la calculadora de tiempos de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RSquared">
+    <value>R cuadrado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleDilutionFactor">
+    <value>Factor de dilución de la muestra</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleId">
+    <value>ID de muestra</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleName">
+    <value>Nombre de muestra</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleType">
+    <value>Tipo de muestra</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScanDescription">
+    <value>Descripción del barrido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScanWindowWidth">
+    <value>Ancho de la ventana de barrido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Score">
+    <value>Puntuación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShapeCorrelation">
+    <value>Correlación de forma</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Skewness">
+    <value>Asimetría</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineVersion">
+    <value>Versión de Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Slope">
+    <value>Pendiente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SMILES">
+    <value>SMILES</value>
+  </data>
+  <data name="SourceOffsetVoltage">
+    <value>Voltaje de desplazamiento de la fuente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumFilter">
+    <value>Filtro de espectros</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumIds">
+    <value>ID de espectros</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StandardError">
+    <value>Error estándar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StandardType">
+    <value>Tipo de estándar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StartTime">
+    <value>Tiempo de inicio</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Stdev">
+    <value>Desv. est.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevArea">
+    <value>Desv. est. del área</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevAreaNormalized">
+    <value>Desv. est. del área normalizada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevAreaRatio">
+    <value>Desv. est. de la relación de áreas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevBestRetentionTime">
+    <value>Desv. est. del mejor tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevFwhm">
+    <value>Desv. est. de FWHM</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevMaxFwhm">
+    <value>Desv. est. de FWHM máx.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevMaxHeight">
+    <value>Desv. est. de la altura máx.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevRetentionTime">
+    <value>Desv. est. del tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevTotalArea">
+    <value>Desv. est. del área total</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevTotalAreaNormalized">
+    <value>Desv. est. del área total normalizada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevTotalAreaRatio">
+    <value>Desv. est. de la relación de áreas totales</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Strict">
+    <value>Estricto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SummaryMessage">
+    <value>Mensaje de resumen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SurrogateExternalStandard">
+    <value>Estándar externo sustituto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TargetQualitativeIonRatio">
+    <value>Relación de iones cualitativos de referencia</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ThreeLetterCodes">
+    <value>Códigos de tres letras</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TicArea">
+    <value>Área de corriente iónica total</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Time">
+    <value>Tiempo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Times">
+    <value>Tiempos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TimeStamp">
+    <value>Marca de tiempo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalArea">
+    <value>Área total</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaFragment">
+    <value>Área total de fragmentos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaMs1">
+    <value>Área total MS1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaNormalized">
+    <value>Área total normalizada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaRatio">
+    <value>Relación de áreas totales</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalBackground">
+    <value>Fondo total</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalBackgroundFragment">
+    <value>Fondo total de fragmentos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalBackgroundMs1">
+    <value>Fondo total MS1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transition">
+    <value>Transición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionCount">
+    <value>Número de transiciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionIonMetrics">
+    <value>Métricas de iones de la transición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionIsDecoy">
+    <value>La transición es señuelo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLocator">
+    <value>Localizador de la transición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionNote">
+    <value>Nota de la transición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionReplicateNote">
+    <value>Nota de réplica de la transición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResult">
+    <value>Resultado de la transición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultIsMs1">
+    <value>El resultado de la transición es MS1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultIsQuantitative">
+    <value>El resultado de la transición es cuantitativo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultLocator">
+    <value>Localizador del resultado de la transición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResults">
+    <value>Resultados de transiciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultsSummary">
+    <value>Resumen de resultados de la transición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transitions">
+    <value>Transiciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Truncated">
+    <value>Truncado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TurningPoint">
+    <value>Punto de quiebre</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TValue">
+    <value>Valor t</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UnacceptablePickedPeakCount" xml:space="preserve">
+    <value>Número de picos seleccionados no aceptables</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UndoRedoMessage">
+    <value>Mensaje de deshacer/rehacer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UnimodIds">
+    <value>ID de Unimod</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="User">
+    <value>Usuario</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UserSetPeak">
+    <value>Pico definido por el usuario</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UserSetPeakCount" xml:space="preserve">
+    <value>Número de picos definidos por el usuario</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UserSetTotal">
+    <value>Total definido por el usuario</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UTCTime">
+    <value>Hora UTC</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Weight">
+    <value>Peso</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WeightedFeature">
+    <value>Característica ponderada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WeightedFeatures">
+    <value>Características ponderadas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WeightedScore">
+    <value>Puntuación ponderada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

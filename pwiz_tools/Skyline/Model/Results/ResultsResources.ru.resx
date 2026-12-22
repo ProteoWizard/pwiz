@@ -1,0 +1,430 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="AbstractDemultiplexer_AnalyzeFile_Isolation_scheme_is_set_to_multiplexing_but_file_does_not_appear_to_contain_multiplexed_acquisition_data_" xml:space="preserve">
+    <value>Для схемы изоляции задано мультиплексирование, но файл, по-видимому, не содержит мультиплексированных данных сбора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractIsoWindowMapper_Add_Scan_in_imported_file_appears_to_be_missing_an_isolation_window_center_" xml:space="preserve">
+    <value>Для скана в импортированном файле, по-видимому, отсутствует центр окна изоляции.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractIsoWindowMapper_Add_The_isolation_width_for_a_scan_in_the_imported_file_could_not_be_determined_" xml:space="preserve">
+    <value>Не удалось определить ширину изоляции для скана в импортированном файле.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractIsoWindowMapper_GetWindowMask_Tried_to_get_a_window_mask_for__0___a_spectrum_with_previously_unobserved_isolation_windows__Demultiplexing_requires_a_repeating_cycle_of_isolation_windows_" xml:space="preserve">
+    <value>Попытка получить маску окна для {0} — спектра с ранее не встречавшимися окнами изоляции. Для демультиплексирования требуется повторяющийся цикл окон изоляции.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Block_VerifySort_Expected_sorted_data" xml:space="preserve">
+    <value>Ожидались отсортированные данные</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BulkReadException_BulkReadException_Failed_reading_block_from_file" xml:space="preserve">
+    <value>Не удалось прочитать блок из файла.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramCache_Load_Loading__0__cache" xml:space="preserve">
+    <value>Загрузка кэша {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramCache_LoadScanIdBytes_Failure_trying_to_read_scan_IDs" xml:space="preserve">
+    <value>Ошибка при попытке чтения идентификаторов сканов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramCache_LoadStructs_FileCorrupted" xml:space="preserve">
+    <value>По-видимому, файл поврежден и не может быть прочитан.
+Рекомендуется удалить этот файл, чтобы Skyline мог создать новый файл, повторно извлекая хроматограммы из файлов необработанных данных.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramCache_ReadComplete_Data_truncation_in_cache_header_File_may_be_corrupted" xml:space="preserve">
+    <value>Усечение данных в заголовке кэша. Возможно, файл поврежден.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramGroupInfo_ReadChromatogram_Failure_trying_to_read_points" xml:space="preserve">
+    <value>Ошибка при попытке чтения точек</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramInfo_ChromatogramInfo_The_index__0__must_be_between_0_and__1__" xml:space="preserve">
+    <value>Индекс {0} должен находиться в диапазоне от 0 до {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramSet_GetOrdinalSaveId_Attempting_to_save_results_info_for_a_file_that_cannot_be_found" xml:space="preserve">
+    <value>Попытка сохранить сведения о результатах для файла, который не удается найти.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramSet_WriteXml_Attempt_to_serialize_list_containing_invalid_type" xml:space="preserve">
+    <value>Попытка сериализовать список, содержащий недопустимый тип.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromCacheBuilder_BuildNextFileInner_Importing__0__" xml:space="preserve">
+    <value>Импорт {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromCacheBuilder_BuildNextFileInner_Recalculating_scores_for__0_" xml:space="preserve">
+    <value>Пересчет оценок для {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromCacheBuilder_BuildNextFileInner_The_sample__0__contains_no_usable_data" xml:space="preserve">
+    <value>Образец {0} не содержит пригодных данных.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromCacheBuilder_GetRecalcFileBuildInfo_The_path___0___was_not_found_among_previously_imported_results_" xml:space="preserve">
+    <value>Путь '{0}' не найден среди ранее импортированных результатов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromCacheBuilder_Read_Unable_to_finish_importing_chromatograms_because_the_retention_time_predictor_linear_regression_failed_" xml:space="preserve">
+    <value>Не удается завершить импорт хроматограмм, так как не удалось построить линейную регрессию для предиктора времени удерживания.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromCacheBuilder_WriteLoop_Failure_writing_cache_file" xml:space="preserve">
+    <value>Ошибка записи файла кэша.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromCacheBuilder_WriteLoop_Transitions_of_the_same_precursor_found_with_different_peak_counts__0__and__1__" xml:space="preserve">
+    <value>Найдены переходы одного прекурсора с разным числом пиков: {0} и {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromCacheBuildException_GetMessage_Failed_importing_results_file___0___" xml:space="preserve">
+    <value>Не удалось импортировать файл результатов '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromCacheBuildException_GetMessage_Failed_importing_results_file___0____sample__1__" xml:space="preserve">
+    <value>Не удалось импортировать файл результатов '{0}', образец {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromCacheJoiner_JoinNextPart_Failed_to_create_cache__0__" xml:space="preserve">
+    <value>Не удалось создать кэш '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromCacheJoiner_JoinNextPart_Joining_file__0__" xml:space="preserve">
+    <value>Объединение файла {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromCacheWriter_Complete_Failure_attempting_to_write_the_file__0_" xml:space="preserve">
+    <value>Ошибка при попытке записи файла {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromCollected_ChromCollected_Times__0__and_intensities__1__disagree_in_point_count" xml:space="preserve">
+    <value>Число точек для времен ({0}) и интенсивностей ({1}) не совпадает.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromCollector_ReleaseChromatogram_Intensities___0___and_mass_errors___1___disagree_in_point_count_" xml:space="preserve">
+    <value>Число точек для интенсивностей ({0}) и ошибок массы ({1}) не совпадает.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromDataSet_GetExtents_The_time_interval__0__to__1__is_not_valid" xml:space="preserve">
+    <value>Временной интервал от {0} до {1} недопустим.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromDataSet_MergePeaks_Unexpected_null_peak" xml:space="preserve">
+    <value>Непредвиденный пустой (null) пик</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromDataSet_ToString_empty" xml:space="preserve">
+    <value>пусто</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromKey_FromId_Invalid_chromatogram_ID__0__found_Failure_parsing_mz_values" xml:space="preserve">
+    <value>Обнаружен недопустимый идентификатор хроматограммы {0}. Ошибка разбора значений m/z.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromKey_FromId_Invalid_chromatogram_ID__0__found_The_ID_must_include_both_precursor_and_product_mz_values" xml:space="preserve">
+    <value>Обнаружен недопустимый идентификатор хроматограммы {0}. Идентификатор должен включать значения m/z как прекурсора, так и иона-продукта.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromKey_FromId_The_value__0__is_not_a_valid_chromatogram_ID" xml:space="preserve">
+    <value>Значение '{0}' не является допустимым идентификатором хроматограммы.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFullScan_PeakType_Centroided" xml:space="preserve">
+    <value>Центроидный</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFullScan_PeakType_ChromDefault" xml:space="preserve">
+    <value>По умолчанию</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GraphFullScan_PeakType_Profile" xml:space="preserve">
+    <value>Профильный</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LoadCanceledException_LoadCanceledException_Data_import_canceled" xml:space="preserve">
+    <value>Импорт данных отменен</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Loader_Fail_Failed_importing_results_into___0___" xml:space="preserve">
+    <value>Не удалось импортировать результаты в '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Loader_FinishLoad_Updating_peak_statistics" xml:space="preserve">
+    <value>Обновление статистики пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Loader_Load_Failure_attempting_to_load_the_data_cache_file__0_" xml:space="preserve">
+    <value>Ошибка при попытке загрузки файла кэша данных {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Loader_Load_Failure_reading_the_data_file__0__" xml:space="preserve">
+    <value>Ошибка чтения файла данных {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredResults_ChangeRecalcStatus_Attempting_to_recalculate_peak_integration_without_first_completing_raw_data_import_" xml:space="preserve">
+    <value>Попытка пересчитать интегрирование пиков до завершения импорта необработанных данных.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredResults_CommitCacheFile_The_chromatogram_cache_must_be_loaded_before_it_can_be_changed" xml:space="preserve">
+    <value>Перед изменением кэш хроматограмм должен быть загружен.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredResults_OptimizeCache_The_chromatogram_cache_must_be_loaded_before_it_is_optimized" xml:space="preserve">
+    <value>Перед оптимизацией кэш хроматограмм должен быть загружен.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MsxDemultiplexer_FindStartStop_MsxDemultiplexer_MS_MS_index__0__not_found" xml:space="preserve">
+    <value>Индекс скана MS/MS {0} не найден</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NoFullScanDataException_NoFullScanDataException_No_scans_in__0__match_the_current_filter_settings_" xml:space="preserve">
+    <value>Ни один скан в {0} не соответствует текущим настройкам фильтра.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NoSrmDataException_NoSrmDataException_No_SRM_MRM_data_found_in__0__" xml:space="preserve">
+    <value>В {0} не найдены данные SRM/MRM.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OverlapDeconvSolverHandler_BuildDeconvBlock_Missing_scan_time_value_on_scan__0___Scan_times_are_required_for_overlap_based_demultiplexing_" xml:space="preserve">
+    <value>Отсутствует значение времени скана для скана {0}. Для демультиплексирования на основе перекрытия требуются времена сканов.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OverlapDeconvSolverHandler_BuildDeconvBlock_Overlap_deconvolution_window_scheme_is_rank_deficient_at_scan__2___Rank_is__0__while_matrix_has_dimension__1____A_non_degenerate_overlapping_window_scheme_is_required_" xml:space="preserve">
+    <value>Схема окон для деконволюции перекрытия имеет неполный ранг в скане {2}. Ранг равен {0}, тогда как размерность матрицы равна {1}. Требуется невырожденная схема перекрывающихся окон.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OverlapDemultiplexer_InitializeFile_OverlapDemultiplexer_InitializeFile_Improperly_formed_overlap_multiplexing_file" xml:space="preserve">
+    <value>OverlapDemultiplexer:InitializeFile Неправильно сформированный файл мультиплексирования с перекрытием</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideChromDataSets_MergePeakGroups_Unexpected_null_peak_list" xml:space="preserve">
+    <value>Непредвиденный пустой (null) список пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Results_Validate_DocNode_peak_info_found_for_file_with_no_match_in_document_results" xml:space="preserve">
+    <value>Найдены сведения о пиках DocNode для файла, не имеющего соответствия в результатах документа.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Results_Validate_DocNode_results_count__0__does_not_match_document_results_count__1__" xml:space="preserve">
+    <value>Число результатов DocNode {0} не совпадает с числом результатов документа {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ResultsGrid_ChangeChromInfo_Element_not_found" xml:space="preserve">
+    <value>Элемент не найден</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScanProvider_GetMsDataFileSpectraWithCommonRetentionTime_The_scan_ID___0___could_not_be_found_in_the_file___1___" xml:space="preserve">
+    <value>Не удалось найти идентификатор скана '{0}' в файле '{1}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScanProvider_GetScans_The_data_file__0__could_not_be_found__either_at_its_original_location_or_in_the_document_or_document_parent_folder_" xml:space="preserve">
+    <value>Не удалось найти файл данных {0} ни в исходном расположении, ни в папке документа или ее родительской папке.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SizedSet_Add_SizedSet_index_value_is_out_of_range" xml:space="preserve">
+    <value>Индекс вне диапазона</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraChromDataProvider_SpectraChromDataProvider_Scan__0__found_without_precursor_mz" xml:space="preserve">
+    <value>Обнаружен скан {0} без m/z прекурсора.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectraChromDataProvider_SpectraChromDataProvider_Scan__0__found_without_scan_time" xml:space="preserve">
+    <value>Обнаружен скан {0} без времени скана.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumFilter_CalcDiaIsolationValues_Unable_to_determine_isolation_width_for_the_scan_targeted_at__0_" xml:space="preserve">
+    <value>Не удается определить ширину изоляции для скана, нацеленного на {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionBinner_BinData_" xml:space="preserve">
+    <value>В импортированном спектре, по-видимому, отсутствуют значения m/z или интенсивности ({0} != {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VendorIssueHelper_ConvertPilotFiles_Converting__0__to_xml" xml:space="preserve">
+    <value>Преобразование {0} в xml</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VendorIssueHelper_ConvertPilotFiles_Failure_attempting_to_convert_file__0__to__group_xml_" xml:space="preserve">
+    <value>Не удалось преобразовать файл {0} в .group.xml.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VendorIssueHelper_ConvertPilotFiles_ProteinPilot_software__trial_or_full_version__must_be_installed_to_convert___group__files_to_compatible___group_xml__files_" xml:space="preserve">
+    <value>Для преобразования файлов '.group' в совместимые файлы '.group.xml' необходимо установить программу ProteinPilot (пробную или полную версию).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="VendorIssueHelper_ConvertPilotFiles_Unable_to_find__0__or__1__in_directory__2____Please_reinstall_ProteinPilot_software_to_be_able_to_handle__group_files_" xml:space="preserve">
+    <value>Не удалось найти {0} или {1} в каталоге {2}.  Переустановите программу ProteinPilot, чтобы иметь возможность обрабатывать файлы .group.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideChromDataSets_FilterByRetentionTime_Discarding_chromatograms_for___0___because_the_explicit_retention_time__1__is_not_between__2__and__3_" xml:space="preserve">
+    <value>Хроматограммы для '{0}' отбрасываются, так как явное время удерживания {1} не находится между {2} и {3}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityFinder_EvaluateBestIonMobilityValue_need_a_value_for_Transition_Settings___ion_mobility_filtering___Window_type" xml:space="preserve">
+    <value>требуется значение для параметра Настройки переходов, Фильтрация по ионной подвижности, Тип окна</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityFinder_FindIonMobilityPeaks_mixed_ion_mobility_types_are_not_supported" xml:space="preserve">
+    <value>смешанные типы ионной подвижности не поддерживаются</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataFileInstrumentInfo_CCSFromIonMobility_no_conversion" xml:space="preserve">
+    <value>Библиотека производителя не может определить CCS для {0} при подвижности={1:0.###}, mz={2:0.####} и заряде={3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataFileInstrumentInfo_IonMobilityFromCCS_no_conversion" xml:space="preserve">
+    <value>Библиотека производителя не может определить ионную подвижность для {0} при CCS={1:0.###}, mz={2:0.####} и заряде={3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideChromDataSets_FilterByRetentionTime_Discarding_empty_chromatograms_for__0_" xml:space="preserve">
+    <value>Отбрасываются пустые хроматограммы для {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumFilter_No_Isolation_Window_Found_For_Precursor_" xml:space="preserve">
+    <value>В {0} не найдено окно изоляции для прекурсора {1} (m/z={2:F04} {3})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramManager_LoadBackground_Loading__0_" xml:space="preserve">
+    <value>Загрузка {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Annotation_DisambiguationPrefix_Annotation__" xml:space="preserve">
+    <value>Аннотация: </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Property_DisambiguationPrefix_Property__" xml:space="preserve">
+    <value>Свойство: </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityAndCCS_DisplayString_HighEnergyOffset_" xml:space="preserve">
+    <value>Смещение высокой энергии={0:F03}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

@@ -1,0 +1,405 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="AnnotationDefList_Label_Annotations" xml:space="preserve">
+    <value>&amp;Аннотации:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnnotationDefList_Title_Define_Annotations" xml:space="preserve">
+    <value>Определение аннотаций</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BackgroundProteomeList_Label_Background_Proteomes" xml:space="preserve">
+    <value>&amp;Фоновые протеомы:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BackgroundProteomeList_Title_Edit_Background_Proteomes" xml:space="preserve">
+    <value>Изменить фоновые протеомы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CarafeModelList_GetDisplayName_Default__AlphaPeptDeep_" xml:space="preserve">
+    <value>По умолчанию (AlphaPeptDeep)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CarafeModelList_Label_Models" xml:space="preserve">
+    <value>&amp;Модели:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CarafeModelList_Title_Edit_Carafe_Models" xml:space="preserve">
+    <value>Изменить модели Carafe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionEnergyList_Label_Collision_Energy_Regression" xml:space="preserve">
+    <value>&amp;Регрессия энергии соударений:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionEnergyList_Title_Edit_Collision_Energy_Regressions" xml:space="preserve">
+    <value>Изменить регрессии энергии соударений</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ColorSchemeList_DEFAULT_Skyline_classic" xml:space="preserve">
+    <value>Skyline классическая</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ColorSchemeList_GetDefaults_Eggplant_lemonade" xml:space="preserve">
+    <value>Баклажановый лимонад</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ColorSchemeList_GetDefaults_High_contrast" xml:space="preserve">
+    <value>Высокая контрастность</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CompensationVoltageList_Label_Compensation__Voltage_Parameters_" xml:space="preserve">
+    <value>Параметры компенсирующего &amp;напряжения:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CompensationVoltageList_Title_Edit_Compensation_Voltage_Parameter_Sets" xml:space="preserve">
+    <value>Изменить наборы параметров компенсирующего напряжения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DeclusterPotentialList_Label_Declustering_Potential_Regressions" xml:space="preserve">
+    <value>&amp;Регрессии потенциала декластеризации:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DeclusterPotentialList_Title_Edit_Declustering_Potential_Regressions" xml:space="preserve">
+    <value>Изменить регрессии потенциала декластеризации</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnzymeList_Label_Enzymes" xml:space="preserve">
+    <value>&amp;Ферменты:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnzymeList_Title_Edit_Enzymes" xml:space="preserve">
+    <value>Изменить ферменты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonDefList_Label_Group_Comparisons" xml:space="preserve">
+    <value>Сравнения групп</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparisonDefList_Title_Define_Group_Comparisons" xml:space="preserve">
+    <value>Определение сравнений групп</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HeavyModList_EditItem_Edit_Isotope_Modification" xml:space="preserve">
+    <value>Изменить изотопную модификацию</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HeavyModList_Title_Edit_Isotope_Modifications" xml:space="preserve">
+    <value>Изменить изотопные модификации</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityLibraryList_Label_Ion_Mobility_Libraries_" xml:space="preserve">
+    <value>Библиотеки ионной подвижности:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityLibraryList_Title_Edit_Ion_Mobility_Libraries" xml:space="preserve">
+    <value>Изменить библиотеки ионной подвижности</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IrtStandardList_Label_iRT_Standards" xml:space="preserve">
+    <value>Стандарты iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IrtStandardList_Title_Edit_iRT_Standards" xml:space="preserve">
+    <value>Изменить стандарты iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationSchemeList_GetDefaults_Results__0_5_margin_" xml:space="preserve">
+    <value>Результаты (запас 0.5)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationSchemeList_GetDefaults_Results_only" xml:space="preserve">
+    <value>Только результаты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationSchemeList_Label_Isolation_scheme" xml:space="preserve">
+    <value>&amp;Схема изоляции:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationSchemeList_Title_Edit_Isolation_Scheme" xml:space="preserve">
+    <value>Изменить схему изоляции</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeEnrichments_DEFAULT_Default" xml:space="preserve">
+    <value>По умолчанию</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeEnrichmentsList_Label_Isotope_labeling_entrichment" xml:space="preserve">
+    <value>&amp;Обогащение изотопной меткой:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeEnrichmentsList_Title_Edit_Isotope_Labeling_Enrichments" xml:space="preserve">
+    <value>Изменить обогащение изотопными метками</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListDefList_Label_Lists" xml:space="preserve">
+    <value>Списки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListDefList_Title_Define_Lists" xml:space="preserve">
+    <value>Определение списков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIonList_Label_Special_ion" xml:space="preserve">
+    <value>&amp;Специальный ион:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIonList_Title_Edit_Special_Ions" xml:space="preserve">
+    <value>Изменить специальные ионы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MetadataRuleSetList_Label_Rule_Set" xml:space="preserve">
+    <value>Набор правил</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MetadataRuleSetList_Title_Rule_Sets" xml:space="preserve">
+    <value>Наборы правил</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizationLibraryList_Label_Optimization_Database" xml:space="preserve">
+    <value>База данных оптимизации:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizationLibraryList_Title_Edit_Optimization_Databases" xml:space="preserve">
+    <value>Изменить базы данных оптимизации</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakScoringModelList_Label_Peak_Scoring_Models" xml:space="preserve">
+    <value>Модели оценки пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakScoringModelList_Title_Edit_Peak_Scoring_Models" xml:space="preserve">
+    <value>Изменить модели оценки пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideExcludeList_Label_Exclusions" xml:space="preserve">
+    <value>&amp;Исключения:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideExcludeList_Title_Edit_Exclusions" xml:space="preserve">
+    <value>Изменить исключения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RemoteAccountList_Label_Remote_Accounts" xml:space="preserve">
+    <value>Удаленные учетные записи</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RemoteAccountList_Title_Edit_Remote_Accounts" xml:space="preserve">
+    <value>Изменить удаленные учетные записи</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReportSpecList_Label_Report" xml:space="preserve">
+    <value>&amp;Отчет:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReportSpecList_Title_Edit_Reports" xml:space="preserve">
+    <value>Изменить отчеты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeList_Label_Retention_Time_Regression" xml:space="preserve">
+    <value>&amp;Регрессия времени удерживания:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeList_Title_Edit_Retention_Time_Regressions" xml:space="preserve">
+    <value>Изменить регрессии времени удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTScoreCalculatorList_AcceptList_The_regressions" xml:space="preserve">
+    <value>Регрессии:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTScoreCalculatorList_AcceptList_will_be_deleted_because_the_calculators_they_depend_on_have_changed_Do_you_want_to_continue" xml:space="preserve">
+    <value>будут удалены, так как изменились калькуляторы, от которых они зависят. Продолжить?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTScoreCalculatorList_Label_Retention_Time_Calculators" xml:space="preserve">
+    <value>&amp;Калькуляторы времени удерживания:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RTScoreCalculatorList_Title_Edit_Retention_Time_Calculators" xml:space="preserve">
+    <value>Изменить калькуляторы времени удерживания</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchSettingsPresetList_EditItem_A_settings_preset_named__0__already_exists" xml:space="preserve">
+    <value>Набор настроек с именем '{0}' уже существует.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchSettingsPresetList_EditItem_Rename_Settings_Preset" xml:space="preserve">
+    <value>Переименовать набор настроек</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchSettingsPresetList_Label_Settings_Presets" xml:space="preserve">
+    <value>&amp;Наборы настроек</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchSettingsPresetList_Title_Edit_Settings_Presets" xml:space="preserve">
+    <value>Изменить наборы настроек</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchToolList_Label_Internal__Tools" xml:space="preserve">
+    <value>Внутренние &amp;инструменты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchToolList_Label_Search__Tools" xml:space="preserve">
+    <value>Поисковые &amp;инструменты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SearchToolList_Title_Edit_Search_Tools" xml:space="preserve">
+    <value>Изменить поисковые инструменты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ServerList_Label__Servers" xml:space="preserve">
+    <value>&amp;Серверы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ServerList_Title_Edit_Servers" xml:space="preserve">
+    <value>Изменить серверы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectralLibraryList_Label_Libraries" xml:space="preserve">
+    <value>&amp;Библиотеки:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectralLibraryList_Title_Edit_Libraries" xml:space="preserve">
+    <value>Изменить библиотеки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmSettingsList_DefaultName_Default" xml:space="preserve">
+    <value>По умолчанию</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmSettingsList_Label_Saved_Settings" xml:space="preserve">
+    <value>&amp;Сохраненные настройки:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmSettingsList_Title_Edit_Settings" xml:space="preserve">
+    <value>Изменить настройки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticModList_Label_Modifications" xml:space="preserve">
+    <value>&amp;Модификации:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticModList_Title_Edit_Structural_Modifications" xml:space="preserve">
+    <value>Изменить структурные модификации</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

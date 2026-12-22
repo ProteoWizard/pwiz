@@ -1,0 +1,1342 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AbiMethodExporter_EnsureAnalyst_Failed_to_find_a_valid_Analyst_installation" xml:space="preserve">
+    <value>Aucune installation valide d'Analyst n'a été trouvée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbiMethodExporter_EnsureAnalyst_Waiting_for_Analyst_to_start" xml:space="preserve">
+    <value>En attente du démarrage d'Analyst...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbiMethodExporter_EnsureAnalyst_Working" xml:space="preserve">
+    <value>En cours...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractDiaExporter_Export_Cannot_save_to__0__" xml:space="preserve">
+    <value>Impossible d'enregistrer dans {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractDiaExporter_WriteMultiplexedWindows_Exporting_Isolation_List" xml:space="preserve">
+    <value>Exportation de la liste d'isolement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractDiaExporter_WriteMultiplexedWindows_Exporting_Isolation_List__0__cycles_out_of__0__" xml:space="preserve">
+    <value>Exportation de la liste d'isolement ({0} cycles sur {0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractDiaExporter_WriteMultiplexedWindows_Exporting_Isolation_List__0__cycles_out_of__1__" xml:space="preserve">
+    <value>Exportation de la liste d'isolement ({0} cycles sur {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractMassListExporter_Export_The_number_of_required_transitions__0__exceeds_the_maximum__1__" xml:space="preserve">
+    <value>Le nombre de transitions requises ({0}) dépasse le maximum ({1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractMassListExporter_ExportScheduledBuckets_Check_max_concurrent__0__count" xml:space="preserve">
+    <value>Vérifiez le nombre maximal simultané de {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractMassListExporter_ExportScheduledBuckets_Check_max_concurrent__0__count_and_optimization_step_count" xml:space="preserve">
+    <value>Vérifiez le nombre maximal simultané de {0} et le nombre de pas d'optimisation.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractMassListExporter_ExportScheduledBuckets_Failed_to_schedule_the_following_peptides_with_the_current_settings" xml:space="preserve">
+    <value>Impossible de programmer les peptides suivants avec les paramètres actuels :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractMassListExporter_ExportScheduledBuckets_Maximum_transitions_per_file_required" xml:space="preserve">
+    <value>Nombre maximal de transitions par fichier requis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractMassListExporter_ExportScheduledBuckets_precursors" xml:space="preserve">
+    <value>précurseurs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractMassListExporter_ExportScheduledBuckets_The_required_peptide__0__cannot_be_scheduled" xml:space="preserve">
+    <value>Le peptide requis {0} ne peut pas être programmé</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractMassListExporter_ExportScheduledBuckets_transitions" xml:space="preserve">
+    <value>transitions</value>
+  </data>
+  <data name="AbstractModificationMatcher_UninterpretedMods_The_following_modifications_could_not_be_interpreted" xml:space="preserve">
+    <value>Les modifications suivantes n'ont pas pu être interprétées.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AminoAcid_ValidateAAList_Invalid_amino_acid__0__found_in_the_value__1__" xml:space="preserve">
+    <value>Acide aminé '{0}' non valide trouvé dans la valeur '{1}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AminoAcid_ValidateAAList_The_amino_acid__0__is_repeated_in_the_value__1__" xml:space="preserve">
+    <value>L'acide aminé '{0}' est répété dans la valeur '{1}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Annotations_Merge_Annotation_conflict_for__0__found_attempting_to_merge_annotations" xml:space="preserve">
+    <value>Conflit d'annotations pour '{0}' détecté lors de la tentative de fusion des annotations.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BrukerTimsTofIsolationListExporter_CheckIonMobilities__0____1_____2__" xml:space="preserve">
+    <value>{0} ({1} - {2})</value>
+  </data>
+  <data name="BrukerTimsTofIsolationListExporter_CheckIonMobilities_All_targets_must_have_an_ion_mobility_between__0__and__1__as_specified_in_the_template_method__Either_use_a_different_template_method__or_change_the_ion_mobility_values_for_the_following_targets_" xml:space="preserve">
+    <value>Toutes les cibles doivent avoir une mobilité ionique comprise entre {0} et {1}, comme indiqué dans le modèle de méthode. Utilisez un autre modèle de méthode ou modifiez les valeurs de mobilité ionique des cibles suivantes :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BrukerTimsTofMethodExporter_ExportMethod_Getting_scheduling___" xml:space="preserve">
+    <value>Obtention de la programmation...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BrukerTimsTofMethodExporter_ExportMethod_Scheduling_failure__no_targets__" xml:space="preserve">
+    <value>Échec de la programmation (aucune cible ?)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BrukerTimsTofMethodExporter_ExportMethod_Template_is_required_for_method_export_" xml:space="preserve">
+    <value>Un modèle est requis pour l'exportation de la méthode.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramExporter_Export_Bad_chromatogram_data_for_charge__0__state_of_peptide__1_" xml:space="preserve">
+    <value>Données de chromatogramme incorrectes pour l'état de charge {0} du peptide {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramExporter_Export_Exporting_Chromatograms_for__0_" xml:space="preserve">
+    <value>Exportation des chromatogrammes pour {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramExporter_ExportGroupNode_One_or_more_missing_chromatograms_at_charge_state__0__of__1_" xml:space="preserve">
+    <value>Un ou plusieurs chromatogrammes manquants pour l'état de charge {0} de {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramExporter_GetExtractorName_Invalid_extractor_name_" xml:space="preserve">
+    <value>Nom d'extracteur non valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CustomMolecule_Validate_Custom_molecules_must_specify_a_formula_or_valid_monoisotopic_and_average_masses_" xml:space="preserve">
+    <value>Les molécules personnalisées doivent spécifier une formule ou des masses monoisotopique et moyenne valides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DecoyGeneration_ADD_RANDOM_Random_Mass_Shift" xml:space="preserve">
+    <value>Décalage de masse aléatoire</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DecoyGeneration_REVERSE_SEQUENCE_Reverse_Sequence" xml:space="preserve">
+    <value>Séquence inversée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannSearchEngine_Run_DIA_NN_found_no_precursors_at_q_value__0_" xml:space="preserve">
+    <value>DIA-NN n'a trouvé aucun précurseur à la valeur q {0}. Revenez à la page des paramètres de recherche pour élargir le seuil de valeur q, modifier les filtres de longueur de peptide ou de plage de charges, ou vérifiez que les fichiers FASTA et les fichiers de données DIA sont correctement associés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannSearchEngine_Run_DIA_NN_search_did_not_produce_a_spectral_library_output_" xml:space="preserve">
+    <value>La recherche DIA-NN n'a pas produit de bibliothèque spectrale en sortie.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannSearchEngine_Run_The_DIA_NN_spectral_library_file_could_not_be_read" xml:space="preserve">
+    <value>Le fichier de bibliothèque spectrale DIA-NN n'a pas pu être lu :
+
+{0}
+
+Le fichier est peut-être tronqué ou endommagé à la suite d'une recherche interrompue. Essayez de relancer la recherche.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiaUmpireDdaConverter_Run_Re_using_existing_DiaUmpire_file__with_equivalent_settings__for__0_" xml:space="preserve">
+    <value>Réutilisation du fichier DIA-Umpire existant (avec des paramètres équivalents) pour {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiaUmpireDdaConverter_Run_Starting_DIA_Umpire_conversion" xml:space="preserve">
+    <value>Démarrage de la conversion DIA-Umpire</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DisplayModificationOption_FULL_NAME_Full_Name" xml:space="preserve">
+    <value>Nom complet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DisplayModificationOption_MASS_DELTA_Mass_Difference" xml:space="preserve">
+    <value>Différence de masse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DisplayModificationOption_NOT_SHOWN_Not_Shown" xml:space="preserve">
+    <value>Non affiché</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DisplayModificationOption_THREE_LETTER_CODE_Three_Letter_Code" xml:space="preserve">
+    <value>Code à trois lettres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DisplayModificationOption_UNIMOD_ID_Unimod_ID" xml:space="preserve">
+    <value>ID Unimod</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocNodeParent_GetPathTo_Index__0__exceeds_length__1__" xml:space="preserve">
+    <value>L'index {0} dépasse la longueur {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocNodeParent_GetPathTo_Node_reported__0__descendants_at_depth__1__but_found_only__2__" xml:space="preserve">
+    <value>Le nœud a signalé {0} descendants à la profondeur {1}, mais seulement {2} ont été trouvés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExPeptideRowReader_CalcTransitionInfo_Invalid_extended_peptide_format__0__" xml:space="preserve">
+    <value>Format de peptide étendu {0} non valide</value>
+    <comment>Protein or peptide sequence
+Needs Review:New resource</comment>
+  </data>
+  <data name="ExPeptideRowReader_Create_Isotope_labeled_entry_found_without_matching_settings" xml:space="preserve">
+    <value>Entrée avec marquage isotopique trouvée sans paramètres correspondants.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExPeptideRowReaderCreateCheck_the_Modifications_tab_in_Transition_Settings" xml:space="preserve">
+    <value>Vérifiez l'onglet Modifications dans les Paramètres des transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportFileTypeExtension_LOCALIZED_VALUES_IsolationList" xml:space="preserve">
+    <value>IsolationList</value>
+  </data>
+  <data name="ExportFileTypeExtension_LOCALIZED_VALUES_List" xml:space="preserve">
+    <value>Liste</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportFileTypeExtension_LOCALIZED_VALUES_Method" xml:space="preserve">
+    <value>Méthode</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_All_targets_must_have_an_ion_mobility_value__These_can_be_set_explicitly_or_contained_in_an_ion_mobility_library_or_spectral_library__The_following_ion_mobility_values_are_missing_" xml:space="preserve">
+    <value>Toutes les cibles doivent avoir une valeur de mobilité ionique. Ces valeurs peuvent être définies explicitement ou provenir d'une bibliothèque de mobilité ionique ou d'une bibliothèque spectrale. Les valeurs de mobilité ionique suivantes sont manquantes :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodTypeExtension_LOCALIZED_VALUES_Scheduled" xml:space="preserve">
+    <value>Programmée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodTypeExtension_LOCALIZED_VALUES_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="ExportMethodTypeExtension_LOCALIZED_VALUES_Triggered" xml:space="preserve">
+    <value>Déclenchée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportOptimize_CE_Collision_Energy" xml:space="preserve">
+    <value>Énergie de collision</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportOptimize_COV_Compensation_Voltage" xml:space="preserve">
+    <value>Tension de compensation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportOptimize_COV_FINE_Fine_Tune" xml:space="preserve">
+    <value>Réglage fin</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportOptimize_COV_MEDIUM_Medium_Tune" xml:space="preserve">
+    <value>Réglage moyen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportOptimize_COV_ROUGH_Rough_Tune" xml:space="preserve">
+    <value>Réglage grossier</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportOptimize_DP_Declustering_Potential" xml:space="preserve">
+    <value>Potentiel de déclusterisation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportOptimize_NONE_None" xml:space="preserve">
+    <value>Aucun</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportProperties_ExportFile_Unrecognized_instrument_type__0__" xml:space="preserve">
+    <value>Type d'instrument {0} non reconnu.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportSchedulingAlgorithmExtension_LOCALIZED_VALUES_Average" xml:space="preserve">
+    <value>Moyenne</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportSchedulingAlgorithmExtension_LOCALIZED_VALUES_Single" xml:space="preserve">
+    <value>Une seule</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportSchedulingAlgorithmExtension_LOCALIZED_VALUES_Trends" xml:space="preserve">
+    <value>Tendances</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportStrategyExtension_LOCALIZED_VALUES_WcDecide" xml:space="preserve">
+    <value>WcDecide</value>
+  </data>
+  <data name="ExportStrategyExtension_LOCALIZED_VALUES_Buckets" xml:space="preserve">
+    <value>Compartiments</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportStrategyExtension_LOCALIZED_VALUES_Protein" xml:space="preserve">
+    <value>Protéine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportStrategyExtension_LOCALIZED_VALUES_Single" xml:space="preserve">
+    <value>Une seule</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaData_ParseFastaFile_Error_on_line__0___invalid_non_ASCII_character___1___at_position__2___are_you_sure_this_is_a_FASTA_file_" xml:space="preserve">
+    <value>Erreur à la ligne {0} : caractère non ASCII '{1}' non valide à la position {2} ; êtes-vous sûr qu'il s'agit d'un fichier FASTA ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaImporter_Import__0__proteins_and__1__peptides_added" xml:space="preserve">
+    <value>{0} protéines et {1} peptides ajoutés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaImporter_Import_Adding_protein__0__" xml:space="preserve">
+    <value>Ajout de la protéine {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaImporter_Import_Check_your_settings_to_make_sure_you_are_using_a_library_" xml:space="preserve">
+    <value>Vérifiez vos paramètres pour vous assurer que vous utilisez une bibliothèque.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaImporter_Import_Check_your_settings_to_make_sure_you_are_using_a_library_and_restrictive_enough_transition_selection_" xml:space="preserve">
+    <value>Vérifiez vos paramètres pour vous assurer que vous utilisez une bibliothèque et une sélection de transitions suffisamment restrictive.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaImporter_Import_Error_at_or_around_line__0____1_" xml:space="preserve">
+    <value>Erreur à la ligne {0} ou à proximité : {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaImporter_Import_This_import_causes_the_document_to_contain_more_than__0_n0__peptides_at_line__1_n0__" xml:space="preserve">
+    <value>Cette importation amène le document à contenir plus de {0:n0} peptides à la ligne {1:n0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaImporter_Import_This_import_causes_the_document_to_contain_more_than__0_n0__transitions_in__1_n0__peptides_at_line__2_n0__" xml:space="preserve">
+    <value>Cette importation amène le document à contenir plus de {0:n0} transitions dans {1:n0} peptides à la ligne {2:n0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaImporter_ToFasta_Last_column_does_not_contain_a_valid_protein_sequence" xml:space="preserve">
+    <value>La dernière colonne ne contient pas de séquence de protéine valide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaImporter_ToFasta_Too_few_columns_found" xml:space="preserve">
+    <value>Trop peu de colonnes trouvées</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaSequence_ComparePeptides_Peptides_in_different_FASTA_sequences_may_not_be_compared" xml:space="preserve">
+    <value>Les peptides de séquences FASTA différentes ne peuvent pas être comparés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaSequence_ComparePeptides_Peptides_without_FASTA_sequence_information_may_not_be_compared" xml:space="preserve">
+    <value>Les peptides sans informations de séquence FASTA ne peuvent pas être comparés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaSequence_ValidateSequence_A_protein_sequence_may_not_be_empty" xml:space="preserve">
+    <value>Une séquence de protéine ne peut pas être vide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaSequence_ValidateSequence_A_protein_sequence_may_not_contain_the_character__0__at__1__" xml:space="preserve">
+    <value>Une séquence de protéine ne peut pas contenir le caractère '{0}' à la position {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileIterator_Init_Cannot_save_to__0__" xml:space="preserve">
+    <value>Impossible d'enregistrer dans {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileIterator_WriteTransition_Unexpected_failure_writing_transitions" xml:space="preserve">
+    <value>Échec inattendu lors de l'écriture des transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GeneralRowReader_Create_No_valid_precursor_m_z_column_found" xml:space="preserve">
+    <value>Aucune colonne de m/z du précurseur valide trouvée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GeneralRowReader_Create_No_valid_product_m_z_column_found" xml:space="preserve">
+    <value>Aucune colonne de m/z du produit valide trouvée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IdentityNotFoundException_IdentityNotFoundException_Failed_to_find_document_node" xml:space="preserve">
+    <value>Nœud du document introuvable.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IdentityPath_GetPathTo_Index__0__out_of_range_1_to__1__" xml:space="preserve">
+    <value>Index {0} hors de la plage -1 à {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IdentityPathTraversal_Traverse_Invalid_attempt_to_perform_parent_operation_on_leaf_node" xml:space="preserve">
+    <value>Tentative non valide d'effectuer une opération de parent sur un nœud feuille.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportFastaControl_ImportFasta_iRT_standards" xml:space="preserve">
+    <value>Standards iRT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearch_Adding_detected_features_to_document" xml:space="preserve">
+    <value>Ajout des caractéristiques détectées au document</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearch_Cannot_automatically_train_mProphet_model_without_decoys__but_decoy_options_resulted_in_no_decoys_being_generated__Please_increase_number_of_decoys_per_target__or_disable_automatic_training_of_mProphet_model_" xml:space="preserve">
+    <value>Impossible d'entraîner automatiquement le modèle mProphet sans leurres, mais les options de leurres n'ont généré aucun leurre. Veuillez augmenter le nombre de leurres par cible ou désactiver l'entraînement automatique du modèle mProphet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearch_Failed_to_build_the_library__0__" xml:space="preserve">
+    <value>Échec de la création de la bibliothèque {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearch_The_document_must_contain_at_least_one_precursor_transition_in_order_to_proceed_" xml:space="preserve">
+    <value>Le document doit contenir au moins une transition de précurseur pour continuer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_ComboChanged_Declustering_Potential" xml:space="preserve">
+    <value>Potentiel de déclusterisation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonTypeExtension_LOCALIZED_VALUES_custom" xml:space="preserve">
+    <value>personnalisé</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonTypeExtension_LOCALIZED_VALUES_precursor" xml:space="preserve">
+    <value>précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationSchemeReader_ReadIsolationRangesFromFiles_Reading_isolation_scheme_from__0_" xml:space="preserve">
+    <value>Lecture du schéma d'isolement à partir de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeModificationPermuter_PermuteIsotopeModifications_Permuting_isotope_modifications" xml:space="preserve">
+    <value>Permutation des modifications isotopiques</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibKeyModificationMatcher_EnumerateSequenceInfos_The_number___0___is_not_in_the_correct_format_" xml:space="preserve">
+    <value>Le nombre '{0}' n'est pas au format correct.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassListImporter_Import_Importing__0__" xml:space="preserve">
+    <value>Importation de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassListImporter_Import_Inspecting_peptide_sequence_information" xml:space="preserve">
+    <value>Inspection des informations de séquence des peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassListImporter_Import_Invalid_transition_list_Transition_lists_must_contain_at_least_precursor_m_z_product_m_z_and_peptide_sequence" xml:space="preserve">
+    <value>Liste de transitions non valide. Les listes de transitions doivent contenir au moins le m/z du précurseur, le m/z du produit et la séquence du peptide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassListImporter_Import_Reading_transition_list" xml:space="preserve">
+    <value>Lecture de la liste de transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassListRowReader_CalcPrecursorExplanations_Check_the_isolation_scheme_in_the_full_scan_settings_" xml:space="preserve">
+    <value>Vérifiez le schéma d'isolement dans l'onglet Balayage complet des paramètres des transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassListRowReader_CalcPrecursorExplanations_The_precursor_m_z__0__of_the_peptide__1__is_out_of_range_for_the_instrument_settings_" xml:space="preserve">
+    <value>Le m/z du précurseur {0} du peptide {1} est hors de la plage des paramètres de l'instrument.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassListRowReader_CalcPrecursorExplanations_The_precursor_m_z__0__of_the_peptide__1__is_outside_the_range_covered_by_the_DIA_isolation_scheme_" xml:space="preserve">
+    <value>Le m/z du précurseur {0} du peptide {1} est en dehors de la plage couverte par le schéma d'isolement DIA.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassListRowReader_NextRow_Check_the_Modifications_tab_in_Transition_Settings" xml:space="preserve">
+    <value>Vérifiez l'onglet Modifications dans les Paramètres des transitions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassListRowReader_NextRow_Isotope_labeled_entry_found_without_matching_settings_" xml:space="preserve">
+    <value>Entrée avec marquage isotopique trouvée sans paramètres correspondants.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassListRowReader_NextRow_No_peptide_sequence_column_specified" xml:space="preserve">
+    <value>Aucune colonne de séquence modifiée du peptide spécifiée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassListRowReader_NextRow_Line_has__0__fields_but__1__are_expected" xml:space="preserve">
+    <value>La ligne contient {0} champs, mais {1} sont attendus</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MethodExporter_ExportMethod_Exporting_method__0__" xml:space="preserve">
+    <value>Exportation de la méthode {0}...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MethodExporter_ExportMethod_Exporting_methods" xml:space="preserve">
+    <value>Exportation des méthodes...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Metrics_Col1K0LowerLimit__1_K0_lower_limit" xml:space="preserve">
+    <value>Limite inférieure de 1/K0</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Metrics_Col1K0UpperLimit__1_K0_upper_limit" xml:space="preserve">
+    <value>Limite supérieure de 1/K0</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Metrics_ColMaxSamplingTime_Max_sampling_time__seconds_" xml:space="preserve">
+    <value>Temps d'échantillonnage max. (secondes)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Metrics_ColMeanSamplingTime_Mean_sampling_time__seconds_" xml:space="preserve">
+    <value>Temps d'échantillonnage moyen (secondes)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Metrics_ColMz_m_z" xml:space="preserve">
+    <value>m/z</value>
+  </data>
+  <data name="Metrics_ColRtBegin_RT_begin" xml:space="preserve">
+    <value>Début RT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Metrics_ColRtEnd_RT_end" xml:space="preserve">
+    <value>Fin RT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Metrics_ColTarget_Target" xml:space="preserve">
+    <value>Cible</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModificationMatcher_CreateMatches_Matching_modifications" xml:space="preserve">
+    <value>Correspondance des modifications</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModificationMatcher_ThrowUnimodException_Unrecognized_modification_placement_for_Unimod_id__0__in_modified_peptide_sequence__1___amino_acid__2____3___" xml:space="preserve">
+    <value>Position de modification non reconnue pour l'ID Unimod {0} dans la séquence de peptide modifiée {1} (acide aminé {2}, {3}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModificationMatcher_ThrowUnimodException_Unrecognized_Unimod_id__0__in_modified_peptide_sequence__1___amino_acid__2____3___" xml:space="preserve">
+    <value>ID Unimod {0} non reconnu dans la séquence de peptide modifiée {1} (acide aminé {2}, {3}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MProphetResultsHandler_ChangePeaks_Adjusting_peak_boundaries" xml:space="preserve">
+    <value>Ajustement des limites des pics</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchEngine_CopyTunedModel_Failed_copying_the_fine_tuned_model_to__0__" xml:space="preserve">
+    <value>Échec de la copie du modèle ajusté finement vers {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchEngine_CopyTunedModel_Osprey_did_not_write_the_fine_tuned_model__0__" xml:space="preserve">
+    <value>Osprey n'a pas écrit le modèle ajusté finement {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreySearchEngine_Run_Osprey_did_not_produce_a_spectral_library_" xml:space="preserve">
+    <value>Osprey n'a pas produit de bibliothèque spectrale.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteDlg_GetMoleculeTransitionGroup_The_precursor_m_z__0__is_not_measureable_with_your_current_instrument_settings_" xml:space="preserve">
+    <value>Le m/z du précurseur {0} n'est pas mesurable avec les paramètres actuels de l'instrument.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteDlg_ReadPrecursorOrProductColumns_Invalid_drift_time_high_energy_offset_value__0_" xml:space="preserve">
+    <value>Valeur de décalage du temps de dérive à haute énergie {0} non valide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteDlg_ReadPrecursorOrProductColumns_Invalid_drift_time_value__0_" xml:space="preserve">
+    <value>Valeur de temps de dérive {0} non valide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteDlg_UpdateMoleculeType_Collision_Energy" xml:space="preserve">
+    <value>Énergie de collision</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteDlg_UpdateMoleculeType_Collisional_Cross_Section__sq_A_" xml:space="preserve">
+    <value>Section efficace de collision (Å²)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteDlg_UpdateMoleculeType_Explicit_Declustering_Potential" xml:space="preserve">
+    <value>Potentiel de déclusterisation explicite</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteDlg_UpdateMoleculeType_Explicit_Drift_Time__msec_" xml:space="preserve">
+    <value>Temps de dérive explicite (ms)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteDlg_UpdateMoleculeType_Explicit_Drift_Time_High_Energy_Offset__msec_" xml:space="preserve">
+    <value>Décalage explicite du temps de dérive à haute énergie (ms)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteDlg_UpdateMoleculeType_Molecule_List_Name" xml:space="preserve">
+    <value>Nom de la liste de molécules</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteDlg_UpdateMoleculeType_Precursor_Charge" xml:space="preserve">
+    <value>Charge du précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteDlg_UpdateMoleculeType_Precursor_Formula" xml:space="preserve">
+    <value>Formule du précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteDlg_UpdateMoleculeType_Precursor_m_z" xml:space="preserve">
+    <value>m/z du précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteDlg_UpdateMoleculeType_Product_m_z" xml:space="preserve">
+    <value>m/z du produit</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakBoundaryImporter_Import_Importing_Peak_Boundaries" xml:space="preserve">
+    <value>Importation des limites des pics</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakBoundaryImporter_Import_Peptide_has_unrecognized_modifications__0__at_line__1_" xml:space="preserve">
+    <value>Le peptide a des modifications non reconnues {0} à la ligne {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakBoundsMatch_PeakBoundsMatch_Unable_to_read_apex_retention_time_value_for_peptide__0__of_file__1__" xml:space="preserve">
+    <value>Impossible de lire la valeur du temps de rétention à l'apex pour le peptide {0} du fichier {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Peptide_ToString_missed__0__" xml:space="preserve">
+    <value>(clivages manqués : {0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Peptide_Validate_Peptide_sequence_exceeds_the_bounds_of_the_protein_sequence" xml:space="preserve">
+    <value>La séquence du peptide dépasse les limites de la séquence de la protéine.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Peptide_Validate_Peptides_from_protein_sequences_must_have_start_and_end_values" xml:space="preserve">
+    <value>Les peptides issus de séquences de protéines doivent avoir des valeurs de début et de fin.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Peptide_Validate_Peptides_without_a_protein_sequence_do_not_support_the_start_and_end_properties" xml:space="preserve">
+    <value>Les peptides sans séquence de protéine ne prennent pas en charge les propriétés de début et de fin.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Peptide_Validate_The_peptide_sequence__0__does_not_agree_with_the_protein_sequence__1__at__2__3__" xml:space="preserve">
+    <value>La séquence du peptide {0} ne concorde pas avec la séquence de la protéine {1} à ({2}:{3}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideDocNode_GetStandardTypeDisplayName_iRT" xml:space="preserve">
+    <value>iRT</value>
+  </data>
+  <data name="PeptideDocNode_GetStandardTypeDisplayName_Normalization" xml:space="preserve">
+    <value>Étalon global</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideDocNode_GetStandardTypeDisplayName_QC" xml:space="preserve">
+    <value>QC</value>
+  </data>
+  <data name="PeptideDocNodeToString__0__rank__1__" xml:space="preserve">
+    <value>{0} (rang {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGroupBuilder_AppendTransition_Failed_to_explain_all_transitions_for_m_z__0___peptide__1___with_a_single_precursor" xml:space="preserve">
+    <value>Impossible d'expliquer toutes les transitions pour le m/z {0} (peptide {1}) avec un seul précurseur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGroupBuilder_AppendTransition_The_peptide__0__was_not_found_in_the_sequence__1__" xml:space="preserve">
+    <value>Le peptide {0} est introuvable dans la séquence {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGroupBuilder_FinalizeTransitionGroups_Missing_iRT_value_for_peptide__0___precursor_m_z__1_" xml:space="preserve">
+    <value>Valeur iRT manquante pour le peptide {0}, m/z du précurseur {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGroupDocNode_ChangeSettings_The_current_document_settings_would_cause_the_number_of_peptides_to_exceed__0_n0___The_document_settings_must_be_more_restrictive_or_add_fewer_proteins_" xml:space="preserve">
+    <value>Avec les paramètres actuels du document, le nombre de peptides dépasserait {0:n0}. Rendez les paramètres du document plus restrictifs ou ajoutez moins de protéines.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PersistedViews_ExternalToolsGroup_External_Tools" xml:space="preserve">
+    <value>Outils externes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PersistedViews_MainGroup_Main" xml:space="preserve">
+    <value>Principal</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAssociation_CalculateProteinGroups_Group_of__0__proteins" xml:space="preserve">
+    <value>Groupe de {0} protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_ConvertToSmallMolecules_Converted_To_Small_Molecules" xml:space="preserve">
+    <value>Converti en molécules</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_GetLabelIndex_The_document_does_not_contain_the_given_reference_type_" xml:space="preserve">
+    <value>Le document ne contient pas le type de référence indiqué.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefinementSettings_Refine_The_document_does_not_have_a_global_standard_to_normalize_by_" xml:space="preserve">
+    <value>Le document ne contient pas d'étalon global pour la normalisation.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchPipeline_SetAsideLibrary_Failed_to_restore_the_library__0___It_remains_in_the_file__1__" xml:space="preserve">
+    <value>Échec de la restauration de la bibliothèque {0}. Elle reste dans le fichier {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchPipeline_SetAsideLibrary_The_file__0__holds_a_library_that_an_earlier_run_replaced_and_could_not_restore__Move_or_delete_it_before_overwriting_the_library_again_" xml:space="preserve">
+    <value>Le fichier {0} contient une bibliothèque qu'une exécution précédente a remplacée sans pouvoir la restaurer. Déplacez-le ou supprimez-le avant de remplacer à nouveau la bibliothèque.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SciexOsMethodExporter_EnsureSciexOs_Failed_to_find_a_valid_SCIEX_OS_installation_" xml:space="preserve">
+    <value>Aucune installation valide de SCIEX OS n'a été trouvée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SciexOsMethodExporter_EnsureSciexOs_Waiting_for_SCIEX_OS_to_start" xml:space="preserve">
+    <value>En attente du démarrage de SCIEX OS</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SciexOsMethodExporter_EnsureSciexOs_Working___" xml:space="preserve">
+    <value>En cours...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SciexOsMethodExporter_SciexOsMethodExporter_Invalid_instrument_type_for_SCIEX_OS_method_export_" xml:space="preserve">
+    <value>Type d'instrument non valide pour l'exportation de méthode SCIEX OS.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SequenceMassCalc_GetFragmentMass_Precursor_isotope__0__is_outside_the_isotope_distribution__1__to__2__" xml:space="preserve">
+    <value>L'isotope {0} du précurseur est en dehors de la distribution isotopique {1} à {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SequenceMassCalc_GetHeavyFormula_No_formula_found_for_the_amino_acid___0__" xml:space="preserve">
+    <value>Aucune formule trouvée pour l'acide aminé '{0}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SequenceMassCalc_NormalizeModifiedSequence_Modification_definition__0__missing_close_bracket_" xml:space="preserve">
+    <value>Crochet fermant manquant dans la définition de modification {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SequenceMassCalc_NormalizeModifiedSequence_The_modification__0__is_not_valid___Expected_a_numeric_delta_mass_" xml:space="preserve">
+    <value>La modification {0} n'est pas valide. Une différence de masse numérique était attendue.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Setting_Validate_The_value___0___is_not_valid_for_the_argument__1__which_must_be_either__True__or__False__" xml:space="preserve">
+    <value>La valeur '{0}' n'est pas valide pour l'argument {1}, qui doit être 'True' ou 'False'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineVersion_GetCurrentVersionName_Developer_Build" xml:space="preserve">
+    <value>Version de développement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineVersion_GetCurrentVersionName_Latest___0__" xml:space="preserve">
+    <value>Dernière ({0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_OpenFile_The_file_you_are_trying_to_open____0____does_not_appear_to_be_a_Skyline_document__Skyline_documents_normally_have_a___1___or___2___filename_extension_and_are_in_XML_format_" xml:space="preserve">
+    <value>Le fichier que vous essayez d'ouvrir ("{0}") ne semble pas être un document Skyline. Les documents Skyline ont normalement l'extension de nom de fichier "{1}" ou "{2}" et sont au format XML.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkypFile_FILTER_SKYP_Skyline_Document_Pointer" xml:space="preserve">
+    <value>Pointeur de document Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkypFile_GetNonExistentPath_Name_of_shared_Skyline_archive_cannot_be_null_or_empty_" xml:space="preserve">
+    <value>Le nom de l'archive Skyline partagée ne peut pas être null ou vide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMoleculeTransitionListColumnHeaders_SmallMoleculeTransitionListColumnHeaders_Compound" xml:space="preserve">
+    <value>Composé</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMoleculeTransitionListColumnHeaders_SmallMoleculeTransitionListColumnHeaders_Label" xml:space="preserve">
+    <value>Marquage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMoleculeTransitionListColumnHeaders_SmallMoleculeTransitionListColumnHeaders_Molecule" xml:space="preserve">
+    <value>Molécule</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMoleculeTransitionListColumnHeaders_SmallMoleculeTransitionListColumnHeaders_RT__min_" xml:space="preserve">
+    <value>RT (min)</value>
+  </data>
+  <data name="SmallMoleculeTransitionListReader_ReadPrecursorOrProductColumns_Missing_ion_mobility_units" xml:space="preserve">
+    <value>Unités de mobilité ionique manquantes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMoleculeTransitionListReader_ReadPrecursorOrProductColumns_unknown_error" xml:space="preserve">
+    <value>erreur inconnue</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocument_AddIrtPeptides_Must_have_an_active_iRT_calculator_to_add_iRT_peptides" xml:space="preserve">
+    <value>Un calculateur iRT actif est requis pour ajouter des peptides iRT.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocument_ChangePeak_No_replicate_named__0__was_found" xml:space="preserve">
+    <value>Aucun réplicat nommé {0} n'a été trouvé</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocument_ChangePeak_No_results_found_for_the_precursor__0__in_the_file__1__" xml:space="preserve">
+    <value>Aucun résultat trouvé pour le précurseur {0} dans le fichier {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocument_ChangePeak_No_results_found_for_the_precursor__0__in_the_replicate__1__" xml:space="preserve">
+    <value>Aucun résultat trouvé pour le précurseur {0} dans le réplicat {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocument_ChangePeak_The_file__0__was_not_found_in_the_replicate__1__" xml:space="preserve">
+    <value>Le fichier {0} est introuvable dans le réplicat {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocument_FILTER_DOC_AND_SKY_ZIP_Skyline_Files" xml:space="preserve">
+    <value>Fichiers Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocument_FILTER_DOC_Skyline_Documents" xml:space="preserve">
+    <value>Documents Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocument_GetPeptideGroupId_peptides" xml:space="preserve">
+    <value>peptides</value>
+  </data>
+  <data name="SrmDocument_GetPeptideGroupId_sequence" xml:space="preserve">
+    <value>séquence</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocument_GetSmallMoleculeGroupId_molecules" xml:space="preserve">
+    <value>molécules</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocument_IsSkylineFile_The_file___0___appears_to_be_a__1__mass_spectrometry_data_file" xml:space="preserve">
+    <value>Le fichier "{0}" semble être un fichier de données de spectrométrie de masse {1}, et non un document Skyline (fichier .sky ou .sky.zip).
+Si vous souhaitez rechercher des peptides ou des molécules dans les données brutes de ce fichier, utilisez Fichier &gt; Rechercher.
+Sinon, pour travailler avec des données de spectrométrie de masse dans Skyline, définissez d'abord des cibles (voir Aide &gt; Tutoriels), puis utilisez Fichier &gt; Importer &gt; Résultats pour extraire les chromatogrammes de vos cibles à partir de vos données de spectrométrie de masse.
+Si vous souhaitez examiner les données brutes, utilisez une visionneuse comme SeeMS (à télécharger sur proteowizard.org).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocument_MergeMatchingPeptidesUserInfo_The_peptide__0__was_found_multiple_times_with_user_modifications" xml:space="preserve">
+    <value>Le peptide {0} a été trouvé plusieurs fois avec des modifications de l'utilisateur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocument_MoveNode_Invalid_move_source" xml:space="preserve">
+    <value>Source de déplacement non valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocument_MoveNode_Invalid_move_target" xml:space="preserve">
+    <value>Destination de déplacement non valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocumentSharing_DefaultMessage_Compressing_files_for_sharing_archive__0__" xml:space="preserve">
+    <value>Compression des fichiers pour l'archive de partage {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocumentSharing_DefaultMessage_Extracting_files_from_sharing_archive__0__" xml:space="preserve">
+    <value>Extraction des fichiers de l'archive de partage {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocumentSharing_FILTER_SHARING_Shared_Files" xml:space="preserve">
+    <value>Fichiers partagés</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocumentSharing_FindSharedSkylineFile_The_zip_file_is_not_a_shared_file_The_file_contains_multiple_Skyline_documents" xml:space="preserve">
+    <value>Le fichier zip n'est pas un fichier partagé. Le fichier contient plusieurs documents Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocumentSharing_FindSharedSkylineFile_The_zip_file_is_not_a_shared_file_The_file_does_not_contain_any_Skyline_documents" xml:space="preserve">
+    <value>Le fichier zip n'est pas un fichier partagé. Le fichier ne contient aucun document Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocumentSharing_MinimizeToFile_Writing_chromatograms" xml:space="preserve">
+    <value>Écriture des chromatogrammes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocumentSharing_ShareMinimal_Failure_removing_temporary_directory__0__" xml:space="preserve">
+    <value>Échec de la suppression du répertoire temporaire {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocumentSharing_SrmDocumentSharing_SaveProgress_Compressing__0__" xml:space="preserve">
+    <value>Compression de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmDocumentValidateChromInfoResults_found_in_document_with_no_replicates" xml:space="preserve">
+    <value>Résultats trouvés dans un document sans réplicats.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StandardType_SURROGATE_STANDARD_Surrogate_Standard" xml:space="preserve">
+    <value>Étalon de substitution</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TargetResolver_TryResolveTarget_Unable_to_resolve_molecule_from___0___" xml:space="preserve">
+    <value>Impossible d'identifier la molécule à partir de '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TargetResolver_TryResolveTarget_Unable_to_resolve_molecule_from___0____could_be_any_of__1_" xml:space="preserve">
+    <value>Impossible d'identifier la molécule à partir de "{0}" : il peut s'agir de l'une des molécules suivantes : {1}</value>
+    <comment>{0} is search text, {1} is a list of molecule names that the search text could refer to
+Needs Review:New resource</comment>
+  </data>
+  <data name="ThermoMassListExporter_EnsureLibraries_Failed_to_find_a_valid_Thermo_instrument_installation_" xml:space="preserve">
+    <value>Aucune installation valide d'instrument Thermo n'a été trouvée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ThermoMassListExporter_EnsureLibraries_Thermo_instrument_software_may_not_be_installed_correctly__The_library__0__could_not_be_found_" xml:space="preserve">
+    <value>Le logiciel de l'instrument Thermo n'est peut-être pas installé correctement. La bibliothèque {0} est introuvable.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ThermoMassListExporter_EnsureLibraries_Thermo_method_creation_software_may_not_be_installed_correctly_" xml:space="preserve">
+    <value>Le logiciel Thermo de création de méthodes n'est peut-être pas installé correctement.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transition_ToString_precursor" xml:space="preserve">
+    <value>précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transition_Validate_A_transition_of_ion_type__0__can_t_have_a_custom_ion" xml:space="preserve">
+    <value>Une transition de type d'ion {0} ne peut pas avoir d'ion personnalisé</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transition_Validate_A_transition_of_ion_type__0__must_have_a_custom_ion_" xml:space="preserve">
+    <value>Une transition de type d'ion {0} doit avoir un ion personnalisé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transition_Validate_Fragment_decoy_mass_shift__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Le décalage de masse de leurre du fragment {0} doit être compris entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transition_Validate_Fragment_ordinal__0__exceeds_the_maximum__1__for_the_peptide__2__" xml:space="preserve">
+    <value>Le numéro d'ordre du fragment {0} dépasse le maximum {1} pour le peptide {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transition_Validate_Fragment_ordinal__0__may_not_be_less_than__1__" xml:space="preserve">
+    <value>Le numéro d'ordre du fragment {0} ne peut pas être inférieur à 1.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transition_Validate_Precursor_charge__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>La charge du précurseur {0} doit être comprise entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transition_Validate_Precursor_ordinal_must_be_the_lenght_of_the_peptide" xml:space="preserve">
+    <value>Le numéro d'ordre du précurseur doit être égal à la longueur du peptide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transition_Validate_Product_ion_charge__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>La charge de l'ion produit {0} doit être comprise entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionDocNode_ChangePeak_Duplicate_or_out_of_order_peak_in_transition__0_" xml:space="preserve">
+    <value>Pic en double ou dans le désordre dans la transition {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionGroup_Validate_Precursor_charge__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>La charge du précurseur {0} doit être comprise entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionGroup_Validate_Precursor_decoy_mass_shift__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Le décalage de masse de leurre du précurseur {0} doit être compris entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionGroupChromInfoCalculator_AddChromInfo_Grouping_transitions_from_file__0__with_file__1__" xml:space="preserve">
+    <value>Regroupement des transitions du fichier {0} avec le fichier {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionGroupChromInfoListCalculator_AddChromInfoList_Attempt_to_add_integration_information_for_missing_file" xml:space="preserve">
+    <value>Tentative d'ajout d'informations d'intégration pour un fichier manquant.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionGroupDocNode_ChangePeak_Missing_End_Time_In_Change_Peak" xml:space="preserve">
+    <value>Temps de fin manquant lors de la modification du pic</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionGroupDocNode_ChangePeak_Missing_Start_Time_in_Change_Peak" xml:space="preserve">
+    <value>Temps de début manquant lors de la modification du pic</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionGroupDocNode_ChangePeak_No_peak_found_at__0__" xml:space="preserve">
+    <value>Aucun pic trouvé à {0:F01}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionGroupDocNode_ChangePrecursorAnnotations_File_Id__0__does_not_match_any_file_in_document_" xml:space="preserve">
+    <value>L'ID de fichier {0} ne correspond à aucun fichier du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UndoManager_BeginTransaction_Undo_transaction_may_not_be_started_in_undo_redo" xml:space="preserve">
+    <value>Une transaction d'annulation ne peut pas être démarrée pendant une annulation ou un rétablissement.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UndoManager_Commit_Commit_called_with_no_pending_undo_record" xml:space="preserve">
+    <value>Validation appelée sans enregistrement d'annulation en attente.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UndoManager_Restore_Attempt_to_index__0__beyond_length__1__" xml:space="preserve">
+    <value>Tentative d'accès à l'index {0} au-delà de la longueur {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UndoManager_Restore_Attempting_undo_redo_inside_undo_transaction" xml:space="preserve">
+    <value>Tentative d'annulation ou de rétablissement dans une transaction d'annulation.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersMethodExporter_EnsureLibraries_Failed_to_find_a_valid_MassLynx_installation" xml:space="preserve">
+    <value>Aucune installation valide de MassLynx n'a été trouvée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersMethodExporter_Wrong_Session_Type" xml:space="preserve">
+    <value>WatersConnectSessionAcquisitionMethod attendu, {0} obtenu.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersMethodExporter_EnsureLibraries_MassLynx_may_not_be_installed_correctly_The_library__0__could_not_be_found" xml:space="preserve">
+    <value>MassLynx n'est peut-être pas installé correctement. La bibliothèque {0} est introuvable.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersMethodExporter_EnsureLibraries_Waters_method_creation_software_may_not_be_installed_correctly" xml:space="preserve">
+    <value>Le logiciel Waters de création de méthodes n'est peut-être pas installé correctement.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ZipFileShare_AddFile_Failed_attempting_to_add_the_file__0_" xml:space="preserve">
+    <value>Échec de l'ajout du fichier {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ZipFileShare_AddFile_The_name___0___is_already_in_use_from_the_path__1_" xml:space="preserve">
+    <value>Le nom '{0}' est déjà utilisé par le chemin {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMoleculeTransitionListColumnHeaders_SmallMoleculeTransitionListColumnHeaders_Chemical_Formula" xml:space="preserve">
+    <value>Formule chimique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModificationMatcher_GetStaticMod_found_more_than_one_UniMod_match__add_terminus_and_or_amino_acid_specificity_to_choose_a_single_match" xml:space="preserve">
+    <value>plusieurs correspondances UniMod trouvées ; ajoutez une spécificité d'extrémité et/ou d'acide aminé pour choisir une seule correspondance</value>
+    <comment>Intended to be appended to a "Lookup failed" message as the reason for lookup failure.
+Needs Review:New resource</comment>
+  </data>
+  <data name="ModificationMatcher_GetStaticMod_found_more_than_one_UniMod_match_but_the_given_specificity___0___does_not_match_any_of_them_" xml:space="preserve">
+    <value>plusieurs correspondances UniMod trouvées, mais la spécificité indiquée ({0}) ne correspond à aucune d'entre elles.</value>
+    <comment>Intended to be appended to a "Lookup failed" message as the reason for lookup failure.
+Needs Review:New resource</comment>
+  </data>
+  <data name="ModificationMatcher_GetStaticMod_no_UniMod_match" xml:space="preserve">
+    <value>aucune correspondance UniMod</value>
+    <comment>Intended to be appended to a "Lookup failed" message as the reason for lookup failure.
+Needs Review:New resource</comment>
+  </data>
+  <data name="ImportPeptideSearch_GetLibBuilder_detected_features" xml:space="preserve">
+    <value>caractéristiques détectées</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteDlg_UpdateMoleculeType_Library_Intensity" xml:space="preserve">
+    <value>Intensité dans la bibliothèque</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideGroupBuilder_AppendSequence_Failed_to_interpret_modified_sequence__0_" xml:space="preserve">
+    <value>Impossible d'interpréter la séquence modifiée {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ThermoMassListExporter_EnsureLibraries_The_installed_Thermo_instrument_type___0___does_not_match_the_requested_output_method_type___1___" xml:space="preserve">
+    <value>Le type d'instrument Thermo installé '{0}' ne correspond pas au type de méthode de sortie demandé '{1}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Error__The_specified_instrument_type___0___does_not_match_the_installed_software___1___" xml:space="preserve">
+    <value>Erreur : le type d'instrument spécifié '{0}' ne correspond pas au logiciel installé '{1}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CommandLine_ExportInstrumentFile_Use_the_instrument_type__Thermo__to_export_a_method_with_the_installed_software_" xml:space="preserve">
+    <value>Utilisez le type d'instrument 'Thermo' pour exporter une méthode avec le logiciel installé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ThermoDllFinder_GetSoftwareInfo_The_key__0__was_not_found_in_the_Windows_registry_" xml:space="preserve">
+    <value>La clé '{0}' est introuvable dans le Registre Windows.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ThermoDllFinder_GetSoftwareInfo_The_ProgramPath__0__for_the_instrument__1__is_missing_required_files_" xml:space="preserve">
+    <value>Le ProgramPath {0} de l'instrument {1} ne contient pas les fichiers requis suivants :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ThermoDllFinder_GetSoftwareInfo_Failed_to_find_a_machine_name_key_with_a_valid_ProgramPath" xml:space="preserve">
+    <value>Impossible de trouver une clé de nom de machine ayant une valeur ProgramPath valide dans la clé de registre Windows '{0}' à partir de :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ThermoMassListExporter_EnsureLibraries_Unknown_Thermo_instrument_type___0___installed_" xml:space="preserve">
+    <value>Type d'instrument Thermo inconnu '{0}' installé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectMethodExporter_ExportMethod_Folder_ID_is_missing" xml:space="preserve">
+    <value>L'ID du dossier est manquant. Impossible de charger la méthode. Informations sur le dossier : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectMethodExporter_ParseMethod_Exported_from_Skyline" xml:space="preserve">
+    <value>Exporté depuis Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportProperties_ExportWatersConnectMethod_Cannot_use_a_template_method_from_another_server_" xml:space="preserve">
+    <value>Impossible d'utiliser une méthode modèle provenant d'un autre serveur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportProperties_ExportWatersConnectMethod_No_matching_Waters_Connect_account_is_found_for_this_URL_" xml:space="preserve">
+    <value>Aucun compte Waters Connect correspondant n'a été trouvé pour cette URL.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Alphapeptdeep_Warn_unknown_modification" xml:space="preserve">
+    <value>Avertissement : la bibliothèque prédite sera incomplète, car les modifications inconnues suivantes ont été détectées :
+
+{0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Alphapeptdeep_Warn_limited_modification" xml:space="preserve">
+    <value>Avertissement : la bibliothèque prédite risque d'être de mauvaise qualité, car les modifications suivantes ont été détectées et ne sont que partiellement prises en charge par le modèle prédictif par défaut :
+
+{0}
+
+Veuillez envisager d'utiliser la méthode d'ajustement fin (fine-tuning) fournie par Carafe pour construire cette bibliothèque.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Alphapeptdeep_Warn_continue_building" xml:space="preserve">
+    <value>Voulez-vous continuer à construire cette bibliothèque prédite ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryHelper_PreparePrecursorInputFile_Preparing_prediction_input_file" xml:space="preserve">
+    <value>Préparation du fichier d'entrée de prédiction</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryHelper_PrepareTrainingInputFile_Preparing_training_input_file" xml:space="preserve">
+    <value>Préparation du fichier d'entrée d'entraînement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CarafeLibraryBuilder_PredictSpectralLibrary_Failed_to_predict_the_library_" xml:space="preserve">
+    <value>Échec de la prédiction de la bibliothèque.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CarafeLibraryBuilder_ExecuteOsprey_Osprey__which_predicts_the_library__is_not_installed_at__0_" xml:space="preserve">
+    <value>Osprey, qui prédit la bibliothèque, n'est pas installé dans {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CarafeLibraryBuilder_ExecuteOsprey_Fine_tuning_a_model_on_the_DIA_runs_and_predicting_the_library" xml:space="preserve">
+    <value>Ajustement fin d'un modèle sur les analyses DIA et prédiction de la bibliothèque</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CarafeLibraryBuilder_ExecuteOsprey_Predicting_the_library_with_the__0__model" xml:space="preserve">
+    <value>Prédiction de la bibliothèque avec le modèle {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CarafeLibraryBuilder_CopyTunedModel_The_fine_tuned_model__0__was_not_written_" xml:space="preserve">
+    <value>Le modèle ajusté finement {0} n'a pas été écrit.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CarafeLibraryBuilder_Importing_spectral_library" xml:space="preserve">
+    <value>Importation de la bibliothèque spectrale</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PersistedViews_GetDefaults_Detailed_Log" xml:space="preserve">
+    <value>Journal détaillé</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectMethodExporter_ExportMethod_Creating_MRM_method___0___from_Skyline_document___1__" xml:space="preserve">
+    <value>Création de la méthode MRM '{0}' à partir du document Skyline '{1}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectMethodExporter_ExportMethod_Method_creation_from_Skyline_transition_list" xml:space="preserve">
+    <value>Création de méthode à partir d'une liste de transitions Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Compound_ParseObject_Compound_from_Skyline_document__0_____1_" xml:space="preserve">
+    <value>Composé issu du document Skyline {0} - {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractModificationMatcher_CreateDocNodeFromSettings_In___0_____1_" xml:space="preserve">
+    <value>Dans "{0}" : {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractModificationMatcher_CreateDocNodeFromSettings_In_entry___0___of___1_____2_" xml:space="preserve">
+    <value>Dans l'entrée "{0}" de "{1}" : {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionDocNode_GetLabel__0__1__" xml:space="preserve">
+    <value>{0} [{1}]</value>
+  </data>
+  <data name="TransitionDocNode_GetLabel_irank__0__" xml:space="preserve">
+    <value>irank {0}</value>
+    <comment>Isotope rank "irank" for transition node</comment>
+  </data>
+  <data name="TransitionDocNode_GetLabel_rank__0__" xml:space="preserve">
+    <value>rang {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideDocNode_Title" xml:space="preserve">
+    <value>Peptide</value>
+  </data>
+  <data name="PeptideDocNode_Title_Molecule" xml:space="preserve">
+    <value>Molécule</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionGroupDocNode_Title" xml:space="preserve">
+    <value>Précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionDocNode_Title" xml:space="preserve">
+    <value>Transition</value>
+  </data>
+  <data name="TransitionDocNode_Titles" xml:space="preserve">
+    <value>Transitions</value>
+  </data>
+  <data name="PersistedViews_GetLocalizedReportNames_Protein_Abundances" xml:space="preserve">
+    <value>Abondances des protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PersistedViews_GetLocalizedReportNames_Peptide_Normalized_Areas" xml:space="preserve">
+    <value>Aires normalisées des peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMoleculeTransitionListReader_IsDuplicateFragmentOnLine_The_same_fragment__product_m_z__0___is_declared_more_than_once_on_a_single_line_of_the_transition_list__See_column__1__" xml:space="preserve">
+    <value>Le même fragment (m/z du produit {0}) est déclaré plusieurs fois sur une même ligne de la liste de transitions. Voir la colonne {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMoleculeTransitionListReader_GetColumnDescription_NumberAndName__0____1__" xml:space="preserve">
+    <value>{0} "{1}"</value>
+    <comment>for showing column information in an error message, e.g. '6 "Product Charge"'</comment>
+  </data>
+  <data name="PeakBoundaryImporter_ReadFirstLine__0__or__1_" xml:space="preserve">
+    <value>{0} ou {1}</value>
+    <comment>Joins the two acceptable file-identity column names (FileName, ReplicateName) in a missing-header error; localize the word "or".
+Needs Review:New resource</comment>
+  </data>
+  <data name="TorchRuntimes_GetCudaUnavailableReason_No_NVIDIA_GPU_was_found__Predicting_on_the_GPU_needs_an_NVIDIA_GPU_and_its_driver_" xml:space="preserve">
+    <value>Aucun GPU NVIDIA n'a été trouvé. La prédiction sur le GPU nécessite un GPU NVIDIA et son pilote.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TorchRuntimes_GetCudaUnavailableReason_NVIDIA_GPU" xml:space="preserve">
+    <value>GPU NVIDIA</value>
+    <comment>Stands in for the GPU's name, as {0} in "The {0} has compute capability...", when the driver does not give it.
+Needs Review:New resource</comment>
+  </data>
+  <data name="TorchRuntimes_GetCudaUnavailableReason_The__0__has_compute_capability__1___but_predicting_on_the_GPU_needs_compute_capability__2__or_later_" xml:space="preserve">
+    <value>{0} a une capacité de calcul (compute capability) de {1}, mais la prédiction sur le GPU nécessite une capacité de calcul de {2} ou supérieure.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TorchRuntimes_GetCudaUnavailableReason_The_NVIDIA_driver_supports_CUDA__0___but_predicting_on_the_GPU_needs_a_driver_for_CUDA__1__or_later__Update_the_NVIDIA_driver_to_predict_on_the_GPU_" xml:space="preserve">
+    <value>Le pilote NVIDIA prend en charge CUDA {0}, mais la prédiction sur le GPU nécessite un pilote pour CUDA {1} ou ultérieur. Mettez à jour le pilote NVIDIA pour effectuer la prédiction sur le GPU.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TorchRuntimes_GetCudaUnavailableReason_Osprey__which_predicts_the_library__is_not_installed__so_its_NVIDIA_CUDA_runtime_packages_are_not_known_" xml:space="preserve">
+    <value>Osprey, qui prédit la bibliothèque, n'est pas installé : ses paquets d'environnement d'exécution NVIDIA CUDA ne sont donc pas connus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TorchRuntimes_InstallCuda_Downloading_the_NVIDIA_CUDA_runtime__package__0__of__1__" xml:space="preserve">
+    <value>Téléchargement de l'environnement d'exécution NVIDIA CUDA (paquet {0} sur {1})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TorchRuntimes_InstallCuda_Installing_the_NVIDIA_CUDA_runtime" xml:space="preserve">
+    <value>Installation de l'environnement d'exécution NVIDIA CUDA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyProperties_Parse_Osprey_at__0__did_not_report_its_settings___1_" xml:space="preserve">
+    <value>Osprey situé dans {0} n'a pas indiqué ses paramètres : {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyProperties_Run_Osprey_at__0__could_not_be_run_" xml:space="preserve">
+    <value>Impossible d'exécuter Osprey situé dans {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyProperty_Tooltip_Enter__0__to_give_the_argument_without_a_value_" xml:space="preserve">
+    <value>Saisissez '{0}' pour transmettre l'argument sans valeur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyProperty_Validate_The_value___0___is_not_valid_for__1___which_must_be_a_whole_number__blank__or___2__" xml:space="preserve">
+    <value>La valeur '{0}' n'est pas valide pour {1}, qui doit être un nombre entier, vide ou '{2}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchPipeline_GetSearchFastaEntries_Looking_for_the_iRT_standard_peptides_in__0_" xml:space="preserve">
+    <value>Recherche des peptides standards iRT dans {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchPipeline_IsFastaWithEntries_Comparing__0__with__1_" xml:space="preserve">
+    <value>Comparaison de {0} avec {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RunPeptideSearchPipeline_WriteSearchFasta_Writing__0_" xml:space="preserve">
+    <value>Écriture de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

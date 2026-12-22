@@ -3725,7 +3725,7 @@ namespace pwiz.Skyline.Properties {
 
         [global::System.Configuration.ApplicationScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("https://skyline.ms/_webdav/home/software/Skyline/daily/@files/")]
+        [global::System.Configuration.DefaultSettingValueAttribute("https://skyline.ms/software/Skyline-daily-net10/")]
         public string InstallUrl {
             get {
                 return ((string)(this["InstallUrl"]));

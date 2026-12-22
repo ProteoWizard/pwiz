@@ -325,7 +325,6 @@ YKL035W	YEIISQQPENVSNLSK	928.9790995	1338.686899
 YKL035W	YEIISQQPENVSNLSK	924.972	1115.5802
 YKL035W	YEIISQQPENVSNLSK	928.9790995	1123.594399
 
-
 Undo Redo : Imported results from "silac_1_to_4.mzXML"
 Summary   : Imported results from "silac_1_to_4.mzXML"
 All Info  :
@@ -439,7 +438,6 @@ Columns identified as 'Precursor m/z','Product m/z','Ignore Column','Peptide Mod
 911	1053.49	70	CRP.YEVQGEVFTKPQLWP.b9.light	95	33
 911	1181.58	71	CRP.YEVQGEVFTKPQLWP.b10.light	95	34
 911	1519.78	72	CRP.YEVQGEVFTKPQLWP.b13.light	95	37
-
 
 Undo Redo : Modified APR > AGLCQTFVYGGCR
 Summary   : Targets > APR > AGLCQTFVYGGCR > Heavy modifications : "Label:13C residue V at position 8" was added

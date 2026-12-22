@@ -1,0 +1,564 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="ChromatogramContextMenu_Collision_Cross_Section" xml:space="preserve">
+    <value>Sección eficaz de colisión</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramContextMenu_InsertIonMobilityMenuItems_Compensation_Voltage" xml:space="preserve">
+    <value>Voltaje de compensación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramContextMenu_InsertIonMobilityMenuItems_Drift_Time" xml:space="preserve">
+    <value>Tiempo de deriva</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramContextMenu_InsertIonMobilityMenuItems_Inverse_Ion_Mobility" xml:space="preserve">
+    <value>Movilidad iónica inversa</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramContextMenu_InsertIonMobilityMenuItems_Ion_Mobility" xml:space="preserve">
+    <value>Movilidad iónica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMenu_ChangeSpectrumFilter_Change_spectrum_filter" xml:space="preserve">
+    <value>Cambiar filtro de espectros</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMenu_GetEditSpectrumFilterDescription_Adding_spectrum_filter_to__0_" xml:space="preserve">
+    <value>Adición de filtro de espectros a {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMenu_GetEditSpectrumFilterDescription_Adding_spectrum_filter_to__0__precursors" xml:space="preserve">
+    <value>Adición de filtro de espectros a {0} precursores</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMenu_GetEditSpectrumFilterDescription_Editing_spectrum_filter_on__0_" xml:space="preserve">
+    <value>Edición del filtro de espectros de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMenu_GetEditSpectrumFilterDescription_Editing_spectrum_filter_on__0__precursors" xml:space="preserve">
+    <value>Edición del filtro de espectros de {0} precursores</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMenu_SetSynchronizedIntegration_Change_synchronized_integration_to__0_" xml:space="preserve">
+    <value>Cambiar integración sincronizada a {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_acceptPeptidesMenuItem_Click_Accept_peptides" xml:space="preserve">
+    <value>Aceptar péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_AddGroupByMenuItems_All_Replicates" xml:space="preserve">
+    <value>Todas las réplicas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ApplyPeak_Applying_Peak" xml:space="preserve">
+    <value>Aplicando pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ApplyPeak_Failed_to_apply_peak_" xml:space="preserve">
+    <value>No se pudo aplicar el pico.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_BuildChromatogramMenu_Apply_Peak_to_" xml:space="preserve">
+    <value>Aplicar pico a </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_EditDelete_Delete__0__" xml:space="preserve">
+    <value>Eliminar {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_EditDelete_items" xml:space="preserve">
+    <value>elementos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_EditNote_Edit_Note" xml:space="preserve">
+    <value>Editar nota</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_editToolStripMenuItem_DropDownOpening_Apply_Peak_to_Group" xml:space="preserve">
+    <value>Aplicar pico al grupo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ExpandProteins_The_number_of_targets_exceeds_the_limit_for_this_operation_" xml:space="preserve">
+    <value>El número de dianas supera el límite para esta operación.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_generateDecoysMenuItem_Click_Are_you_sure_you_want_to_continue" xml:space="preserve">
+    <value>¿Está seguro de que desea continuar?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_generateDecoysMenuItem_Click_The_document_must_contain_peptides_to_generate_decoys_" xml:space="preserve">
+    <value>El documento debe contener péptidos para generar señuelos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_generateDecoysMenuItem_Click_This_operation_will_replace_the_existing_decoys" xml:space="preserve">
+    <value>Esta operación reemplazará los señuelos existentes.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ModifyPeptide_Modify__0__" xml:space="preserve">
+    <value>Modificar {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ModifyPeptide_Modify_Small_Molecule" xml:space="preserve">
+    <value>Modificar molécula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ModifySmallMoleculeTransitionGroup_Modify_Custom_Ion_Precursor" xml:space="preserve">
+    <value>Modificar precursor de ion personalizado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ModifyTransition_Modify_product_ion__0_" xml:space="preserve">
+    <value>Modificar ion producto {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ModifyTransition_Modify_Transition" xml:space="preserve">
+    <value>Modificar transición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Empty_sequence_found_at_line__0__" xml:space="preserve">
+    <value>Se encontró una secuencia vacía en la línea {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Failed_reading_Skyline_document_from_the_clipboard_" xml:space="preserve">
+    <value>No se pudo leer el documento de Skyline del Portapapeles.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Paste__0__" xml:space="preserve">
+    <value>Pegar {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Paste_FASTA" xml:space="preserve">
+    <value>Pegar FASTA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Paste_peptide_list" xml:space="preserve">
+    <value>Pegar lista de péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Paste_proteins" xml:space="preserve">
+    <value>Pegar proteínas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Paste_transition_list" xml:space="preserve">
+    <value>Pegar lista de transiciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_peptides" xml:space="preserve">
+    <value>péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Protein_sequence_not_found" xml:space="preserve">
+    <value>No se encontró la secuencia de la proteína.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_proteins" xml:space="preserve">
+    <value>proteínas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_The_protein_sequence_must_be_the_last_value_in_each_line" xml:space="preserve">
+    <value>La secuencia de la proteína debe ser el último valor de cada línea.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Unexpected_character_period_found" xml:space="preserve">
+    <value>Se encontró un carácter '.' inesperado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_PickPeakInChromatograms_Apply_picked_peak" xml:space="preserve">
+    <value>Aplicar pico seleccionado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_removeDuplicatePeptidesMenuItem_Click_Remove_duplicate_peptides" xml:space="preserve">
+    <value>Quitar péptidos duplicados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_removeEmptyPeptidesMenuItem_Click_Remove_empty_peptides" xml:space="preserve">
+    <value>Quitar péptidos vacíos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_removeEmptyProteinsMenuItem_Click_Remove_empty_proteins" xml:space="preserve">
+    <value>Quitar proteínas vacías</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_RemoveMissingResults_Remove_missing_results" xml:space="preserve">
+    <value>Quitar resultados faltantes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_RemovePeak_Remove_all_peaks_from__0__" xml:space="preserve">
+    <value>Quitar todos los picos de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_RemovePeak_Remove_peak_from__0__" xml:space="preserve">
+    <value>Quitar pico de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_removePeakContextMenuItem_Click_Remove_all_peaks_from__0_" xml:space="preserve">
+    <value>Quitar todos los picos de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_removePeaksGraphMenuItem_DropDownOpening_All" xml:space="preserve">
+    <value>Todo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_removeRepeatedPeptidesMenuItem_Click_Remove_repeated_peptides" xml:space="preserve">
+    <value>Quitar péptidos repetidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowCompareModelsDlg_The_document_must_be_fully_loaded_in_order_to_compare_model_peak_picking_" xml:space="preserve">
+    <value>El documento debe estar totalmente cargado para comparar la selección de picos de los modelos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowCompareModelsDlg_The_document_must_have_targets_in_order_to_compare_model_peak_picking_" xml:space="preserve">
+    <value>El documento debe contener dianas para comparar la selección de picos de los modelos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowGenerateDecoysDlg_Generate_Decoys" xml:space="preserve">
+    <value>Generar señuelos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowRefineDlg_Refine" xml:space="preserve">
+    <value>Refinar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowRefineDlg_Refining_document" xml:space="preserve">
+    <value>Refinando documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowReintegrateDialog_Reintegrate_peaks" xml:space="preserve">
+    <value>Reintegrar picos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowReintegrateDialog_The_document_must_be_fully_loaded_before_it_can_be_re_integrated_" xml:space="preserve">
+    <value>El documento debe estar totalmente cargado para poder reintegrarlo.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowReintegrateDialog_Unexpected_document_change_during_operation_" xml:space="preserve">
+    <value>Cambio inesperado del documento durante la operación.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowRenameProteinsDlg_Rename_proteins" xml:space="preserve">
+    <value>Cambiar nombre de proteínas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowUniquePeptidesDlg_Choose_a_background_proteome_in_the_Digestions_tab_of_the_Peptide_Settings" xml:space="preserve">
+    <value>Elija un proteoma de fondo en la pestaña Digestión de Configuración de péptidos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowUniquePeptidesDlg_Inspecting_peptide_uniqueness_requires_a_background_proteome" xml:space="preserve">
+    <value>Para inspeccionar la unicidad de los péptidos se requiere un proteoma de fondo.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_sortProteinsByAccessionToolStripMenuItem_Click_Sort_proteins_by_accession" xml:space="preserve">
+    <value>Ordenar proteínas por número de acceso</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_sortProteinsByGeneToolStripMenuItem_Click_Sort_proteins_by_gene" xml:space="preserve">
+    <value>Ordenar proteínas por gen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_sortProteinsByPreferredNameToolStripMenuItem_Click_Sort_proteins_by_preferred_name" xml:space="preserve">
+    <value>Ordenar proteínas por nombre preferido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_sortProteinsMenuItem_Click_Sort_proteins_by_name" xml:space="preserve">
+    <value>Ordenar proteínas por nombre</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Unexpected_character__0__found_on_line__1__" xml:space="preserve">
+    <value>Se encontró un carácter '{0}' inesperado en la línea {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefineMenu_ShowGenerateDecoysDlg_Are_you_sure_you_want_to_add_decoys_to_this_document_" xml:space="preserve">
+    <value>¿Está seguro de que desea agregar señuelos a este documento?
+    
+Este documento usa límites de pico procedentes de bibliotecas espectrales. Cuando se usan estos límites, Skyline no realiza su propia detección de picos.
+
+Para poder entrenar eficazmente un modelo de puntuación de picos, siga estos pasos:
+
+1. Vaya a la pestaña "Configuración &gt; Configuración de péptidos - Bibliotecas" y haga clic en "Editar lista".
+2. Seleccione una biblioteca, haga clic en "Editar" y desactive la casilla "Usar límites de pico explícitos".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefineMenu_ShowGenerateDecoysDlg_Add_Decoys" xml:space="preserve">
+    <value>Agregar señuelos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefineMenu_ShowReintegrateDialog_Waiting_for_document_to_finish_loading" xml:space="preserve">
+    <value>Esperando a que termine de cargarse el documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Shortcuts_Title" xml:space="preserve">
+    <value>Métodos abreviados de teclado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Shortcuts_Header_Menu" xml:space="preserve">
+    <value>Menú</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Shortcuts_Header_Shortcut" xml:space="preserve">
+    <value>Método abreviado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="KeyboardShortcutDocumentation_GenerateKeyboardShortcutHtml_Keyboard_Shortcuts" xml:space="preserve">
+    <value>Métodos abreviados de teclado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Shortcuts_Table_Title" xml:space="preserve">
+    <value>Métodos abreviados de teclado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Mnemonics_Table_Title" xml:space="preserve">
+    <value>Teclas de acceso de menú</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Mnemonics_Header_Menu" xml:space="preserve">
+    <value>Menú</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Mnemonics_Header_Mnemonic" xml:space="preserve">
+    <value>Tecla de acceso</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Shortcuts_Explanation_Intro" xml:space="preserve">
+    <value>Skyline ofrece dos tipos de acceso por teclado a los comandos de menú:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Shortcuts_Explanation_Shortcuts" xml:space="preserve">
+    <value>Los métodos abreviados de teclado son combinaciones de teclas de una sola pulsación (como Ctrl+N) que permiten ejecutar directamente las acciones de menú. Estos métodos abreviados se muestran a la derecha del texto de cada comando en los propios menús.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Shortcuts_Explanation_Mnemonics" xml:space="preserve">
+    <value>Las teclas de acceso son letras subrayadas en el texto de los menús que se hacen visibles al presionar la tecla Alt. Estas letras permiten desplazarse por los menús con el teclado, o aprender las secuencias completas de teclas para acceder a cualquier comando de menú sin usar el mouse.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_GridView_Table_Title" xml:space="preserve">
+    <value>Controles de GridView</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_GridView_Header_Action" xml:space="preserve">
+    <value>Acción</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_EnterEditMode" xml:space="preserve">
+    <value>Entrar en modo de edición en la celda</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_SelectAll" xml:space="preserve">
+    <value>Seleccionar todo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToEndOfColumn" xml:space="preserve">
+    <value>Ir al final de la columna</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_SelectToEndOfColumn" xml:space="preserve">
+    <value>Seleccionar hasta el final de la columna</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_FillDown" xml:space="preserve">
+    <value>Rellenar hacia abajo (como en Excel)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_FillRight" xml:space="preserve">
+    <value>Rellenar hacia la derecha (como en Excel)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToBeginningOfColumn" xml:space="preserve">
+    <value>Ir al principio de la columna</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_SelectToBeginningOfColumn" xml:space="preserve">
+    <value>Seleccionar hasta el principio de la columna</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToBeginningOfRow" xml:space="preserve">
+    <value>Ir al principio de la fila</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_SelectToBeginningOfRow" xml:space="preserve">
+    <value>Seleccionar hasta el principio de la fila</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToEndOfRow" xml:space="preserve">
+    <value>Ir al final de la fila</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_SelectToEndOfRow" xml:space="preserve">
+    <value>Seleccionar hasta el final de la fila</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_CancelEditMode" xml:space="preserve">
+    <value>Cancelar modo de edición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_ConfirmEditMoveDown" xml:space="preserve">
+    <value>Confirmar edición e ir hacia abajo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_ConfirmEditMoveRight" xml:space="preserve">
+    <value>Confirmar edición e ir a la derecha</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_ConfirmEditMoveLeft" xml:space="preserve">
+    <value>Confirmar edición e ir a la izquierda</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveUpOneCell" xml:space="preserve">
+    <value>Subir una celda</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveDownOneCell" xml:space="preserve">
+    <value>Bajar una celda</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveLeftOneCell" xml:space="preserve">
+    <value>Ir una celda a la izquierda</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveRightOneCell" xml:space="preserve">
+    <value>Ir una celda a la derecha</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToFirstCellInRow" xml:space="preserve">
+    <value>Ir a la primera celda de la fila</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToLastCellInRow" xml:space="preserve">
+    <value>Ir a la última celda de la fila</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToFirstCellInGrid" xml:space="preserve">
+    <value>Ir a la primera celda de la cuadrícula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToLastCellInGrid" xml:space="preserve">
+    <value>Ir a la última celda de la cuadrícula</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_ClearCell" xml:space="preserve">
+    <value>Borrar celda (o entrar en modo de edición)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_SelectRow" xml:space="preserve">
+    <value>Seleccionar fila</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

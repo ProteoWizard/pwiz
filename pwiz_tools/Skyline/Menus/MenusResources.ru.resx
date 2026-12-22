@@ -1,0 +1,564 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="ChromatogramContextMenu_Collision_Cross_Section" xml:space="preserve">
+    <value>Сечение столкновения</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramContextMenu_InsertIonMobilityMenuItems_Compensation_Voltage" xml:space="preserve">
+    <value>Компенсирующее напряжение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramContextMenu_InsertIonMobilityMenuItems_Drift_Time" xml:space="preserve">
+    <value>Время дрейфа</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramContextMenu_InsertIonMobilityMenuItems_Inverse_Ion_Mobility" xml:space="preserve">
+    <value>Обратная ионная подвижность</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramContextMenu_InsertIonMobilityMenuItems_Ion_Mobility" xml:space="preserve">
+    <value>Ионная подвижность</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMenu_ChangeSpectrumFilter_Change_spectrum_filter" xml:space="preserve">
+    <value>Изменить фильтр спектров</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMenu_GetEditSpectrumFilterDescription_Adding_spectrum_filter_to__0_" xml:space="preserve">
+    <value>Добавление фильтра спектров к {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMenu_GetEditSpectrumFilterDescription_Adding_spectrum_filter_to__0__precursors" xml:space="preserve">
+    <value>Добавление фильтра спектров к прекурсорам ({0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMenu_GetEditSpectrumFilterDescription_Editing_spectrum_filter_on__0_" xml:space="preserve">
+    <value>Изменение фильтра спектров для {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMenu_GetEditSpectrumFilterDescription_Editing_spectrum_filter_on__0__precursors" xml:space="preserve">
+    <value>Изменение фильтра спектров для прекурсоров ({0})</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditMenu_SetSynchronizedIntegration_Change_synchronized_integration_to__0_" xml:space="preserve">
+    <value>Изменение синхронизированного интегрирования на {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_acceptPeptidesMenuItem_Click_Accept_peptides" xml:space="preserve">
+    <value>Принять пептиды</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_AddGroupByMenuItems_All_Replicates" xml:space="preserve">
+    <value>Все повторы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ApplyPeak_Applying_Peak" xml:space="preserve">
+    <value>Применение пика</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ApplyPeak_Failed_to_apply_peak_" xml:space="preserve">
+    <value>Не удалось применить пик.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_BuildChromatogramMenu_Apply_Peak_to_" xml:space="preserve">
+    <value>Применить пик к </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_EditDelete_Delete__0__" xml:space="preserve">
+    <value>Удалить {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_EditDelete_items" xml:space="preserve">
+    <value>элементы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_EditNote_Edit_Note" xml:space="preserve">
+    <value>Изменить примечание</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_editToolStripMenuItem_DropDownOpening_Apply_Peak_to_Group" xml:space="preserve">
+    <value>Применить пик к группе</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ExpandProteins_The_number_of_targets_exceeds_the_limit_for_this_operation_" xml:space="preserve">
+    <value>Число целевых объектов превышает допустимый предел для этой операции.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_generateDecoysMenuItem_Click_Are_you_sure_you_want_to_continue" xml:space="preserve">
+    <value>Вы действительно хотите продолжить?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_generateDecoysMenuItem_Click_The_document_must_contain_peptides_to_generate_decoys_" xml:space="preserve">
+    <value>Для создания ложных пептидов документ должен содержать пептиды.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_generateDecoysMenuItem_Click_This_operation_will_replace_the_existing_decoys" xml:space="preserve">
+    <value>Эта операция заменит существующие ложные последовательности.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ModifyPeptide_Modify__0__" xml:space="preserve">
+    <value>Модифицировать {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ModifyPeptide_Modify_Small_Molecule" xml:space="preserve">
+    <value>Модифицировать молекулу</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ModifySmallMoleculeTransitionGroup_Modify_Custom_Ion_Precursor" xml:space="preserve">
+    <value>Модифицировать пользовательский ион-прекурсор</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ModifyTransition_Modify_product_ion__0_" xml:space="preserve">
+    <value>Модифицировать ион-продукт {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ModifyTransition_Modify_Transition" xml:space="preserve">
+    <value>Модифицировать переход</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Empty_sequence_found_at_line__0__" xml:space="preserve">
+    <value>Пустая последовательность в строке {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Failed_reading_Skyline_document_from_the_clipboard_" xml:space="preserve">
+    <value>Не удалось прочитать документ Skyline из буфера обмена.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Paste__0__" xml:space="preserve">
+    <value>Вставить {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Paste_FASTA" xml:space="preserve">
+    <value>Вставить FASTA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Paste_peptide_list" xml:space="preserve">
+    <value>Вставить список пептидов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Paste_proteins" xml:space="preserve">
+    <value>Вставить белки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Paste_transition_list" xml:space="preserve">
+    <value>Вставить список переходов</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_peptides" xml:space="preserve">
+    <value>пептиды</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Protein_sequence_not_found" xml:space="preserve">
+    <value>Последовательность белка не найдена.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_proteins" xml:space="preserve">
+    <value>белки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_The_protein_sequence_must_be_the_last_value_in_each_line" xml:space="preserve">
+    <value>Последовательность белка должна быть последним значением в каждой строке.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Paste_Unexpected_character_period_found" xml:space="preserve">
+    <value>Обнаружен непредвиденный символ '.'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_PickPeakInChromatograms_Apply_picked_peak" xml:space="preserve">
+    <value>Применить выбранный пик</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_removeDuplicatePeptidesMenuItem_Click_Remove_duplicate_peptides" xml:space="preserve">
+    <value>Удалить дублирующиеся пептиды</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_removeEmptyPeptidesMenuItem_Click_Remove_empty_peptides" xml:space="preserve">
+    <value>Удалить пустые пептиды</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_removeEmptyProteinsMenuItem_Click_Remove_empty_proteins" xml:space="preserve">
+    <value>Удалить пустые белки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_RemoveMissingResults_Remove_missing_results" xml:space="preserve">
+    <value>Удалить отсутствующие результаты</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_RemovePeak_Remove_all_peaks_from__0__" xml:space="preserve">
+    <value>Удалить все пики из {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_RemovePeak_Remove_peak_from__0__" xml:space="preserve">
+    <value>Удалить пик из {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_removePeakContextMenuItem_Click_Remove_all_peaks_from__0_" xml:space="preserve">
+    <value>Удалить все пики из {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_removePeaksGraphMenuItem_DropDownOpening_All" xml:space="preserve">
+    <value>Все</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_removeRepeatedPeptidesMenuItem_Click_Remove_repeated_peptides" xml:space="preserve">
+    <value>Удалить повторяющиеся пептиды</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowCompareModelsDlg_The_document_must_be_fully_loaded_in_order_to_compare_model_peak_picking_" xml:space="preserve">
+    <value>Для сравнения выбора пиков моделями документ должен быть полностью загружен.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowCompareModelsDlg_The_document_must_have_targets_in_order_to_compare_model_peak_picking_" xml:space="preserve">
+    <value>Для сравнения выбора пиков моделями документ должен содержать целевые объекты.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowGenerateDecoysDlg_Generate_Decoys" xml:space="preserve">
+    <value>Создание ложных последовательностей</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowRefineDlg_Refine" xml:space="preserve">
+    <value>Уточнение</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowRefineDlg_Refining_document" xml:space="preserve">
+    <value>Уточнение документа</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowReintegrateDialog_Reintegrate_peaks" xml:space="preserve">
+    <value>Повторное интегрирование пиков</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowReintegrateDialog_The_document_must_be_fully_loaded_before_it_can_be_re_integrated_" xml:space="preserve">
+    <value>Перед повторным интегрированием документ должен быть полностью загружен.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowReintegrateDialog_Unexpected_document_change_during_operation_" xml:space="preserve">
+    <value>Непредвиденное изменение документа во время операции.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowRenameProteinsDlg_Rename_proteins" xml:space="preserve">
+    <value>Переименовать белки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowUniquePeptidesDlg_Choose_a_background_proteome_in_the_Digestions_tab_of_the_Peptide_Settings" xml:space="preserve">
+    <value>Выберите фоновый протеом на вкладке "Расщепление" в окне "Настройки пептидов".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ShowUniquePeptidesDlg_Inspecting_peptide_uniqueness_requires_a_background_proteome" xml:space="preserve">
+    <value>Для проверки уникальности пептидов требуется фоновый протеом.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_sortProteinsByAccessionToolStripMenuItem_Click_Sort_proteins_by_accession" xml:space="preserve">
+    <value>Сортировать белки по идентификатору</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_sortProteinsByGeneToolStripMenuItem_Click_Sort_proteins_by_gene" xml:space="preserve">
+    <value>Сортировать белки по гену</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_sortProteinsByPreferredNameToolStripMenuItem_Click_Sort_proteins_by_preferred_name" xml:space="preserve">
+    <value>Сортировать белки по предпочтительному имени</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_sortProteinsMenuItem_Click_Sort_proteins_by_name" xml:space="preserve">
+    <value>Сортировать белки по имени</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_Unexpected_character__0__found_on_line__1__" xml:space="preserve">
+    <value>Непредвиденный символ '{0}' в строке {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefineMenu_ShowGenerateDecoysDlg_Are_you_sure_you_want_to_add_decoys_to_this_document_" xml:space="preserve">
+    <value>Вы действительно хотите добавить ложные последовательности в этот документ?
+    
+В этом документе используются границы пиков из спектральных библиотек. При использовании этих границ Skyline не выполняет собственное обнаружение пиков.
+
+Чтобы подготовиться к эффективному обучению модели оценки пиков, выполните следующие действия:
+
+1. Перейдите на вкладку "Настройки &gt; Настройки пептидов - Библиотека" и нажмите "Изменить список".
+2. Выберите библиотеку, нажмите "Изменить" и снимите флажок "Использовать явные границы пика".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefineMenu_ShowGenerateDecoysDlg_Add_Decoys" xml:space="preserve">
+    <value>Добавление ложных последовательностей</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RefineMenu_ShowReintegrateDialog_Waiting_for_document_to_finish_loading" xml:space="preserve">
+    <value>Ожидание завершения загрузки документа</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Shortcuts_Title" xml:space="preserve">
+    <value>Сочетания клавиш</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Shortcuts_Header_Menu" xml:space="preserve">
+    <value>Меню</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Shortcuts_Header_Shortcut" xml:space="preserve">
+    <value>Сочетание клавиш</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="KeyboardShortcutDocumentation_GenerateKeyboardShortcutHtml_Keyboard_Shortcuts" xml:space="preserve">
+    <value>Сочетания клавиш</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Shortcuts_Table_Title" xml:space="preserve">
+    <value>Сочетания клавиш</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Mnemonics_Table_Title" xml:space="preserve">
+    <value>Клавиши доступа в меню</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Mnemonics_Header_Menu" xml:space="preserve">
+    <value>Меню</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Mnemonics_Header_Mnemonic" xml:space="preserve">
+    <value>Клавиша доступа</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Shortcuts_Explanation_Intro" xml:space="preserve">
+    <value>Skyline предоставляет два способа доступа к командам меню с клавиатуры:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Shortcuts_Explanation_Shortcuts" xml:space="preserve">
+    <value>Сочетания клавиш — это комбинации клавиш, нажимаемые одновременно (например, Ctrl+N), которые позволяют выполнять команды меню напрямую. Эти сочетания отображаются в меню справа от текста команды.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_Shortcuts_Explanation_Mnemonics" xml:space="preserve">
+    <value>Клавиши доступа — это подчеркнутые буквы в тексте меню, которые становятся видны при нажатии клавиши Alt. С их помощью можно перемещаться по меню с клавиатуры или запомнить полные последовательности нажатий для доступа к любой команде меню без мыши.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_GridView_Table_Title" xml:space="preserve">
+    <value>Элементы управления GridView</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Keyboard_GridView_Header_Action" xml:space="preserve">
+    <value>Действие</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_EnterEditMode" xml:space="preserve">
+    <value>Перейти в режим редактирования ячейки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_SelectAll" xml:space="preserve">
+    <value>Выделить все</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToEndOfColumn" xml:space="preserve">
+    <value>Перейти в конец столбца</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_SelectToEndOfColumn" xml:space="preserve">
+    <value>Выделить до конца столбца</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_FillDown" xml:space="preserve">
+    <value>Заполнить вниз (как в Excel)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_FillRight" xml:space="preserve">
+    <value>Заполнить вправо (как в Excel)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToBeginningOfColumn" xml:space="preserve">
+    <value>Перейти в начало столбца</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_SelectToBeginningOfColumn" xml:space="preserve">
+    <value>Выделить до начала столбца</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToBeginningOfRow" xml:space="preserve">
+    <value>Перейти в начало строки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_SelectToBeginningOfRow" xml:space="preserve">
+    <value>Выделить до начала строки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToEndOfRow" xml:space="preserve">
+    <value>Перейти в конец строки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_SelectToEndOfRow" xml:space="preserve">
+    <value>Выделить до конца строки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_CancelEditMode" xml:space="preserve">
+    <value>Выйти из режима редактирования</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_ConfirmEditMoveDown" xml:space="preserve">
+    <value>Подтвердить изменение и перейти вниз</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_ConfirmEditMoveRight" xml:space="preserve">
+    <value>Подтвердить изменение и перейти вправо</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_ConfirmEditMoveLeft" xml:space="preserve">
+    <value>Подтвердить изменение и перейти влево</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveUpOneCell" xml:space="preserve">
+    <value>Перейти на одну ячейку вверх</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveDownOneCell" xml:space="preserve">
+    <value>Перейти на одну ячейку вниз</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveLeftOneCell" xml:space="preserve">
+    <value>Перейти на одну ячейку влево</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveRightOneCell" xml:space="preserve">
+    <value>Перейти на одну ячейку вправо</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToFirstCellInRow" xml:space="preserve">
+    <value>Перейти к первой ячейке строки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToLastCellInRow" xml:space="preserve">
+    <value>Перейти к последней ячейке строки</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToFirstCellInGrid" xml:space="preserve">
+    <value>Перейти к первой ячейке таблицы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_MoveToLastCellInGrid" xml:space="preserve">
+    <value>Перейти к последней ячейке таблицы</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_ClearCell" xml:space="preserve">
+    <value>Очистить ячейку (или перейти в режим редактирования)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GridView_Action_SelectRow" xml:space="preserve">
+    <value>Выделить строку</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

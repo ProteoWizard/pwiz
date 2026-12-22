@@ -1,0 +1,877 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="AnnotationDef_AnnotationTarget_PrecursorResults" xml:space="preserve">
+    <value>Résultats du précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnnotationDef_AnnotationTarget_Replicates" xml:space="preserve">
+    <value>Réplicats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnnotationDef_AnnotationTarget_TransitionResults" xml:space="preserve">
+    <value>Résultats des transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnnotationDef_ValidationErrorMessage_Invalid_value" xml:space="preserve">
+    <value>Valeur non valide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnnotationDef_ValidationErrorMessage_Value_must_be_a_number" xml:space="preserve">
+    <value>La valeur doit être un nombre</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionEnergyRegression_Validate_Collision_energy_regression_contains_multiple_coefficients_for_charge__0__" xml:space="preserve">
+    <value>La régression de l'énergie de collision contient plusieurs coefficients pour la charge {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionEnergyRegression_Validate_Collision_energy_regressions_require_at_least_one_regression_function" xml:space="preserve">
+    <value>Les régressions de l'énergie de collision nécessitent au moins une fonction de régression.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataSettings_ChangePanoramaPublishUri_The_URI__0__is_not_well_formed_" xml:space="preserve">
+    <value>L'URI {0} n'est pas correctement formé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentAnnotationUpdater_UpdateAnnotations_Updating_calculated_annotations" xml:space="preserve">
+    <value>Mise à jour des annotations calculées</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DriftTimeWindowWidthCalculator_Validate_Fixed window_width_must_be_non_negative_" xml:space="preserve">
+    <value>La largeur de fenêtre fixe ne doit pas être négative.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Enzyme_Validate_Enzyme_must_have_C_terminal_cleavage_to_have_C_terminal_restrictions_" xml:space="preserve">
+    <value>L'enzyme doit cliver en C-terminal pour pouvoir avoir des restrictions C-terminales.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Enzyme_Validate_Enzyme_must_have_N_terminal_cleavage_to_have_N_terminal_restrictions_" xml:space="preserve">
+    <value>L'enzyme doit cliver en N-terminal pour pouvoir avoir des restrictions N-terminales.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Enzyme_Validate_Enzymes_must_have_at_least_one_cleavage_point" xml:space="preserve">
+    <value>Les enzymes doivent avoir au moins un site de clivage.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitMods_ChangeModifications_Modification_type__0__not_found" xml:space="preserve">
+    <value>Type de modification {0} introuvable.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentLoss_ItemDescription_Include_by_default" xml:space="preserve">
+    <value>Inclure par défaut</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentLoss_Validate_Neutral_losses_must_be_greater_than_or_equal_to__0__" xml:space="preserve">
+    <value>Les pertes de neutre doivent être supérieures ou égales à {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentLoss_Validate_Neutral_losses_must_be_less_than_or_equal_to__0__" xml:space="preserve">
+    <value>Les pertes de neutre doivent être inférieures ou égales à {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentLoss_Validate_Neutral_losses_must_specify_a_formula_or_valid_monoisotopic_and_average_masses" xml:space="preserve">
+    <value>Les pertes de neutre doivent spécifier une formule ou des masses monoisotopique et moyenne valides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionExtension_LOCALIZED_VALUES_None" xml:space="preserve">
+    <value>Aucun</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_DDA_TOOLTIP" xml:space="preserve">
+    <value>Acquisition dépendante des données : les chromatogrammes MS2 sont extraits mais ne sont pas utilisés pour la quantification</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_EI_TOOLTIP" xml:space="preserve">
+    <value>Ionisation électronique : les données MS1 sont supposées fragmentées par EI et sont traitées comme des données MS2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_DIA_TOOLTIP" xml:space="preserve">
+    <value>Acquisition indépendante des données : les spectres MS2 contribuent aux chromatogrammes de tous les précurseurs dont les valeurs m/z se trouvent dans la fenêtre d'isolement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_FromName__0__is_not_a_valid_Full_Scan_Acquisition_Method" xml:space="preserve">
+    <value>{0} n'est pas une méthode d'acquisition en balayage complet valide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_PRM_TOOLTIP" xml:space="preserve">
+    <value>Parallel reaction monitoring : les spectres MS2 contribuent aux précurseurs dont le m/z se trouve dans la limite de "tolérance de correspondance avec la méthode" de l'ion sélectionné</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_SureQuant_TOOLTIP" xml:space="preserve">
+    <value>Semblable à "PRM", mais avec les paramètres "acquisition déclenchée" et "tolérance de correspondance avec la méthode" adaptés aux méthodes Thermo SureQuant</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanAcquisitionMethod_Targeted_TOOLTIP" xml:space="preserve">
+    <value>Les spectres MS2 contribuent au chromatogramme du seul précurseur dont le m/z est le plus proche de l'ion de sélection</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanPrecursorIsotopesExtension_LOCALIZED_VALUES_Count" xml:space="preserve">
+    <value>Nombre</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanPrecursorIsotopesExtension_LOCALIZED_VALUES_None" xml:space="preserve">
+    <value>Aucun</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanPrecursorIsotopesExtension_LOCALIZED_VALUES_Percent" xml:space="preserve">
+    <value>Pourcentage</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityFilter_IonMobilityUnitsL10NString_None" xml:space="preserve">
+    <value>Aucun</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityFilter_IonMobilityUnitsString__1_K0__Vs_cm_2_" xml:space="preserve">
+    <value>1/K0 (Vs/cm^2)</value>
+  </data>
+  <data name="IonMobilityFilter_IonMobilityUnitsString_Compensation_Voltage__V_" xml:space="preserve">
+    <value>Tension de compensation (V)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_Isolation_scheme_can_specify_multiplexed_windows_only_for_prespecified_isolation_windows" xml:space="preserve">
+    <value>Le schéma d'isolement ne peut spécifier des fenêtres multiplexées que pour des fenêtres d'isolement prédéfinies</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_Isolation_scheme_cannot_have_a_filter_and_a_prespecifed_isolation_window" xml:space="preserve">
+    <value>Le schéma d'isolement ne peut pas avoir à la fois un filtre et une fenêtre d'isolement prédéfinie</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_Isolation_scheme_cannot_have_a_right_filter_without_a_left_filter" xml:space="preserve">
+    <value>Le schéma d'isolement ne peut pas avoir de filtre droit sans filtre gauche</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_Isolation_scheme_for_all_ions_cannot_contain_isolation_windows" xml:space="preserve">
+    <value>Le schéma d'isolement pour tous les ions ne peut pas contenir de fenêtres d'isolement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_Multiplexed_windows_require_at_least_one_window_per_scan" xml:space="preserve">
+    <value>Les fenêtres multiplexées nécessitent au moins une fenêtre par scan</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_The_number_of_prespecified_isolation_windows_must_be_a_multiple_of_the_windows_per_scan_in_multiplexed_sampling" xml:space="preserve">
+    <value>Le nombre de fenêtres d'isolement prédéfinies doit être un multiple du nombre de fenêtres par scan en échantillonnage multiplexé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_The_precursor_m_z_filter_must_be_between__0__and__1_" xml:space="preserve">
+    <value>Le filtre m/z du précurseur doit être compris entre {0} et {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationScheme_DoValidate_Windows_per_scan_requires_multiplexed_isolation_windows" xml:space="preserve">
+    <value>Le paramètre Fenêtres par scan nécessite des fenêtres d'isolement multiplexées</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWindow_DoValidate_Isolation_window_Start_value_is_greater_than_the_End_value" xml:space="preserve">
+    <value>La valeur Début de la fenêtre d'isolement est supérieure à la valeur Fin.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWindow_DoValidate_Target_value_is_not_within_the_range_of_the_isolation_window" xml:space="preserve">
+    <value>La valeur Cible n'est pas comprise dans la plage de la fenêtre d'isolement.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWindow_TargetMatches_Isolation_window_requires_a_Target_value" xml:space="preserve">
+    <value>La fenêtre d'isolement nécessite une valeur Cible.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeEnrichmentItem_DoValidate_Atom_percent_enrichment__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>L'enrichissement en pourcentage atomique {0} doit être compris entre {1} et {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeEnrichmentItem_DoValidate_Isotope_enrichment_is_not_supported_for_the_symbol__0__" xml:space="preserve">
+    <value>L'enrichissement isotopique n'est pas pris en charge pour le symbole {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeEnrichmentItem_ToString__0__1__Percent" xml:space="preserve">
+    <value>{0} = {1} %</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListPropertyType_GetAnnotationTypeName_Number" xml:space="preserve">
+    <value>Nombre</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListPropertyType_GetAnnotationTypeName_Text" xml:space="preserve">
+    <value>Texte</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListPropertyType_GetAnnotationTypeName_True_False" xml:space="preserve">
+    <value>Vrai/Faux</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListPropertyType_GetAnnotationTypeName_Value_List" xml:space="preserve">
+    <value>Liste de valeurs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ListPropertyType_Label_Lookup__" xml:space="preserve">
+    <value>Référence : </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Loss_FormulaUnknown" xml:space="preserve">
+    <value>(Inconnu)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossInclusionExtension_LOCALIZED_VALUES_Always" xml:space="preserve">
+    <value>Toujours</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossInclusionExtension_LOCALIZED_VALUES_Matching_Library" xml:space="preserve">
+    <value>Selon la bibliothèque</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossInclusionExtension_LOCALIZED_VALUES_Never" xml:space="preserve">
+    <value>Jamais</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_ReadXml_Multiple_charge_states_for_custom_ions_are_no_longer_supported_" xml:space="preserve">
+    <value>Les états de charge multiples pour les ions personnalisés ne sont plus pris en charge.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_Validate_Reporter_ion_masses_must_be_greater_than_or_equal_to__0__" xml:space="preserve">
+    <value>Les masses des ions rapporteurs doivent être supérieures ou égales à {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_Validate_Reporter_ion_masses_must_be_less_than_or_equal_to__0__" xml:space="preserve">
+    <value>Les masses des ions rapporteurs doivent être inférieures ou égales à {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_Validate_Reporter_ions_must_specify_a_formula_or_valid_monoisotopic_and_average_masses" xml:space="preserve">
+    <value>Les ions rapporteurs doivent spécifier une formule ou des masses monoisotopique et moyenne valides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_Validate_Special_fragment_ions_must_have_at_least_one_fragmentation_residue" xml:space="preserve">
+    <value>Les ions fragments spéciaux doivent avoir au moins un résidu de fragmentation.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_Validate_Special_fragment_ions_must_specify_the_terminal_side_of_the_amino_acid_residue_on_which_fragmentation_occurs" xml:space="preserve">
+    <value>Les ions fragments spéciaux doivent spécifier le côté terminal du résidu d'acide aminé sur lequel se produit la fragmentation.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredIon_Validate_The_minimum_length__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>La longueur minimale {0} doit être comprise entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredRetentionTime_Validate_Measured_retention_times_must_be_positive_values" xml:space="preserve">
+    <value>Les temps de rétention mesurés doivent être des valeurs positives.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeasuredRetentionTime_Validate_The_sequence__0__is_not_a_valid_peptide" xml:space="preserve">
+    <value>La séquence {0} n'est pas un peptide valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModMassLookup_Add_Invalid_attempt_to_add_data_to_completed_MassLookup" xml:space="preserve">
+    <value>Tentative non valide d'ajout de données à un MassLookup terminé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModMassLookup_MatchModificationMass_Invalid_attempt_to_access_incomplete_MassLookup" xml:space="preserve">
+    <value>Tentative non valide d'accès à un MassLookup incomplet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizableRegression_Validate_The_number_of_optimization_steps__0__is_not_between__1__and__2__" xml:space="preserve">
+    <value>Le nombre de pas d'optimisation {0} n'est pas compris entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizableRegression_Validate_The_optimization_step_size__0__is_not_greater_than_zero" xml:space="preserve">
+    <value>La taille du pas d'optimisation {0} n'est pas supérieure à zéro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizedMethodTypeExtension_LOCALIZED_VALUES_None" xml:space="preserve">
+    <value>Aucun</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizedMethodTypeExtension_LOCALIZED_VALUES_Precursor" xml:space="preserve">
+    <value>Précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptimizedMethodTypeExtension_LOCALIZED_VALUES_Transition" xml:space="preserve">
+    <value>Transition</value>
+  </data>
+  <data name="PeptideExcludeRegex_Validate_Peptide_exclusion_must_have_a_regular_expression" xml:space="preserve">
+    <value>L'exclusion de peptides doit avoir une expression régulière.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_DoValidate_excluded_n_terminal_amino_acids" xml:space="preserve">
+    <value>acides aminés N-terminaux exclus</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_DoValidate_maximum_peptide_length" xml:space="preserve">
+    <value>longueur maximale des peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_DoValidate_minimum_peptide_length" xml:space="preserve">
+    <value>longueur minimale des peptides</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_DoValidate_The_peptide_exclusion__0__has_an_invalid_regular_expression__1__" xml:space="preserve">
+    <value>L'exclusion de peptides {0} contient une expression régulière non valide '{1}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_ExcludeExprToRegEx_Invalid_exclusion_list" xml:space="preserve">
+    <value>Liste d'exclusion non valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideFilter_ValidateIntRange_The_value__1__for__0__must_be_between__2__and__3__" xml:space="preserve">
+    <value>La valeur {1} pour {0} doit être comprise entre {2} et {3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_DoValidate_Libraries_and_library_specifications_do_not_match_" xml:space="preserve">
+    <value>Les bibliothèques et les spécifications de bibliothèques ne correspondent pas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_DoValidate_Library_picked_peptide_count__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Le nombre de peptides sélectionnés par bibliothèque {0} doit être compris entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_DoValidate_Limiting_peptides_per_protein_requires_a_ranking_method_to_be_specified" xml:space="preserve">
+    <value>La limitation du nombre de peptides par protéine nécessite de spécifier une méthode de classement.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_DoValidate_The_specified_method_of_matching_library_spectra_does_not_support_peptide_ranking" xml:space="preserve">
+    <value>La méthode spécifiée de correspondance des spectres de bibliothèque ne prend pas en charge le classement des peptides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_EnsureRankId_Specified_libraries_do_not_support_the___0___peptide_ranking" xml:space="preserve">
+    <value>Les bibliothèques spécifiées ne prennent pas en charge le classement des peptides '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLibraries_WriteXml_Attempt_to_serialize_list_containing_invalid_type" xml:space="preserve">
+    <value>Tentative de sérialisation d'une liste contenant un type non valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifications_ChangeModifications_Modification_type__0__not_found" xml:space="preserve">
+    <value>Type de modification {0} introuvable.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifications_DoValidate_Maximum_neutral_losses__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Le nombre maximal de pertes de neutre {0} doit être compris entre {1} et {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifications_DoValidate_Maximum_variable_modifications__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Le nombre maximal de modifications variables {0} doit être compris entre {1} et {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifications_ReadXml_Heavy_modifications_found_without__0__attribute" xml:space="preserve">
+    <value>Modifications lourdes trouvées sans attribut '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifications_ReadXml_Internal_standard_type__0__not_found" xml:space="preserve">
+    <value>Type d'étalon interne {0} introuvable.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePrediction_CalcMaxTrendReplicates_Calculating_scheduling_from_trends_requires_a_retention_time_window_for_measured_data" xml:space="preserve">
+    <value>Le calcul de la programmation à partir des tendances nécessite une fenêtre de temps de rétention pour les données mesurées.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePrediction_DoValidate_The_retention_time_window__0__for_a_scheduled_method_based_on_measured_results_must_be_between__1__and__2__" xml:space="preserve">
+    <value>La fenêtre de temps de rétention {0} d'une méthode programmée fondée sur des résultats mesurés doit être comprise entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PiecewiseLinearRegressionFunction_GetRegressionDescription_piecwise_linear_functions" xml:space="preserve">
+    <value>fonctions linéaires par morceaux</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeRTExtension_LOCALIZED_VALUES_Matching" xml:space="preserve">
+    <value>Correspondant</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeRTExtension_LOCALIZED_VALUES_Overlapping" xml:space="preserve">
+    <value>Chevauchant</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeRTExtension_LOCALIZED_VALUES_Preceding" xml:space="preserve">
+    <value>Précédant</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RelativeRTExtension_LOCALIZED_VALUES_Unknown" xml:space="preserve">
+    <value>Inconnu</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReportSpec_GetTable_The_name__0__is_not_a_valid_table_name" xml:space="preserve">
+    <value>Le nom '{0}' n'est pas un nom de table valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReportSpec_ReadColumns_Failed_to_find_the_table_for_the_column__0__" xml:space="preserve">
+    <value>Impossible de trouver la table de la colonne {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReportSpec_ReadXml_Missing_table_name" xml:space="preserve">
+    <value>Nom de table manquant.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReportSpec_ReadXml_The_name__0__is_not_a_valid_table_name" xml:space="preserve">
+    <value>Le nom '{0}' n'est pas un nom de table valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionScoreCalculator_Validate_The_retention_time_calculator__0__is_not_valid" xml:space="preserve">
+    <value>Le calculateur de temps de rétention {0} n'est pas valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeRegression_FindThreshold_Finding_threshold" xml:space="preserve">
+    <value>Recherche du seuil</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeRegression_RetentionTimeRegression_Slope_and_intercept_must_both_have_values_or_both_not_have_values" xml:space="preserve">
+    <value>La pente et l'ordonnée à l'origine doivent soit avoir toutes deux une valeur, soit n'en avoir ni l'une ni l'autre</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeRegression_Validate_Invalid_negative_retention_time_window__0__" xml:space="preserve">
+    <value>Fenêtre de temps de rétention négative non valide {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeRegression_Validate_Retention_time_regression_must_specify_a_sequence_to_score_calculator" xml:space="preserve">
+    <value>La régression du temps de rétention doit spécifier un calculateur de score de séquence.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportResults_A_regression_for_declustering_potention_must_be_selected_in_the_Prediction_tab_of_the_Transition_Settings_in_order_to_import_optimization_data_for_decluserting_potential" xml:space="preserve">
+    <value>Une régression pour le potentiel de déclusterisation doit être sélectionnée dans l'onglet Prédiction des Paramètres des transitions pour importer des données d'optimisation du potentiel de déclusterisation.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpecialHandlingType_Validate___0___is_not_a_valid_setting_for_full_scan_special_handling" xml:space="preserve">
+    <value>"{0}" n'est pas un paramètre valide pour le traitement spécial en balayage complet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmSettings_ConnectLibrarySpecs_Settings_missing_library_spec" xml:space="preserve">
+    <value>Spécification de bibliothèque manquante dans les paramètres.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmSettings_GetIonMobilityFilter_Peptide___0___has_an_explicit_ion_mobility_value_but_document_contains_multiple_ion_mobility_units___1____Set_the_Explicit_Ion_Mobility_Units_column_in_the_Document_Grid_" xml:space="preserve">
+    <value>"{0}" a une valeur de mobilité ionique explicite, mais le document contient plusieurs unités de mobilité ionique ({1}). Définissez la colonne « Unités de mobilité ionique explicites » dans la Grille du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmSettings_GetIonMobilityFilter_Peptide___0___has_an_explicit_ion_mobility_value_but_no_ion_mobility_units__Set_the_Explicit_Ion_Mobility_Units_column_in_the_Document_Grid_" xml:space="preserve">
+    <value>"{0}" a une valeur de mobilité ionique explicite, mais aucune unité de mobilité ionique. Définissez la colonne « Unités de mobilité ionique explicites » dans la Grille du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SrmSettings_UpdateDefaultModifications_The_modification__0__already_exists_with_a_different_definition" xml:space="preserve">
+    <value>La modification '{0}' existe déjà avec une définition différente.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_FormatFormulaOrMass___0__Da_" xml:space="preserve">
+    <value>({0} Da)</value>
+    <comment>"Da" stands for "Daltons". Example: (+57.2 Da)</comment>
+  </data>
+  <data name="StaticMod_FormatMass_Mass" xml:space="preserve">
+    <value>Masse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_FormatMass_Unknown_mass" xml:space="preserve">
+    <value>Masse inconnue</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ItemDescription__0__losses" xml:space="preserve">
+    <value>{0} pertes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ItemDescription__0__neutral_losses" xml:space="preserve">
+    <value>{0} pertes de neutre</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ItemDescription_Empty" xml:space="preserve">
+    <value>Vide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ItemDescription_Loss" xml:space="preserve">
+    <value>Perte</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ItemDescription_Losses" xml:space="preserve">
+    <value>Pertes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ItemDescription_Neutral_loss" xml:space="preserve">
+    <value>Perte de neutre</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ItemDescription_Neutral_losses" xml:space="preserve">
+    <value>Pertes de neutre</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_ToModTerminus_Invalid_terminus__0__" xml:space="preserve">
+    <value>Extrémité '{0}' non valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Formula_not_allowed_with_labeled_atoms" xml:space="preserve">
+    <value>Formule non autorisée avec des atomes marqués.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Invalid_amino_acid___0___" xml:space="preserve">
+    <value>Acide aminé '{0}' non valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Loss_only_modifications_may_not_be_variable" xml:space="preserve">
+    <value>Les modifications constituées uniquement de pertes ne peuvent pas être variables.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Modification_formula_may_not_be_empty" xml:space="preserve">
+    <value>La formule de la modification ne peut pas être vide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Modification_must_specify_a_formula_labeled_atoms_or_valid_monoisotopic_and_average_masses" xml:space="preserve">
+    <value>La modification doit spécifier une formule, des atomes marqués ou des masses monoisotopique et moyenne valides.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Modification_with_a_formula_may_not_specify_modification_masses" xml:space="preserve">
+    <value>Une modification définie par une formule ne peut pas spécifier de masses de modification.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Terminal_modification_with_labeled_atoms_not_allowed" xml:space="preserve">
+    <value>Modification terminale avec des atomes marqués non autorisée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_Validate_Variable_modifications_must_specify_amino_acid_or_terminus" xml:space="preserve">
+    <value>Les modifications variables doivent spécifier un acide aminé ou une extrémité.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentEndFinders_1_ion" xml:space="preserve">
+    <value>1 ion</value>
+  </data>
+  <data name="TransitionFilter_FragmentEndFinders_2_ions" xml:space="preserve">
+    <value>2 ions</value>
+  </data>
+  <data name="TransitionFilter_FragmentEndFinders_5_ions" xml:space="preserve">
+    <value>5 ions</value>
+  </data>
+  <data name="TransitionFilter_FragmentEndFinders_6_ions" xml:space="preserve">
+    <value>6 ions</value>
+  </data>
+  <data name="TransitionFilter_FragmentEndFinders_last_ion_minus_2" xml:space="preserve">
+    <value>dernier ion - 2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentEndFinders_last_ion_minus_3" xml:space="preserve">
+    <value>dernier ion - 3</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentRangeFirstName_Unsupported_first_fragment_name__0__" xml:space="preserve">
+    <value>Nom de premier fragment non pris en charge {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentRangeLastName_Unsupported_last_fragment_name__0__" xml:space="preserve">
+    <value>Nom de dernier fragment non pris en charge {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentStartFinders_ion_2" xml:space="preserve">
+    <value>ion 2</value>
+  </data>
+  <data name="TransitionFilter_FragmentStartFinders_ion_4" xml:space="preserve">
+    <value>ion 4</value>
+  </data>
+  <data name="TransitionFilter_FragmentStartFinders_m_z_precursor" xml:space="preserve">
+    <value>m/z &gt; précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentStartFinders_m_z_precursor_minus_1" xml:space="preserve">
+    <value>(m/z &gt; précurseur) - 1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentStartFinders_m_z_precursor_minus_2" xml:space="preserve">
+    <value>(m/z &gt; précurseur) - 2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentStartFinders_m_z_precursor_plus_1" xml:space="preserve">
+    <value>(m/z &gt; précurseur) + 1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_FragmentStartFinders_m_z_precursor_plus_2" xml:space="preserve">
+    <value>(m/z &gt; précurseur) + 2</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_GetEndFragmentFinder_Unknown_fragment_name_in_Transition_Settings__0__" xml:space="preserve">
+    <value>Nom de fragment inconnu dans les Paramètres des transitions '{0}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_GetEndFragmentNameFromLabel_The_label__0__is_not_a_valid_end_fragment_filter_" xml:space="preserve">
+    <value>L'étiquette {0} n'est pas un filtre de fragment de fin valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_GetStartFragmentNameFromLabel_The_label__0__is_not_a_valid_start_fragment_filter_" xml:space="preserve">
+    <value>L'étiquette {0} n'est pas un filtre de fragment de début valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_IonTypes_At_least_one_ion_type_is_required" xml:space="preserve">
+    <value>Au moins un type d'ion est requis.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_PrecursorCharges_Precursor_charges" xml:space="preserve">
+    <value>Charges des précurseurs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_ProductCharges_Product_ion_charges" xml:space="preserve">
+    <value>Charges des ions produits</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_SmallMoleculePrecursorAdducts_Small_molecule_precursor_adducts" xml:space="preserve">
+    <value>Adduits des précurseurs de molécules</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_Validate_A_precursor_exclusion_window_must_be_between__0__and__1__" xml:space="preserve">
+    <value>La fenêtre d'exclusion du précurseur doit être comprise entre {0} et {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_ValidateCharges__0__cannot_be_empty" xml:space="preserve">
+    <value>{0} ne peut pas être vide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_ValidateCharges_Invalid_charge__1__found__0__must_be_between__2__and__3__" xml:space="preserve">
+    <value>Charge {1} non valide trouvée. {0} doit être compris entre {2} et {3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFilter_ValidateCharges_Precursor_charges_specified_charge__0__more_than_once" xml:space="preserve">
+    <value>La charge {0} est spécifiée plus d'une fois dans les charges des précurseurs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_CreateIsolationSchemeForFilter_Tried_to_create_an_isolation_scheme_for_non_DIA_mode" xml:space="preserve">
+    <value>Tentative de création d'un schéma d'isolement pour un mode autre que DIA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_CreateIsolationSchemeForFilter_Tried_to_create_an_isolation_scheme_without_precursor_filter" xml:space="preserve">
+    <value>Tentative de création d'un schéma d'isolement sans filtre de précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_DoValidate_For_MS1_filtering_with_a_QIT_mass_analyzer_only_1_isotope_peak_is_supported" xml:space="preserve">
+    <value>Pour le filtrage MS1 avec un analyseur de masse QIT, un seul pic isotopique est pris en charge.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_DoValidate_No_other_full_scan_MS1_filter_settings_are_allowed_when_no_precursor_isotopes_are_included" xml:space="preserve">
+    <value>Aucun autre paramètre de filtrage MS1 en balayage complet n'est autorisé lorsqu'aucun isotope du précurseur n'est inclus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_DoValidate_The_precursor_isotope_count_for_MS1_filtering_must_be_between__0__and__1__peaks" xml:space="preserve">
+    <value>Le nombre d'isotopes du précurseur pour le filtrage MS1 doit être compris entre {0} et {1} pics.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_DoValidate_The_precursor_isotope_percent_for_MS1_filtering_must_be_between__0___and__1___of_the_base_peak" xml:space="preserve">
+    <value>Le pourcentage d'isotopes du précurseur pour le filtrage MS1 doit être compris entre {0}% et {1}% du pic de base.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_ValidateRes_Resolution_must_be_between__0__and__1__for_QIT_" xml:space="preserve">
+    <value>La résolution doit être comprise entre {0} et {1} pour QIT.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_ValidateRes_Resolving_power_must_be_between__0__and__1__for__2__" xml:space="preserve">
+    <value>Le pouvoir de résolution doit être compris entre {0} et {1} pour {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_ValidateRes_The_mz_value_at_which_the_resolving_power_is_calibrated_is_required_for__0__" xml:space="preserve">
+    <value>La valeur de m/z à laquelle le pouvoir de résolution est étalonné est requise pour {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScan_ValidateRes_Unexpected_resolving_power_mz_value_for__0__" xml:space="preserve">
+    <value>Valeur de m/z du pouvoir de résolution inattendue pour {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScanCreateIsolationSchemeForFilterResults__0__0__1_0__Th" xml:space="preserve">
+    <value>Résultats {0:0.##},{1:0.##} m/z</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionFullScanCreateIsolationSchemeForFilterResults__0__0__Th" xml:space="preserve">
+    <value>Résultats {0:0.##} m/z</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_Instrument_maximum_m_z_value__0__is_less_than__1__from_minimum__2__" xml:space="preserve">
+    <value>La valeur maximale de m/z de l'instrument {0} est inférieure de moins de {1} au minimum {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_Instrument_maximum_mz_exceeds_allowable_maximum__0__" xml:space="preserve">
+    <value>Le m/z maximal de l'instrument dépasse le maximum autorisé {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_Instrument_minimum_mz_value__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>La valeur minimale de m/z de l'instrument {0} doit être comprise entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_No_other_full_scan_MS_MS_filter_settings_are_allowed_when_precursor_filter_is_none" xml:space="preserve">
+    <value>Aucun autre paramètre de filtrage MS/MS en balayage complet n'est autorisé lorsque le filtre de précurseur est Aucun.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_The_allowable_retention_time_range__0__to__1__must_be_at_least__2__minutes_apart_" xml:space="preserve">
+    <value>La plage de temps de rétention autorisée de {0} à {1} doit couvrir au moins {2} minutes.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_The_maximum_number_of_inclusions__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Le nombre maximal d'inclusions {0} doit être compris entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_The_maximum_number_of_transitions__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Le nombre maximal de transitions {0} doit être compris entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_The_maximum_retention_time__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Le temps de rétention maximal {0} doit être compris entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_The_minimum_retention_time__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Le temps de rétention minimal {0} doit être compris entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_The_mz_match_tolerance__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>La tolérance de correspondance m/z {0} doit être comprise entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionInstrument_DoValidate_The_precursor_mz_filter_must_be_between__0__and__1__" xml:space="preserve">
+    <value>Le filtre m/z du précurseur doit être compris entre {0} et {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLibraries_DoValidate_Library_ion_count_value__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Le nombre d'ions de bibliothèque {0} doit être compris entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLibraries_DoValidate_Library_ion_match_tolerance_value__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>La tolérance de correspondance des ions de bibliothèque {0} doit être comprise entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLibraries_DoValidate_Library_min_ion_count_value__0__must_be_between__1__and__2__" xml:space="preserve">
+    <value>Le nombre minimal d'ions de bibliothèque {0} doit être compris entre {1} et {2}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLoss_LossIndex_Expected_loss__0__not_found_in_the_modification__1_" xml:space="preserve">
+    <value>Perte attendue {0} introuvable dans la modification {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionPrediction_DoValidate_Transition_prediction_requires_a_collision_energy_regression_function" xml:space="preserve">
+    <value>La prédiction des transitions nécessite une fonction de régression de l'énergie de collision.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionPrediction_GetOptimizeFunction_Compensation_voltage_parameters_must_be_selected_in_the_Prediction_tab_of_the_Transition_Settings_in_order_to_import_optimization_data_for_compensation_voltage" xml:space="preserve">
+    <value>Des paramètres de tension de compensation doivent être sélectionnés dans l'onglet Prédiction des Paramètres des transitions pour importer des données d'optimisation de la tension de compensation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettings_DoValidate_High_resolution_MS1_filtering_requires_use_of_monoisotopic_precursor_masses" xml:space="preserve">
+    <value>Le filtrage MS1 à haute résolution nécessite l'utilisation de masses monoisotopiques pour les précurseurs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionSettings_DoValidate_The_instrument_s_firmware_inclusion_limit_must_be_specified_before_doing_a_multiplexed_DIA_scan" xml:space="preserve">
+    <value>La limite d'inclusion du firmware de l'instrument doit être spécifiée avant d'effectuer un scan DIA multiplexé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TypedExplicitModifications_AddModMasses_Static_mod_masses_have_already_been_added_for_this_heavy_type" xml:space="preserve">
+    <value>Des masses de modifications statiques ont déjà été ajoutées pour ce type lourd.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TypedExplicitModifications_AddModMasses_Static_mod_masses_may_not_be_added_to_light_type" xml:space="preserve">
+    <value>Des masses de modifications statiques ne peuvent pas être ajoutées au type léger.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="XmlNamedElement_Validate_Name_property_may_not_be_missing_or_empty" xml:space="preserve">
+    <value>La propriété Name ne peut pas être manquante ni vide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StaticMod_DoValidate_Isotope_modifications_may_not_be_variable_" xml:space="preserve">
+    <value>Les modifications isotopiques ne peuvent pas être variables.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

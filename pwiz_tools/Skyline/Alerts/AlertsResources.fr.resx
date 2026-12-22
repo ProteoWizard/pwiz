@@ -1,0 +1,477 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="AlertDlg_GetDefaultButtonText__No" xml:space="preserve">
+    <value>&amp;Non</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AlertDlg_GetDefaultButtonText__Yes" xml:space="preserve">
+    <value>&amp;Oui</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuxiliaryFiles_GetStatusText__0__files_have_not_been_located_" xml:space="preserve">
+    <value>{0} fichiers n'ont pas été trouvés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuxiliaryFiles_GetStatusText__0__of__1__files_will_be_included_" xml:space="preserve">
+    <value>{0} fichiers sur {1} seront inclus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EmptyProteinsDlg_EmptyProteinsDlg__0__new_proteins" xml:space="preserve">
+    <value>{0} nouvelles protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EmptyProteinsDlg_EmptyProteinsDlg_1_new_protein" xml:space="preserve">
+    <value>1 nouvelle protéine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesDlg_FilterMatchedPeptidesDlg__0__molecules_not_matching_the_current_filter_settings" xml:space="preserve">
+    <value>{0} molécules ne correspondant pas aux paramètres de filtre actuels.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesDlg_FilterMatchedPeptidesDlg__0__peptides_matching_multiple_proteins" xml:space="preserve">
+    <value>{0} peptides correspondant à plusieurs protéines.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesDlg_FilterMatchedPeptidesDlg__0__peptides_not_matching_the_current_filter_settings" xml:space="preserve">
+    <value>{0} peptides ne correspondant pas aux paramètres de filtre actuels.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesDlg_FilterMatchedPeptidesDlg__0__peptides_without_matching_proteins" xml:space="preserve">
+    <value>{0} peptides sans protéine correspondante.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesDlg_FilterMatchedPeptidesDlg_1_molecule_not_matching_the_current_filter_settings" xml:space="preserve">
+    <value>1 molécule ne correspondant pas aux paramètres de filtre actuels.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesDlg_FilterMatchedPeptidesDlg_1_peptide_matching_multiple_proteins" xml:space="preserve">
+    <value>1 peptide correspondant à plusieurs protéines.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesDlg_FilterMatchedPeptidesDlg_1_peptide_not_matching_the_current_filter_settings" xml:space="preserve">
+    <value>1 peptide ne correspondant pas aux paramètres de filtre actuels.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesDlg_FilterMatchedPeptidesDlg_1_peptide_without_a_matching_protein" xml:space="preserve">
+    <value>1 peptide sans protéine correspondante.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesDlg_FilterMatchedPeptidesDlg_Filter_Molecules" xml:space="preserve">
+    <value>Filtrer les molécules</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesDlg_FilterMatchedPeptidesDlg_Include_all_molecules" xml:space="preserve">
+    <value>Inclure toutes les molécules</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesDlg_FilterMatchedPeptidesDlg_This_molecule_does_not_match_the_current_filter_settings" xml:space="preserve">
+    <value>Cette molécule ne correspond pas aux paramètres de filtre actuels.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesDlg_FilterMatchedPeptidesDlg_This_peptide_does_not_have_a_matching_protein" xml:space="preserve">
+    <value>Ce peptide n'a pas de protéine correspondante.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesDlg_FilterMatchedPeptidesDlg_This_peptide_does_not_match_the_current_filter_settings" xml:space="preserve">
+    <value>Ce peptide ne correspond pas aux paramètres de filtre actuels.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilterMatchedPeptidesDlg_FilterMatchedPeptidesDlg_This_peptide_matches_multiple_proteins" xml:space="preserve">
+    <value>Ce peptide correspond à plusieurs protéines.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportDocResultsDlg_OkDialog_The_document_must_be_saved_before_results_may_be_imported" xml:space="preserve">
+    <value>Le document doit être enregistré avant de pouvoir importer des résultats.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LocateFileDlg_LocateFileDlg_Otherwise__please_cancel_and_install__0__first" xml:space="preserve">
+    <value>Sinon, veuillez annuler et installer d'abord {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LocateFileDlg_LocateFileDlg_This_tool_requires_0" xml:space="preserve">
+    <value>Cet outil nécessite {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MsFraggerDownloadDlg_Download_Downloading_MSFragger__0_" xml:space="preserve">
+    <value>Téléchargement de MSFragger {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannDownloadDlg_Downloading_DIA_NN__0_" xml:space="preserve">
+    <value>Téléchargement de DIA-NN {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannDownloadDlg_Installing_DIA_NN" xml:space="preserve">
+    <value>Extraction des fichiers d'installation de DIA-NN</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannDownloadDlg_Installation_failed" xml:space="preserve">
+    <value>Échec de l'installation de DIA-NN. L'extracteur n'a pas produit de fichier diann.exe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannDownloadDlg_Replace_existing_registration__0__with__1__" xml:space="preserve">
+    <value>Une autre installation de DIA-NN est déjà enregistrée dans Skyline :
+
+{0}
+
+L'installation de DIA-NN {1} remplacera cet enregistrement. Les fichiers de l'autre installation ne seront pas supprimés, mais Skyline utilisera désormais la nouvelle installation. Continuer ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannDownloadDlg_academic_license" xml:space="preserve">
+    <value>licence académique</value>
+    <comment>Link phrase inside linkLabel2x.Text — gets substituted in as {1} and is the clickable link area. Localize freely; the code looks it up after substitution.
+Needs Review:New resource</comment>
+  </data>
+  <data name="EnsureDiannInstalled_Use_existing_or_download__0____1__" xml:space="preserve">
+    <value>DIA-NN est déjà installé à l'emplacement :
+
+{0}
+
+Utiliser cette installation ou télécharger DIA-NN {1} depuis GitHub ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnsureDiannInstalled_Use_Existing" xml:space="preserve">
+    <value>&amp;Utiliser l'existante</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EnsureDiannInstalled_Download" xml:space="preserve">
+    <value>&amp;Télécharger</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteFilteredPeptidesDlg_Peptides_Do_you_want_to_filter_them_from_the_pasted_list" xml:space="preserve">
+    <value>Voulez-vous les exclure de la liste collée ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PasteFilteredPeptidesDlg_Peptides_The_following_peptides_did_not_meet_the_current_filter_criteria_" xml:space="preserve">
+    <value>Les peptides suivants ne satisfont pas aux critères de filtre actuels :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PathChooserDlg_OkDialog_You_must_select_an_empty_directory_for_the_tutorial_files_" xml:space="preserve">
+    <value>Vous devez sélectionner un dossier vide pour les fichiers du tutoriel.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReportErrorDlg_ReportErrorDlg_An_error_report_will_be_posted" xml:space="preserve">
+    <value>Un rapport d'erreur sera envoyé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReportErrorDlg_ReportErrorDlg_An_unexpected_error_has_occurred_as_shown_below" xml:space="preserve">
+    <value>Une erreur inattendue s'est produite (voir ci-dessous).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReportShutdownDlg_ReportShutdownDlg_Report_the_error_to_help_improve_Skyline_" xml:space="preserve">
+    <value>Signalez l'erreur pour contribuer à améliorer Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReportShutdownDlg_ReportShutdownDlg_Skyline_had_an_unexpected_error_the_last_time_you_ran_it_" xml:space="preserve">
+    <value>Une erreur inattendue s'est produite lors de la dernière exécution de Skyline.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReportShutdownDlg_ReportShutdownDlg_Unexpected_Shutdown" xml:space="preserve">
+    <value>Arrêt inattendu</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShareResultsFilesDlg_LocateMissingFilesFromFolder_Please_select_the_folder_containing_the_missing_files_" xml:space="preserve">
+    <value>Veuillez sélectionner le dossier contenant les fichiers manquants.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SimpleFileDownloaderDlg_Show_The_following_file_is_required__Do_you_want_to_download_it_" xml:space="preserve">
+    <value>Le fichier suivant est requis. Voulez-vous le télécharger ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SimpleFileDownloaderDlg_Show_The_following_files_are_required__Do_you_want_to_download_them_" xml:space="preserve">
+    <value>Les fichiers suivants sont requis. Voulez-vous les télécharger ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumLibraryInfoDlg_SetDetailsText__0__library" xml:space="preserve">
+    <value>Bibliothèque {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumLibraryInfoDlg_SetDetailsText_Data_files___0_" xml:space="preserve">
+    <value>Fichiers de données : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumLibraryInfoDlg_SetDetailsText_ID__0__" xml:space="preserve">
+    <value>ID : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumLibraryInfoDlg_SetDetailsText_Matched_spectra__0__" xml:space="preserve">
+    <value>Spectres correspondants : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumLibraryInfoDlg_SetDetailsText_Revision__0__" xml:space="preserve">
+    <value>Révision : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumLibraryInfoDlg_SetDetailsText_Unique_peptides__0__" xml:space="preserve">
+    <value>Peptides uniques : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumLibraryInfoDlg_SetDetailsText_Unique_Precursors___0_" xml:space="preserve">
+    <value>Précurseurs uniques : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumLibraryInfoDlg_SetLibraryLinks_Library_source" xml:space="preserve">
+    <value>Source de la bibliothèque :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumLibraryInfoDlg_SetLibraryLinks_Library_sources" xml:space="preserve">
+    <value>Sources de la bibliothèque :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UpgradeDlg_cbAtStartup_CheckedChanged_Maybe__Later" xml:space="preserve">
+    <value>&amp;Plus tard</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UpgradeDlg_UpgradeDlg_No_update_was_found_" xml:space="preserve">
+    <value>Aucune mise à jour n'a été trouvée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UpgradeDlg_RunsInstaller__0__will_close_to_install_the_upgrade__then_start_again_" xml:space="preserve">
+    <value>{0} va se fermer pour installer la mise à niveau, puis redémarrer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UpgradeDlg_RunsInstaller_Click_the_Upgrade_button_to_download_and_install_it_" xml:space="preserve">
+    <value>Cliquez sur le bouton Mettre à niveau pour la télécharger et l'installer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UpgradeDlg_RunsInstaller_Upgrade" xml:space="preserve">
+    <value>&amp;Mettre à niveau</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_Error_interacting_with_web_page" xml:space="preserve">
+    <value>Erreur d'interaction avec la page web</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_Role___0___is_not_an_available_option__Pick_your_role_manually_" xml:space="preserve">
+    <value>Le rôle '{0}' n'est pas une option disponible. Choisissez votre rôle manuellement.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLogoutDlg_InitializeWebView_User_logged_out_successfully_" xml:space="preserve">
+    <value>Utilisateur déconnecté.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_OnShown_Error_connecting_to_Ardia_server" xml:space="preserve">
+    <value>Erreur de connexion au serveur Ardia</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_StartRegistrationSkylineWithArdia_ButtonClicked_Error_registering_this_Skyline_instance_to_Ardia" xml:space="preserve">
+    <value>Erreur lors de l'enregistrement de cette instance de Skyline auprès d'Ardia</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_StartLogin_WithArdia_ButtonClicked_Error_logging_in_to_Ardia" xml:space="preserve">
+    <value>Erreur lors de la connexion à Ardia</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_ValidateActivationStatus_Error_validating_Skyline_registration_in_Ardia_as_Client__Failed_to_connect_to_URL__0___Server_URL___1___Error_message___2_" xml:space="preserve">
+    <value>Erreur lors de la validation de l'enregistrement de Skyline dans Ardia en tant que client. Échec de la connexion à l'URL {0}. URL du serveur : {1}. Message d'erreur : {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_ValidateActivationStatus_Error_validating_Skyline_registration_in_Ardia_as_Client__Failed_to_process_result_from_webservice_call_to_URL__0___Server_URL___1_" xml:space="preserve">
+    <value>Erreur lors de la validation de l'enregistrement de Skyline dans Ardia en tant que client. Échec du traitement du résultat de l'appel au service web à l'URL {0}. URL du serveur : {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_ValidateActivationStatus_Error_validating_Skyline_registration_in_Ardia_" xml:space="preserve">
+    <value>Erreur lors de la validation de l'enregistrement de Skyline dans Ardia.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_ValidateActivationStatus__3__Failed_to_connect_to_URL__0___Server_URL___1___Error_message___2_" xml:space="preserve">
+    <value>{3} Échec de la connexion à l'URL {0}. URL du serveur : {1}. Message d'erreur : {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_ValidateActivationStatus__2__Failed_to_process_result_from_webservice_call_to_URL__0___Server_URL___1_" xml:space="preserve">
+    <value>{2} Échec du traitement du résultat de l'appel au service web à l'URL {0}. URL du serveur : {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_ValidateActivationStatus__3__Failed_to_process_webservice_response___Probably_failed_to_connect_to_URL__0___Server_URL___1___Error_message___2_" xml:space="preserve">
+    <value>{3} Échec du traitement de la réponse du service web.  Échec probable de la connexion à l'URL {0}. URL du serveur : {1}. Message d'erreur : {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_ValidateActivationStatus__2__Failed_to_process_webservice_response__URL__0___Server_URL___1_" xml:space="preserve">
+    <value>{2} Échec du traitement de la réponse du service web. URL {0}. URL du serveur : {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_RegisterDevice_UsingSystemDefaultBrowser_Error_registering_Skyline_in_Ardia" xml:space="preserve">
+    <value>Erreur lors de l'enregistrement de Skyline dans Ardia.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_RegisterDevice_UsingSystemDefaultBrowser__3__Failed_to_connect_to_URL__0___Server_URL___1___Error_message___2_" xml:space="preserve">
+    <value>{3} Échec de la connexion à l'URL {0}. URL du serveur : {1}. Message d'erreur : {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_RegisterDevice_UsingSystemDefaultBrowser__2__Failed_to_connect_to_URL__0___Server_URL___1_" xml:space="preserve">
+    <value>{2} Échec de la connexion à l'URL {0}. URL du serveur : {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_GetBrowserLoginResponseString_" xml:space="preserve">
+    <value>&lt;html&gt;&lt;head&gt;&lt;/head&gt;&lt;body&gt;&lt;h4&gt;
+&lt;p&gt;Vous êtes connecté à la plateforme Ardia.&lt;/p&gt;
+&lt;p&gt;Ne vous déconnectez pas d'Ardia dans ce navigateur avant d'avoir terminé cette session Ardia dans Skyline.&lt;/p&gt;
+&lt;p&gt;La fermeture de cette fenêtre de navigateur ne met pas fin à cette session Ardia dans ce navigateur.&lt;/p&gt; 
+&lt;p&gt;Pour accéder à la page d'accueil d'Ardia dans ce navigateur, cliquez &lt;a href="{0}"&gt;ici&lt;/a&gt;.&lt;/p&gt;
+&lt;/h4&gt;&lt;/body&gt;&lt;/html&gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_CoreWebView2OnNavigationCompleted_AfterNavigateTo_ClientRegistrationPage_Load_Client_Registration_page_failed_with_HTTP_status_code__0___Page_URL___1_" xml:space="preserve">
+    <value>Échec du chargement de la page d'enregistrement du client, code d'état HTTP {0}. URL de la page : {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_CoreWebView2OnNavigationCompleted_AfterNavigateToLoginURL_Load_Login_page_failed_with_HTTP_status_code__0___Login_Page_URL___1_" xml:space="preserve">
+    <value>Échec du chargement de la page de connexion, code d'état HTTP {0}. URL de la page de connexion : {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArdiaLoginDlg_CoreWebView2OnNavigationCompleted_AfterNavigateToLoginURL_Load_Login_page_failed_with_HTTP_status_code__0__Login_Page_URL___1_" xml:space="preserve">
+    <value>Échec du chargement de la page de connexion, code d'état HTTP {0}. Le code d'enregistrement du client n'est probablement pas valide. Un nouveau code d'enregistrement du client vient d'être reçu du serveur ; il s'agit donc probablement d'un bogue. URL de la page de connexion : {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MsFraggerDownloadDlg_btnRequestVerificationCode_Click_Check_your_email" xml:space="preserve">
+    <value>Consultez votre messagerie pour obtenir le code de vérification et copiez-le dans la zone.
+
+Si vous ne recevez pas d'e-mail, vérifiez votre adresse e-mail ou cliquez sur "Plus d'informations" pour obtenir de l'aide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MsFraggerDownloadDlg_RequestVerificationCode_Contacting_MS_Fragger_download_server" xml:space="preserve">
+    <value>Connexion au serveur de téléchargement de MSFragger</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScreenCapturePermissionDlg_Message" xml:space="preserve">
+    <value>Un assistant IA demande à faire une capture d'écran de la fenêtre Skyline. Le contenu ne relevant pas de Skyline sera automatiquement masqué.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScreenCapturePermissionDlg_DoNotAskAgain" xml:space="preserve">
+    <value>Ne plus me demander</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScreenCapturePermissionDlg_Allow" xml:space="preserve">
+    <value>Autoriser</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScreenCapturePermissionDlg_Deny" xml:space="preserve">
+    <value>Refuser</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScreenCapturePermissionDlg_Title" xml:space="preserve">
+    <value>Autorisation de capture d'écran</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TestToolStoreClient_GetToolZipFile_Error_downloading_tool" xml:space="preserve">
+    <value>Erreur lors du téléchargement de l'outil</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

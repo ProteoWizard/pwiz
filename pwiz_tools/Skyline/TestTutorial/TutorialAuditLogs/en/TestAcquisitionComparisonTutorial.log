@@ -200,7 +200,7 @@ Import Peptide Search > Extract Chromatograms > Found results files : contains "
 Import Peptide Search > Extract Chromatograms > Files to import simultaneously is "Many"
 Import Peptide Search > Configure Full-Scan Settings > Acquisition method is "None"
 Import Peptide Search > Configure Full-Scan Settings > Product mass analyzer is "None"
-Import Peptide Search > Configure Full-Scan Settings > {0:TransitionFullScan_} is Missing
+Import Peptide Search > Configure Full-Scan Settings > Resolution is Missing
 Import Peptide Search > Configure Full-Scan Settings > Isotope labeling enrichment is "Default"
 Import Peptide Search > Configure Full-Scan Settings > Retention time filter type is "Use only scans within time frame of MS/MS IDs"
 Import Peptide Search > Configure Full-Scan Settings > Retention time filter length is "5"
@@ -229,7 +229,7 @@ Configure Full-Scan Settings =
 {
     Acquisition method = "None",
     Product mass analyzer = "None",
-    {0:TransitionFullScan_} = Missing,
+    Resolution = Missing,
     Isotope labeling enrichment = "Default",
     Retention time filter type = "Use only scans within time frame of MS/MS IDs",
     Retention time filter length = "5"

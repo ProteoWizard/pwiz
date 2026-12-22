@@ -45,10 +45,10 @@ namespace pwiz.Skyline.Model.Lib
         }
 
         public static readonly PeptideRankId PEP_RANK_EXPECT =
-            new PeptideRankId(@"Expect", () => LibResources.XHunterLibSpec_PEP_RANK_EXPECT_Expect);
+            new PeptideRankId(@"Expect", LibResources.ResourceManager, nameof(LibResources.XHunterLibSpec_PEP_RANK_EXPECT_Expect));
 
         public static readonly PeptideRankId PEP_RANK_PROCESSED_INTENSITY =
-            new PeptideRankId(@"Processed intensity", () => LibResources.XHunterLibSpec_PEP_RANK_PROCESSED_INTENSITY_Processed_intensity);
+            new PeptideRankId(@"Processed intensity", LibResources.ResourceManager, nameof(LibResources.XHunterLibSpec_PEP_RANK_PROCESSED_INTENSITY_Processed_intensity));
 
         private static readonly PeptideRankId[] RANK_IDS = { PEP_RANK_EXPECT, PEP_RANK_PROCESSED_INTENSITY };
 

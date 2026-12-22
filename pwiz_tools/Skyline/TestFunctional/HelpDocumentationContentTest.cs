@@ -108,7 +108,7 @@ namespace pwiz.SkylineTestFunctional
 
         private void ForEachLanguage(Action action)
         {
-            foreach (var language in new []{ "en", "ja", "zh-Hans" })
+            foreach (var language in new []{ "en", "ja", "zh-Hans", "ru", "de", "fr", "es" })
             {
                 var cultureInfo = CultureInfo.GetCultureInfo(language);
                 Assert.IsNotNull(cultureInfo);

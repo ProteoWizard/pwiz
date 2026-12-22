@@ -1,0 +1,428 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <metadata name="modeUIHandler.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>17, 17</value>
+  </metadata>
+  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
+  <data name="radioSingle.Text" xml:space="preserve">
+    <value>&amp;Einzelne Methode</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="helpTip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>155, 17</value>
+  </metadata>
+  <data name="radioSingle.ToolTip" xml:space="preserve">
+    <value>Eine einzelne Datei mit allen Übergängen erstellen. Falls sie nicht nur als Referenz dient,
+stellen Sie sicher, dass Ihr Gerät den vollständigen Satz von Übergängen verarbeiten kann.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioProtein.Text" xml:space="preserve">
+    <value>Eine Methode pr&amp;o Protein</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioProtein.ToolTip" xml:space="preserve">
+    <value>Methoden an Proteingrenzen aufteilen. Falls sie nicht nur als Referenz dienen,
+stellen Sie sicher, dass Ihr Gerät die Anzahl der Übergänge in jeder Datei verarbeiten kann.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioBuckets.Text" xml:space="preserve">
+    <value>&amp;Mehrere Methoden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioBuckets.ToolTip" xml:space="preserve">
+    <value>So viele Dateien wie nötig erstellen, unter Berücksichtigung der Beschränkung der Übergangsanzahl.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="wcDecideBuckets.Text" xml:space="preserve">
+    <value>waters_connect entscheiden &amp;lassen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="wcDecideBuckets.ToolTip" xml:space="preserve">
+    <value>So viele Dateien wie nötig erstellen, unter Berücksichtigung der Beschränkung der Übergangsanzahl.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMaxTransitions.ToolTip" xml:space="preserve">
+    <value>Jede erstellte Datei enthält höchstens diese Anzahl von Übergängen, möglicherweise aber weniger,
+wenn Peptid- oder Proteingrenzen das Maximum nicht zulassen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelMaxTransitions.Text" xml:space="preserve">
+    <value>Ma&amp;x. Übergänge pro Probeninjektion:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnCancel.Text" xml:space="preserve">
+    <value>Abbrechen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnOk.Text" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="label2.Text" xml:space="preserve">
+    <value>Methoden&amp;typ:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboTargetType.ToolTip" xml:space="preserve">
+    <value>Typ der zu exportierenden Methode.
+Standard exportiert eine nicht zeitgesteuerte Methode.
+Getriggert exportiert eine Methode, bei der sekundäre Übergänge erst gemessen werden,
+wenn primäre Übergänge einen bestimmten Intensitätsschwellenwert erreichen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textRunLength.ToolTip" xml:space="preserve">
+    <value>Laufdauer des gesamten Gradienten in Minuten, erforderlich für nicht zeitgesteuerte Thermo- und Waters-Methoden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textDwellTime.ToolTip" xml:space="preserve">
+    <value>Dwell Time pro Übergang in Millisekunden, erforderlich für nicht zeitgesteuerte Agilent- und SCIEX-Methoden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelDwellTime.Text" xml:space="preserve">
+    <value>&amp;Dwell Time (ms):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboInstrument.Items" xml:space="preserve">
+    <value>ABI</value>
+  </data>
+  <data name="comboInstrument.Items1" xml:space="preserve">
+    <value>Agilent</value>
+  </data>
+  <data name="comboInstrument.Items2" xml:space="preserve">
+    <value>Thermo</value>
+  </data>
+  <data name="comboInstrument.Items3" xml:space="preserve">
+    <value>Waters</value>
+  </data>
+  <data name="comboInstrument.ToolTip" xml:space="preserve">
+    <value>Gerätetyp, auf dem diese Einstellungen ausgeführt werden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label4.Text" xml:space="preserve">
+    <value>&amp;Gerätetyp:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelTemplateFile.Text" xml:space="preserve">
+    <value>Vorlagen&amp;datei:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textTemplateFile.ToolTip" xml:space="preserve">
+    <value>Vorhandene Methodendatei mit Einstellungen, die in der exportierten Methode verwendet werden.
+Für Übergangswerte, die nicht von Skyline gesteuert werden, kann außerdem ein einzelner Vorlagenübergang erforderlich sein.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnBrowseTemplate.Text" xml:space="preserve">
+    <value>&amp;Durchsuchen...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbIgnoreProteins.Text" xml:space="preserve">
+    <value>Proteine &amp;ignorieren</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbIgnoreProteins.ToolTip" xml:space="preserve">
+    <value>Wenn aktiviert, werden Peptide ohne Rücksicht auf Proteingrenzen auf die Dateien verteilt.
+ Andernfalls werden Peptide desselben Proteins nur dann aufgeteilt, wenn das Protein mehr
+als die maximale Anzahl von Übergängen enthält.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbEnergyRamp.Text" xml:space="preserve">
+    <value>Energier&amp;ampe hinzufügen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbEnergyRamp.ToolTip" xml:space="preserve">
+    <value>Spalte Energy Ramp hinzufügen, die von einigen Versionen der
+Thermo-TSQ-Software benötigt wird</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbTriggerRefColumns.Text" xml:space="preserve">
+    <value>Trigger &amp;&amp; Refere&amp;nz hinzufügen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbTriggerRefColumns.ToolTip" xml:space="preserve">
+    <value>Spalten Trigger und Reference hinzufügen, die von einigen Versionen der
+Thermo-TSQ-Software benötigt werden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbExportMultiQuant.Text" xml:space="preserve">
+    <value>Multi&amp;Quant-Methode erstellen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbExportMultiQuant.ToolTip" xml:space="preserve">
+    <value>Exportiert eine mit MultiQuant kompatible Auswertemethode in dasselbe Verzeichnis
+und mit demselben Basisnamen wie die Analyst-Aufnahmemethode.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="cbUseStartAndEndRts.Text" xml:space="preserve">
+    <value>Start- &amp;&amp; End-&amp;RT verwenden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbUseStartAndEndRts.ToolTip" xml:space="preserve">
+    <value>Exportiert eine Start- und eine Endzeit anstelle einer Retentionszeit und eines Fensters.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboPolarityFilter.Items" xml:space="preserve">
+    <value>Alle</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboPolarityFilter.Items1" xml:space="preserve">
+    <value>Nur positiv</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboPolarityFilter.Items2" xml:space="preserve">
+    <value>Nur negativ</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboPolarityFilter.Items3" xml:space="preserve">
+    <value>Nach Polarität getrennt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboPolarityFilter.ToolTip" xml:space="preserve">
+    <value>Steuert das Exportverhalten für Dokumente mit positiven und negativen Übergängen. Ermöglicht die Ausgabe nur positiver oder nur negativer Übergänge oder erstellt getrennte Ausgaben für jede Polarität.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbTune3.Text" xml:space="preserve">
+    <value>Tune v3+</value>
+  </data>
+  <data name="cbTune3.ToolTip" xml:space="preserve">
+    <value>Ausgabe in einem Format, das mit Tune v3 und höher kompatibel ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbSortByMz.Text" xml:space="preserve">
+    <value>Nach m/z sortieren</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbSortByMz.ToolTip" xml:space="preserve">
+    <value>Wenn aktiviert, wird die exportierte Methode aufsteigend nach m/z-Werten sortiert
+(Vorläufer-m/z, dann gegebenenfalls Fragment-m/z), um das Umschalten des Quadrupols zu optimieren.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbSlens.Text" xml:space="preserve">
+    <value>S-&amp;Lens-Werte schreiben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbSlens.ToolTip" xml:space="preserve">
+    <value>Die Spalte S-lens für Thermo-Geräte schreiben.
+Für Übergänge ohne expliziten S-lens-Wert wird 50 verwendet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboTuning.ToolTip" xml:space="preserve">
+    <value>Abstimmungsstufe, die bei der Optimierung der Kompensationsspannungen verwendet wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbExportEdcMass.Text" xml:space="preserve">
+    <value>EDC-Masse &amp;schreiben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbExportEdcMass.ToolTip" xml:space="preserve">
+    <value>Wenn aktiviert, werden EDC-Werte (Enhanced Duty Cycle) für Waters-Methoden exportiert.
+Diese Werte entsprechen dem m/z des Übergangs mit dem höchsten Rang des Vorläufers.
+Wenn nicht aktiviert, werden stattdessen Nullen geschrieben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbWriteCoV.Text" xml:space="preserve">
+    <value>FAIMS-CV-Werte schreiben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbWriteCoV.ToolTip" xml:space="preserve">
+    <value>Die Spalte für die FAIMS-Kompensationsspannung für Thermo-TSQ-Geräte schreiben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textPrimaryCount.ToolTip" xml:space="preserve">
+    <value>Die Anzahl der Übergänge, die beim Export einer getriggerten Methode als primär festgelegt werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMs1RepetitionTime.ToolTip" xml:space="preserve">
+    <value>Die maximal zulässige Zeit zwischen den Aufnahmen von MS1-Spektren, die bei PRM zwischen MS/MS-Spektren eingestreut werden (Standardwert 10 ms)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textIntensityThresholdMin.ToolTip" xml:space="preserve">
+    <value>Intensitätsschwellenwerte, die kleiner als dieser Mindestwert sind, werden auf den Mindestwert gesetzt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbExportSciexOSQuantMethod.Text" xml:space="preserve">
+    <value>SCIEX &amp;OS Quant-
+    Methode erstellen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbExportSciexOSQuantMethod.ToolTip" xml:space="preserve">
+    <value>Exportiert eine mit SCIEX OS Quant kompatible Auswertemethode in dasselbe Verzeichnis und mit demselben Basisnamen wie die Analyst-Aufnahmemethode.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelOptimizing.Text" xml:space="preserve">
+    <value>Optimi&amp;zieren:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelMethods.Text" xml:space="preserve">
+    <value>Methoden:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelMethodNum.Text" xml:space="preserve">
+    <value>##</value>
+  </data>
+  <data name="label5.Text" xml:space="preserve">
+    <value>als primär</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label3.Text" xml:space="preserve">
+    <value>Top</value>
+  </data>
+  <data name="label6.Text" xml:space="preserve">
+    <value>Abstimmung:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelPolarityFilter.Text" xml:space="preserve">
+    <value>&amp;Polarität:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnGraph.Text" xml:space="preserve">
+    <value>Dia&amp;gramm...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label1.Text" xml:space="preserve">
+    <value>MS1-Wiederholungszeit:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbSureQuant.Text" xml:space="preserve">
+    <value>Sure&amp;Quant-Methode erstellen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblIntensityThresholdMin.Text" xml:space="preserve">
+    <value>Min. Intensitätsschwellenwert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblIntensityThresholdType.Text" xml:space="preserve">
+    <value>%</value>
+  </data>
+  <data name="label7.Text" xml:space="preserve">
+    <value>Rel. Intensitätsschwellenwert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelXICWidth.Text" xml:space="preserve">
+    <value>XIC-Breite (Da):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <data name="$this.Text" xml:space="preserve">
+    <value>Methode exportieren</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

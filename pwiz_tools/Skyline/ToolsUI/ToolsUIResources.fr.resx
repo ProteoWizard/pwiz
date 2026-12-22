@@ -1,0 +1,538 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ConfigureToolsDlg_AddFromFile_Cancel" xml:space="preserve">
+    <value>Annuler</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_AddFromFile_You_must_save_changes_before_installing_tools__Would_you_like_to_save_changes_" xml:space="preserve">
+    <value>Vous devez enregistrer les modifications avant d'installer des outils. Voulez-vous enregistrer les modifications ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_AddFromFile_Zip_Files" xml:space="preserve">
+    <value>Fichiers zip</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_AddFromWeb_Contacting_the_server" xml:space="preserve">
+    <value>Connexion au serveur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_AddFromWeb_Unknown_error_connecting_to_the_tool_store" xml:space="preserve">
+    <value>Erreur inconnue lors de la connexion au magasin d'outils</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_btnFindCommand_Click_All_Executables" xml:space="preserve">
+    <value>Tous les exécutables</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_btnFindCommand_Click_Batch_Files" xml:space="preserve">
+    <value>Fichiers batch</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_btnFindCommand_Click_Command_Files" xml:space="preserve">
+    <value>Fichiers de commandes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_btnFindCommand_Click_Information_Files" xml:space="preserve">
+    <value>Fichiers d'informations</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_btnFindCommand_Click_Perl_Scripts" xml:space="preserve">
+    <value>Scripts Perl</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_btnFindCommand_Click_Python_Scripts" xml:space="preserve">
+    <value>Scripts Python</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_CheckPassTool__Note__if_you_would_like_the_command_to_launch_a_link__make_sure_to_include_http____or_https___" xml:space="preserve">
+    <value>Remarque : si vous souhaitez que la commande ouvre un lien, veillez à inclure http:// ou https://</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_CheckPassToolInternal_Please_select_a_report_or_remove__0__from_arguments_" xml:space="preserve">
+    <value>Veuillez sélectionner un rapport ou supprimer {0} des arguments.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_CheckPassToolInternal_Please_specify_a_valid_URL_" xml:space="preserve">
+    <value>Veuillez spécifier une URL valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_CheckPassToolInternal_Tool_titles_must_be_unique__please_enter_a_unique_title_for_this_tool_" xml:space="preserve">
+    <value>Les titres des outils doivent être uniques ; veuillez saisir un titre unique pour cet outil.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_CheckPassToolInternal_You_have_provided__0__as_an_argument_but_have_not_selected_a_report_" xml:space="preserve">
+    <value>Vous avez fourni {0} comme argument, mais vous n'avez pas sélectionné de rapport.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_OverwriteAnnotations_An_annotation_with_the_following_name_already_exists_" xml:space="preserve">
+    <value>Une annotation portant le nom suivant existe déjà :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_OverwriteAnnotations_Annotations_with_the_following_names_already_exist_" xml:space="preserve">
+    <value>Des annotations portant les noms suivants existent déjà :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_OverwriteAnnotations_Do_you_want_to_overwrite_or_keep_the_existing_annotations_" xml:space="preserve">
+    <value>Voulez-vous remplacer ou conserver les annotations existantes ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_OverwriteAnnotations_Keep_Existing" xml:space="preserve">
+    <value>Conserver les existantes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_OverwriteOrInParallel_In_Parallel" xml:space="preserve">
+    <value>En parallèle</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_OverwriteOrInParallel_Overwrite" xml:space="preserve">
+    <value>Remplacer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_OverwriteOrInParallel_Reinstall" xml:space="preserve">
+    <value>Réinstaller</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_OverwriteOrInParallel_The_tool__0__is_in_conflict_with_the_new_installation" xml:space="preserve">
+    <value>L'outil {0} est en conflit avec la nouvelle installation</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_OverwriteOrInParallel_This_installation_would_modify_the_following_reports" xml:space="preserve">
+    <value>Cette installation modifierait les rapports suivants</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_OverwriteOrInParallel_Upgrade" xml:space="preserve">
+    <value>Mettre à niveau</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_PopulateMacroDropdown_Arguments_collected_at_run_time" xml:space="preserve">
+    <value>Arguments collectés lors de l'exécution</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_PopulateMacroDropdown_N_A" xml:space="preserve">
+    <value>N/D</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_textCommand_TextChanged__Command_" xml:space="preserve">
+    <value>&amp;Commande :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_textCommand_TextChanged__Query_params_" xml:space="preserve">
+    <value>Paramètres de re&amp;quête :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_textCommand_TextChanged_A_rguments_" xml:space="preserve">
+    <value>A&amp;rguments :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_textCommand_TextChanged_U_RL_" xml:space="preserve">
+    <value>U&amp;RL :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomThemeDlg_buttonSave_Click_The_color_scheme___0___already_exists_" xml:space="preserve">
+    <value>Le jeu de couleurs '{0}' existe déjà.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomThemeDlg_dataGridViewColors_DataError_Colors_must_be_entered_in_HEX_or_RGB_format_" xml:space="preserve">
+    <value>Les couleurs doivent être saisies au format HEX ou RGB.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditCustomThemeDlg_DoPaste_Unable_to_parse_the_color___0____Use_HEX_or_RGB_format_" xml:space="preserve">
+    <value>Impossible d'analyser la couleur '{0}'. Utilisez le format HEX ou RGB.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_TestSettings_Settings_are_correct" xml:space="preserve">
+    <value>Les paramètres sont corrects</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_TestUnifiAccount_An_error_occurred_while_trying_to_authenticate_" xml:space="preserve">
+    <value>Une erreur s'est produite lors de la tentative d'authentification.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_TestUnifiAccount_An_exception_occurred_while_trying_to_fetch_the_directory_listing_" xml:space="preserve">
+    <value>Une exception s'est produite lors de la récupération de la liste du répertoire.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_ValidateValues_Invalid_server_URL_" xml:space="preserve">
+    <value>URL du serveur non valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_ValidateValues_Server_cannot_be_blank" xml:space="preserve">
+    <value>Le serveur ne peut pas être vide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_ValidateValues_Server_URL_must_start_with_https____or_http___" xml:space="preserve">
+    <value>L'URL du serveur doit commencer par https:// ou http://</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_ValidateValues_There_is_already_an_account_defined_for_the_user__0__on_the_server__1_" xml:space="preserve">
+    <value>Un compte est déjà défini pour l'utilisateur {0} sur le serveur {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_ValidateValues_Username_cannot_be_blank" xml:space="preserve">
+    <value>Le nom d'utilisateur ne peut pas être vide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditServerDlg_OkDialog__0__is_not_a_valid_email_address_" xml:space="preserve">
+    <value>{0} n'est pas une adresse e-mail valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditServerDlg_OkDialog_Verifying_server_information" xml:space="preserve">
+    <value>Vérification des informations du serveur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibrarySpec_Add_spectral_library" xml:space="preserve">
+    <value>Ajouter une bibliothèque spectrale</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibrarySpec_CreateFromPath_Unrecognized_library_type_at__0_" xml:space="preserve">
+    <value>Type de bibliothèque non reconnu à l'emplacement {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RInstaller_GetPAckages_Installing_Packages" xml:space="preserve">
+    <value>Installation des packages</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RInstaller_GetR_Installing_R" xml:space="preserve">
+    <value>Installation de R</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RInstaller_InstallPackages_Error__Failed_to_connect_to_the_website__0_" xml:space="preserve">
+    <value>Erreur : impossible de se connecter au site web {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RInstaller_InstallPackages_The_package__0__failed_to_install_" xml:space="preserve">
+    <value>Échec de l'installation du package {0} :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RInstaller_InstallR_Downloading_R" xml:space="preserve">
+    <value>Téléchargement de R</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TestToolStoreClient_GetToolZipFile_Cannot_find_a_file_with_that_identifier_" xml:space="preserve">
+    <value>Impossible de trouver un fichier avec cet identifiant.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolDescription_CallArgsCollector_Error_running_the_installed_tool__0___The_method___1___has_the_wrong_signature_" xml:space="preserve">
+    <value>Erreur lors de l'exécution de l'outil installé {0}. La méthode '{1}' a une signature incorrecte.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolDescription_FindArgsCollectorMethod_Unable_to_find_any_CollectArgs_method_to_call_on_class___0___" xml:space="preserve">
+    <value>Impossible de trouver une méthode CollectArgs à appeler dans la classe '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolDescription_RunExecutableBackground_The_tool__0__had_an_error_" xml:space="preserve">
+    <value>L'outil {0} a rencontré une erreur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolDescription_RunTool_Please_reconfigure_that_tool__it_failed_to_execute__" xml:space="preserve">
+    <value>Veuillez reconfigurer cet outil : son exécution a échoué. </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolInstallUI_InstallZipFromWeb_The_server_returned_an_invalid_response__It_might_be_down_for_maintenance__Please_check_the_Tool_Store_on_the_skyline_ms_website_" xml:space="preserve">
+    <value>Le serveur a renvoyé une réponse non valide. Il est peut-être en maintenance. Veuillez consulter le Tool Store sur le site web skyline.ms.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolOptionsUI_btnResetSettings_Click_Are_you_sure_you_want_to_clear_all_saved_settings__This_will_immediately_return__0__to_its_original_configuration_and_cannot_be_undone_" xml:space="preserve">
+    <value>Voulez-vous vraiment effacer tous les paramètres enregistrés ? {0} reviendra immédiatement à sa configuration d'origine, et cette action est irréversible.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolOptionsUI_ToolOptionsUI_Default___0__" xml:space="preserve">
+    <value>Par défaut ({0})</value>
+    <comment>Example: Default (English)
+Needs Review:New resource</comment>
+  </data>
+  <data name="ToolService_DeleteElementsNow_Unsupported_element__0_" xml:space="preserve">
+    <value>Élément non pris en charge {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolService_GetSelectedElementRefNow_Unsupported_element_type___0__" xml:space="preserve">
+    <value>Type d'élément non pris en charge '{0}'</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolService_ImportFasta_Insert_proteins" xml:space="preserve">
+    <value>Insérer des protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolService_ImportPeakBoundaries_Import_peak_boundaries_from_external_tool" xml:space="preserve">
+    <value>Importer les limites des pics depuis un outil externe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolService_ImportProperties_Import_Properties_from_external_tool" xml:space="preserve">
+    <value>Importer les propriétés depuis un outil externe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolService_RunCommand_Run_command" xml:space="preserve">
+    <value>Exécuter la commande</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolStoreDlg_DownloadSelectedTool_Downloading__0_" xml:space="preserve">
+    <value>Téléchargement de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolStoreDlg_FormatVersionText_Currently_installed_and_fully_updated__Version___0___" xml:space="preserve">
+    <value>Installé et à jour (version : {0}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolStoreDlg_FormatVersionText_Not_currently_installed__Version___0__is_available" xml:space="preserve">
+    <value>Non installé. Version disponible : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolStoreDlg_FormatVersionText_Version__0__currently_installed__Version__1__is_available_" xml:space="preserve">
+    <value>Version {0} installée. Version {1} disponible.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolStoreDlg_UpdateDisplayedTool_Install" xml:space="preserve">
+    <value>Installer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolStoreDlg_UpdateDisplayedTool_Reinstall" xml:space="preserve">
+    <value>Réinstaller</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolStoreDlg_UpdateDisplayedTool_Update" xml:space="preserve">
+    <value>Mettre à jour</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolUpdatesDlg_GetTools_Downloading_Updates" xml:space="preserve">
+    <value>Téléchargement des mises à jour</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolUpdatesDlg_GetToolsToUpdate_Downloading_Updates" xml:space="preserve">
+    <value>Téléchargement des mises à jour</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolUpdatesDlg_InstallUpdates_Installing_updates_to__0_" xml:space="preserve">
+    <value>Installation des mises à jour de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineProcessRunner_Timeout" xml:space="preserve">
+    <value>Délai d'attente de SkylineProcessRunner dépassé après {0} millisecondes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_TestConnectButton_AltLabelText_Connect" xml:space="preserve">
+    <value>Se connecter</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_GetBrowserLogoutUrl_Error__no_Ardia_registration_code_for_URL" xml:space="preserve">
+    <value>Erreur : aucun code d'enregistrement Ardia pour l'URL</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_GetBrowserLogoutUrl_Error__unable_to_compute_URL_for_logout" xml:space="preserve">
+    <value>Erreur : impossible de calculer l'URL de déconnexion d'Ardia</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_TestArdiaAccount_Login_was_canceled" xml:space="preserve">
+    <value>Connexion annulée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_Ardia_OneAccountSupported" xml:space="preserve">
+    <value>Skyline ne permet pas d'ajouter un second compte Ardia. Pour utiliser un nouveau compte, supprimez le compte actuel et ajoutez-en un nouveau.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_TestAccount_Testing_remote_account_connection" xml:space="preserve">
+    <value>Test de la connexion au compte distant</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfigureToolsDlg_btnFindCommand_Click_Exe_Files" xml:space="preserve">
+    <value>Fichiers EXE</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditSearchToolDlg_OkDialog_The_tool__0__is_already_configured_" xml:space="preserve">
+    <value>L'outil {0} est déjà configuré.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditSearchToolDlg_OkDialog_The_file__0__does_not_exist_" xml:space="preserve">
+    <value>Le fichier {0} n'existe pas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RInstaller_InstallPackages_Error__No_internet_connection_" xml:space="preserve">
+    <value>Erreur : aucune connexion Internet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RInstaller_InstallPackages_Installing_R_packages_requires_an_internet_connection__Please_check_your_connection_and_try_again" xml:space="preserve">
+    <value>L'installation des packages R nécessite une connexion Internet. Veuillez vérifier votre connexion et réessayer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RUtil_CheckForInternetConnection_Timed_out_after__0__seconds_" xml:space="preserve">
+    <value>Délai d'attente dépassé après {0} secondes.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolUpdatesDlg_DisplayDownloadSummary_Failed_to_download_updates_for_the_following_packages" xml:space="preserve">
+    <value>Échec du téléchargement des mises à jour pour les packages suivants</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolUpdatesDlg_DisplayInstallSummary_Failed_to_update_the_following_tool" xml:space="preserve">
+    <value>Échec de la mise à jour de l'outil suivant</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolUpdatesDlg_DisplayInstallSummary_Failed_to_update_the_following_tools" xml:space="preserve">
+    <value>Échec de la mise à jour des outils suivants</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolUpdatesDlg_DisplayInstallSummary_Successfully_updated_the_following_tool" xml:space="preserve">
+    <value>L'outil suivant a été mis à jour</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolUpdatesDlg_DisplayInstallSummary_Successfully_updated_the_following_tools" xml:space="preserve">
+    <value>Les outils suivants ont été mis à jour</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_TestWatersConnectAccount_invalid_client_id_or_secret" xml:space="preserve">
+    <value>Impossible de se connecter à une instance waters_connect.
+L'exportation et l'importation vers waters_connect sont désactivées.
+Vérifiez que waters_connect V4.2 ou ultérieur, TQ Skyline Adapter V1.0 ou ultérieur et les pilotes MS correspondants V2.0 ou ultérieur sont installés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EditRemoteAccountDlg_TestAccount_Settings_are_correct__but_this_Waters_Connect_instance_does_not_support_method_development__Method_upload_will_be_disabled_" xml:space="preserve">
+    <value>Les paramètres sont corrects, mais cette instance waters_connect ne prend pas en charge le développement de méthodes. Le chargement des méthodes sera désactivé.
+Pour l'activer, installez les éléments suivants :
+      - waters_connect TQ Skyline Adapter 1.0.0 ou ultérieur
+      - Pilotes MS correspondants version 2.0 ou ultérieure</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolService_ReorderElements_Elements_reordered_by_external_tool" xml:space="preserve">
+    <value>Éléments réordonnés par un outil externe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportSettingsDlg_OkDialog_Choose_the_installation_to_import_settings_from_" xml:space="preserve">
+    <value>Choisissez l'installation à partir de laquelle importer les paramètres.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportSettingsDlg_ImportSettingsDlg__Do_you_want_to_import_settings_from_one_of_these_previous_versions_" xml:space="preserve">
+    <value>&amp;Voulez-vous importer les paramètres de l'une de ces versions précédentes ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportSettingsDlg_ImportSettingsDlg_Don_t_Import" xml:space="preserve">
+    <value>Ne pas importer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolOptionsUI_ImportSettings_Failed_to_import_settings_from__0_" xml:space="preserve">
+    <value>Échec de l'importation des paramètres depuis {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolOptionsUI_ImportSettings_Importing_settings" xml:space="preserve">
+    <value>Importation des paramètres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ToolOptionsUI_ImportSettings_No_other_installed_Skyline_with_saved_settings_was_found_" xml:space="preserve">
+    <value>Aucune autre installation de Skyline avec des paramètres enregistrés n'a été trouvée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

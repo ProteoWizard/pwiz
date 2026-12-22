@@ -156,6 +156,45 @@ namespace pwiz.SkylineTest
          "</audit_log>\n" +
         "</audit_log_root>";
 
+        /// <summary>
+        /// A log written by a later version, with a message type this version does not have.
+        /// </summary>
+        private const string FUTURE_SKYL =
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+            "<audit_log_root>\n" +
+            " <document_hash />\n" +
+            " <audit_log>\n" +
+            "  <audit_log_entry skyline_version=\"99.1\" time_stamp=\"2026-11-30T10:00:00Z\" user=\"test\" count_type=\"future_count\">\n" +
+            "   <undo_redo>\n" +
+            "    <type>future_message</type>\n" +
+            "    <name>foo</name>\n" +
+            "    <en_expanded>Future message about foo</en_expanded>\n" +
+            "   </undo_redo>\n" +
+            "   <summary>\n" +
+            "    <type>future_message</type>\n" +
+            "    <name>foo</name>\n" +
+            "    <en_expanded>Future message about foo</en_expanded>\n" +
+            "   </summary>\n" +
+            "  </audit_log_entry>\n" +
+            " </audit_log>\n" +
+            "</audit_log_root>";
+
+        [TestMethod]
+        public void TestAuditLogUnknownMessageType()
+        {
+            AssertEx.IsTrue(AuditLogList.ReadFromXmlTextReader(new XmlTextReader(new StringReader(FUTURE_SKYL)), out var auditLog));
+            var entry = auditLog.AuditLogEntries;
+            AssertEx.IsNull(entry.CountEntryType);
+            AssertEx.IsFalse(entry.UndoRedo.MessageInfo.IsKnownType);
+            // Shown with the English text the later version wrote
+            AssertEx.AreEqual(entry.UndoRedo.EnExpanded, entry.UndoRedo.ToString());
+
+            // Saved with the type it was read with
+            var serialized = new StringWriter();
+            new XmlSerializer(typeof(AuditLogList)).Serialize(serialized, auditLog);
+            AssertEx.Contains(serialized.ToString(), "<type>future_message</type>");
+        }
+
         [TestMethod]
         public void TestAuditLogRef()
         {

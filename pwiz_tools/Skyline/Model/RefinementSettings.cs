@@ -60,6 +60,21 @@ namespace pwiz.Skyline.Model
         {
             get { return new[] { SHUFFLE_SEQUENCE, REVERSE_SEQUENCE, ADD_RANDOM }; }
         }
+
+        /// <summary>
+        /// Audit log text naming a method given in the current language, so that the log reads
+        /// correctly in any language.
+        /// </summary>
+        public static string GetAuditLogText(string method)
+        {
+            if (Equals(method, SHUFFLE_SEQUENCE))
+                return AuditLogFormat.Format(Resources.ResourceManager, nameof(Resources.DecoyGeneration_SHUFFLE_SEQUENCE_Shuffle_Sequence));
+            if (Equals(method, REVERSE_SEQUENCE))
+                return AuditLogFormat.Format(ModelResources.ResourceManager, nameof(ModelResources.DecoyGeneration_REVERSE_SEQUENCE_Reverse_Sequence));
+            if (Equals(method, ADD_RANDOM))
+                return AuditLogFormat.Format(ModelResources.ResourceManager, nameof(ModelResources.DecoyGeneration_ADD_RANDOM_Random_Mass_Shift));
+            return method;
+        }
     }
 
     public enum AreaCVTransitions { all, best, count }
@@ -1374,7 +1389,7 @@ namespace pwiz.Skyline.Model
                 new MessageInfo(
                     plural ? MessageType.added_peptide_decoys : MessageType.added_peptide_decoy,
                     modifiedDocument.Document.DocumentType,
-                    NumberOfDecoys, DecoysMethod)));
+                    NumberOfDecoys, DecoyGeneration.GetAuditLogText(DecoysMethod))));
             return modifiedDocument;
         }
 

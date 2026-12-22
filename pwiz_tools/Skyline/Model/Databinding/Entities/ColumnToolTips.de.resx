@@ -1,0 +1,2371 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema
+
+    Version 1.3
+
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+
+    Example:
+
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">1.3</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1">this is my long string</data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+      [base64 mime encoded serialized .NET Framework object]
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+      [base64 mime encoded string representing a byte array form of the .NET Framework object]
+    </data>
+
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+      : System.Serialization.Formatters.Binary.BinaryFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+      : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+      : using a System.ComponentModel.TypeConverter
+      : and then encoded with base64 encoding.
+  -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AbsFoldChange">
+    <value>Absolutwert des Fold Change</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbsLog2FoldChange">
+    <value>Absolutwert des Logarithmus zur Basis 2 des Fold Change</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Abundance">
+    <value>Der Wert für dieses Replikat, der zur Berechnung des Fold Change verwendet wurde. Die Zahl hängt von der Normalisierungsmethode ab und davon, ob der Fold Change auf Protein- oder Peptidebene berechnet wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Accuracy">
+    <value>Verhältnis der berechneten Konzentration zur angegebenen Analytkonzentration</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AcquiredTime">
+    <value>Datum und Uhrzeit, zu denen das Massenspektrometer zuletzt mit der Aufnahme der Daten dieses
+Replikats begonnen hat. Oder #N/A, wenn die Datei mit einer älteren Version als 1.1 importiert wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AdjustedPValue">
+    <value>p-Wert, adjustiert für die multiplen Vergleiche innerhalb dieses Gruppenvergleichs über die verschiedenen Peptide oder Proteine hinweg. Die Adjustierung erfolgt nach dem Benjamini-Hochberg-Verfahren.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AllInfoMessage">
+    <value>Ausführliche Beschreibung der Änderung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AnalyteConcentration">
+    <value>Bekannte Menge des Analyten, die dem externen Standard oder dem Qualitätskontrollstandard zugesetzt wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Analyzer">
+    <value>Der Typ des Analysators, mit dem das Spektrum aufgenommen wurde.
+Wurde mehr als ein Analysator verwendet, werden die Namen der Analysatoren durch Schrägstriche getrennt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexAnalyteIonCount">
+    <value>Produkt aus der Gesamtintensität der Übergänge und der Injektionszeit des Spektrums mit der höchsten Übergangsintensität</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexAnalyteIonCountFragment">
+    <value>Produkt aus der Gesamtintensität der Übergänge und der Injektionszeit des MS2-Spektrums mit der höchsten Übergangsintensität</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexAnalyteIonCountMS1">
+    <value>Produkt aus der Gesamtintensität der Vorläufer und der Injektionszeit des MS1-Spektrums mit der höchsten Vorläuferintensität</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexSpectrumId">
+    <value>Kennung des Spektrums mit der höchsten Übergangsintensität</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexSpectrumIdFragment">
+    <value>Kennung des MS2-Spektrums mit der höchsten Übergangsintensität</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexSpectrumIdMS1">
+    <value>Kennung des MS1-Spektrums mit der höchsten Vorläuferintensität</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTotalIonCount">
+    <value>Produkt aus dem Totalionenstrom und der Injektionszeit des MS2-Spektrums mit der höchsten Übergangsintensität</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTotalIonCountFragment">
+    <value>Produkt aus dem Totalionenstrom und der Injektionszeit des MS2-Spektrums mit der höchsten Übergangsintensität</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTotalIonCountMS1">
+    <value>Produkt aus der Gesamtintensität der Vorläufer und der Injektionszeit des MS1-Spektrums mit der höchsten Vorläuferintensität</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ApexTransitionIonCount">
+    <value>Produkt aus der Intensität und der Injektionszeit des Spektrums mit der höchsten extrahierten Ionenintensität für den Übergang</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Area">
+    <value>Fläche unter der Kurve (AUC) abzüglich des Hintergrunds für den Übergangspeak.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaNormalized">
+    <value>Die Fläche, normalisiert auf die Summe der Flächenwerte aller Übergänge
+im Dokument.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AreaRatio">
+    <value>Das Verhältnis der Fläche dieses Übergangs zur Fläche des entsprechenden Übergangs im
+ersten Markierungstyp des internen Standards; vor Version 0.7 war dies immer leicht/schwer und
+wurde bei den schweren Übergängen angezeigt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AttributeAreaProportion">
+    <value>Das Verhältnis der normalisierten Fläche zur Summe der normalisierten Flächen aller anderen Peptide oder Moleküle im Dokument mit demselben Attributflächenanteil.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AttributeGroupId">
+    <value>Beeinflusst die Gruppierung von Peptiden oder Molekülen bei der Berechnung des Attributflächenanteils.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogDetailRowId">
+    <value>ID der Detailmeldung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogRow">
+    <value>Zeile mit Audit-Log-Informationen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AuditLogRowId">
+    <value>ID des Eintrags</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectMolecules">
+    <value>Bei True fügt Skyline anhand der aktuellen Einstellungen automatisch Moleküle zur Molekülliste hinzu oder entfernt sie daraus.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectPeptides">
+    <value>Bei True fügt Skyline anhand des Filters der Peptideinstellungen automatisch Peptide hinzu oder entfernt sie.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectPrecursors">
+    <value>Bei True fügt Skyline anhand des Filters der Übergangseinstellungen, der Spektralbibliothek usw. automatisch Vorläufer hinzu oder entfernt sie.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AutoSelectTransitions">
+    <value>Bei True fügt Skyline je nach Filter der Übergangseinstellungen, Spektralbibliothek usw. automatisch Übergänge zum Vorläufer hinzu oder entfernt sie.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AverageMassErrorPPM">
+    <value>Der flächengewichtete Mittelwert der Differenz zwischen erwartetem und gemessenem m/z-Wert über alle Übergänge, angegeben in Teilen pro Million (ppm)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AverageMasses">
+    <value>Die modifizierte Sequenz, in der Modifikationen mit ihren mittleren Massen angegeben sind, z. B. "C[+57.05162]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AverageMeasuredRetentionTime">
+    <value>Die mittlere Retentionszeit des Peptids über alle Replikate</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Background">
+    <value>Die Fläche des Rechtecks, das von den Integrationsgrenzen,
+der Basislinie und einer Linie auf Höhe der geringsten Intensität an den Schnittpunkten
+der Integrationsgrenzen mit dem Chromatogramm des Übergangspeaks gebildet wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchFiguresOfMerit">
+    <value>Leistungskenngrößen, berechnet anhand der Teilmenge der Replikate externer Standards, die denselben Batch-Namen wie dieses Replikat haben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchLimitOfDetection">
+    <value>Untere Nachweisgrenze, berechnet anhand der Teilmenge der Replikate externer Standards, die denselben Batch-Namen wie dieses Replikat haben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchLimitOfQuantification">
+    <value>Untere Bestimmungsgrenze, berechnet anhand der Teilmenge der Replikate externer Standards, die denselben Batch-Namen wie dieses Replikat haben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchName">
+    <value>Name des Batches, zu dem dieses Replikat gehört. Die Kalibrierkurve für ein bestimmtes Replikat
+wird anhand der Teilmenge der externen Standards mit demselben Batch-Namen berechnet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BatchTargetQualitativeIonRatio">
+    <value>Zielverhältnis der qualitativen Ionen, berechnet anhand der Teilmenge der Replikate externer Standards, die denselben Batch-Namen wie dieses Replikat haben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BeginPos">
+    <value>Die nullbasierte Position der ersten (N-terminalen) Aminosäure des Peptids in der
+Sequenz des enthaltenden Proteins oder #N/A, wenn keine Proteinsequenz verfügbar ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BestReplicate">
+    <value>True, wenn dieses Replikat den höchsten Gesamt-Score des Peptidpeaks hat.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BestRetentionTime">
+    <value>Der RetentionTime-Wert des Übergangs mit der höchsten
+maximalen Intensität für den Vorläufer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentration">
+    <value>Die Konzentration des Analyten, berechnet entweder:
+1. anhand der Kalibrierkurve (wenn unter Peptideinstellungen &gt; Quantifizierung eine Regressionsanpassung angegeben ist)
+2. anhand des Verhältnisses zum internen Standard (oder Surrogatstandard), multipliziert mit der Konzentration des internen Standards</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentrationMessage">
+    <value>Warnung, wenn fehlende Daten Vergleiche des Werts "Berechnete Konzentration" zwischen Replikaten beeinträchtigen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentrationRaw">
+    <value>Wert der berechneten Konzentration, der auch dann verfügbar ist, wenn fehlende Daten Vergleiche zwischen Replikaten beeinträchtigen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalculatedConcentrationStrict">
+    <value>Wert der berechneten Konzentration, der nicht verfügbar ist, wenn fehlende Daten Vergleiche zwischen Replikaten beeinträchtigen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CalibrationCurve">
+    <value>Kalibrierkurve, berechnet anhand der Replikate mit dem Probentyp "Standard", für die eine "Analytkonzentration" angegeben ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CandidatePeakGroup">
+    <value>Eine Gruppe von Peaks mit gleicher Start- und Endzeit aus den Übergangschromatogrammen einer Gruppe von Vorläufern, die zum selben Peptid oder Molekül gehören.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CAS" xml:space="preserve">
+    <value>Standardisierte Molekülkennung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Chosen">
+    <value>True, wenn die Peakgrenzen des Kandidatenpeaks mit den Integrationsgrenzen übereinstimmen, die für alle Übergänge der Peakgruppe verwendet werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Chromatogram">
+    <value>Chromatogramm für den Übergang und das Replikat.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramEndTime">
+    <value>Letzte Retentionszeit im Chromatogramm</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramExtractionWidth">
+    <value>Gesamtbreite des Kanals, über den die Spektrenintensitäten summiert wurden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramIonMobility">
+    <value>Mitte des Ionenmobilitätsfensters, mit dem die Spektren bei der Chromatogrammextraktion gefiltert wurden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramIonMobilityExtractionWidth">
+    <value>Gesamtbreite des Ionenmobilitätsfensters, mit dem die Spektren bei der Chromatogrammextraktion gefiltert wurden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramIonMobilityUnits">
+    <value>Einheiten der Ionenmobilität des Chromatogramms und der Ionenmobilitäts-Extraktionsbreite des Chromatogramms</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramPrecursorMz">
+    <value>Vorläufer-m/z des Chromatogramms</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramProductMz">
+    <value>Fragment-m/z des Chromatogramms</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramSource">
+    <value>Typ der Scans, aus denen das Chromatogramm extrahiert wurde: "fragment" (Fragment), "sim" (Selected Ion Monitoring), "ms1" oder "unknown" (unbekannt)</value>
+    <comment>Keep the english form of "fragment", "sim", "ms1", or "unknown" because that is what users see in the Document Grid. However, maybe put the localized translation in parentheses: "fragment" (translation of fragment), "sim" (translation of selected ion monitoring), etc. 
+Needs Review:New resource</comment>
+  </data>
+  <data name="ChromatogramStartTime">
+    <value>Erste Retentionszeit im Chromatogramm</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CleavageAa">
+    <value>Bestimmter Aminosäurerest im Peptid, nach dem (C-terminal von dem) das
+Peptid bei der Fragmentierung gespalten wurde. (z. B. P, M, S, T usw.)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Coeluting">
+    <value>True, wenn der Peak dieses Übergangs einen ähnlichen Apex und eine ähnliche Ausdehnung hat wie die anderen Übergänge der Peakgruppe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionalCrossSection">
+    <value>Ein Maß für die Ionenmobilität in Quadratångström, das in der Regel in geeignete Einheiten (z. B. Driftzeit, inverseK0) umgerechnet und beim Extrahieren von Chromatogrammen aus Ionenmobilitäts-Massenspektren verwendet wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionCrossSection">
+    <value>Der Stoßquerschnitt des Vorläufers</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CollisionEnergy">
+    <value>Kollisionsenergie für das Vorläuferion gemäß der geräte-/herstellerspezifischen
+Standardgleichung für die Kollisionsenergie in Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CompensationVoltage">
+    <value>Die Spannung, die bei der Aufnahme des FAIMS-Spektrums angelegt war</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConcentrationMultiplier">
+    <value>Wert, mit dem die "Analytkonzentration" des Replikats multipliziert wird, um die Konzentration des jeweiligen Peptids oder Moleküls zu erhalten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConfidenceLevel">
+    <value>Konfidenzniveau, mit dem das Konfidenzintervall um den Fold Change bestimmt wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConstantNeutralLoss">
+    <value>Offset-Wert des Analysators für den Constant-Neutral-Loss-Scan - für einen Neutralgewinn einen negativen Wert verwenden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CountTruncated">
+    <value>Die Anzahl der Übergänge eines Vorläufers, deren integrierter Peak eine
+Grenze an einem Ende des Aufnahmezeitbereichs hat, wobei die Intensität an diesem Ende um
+mehr als 25 % der hintergrundbereinigten Peakhöhe über der an der anderen Grenze liegt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CurrentEndTime" xml:space="preserve">
+    <value>Endzeit der aktuellen Integrationsgrenzen im Dokument</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CurrentPeak" xml:space="preserve">
+    <value>Aktuelle Integrationsgrenzen im Dokument</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CurrentStartTime" xml:space="preserve">
+    <value>Startzeit der aktuellen Integrationsgrenzen im Dokument</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Cv">
+    <value>CV</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvArea">
+    <value>Variationskoeffizient (CV) der Area-Werte des Übergangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvAreaNormalized">
+    <value>Variationskoeffizient (CV) der AreaNormalized-Werte
+des Übergangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvAreaRatio">
+    <value>Variationskoeffizient (CV) der AreaRatio-Werte des Übergangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvBestRetentionTime">
+    <value>Variationskoeffizient (CV) der BestRetentionTime-Werte
+des Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvFwhm">
+    <value>Variationskoeffizient (CV) der Fwhm-Werte (Peakbreite) des Übergangs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvMaxFwhm">
+    <value>Variationskoeffizient (CV) der MaxFwhm-Werte (Peakbreite)
+des Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvMaxHeight">
+    <value>CV der max. Höhe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvRetentionTime">
+    <value>Variationskoeffizient (CV) der RetentionTime-Werte des Übergangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvTotalArea">
+    <value>Variationskoeffizient (CV) der TotalArea-Werte des Vorläufers</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvTotalAreaNormalized">
+    <value>Variationskoeffizient (CV) der TotalAreaNormalized-Werte des Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CvTotalAreaRatio">
+    <value>Variationskoeffizient (CV) der TotalAreaRatio-Werte des Vorläufers</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CycleTimeAcrossPeak">
+    <value>Zykluszeit (in Sekunden) über den integrierten Peak.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DeclusteringPotential">
+    <value>Declustering Potential für das Vorläuferion gemäß der
+geräte-/herstellerspezifischen Standardgleichung für das Declustering Potential in Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DecoyMzShift">
+    <value>Verschiebung des m/z-Werts, die auf den Vorläufer angewendet wird, um
+das Decoy-m/z zu erzeugen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DegreesOfFreedom">
+    <value>Anzahl der Freiheitsgrade, mit der das Konfidenzintervall des t-Tests berechnet wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetailReason">
+    <value>Ausführliche Begründung, die für die Änderung angegeben wurde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Details">
+    <value>Liste der ausführlichen Änderungsmeldungen und Begründungen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionQValue">
+    <value>Ein Score für die Falscherkennungsrate (FDR), der jedem ausgewählten Target-Peak nach Anwendung eines mProphet-Modells zugewiesen wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DetectionZScore">
+    <value>Ein normalisierter mProphet-Score, der jedem ausgewählten Peak (Target und Decoy) nach Anwendung eines mProphet-Modells zugewiesen wird, angegeben als Anzahl der Standardabweichungen (SD) vom mittleren Decoy-Score.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DissociationMethod">
+    <value>Fragmentierungstechnik (z. B. CID, HCD, ETD)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DriftTimeFragment">
+    <value>Ionenmobilitäts-Driftzeit (in Millisekunden) für Fragmentionen, die sich aufgrund energiereicherer Kollisionen in der Regel schneller bewegen. (Nur aus Gründen der Abwärtskompatibilität: IonMobilityFragment und IonMobilityUnits sind die bevorzugten Begriffe.)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DriftTimeMS1">
+    <value>Ionenmobilitäts-Driftzeit (in Millisekunden) für Vorläuferionen, die sich in der Regel etwas langsamer bewegen als Fragmentionen, da sie energieärmer sind. (Nur aus Gründen der Abwärtskompatibilität: IonMobilityMS1 und IonMobilityUnits sind die bevorzugten Begriffe.)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DriftTimeWindow">
+    <value>Driftzeitfenster der Ionenmobilität (in Millisekunden), das bei der Chromatogrammextraktion verwendet wird. (Nur aus Gründen der Abwärtskompatibilität: IonMobilityWindow und IonMobilityUnits sind die bevorzugten Begriffe.)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EndPos">
+    <value>Die nullbasierte Position der letzten (C-terminalen) Aminosäure des Peptids in der
+Sequenz des enthaltenden Proteins oder #N/A, wenn keine Proteinsequenz verfügbar ist</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EndTime">
+    <value>Retentionszeit an der hinteren Integrationsgrenze des Übergangspeaks.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ErrorMessage">
+    <value>Text der Fehlermeldung, die gegebenenfalls beim Berechnen dieses Werts aufgetreten ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EstimatedValue">
+    <value>Steigung der linearen Regression.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExcludeFromCalibration">
+    <value>Gibt an, ob die Ergebnisse des Replikats von der Berechnung der Kalibrierkurve des Peptids ausgeschlossen werden sollen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Exemplary" xml:space="preserve">
+    <value>Wahr, wenn der Referenzpeak, aus dem die imputierten Peaks der anderen Replikate stammen, der Peak in diesem Replikat ist. Aktivieren Sie das Kontrollkästchen, um den aktuellen Peak in diesem Replikat anstelle des Peaks mit dem besten Score als Referenzpeak zu wählen, und deaktivieren Sie es, um zum Peak mit dem besten Score zurückzukehren. Vom Benutzer festgelegte Peaks in anderen Replikaten werden nicht geändert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryEndTime">
+    <value>Normalisierte Retentionszeit des Peakendes aus dem Replikat oder der Bibliotheksdatei mit dem besten Score</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryFilePath">
+    <value>Dateipfad der Ergebnisdatei mit dem Peak mit dem besten Score</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryLibraryName">
+    <value>Name der Bibliothek mit dem Peak mit dem besten Score</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryPeak">
+    <value>Peak mit dem besten Score, entweder aus einem der Replikate im Dokument oder aus den expliziten Peakgrenzen einer Bibliothek</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryReplicateName">
+    <value>Name des Replikats mit dem Peak mit dem besten Score</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryRetentionTime">
+    <value>Normalisierte Retentionszeit des Apex des Peaks mit dem besten Score</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryScore">
+    <value>Score des Peaks mit dem besten Score in einem Replikat oder einer Bibliothek</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExemplaryStartTime">
+    <value>Normalisierte Retentionszeit des Peakbeginns aus dem Replikat oder der Bibliotheksdatei mit dem besten Score</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitAnalyteConcentration">
+    <value>Die Konzentration dieses bestimmten Moleküls oder Peptids in diesem bestimmten Replikat.
+Ist die explizite Analytkonzentration nicht angegeben, wird als Konzentration des Analyten 
+die Analytkonzentration des Replikats multipliziert mit dem Konzentrationsmultiplikator des Peptids oder Moleküls angenommen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitCollisionalCrossSection">
+    <value>Der genaue gewünschte Stoßquerschnitt (in Quadratångström), der in die Ionenmobilität umgerechnet und beim Extrahieren von Chromatogrammen aus Ionenmobilitäts-Massenspektren verwendet wird; hat Vorrang vor allen Modellwerten. </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitCollisionEnergy">
+    <value>Die genaue gewünschte Kollisionsenergie, die in SRM-Methoden oder Übergangslisten für ein Target verwendet wird; hat Vorrang vor allen Werten aus Modell oder Optimierungsbibliothek sowie vor expliziten Werten pro Vorläufer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitCompensationVoltage">
+    <value>Die genaue gewünschte Kompensationsspannung (Ionenmobilitätsfilter), die in SRM-Methoden oder Übergangslisten für ein Target verwendet wird; hat Vorrang vor allen Werten aus Modell oder Optimierungsbibliothek.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitConeVoltage">
+    <value>Die genaue gewünschte Cone-Spannung (nur Waters-Geräte), die in SRM-Methoden oder Übergangslisten für ein Target verwendet wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitDeclusteringPotential">
+    <value>Das genaue gewünschte Declustering Potential (nur SCIEX-Geräte), das in SRM-Methoden oder Übergangslisten für ein Target verwendet wird; hat Vorrang vor allen Modellwerten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitDriftTimeHighEnergyOffsetMsec">
+    <value>Der genaue gewünschte Hochenergie-Offset der Driftzeit (in Millisekunden), der beim Extrahieren von Chromatogrammen aus Hochenergie-Ionenmobilitäts-Massenspektren verwendet wird; hat Vorrang vor allen Modellwerten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitDriftTimeMsec">
+    <value>Die genaue gewünschte Driftzeit (in Millisekunden), die beim Extrahieren von Chromatogrammen aus Ionenmobilitäts-Massenspektren verwendet wird; hat Vorrang vor allen Modellwerten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitGlobalStandardArea">
+    <value>Wert, der bei der Berechnung von "Verhältnis zu globalen Standards" verwendet wird. 
+    Verwenden Sie ihn, wenn Sie die Peakflächen in einem bestimmten Replikat normalisieren möchten, indem Sie durch einen außerhalb von Skyline berechneten Wert dividieren.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitIonMobility">
+    <value>Der Ionenmobilitätswert in der Mitte des Filterfensters, das beim Extrahieren von Chromatogrammen verwendet wird</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitIonMobilityHighEnergyOffset">
+    <value>Der Hochenergie-Offset der Ionenmobilität, der beim Extrahieren von Chromatogrammen verwendet wird</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitIonMobilityUnits">
+    <value>Die Einheiten der expliziten Ionenmobilitätswerte.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitRetentionTime">
+    <value>Die genaue vorhergesagte Retentionszeit (in Minuten), die für ein Target verwendet wird; hat Vorrang vor allen anderen Vorhersagemethoden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitRetentionTimeWindow">
+    <value>Das genaue gewünschte Retentionszeitfenster (in Minuten), das für ein Target verwendet wird; hat Vorrang vor allen anderen Einstellungen, aus denen dieser Wert abgeleitet wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExplicitSLens">
+    <value>Der genaue gewünschte SLens-Wert (nur Thermo-Geräte), der in SRM-Methoden oder Übergangslisten für ein Target verwendet wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Features">
+    <value>Sammlung von Eigenschaften der Peakgruppe, denen ein numerischer Score zur Beurteilung der Peakqualität zugewiesen werden kann.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FiguresOfMerit">
+    <value>Die Nachweis- und die Bestimmungsgrenze für das Peptid oder Molekül. Die Methode zur Berechnung dieser Größen kann auf der Registerkarte Quantifizierung der Peptideinstellungen gewählt werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileIndex">
+    <value>Dateiindex</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileName">
+    <value>Der Name der Datei, aus der die Daten importiert wurden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilePath">
+    <value>Der vollständige Pfad und Dateiname der Datei, aus der die Daten importiert wurden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Files">
+    <value>Dateien</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FirstPosition">
+    <value>Die Position der ersten (N-terminalen) Aminosäure des Peptids in der
+Sequenz des enthaltenden Proteins oder #N/A, wenn keine Proteinsequenz verfügbar ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChange">
+    <value>Der Wert des Fold Change. Der Fold Change ist das Verhältnis der normalisierten Intensität der Behandlungsgruppe zur normalisierten Intensität der Kontrollgruppe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FoldChangeResult">
+    <value>Ergebnis des Vergleichs der Werte zwischen den beiden Gruppen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentIon">
+    <value>Der Name des Fragmentions des Peptids (z. B. y8, y10, b7 usw.).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentIonOrdinal">
+    <value>Position der Aminosäure im Peptid, nach der (C-terminal von der)
+das Peptid bei der Fragmentierung gespalten wurde. (z. B. 8, 10, 7 usw.)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FragmentIonType">
+    <value>Der Typ des Fragmentions (y, b, c, z, a, x, Vorläufer)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullNames">
+    <value>Die modifizierte Sequenz, in der Modifikationen mit ihren vollständigen Namen angegeben sind, z. B. "C[Carbamidomethyl (C)]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FullScanFilterWidth">
+    <value>Full-Scan-Filterbreite</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Fwhm">
+    <value>Halbwertsbreite (FWHM) des Übergangspeaks.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FwhmDegenerate">
+    <value>FWHM entartet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Group">
+    <value>Wert der Replikat-Annotation der Replikate, die mit der Kontrollgruppe verglichen wurden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="GroupComparison">
+    <value>Name des Gruppenvergleichs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Height">
+    <value>Die maximale Intensität der Punkte zwischen den Integrationsgrenzen
+des Übergangspeaks.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HMDB" xml:space="preserve">
+    <value>Standardisierte Molekülkennung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Identified">
+    <value>True, wenn für die Ergebnisdatei eine MS/MS-Peptididentifikation zu einem Zeitpunkt
+zwischen den Integrationsgrenzen des Peaks vorliegt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputationStatus" xml:space="preserve">
+    <value>Ob der aktuelle Peak der ausgewählte Peak, der imputierte Peak oder ein vom Benutzer festgelegter Peak ist oder fehlt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputationWarning" xml:space="preserve">
+    <value>Warum Peaks nicht imputiert wurden oder warum es keinen Peak gibt, wo die automatische Peakimputation einen setzen würde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputedEndTime">
+    <value>Endzeit des Peaks aus dem Replikat mit dem besten Score, per Retentionszeit-Alignment auf dieses Replikat übertragen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputedPeak">
+    <value>Peakgrenzen des Replikats mit dem besten Score, per Retentionszeit-Alignment auf dieses Replikat übertragen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputedPeakCount" xml:space="preserve">
+    <value>Anzahl der Replikate, in denen der aktuelle Peak der imputierte statt des ausgewählten Peaks ist</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImputedStartTime">
+    <value>Startzeit des Peaks aus dem Replikat mit dem besten Score, per Retentionszeit-Alignment auf dieses Replikat übertragen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InChI" xml:space="preserve">
+    <value>Standardisierte Molekülkennung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InChiKey" xml:space="preserve">
+    <value>Standardisierte Molekülkennung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InstrumentSerialNumber" xml:space="preserve">
+    <value>Die aus einer importierten Ergebnisdatei gelesene Seriennummer des Geräts</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Intensities">
+    <value>Durch Kommas getrennte Liste der Chromatogrammintensitäten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Intercept">
+    <value>y-Achsenabschnitt der angepassten Geraden oder Kurve</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InternalStandardConcentration">
+    <value>Menge des internen Standards in der Probe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedData">
+    <value>Chromatogrammdaten, die in der Zeitdimension interpoliert wurden, sodass die Retentionszeiten gleichmäßige Abstände haben und alle Übergänge des Peptids oder Moleküls dieselbe Anzahl von Punkten aufweisen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedIntensities">
+    <value>Chromatogrammintensitäten aus den interpolierten Daten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedMassErrors">
+    <value>Massenfehler des Chromatogramms aus den interpolierten Daten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedNumberOfPoints">
+    <value>Die Anzahl der Punkte im interpolierten Chromatogramm.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedSpectrumIds">
+    <value>Kennungen der Spektren, die zu den Punkten im interpolierten Chromatogramm beigetragen haben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InterpolatedTimes">
+    <value>Die Retentionszeiten im interpolierten Chromatogramm.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonFormula">
+    <value>Eine atomare chemische Formel für das vollständig geladene (und gegebenenfalls isotopenmarkierte) Ion, das im Massenspektrometer gemessen werden soll.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityFragment">
+    <value>Mitte des Ionenmobilitäts-Filterfensters, das bei der Chromatogrammextraktion für ein Fragmention verwendet wird. Sie kann vom Wert für Vorläuferionen abweichen, da sich Fragmentionen aufgrund energiereicherer Kollisionen schneller bewegen können,</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityHighEnergyOffset">
+    <value>Der Hochenergie-Offset für den Vorläufer aus der Ionenmobilitätsbibliothek</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityMS1">
+    <value>Mitte des Ionenmobilitäts-Filterfensters, das bei der Chromatogrammextraktion für ein Vorläuferion verwendet wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityUnits">
+    <value>Einheiten der Ionenmobilität, die bei der Chromatogrammextraktion verwendet werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityValue">
+    <value>Die Ionenmobilität des Vorläufers</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityWindow">
+    <value>Breite des Ionenmobilitäts-Filterfensters, das bei der Chromatogrammextraktion verwendet wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonName">
+    <value>Der Name des Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsDecoy">
+    <value>True, wenn es sich um einen Decoy-Vorläufer handelt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWindowWidth">
+    <value>Breite des m/z-Fensters, in dem der Vorläufer isoliert wurde. 
+Wurde mehr als ein Vorläufer isoliert, ist die Isolationsfensterbreite die Summe der Fenster um die einzelnen Vorläufer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDistIndex">
+    <value>Null für den monoisotopischen Peak, 1 für M+1, 2 für M+2 usw. </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDistProportion">
+    <value>Der für diesen Isotopenpeak vorhergesagte Anteil an der gesamten
+Isotopenverteilung. Derzeit nur für Vorläuferübergänge verfügbar, die aus hochauflösenden
+MS1-Scans gefiltert wurden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDistRank">
+    <value>Der Rang auf Grundlage von IsotopeDistProportion unter allen Isotopenpeaks
+der vorhergesagten Isotopenverteilung, in der Benutzeroberfläche als “(irank #)” angezeigt.
+Derzeit nur für Vorläuferübergänge verfügbar, die aus hochauflösenden MS1-Scans
+gefiltert wurden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeDotProduct">
+    <value>Die oben beschriebene Skalarproduktberechnung, jedoch zwischen den
+einzelnen Peakflächen des Vorläufers (M, M+1, M+2 usw.) und den Intensitäten
+der vorhergesagten Isotopenverteilung, oder #N/A, wenn der Übergang kein Vorläuferisotop ist
+oder das Chromatogramm nicht aus hochauflösenden MS1-Daten extrahiert wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsotopeLabelType">
+    <value>Ein mit dem Vorläuferion verknüpfter Name des Markierungstyps (leicht/schwer),
+der angibt, welche Isotopenmodifikationen angewendet werden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="KEGG" xml:space="preserve">
+    <value>Standardisierte Molekülkennung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Key">
+    <value>Schlüssel</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Kurtosis">
+    <value>Ein Maß für die "Tailedness" (Ausprägung der Ausläufer) des Chromatogrammpeaks.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LastPosition">
+    <value>Die Position der letzten (C-terminalen) Aminosäure des Peptids in der
+Sequenz des enthaltenden Proteins oder #N/A, wenn keine Proteinsequenz verfügbar ist</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakAnalyteIonCount">
+    <value>Summe der Produkte aus den Übergangsintensitäten und der Injektionszeit der Spektren zwischen den Integrationsgrenzen des Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakAnalyteIonCountFragment">
+    <value>Summe der Produkte aus den Übergangsintensitäten und der Injektionszeit der MS2-Spektren zwischen den Integrationsgrenzen des Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakAnalyteIonCountMS1">
+    <value>Summe der Produkte aus der Gesamtintensität der Vorläufer und der Injektionszeit der MS1-Spektren zwischen den Integrationsgrenzen des Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakIonMetricsFragment">
+    <value>Werte zur Anzahl der Ionen im Massenspektrometer während der Aufnahme von MS2-Spektren zwischen den Integrationsgrenzen des Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakIonMetricsMS1">
+    <value>Werte zur Anzahl der Ionen im Massenspektrometer während der Aufnahme von MS1-Spektren zwischen den Integrationsgrenzen des Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCount">
+    <value>Summe der Produkte aus dem Totalionenstrom und der Injektionszeit der Spektren zwischen den Integrationsgrenzen des Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCountFragment">
+    <value>Summe der Produkte aus dem Totalionenstrom und der Injektionszeit der MS2-Spektren zwischen den Integrationsgrenzen des Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCountMS1">
+    <value>Summe der Produkte aus dem Totalionenstrom und der Injektionszeit der MS1-Spektren zwischen den Integrationsgrenzen des Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCurrentArea">
+    <value>Integral des Totalionenstroms zwischen den Integrationsgrenzen des Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCurrentAreaFragment">
+    <value>Integral des Totalionenstroms der MS2-Spektren zwischen den Integrationsgrenzen des Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTotalIonCurrentAreaMS1">
+    <value>Integral des Totalionenstroms der MS1-Spektren zwischen den Integrationsgrenzen des Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LcPeakTransitionIonCount">
+    <value>Summe der Produkte aus den Intensitäten und den Injektionszeiten der MS2-Spektren zwischen den Integrationsgrenzen des Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryCollisionCrossSection">
+    <value>Der Stoßquerschnitt des Vorläufers aus der Ionenmobilitätsbibliothek</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryDotProduct">
+    <value>Entspricht dem in der Benutzeroberfläche angezeigten "dotp". Das Skalarprodukt zwischen den Peakflächen der einzelnen Übergänge
+des Vorläufers und den Intensitäten der entsprechenden Ionenpeaks im zugeordneten Spektrum der
+MS/MS-Spektralbibliothek (Hinweis: Seit v1.4 ist dies 1 – Arcos(dotp)/(Pi/2), wobei dotp
+der oben beschriebene Wert ist; auch als normalisierter spektraler Kontrastwinkel bezeichnet), oder #N/A, wenn der
+Vorläufer kein passendes Bibliotheksspektrum oder weniger als 4 Übergänge hat. Dies ist ein
+nützlicher Wert für die Methodenverfeinerung. Er funktioniert am besten, wenn 6 oder mehr Übergänge
+vorhanden sind.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIntensity">
+    <value>Die MS/MS-Peakintensität, die dem Fragmention des Übergangs
+im zugeordneten Bibliotheksspektrum entspricht.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobility">
+    <value>Die Ionenmobilitätsinformationen für den Vorläufer aus der Ionenmobilitätsbibliothek</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobilityHighEnergyOffset">
+    <value>Der Hochenergie-Offset für den Vorläufer aus der Ionenmobilitätsbibliothek</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobilityUnits">
+    <value>Die Einheiten des Ionenmobilitätswerts aus der Bibliothek</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryIonMobilityValue">
+    <value>Die Ionenmobilität des Vorläufers aus der Ionenmobilitätsbibliothek</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryName">
+    <value>Der Name einer MS/MS-Spektralbibliothek, wenn dem Vorläuferion ein Spektrum einer
+MS/MS-Spektralbibliothek zugeordnet ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryProbabilityScore">
+    <value>Der Wahrscheinlichkeits-Score, der dieser Übereinstimmung in den Eingabedateien zugewiesen wurde, aus denen die Spektralbibliothek erstellt wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryRank">
+    <value>Der auf LibraryIntensity beruhende Rang dieses Übergangs unter allen Übergängen,
+die die Filtereinstellungen für Übergänge zulassen, in der Benutzeroberfläche als “(rank #)” angezeigt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryScore1">
+    <value>Roher Bibliotheks-Score des Peptids, der zur Rangfolge unter den
+Vorläufern eines Proteins herangezogen werden kann, aber nicht muss.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryScore2">
+    <value>Roher Bibliotheks-Score des Peptids, der zur Rangfolge unter den
+Vorläufern eines Proteins herangezogen werden kann, aber nicht muss.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryScore3">
+    <value>Roher Bibliotheks-Score des Peptids, der zur Rangfolge unter den
+Vorläufern eines Proteins herangezogen werden kann, aber nicht muss.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryType">
+    <value>Der Typ der MS/MS-Spektralbibliothek (BiblioSpec, GPM, NIST), wenn dem Vorläuferion ein Spektrum einer
+MS/MS-Spektralbibliothek zugeordnet ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LimitOfDetection">
+    <value> Die untere Konzentrationsgrenze, bei der der Analyt zuverlässig von einer Nullprobe unterschieden werden kann.
+      Die Optionen zur Berechnung der unteren Nachweisgrenze können auf der Registerkarte Quantifizierung der Peptideinstellungen angegeben werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LimitOfQuantification">
+    <value>Die untere Konzentrationsgrenze, ab der der Analyt als quantifizierbar gilt.
+Die Optionen zur Bestimmung dieses Werts können auf der Registerkarte Quantifizierung der Peptideinstellungen angegeben werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LinearFit">
+    <value>Das Ergebnis der linearen Regression zur Bestimmung des Fold Change.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Log2FoldChange">
+    <value>Der Logarithmus zur Basis 2 des Fold-Change-Werts.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Losses">
+    <value>Eine durch Kommas getrennte Liste aller Neutralverluste dieses Fragments</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossFormulas">
+    <value>Eine durch Kommas getrennte Liste der chemischen Formeln aller Neutralverluste dieses Fragments, oder leer, wenn nicht alle Verluste eine Formel haben</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LossNeutralMass">
+    <value>Die Gesamtmasse aller Neutralverluste dieses Fragments.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrorPPM">
+    <value>Die Differenz zwischen erwartetem und gemessenem m/z-Wert, angegeben in Teilen pro Million (ppm)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MassErrors">
+    <value>Die Massenfehler des Chromatogramms.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MatchingPrecursors">
+    <value>Die Teilmenge der ausgewählten Vorläufer, deren Vorläufer-m/z mit einem der Spektren übereinstimmt, die durch die Zeile in der Spektrentabelle dargestellt werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Max">
+    <value>Maximum</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxBestRetentionTime">
+    <value>Maximum der BestRetentionTime-Werte des Vorläufers</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxDetectionQValue" xml:space="preserve">
+    <value>Maximum des Scores für die Falscherkennungsrate (FDR), der jedem ausgewählten Target-Peak nach Anwendung eines
+mProphet-Modells zugewiesen wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxEndTime">
+    <value>Maximale EndTime aller Übergänge eines Vorläufers. Sofern nicht manuell
+bearbeitet, verwenden alle Übergänge eines Vorläufers dieselben Integrationsgrenzen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxFoldChange">
+    <value>Die Obergrenze des Konfidenzintervalls des Fold Change.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxFwhm">
+    <value>Die maximale Halbwertsbreite (FWHM) der Übergänge des
+Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxHeight">
+    <value>Max. Höhe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MaxRetentionTime">
+    <value>Maximum der RetentionTime-Werte des Übergangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Mean">
+    <value>Mittelwert</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanArea">
+    <value>Mittelwert der Area-Werte des Übergangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanAreaNormalized">
+    <value>Mittelwert der AreaNormalized-Werte des Übergangs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanAreaRatio">
+    <value>Mittelwert der AreaRatio-Werte des Übergangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanBestRetentionTime">
+    <value>Mittelwert der BestRetentionTime-Werte des Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanFwhm">
+    <value>Mittelwert der Fwhm-Werte (Peakbreite) des Übergangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanMaxFwhm">
+    <value>Mittelwert der MaxFwhm-Werte (Peakbreite) des Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanMaxHeight">
+    <value>Mittlere max. Höhe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanRetentionTime">
+    <value>Mittelwert der RetentionTime-Werte des Übergangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanTotalArea">
+    <value>Mittelwert der TotalArea-Werte des Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanTotalAreaNormalized">
+    <value>Mittelwert der TotalAreaNormalized-Werte des Vorläufers</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MeanTotalAreaRatio">
+    <value> Mittelwert der TotalAreaRatio-Werte des Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Median">
+    <value>Median</value>
+  </data>
+  <data name="MedianDetectionQValue" xml:space="preserve">
+    <value>Median des Scores für die Falscherkennungsrate (FDR), der jedem ausgewählten Target-Peak nach Anwendung eines mProphet-Modells zugewiesen wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MedianPeakArea">
+    <value>Der Median der Übergangspeakflächen der Übergangsergebnisse in der jeweiligen Ergebnisdatei.
+Dieser Median der Peakflächen wird verwendet, wenn die Normalisierungsmethode "Mediane angleichen" ist.
+Gibt es einen Markierungstyp für interne Standards, wird der Median der Peakflächen nur aus den Peakflächen der Übergänge berechnet, deren Vorläufer-Markierungstyp ein interner Standard ist.
+Gibt es keine Peakflächen interner Standards, wird der Median der Übergangspeakflächen aus allen Übergangspeakflächen berechnet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Message">
+    <value>Warnung (falls vorhanden) vor fehlenden Werten, die Vergleiche des Werts "Roh" zwischen Replikaten beeinträchtigen könnten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Min">
+    <value>Minimum</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinBestRetentionTime">
+    <value>Minimum der BestRetentionTime-Werte des Vorläufers</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinDetectionQValue" xml:space="preserve">
+    <value>Minimum des Scores für die Falscherkennungsrate (FDR), der jedem ausgewählten Target-Peak nach Anwendung eines mProphet-Modells zugewiesen wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinFoldChange">
+    <value>Die Untergrenze des Konfidenzintervalls des Fold Change.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinRetentionTime">
+    <value>Minimum der RetentionTime-Werte des Übergangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinStartTime">
+    <value>Minimale StartTime aller Übergänge eines Vorläufers. Sofern nicht manuell
+bearbeitet, verwenden alle Übergänge eines Vorläufers dieselben Integrationsgrenzen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MissedCleavages">
+    <value>Die Anzahl der überlesenen Schnittstellen in der Peptidsequenz</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MissingPeakCount" xml:space="preserve">
+    <value>Anzahl der Replikate ohne Peak</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModelScore">
+    <value>Die Summe der Feature-Werte, gewichtet gemäß dem aktuell ausgewählten Peak-Scoring-Modell.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedAreaProportion">
+    <value>Die normalisierte Fläche dieses Peptidergebnisses, dividiert durch die Summe aller Peptidergebnisse in diesem Protein und Replikat mit derselben unmodifizierten Sequenz.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequence">
+    <value>Peptidsequenz einschließlich aller Aminosäuremodifikationen wie der
+Cystein-Alkylierung. (Beispiel: AGLC[+57]QTFVYGGC[+57]R)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceAverageMasses">
+    <value>Die modifizierte Sequenz des Vorläufers, in der Modifikationen mit ihren mittleren Massen angegeben sind, z. B. "C[+57.05162]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceFullNames">
+    <value>Die modifizierte Sequenz des Vorläufers, in der Modifikationen mit ihren vollständigen Namen angegeben sind, z. B. "C[Carbamidomethyl (C)]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceMonoisotopicMasses">
+    <value>Die modifizierte Sequenz des Vorläufers, in der Modifikationen mit ihren monoisotopischen Massen angegeben sind, z. B. "C[+57.021464]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceThreeLetterCodes">
+    <value>Die modifizierte Sequenz des Vorläufers, in der Modifikationen mit ihren Dreibuchstabencodes angegeben sind, z. B. "C[CAM]". Hat die Modifikation keinen Dreibuchstabencode, wird stattdessen ihr vollständiger Name verwendet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedSequenceUnimodIds">
+    <value>Die modifizierte Sequenz des Vorläufers, in der Modifikationen mit ihrer Unimod-ID angegeben sind, z. B. "C(unimod:4)". Hat die Modifikation keine Unimod-ID, wird stattdessen ihr vollständiger Name verwendet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModifiedTime">
+    <value>Datum und Uhrzeit, zu denen die ursprüngliche Datei des Massenspektrometers zuletzt
+auf dem Datenträger geändert wurde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Molecule">
+    <value>Moleküle gehören zu Moleküllisten und enthalten Vorläufer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeFormula">
+    <value>Eine atomare chemische Formel für das neutrale, unmarkierte Molekül, das im Massenspektrometer gemessen werden soll.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeList">
+    <value>Eine Gruppierung von Molekülen in einem Skyline-Dokument.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundance">
+    <value>Eine Zahl, die die Abundanz der Molekülliste angibt.
+In der Regel die Summe der Übergangspeakflächen; sie kann jedoch je nach der in den Einstellungen für die Molekülquantifizierung angegebenen Normalisierungsmethode abweichen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceMessage">
+    <value>Warnung, wenn fehlende Daten Vergleiche von "Abundanz der Molekülliste" zwischen Replikaten beeinträchtigen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceRaw">
+    <value>Eine Zahl, die die Abundanz der Molekülliste angibt.
+Üblicherweise die Summe der Peakflächen der Übergänge, kann aber je nach der in den Einstellungen zur Molekülquantifizierung angegebenen Normalisierungsmethode abweichen.
+Auch verfügbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeinträchtigen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceStrict">
+    <value>Eine Zahl, die die Abundanz der Molekülliste angibt.
+Üblicherweise die Summe der Peakflächen der Übergänge, kann aber je nach der in den Einstellungen zur Molekülquantifizierung angegebenen Normalisierungsmethode abweichen.
+Nicht verfügbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeinträchtigen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceTransitionAveraged">
+    <value>Veraltet: Verwenden Sie stattdessen „Abundanz der Molekülliste (roh)“.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListAbundanceTransitionSummed">
+    <value>Veraltet: Entspricht „Abundanz der Molekülliste (roh)“ multipliziert mit der Anzahl der Übergänge.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListLocator">
+    <value>Eindeutiger Bezeichner der Molekülliste im Dokument. Er beginnt mit "MoleculeGroup:".</value>
+    <comment>Do not translate "MoleculeGroup:".
+Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListName">
+    <value>Der Name der Molekülliste.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListNote">
+    <value>Eine Freitextnotiz, die der Molekülliste zugeordnet ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListResult">
+    <value>Moleküllisten-Ergebnis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeListResults">
+    <value>Moleküllisten-Ergebnisse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeLists">
+    <value>Die oberste Gruppierungsebene aller Moleküle in einem Skyline-Dokument.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeLocator">
+    <value>Eindeutiger Bezeichner des Moleküls im Dokument. Er beginnt mit "Molecule:".</value>
+    <comment>Do not translate "Molecule:".
+Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeName">
+    <value>Ein allgemeiner Name, der einem Molekül in seiner neutralen, unmarkierten Form zugewiesen werden kann.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeNote">
+    <value>Eine Freitextnotiz, die dem Molekül zugeordnet ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculePeakFoundRatio">
+    <value>Anteil gefundener Molekülpeaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeResult">
+    <value>Molekülergebnis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeResultLocator">
+    <value>Eindeutiger Bezeichner des Molekülergebnisses im Dokument. Er beginnt mit "MoleculeResult:" und enthält den Molekülnamen und den Replikatnamen.</value>
+    <comment>Do not translate "MoleculeResult:"
+Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeResults">
+    <value>Die dem Molekül zugeordneten Ergebnisse.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MoleculeRetentionTime">
+    <value>Der Mittelwert der Werte für die beste Retentionszeit der Vorläufer in einem bestimmten Replikat.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Molecules">
+    <value>Die Moleküle in einer Molekülliste.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MonoisotopicMasses">
+    <value>Die modifizierte Sequenz, in der Modifikationen durch ihre monoisotopischen Massen angegeben werden, z. B. "C[+57.021464]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Ms1Precursors">
+    <value>Die m/z-Werte der isolierten Vorläufer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Ms2Precursors">
+    <value>Bei Spektren der MS-Stufe 3 oder höher die m/z-Werte der Vorläufer, die nach der Fragmentierung der Vorläufer der ersten Stufe isoliert wurden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MsLevel">
+    <value>Gibt an, ob das Ergebnis nur anhand von Vorläuferintensitäten (MS-Stufe 1) oder anhand von Fragmentintensitäten (MS-Stufe 2) ermittelt wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NextAa">
+    <value>Der Aminosäurerest, der in der Proteinsequenz unmittelbar auf das Peptid folgt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationDivisor">
+    <value>Zahl, durch die beobachtete Werte bei Verwendung der Standard-Normalisierungsmethode dividiert werden.
+Die Standard-Normalisierungsmethode wird auf der Registerkarte „Quantifizierung“ des Dialogfelds für Peptid- oder Moleküleinstellungen festgelegt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizationMethod">
+    <value>Überschreibt die Normalisierungsmethode, die für dieses Molekül bei der absoluten Quantifizierung und bei Gruppenvergleichen verwendet wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedArea">
+    <value>Wert, der durch Normalisierung der Peptid-/Molekülintensität entweder gemäß
+der expliziten "Normalisierungsmethode" des Peptids/Moleküls 
+oder gemäß der unter Einstellungen &gt; Peptideinstellungen &gt; Quantifizierung angegebenen Normalisierungsmethode ermittelt wird</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedAreaMessage">
+    <value>Warnung, wenn fehlende Daten den Wert "Normalisierte Fläche" beim Vergleich zwischen Replikaten beeinträchtigen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedAreaRaw">
+    <value>Wert, der durch Normalisierung der Peptid-/Molekülintensität entweder gemäß
+der expliziten "Normalisierungsmethode" des Peptids/Moleküls
+oder gemäß der unter Einstellungen &gt; Peptideinstellungen &gt; Quantifizierung angegebenen Normalisierungsmethode ermittelt wird.
+Auch verfügbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeinträchtigen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NormalizedAreaStrict">
+    <value>Wert, der durch Normalisierung der Peptid-/Molekülintensität entweder gemäß
+der expliziten "Normalisierungsmethode" des Peptids/Moleküls
+oder gemäß der unter Einstellungen &gt; Peptideinstellungen &gt; Quantifizierung angegebenen Normalisierungsmethode ermittelt wird.
+Nicht verfügbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeinträchtigen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NumberOfPoints">
+    <value>Die Anzahl der Punkte im Chromatogramm.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptCollisionEnergy">
+    <value>Der Wert der Kollisionsenergie, der dem OptStep entspricht, wenn
+eine Optimierung der Kollisionsenergie durchgeführt wird</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptCompensationVoltage">
+    <value>Der Wert der Kompensationsspannung (für die Ionenmobilitätsfilterung), der dem OptStep entspricht, wenn eine Optimierung der Kompensationsspannung durchgeführt wird</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptDeclusteringPotential">
+    <value>Der Wert des Declustering Potential, der dem
+OptStep entspricht, wenn eine Optimierung des Declustering Potential durchgeführt wird</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OptStep">
+    <value>Wert des Optimierungsschritts, der den Abstand vom Standardwert des
+zu optimierenden Parameters angibt; 0 für den Standardwert des Parameters oder wenn im Replikat
+keine Optimierung durchgeführt wird.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalEndTime">
+    <value>Retentionszeit am Ende des Peaks, den Skyline bei der Chromatogrammextraktion ausgewählt hat</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalPeak">
+    <value>Peakgrenzen, die Skyline bei der Chromatogrammextraktion ausgewählt hat</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalRetentionTime">
+    <value>Retentionszeit am Apex des Peaks, den Skyline bei der ersten Chromatogrammextraktion ausgewählt hat</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalScore">
+    <value>Peak-Score, den Skyline bei der Chromatogrammextraktion vergeben hat</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OriginalStartTime">
+    <value>Retentionszeit am Anfang des Peaks, den Skyline bei der Chromatogrammextraktion ausgewählt hat</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakGroupEndTime">
+    <value>Die späteste Endzeit der einzelnen Peaks in der Peakgruppe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakGroupRetentionTime">
+    <value>Die Retentionszeit des Peaks mit der größten Höhe unter allen Übergängen einer Peakgruppe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakGroupStartTime">
+    <value>Die früheste Startzeit der einzelnen Peaks in der Peakgruppe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakQValue">
+    <value>Der geschätzte q-Wert (Falscherkennungsrate), den ein Peak mit diesem Score erhalten würde, wenn er der von Skyline ausgewählte Peak wäre.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakRank">
+    <value>Der Rang dieses Übergangs nach Fläche unter allen anderen Übergängen
+desselben Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakRankByLevel">
+    <value>Rang der Peakfläche in einem bestimmten Replikat nach MS-Stufe (d. h. MS1 und MS/MS werden getrennt eingestuft)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakScores">
+    <value>Die Features und ihre Scores für die Peakgruppe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakStandardDeviation">
+    <value>Die Standardabweichung des chromatographischen Peaks.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Peptide">
+    <value>Peptid</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideDocumentLocation">
+    <value>Eindeutiger Bezeichner des Peptids im Skyline-Dokument. Er kann beim Schreiben externer Tools verwendet werden, die Skyline aufrufen, um z. B. die Auswahl zu ändern.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideLocator">
+    <value>Eindeutiger Bezeichner des Peptids im Skyline-Dokument. Er beginnt immer mit "Molecule:" und endet in der Regel mit der modifizierten Sequenz des Peptids oder dem Molekülnamen.</value>
+    <comment>Do not translate "Molecule:"
+Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequence">
+    <value>Aminosäuresequenz, die nur mit den Massendifferenzen struktureller
+Modifikationen annotiert ist (z. B. AC[+57]GR).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceAverageMasses">
+    <value>Die modifizierte Sequenz des Peptids, in der Modifikationen durch ihre mittleren Massen angegeben werden, z. B. "C[+57.05162]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceFullNames">
+    <value>Die modifizierte Sequenz des Peptids, in der Modifikationen durch ihre vollständigen Namen angegeben werden, z. B. "C[Carbamidomethyl (C)]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceMonoisotopicMasses">
+    <value>Die modifizierte Sequenz des Peptids, in der Modifikationen durch ihre monoisotopischen Massen angegeben werden, z. B. "C[+57.021464]".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceThreeLetterCodes">
+    <value>Die modifizierte Sequenz des Peptids, in der Modifikationen durch ihre Dreibuchstabencodes angegeben werden, z. B. "C[CAM]". Wenn die Modifikation keinen Dreibuchstabencode hat, wird stattdessen ihr vollständiger Name verwendet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideModifiedSequenceUnimodIds">
+    <value>Die modifizierte Sequenz des Peptids, in der Modifikationen durch ihre Unimod-ID angegeben werden, z. B. "C(unimod:4)". Wenn die Modifikation keine Unimod-ID hat, wird stattdessen ihr vollständiger Name verwendet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideNote">
+    <value>Eine Freitextnotiz, die dem Peptid über „Notiz bearbeiten“ im Menü
+„Bearbeiten“ zugeordnet wurde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptidePeakFoundRatio">
+    <value>Anteil gefundener Peptidpeaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResult">
+    <value>Peptidergebnis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResultDocumentLocation">
+    <value>Eindeutiger Bezeichner des Peptidergebnisses im Dokument. Er kann beim Schreiben interaktiver externer Tools verwendet werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResultLocator">
+    <value>Eindeutiger Bezeichner des Peptidergebnisses im Dokument. Er beginnt mit "MoleculeResult:" und enthält die modifizierte Sequenz des Peptids und den Replikatnamen.</value>
+    <comment>Do not translate "MoleculeResult:"
+Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideResults">
+    <value>Peptidergebnisse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideRetentionTime">
+    <value>Retentionszeit des Peptids für jeden Replikatlauf.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Peptides">
+    <value>Peptide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSequence">
+    <value>Aminosäuresequenz des Peptids.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSequenceLength">
+    <value>Anzahl der Aminosäuren in der Sequenz des Peptids.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeptideSpectrumMatchCount">
+    <value>Anzahl der Spektren in der Spektralbibliothek, die dem Peptid und der Ergebnisdatei entsprechen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PickedEndTime" xml:space="preserve">
+    <value>Endzeit des bei der Peakauswahl gewählten Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PickedPeak" xml:space="preserve">
+    <value>Bei der Peakauswahl gewählter Peak: durch das Peakbewertungsmodell, wenn das Dokument neu integriert wurde, sonst beim Importieren der Ergebnisse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PickedPeakAcceptable" xml:space="preserve">
+    <value>Wahr, wenn der ausgewählte Peak innerhalb der Retentionszeitverschiebung und der Abweichung der Peakbreite liegt, die die Einstellungen für die Peakimputation zulassen, sodass die automatische Imputation ihn beibehält</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PickedPeakCount" xml:space="preserve">
+    <value>Anzahl der Replikate, in denen der aktuelle Peak der bei der Peakauswahl gewählte Peak ist</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PickedRetentionTime" xml:space="preserve">
+    <value>Retentionszeit am Apex des bei der Peakauswahl gewählten Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PickedScore" xml:space="preserve">
+    <value>Score des bei der Peakauswahl gewählten Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PickedStartTime" xml:space="preserve">
+    <value>Startzeit des bei der Peakauswahl gewählten Peaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointCount">
+    <value>Anzahl der Datenpunkte, die für die Kurvenanpassung verwendet wurden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PointsAcrossPeak">
+    <value>Anzahl der Chromatogrammpunkte zwischen Start- und Endzeit des integrierten Peaks.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Precursor">
+    <value>Vorläufer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorAccuracy">
+    <value>Verhältnis der berechneten Vorläuferkonzentration zu der für den Vorläufer angegebenen Vorläuferkonzentration.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorAdduct">
+    <value>Das Addukt, das auf das Molekül angewendet wird, um den Vorläufer zu bilden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentration">
+    <value>Die Konzentration des Vorläuferergebnisses, berechnet anhand der Isotopolog-Responsekurve.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentrationMessage">
+    <value>Warnung, wenn fehlende Daten Vergleiche von "Berechnete Vorläuferkonzentration" zwischen Replikaten beeinträchtigen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentrationRaw">
+    <value>Die Konzentration des Vorläuferergebnisses, berechnet anhand der Isotopolog-Responsekurve.
+Auch verfügbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeinträchtigen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCalculatedConcentrationStrict">
+    <value>Die Konzentration des Vorläuferergebnisses, berechnet anhand der Isotopolog-Responsekurve.
+Nicht verfügbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeinträchtigen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorCharge">
+    <value>Die Ladung des Vorläuferions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorConcentration">
+    <value>Die Konzentration, in der dieser Vorläufer der Probe zugesetzt wurde. Sie wird zur Erstellung von Isotopolog-Responsekurven verwendet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorExplicitCollisionEnergy" xml:space="preserve">
+    <value>Die exakt gewünschte Kollisionsenergie, die in SRM-Methoden oder Übergangslisten für ein Target verwendet werden soll; sie hat Vorrang vor allen Werten aus Modellen oder Optimierungsbibliotheken. Sie kann ihrerseits durch die explizite Kollisionsenergie eines einzelnen Übergangs überschrieben werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorIonFormula">
+    <value>Die Formel des Vorläuferions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorIonName">
+    <value>Der Name des Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorLocator">
+    <value>Eindeutiger Bezeichner des Vorläufers im Dokument. Er beginnt mit "Precursor:" und endet in der Regel mit dem Markierungstyp des Vorläufers, gefolgt von seinem Addukt.</value>
+    <comment>Do not translate "Precursor:"
+Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorMz">
+    <value>Das Masse-zu-Ladung-Verhältnis (m/z) des Vorläuferions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNeutralFormula">
+    <value>Die Formel des Vorläuferions. Diese Spalte ist veraltet; stattdessen sollte "PrecursorIonFomula" verwendet werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNeutralMass">
+    <value>Neutralmasse des Vorläufers in Dalton</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedArea">
+    <value>Normalisierte Fläche des Vorläuferergebnisses.
+Entspricht der Gesamtfläche des Vorläuferergebnisses, normalisiert gemäß der Normalisierungsmethode des Peptids.
+Wenn die Normalisierungsmethode des Peptids "Keine" oder ein Verhältnis zu einer Markierung ist, entspricht die normalisierte Fläche des Vorläufers der Gesamtfläche des Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedAreaMessage">
+    <value>Warnung, wenn fehlende Werte Vergleiche des Werts "Normalisierte Vorläuferfläche" zwischen Replikaten beeinträchtigen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedAreaRaw">
+    <value>Normalisierte Fläche des Vorläuferergebnisses.
+Entspricht der Gesamtfläche des Vorläuferergebnisses, normalisiert gemäß der Normalisierungsmethode des Peptids.
+Wenn die Normalisierungsmethode des Peptids "Keine" oder ein Verhältnis zu einer Markierung ist, entspricht die normalisierte Fläche des Vorläufers der Gesamtfläche des Vorläufers.
+Auch verfügbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeinträchtigen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNormalizedAreaStrict">
+    <value>Normalisierte Fläche des Vorläuferergebnisses.
+Entspricht der Gesamtfläche des Vorläuferergebnisses, normalisiert gemäß der Normalisierungsmethode des Peptids.
+Wenn die Normalisierungsmethode des Peptids "Keine" oder ein Verhältnis zu einer Markierung ist, entspricht die normalisierte Fläche des Vorläufers der Gesamtfläche des Vorläufers.
+Nicht verfügbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeinträchtigen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorNote">
+    <value>Eine Freitextnotiz, die einem Vorläufer über „Notiz bearbeiten“ im
+Menü „Bearbeiten“ zugeordnet wurde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorPeakFoundRatio">
+    <value>Das Verhältnis der Übergänge, für die ein Peak gemessen wurde, zur
+Gesamtzahl der Übergänge des Peptids. Die Peakindikatoren in der Peptid-Baumansicht
+bedeuten: grün = 1.0 (alle Übergänge integriert), orange &gt;= 0.5, rot &lt; 0.5.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorQuantification">
+    <value>Werte im Zusammenhang mit der Quantifizierung des Vorläuferergebnisses anhand der Isotopolog-Responsekurve.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorReplicateNote">
+    <value>Eine Freitextnotiz, die einem Ergebnissatz des Vorläufers
+über die Ergebnistabelle zugeordnet wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResult">
+    <value>Vorläuferergebnis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResultLocator">
+    <value>Eindeutiger Bezeichner des Vorläuferergebnisses im Dokument. Er beginnt mit "PrecursorResult:" und endet in der Regel mit dem Replikatnamen, kann aber zusätzliche Attribute für den Optimierungsschritt und die Ergebnisdatei enthalten.</value>
+    <comment>Do not translate "PrecursorResult:".
+Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResults">
+    <value>Vorläuferergebnisse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorResultsSummary">
+    <value>Zusammenfassung der Vorläuferergebnisse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Precursors">
+    <value>Vorläufer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PredictedResultRetentionTime">
+    <value>Retentionszeit des Peptids für jeden Replikatlauf.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PredictedRetentionTime">
+    <value>Die Retentionszeit, die durch eine Retentionszeitregression
+zwischen einem Satz gemessener Ergebnisse und einem Retentionszeitrechner (derzeit ist nur
+SSRCalc 3.0 verfügbar) vorhergesagt wird, oder #N/A, wenn keine Retentionszeitregression zugewiesen wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PresetScanConfiguration">
+    <value>Eine Zahl, die für die auf das Spektrum angewendeten Einstellungen steht</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PreviousAa">
+    <value>Vorherige Aminosäure</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductAdduct">
+    <value>Das auf das Fragmention angewendete Addukt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductCharge">
+    <value>Ladung (z) des Fragmentions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductDecoyMzShift">
+    <value>m/z-Verschiebung, die auf das Fragmention angewendet wird, um
+das Decoy-m/z zu erzeugen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductIonFormula">
+    <value>Die Formel des Fragmentions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductMz">
+    <value>Das Masse-zu-Ladung-Verhältnis (m/z) des Fragmentions.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductNeutralFormula">
+    <value>Die Formel des Fragmentions. Diese Spalte ist veraltet; stattdessen sollte "ProductIonFormula" verwendet werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProductNeutralMass">
+    <value>Neutralmasse des Peptidfragments des Fragmentions in Dalton.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProportionTruncated">
+    <value>Der flächengewichtete Mittelwert (0 bis 1.0) der Übergänge eines Vorläufers, deren integrierter Peak eine
+Grenze an einem der beiden Enden des Aufnahmezeitbereichs hat und bei denen die Intensität an diesem Ende um
+mehr als 25% der hintergrundbereinigten Peakhöhe über der am anderen Ende liegt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Protein">
+    <value>Protein</value>
+  </data>
+  <data name="ProteinAbundance">
+    <value>Eine Zahl, die die Abundanz der Molekülliste angibt.
+In der Regel die Summe der Übergangspeakflächen; sie kann jedoch je nach der in den Einstellungen für die Molekülquantifizierung angegebenen Normalisierungsmethode abweichen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceMessage">
+    <value>Warnung, wenn fehlende Daten Vergleiche von "Proteinabundanz" zwischen Replikaten beeinträchtigen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceRaw">
+    <value>Eine Zahl, die die Abundanz der Molekülliste angibt.
+Üblicherweise die Summe der Peakflächen der Übergänge, kann aber je nach der in den Einstellungen zur Molekülquantifizierung angegebenen Normalisierungsmethode abweichen.
+Auch verfügbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeinträchtigen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceStrict">
+    <value>Eine Zahl, die die Abundanz der Molekülliste angibt.
+Üblicherweise die Summe der Peakflächen der Übergänge, kann aber je nach der in den Einstellungen zur Molekülquantifizierung angegebenen Normalisierungsmethode abweichen.
+Nicht verfügbar, wenn fehlende Daten Vergleiche zwischen Replikaten beeinträchtigen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceTransitionAveraged">
+    <value>Veraltet: Verwenden Sie stattdessen „Proteinabundanz (roh)“.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAbundanceTransitionSummed">
+    <value>Veraltet: Entspricht „Proteinabundanz (roh)“ multipliziert mit der Anzahl der Übergänge.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinAccession">
+    <value>Protein-Accession</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinDescription">
+    <value>Wenn Proteine über öffentliche FASTA-Sequenzdateien
+in Skyline importiert werden, wird eine Proteinbeschreibung bereitgestellt. Die Proteinbeschreibung wird auch
+angezeigt, wenn Sie in der Peptid-Baumansicht mit dem Mauszeiger auf den Proteinnamen zeigen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinGene">
+    <value>Proteingen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinLocator">
+    <value>Eindeutiger Bezeichner des Proteins im Dokument. Er beginnt mit "MoleculeGroup:" und endet in der Regel mit dem Proteinnamen, kann aber zusätzliche Attribute enthalten, wenn der Proteinname im Dokument nicht eindeutig ist.</value>
+    <comment>Do not translate "MoleculeGroup:".
+Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinName">
+    <value>Proteinname, wie er in Skyline definiert oder eingegeben wurde (in manchen Fällen
+zusammen mit der Accession-Nummer)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinNote">
+    <value>Eine Freitextnotiz, die dem Protein über „Notiz bearbeiten“ im Menü
+„Bearbeiten“ zugeordnet wurde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinPreferredName">
+    <value>Bevorzugter Proteinname</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinResult">
+    <value>Proteinergebnis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinResults">
+    <value>Proteinergebnisse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Proteins">
+    <value>Proteine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinSequence">
+    <value>Wenn Proteine über öffentliche FASTA-Sequenzdateien
+in Skyline importiert werden, ist die vollständige Proteinsequenz verfügbar. Die Proteinsequenz wird auch
+angezeigt, wenn Sie in der Peptid-Baumansicht mit dem Mauszeiger auf den Proteinnamen zeigen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinSequenceCoverage">
+    <value>Der Anteil der Aminosäuren in der Proteinsequenz, die Teil einer oder mehrerer Sequenzen der untergeordneten Peptide sein könnten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProteinSpecies">
+    <value>Proteinspezies</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PValue">
+    <value>Der p-Wert, der die Wahrscheinlichkeit angibt, dass ein so extremes Ergebnis wie das beobachtete durch Zufall entstanden sein könnte.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuadraticCoefficient">
+    <value>Koeffizient des quadratischen Terms (x²) in einer quadratischen Regression.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QualitativeIonRatio">
+    <value>Verhältnis der Summe der Peakflächen der nicht quantitativen Übergänge zur Summe der Peakflächen der quantitativen Übergänge dieses Moleküls oder Peptids.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QualitativeIonRatioStatus">
+    <value>Beschreibung, wie sich das qualitative Ionenverhältnis zum qualitativen Soll-Ionenverhältnis verhält.
+Wenn in den Quantifizierungseinstellungen der Schwellenwert für das qualitative Ionenverhältnis angegeben wurde, lautet der Status des qualitativen Ionenverhältnisses entweder "pass" oder "fail".
+Wenn der Schwellenwert für das qualitative Ionenverhältnis nicht angegeben wurde, lautet der Status des qualitativen Ionenverhältnisses je nach Vergleich mit dem qualitativen Soll-Ionenverhältnis entweder "equal", "low" oder "high".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Quantification">
+    <value>Werte im Zusammenhang mit der Quantifizierung des Analyten anhand der Kalibrierkurve oder der Normalisierungsmethode.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Quantitative">
+    <value>Gibt an, ob die Peakfläche des Übergangs bei der Quantifizierung von Peptiden berücksichtigt werden soll.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Range">
+    <value>Spannweite</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RangeBestRetentionTime">
+    <value>Die Differenz zwischen MaxBestRetentionTime und
+MinBestRetentionTime, mit der sich die Streuung der gemessenen Retentionszeiten
+abschätzen lässt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RangeRetentionTime">
+    <value>Die Differenz zwischen MaxRetentionTime und
+MinRetentionTime, mit der sich die Streuung der gemessenen Retentionszeiten
+abschätzen lässt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RatioDotProduct">
+    <value>Entspricht dem in der Benutzeroberfläche angezeigten "rdotp". Die für das Bibliotheks-Skalarprodukt beschriebene Skalarproduktberechnung, jedoch zwischen den Peakflächen des Vorläufers (z. B. leicht) und den Peakflächen des Vorläufers vom Standardtyp (z. B. schwer), oder #N/A, wenn es keinen Standardtyp gibt oder der Vorläufer selbst der Standardtyp ist.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RatioToStandard">
+    <value>Flächenverhältnis des Peptids von leicht zu schwer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Raw">
+    <value>Berechneter Wert, der auch verfügbar ist, wenn fehlende Daten Vergleiche zwischen Replikaten beeinträchtigen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawData">
+    <value>Die rohen (nicht interpolierten) Chromatogrammdaten. Die Chromatogramme haben ungleichmäßig verteilte Zeitpunkte, und das Chromatogramm jedes Übergangs kann eine andere Anzahl von Punkten haben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawIntensities">
+    <value>Die Intensitäten des rohen (nicht interpolierten) Chromatogramms.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawMassErrors">
+    <value>Die Massenfehler des rohen (nicht interpolierten) Chromatogramms.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawNumberOfPoints">
+    <value>Die Anzahl der Punkte im rohen (nicht interpolierten) Chromatogramm.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawSpectrumIds">
+    <value>Bezeichner der Spektren, die zu den Punkten im rohen (nicht interpolierten) Chromatogramm beigetragen haben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RawTimes">
+    <value>Die Retentionszeiten im rohen (nicht interpolierten) Chromatogramm.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Reason">
+    <value>Vom Benutzer angegebener Grund für die Änderung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedEndTime">
+    <value>Retentionszeit am Ende des Peaks, der bei der Neuintegration mit einem trainierten Peak-Scoring-Modell ausgewählt wurde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedPeak">
+    <value>Peakgrenzen des Peaks, der bei der Neuintegration mit einem trainierten Peak-Scoring-Modell ausgewählt wurde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedRetentionTime">
+    <value>Retentionszeit am Apex des Peaks, der bei der Neuintegration mit einem trainierten Peak-Scoring-Modell ausgewählt wurde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedScore">
+    <value>Score des Peaks, der bei der Neuintegration mit einem trainierten Peak-Scoring-Modell ausgewählt wurde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReintegratedStartTime">
+    <value>Retentionszeit am Anfang des Peaks, der bei der Neuintegration mit einem trainierten Peak-Scoring-Modell ausgewählt wurde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Replicate">
+    <value>Replikat</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateAbundance">
+    <value>Informationen zu den Werten des Replikats, die zur Berechnung des Fold Change verwendet wurden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateAbundances">
+    <value>Eine Sammlung von Werten einzelner Replikate, die zur Berechnung des Fold Change verwendet wurden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateCalibrationCurve">
+    <value>Die Kalibrierkurve, die aus den Replikaten mit demselben Batch-Namen wie dieses Replikat erstellt wurde.
+Wenn für einen der Vorläufer dieses Peptids die Vorläuferkonzentration angegeben ist, ist die Kalibrierkurve eine Isotopolog-Responsekurve.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateCount">
+    <value>Anzahl der Replikate, die gültige Intensitäten hatten und zum Ergebnis beigetragen haben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateErrorMessage">
+    <value>Text der Fehlermeldung, falls beim Anpassen der Replikat-Kalibrierkurve ein Fehler aufgetreten ist</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateGroup">
+    <value>Die Kohorte, zu der die Replikatabundanz gehört</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateIndex">
+    <value>Replikatindex</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateIntercept">
+    <value>Der Achsenabschnitt der Replikat-Kalibrierkurve</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateLocator">
+    <value>Eindeutiger Bezeichner des Replikats im Dokument. Er besteht immer aus "Replicate:/", gefolgt vom Namen des Replikats.</value>
+    <comment>Do not translate "Replicate:/".
+Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateName">
+    <value>Der Replikatname, der den Daten beim Import zugewiesen wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicatePath">
+    <value>Replikatpfad</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicatePointCount">
+    <value>Die Anzahl der Datenpunkte, an die die Replikat-Kalibrierkurve angepasst wurde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateQuadraticCoefficient">
+    <value>Der Koeffizient des quadratischen Terms (x²) der Replikat-Kalibrierkurve</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateRSquared">
+    <value>Das Bestimmtheitsmaß der Replikat-Kalibrierkurve</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Replicates">
+    <value>Replikate</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateSampleIdentity">
+    <value>Das biologische Replikat für die Replikatabundanz</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateSlope">
+    <value>Die Steigung der Replikat-Kalibrierkurve</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateTurningPoint">
+    <value>Der bilineare Knickpunkt der Replikat-Kalibrierkurve</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ResultFile">
+    <value>Ergebnisdatei</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ResultFileLocator">
+    <value>Eindeutiger Bezeichner der Ergebnisdatei im Dokument. Er beginnt mit "ResultFile:/", gefolgt vom Replikatnamen. 
+Er endet in der Regel mit dem Namen der Ergebnisdatei, kann aber zusätzliche Attribute wie den vollständigen Pfad enthalten, wenn der Dateiname im Replikat nicht eindeutig ist.</value>
+    <comment>Do not translate "ResultFile:/".
+Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTime">
+    <value>Retentionszeit bei maximaler Intensität eines Übergangspeaks.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTimeCalculatorScore">
+    <value>Der Rohscore des Peptids aus dem aktuellen
+Retentionszeitrechner, sofern einer verwendet wird (z. B. SSRCalc- oder iRT-Score)
+    </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RSquared">
+    <value>Bestimmtheitsmaß</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleDilutionFactor">
+    <value>Der Faktor, um den die Probe vor der Analyse verdünnt wurde. 
+Externe Standards haben in der Regel den Verdünnungsfaktor 1; unbekannte Proben können um einen Faktor größer als 1 verdünnt worden sein, um sie in den quantifizierbaren Bereich des Geräts zu bringen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleId" xml:space="preserve">
+    <value>Ein Freitextbezeichner für eine Probe (der von mehreren Dateien gemeinsam verwendet werden kann). Wird aus dem Attribut "sample id" einer importierten Ergebnisdatei gelesen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleName">
+    <value>Der Probenname, wenn die Daten aus einer WIFF-Datei mit mehreren Proben
+importiert wurden, bei anderen Dateitypen erneut der Dateiname.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SampleType">
+    <value>Typ der Probe.  Einer der folgenden: 
+      Unbekannt (zu messende Probe)
+      Standard (externer Standard mit bekannter Analytmenge für die Kalibrierkurve)
+      QC-Probe (mit bekannter Analytmenge zur Überprüfung der Kalibrierung)
+      Lösungsmittel
+      Nullprobe
+      Leerprobe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScanDescription">
+    <value>Textbeschreibung, die dem Spektrum durch die Gerätemethode hinzugefügt wurde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScanWindowWidth">
+    <value>Differenz zwischen dem oberen und dem unteren m/z-Wert, für die das Spektrum Intensitätswerte enthalten kann</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Score">
+    <value>Der numerische Wert des jeweiligen Features.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShapeCorrelation">
+    <value>Die Pearson-Korrelation des chromatographischen Peaks dieses Übergangs mit der medianen Peakform aller Übergänge desselben Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Skewness">
+    <value>Ein Maß für die Asymmetrie des Chromatogrammpeaks.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineVersion">
+    <value>Skyline-Version, in der die Änderung vorgenommen wurde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Slope">
+    <value>Koeffizient des linearen Terms der angepassten Kurve oder Geraden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SMILES" xml:space="preserve">
+    <value>Standardisierte Molekülkennung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SourceOffsetVoltage">
+    <value>Die Potenzialdifferenz zwischen zwei benachbarten Interface-Spannungen, die die stoßinduzierte Dissoziation in der Quelle beeinflusst</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumFilter">
+    <value>Zusätzliche Kriterien, die Spektren erfüllen müssen, um in das extrahierte Ionenchromatogramm aufgenommen zu werden</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumIds">
+    <value>Bezeichner der Spektren, die zum Chromatogramm beigetragen haben.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StandardError">
+    <value>Der Standardfehler des Schätzwerts in der linearen Anpassung.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StandardType">
+    <value>Standardtyp</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StartTime">
+    <value>Retentionszeit an der vorderen Integrationsgrenze des Übergangspeaks</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Stdev">
+    <value>Stdabw.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevArea">
+    <value>Standardabweichung der Area-Werte des Übergangs</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevAreaNormalized">
+    <value>Standardabweichung der AreaNormalized-Werte des Übergangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevAreaRatio">
+    <value>Standardabweichung der AreaRatio-Werte des Übergangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevBestRetentionTime">
+    <value>Standardabweichung der BestRetentionTime-Werte
+      des Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevFwhm">
+    <value>Standardabweichung der Fwhm-Werte (Peakbreite) des Übergangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevMaxFwhm">
+    <value>Standardabweichung der MaxFwhm-Werte (Peakbreite) des Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevMaxHeight">
+    <value>Stdabw. max. Höhe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevRetentionTime">
+    <value>Standardabweichung der RetentionTime-Werte des Übergangs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevTotalArea">
+    <value>Standardabweichung der TotalArea-Werte des Vorläufers</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevTotalAreaNormalized">
+    <value>Stdabw. normalisierte Gesamtfläche</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="StdevTotalAreaRatio">
+    <value>Standardabweichung der TotalAreaNormalized-Werte
+des Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Strict">
+    <value>Berechneter Wert, der nicht verfügbar ist, wenn fehlende Daten Vergleiche zwischen Replikaten beeinträchtigen könnten.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SummaryMessage">
+    <value>Beschreibung der Änderung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SurrogateExternalStandard">
+    <value>Name eines anderen Peptids oder Moleküls, dessen angepasste Kalibrierkurve zur Quantifizierung dieses Peptids oder Moleküls verwendet wird</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TargetQualitativeIonRatio">
+    <value>Der Mittelwert der Werte des qualitativen Ionenverhältnisses über alle Replikate externer Standards, die nicht von der Kalibrierung ausgeschlossen wurden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ThreeLetterCodes">
+    <value>Die modifizierte Sequenz, in der Modifikationen durch ihre Dreibuchstabencodes angegeben werden, z. B. "C[CAM]". Wenn die Modifikation keinen Dreibuchstabencode hat, wird stattdessen ihr vollständiger Name verwendet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TicArea">
+    <value>Integral des Totalionenstroms über den gesamten Lauf.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Time">
+    <value>Zeitpunkt der Änderung, angegeben in Ihrer aktuellen lokalen Zeitzone</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Times">
+    <value>Die Retentionszeiten des Chromatogramms.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TimeStamp">
+    <value>Zeitpunkt der Änderung, angegeben als Ortszeit der Änderung mit Abweichung von der UTC-Zeit</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalArea">
+    <value>Die Summe der Area-Werte aller einzelnen Übergänge des jeweiligen
+Vorläufers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaFragment">
+    <value>Gesamtfläche Fragment</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaMs1">
+    <value>Gesamtfläche MS1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaNormalized">
+    <value>Die TotalArea, normalisiert auf die Summe der TotalArea-Werte
+aller Peptidvorläufer im Dokument</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalAreaRatio">
+    <value>Das Verhältnis der TotalArea dieses Vorläufers zum ersten Markierungstyp des internen
+Standards; vor Version 0.7 war dies immer leicht/schwer und wurde beim
+schweren Vorläufer angezeigt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalBackground">
+    <value>Die Summe der Background-Werte aller einzelnen Übergänge des
+jeweiligen Vorläufers</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalBackgroundFragment">
+    <value>Gesamthintergrund Fragment</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalBackgroundMs1">
+    <value>Gesamthintergrund MS1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transition">
+    <value>Übergang</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionCount">
+    <value>Anzahl der Übergänge unter diesem Vorläufer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionIonMetrics">
+    <value>Werte im Zusammenhang mit der Anzahl der Ionen im Massenspektrometer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionIsDecoy">
+    <value>True, wenn es sich um einen Decoy-Übergang handelt</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionLocator">
+    <value>Eindeutiger Bezeichner des Übergangs im Dokument. Er beginnt mit "Transition:".</value>
+    <comment>Do not translate "Transition:"
+Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionNote">
+    <value>Eine Freitextnotiz, die dem Übergang über „Notiz bearbeiten“ im
+Menü „Bearbeiten“ zugeordnet wurde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionReplicateNote">
+    <value>Eine Freitextnotiz, die einem Ergebnissatz des Übergangs
+über die Ergebnistabelle zugeordnet wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResult">
+    <value>Übergangsergebnis</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultIsMs1">
+    <value>Gibt an, ob dieses Ergebnis aus einem MS1-Scan stammt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultIsQuantitative">
+    <value>Gibt an, ob dieses Ergebnis als quantitativ behandelt wird; maßgeblich sind die vom Benutzer änderbare Eigenschaft „Quantitativ“ des Übergangs und die Frage, ob die MS/MS-Full-Scan-Aufnahmemethode DDA ist, bei der alle Fragmentionen als nicht quantitativ behandelt werden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultLocator">
+    <value>Eindeutiger Bezeichner des Übergangsergebnisses im Dokument. Er beginnt mit "TransitionResult:" und endet in der Regel mit dem Replikatnamen, kann aber zusätzliche Attribute für den Optimierungsschritt und die Ergebnisdatei enthalten.</value>
+    <comment>Do not translate "TransitionResult:".
+Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResults">
+    <value>Übergangsergebnisse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TransitionResultsSummary">
+    <value>Zusammenfassung der Übergangsergebnisse</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Transitions">
+    <value>Übergänge</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Truncated">
+    <value>True, wenn der integrierte Peak eine Grenze an einem der beiden Enden des Aufnahmezeitbereichs
+hat und die Intensität an diesem Ende um mehr als 25% der hintergrundbereinigten Peakhöhe
+über der am anderen Ende liegt.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TurningPoint">
+    <value>Bei bilinearen Regressionen die X-Koordinate, an der sich die beiden Geraden schneiden.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TValue">
+    <value>Der Schätzwert der linearen Anpassung, geteilt durch den Standardfehler.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UnacceptablePickedPeakCount" xml:space="preserve">
+    <value>Anzahl der Replikate, in denen der ausgewählte Peak weiter vom imputierten Peak entfernt ist, als die Einstellungen für die Peakimputation zulassen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UndoRedoMessage">
+    <value>Beschreibung der Änderung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UnimodIds">
+    <value>Die modifizierte Sequenz, in der Modifikationen durch ihre Unimod-ID angegeben werden, z. B. "C(unimod:4)". Wenn die Modifikation keine Unimod-ID hat, wird stattdessen ihr vollständiger Name verwendet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="User">
+    <value>Benutzer, der die Änderung vorgenommen hat</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UserSetPeak">
+    <value>True, wenn die Standardauswahl des Peaks oder seiner Grenzen manuell geändert wurde</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UserSetPeakCount" xml:space="preserve">
+    <value>Anzahl der Replikate, in denen der aktuelle Peak vom Benutzer, durch Anwenden eines Peaks oder durch Importieren von Peakgrenzen festgelegt wurde und nicht der ausgewählte Peak ist</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UserSetTotal">
+    <value>True, wenn die Standardauswahl des Peaks oder seiner Grenzen manuell geändert wurde.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="UTCTime">
+    <value>Zeitpunkt der Änderung, angegeben in Weltzeit (GMT)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Weight">
+    <value>Die numerische Gewichtung, die das Peak-Scoring-Modell dem Feature zugewiesen hat.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WeightedFeature">
+    <value>Eine Kombination aus dem Feature-Score und seiner Gewichtung.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WeightedFeatures">
+    <value>Eine Sammlung der Features, denen das Peak-Scoring-Modell Gewichtungen zugewiesen hat.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WeightedScore">
+    <value>Das Produkt aus Feature-Score und Feature-Gewichtung</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -193,11 +194,8 @@ namespace pwiz.Osprey.Tasks
         // prior outputs.
         //
         // Inputs are what a node running this task alone must be given, and nothing else: no
-        // data file and no spectra cache, since the join reads parquets. Each run's
-        // .calibration.json is one, though nothing fails without it - PerFileScoring's rehydrate
-        // reads it behind a File.Exists, for the RT calibrations the cross-run consensus is
-        // planned from, and the calibration view of --model-diagnostics reads it again. Left
-        // behind, the consensus silently changes.
+        // data file and no spectra cache, since the join reads parquets. PerFileScoring's rehydrate
+        // requires each run's calibration file because omitting one changes the consensus.
         public override IEnumerable<string> Inputs(PipelineContext ctx)
         {
             foreach (string libraryInput in ScoringTaskShared.LibraryInputs(ctx.Config))
@@ -591,11 +589,11 @@ namespace pwiz.Osprey.Tasks
             // roundtrip is regression-exact. A file with no mapped
             // parquet path yields an empty row set, so its entries fall back to
             // basic features -- matching the pre-streaming builder's fallback.
-            Func<string, IReadOnlyList<double[]>> loadFileFeatures = fileName =>
+            Func<string, IReadOnlyList<FeatureRow>> loadFileFeatures = fileName =>
             {
                 if (perFileParquetPaths.TryGetValue(fileName, out string scoresPath))
                     return ParquetScoreCache.LoadPinFeaturesFromParquet(scoresPath, PinFeatureMask.For(ctx.Config));
-                return Array.Empty<double[]>();
+                return Array.Empty<FeatureRow>();
             };
 
             // Issue #4355 step (b) increment ii: route the first-pass FDR peak through the thin
@@ -1436,7 +1434,7 @@ namespace pwiz.Osprey.Tasks
             List<LibraryEntry> fullLibrary,
             OspreyConfig config,
             PipelineContext ctx,
-            Func<string, IReadOnlyList<double[]>> loadFileFeatures,
+            Func<string, IReadOnlyList<FeatureRow>> loadFileFeatures,
             FdrProjectionSet prebuiltProjections)
         {
             // The only path (issue #4397): PerFileScoring counted these rows from each

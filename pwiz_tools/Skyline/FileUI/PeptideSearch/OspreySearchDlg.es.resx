@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
+  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="btnCancel.Text" xml:space="preserve">
+    <value>Cancelar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnBack.Text" xml:space="preserve">
+    <value>&lt; &amp;Atrás</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnNext.Text" xml:space="preserve">
+    <value>&amp;Siguiente &gt;</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="dataFilesPage.Text" xml:space="preserve">
+    <value>Archivos de datos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblDataFiles.Text" xml:space="preserve">
+    <value>Agregue uno o varios archivos de datos DIA para buscar con Osprey.
+Formatos admitidos: Thermo .raw, Bruker .d, Sciex .wiff, .mzML</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="fastaPage.Text" xml:space="preserve">
+    <value>FASTA</value>
+  </data>
+  <data name="lblFasta.Text" xml:space="preserve">
+    <value>Seleccione la base de datos de proteínas FASTA en la que buscar.
+Osprey predice con Carafe una biblioteca espectral para sus péptidos y después busca en los archivos de datos con ella.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAddEntrapment.Text" xml:space="preserve">
+    <value>Agregar péptidos de &amp;entrapment a la biblioteca predicha</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelEntrapmentPercent.Text" xml:space="preserve">
+    <value>Entrapment (% de &amp;dianas):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelEntrapmentInTargetsPercent.Text" xml:space="preserve">
+    <value>En &amp;proteínas diana (% de dianas):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbUseExistingLibrary.Text" xml:space="preserve">
+    <value>Buscar en una bib&amp;lioteca espectral existente en lugar de predecir una a partir del FASTA:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnBrowseLibrary.Text" xml:space="preserve">
+    <value>&amp;Examinar...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="libraryModelPage.Text" xml:space="preserve">
+    <value>Modelo de biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblLibraryModel.Text" xml:space="preserve">
+    <value>Elija el modelo con el que Osprey predice la biblioteca espectral.
+Un modelo con ajuste fino en análisis como estos los predice mejor; el modelo que esta búsqueda ajusta se guarda para búsquedas posteriores.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="modificationsPage.Text" xml:space="preserve">
+    <value>Modificaciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblModifications.Text" xml:space="preserve">
+    <value>Las modificaciones fijas y variables que lleva la biblioteca predicha.
+Inicialmente son las del documento, y las que usa la búsqueda se agregan al documento.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="searchSettingsPage.Text" xml:space="preserve">
+    <value>Configuración de búsqueda</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblSearchSettings.Text" xml:space="preserve">
+    <value>Configure la búsqueda de Osprey. La longitud de los péptidos, las cargas del precursor y el límite de modificaciones proceden de la configuración del documento.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="runSearchPage.Text" xml:space="preserve">
+    <value>Ejecutar búsqueda</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <data name="$this.Text" xml:space="preserve">
+    <value>Búsqueda de Osprey</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

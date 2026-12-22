@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -298,7 +299,10 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             try
             {
-                using (var reader = new XmlTextReader(fileName))
+                // Open the stream here, because given a path XmlTextReader parses it as a URI,
+                // which fails for paths like \\wsl$\... that Windows opens fine
+                using (var stream = File.OpenRead(fileName))
+                using (var reader = new XmlTextReader(stream))
                 {
                     return ReadFromXmlTextReader(reader, out result);
                 }
@@ -1430,11 +1434,12 @@ namespace pwiz.Skyline.Model.AuditLog
             var mode = reader.GetAttribute(ATTR.mode);
             DocumentType = string.IsNullOrEmpty(mode) ? SrmDocument.DOCUMENT_TYPE.none : DocumentTypeSerializationValues.FirstOrDefault(x => Equals(x.Value, mode)).Key;
 
+            // A count type from a later version is not a count this version keeps
             var countType = reader.GetAttribute(ATTR.count_type);
-            if (countType == null)
-                CountEntryType = null;
+            if (countType != null && Enum.TryParse(countType, out MessageType countEntryType))
+                CountEntryType = countEntryType;
             else
-                CountEntryType = (MessageType) Enum.Parse(typeof(MessageType), countType);
+                CountEntryType = null;
 
             reader.ReadStartElement();
 

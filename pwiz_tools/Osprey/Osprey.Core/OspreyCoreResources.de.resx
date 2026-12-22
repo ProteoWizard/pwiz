@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+		Microsoft ResX Schema
+
+		Version 1.3
+
+		The primary goals of this format is to allow a simple XML format 
+		that is mostly human readable. The generation and parsing of the 
+		various data types are done through the TypeConverter classes 
+		associated with the data types.
+
+		Example:
+
+		... ado.net/XML headers & schema ...
+		<resheader name="resmimetype">text/microsoft-resx</resheader>
+		<resheader name="version">1.3</resheader>
+		<resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+		<resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+		<data name="Name1">this is my long string</data>
+		<data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+		<data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+			[base64 mime encoded serialized .NET Framework object]
+		</data>
+		<data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+			[base64 mime encoded string representing a byte array form of the .NET Framework object]
+		</data>
+
+		There are any number of "resheader" rows that contain simple 
+		name/value pairs.
+
+		Each data row contains a name, and value. The row also contains a 
+		type or mimetype. Type corresponds to a .NET class that support 
+		text/value conversion through the TypeConverter architecture. 
+		Classes that don't support this are serialized and stored with the 
+		mimetype set.
+
+		The mimetype is used for serialized objects, and tells the 
+		ResXResourceReader how to depersist the object. This is currently not 
+		extensible. For a given mimetype the value must be set accordingly:
+
+		Note - application/x-microsoft.net.object.binary.base64 is the format 
+		that the ResXResourceWriter will generate, however the reader can 
+		read any of the formats listed below.
+
+		mimetype: application/x-microsoft.net.object.binary.base64
+		value   : The object must be serialized with 
+			: System.Serialization.Formatters.Binary.BinaryFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.soap.base64
+		value   : The object must be serialized with 
+			: System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+			: and then encoded with base64 encoding.
+
+		mimetype: application/x-microsoft.net.object.bytearray.base64
+		value   : The object must be serialized into a byte array 
+			: using a System.ComponentModel.TypeConverter
+			: and then encoded with base64 encoding.
+	-->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="DecoyMethodExtension_LOCALIZED_VALUES_library_supplied" xml:space="preserve">
+    <value>aus der Bibliothek</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DecoyMethodExtension_LOCALIZED_VALUES_reverse_sequence" xml:space="preserve">
+    <value>umgekehrte Sequenz</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DecoyMethodExtension_LOCALIZED_VALUES_shuffled_sequence" xml:space="preserve">
+    <value>gemischte Sequenz</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FdrLaneResolver_Resolve_First_pass_FDR_file_lanes___0___limited_by__1____2__threads___3__GB_free___4__GB_per_lane___5__files_" xml:space="preserve">
+    <value>FDR-Datei-Lanes des ersten Durchgangs: {0} (begrenzt durch {1}; {2} Threads, {3:F1} GB frei, {4:F1} GB pro Lane, {5} Dateien)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FdrLaneResolver_Resolve_limit_files" xml:space="preserve">
+    <value>Dateianzahl</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FdrLaneResolver_Resolve_limit_maximum" xml:space="preserve">
+    <value>Maximum</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FdrLaneResolver_Resolve_limit_memory" xml:space="preserve">
+    <value>Arbeitsspeicher</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FdrLaneResolver_Resolve_limit_threads" xml:space="preserve">
+    <value>Threads</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FdrLevelExtension_LOCALIZED_VALUES_peptide" xml:space="preserve">
+    <value>Peptid</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FdrLevelExtension_LOCALIZED_VALUES_precursor" xml:space="preserve">
+    <value>Vorläufer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FdrLevelExtension_LOCALIZED_VALUES_precursor_and_peptide" xml:space="preserve">
+    <value>Vorläufer und Peptid</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileParallelismResolver_ResolveAuto_File_parallelism___0___auto__CPU_bound___1__cores___2__files__memory_estimate_unavailable_" xml:space="preserve">
+    <value>Datei-Parallelität: {0} (automatisch {3}, CPU-gebunden: {1} Threads bei {4}+ pro Datei, {2} Dateien; Speicherschätzung nicht verfügbar)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileParallelismResolver_ResolveAuto_File_parallelism___0___auto___1__GB_free_x__2______3__GB_est_per_file_____4__by_RAM__" xml:space="preserve">
+    <value>Datei-Parallelität: {0} (automatisch {7}: {1:F1} GB frei x {2:P0} / ~{3:F1} GB geschätzt pro Datei -&gt; {4} nach RAM, begrenzt auf {5} durch {8} Threads bei {9}+ pro Datei, {6} Dateien)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileParallelismResolver_Resolve_File_parallelism__1__sequential_default__pass__1__to_run__0__files_at_once_" xml:space="preserve">
+    <value>Datei-Parallelität: 1 (sequenzieller Standard; {1} übergeben, um {0} Dateien gleichzeitig zu verarbeiten)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileParallelismResolver_Resolve_File_parallelism___0___explicit___parallel_files___1__files_" xml:space="preserve">
+    <value>Datei-Parallelität: {0} (explizit {2}, {1} Dateien)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryFormatExtension_LOCALIZED_VALUES_BiblioSpec" xml:space="preserve">
+    <value>BiblioSpec</value>
+  </data>
+  <data name="LibraryFormatExtension_LOCALIZED_VALUES_DIA_NN_Parquet" xml:space="preserve">
+    <value>DIA-NN Parquet</value>
+  </data>
+  <data name="LibraryFormatExtension_LOCALIZED_VALUES_DIA_NN_TSV" xml:space="preserve">
+    <value>DIA-NN TSV</value>
+  </data>
+  <data name="LibraryFormatExtension_LOCALIZED_VALUES_Skyline_document" xml:space="preserve">
+    <value>Skyline-Dokument</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibrarySource_FromPath_A_DIA_NN__0__library_cannot_be_read__convert_it_to_the_DIA_NN__1__library_format_with_" xml:space="preserve">
+    <value>Eine DIA-NN-{0}-Bibliothek kann nicht gelesen werden; konvertieren Sie sie mit folgendem Befehl in das DIA-NN-{1}-Bibliotheksformat: {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibrarySource_FromPath_EncyclopeDIA__elib_spectral_libraries_are_no_longer_supported__convert_the_library_to_DIA_" xml:space="preserve">
+    <value>EncyclopeDIA-{0}-Spektralbibliotheken werden nicht mehr unterstützt; konvertieren Sie die Bibliothek in DIA-NN TSV ({1}) oder BiblioSpec ({2}).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryStringInterner_LogDecoySummary_Unique_decoy_strings___0_____1__total___2___reduced_" xml:space="preserve">
+    <value>Eindeutige Decoy-Strings: {0:N0} / {1:N0} gesamt ({2:F1} % reduziert)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryStringInterner_LogPairingManifestSummary_Unique_pairing_manifest_protein_accessions___0_____1__total___2___reduced_" xml:space="preserve">
+    <value>Eindeutige Protein-Accessions im Paarungsmanifest: {0:N0} / {1:N0} gesamt ({2:F1} % reduziert)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibraryStringInterner_LogSummary_Unique_library_strings___0_____1__total___2___reduced_" xml:space="preserve">
+    <value>Eindeutige Bibliotheks-Strings: {0:N0} / {1:N0} gesamt ({2:F1} % reduziert)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ResolutionModeExtension_LOCALIZED_VALUES_HRAM" xml:space="preserve">
+    <value>HRAM</value>
+  </data>
+  <data name="ResolutionModeExtension_LOCALIZED_VALUES_unit" xml:space="preserve">
+    <value>unit</value>
+  </data>
+  <data name="ToleranceUnitExtension_LOCALIZED_VALUES_mz" xml:space="preserve">
+    <value>m/z</value>
+  </data>
+  <data name="ToleranceUnitExtension_LOCALIZED_VALUES_ppm" xml:space="preserve">
+    <value>ppm</value>
+  </data>
+  <data name="OspreyEnvironment_ParseSingleValueSwitch__0__must_be___1___or_unset__not___2___" xml:space="preserve">
+    <value>{0} muss '{1}' oder nicht gesetzt sein, nicht '{2}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyEnvironment_ParseXicFragments__0__must_be_a_whole_number_from__1__to__2___not___3___" xml:space="preserve">
+    <value>{0} muss eine ganze Zahl von {1} bis {2} sein, nicht '{3}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

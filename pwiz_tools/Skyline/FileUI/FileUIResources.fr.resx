@@ -1,0 +1,961 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="BackgroundWorker_UpdateStatistics_After_minimizing_the_cache_file_will_be_reduced_to__0__its_current_size" xml:space="preserve">
+    <value>Après la réduction, le fichier cache sera ramené à {0:0%} de sa taille actuelle</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BackgroundWorker_UpdateStatistics_Computing_space_savings__0__complete" xml:space="preserve">
+    <value>Calcul de l'espace économisé ({0}% effectué)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BackgroundWorker_UpdateStatistics_The_current_size_of_the_cache_file_is__0__fs" xml:space="preserve">
+    <value>La taille actuelle du fichier cache est de {0:fs}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptides_ImportTextFile_Import_Transition_List__iRT_standards_" xml:space="preserve">
+    <value>Importer une liste de transitions (standards iRT)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptides_ImportTextFile_Transition_List" xml:space="preserve">
+    <value>Liste de transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptides_OkDialog_Transition_list_field_must_contain_a_path_to_a_valid_file_" xml:space="preserve">
+    <value>Le champ Liste de transitions doit contenir le chemin d'un fichier valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptidesDlg_OkDialog_Known_iRTs" xml:space="preserve">
+    <value>iRT connus</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptidesDlg_OkDialog_Library_iRTs" xml:space="preserve">
+    <value>iRT de la bibliothèque</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptidesDlg_OkDialog_Linear_regression" xml:space="preserve">
+    <value>Régression linéaire</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptidesDlg_OkDialog_Please_select_a_protein_containing_the_list_of_standard_peptides_for_the_iRT_calculator_" xml:space="preserve">
+    <value>Veuillez sélectionner une protéine contenant la liste des peptides standards pour le calculateur iRT.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseSchedulingReplicatesDlg_btnOk_Click_The_set_of_replicates_in_this_document_has_changed___Please_choose_again_which_replicates_to_use_for_the_retention_time_filter_" xml:space="preserve">
+    <value>L'ensemble des réplicats de ce document a changé. Veuillez choisir à nouveau les réplicats à utiliser pour le filtre de temps de rétention.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseSchedulingReplicatesDlg_btnOk_Click_You_must_choose_at_least_one_replicate" xml:space="preserve">
+    <value>Vous devez choisir au moins un réplicat</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateIrtCalculatorDlg_OkDialog_Cannot_read_the_database_file__0_" xml:space="preserve">
+    <value>Impossible de lire le fichier de base de données {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CreateIrtCalculatorDlg_OkDialog_Please_select_a_protein_containing_the_list_of_standard_peptides_for_the_iRT_calculator_" xml:space="preserve">
+    <value>Veuillez sélectionner une protéine contenant la liste des peptides standards pour le calculateur iRT.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportChromatogramDlg_OkDialog_Chromatogram_Export_Files" xml:space="preserve">
+    <value>Fichiers d'exportation de chromatogrammes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportChromatogramDlg_OkDialog_Export_Chromatogram" xml:space="preserve">
+    <value>Exporter les chromatogrammes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportChromatogramDlg_OkDialog_Exporting_Chromatograms" xml:space="preserve">
+    <value>Exportation des chromatogrammes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportChromatogramDlg_OkDialog_Failed_attempting_to_save_chromatograms_to__0__" xml:space="preserve">
+    <value>Échec de l'enregistrement des chromatogrammes dans {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportDlgProperties_PerformLongExport_An_error_occurred_attempting_to_export" xml:space="preserve">
+    <value>Une erreur s'est produite lors de la tentative d'exportation.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportDlgProperties_PerformLongExport_Exporting_Methods" xml:space="preserve">
+    <value>Exportation des méthodes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_ACCUMULATION_TIME_TXT" xml:space="preserve">
+    <value>Temps d'accumulation (s) :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_btnBrowseTemplate_Click_The_chosen_folder_does_not_appear_to_contain_a_Bruker_TOF_method_template___The_folder_is_expected_to_have_a__m_extension__and_contain_the_file_submethods_xml_" xml:space="preserve">
+    <value>Le dossier choisi ne semble pas contenir de modèle de méthode Bruker TOF. Le dossier doit avoir l'extension .m et contenir le fichier submethods.xml.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_btnBrowseTemplate_Click_The_chosen_folder_does_not_appear_to_contain_an_Agilent_MassHunter_12_method_template__The_folder_is_expected_to_have_a__m_extension_" xml:space="preserve">
+    <value>Le dossier choisi ne semble pas contenir de modèle de méthode Agilent MassHunter 12. Le dossier doit avoir l'extension .m.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_btnBrowseTemplate_Click_The_chosen_folder_does_not_appear_to_contain_an_Agilent_QQQ_method_template_The_folder_is_expected_to_have_a_m_extension_and_contain_the_file_qqqacqmethod_xsd" xml:space="preserve">
+    <value>Les méthodes des instruments de la série Agilent 6400 doivent avoir l'extension .m et contenir le fichier qqqacqmethod.xsd. S'il s'agit d'une méthode Agilent TQ, veuillez choisir "Agilent MassHunter 12 or higher" comme type d'instrument.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_btnGraph_Click_An_error_occurred_" xml:space="preserve">
+    <value>Une erreur s'est produite.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_cbIgnoreProteins_CheckedChanged_Grouping_peptides_by_protein_has_not_yet_been_implemented_for_scheduled_methods_" xml:space="preserve">
+    <value>Le regroupement des peptides par protéine n'est pas encore implémenté pour les méthodes programmées.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboInstrument_SelectedIndexChanged_Export_of_DIA_isolation_lists_is_not_yet_supported_for__0__" xml:space="preserve">
+    <value>L'exportation des listes d'isolement DIA n'est pas encore prise en charge pour {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboOptimizing_SelectedIndexChanged_Export_a_method_with_extra_transitions_for_finding_an_optimal_value_" xml:space="preserve">
+    <value>Exporter une méthode avec des transitions supplémentaires pour trouver une valeur optimale.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboOptimizing_SelectedIndexChanged_Optimizing_for__0__will_produce_an_additional__1__transitions_per_transition_" xml:space="preserve">
+    <value>L'optimisation de {0} produira {1} transitions supplémentaires par transition.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_Check_the_calculator_settings" xml:space="preserve">
+    <value>Vérifiez les paramètres du calculateur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_Check_to_make_sure_the_document_contains_times_for_all_of_the_required_standard_peptides" xml:space="preserve">
+    <value>Vérifiez que le document contient des temps pour tous les peptides standards requis.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_Retention_time_prediction_calculator_is_unable_to_score" xml:space="preserve">
+    <value>Le calculateur de prédiction du temps de rétention ne parvient pas à calculer de score.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_Retention_time_predictor_is_unable_to_auto_calculate_a_regression" xml:space="preserve">
+    <value>Le prédicteur de temps de rétention ne parvient pas à calculer automatiquement une régression.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_Sched_Not_Supported_Err_Text" xml:space="preserve">
+    <value>Les méthodes programmées ne sont pas prises en charge pour l'instrument sélectionné.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_To_export_a_scheduled_list_you_must_first_choose_a_retention_time_predictor_in_Peptide_Settings_Prediction" xml:space="preserve">
+    <value>Pour exporter une méthode programmée, vous devez d'abord choisir un prédicteur de temps de rétention dans Paramètres des peptides / Prédiction.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_comboTargetType_SelectedIndexChanged_To_export_a_scheduled_list_you_must_first_import_results_for_all_peptides_in_the_document" xml:space="preserve">
+    <value>Pour exporter une méthode programmée, vous devez d'abord importer des résultats pour tous les peptides du document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_CONCUR_PREC_TXT" xml:space="preserve">
+    <value>Nb ma&amp;x. de précurseurs simultanés :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_CONCUR_TRANS_TXT" xml:space="preserve">
+    <value>Nb ma&amp;x. de transitions simultanées :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_DWELL_TIME_TXT" xml:space="preserve">
+    <value>&amp;Dwell time (ms) :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_ExportMethodDlg_Export_Isolation_List" xml:space="preserve">
+    <value>Exporter une liste d'isolement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_ExportMethodDlg_Export_Transition_List" xml:space="preserve">
+    <value>Exporter la liste de transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_A_template_file_is_required_to_export_a_method" xml:space="preserve">
+    <value>Un fichier modèle est requis pour exporter une méthode.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Are_you_sure_you_want_to_continue" xml:space="preserve">
+    <value>Voulez-vous vraiment continuer ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Are_you_sure_you_want_to_continue_" xml:space="preserve">
+    <value>Voulez-vous vraiment continuer ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Collision_Energy" xml:space="preserve">
+    <value>Énergie de collision :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Declustering_Potential" xml:space="preserve">
+    <value>Potentiel de déclusterisation :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Export__0__Method" xml:space="preserve">
+    <value>Exporter la méthode {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Isolation_List" xml:space="preserve">
+    <value>Liste d'isolement</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Method_File" xml:space="preserve">
+    <value>Fichier de méthode</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_None" xml:space="preserve">
+    <value>Aucun</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_OK" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Orbitrap" xml:space="preserve">
+    <value>Orbitrap</value>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Provide_transition_ranking_information_through_imported_results__a_spectral_library__or_choose_only_one_target_transition_per_precursor_" xml:space="preserve">
+    <value>Fournissez des informations de classement des transitions au moyen de résultats importés ou d'une bibliothèque spectrale, ou choisissez une seule transition cible par précurseur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_document_does_not_contain_all_of_the_retention_time_standard_peptides" xml:space="preserve">
+    <value>Le document ne contient pas tous les peptides standards de temps de rétention.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_folder__0__does_not_appear_to_contain_a_Bruker_TOF_method_template___The_folder_is_expected_to_have_a__m_extension__and_contain_the_file_submethods_xml_" xml:space="preserve">
+    <value>Le dossier {0} ne semble pas contenir de modèle de méthode Bruker TOF. Le dossier doit avoir l'extension .m et contenir le fichier submethods.xml.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_folder__0__does_not_appear_to_contain_an_Agilent_MassHunter_12_method_template__The_folder_is_expected_to_have_a__m_extension_" xml:space="preserve">
+    <value>Le dossier {0} ne semble pas contenir de modèle de méthode Agilent MassHunter 12. Le dossier doit avoir l'extension .m.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_folder__0__does_not_appear_to_contain_an_Agilent_QQQ_method_template_The_folder_is_expected_to_have_a_m_extension_and_contain_the_file_qqqacqmethod_xsd" xml:space="preserve">
+    <value>Le dossier {0} ne semble pas contenir de modèle de méthode Agilent QQQ. Le dossier doit avoir l'extension .m et contenir le fichier qqqacqmethod.xsd.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_product_mass_analyzer_type_is_not_set_to__0__in_Transition_Settings_under_the_Full_Scan_tab" xml:space="preserve">
+    <value>Le type d'analyseur de masse des produits n'est pas défini sur {0} dans Paramètres des transitions (onglet Balayage complet).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_settings_for_this_document_do_not_match_the_instrument_type__0__" xml:space="preserve">
+    <value>Les paramètres de ce document ne correspondent pas au type d'instrument {0} :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_template_file__0__does_not_exist" xml:space="preserve">
+    <value>Le fichier modèle {0} n'existe pas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_The_transition_prediction_settings_for_this_document_are_set_to_use_optimized_values_by_transition_" xml:space="preserve">
+    <value>Les paramètres de prédiction des transitions de ce document sont définis pour utiliser des valeurs optimisées par transition.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_TOF" xml:space="preserve">
+    <value>TOF</value>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Transition_List" xml:space="preserve">
+    <value>Liste de transitions</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Using_optimized_values_by_transition_is_invalid_for_this_instrument_type__Would_you_like_to_use_optimized_values_by_precursor_instead_" xml:space="preserve">
+    <value>L'utilisation de valeurs optimisées par transition n'est pas valide pour ce type d'instrument. Voulez-vous plutôt utiliser des valeurs optimisées par précurseur ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Would_you_like_to_use_the_defaults_instead" xml:space="preserve">
+    <value>Voulez-vous plutôt utiliser les valeurs par défaut ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_You_are_missing_any_optimized_compensation_voltages_for_the_following_" xml:space="preserve">
+    <value>Il manque des tensions de compensation optimisées pour les éléments suivants :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_You_are_missing_compensation_voltages_for_the_following_" xml:space="preserve">
+    <value>Il manque des tensions de compensation pour les éléments suivants :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_You_are_missing_medium_tune_optimized_compensation_voltages_for_the_following_" xml:space="preserve">
+    <value>Il manque des tensions de compensation optimisées en réglage moyen pour les éléments suivants :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_You_can_set_explicit_compensation_voltages_for_these__or_add_their_values_to_a_document_optimization_library_in_Transition_Settings_under_the_Prediction_tab_" xml:space="preserve">
+    <value>Vous pouvez définir des tensions de compensation explicites pour ces éléments, ou ajouter leurs valeurs à une bibliothèque d'optimisation du document dans Paramètres des transitions, onglet Prédiction.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_You_will_not_be_able_to_use_retention_time_prediction_with_acquired_results" xml:space="preserve">
+    <value>Vous ne pourrez pas utiliser la prédiction du temps de rétention avec les résultats acquis.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_PREC_PER_SAMPLE_INJ_TXT" xml:space="preserve">
+    <value>Nb ma&amp;x. de précurseurs par injection :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_RUN_DURATION_TXT" xml:space="preserve">
+    <value>&amp;Durée de l'analyse (min) :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_SetMethodType_Scheduled" xml:space="preserve">
+    <value>Programmée</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_SetMethodType_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="ExportMethodDlg_StrategyCheckChanged_Multiple_methods_is_not_yet_supported_for__0__" xml:space="preserve">
+    <value>Les méthodes multiples ne sont pas encore prises en charge pour {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_StrategyCheckChanged_Only_one_method_can_be_exported_in_DIA_mode" xml:space="preserve">
+    <value>Une seule méthode peut être exportée en mode DIA.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_TRANS_PER_SAMPLE_INJ_TXT" xml:space="preserve">
+    <value>Nb ma&amp;x. de transitions par injection :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_UpdateThermoSureQuantControls_Absolute_relative_intensity_threshold_value_" xml:space="preserve">
+    <value>Valeur absolue du seuil d'intensité relative.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_UpdateThermoSureQuantControls_Percentage_of_peak_max_height_to_use_as_intensity_threshold_" xml:space="preserve">
+    <value>Pourcentage de la hauteur max. du pic à utiliser comme seuil d'intensité.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_ValidatePrecursorFit_The_precursor__0__for__1__has__2__transitions__which_exceeds_the_current_maximum__3__" xml:space="preserve">
+    <value>Le précurseur {0} de {1} a {2} transitions, ce qui dépasse le maximum actuel de {3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_ValidatePrecursorFit_The_precursor__0__for__1__requires__2__transitions_to_optimize__which_exceeds_the_current_maximum__3__" xml:space="preserve">
+    <value>Le précurseur {0} de {1} nécessite {2} transitions à optimiser, ce qui dépasse le maximum actuel de {3}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_ValidateSettings__0__must_contain_a_value" xml:space="preserve">
+    <value>{0} doit contenir une valeur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_VerifySchedulingAllowed_The_instrument_type__0__does_not_support_triggered_acquisition_" xml:space="preserve">
+    <value>Le type d'instrument {0} ne prend pas en charge l'acquisition déclenchée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_CanCreateMultiInjectionMethods_The_current_document_does_not_appear_to_have_enough_transitions_to_require_multiple_injections" xml:space="preserve">
+    <value>Le document actuel ne semble pas contenir suffisamment de transitions pour nécessiter plusieurs injections.
+Voulez-vous vraiment continuer ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_GetDataSourcePathsDir_No_results_found_in_the_folder__0__" xml:space="preserve">
+    <value>Aucun résultat trouvé dans le dossier {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_GetDataSourcePathsDir_Results_Directory" xml:space="preserve">
+    <value>Dossier des résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_GetDataSourcePathsFile_Import_Results_Files" xml:space="preserve">
+    <value>Importer des fichiers de résultats</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_GetWiffSubPaths_An_error_occurred_attempting_to_read_sample_information_from_the_file__0__" xml:space="preserve">
+    <value>Une erreur s'est produite lors de la lecture des informations d'échantillon du fichier {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_GetWiffSubPaths_Reading_sample_names_from__0__" xml:space="preserve">
+    <value>Lecture des noms d'échantillons depuis {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_GetWiffSubPaths_Sample_Names" xml:space="preserve">
+    <value>Noms des échantillons</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_GetWiffSubPaths_The_file_may_be_corrupted_missing_or_the_correct_libraries_may_not_be_installed" xml:space="preserve">
+    <value>Le fichier est peut-être endommagé ou manquant, ou les bibliothèques nécessaires ne sont peut-être pas installées.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_OkDialog_A_result_name_may_not_contain_any_of_the_characters___0___" xml:space="preserve">
+    <value>Un nom de résultat ne doit contenir aucun des caractères '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_OkDialog_The_specified_name_already_exists_for_this_document" xml:space="preserve">
+    <value>Le nom indiqué existe déjà dans ce document.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsDlg_OkDialog_You_must_select_an_existing_set_of_results_to_which_to_append_new_data" xml:space="preserve">
+    <value>Vous devez sélectionner un ensemble de résultats existant auquel ajouter les nouvelles données.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsNameDlg_CommonPrefix_and_Suffix" xml:space="preserve">
+    <value>Les fichiers choisis ont un préfixe et un suffixe communs.
+Voulez-vous supprimer tout ou partie du préfixe ou du suffixe pour raccourcir les noms utilisés dans Skyline ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsNameDlg_CommonSuffix" xml:space="preserve">
+    <value>Les fichiers choisis ont un suffixe commun.
+Voulez-vous supprimer tout ou partie de ce suffixe pour raccourcir les noms utilisés dans Skyline ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsNameDlg_OkDialog_The_text__0__is_not_a_prefix_of_the_files_chosen" xml:space="preserve">
+    <value>Le texte '{0}' n'est pas un préfixe des fichiers choisis.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportResultsNameDlg_OkDialog_The_text__0__is_not_a_suffix_of_the_files_chosen" xml:space="preserve">
+    <value>Le texte '{0}' n'est pas un suffixe des fichiers choisis.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_CheckForErrors_Checking_for_errors___" xml:space="preserve">
+    <value>Recherche d'erreurs...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Molecular_Formula_and_or_Precursor_m_z" xml:space="preserve">
+    <value>Formule moléculaire et/ou m/z du précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Precursor_Adduct_and_or_Precursor_Charge" xml:space="preserve">
+    <value>Adduit du précurseur et/ou charge du précurseur</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_DisplayData_Column__0_" xml:space="preserve">
+    <value>Colonne {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_DisplayData_The_input_text_did_not_appear_to_contain_column_headers__Use_the_dropdown_control_to_assign_column_meanings_for_import_" xml:space="preserve">
+    <value>Le texte d'entrée ne semble pas contenir d'en-têtes de colonnes. Utilisez la liste déroulante pour attribuer une signification aux colonnes pour l'importation.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_DisplayData_This_column_is_labeled_with_the_header___0___in_the_input_text__Use_the_dropdown_control_to_assign_its_meaning_for_import_" xml:space="preserve">
+    <value>Cette colonne porte l'en-tête '{0}' dans le texte d'entrée. Utilisez la liste déroulante pour lui attribuer une signification pour l'importation.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_Import_Assay_Library__Identify_Columns" xml:space="preserve">
+    <value>Importer une bibliothèque d'essais : identifier les colonnes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT" xml:space="preserve">
+    <value>iRT</value>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity" xml:space="preserve">
+    <value>Intensité dans la bibliothèque</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Description" xml:space="preserve">
+    <value>Description de la protéine</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_ResolveMatchedProteins_Associate_Proteins" xml:space="preserve">
+    <value>Associer les protéines</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListErrorDlg_ImportTransitionListErrorDlg_A_transition_contained_an_error_" xml:space="preserve">
+    <value>Une transition contenait une erreur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListErrorDlg_ImportTransitionListErrorDlg_A_transition_contained_an_error__Skip_this_transition_and_import_the_rest_" xml:space="preserve">
+    <value>Une transition contenait une erreur. Ignorer cette transition et importer les autres ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListErrorDlg_ImportTransitionListErrorDlg_All__0__transitions_contained_errors___Please_check_the_transition_list_for_errors_and_try_importing_again_" xml:space="preserve">
+    <value>Les {0} transitions contenaient toutes des erreurs.  Veuillez vérifier la liste de transitions et réessayer l'importation.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ImportTransitionListErrorDlg_ImportTransitionListErrorDlg_The_imported_transition_contains_an_error__Please_check_the_transition_list_and_the_Skyline_settings_and_try_importing_again_" xml:space="preserve">
+    <value>La transition importée contient une erreur. Veuillez vérifier la liste de transitions et les paramètres Skyline, puis réessayer l'importation.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ManageResultsDlg_ReimportResults_All_results_must_be_completely_imported_before_any_can_be_re_imported" xml:space="preserve">
+    <value>Tous les résultats doivent être complètement importés avant de pouvoir être réimportés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ManageResultsDlg_ReimportResults_Unable_to_find_the_following_files_either_in_their_original_locations_or_in_the_folder_of_the_current_document" xml:space="preserve">
+    <value>Impossible de trouver les fichiers suivants, ni à leur emplacement d'origine ni dans le dossier du document actuel :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinimizeResultsDlg_ChromCacheMinimizer_The_cache_file_has_not_been_loaded_yet" xml:space="preserve">
+    <value>Le fichier cache n'a pas encore été chargé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinimizeResultsDlg_Minimize_All_results_must_be_completely_imported_before_any_can_be_minimized" xml:space="preserve">
+    <value>Tous les résultats doivent être complètement importés avant de pouvoir être minimisés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinimizeResultsDlg_Minimize_You_have_not_chosen_any_options_to_minimize_your_cache_file_Are_you_sure_you_want_to_continue" xml:space="preserve">
+    <value>Vous n'avez choisi aucune option pour minimiser votre fichier cache. Voulez-vous vraiment continuer ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinimizeResultsDlg_MinimizeToFile_An_unexpected_error_occurred_while_saving_the_data_cache_file__0__" xml:space="preserve">
+    <value>Une erreur inattendue s'est produite lors de l'enregistrement du fichier cache de données {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinimizeResultsDlg_MinimizeToFile_Saving_new_cache_file" xml:space="preserve">
+    <value>Enregistrement du nouveau fichier cache</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinimizeResultsDlg_tbxNoiseTimeRange_Leave_The_noise_time_limit_must_be_a_positive_decimal_number" xml:space="preserve">
+    <value>La limite de temps du bruit doit être un nombre décimal positif.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MinimizeResultsDlg_tbxNoiseTimeRange_Leave_The_noise_time_limit_must_be_a_valid_decimal_number" xml:space="preserve">
+    <value>La limite de temps du bruit doit être un nombre décimal valide.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MProphetFeaturesDlg_OkDialog_Export_mProphet_Features" xml:space="preserve">
+    <value>Exporter les caractéristiques mProphet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MProphetFeaturesDlg_OkDialog_Failed_attempting_to_save_mProphet_features_to__0__" xml:space="preserve">
+    <value>Échec de l'enregistrement des caractéristiques mProphet dans {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MProphetFeaturesDlg_OkDialog_mProphet_Feature_Files" xml:space="preserve">
+    <value>Fichiers de caractéristiques mProphet</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MProphetFeaturesDlg_OkDialog_To_export_MProphet_features_first_train_an_MProphet_model_" xml:space="preserve">
+    <value>Pour exporter les caractéristiques MProphet, entraînez d'abord un modèle MProphet.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_Open_Please_select_one_or_more_data_sources" xml:space="preserve">
+    <value>Veuillez sélectionner une ou plusieurs sources de données.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_OpenDataSourceDialog_Any_spectra_format" xml:space="preserve">
+    <value>Tout format de spectres</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_OpenDataSourceDialog_Desktop" xml:space="preserve">
+    <value>Bureau</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_OpenDataSourceDialog_My_Computer" xml:space="preserve">
+    <value>Poste de travail</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_OpenDataSourceDialog_My_Documents" xml:space="preserve">
+    <value>Mes documents</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_OpenDataSourceDialog_Remote_Accounts" xml:space="preserve">
+    <value>Comptes distants</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateComboBoxFromDirectory_access_failure" xml:space="preserve">
+    <value>échec d'accès</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateComboBoxFromDirectory_Local_Drive" xml:space="preserve">
+    <value>Disque local</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateComboBoxFromDirectory_Network_Share" xml:space="preserve">
+    <value>Partage réseau</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateComboBoxFromDirectory_Optical_Drive" xml:space="preserve">
+    <value>Lecteur optique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateComboBoxFromDirectory_Removable_Drive" xml:space="preserve">
+    <value>Lecteur amovible</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateListViewFromDirectory_access_failure" xml:space="preserve">
+    <value>échec d'accès</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateListViewFromDirectory_An_error_occurred_attempting_to_retrieve_the_contents_of_this_directory" xml:space="preserve">
+    <value>Une erreur s'est produite lors de la récupération du contenu de ce répertoire.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateListViewFromDirectory_Local_Drive" xml:space="preserve">
+    <value>Disque local</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateListViewFromDirectory_Network_Share" xml:space="preserve">
+    <value>Partage réseau</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateListViewFromDirectory_Optical_Drive" xml:space="preserve">
+    <value>Lecteur optique</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateListViewFromDirectory_Removable_Drive" xml:space="preserve">
+    <value>Lecteur amovible</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenDataSourceDialog_populateListViewFromDirectory_Retry" xml:space="preserve">
+    <value>Réessayer</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_Continue_peak_boundary_import_ignoring_these_charge_states_" xml:space="preserve">
+    <value>Poursuivre l'importation des limites des pics en ignorant ces états de charge ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_Continue_peak_boundary_import_ignoring_this_charge_state_" xml:space="preserve">
+    <value>Poursuivre l'importation des limites des pics en ignorant cet état de charge ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_The_following__0__peptide__file__and_charge_state_combinations_were_not_recognized_" xml:space="preserve">
+    <value>Les {0} combinaisons peptide, fichier et état de charge suivantes n'ont pas été reconnues :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_The_following_peptide__file__and_charge_state_combination_was_not_recognized_" xml:space="preserve">
+    <value>La combinaison peptide, fichier et état de charge suivante n'a pas été reconnue :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_addSubFolders_Error_retrieving_server_folders" xml:space="preserve">
+    <value>Erreur lors de la récupération des dossiers du serveur :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_btnBrowse_Click_Skyline_Shared_Documents" xml:space="preserve">
+    <value>Documents partagés Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_btnBrowse_Click_Upload_Document" xml:space="preserve">
+    <value>Charger le document</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_PublishDocumentDlg_Load_Retrieving_information_on_servers" xml:space="preserve">
+    <value>Chargement des dossiers du serveur distant</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_PublishDocumentDlgLoad_Failed_attempting_to_retrieve_information_from_the_following_servers_" xml:space="preserve">
+    <value>Échec de la récupération des informations depuis les serveurs suivants :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_PublishDocumentDlgLoad_Go_to_Tools___Options___Panorama_tab_to_update_the_username_and_password_" xml:space="preserve">
+    <value>Accédez à Outils &gt; Options &gt; onglet Panorama pour mettre à jour le nom d'utilisateur et le mot de passe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_Panorama_ServerFolders" xml:space="preserve">
+    <value>Dossiers Panorama :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_UploadSharedZipFile_Error_obtaining_server_information" xml:space="preserve">
+    <value>Erreur lors de l'obtention des informations du serveur.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RenameResultDlg_OkDialog_Please_use_a_different_name" xml:space="preserve">
+    <value>Veuillez utiliser un autre nom.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RenameResultDlg_ReplicateName_The_name__0__is_already_in_use" xml:space="preserve">
+    <value>Le nom {0} est déjà utilisé.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RescoreResultsDlg_Rescore_All_results_must_be_completely_imported_before_they_can_be_re_scored_" xml:space="preserve">
+    <value>Tous les résultats doivent être complètement importés avant que leurs scores puissent être recalculés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RescoreResultsDlg_Rescore_There_are_not_results_in_this_document" xml:space="preserve">
+    <value>Ce document ne contient aucun résultat</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RescoreResultsDlg_RescoreResultsDlg_In_certain_cases__you_may_want_to_have_Skyline_re_calculate_peaks_and_re_score_them_based_on_the_existing_chromatogram_data___Chromatograms_will_not_be_re_imported_from_raw_data_files__but_peak_integration_information_may_change_" xml:space="preserve">
+    <value>Dans certains cas, vous pouvez souhaiter que Skyline recalcule les pics et leurs scores à partir des données de chromatogrammes existantes. Les chromatogrammes ne seront pas réimportés depuis les fichiers de données brutes, mais les informations d'intégration des pics peuvent changer.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SchedulingOptionsDlg_OkDialog_The_replicate__0__contains_peptides_without_enough_information_to_rank_transitions_for_triggered_acquisition_" xml:space="preserve">
+    <value>Le réplicat {0} contient des peptides sans informations suffisantes pour classer les transitions en vue de l'acquisition déclenchée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SchedulingOptionsDlg_TrendsError_Using_trends_in_scheduling_requires_at_least__0__replicates" xml:space="preserve">
+    <value>L'utilisation des tendances dans la programmation nécessite au moins {0} réplicats.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShareListDlg_ImportFile_Do_you_want_to_replace_them" xml:space="preserve">
+    <value>Voulez-vous les remplacer ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShareListDlg_ImportFile_The_following_names_already_exist" xml:space="preserve">
+    <value>Les noms suivants existent déjà :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShareListDlg_ImportFile_The_name__0__already_exists_Do_you_want_to_replace_it" xml:space="preserve">
+    <value>Le nom '{0}' existe déjà. Voulez-vous le remplacer ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShareListDlg_Label_Save__0__" xml:space="preserve">
+    <value>Enregistrer {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShareListDlg_Label_Select_the__0__you_want_to_save_to_a_file" xml:space="preserve">
+    <value>Sélectionnez les {0} à enregistrer dans un fichier.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ShareListDlg_ShareListDlg_Skyline_Settings" xml:space="preserve">
+    <value>Paramètres Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList__0__transitions_contained_errors_" xml:space="preserve">
+    <value>{0} transitions contenaient des erreurs.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportMassList__0__transitions_contained_errors__Skip_these__0__transitions_and_import_the_rest_" xml:space="preserve">
+    <value>{0} transitions contenaient des erreurs. Ignorer ces {0} transitions et importer les autres ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportPeakBoundaries_Continue_peak_boundary_import_ignoring_these_files_" xml:space="preserve">
+    <value>Poursuivre l'importation des limites des pics en ignorant ces fichiers ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportPeakBoundaries_Continue_peak_boundary_import_ignoring_these_peptides_" xml:space="preserve">
+    <value>Poursuivre l'importation des limites des pics en ignorant ces peptides ?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportPeakBoundaries_The_following__0__file_names_in_the_peak_boundaries_file_were_not_recognized_" xml:space="preserve">
+    <value>Les {0} noms de fichiers suivants du fichier de limites des pics n'ont pas été reconnus :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineWindow_ImportPeakBoundaries_The_following__0__peptides_in_the_peak_boundaries_file_were_not_recognized__" xml:space="preserve">
+    <value>Les {0} peptides suivants du fichier de limites des pics n'ont pas été reconnus :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkypSupport_Download_Downloading__0__from__1_" xml:space="preserve">
+    <value>Téléchargement de {0} depuis {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkypSupport_Open_Downloading_Skyline_Document_Archive" xml:space="preserve">
+    <value>Téléchargement de l'archive de document Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkypSupport_Open_Failure_opening_skyp_file_" xml:space="preserve">
+    <value>Échec de l'ouverture du fichier skyp.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkypSupport_ShowDownloadError_There_was_an_error_downloading_the_Skyline_document__0__from__1__" xml:space="preserve">
+    <value>Une erreur s'est produite lors du téléchargement du document Skyline {0} depuis {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ChooseIrtStandardPeptidesDlg_ChooseIrtStandardPeptidesDlg_Unavailable__no_matching_iRT_standards_found" xml:space="preserve">
+    <value>Non disponible : aucun standard iRT correspondant trouvé</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Instrument_Type_is_Waters_Connect_but_Template_file_is_not" xml:space="preserve">
+    <value>Le type d'instrument est waters_connect, mais le fichier modèle n'a pas été sélectionné dans waters_connect.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Selected_folder_is_on_a_different_Waters_Connect_account_than_the_template" xml:space="preserve">
+    <value>Le dossier sélectionné se trouve sur un autre compte waters_connect que le modèle. Veuillez sélectionner un dossier du même compte.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenFileDialogNEWatersConnectMethod_Select_Template" xml:space="preserve">
+    <value>Sélectionner un modèle pour {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OpenFileDialogNEWatersConnectMethod_CreateNewRemoteSession_remoteAccount_is_NOT_WatersConnectAccount" xml:space="preserve">
+    <value>remoteAccount is NOT WatersConnectAccount</value>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_ItemSelected_The_method_file__0__already_exists" xml:space="preserve">
+    <value>Le fichier de méthode {0} existe déjà. Veuillez en sélectionner un autre.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_SaveButtonText" xml:space="preserve">
+    <value>Exporter</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_OpenButtonText" xml:space="preserve">
+    <value>Ouvrir</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_SourcePathLabelText" xml:space="preserve">
+    <value>Nom de la méthode :</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSelectMethodFileDialog_ItemSelected_Method__0__does_not_exist" xml:space="preserve">
+    <value>La méthode {0} n'existe pas sur ce serveur waters_connect. Veuillez sélectionner une méthode existante.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSelectMethodFileDialog_SelectButtonText" xml:space="preserve">
+    <value>Sélectionner</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BaseFileDialogNE_populateListViewFromDirectory_Add_Edit_Account___" xml:space="preserve">
+    <value>Ajouter/modifier un compte...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_WC_Upload_Successful" xml:space="preserve">
+    <value>Chargement réussi. Réponse du serveur : 
+</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_ItemSelected_The_name__0__conflicts_with_the_existing_method__1__since_this_is_a_multiple_file_upload_" xml:space="preserve">
+    <value>Le nom {0} est en conflit avec la méthode existante {1}, car il s'agit d'un chargement de plusieurs fichiers.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_btnBrowseTemplate_Click_Selected_account_does_not_support_method_development__Please__create_or_select_another_account_" xml:space="preserve">
+    <value>Le compte sélectionné ne prend pas en charge le développement de méthodes. Veuillez créer ou sélectionner un autre compte.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_btnBrowseTemplate_Click_Account_for_this_template_does_not_support_method_development_" xml:space="preserve">
+    <value>Le compte de ce modèle ne prend pas en charge le développement de méthodes.
+Raison : {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_Cannot_find_waters_connect_account_for_the_selected_URL_" xml:space="preserve">
+    <value>Impossible de trouver le compte waters_connect pour l'URL sélectionnée.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportDlgProperties_PerformLongExport_The_server_returns_the_following_message" xml:space="preserve">
+    <value>
+Le serveur renvoie le message d'erreur suivant : "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportDlgProperties_PerformLongExport_and_0_other_Click_More_Info" xml:space="preserve">
+    <value>
+et {0} autres {1}. Cliquez sur Plus d'informations pour les afficher.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportDlgProperties_PerformLongExport_messages" xml:space="preserve">
+    <value>messages</value>
+  </data>
+  <data name="ExportDlgProperties_PerformLongExport_message" xml:space="preserve">
+    <value>message</value>
+  </data>
+  <data name="BaseFileDialogNE_Authentication_exception_message" xml:space="preserve">
+    <value>Impossible d'authentifier le compte {0}. Type d'erreur : {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BaseFileDialogNE_Authentication_exception_server_response" xml:space="preserve">
+    <value>Réponse du serveur : {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectMethodFileDialog_ListViewPostprocessing_Reason" xml:space="preserve">
+    <value>
+Raison : </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportMethodDlg_OkDialog_There_is_no_valid_account_for_this_template_that_would_support_method_development_" xml:space="preserve">
+    <value>Aucun compte valide pour ce modèle ne prend en charge le développement de méthodes.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_CreateNewFolder_Creating_folder" xml:space="preserve">
+    <value>Création du dossier</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_CreateNewFolder_Created_by__0__using_Skyline" xml:space="preserve">
+    <value>Créé par {0} avec Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_CreateNewFolder_You_do_not_have_permission_to_create_folders_in_this_location_" xml:space="preserve">
+    <value>Vous n'avez pas l'autorisation de créer des dossiers à cet emplacement.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_CreateNewFolder_You_do_not_have_permission_to_create_the_folder__0__" xml:space="preserve">
+    <value>Vous n'avez pas l'autorisation de créer le dossier '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_CreateNewFolder_A_folder_named__0__already_exists_" xml:space="preserve">
+    <value>Un dossier nommé '{0}' existe déjà.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WatersConnectSaveMethodFileDialog_CreateNewFolder_Could_not_create_the_folder__0__" xml:space="preserve">
+    <value>Impossible de créer le dossier '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

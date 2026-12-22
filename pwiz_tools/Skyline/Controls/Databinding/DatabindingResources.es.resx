@@ -1,0 +1,334 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="CandidatePeakForm_CandidatePeakForm_Candidate_Peaks" xml:space="preserve">
+    <value>Picos candidatos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataboundGridControl_DataboundGridControl_Show_Heat_Map" xml:space="preserve">
+    <value>Mostrar mapa de calor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataboundGridControl_DataboundGridControl_Show_PCA_Plot" xml:space="preserve">
+    <value>Mostrar gráfico de PCA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataboundGridControl_DisplayError_An_error_occured_while_displaying_the_data_rows_" xml:space="preserve">
+    <value>Se produjo un error al mostrar las filas de datos:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataboundGridControl_DisplayError_Do_you_want_to_continue_to_see_these_error_messages_" xml:space="preserve">
+    <value>¿Desea seguir viendo estos mensajes de error?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataboundGridControl_DoFillDown_Error_setting_value_" xml:space="preserve">
+    <value>Error al establecer el valor:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataboundGridControl_DoFillDown_Filling__0___1__rows" xml:space="preserve">
+    <value>Rellenando {0}/{1} filas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataboundGridControl_FillDown_Fill_Down" xml:space="preserve">
+    <value>Rellenar hacia abajo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataGridViewPasteHandler_EndDeferSettingsChangesOnDocument_Updating_settings" xml:space="preserve">
+    <value>Actualizando la configuración del documento para que coincida con los cambios.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentGridViewContext_CreateViewEditor_Edit_Report" xml:space="preserve">
+    <value>Editar informe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentGridViewContext_Preview_Preview___0_" xml:space="preserve">
+    <value>Vista previa: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DocumentGridViewContext_Preview_Preview_New_Report" xml:space="preserve">
+    <value>Vista previa del nuevo informe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportLiveReportDlg_ExportLiveReportDlg_Invariant" xml:space="preserve">
+    <value>Invariable</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportLiveReportDlg_ShowPreview_Preview__" xml:space="preserve">
+    <value>Vista previa: </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportReportDlg_ExportReport_Building_report" xml:space="preserve">
+    <value>Creando informe...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportReportDlg_ExportReport_Failed_exporting_to" xml:space="preserve">
+    <value>No se pudo exportar a {0}.
+{1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportReportDlg_ExportReport_Generating_Report" xml:space="preserve">
+    <value>Generando informe</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportReportDlg_ExportReport_Writing_report" xml:space="preserve">
+    <value>Escribiendo informe...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ExportReportDlg_ShowShare_Skyline_Reports" xml:space="preserve">
+    <value>Informes de Skyline</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineViewContext_ChangeDocumentViewSpec_Change_Document_Reports" xml:space="preserve">
+    <value>Cambiar informes del documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineViewContext_GetDocumentGridRowSources_Molecule_Lists" xml:space="preserve">
+    <value>Listas de moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineViewContext_ImportViews_Failure_loading__0__" xml:space="preserve">
+    <value>Error al cargar {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineViewContext_ImportViews_No_views_were_found_in_that_file_" xml:space="preserve">
+    <value>No se encontraron vistas en ese archivo.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SkylineViewContext_SaveViewSpecList_Change_Document_Reports" xml:space="preserve">
+    <value>Cambiar informes del documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationActions_ChoosePeaks_Use_picked_peaks" xml:space="preserve">
+    <value>Usar picos seleccionados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationActions_ChoosePeaks_Use_imputed_peaks" xml:space="preserve">
+    <value>Usar picos imputados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationActions_ChoosePeaks_Use_automatic_peak_imputation" xml:space="preserve">
+    <value>Usar imputación automática de picos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationActions_ImputeFromFile_Impute_peak_boundaries" xml:space="preserve">
+    <value>Imputar límites de pico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Automatic_Imputation" xml:space="preserve">
+    <value>Imputación automática</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Automatic_Imputation_ToolTip" xml:space="preserve">
+    <value>Usa el pico seleccionado cuando está cerca del pico imputado y el pico imputado en los demás casos, como al importar resultados. Deshace los picos definidos por el usuario.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Change_peak_imputation_settings" xml:space="preserve">
+    <value>Cambiar configuración de imputación de picos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Counts" xml:space="preserve">
+    <value>Seleccionados: {0}   Imputados: {1}   Definidos por el usuario: {2}   Ausentes: {3}   Fuera de tolerancia: {4}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Document" xml:space="preserve">
+    <value>Documento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Impute_From_This_Replicate" xml:space="preserve">
+    <value>Imputar desde esta réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Impute_From_This_Replicate_ToolTip" xml:space="preserve">
+    <value>Usa el pico de la fila actual como pico ejemplar y ajusta los picos de todas las demás réplicas a sus límites, alineados con cada réplica.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Impute_missing_peaks" xml:space="preserve">
+    <value>Imputar picos ausentes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Impute_missing_peaks_ToolTip" xml:space="preserve">
+    <value>Si está activada, las réplicas sin pico reciben el pico imputado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Max_peak_width_variation" xml:space="preserve">
+    <value>Variación máx. de la anchura de pico (%):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Max_peak_width_variation_ToolTip" xml:space="preserve">
+    <value>Los picos seleccionados cuya anchura difiere de la del pico imputado en más de este porcentaje se reemplazan por el pico imputado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Max_RT_shift" xml:space="preserve">
+    <value>Desplazamiento máx. de RT (minutos):</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Max_RT_shift_ToolTip" xml:space="preserve">
+    <value>Los picos seleccionados cuyo centro está más lejos que este valor del centro del pico imputado se reemplazan por el pico imputado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Molecules" xml:space="preserve">
+    <value>Moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Peak_Imputation" xml:space="preserve">
+    <value>Imputación de picos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Replicates" xml:space="preserve">
+    <value>Réplicas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Run_to_run_alignment" xml:space="preserve">
+    <value>Alineación entre análisis:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Run_to_run_alignment_ToolTip" xml:space="preserve">
+    <value>Cómo se hacen corresponder los tiempos de retención entre réplicas cuando el pico ejemplar se copia en ellas. Sin alineación, los límites se copian en los mismos tiempos en todas las réplicas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Scope" xml:space="preserve">
+    <value>Ámbito:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Selection" xml:space="preserve">
+    <value>Selección</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Show" xml:space="preserve">
+    <value>Mostrar:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Use_Imputed_Peaks" xml:space="preserve">
+    <value>Usar picos imputados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Use_Imputed_Peaks_ToolTip" xml:space="preserve">
+    <value>Usa los picos imputados, incluso cuando el pico seleccionado está cerca de ellos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Use_Picked_Peaks" xml:space="preserve">
+    <value>Usar picos seleccionados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PeakImputationForm_Use_Picked_Peaks_ToolTip" xml:space="preserve">
+    <value>Usa los picos elegidos por la selección de picos, incluso cuando están lejos del pico imputado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

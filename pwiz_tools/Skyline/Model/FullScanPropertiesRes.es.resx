@@ -1,0 +1,439 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema
+
+    Version 1.3
+
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+
+    Example:
+
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">1.3</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1">this is my long string</data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+      [base64 mime encoded serialized .NET Framework object]
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+      [base64 mime encoded string representing a byte array form of the .NET Framework object]
+    </data>
+
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+      : System.Serialization.Formatters.Binary.BinaryFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+      : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+      : using a System.ComponentModel.TypeConverter
+      : and then encoded with base64 encoding.
+  -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Category_AcquisitionInfo" xml:space="preserve">
+    <value>Adquisición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Category_FileInfo" xml:space="preserve">
+    <value>Archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Category_MatchInfo" xml:space="preserve">
+    <value>Coincidencia</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Category_PrecursorInfo" xml:space="preserve">
+    <value>Precursor</value>
+  </data>
+  <data name="Category_InstrumentInfo" xml:space="preserve">
+    <value>Instrumento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileName" xml:space="preserve">
+    <value>Nombre de archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_FileName" xml:space="preserve">
+    <value>Nombre del archivo y, posiblemente, ruta completa del archivo de origen del espectro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FilePath" xml:space="preserve">
+    <value>Ruta del archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ReplicateName" xml:space="preserve">
+    <value>Nombre de réplica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_ReplicateName" xml:space="preserve">
+    <value>Nombre de la réplica de origen del espectro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PrecursorMz" xml:space="preserve">
+    <value>m/z del precursor</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_PrecursorMz" xml:space="preserve">
+    <value>m/z del precursor del espectro MS/MS seleccionado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OtherMetadata" xml:space="preserve">
+    <value>Otros metadatos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_OtherMetadata" xml:space="preserve">
+    <value>Parámetros que proporciona el archivo de datos y que Skyline no interpreta en sus propios campos.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Charge" xml:space="preserve">
+    <value>Carga</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_Charge" xml:space="preserve">
+    <value>Carga del precursor del espectro seleccionado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Label" xml:space="preserve">
+    <value>Marcaje</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_Label" xml:space="preserve">
+    <value>Marcaje isotópico del precursor del espectro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="RetentionTime" xml:space="preserve">
+    <value>Tiempo de retención</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_RetentionTime" xml:space="preserve">
+    <value>Tiempo de retención de la adquisición del espectro</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CCS" xml:space="preserve">
+    <value>CCS</value>
+  </data>
+  <data name="Description_CCS" xml:space="preserve">
+    <value>Sección eficaz de colisión (CCS) del ion aislado para adquirir el espectro</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobility" xml:space="preserve">
+    <value>Movilidad iónica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_IonMobility" xml:space="preserve">
+    <value>Valor sin procesar de movilidad iónica del ion aislado para adquirir el espectro (p. ej., msec, Vs/cm^2, V)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityRange" xml:space="preserve">
+    <value>Intervalo de movilidad iónica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_IonMobilityRange" xml:space="preserve">
+    <value>Intervalo de valores de movilidad iónica en un espectro 3D.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityFilterRange" xml:space="preserve">
+    <value>Intervalo del filtro de movilidad iónica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_IonMobilityFilterRange" xml:space="preserve">
+    <value>Intervalo de valores de movilidad iónica utilizado para extraer el cromatograma de este ion.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ScanId" xml:space="preserve">
+    <value>ID de barrido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_ScanId" xml:space="preserve">
+    <value>ID del barrido del espectro en el archivo de origen.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CE" xml:space="preserve">
+    <value>Energía de colisión</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_CE" xml:space="preserve">
+    <value>Energía de colisión utilizada para obtener este espectro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MSLevel" xml:space="preserve">
+    <value>Nivel de MS</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_MSLevel" xml:space="preserve">
+    <value>Etapa de espectrometría de masas: MS1, MS2, etc...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Instrument" xml:space="preserve">
+    <value>Instrumento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_Instrument" xml:space="preserve">
+    <value>Descripción del instrumento utilizado para obtener este espectro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InstrumentSerialNumber" xml:space="preserve">
+    <value>Número de serie</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_InstrumentSerialNumber" xml:space="preserve">
+    <value>Número de serie del instrumento utilizado para obtener este espectro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InstrumentModel" xml:space="preserve">
+    <value>Modelo del instrumento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_InstrumentModel" xml:space="preserve">
+    <value>Modelo del instrumento utilizado para obtener este espectro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InstrumentManufacturer" xml:space="preserve">
+    <value>Fabricante del instrumento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_InstrumentManufacturer" xml:space="preserve">
+    <value>Fabricante del instrumento utilizado para obtener este espectro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InstrumentComponents" xml:space="preserve">
+    <value>Componentes del instrumento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_InstrumentComponents" xml:space="preserve">
+    <value>Lista de los componentes del instrumento de MS utilizados para obtener este espectro: fuente, analizador de masas, etc.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Ionization" xml:space="preserve">
+    <value>Ionización</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_Ionization" xml:space="preserve">
+    <value>Tipo de fuente de iones del instrumento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Analyzer" xml:space="preserve">
+    <value>Analizador</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_Analyzer" xml:space="preserve">
+    <value>Tipos de analizadores del instrumento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Detector" xml:space="preserve">
+    <value>Detector</value>
+  </data>
+  <data name="Description_Detector" xml:space="preserve">
+    <value>Tipo de detector del instrumento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsolationWindow" xml:space="preserve">
+    <value>Ventana de aislamiento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_IsolationWindow" xml:space="preserve">
+    <value>Ventana de aislamiento DIA de este espectro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataPoints" xml:space="preserve">
+    <value>Puntos de datos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_DataPoints" xml:space="preserve">
+    <value>Número de puntos de datos de este espectro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MzCount" xml:space="preserve">
+    <value>Número de valores de m/z</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_MzCount" xml:space="preserve">
+    <value>Número de valores de m/z únicos de este espectro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonMobilityCount" xml:space="preserve">
+    <value>Número de valores de movilidad iónica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_IonMobilityCount" xml:space="preserve">
+    <value>Número de valores de movilidad iónica únicos de este espectro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="TotalIonCurrent" xml:space="preserve">
+    <value>Corriente iónica total</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_TotalIonCurrent" xml:space="preserve">
+    <value>Suma de las intensidades de todos los iones detectados en este espectro</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="InjectionTime" xml:space="preserve">
+    <value>Tiempo de inyección</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_InjectionTime" xml:space="preserve">
+    <value>Tiempo de inyección utilizado para obtener este espectro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IsCentroided" xml:space="preserve">
+    <value>Es centroide</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_IsCentroided" xml:space="preserve">
+    <value>Indica si se trata de un espectro centroide o de alta resolución.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="True" xml:space="preserve">
+    <value>True</value>
+  </data>
+  <data name="False" xml:space="preserve">
+    <value>False</value>
+  </data>
+  <data name="Polarity" xml:space="preserve">
+    <value>Polaridad</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_Polarity" xml:space="preserve">
+    <value>Polaridad de los iones del barrido (positiva o negativa).</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Polarity_Positive" xml:space="preserve">
+    <value>Positiva</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Polarity_Negative" xml:space="preserve">
+    <value>Negativa</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WindowGroup" xml:space="preserve">
+    <value>Grupo de ventanas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_WindowGroup" xml:space="preserve">
+    <value>Grupo de ventanas MS2 de PASEF</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HighEnergyOffset" xml:space="preserve">
+    <value>Desplazamiento de alta energía</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_HighEnergyOffset" xml:space="preserve">
+    <value>Desplazamiento de alta energía utilizado para obtener el espectro MS2.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="dotp" xml:space="preserve">
+    <value>Producto escalar con la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_dotp" xml:space="preserve">
+    <value>Medida de la similitud entre este espectro y su coincidencia en la biblioteca.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="idotp" xml:space="preserve">
+    <value>Producto escalar isotópico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_idotp" xml:space="preserve">
+    <value>Medida de la similitud entre los picos isotópicos del precursor y la distribución isotópica esperada.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="rdotp" xml:space="preserve">
+    <value>Producto escalar de relaciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_rdotp" xml:space="preserve">
+    <value>Medida de la similitud entre los espectros marcados y no marcados.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_DissociationMethod" xml:space="preserve">
+    <value>Técnica de fragmentación (p. ej., CID, HCD, ETD)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DissociationMethod" xml:space="preserve">
+    <value>Método de disociación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ConstantNeutralLoss" xml:space="preserve">
+    <value>Pérdida neutra constante</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_ConstantNeutralLoss" xml:space="preserve">
+    <value>Desplazamiento del analizador para el espectro de pérdida neutra constante (valor negativo para ganancia neutra constante)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SourceOffsetVoltage" xml:space="preserve">
+    <value>Voltaje de desplazamiento de la fuente</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Description_SourceOffsetVoltage" xml:space="preserve">
+    <value>Voltaje de desplazamiento de disociación inducida en la fuente (SID) utilizado para adquirir este espectro.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

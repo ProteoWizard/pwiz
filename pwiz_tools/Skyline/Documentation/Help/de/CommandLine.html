@@ -1,0 +1,393 @@
+<html><head>
+<meta charset="utf-8">
+<style>body {
+    font: .875em/1.35 'Segoe UI','Lucida Grande',Verdana,Arial,Helvetica,sans-serif;
+}
+.RowType {
+    font-size: 1.769em;
+    line-height: 1.3em;
+    font-family: 'Segoe UI Semibold','Segoe UI','Lucida Grande',Verdana,Arial,Helvetica,sans-serif;
+    color: #000;
+}
+table {
+border: 1px solid #bbb;
+border-collapse: collapse;
+    margin-bottom: 20px;
+    margin-top: 20px;
+}
+th {
+    background-color: #ededed;
+    color: #636363;
+    text-align: left;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    padding-right: 8px;
+    padding-left: 8px;
+    font-weight: bold;
+    border: 1px solid #bbb;
+}
+td {
+    color: #2a2a2a;
+    vertical-align: top;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    padding-right: 8px;
+    padding-left: 8px;
+    border: 1px solid #bbb;
+}
+.Hidden {
+    font-style: italic; 
+}
+.Obsolete {
+    text-decoration: line-through;
+}</style>
+</head><body>
+<p>Für den Zugriff auf die Befehlszeilenschnittstelle von Skyline können Sie SkylineRunner.exe oder SkylineCmd.exe verwenden.</p><p>SkylineRunner.exe ist eine winzige Shim-Programmdatei mit weniger als 10 KB.  Sie erfordert auf dem Computer, auf dem SkylineRunner ausgeführt wird, eine Skyline-Installation, die mit den sich selbst aktualisierenden Webinstallationsprogrammen durchgeführt wurde.  SkylineRunner startet einfach einen separaten Skyline-Prozess ohne Benutzeroberfläche, leitet die Parameteroptionen von der Befehlszeile an die laufende Skyline-Instanz weiter und gibt die Ausgabe dieser Skyline-Instanz in der Befehlskonsole aus. Sie können weiterhin mehrere Instanzen von SkylineRunner ausführen, wodurch mehrere Instanzen von Skyline gestartet werden. Die von SkylineRunner gestartete Skyline-Instanz ist unabhängig von anderen Instanzen, die möglicherweise bereits auf demselben Computer ausgeführt werden.  Damit SkylineRunner funktioniert, muss auf Ihrem Computer keine sichtbare Skyline-Instanz ausgeführt werden.</p><p>SkylineCmd.exe ist eine wesentlich einfachere Programmdatei, die immer neben Skyline.exe installiert wird. Sie verwendet das Modul Skyline.exe als DLL und bietet eine wesentlich sauberere Befehlszeilenimplementierung als SkylineRunner.exe; Sie müssen jedoch wissen, wo sich SkylineCmd.exe auf dem Datenträger befindet, um sie auszuführen, was beim Webinstallationsprogramm in der Regel nicht der Fall ist. Wenn Sie SkylineCmd.exe verwenden möchten, nutzen Sie in der Regel entweder das “Unplugged”-Installationsprogramm oder das Administrator-Installationsprogramm (oder neuerdings den Wine-Docker-Container für Linux-Systeme). Das “Unplugged”-Installationsprogramm wird als ZIP-Datei geliefert; Sie können es einfach entpacken, SkylineCmd.exe suchen und direkt dort ausführen. Das Administrator-Installationsprogramm legt SkylineCmd.exe unter C:\Program Files\Skyline ab.</p><p>Die Skyline-Befehlszeilenschnittstelle dient zur Automatisierung von Aufgaben wie Qualitätskontrolle, Zeitsteuerung und Verfeinerung während der Datenaufnahme.  Mit der Skyline-Befehlszeilenschnittstelle können Sie ein Skyline-Dokument öffnen, eine neu aufgenommene Datendatei importieren und einen Bericht oder eine neue Methode exportieren. Außerdem können Sie umfangreiche Chromatogrammextraktion und Peakauswahl für proteomweite DIA- und DDA-Experimente schneller und mit geringerem Speicherverbrauch ausführen als mit der vollständigen grafischen Benutzeroberfläche. (Siehe Webinar 14: https://skyline.ms/webinar14.url)</p><div class="RowType">Allgemeine <nobr>Ein-</nobr>/Ausgabe</div>
+<table>
+<tr><th>Argument</th><th>Beschreibung</th></tr>
+<tr><td><nobr>--in</nobr>=path/to/file.sky</td><td>&#214;ffnet eine <nobr>Skyline-Datei</nobr></td></tr>
+<tr><td><nobr>--open</nobr>=path/to/file.sky</td><td>Synonym f&#252;r <nobr>--in</nobr>. &#214;ffnet eine <nobr>Skyline-Datei</nobr>.</td></tr>
+<tr><td><nobr>--save</nobr></td><td>Speichert alle &#196;nderungen in der Datei</td></tr>
+<tr><td><nobr>--save-settings</nobr></td><td>Bewirkt, dass Einstellungs&#228;nderungen an der globalen Umgebung, z. B. hinzugef&#252;gte Berichte, Bibliotheken, Enzyme usw., in der Konfigurationsdatei des Programms gespeichert werden.</td></tr>
+<tr><td><nobr>--out</nobr>=path/to/file.sky</td><td>Wie save, schreibt jedoch in die angegebene Datei</td></tr>
+<tr><td><nobr>--save-as</nobr>=path/to/file.sky</td><td>Synonym f&#252;r <nobr>--out</nobr>. Speichert in der angegebenen Datei.</td></tr>
+<tr><td><nobr>--save-compact-format</nobr>=&lt;never | largefilesonly | always&gt;</td><td>Legt fest, wie &#220;berg&#228;nge geschrieben werden, wenn das Dokument bei dieser Ausf&#252;hrung gespeichert wird: &#39;never&#39; schreibt einzelne &#220;bergangselemente, &#39;always&#39; schreibt einen kompakten <nobr>base64-Blob</nobr>, und &#39;largefilesonly&#39; verwendet den kompakten Blob nur f&#252;r gro&#223;e Dokumente. Gilt nur f&#252;r diesen Aufruf und &#252;berschreibt die in user.config gespeicherte Einstellung CompactFormatOption; wenn dieses Argument fehlt, wird diese gespeicherte Einstellung (Standard: &#39;largefilesonly&#39;) verwendet.</td></tr>
+<tr><td><nobr>--new</nobr>[=path/to/file.sky]</td><td>Ein neues Dokument mit den aktuellen <nobr>Skyline-Einstellungen</nobr> erstellen.</td></tr>
+<tr><td><nobr>--overwrite</nobr></td><td>Den mit <nobr>--new</nobr> angegebenen Dateipfad &#252;berschreiben, falls er bereits vorhanden ist, statt einen Fehler auszugeben.</td></tr>
+<tr><td><nobr>--discard-changes</nobr></td><td>Erm&#246;glicht die Ausf&#252;hrung von <nobr>--new</nobr> oder <nobr>--in</nobr>, wenn das aktuelle Dokument ungespeicherte &#196;nderungen enth&#228;lt. Ohne dieses Flag schl&#228;gt der Befehl mit einem Fehler fehl, wenn ungespeicherte &#196;nderungen vorhanden sind.</td></tr>
+<tr><td><nobr>--share-zip</nobr>[=path/to/file.sky.zip]</td><td>Speichert das gesamte Projekt (Dokument, Ergebnisse, Bibliotheken usw.) in einem <nobr>ZIP-Archiv</nobr>. Standardm&#228;&#223;ig wird ein minimales Archiv erstellt.</td></tr>
+<tr><td><nobr>--share-type</nobr>=&lt;minimal | complete&gt;</td><td>Gibt den Typ des freizugebenden Archivs an, &#39;minimal&#39; oder &#39;complete&#39;, wenn <nobr>--share-zip</nobr> angegeben ist. Standard ist &#39;minimal&#39;; dabei wird versucht, die Gr&#246;&#223;e des Archivs auf das Minimum zu reduzieren, das zur Darstellung der Targets im Dokument erforderlich ist, w&#228;hrend &#39;complete&#39; alle Projektdateien vollst&#228;ndig erh&#228;lt.</td></tr>
+<tr><td><nobr>--batch-commands</nobr>=path/to/file</td><td>F&#252;hrt eine Datei zeilenweise aus und behandelt jede Zeile wie eine Eingabe f&#252;r SkylineRunner/Cmd. N&#252;tzlich, um die Ausf&#252;hrung mehrerer Befehle zu automatisieren.  Die ge&#246;ffnete <nobr>Skyline-Datei</nobr> bleibt &#252;ber alle Befehle hinweg aktiv.</td></tr>
+<tr><td><nobr>--dir</nobr>=path/to/folder</td><td>Gibt ein <nobr>Standard-Stammverzeichnis</nobr> f&#252;r alle anderen Pfadargumente an, das vom Verzeichnis abweicht, in dem der Befehl ausgef&#252;hrt wird.</td></tr>
+<tr><td><nobr>--timestamp</nobr></td><td>Jeder Protokollausgabe werden Uhrzeit und Datum vorangestellt.</td></tr>
+<tr><td><nobr>--memstamp</nobr></td><td>Jeder Protokollausgabe werden zwei Werte zur Speichernutzung vorangestellt, verwalteter Speicher und private Bytes des Prozesses in MB, gerundet auf das n&#228;chste MB.</td></tr>
+<tr><td><nobr>--log-file</nobr>=path/to/file</td><td>Schreibt die gesamte Protokollausgabe in eine Datei.</td></tr>
+<tr><td><nobr>--culture</nobr>=&lt;en | de | es | fr | ja | ru | <nobr>zh-Hans</nobr>&gt;</td><td>F&#252;hrt die Befehlszeile in der angegebenen Sprache und mit den angegebenen <nobr>Zahlen-</nobr> und Datumsformaten aus, unabh&#228;ngig von den Einstellungen des Betriebssystems. Zahlen in den nachfolgenden Argumenten m&#252;ssen dann das Dezimaltrennzeichen dieser Kultur verwenden. Da Argumente in der angegebenen Reihenfolge verarbeitet werden, muss dieses Argument vor den Argumenten stehen, auf die es sich auswirkt.</td></tr>
+<tr><td><nobr>--help</nobr>[=&lt;ascii | <nobr>no-borders</nobr> | sections&gt;]</td><td>Zeigt diesen Text an.</td></tr>
+<tr><td><nobr>--version</nobr></td><td>Gibt Versionsinformationen zur ausgef&#252;hrten Installation aus</td></tr>
+<tr><td><nobr>--verbose-errors</nobr></td><td>F&#252;gt der Programmausgabe im Fehlerfall zus&#228;tzliche Informationen hinzu, die f&#252;r <nobr>Skyline-Entwickler</nobr> hilfreich sein k&#246;nnen.</td></tr>
+</table>
+<p>Bis zum Abschnitt Settings Customization hängen alle anderen Befehlszeilenargumente vom Argument '--in' ab, da sie alle ein geöffnetes Skyline-Dokument voraussetzen.</p><div class="RowType">Importieren von Ergebnisreplikaten</div>
+<table>
+<tr><td><nobr>--import-file</nobr>=path/to/file</td><td>F&#252;gt dem ge&#246;ffneten Dokument ein Replikat hinzu.</td></tr>
+<tr><td><nobr>--import-replicate-name</nobr>=&lt;Name&gt;</td><td>Name des neuen Replikats bei einem Vorgang mit –<nobr>import-file</nobr>.</td></tr>
+<tr><td><nobr>--import-optimizing</nobr>=&lt;CE | DP&gt;</td><td>Gibt an, dass die importierten Daten zus&#228;tzliche &#220;berg&#228;nge zur Ermittlung der optimalen Kollisionsenergie oder des optimalen Declustering Potentials enthalten.</td></tr>
+<tr><td><nobr>--import-append</nobr></td><td>H&#228;ngt die <nobr>import-file</nobr> an das angegebene Replikat an. Dies ist eine Absichtsbest&#228;tigung f&#252;r den Fall, dass das Dokument bereits ein Replikat mit dem angegebenen Namen enth&#228;lt. Standardm&#228;&#223;ig ist der Wert false. Diese Option funktioniert nur mit der Option <nobr>-</nobr>–<nobr>import-file</nobr>.</td></tr>
+<tr><td><nobr>--import-all</nobr>=path/to/folder</td><td>Importiert aus einem Ordner alle Dateien oder Unterordner, die noch nicht im Dokument enthalten sind, und benennt jedes Replikat nach dem Basisnamen der Datei bzw. des Unterordners, sofern nicht auch der Parameter <nobr>--import-naming-pattern</nobr> angegeben ist. Wenn <nobr>--import-replicate-name</nobr> angegeben ist, werden alle Dateien zu einem Replikat mit mehreren Injektionen hinzugef&#252;gt.</td></tr>
+<tr><td><nobr>--import-all-files</nobr>=path/to/folder</td><td>Importiert aus einem Ordner alle Dateien (aber keine Unterordner), die noch nicht im Dokument enthalten sind, und benennt jedes Replikat nach dem Basisnamen der Datei, sofern nicht auch der Parameter <nobr>--import-naming-pattern</nobr> angegeben ist. Wenn <nobr>--import-replicate-name</nobr> angegeben ist, werden alle Dateien zu einem Replikat mit mehreren Injektionen hinzugef&#252;gt.</td></tr>
+<tr><td><nobr>--import-naming-pattern</nobr>=&lt;Regex&gt;</td><td>Ein regul&#228;rer Ausdruck, dessen erste Gruppe zum Benennen der Replikate bei einem Vorgang mit <nobr>--import-all</nobr> verwendet wird (z. B. [^_]_(.*) f&#252;r alles nach dem ersten Unterstrich).</td></tr>
+<tr><td><nobr>--import-filename-pattern</nobr>=&lt;Regex&gt;</td><td>Ein regul&#228;rer Ausdruck, der auf Dateinamen angewendet wird, um die zu importierenden Dateien auszuw&#228;hlen.</td></tr>
+<tr><td><nobr>--import-samplename-pattern</nobr>=&lt;Regex&gt;</td><td>Ein regul&#228;rer Ausdruck, der auf Probennamen (z. B. in einer .<nobr>wiff-Datei</nobr> mit mehreren Injektionen) angewendet wird, um die zu importierenden Proben auszuw&#228;hlen.</td></tr>
+<tr><td><nobr>--import-before</nobr>=&lt;Datum&gt;</td><td>Beim Import aus einem Ordner nur Dateien importieren, deren &#196;nderungszeitpunkt vor dem angegebenen Datum liegt.</td></tr>
+<tr><td><nobr>--import-on-or-after</nobr>=&lt;Datum&gt;</td><td>Beim Import aus einem Ordner nur Dateien importieren, deren &#196;nderungszeitpunkt am oder nach dem angegebenen Datum liegt.</td></tr>
+<tr><td><nobr>--import-no-join</nobr></td><td>Importiert Ergebnisdateien in einzelne .<nobr>skyd-Dateien</nobr>, ohne sie mit der .<nobr>skyd-Hauptdatei</nobr> des Dokuments zusammenzuf&#252;hren. Dies ist n&#252;tzlich f&#252;r die verteilte Verarbeitung, etwa auf einem <nobr>HPC-Cluster</nobr>.</td></tr>
+<tr><td><nobr>--import-process-count</nobr>=&lt;Ganzzahl&gt;</td><td>F&#252;r den Import einzelner Dateien wird eine Anzahl von Unterprozessen ausgef&#252;hrt; anschlie&#223;end werden die Ergebnisse der einzelnen Dateien vom Hauptprozess zusammengef&#252;hrt. Unter geeigneten Bedingungen kann dies die Leistung auf <nobr>NUMA-Servern</nobr> mit 24 Kernen um das <nobr>10-Fache</nobr> und selbst auf <nobr>i7-Prozessoren</nobr> um das <nobr>3-</nobr> bis <nobr>4-Fache</nobr> steigern. Testen Sie dies unbedingt mit Ihrem System.</td></tr>
+<tr><td><nobr>--import-threads</nobr>=&lt;Ganzzahl&gt;</td><td>Eine Anzahl von Dateien wird parallel mithilfe von Threads im Hauptprozess importiert (entspricht “Gleichzeitig zu importierende Dateien” in der Benutzeroberfl&#228;che); anschlie&#223;end werden die Ergebnisse der einzelnen Dateien zusammengef&#252;hrt. Unter geeigneten Bedingungen kann dies die Leistung um das <nobr>2-</nobr> bis <nobr>4-Fache</nobr> steigern. Testen Sie dies unbedingt mit Ihrem System.</td></tr>
+<tr><td><nobr>--import-warn-on-failure</nobr></td><td>Wenn der Import einer Datei mit einem Fehler fehlschl&#228;gt, wird die Meldung als Warnung ausgegeben, das Replikat wird entfernt und der Import wird bis zum Ende fortgesetzt.</td></tr>
+<tr><td><nobr>--import-lockmass-positive</nobr>=&lt;Zahl&gt;</td><td>m/z f&#252;r die <nobr>Waters-Lockmass-Korrektur</nobr> bei Scans positiver Ionen.</td></tr>
+<tr><td><nobr>--import-lockmass-negative</nobr>=&lt;Zahl&gt;</td><td>m/z f&#252;r die <nobr>Waters-Lockmass-Korrektur</nobr> bei Scans negativer Ionen.</td></tr>
+<tr><td><nobr>--import-lockmass-tolerance</nobr>=&lt;Zahl&gt;</td><td>m/<nobr>z-Toleranz</nobr> f&#252;r die <nobr>Waters-Lockmass-Korrektur</nobr>.</td></tr>
+<tr><td><nobr>--import-peak-boundaries</nobr>=path/to/file</td><td>Liest Peakgrenzen aus einer durch Kommas oder Tabulatoren getrennten Datei. Zeilen werden Ergebnissen &#252;ber eine Spalte FileName oder alternativ &#252;ber eine Spalte ReplicateName zugeordnet; f&#252;gen Sie f&#252;r ein Replikat mit mehr als einer Datei eine Spalte SampleName hinzu, um eine einzelne Datei zu identifizieren.</td></tr>
+</table>
+<div class="RowType">Neuintegration mit erweiterten Modellen zur Peakauswahl</div>
+<table>
+<tr><td><nobr>--reintegrate-model-name</nobr>=&lt;Name&gt;</td><td>Name eines <nobr>Scoring-Modells</nobr> f&#252;r den Neuintegrationsvorgang. Das Modell kann entweder vordefiniert sein (z. B. &#252;ber das Formular Bearbeiten &gt; Verfeinern &gt; Neu integrieren) oder w&#228;hrend dieses Vorgangs mit <nobr>--reintegrate-create-model</nobr> automatisch erstellt werden.</td></tr>
+<tr><td><nobr>--reintegrate-create-model</nobr></td><td>Mit dieser Option wird ein neues Modell mit dem <nobr>mProphet-Algorithmus</nobr> erstellt, wobei alle verf&#252;gbaren Scores f&#252;r die im Dokument gefundenen Ergebnisse verwendet werden. (erfordert <nobr>--reintegrate-model-name</nobr>)</td></tr>
+<tr><td><nobr>--reintegrate-model-type</nobr>=<br/>&lt;mProphet | Skyline | SkylineML&gt;</td><td>Der Typ des <nobr>Peak-Scoring-Modells</nobr>, das trainiert wird, um <nobr>z-Scores</nobr> und <nobr>q-Werte</nobr> zu erzeugen. (Standard: mProphet) Skyline <nobr>-</nobr> skaliert lediglich die Koeffizienten des <nobr>Standard-Skyline-Modells</nobr>, um aus den Decoys eine Standardnormalverteilung zu sch&#228;tzen. SkylineML <nobr>-</nobr> verwendet den <nobr>mProphet-Algorithmus</nobr> f&#252;r maschinelles Lernen, um ein Modell nur mit dem Standardsatz von <nobr>Feature-Scores</nobr> zu trainieren.</td></tr>
+<tr><td><nobr>--reintegrate-model-second-best</nobr></td><td>Erzwingt bei der Neuintegration die Verwendung zweitbester Peaks. Standardm&#228;&#223;ig werden nur Decoys verwendet.</td></tr>
+<tr><td><nobr>--reintegrate-model-both</nobr></td><td>Erzwingt bei der Neuintegration die Verwendung sowohl von Decoys als auch von zweitbesten Peaks. Standardm&#228;&#223;ig werden nur Decoys verwendet.</td></tr>
+<tr><td><nobr>--reintegrate-overwrite-peaks</nobr></td><td>Vorhandene manuell integrierte Peaks werden mit den vom Neuintegrationsmodell ausgew&#228;hlten Peaks &#252;berschrieben. (erfordert <nobr>--reintegrate-model-name</nobr>)</td></tr>
+<tr><td><nobr>--reintegrate-exclude-feature</nobr>=<br/>&lt;<nobr>Feature-Name</nobr>&gt;</td><td>Schlie&#223;t einen bestimmten <nobr>Feature-Score</nobr> anhand seines Namens aus dem Modell aus. Die Namen finden Sie in der Benutzeroberfl&#228;che. Dieses Argument kann mehrfach verwendet werden, um mehrere Features auszuschlie&#223;en.</td></tr>
+</table>
+<div class="RowType">Verwalten von Ergebnisreplikaten</div>
+<table>
+<tr><td><nobr>--remove-before</nobr>=&lt;Datum&gt;</td><td>Entfernt alle Ergebnisse aus dem ge&#246;ffneten Dokument, deren Aufnahmezeitpunkt vor dem angegebenen Datum liegt.</td></tr>
+<tr><td><nobr>--remove-all</nobr></td><td>Entfernt alle Ergebnisse aus dem ge&#246;ffneten Dokument.</td></tr>
+<tr><td><nobr>--reorder-replicates</nobr>=path/to/file</td><td>Ordnet die Ergebnisreplikate anhand einer <nobr>UTF-8-Textdatei</nobr> neu an, die pro Zeile einen vorhandenen Replikatnamen enth&#228;lt. Aufgef&#252;hrte Replikate werden an den Anfang gestellt; nicht aufgef&#252;hrte Replikate behalten ihre relative Reihenfolge.</td></tr>
+</table>
+<div class="RowType">Minimieren der Gr&#246;&#223;e der Ergebnisdatei</div>
+<table>
+<tr><td><nobr>--chromatograms-limit-noise</nobr>=&lt;Zahl&gt;</td><td>Begrenzt die L&#228;nge der Chromatogramme auf eine Anzahl von Minuten um den <nobr>Chromatogramm-Peak</nobr>, d. h. &#177; Minuten.</td></tr>
+<tr><td><nobr>--chromatograms-discard-unused</nobr></td><td>Alle nicht verwendeten Chromatogramme aus dem Dokument verwerfen.</td></tr>
+</table>
+<div class="RowType">Importieren anderer <nobr>Skyline-Dokumente</nobr></div>
+<table>
+<tr><td><nobr>--import-document</nobr>=path/to/file.sky</td><td>Importiert eine andere <nobr>Skyline-Dokumentdatei</nobr> in das ge&#246;ffnete Dokument. Kann f&#252;r mehrere Dateien mehrfach angegeben werden.</td></tr>
+<tr><td><nobr>--import-document-results</nobr>=<br/>&lt;remove | merge_names | merge_indices | add&gt;</td><td>Legt fest, wie Ergebnisse im importierten Dokument behandelt werden. Standardm&#228;&#223;ig werden sie entfernt.</td></tr>
+<tr><td><nobr>--import-document-merge-peptides</nobr></td><td>&#220;bereinstimmende Peptide werden zusammengef&#252;hrt, wenn die Option verwendet wird, andernfalls nicht.</td></tr>
+</table>
+<div class="RowType">Importieren von Annotationen</div>
+<table>
+<tr><td><nobr>--import-annotations</nobr>=path/to/file.csv</td><td>Importiert Annotationen aus einer <nobr>CSV-Datei</nobr> in das Dokument. Verwenden Sie Datei &gt; Exportieren &gt; Annotationen, um Beispieldateien im erforderlichen Format zu erstellen, deren Pfade die Annotationen den Dokumentelementen zuordnen.</td></tr>
+</table>
+<div class="RowType">Importieren von <nobr>FASTA-Dateien</nobr></div>
+<table>
+<tr><td><nobr>--import-fasta</nobr>=path/to/file</td><td>Importiert eine <nobr>FASTA-Datei</nobr> in das ge&#246;ffnete Dokument.</td></tr>
+<tr><td><nobr>--keep-empty-proteins</nobr></td><td>Beh&#228;lt nach dem Import einer <nobr>FASTA-Datei</nobr> leere Proteine im ge&#246;ffneten Dokument bei.</td></tr>
+</table>
+<div class="RowType">Importieren von Peptidsuchen</div>
+<table>
+<tr><td><nobr>--import-search-file</nobr>=path/to/file</td><td>Importiert eine Ergebnisdatei einer Peptidsuche in das ge&#246;ffnete Dokument und erstellt dabei eine dokumentspezifische Spektralbibliothek. Kann f&#252;r mehrere Dateien mehrfach angegeben werden. Verwenden Sie das Argument –<nobr>import-fasta</nobr>, um zugeordnete Peptide als Targets hinzuzuf&#252;gen.</td></tr>
+<tr><td><nobr>--import-search-cutoff-score</nobr>=&lt;Zahl&gt;</td><td>Legt einen <nobr>Score-Schwellenwert</nobr> (zwischen 0 und 1) fest, der beim Erstellen einer Spektralbibliothek aus Ergebnisdateien der Peptidsuche verwendet wird, wobei 1 f&#252;r &#220;bereinstimmungen mit h&#246;chster Konfidenz steht und 0 alles einschlie&#223;t. [Standard 0.95]</td></tr>
+<tr><td><nobr>--import-search-irts</nobr>=&lt;Name&gt;</td><td>Name des <nobr>iRT-Standards</nobr>, der beim Erstellen einer Spektralbibliothek verwendet werden soll.</td></tr>
+<tr><td><nobr>--import-search-num-cirts</nobr>=&lt;Ganzzahl&gt;</td><td>Gibt die Anzahl der <nobr>CiRT-Peptide</nobr> an, die als <nobr>iRT-Standards</nobr> verwendet werden, wenn eine Spektralbibliothek mit <nobr>CiRT-Peptiden</nobr> als <nobr>iRT-Standards</nobr> erstellt wird.</td></tr>
+<tr><td><nobr>--import-search-recalibrate-irts</nobr></td><td>Kalibriert beim Erstellen einer Spektralbibliothek mit <nobr>iRT-Standards</nobr> die <nobr>iRT-Standardwerte</nobr> relativ zu den hinzugef&#252;gten Peptiden neu.</td></tr>
+<tr><td><nobr>--import-search-add-mods</nobr></td><td>F&#252;gt dem ge&#246;ffneten Dokument alle in den Ergebnisdateien der Peptidsuche gefundenen Modifikationen hinzu.</td></tr>
+<tr><td><nobr>--import-search-include-ambiguous</nobr></td><td>Verhindert, dass Spektren mit mehreren mehrdeutigen Peptid&#252;bereinstimmungen beim Erstellen der Spektralbibliothek verworfen werden.</td></tr>
+<tr><td><nobr>--import-search-exclude-library-sources</nobr></td><td>Die zum Erstellen einer Bibliothek verwendeten Ergebnisdateien bei der Chromatogrammextraktion nicht ber&#252;cksichtigen. Dies kann n&#252;tzlich sein, wenn die f&#252;r die Zuordnung von Peptiden zu Spektren verwendeten Dateien konvertiert und vorverarbeitet wurden, was f&#252;r die Chromatogrammextraktion m&#246;glicherweise nicht geeignet ist.</td></tr>
+<tr><td><nobr>--import-search-prefer-embedded-spectra</nobr></td><td>Erzwingt bei <nobr>MaxQuant-Dateien</nobr> msms.txt die Verwendung der Spektren aus der Datei, statt f&#252;r die urspr&#252;nglichen Spektren die Rohdateien zu &#246;ffnen. Die <nobr>MaxQuant-Dateien</nobr> msms.txt enthalten nach Ladungszustand dekonvolutierte Spektren, die f&#252;r die <nobr>Target-Auswahl</nobr> m&#246;glicherweise nicht geeignet sind.</td></tr>
+</table>
+<div class="RowType">Peptide werden Proteinen zugeordnet</div>
+<table>
+<tr><td><nobr>--associate-proteins-fasta</nobr>=path/to/file</td><td>Peptide im Dokument Proteinen aus der angegebenen <nobr>FASTA-Datei</nobr> zuordnen. Wenn dieses Argument nicht angegeben ist, wohl aber andere <nobr>--associate-proteins-Optionen</nobr>, wird die <nobr>FASTA-Datei</nobr> aus <nobr>--import-fasta</nobr> verwendet. Wenn auch <nobr>--import-fasta</nobr> nicht angegeben ist, wird die zuletzt f&#252;r die Proteinzuordnung verwendete <nobr>FASTA-Datei</nobr> verwendet.</td></tr>
+<tr><td><nobr>--associate-proteins-group-proteins</nobr></td><td>Proteine, denen dieselbe Menge an Peptiden zugeordnet ist, werden im Dokument zu einem einzigen Target zusammengefasst.</td></tr>
+<tr><td><nobr>--associate-proteins-gene-level-parsimony</nobr></td><td>Peptide statt Proteinen Genen (oder Gengruppen) zuordnen und die <nobr>Parsimonie-Optionen</nobr> auf diese Zuordnung anwenden.</td></tr>
+<tr><td><nobr>--associate-proteins-shared-peptides</nobr>=<br/>&lt;DuplicatedBetweenProteins | AssignedToFirstProtein | AssignedToBestProtein | Removed&gt;</td><td>Legt fest, wie Peptide zugeordnet werden, die in mehr als einem Protein der <nobr>FASTA-Datei</nobr> oder des Hintergrundproteoms enthalten sind.</td></tr>
+<tr><td><nobr>--associate-proteins-minimal-protein-list</nobr></td><td>Einen Algorithmus anwenden, der die kleinste (sparsamste) Menge an Proteinen findet, die alle Peptide erkl&#228;rt.</td></tr>
+<tr><td><nobr>--associate-proteins-min-peptides</nobr>=<br/>&lt;Ganzzahl&gt;</td><td>Die Mindestanzahl an Peptiden, die ein Protein haben muss, um dem Dokument hinzugef&#252;gt zu werden.</td></tr>
+<tr><td><nobr>--associate-proteins-remove-subsets</nobr></td><td>Teilmengenproteine entfernen, aber nicht parsimonische Proteine, die keine Teilmengen sind, beibehalten.</td></tr>
+</table>
+<div class="RowType">Importieren von &#220;bergangslisten und <nobr>Assay-Bibliotheken</nobr></div>
+<table>
+<tr><td><nobr>--import-pep-list</nobr>=path/to/file</td><td>Importiert eine Liste von Peptiden oder Peptidvorl&#228;ufern (mit Ladungszustand) mit einem optionalen Listennamen, der mit <nobr>--import-pep-list-name</nobr> angegeben wird.</td></tr>
+<tr><td><nobr>--import-pep-list-name</nobr>=&lt;Name&gt;</td><td>Name der importierten Peptidliste, die mit <nobr>--import-pep-list</nobr> angegeben wird.</td></tr>
+<tr><td><nobr>--import-transition-list</nobr>=path/to/file</td><td>Importiert eine einfache &#220;bergangsliste mit Q1, Q3 und Peptidsequenz.  Unterst&#252;tzt auch <nobr>Molek&#252;l-&#220;bergangslisten</nobr> im <nobr>CSV-Format</nobr> mit geeigneten Spalten&#252;berschriften.</td></tr>
+<tr><td><nobr>--import-assay-library</nobr>=path/to/file</td><td>Importiert eine &#220;bergangsliste einer <nobr>Assay-Bibliothek</nobr> mit Spalten f&#252;r iRT und relative <nobr>Fragmentionen-Abundanz</nobr>, um einen <nobr>iRT-Rechner</nobr> und eine Spektralbibliothek f&#252;r eine verbesserte Peakauswahl zu erstellen.</td></tr>
+<tr><td><nobr>--ignore-transition-errors</nobr></td><td>Importiert, falls angegeben, alle erkannten &#220;berg&#228;nge aus einer &#220;bergangsliste oder <nobr>Assay-Bibliothek</nobr>; fehlerhafte Zeilen werden als Warnungen gemeldet.</td></tr>
+<tr><td><nobr>--irt-standards-group-name</nobr>=&lt;Name&gt;</td><td>Name eines Proteins oder einer Peptidliste mit den <nobr>iRT-Standards</nobr> innerhalb einer importierten <nobr>Assay-Bibliothek</nobr>. (optional)</td></tr>
+<tr><td><nobr>--irt-standards-file</nobr>=path/to/file</td><td>Pfad zu einer separaten <nobr>Assay-Bibliothek</nobr> mit den <nobr>iRT-Standards</nobr>, die auf eine importierte <nobr>Assay-Bibliothek</nobr> angewendet werden sollen. (optional)</td></tr>
+<tr><td><nobr>--irt-database-path</nobr>=path/to/file.irtdb</td><td>Pfad zu einem vorhandenen <nobr>iRT-Rechner</nobr> (.<nobr>irtdb-Datei</nobr>), der mit einer importierten <nobr>Assay-Bibliothek</nobr> verwendet werden soll. Wenn <nobr>-</nobr>–<nobr>irt-standards-group-name</nobr> oder <nobr>-</nobr>–<nobr>irt-standards-file</nobr> verwendet werden, ist dies stattdessen der Ausgabepfad f&#252;r die erstellte .<nobr>irtdb-Datei</nobr>. (optional) Der Standardpfad des <nobr>iRT-Rechners</nobr> ist path/to/document.irtdb</td></tr>
+<tr><td><nobr>--irt-calc-name</nobr>=&lt;Name&gt;</td><td>Name des <nobr>iRT-Rechners</nobr>, der beim Import der <nobr>Assay-Bibliothek</nobr> erstellt wird. (optional) Der Standardname ist der Basisname des Dokuments.</td></tr>
+</table>
+<div class="RowType">Hinzuf&#252;gen von Spektralbibliotheken</div>
+<table>
+<tr><td><nobr>--add-library-path</nobr>=path/to/file</td><td>Gibt eine Spektralbibliothek an, die dem ge&#246;ffneten Dokument hinzugef&#252;gt werden soll.</td></tr>
+<tr><td><nobr>--add-library-name</nobr>=&lt;Name&gt;</td><td>Name der Spektralbibliothek bei einem Vorgang mit –<nobr>-add-library-path</nobr>.</td></tr>
+</table>
+<div class="RowType">Erstellen einer Ionenmobilit&#228;tsbibliothek</div>
+<table>
+<tr><td><nobr>--ionmobility-library-create</nobr>=path/to/file.imsdb</td><td>F&#252;gt dem ge&#246;ffneten Dokument eine Ionenmobilit&#228;tsbibliothek auf Basis der aktuell geladenen Chromatogramme hinzu.</td></tr>
+<tr><td><nobr>--ionmobility-library-name</nobr>=&lt;Name&gt;</td><td>Name der Ionenmobilit&#228;tsbibliothek bei einem Vorgang mit –<nobr>-ionmobility-library-create</nobr>.</td></tr>
+</table>
+<div class="RowType">Hinzuf&#252;gen von <nobr>Decoy-Peptiden</nobr></div>
+<table>
+<tr><td><nobr>--decoys-add</nobr>[=&lt;reverse | shuffle&gt;]</td><td>F&#252;gt einem Vorlagendokument Decoys hinzu, um mit mProphet ein Modell f&#252;r die Neuintegration zu erstellen. (Die Methode zur <nobr>Decoy-Generierung</nobr> ist optional, Standard ist “reverse”)</td></tr>
+<tr><td><nobr>--decoys-add-count</nobr>=&lt;Ganzzahl&gt;</td><td>Anzahl der hinzuzuf&#252;genden Decoys. (optional – standardm&#228;&#223;ig werden so viele Decoys wie Targets generiert)</td></tr>
+<tr><td><nobr>--decoys-discard</nobr></td><td>Erzwingt, dass alle vorhandenen Decoys verworfen werden, wenn <nobr>--decoys-add</nobr> verwendet wird.</td></tr>
+</table>
+<div class="RowType">Verfeinern der <nobr>Target-Liste</nobr></div>
+<table>
+<tr><td><nobr>--refine-min-peptides</nobr>=&lt;Ganzzahl&gt;</td><td>Proteine mit weniger Peptiden als dieser Anzahl werden aus dem Dokument entfernt.</td></tr>
+<tr><td><nobr>--refine-remove-repeats</nobr></td><td>Alle wiederholten Peptide werden entfernt, sodass nur das erste Vorkommen jedes Peptids erhalten bleibt.</td></tr>
+<tr><td><nobr>--refine-remove-duplicates</nobr></td><td>Alle Peptide, die im Dokument nicht eindeutig sind, werden entfernt.</td></tr>
+<tr><td><nobr>--refine-missing-library</nobr></td><td>Alle Targets ohne zugeh&#246;rige Bibliotheks&#252;bereinstimmung werden entfernt.</td></tr>
+<tr><td><nobr>--refine-min-transitions</nobr>=&lt;Ganzzahl&gt;</td><td>Vorl&#228;ufer mit weniger &#220;berg&#228;ngen als dieser Anzahl werden aus dem Dokument entfernt.</td></tr>
+<tr><td><nobr>--refine-label-type</nobr>=&lt;Markierungstyp&gt;</td><td>Vorl&#228;ufer des angegebenen Isotopenmarkierungstyps werden entfernt (Standard) oder hinzugef&#252;gt, wenn auch <nobr>--refine-add-label-type</nobr> verwendet wird.</td></tr>
+<tr><td><nobr>--refine-add-label-type</nobr></td><td>Vorl&#228;ufer eines Isotopenmarkierungstyps wieder hinzuf&#252;gen.</td></tr>
+<tr><td><nobr>--refine-auto-select-peptides</nobr></td><td>F&#252;r alle Proteine wird die automatische Auswahl der enthaltenen Peptide wiederhergestellt.</td></tr>
+<tr><td><nobr>--refine-auto-select-precursors</nobr></td><td>F&#252;r alle Peptide wird die automatische Auswahl der enthaltenen Vorl&#228;ufer wiederhergestellt.</td></tr>
+<tr><td><nobr>--refine-auto-select-transitions</nobr></td><td>F&#252;r alle Vorl&#228;ufer wird die automatische Auswahl der enthaltenen &#220;berg&#228;nge wiederhergestellt.</td></tr>
+</table>
+<div class="RowType">Verfeinern der <nobr>Target-Liste</nobr> anhand importierter Ergebnisse</div>
+<table>
+<tr><td><nobr>--refine-min-peak-found-ratio</nobr>=<br/>&lt;Zahl&gt;</td><td>Alle Elemente mit einem Anteil gefundener Peaks unter dieser Zahl werden aus dem Dokument entfernt:
+
+Gr&#252;n = 1.0
+Orange &gt;= 0.5
+Rot &lt; 0.5</td></tr>
+<tr><td><nobr>--refine-max-peak-found-ratio</nobr>=<br/>&lt;Zahl&gt;</td><td>Alle Elemente mit einem Anteil gefundener Peaks &#252;ber dieser Zahl werden aus dem Dokument entfernt:
+
+Gr&#252;n = 1.0
+Orange &gt;= 0.5
+Rot &lt; 0.5</td></tr>
+<tr><td><nobr>--refine-max-peptide-peak-rank</nobr>=<br/>&lt;Ganzzahl&gt;</td><td>Alle &#220;berg&#228;nge mit einem durchschnittlichen <nobr>Peakfl&#228;chen-Rang</nobr> gr&#246;&#223;er als diese Zahl werden aus dem Dokument entfernt.</td></tr>
+<tr><td><nobr>--refine-max-transition-peak-rank</nobr>=<br/>&lt;Ganzzahl&gt;</td><td>Alle &#220;berg&#228;nge mit einem durchschnittlichen <nobr>Peakfl&#228;chen-Rang</nobr> gr&#246;&#223;er als diese Zahl werden aus dem Dokument entfernt.</td></tr>
+<tr><td><nobr>--refine-max-precursor-only</nobr></td><td>Nur der <nobr>Vorl&#228;ufer-Ladungszustand</nobr> mit der gr&#246;&#223;ten Peakfl&#228;che wird beibehalten.</td></tr>
+<tr><td><nobr>--refine-prefer-larger-products</nobr></td><td>Bewirkt, dass bei der Verfeinerung gr&#246;&#223;ere Fragmentionen gew&#228;hlt werden, wenn kleinere, weniger selektive Ionen nur geringf&#252;gig gr&#246;&#223;ere Peakfl&#228;chen liefern.</td></tr>
+<tr><td><nobr>--refine-missing-results</nobr></td><td>Alle Elemente ohne gemessene Ergebnisse werden aus dem Dokument entfernt.</td></tr>
+<tr><td><nobr>--refine-min-time-correlation</nobr>=<br/>&lt;Zahl&gt;</td><td>Vorl&#228;ufer werden aus dem Dokument entfernt, bis der Zielwert f&#252;r den Korrelationskoeffizienten einer linearen Regression mit dem optimalen Retentionszeitrechner diesen Schwellenwert &#252;berschreitet.</td></tr>
+<tr><td><nobr>--refine-min-dotp</nobr>=&lt;Zahl&gt;</td><td>Alle Vorl&#228;ufer, deren Skalarprodukt aus <nobr>Fragmentionen-Peakfl&#228;chen</nobr> und Bibliotheksspektrum unter diesem Schwellenwert liegt, werden aus dem Dokument entfernt.</td></tr>
+<tr><td><nobr>--refine-min-idotp</nobr>=&lt;Zahl&gt;</td><td>Alle Vorl&#228;ufer, deren Skalarprodukt aus <nobr>MS1-Vorl&#228;ufer-Peakfl&#228;chen</nobr> und erwarteter Isotopenverteilung unter diesem Schwellenwert liegt, werden aus dem Dokument entfernt.</td></tr>
+<tr><td><nobr>--refine-use-best-result</nobr></td><td>Bei der Berechnung der Verfeinerungswerte nur das beste Replikat jedes Peptids verwenden. (f&#252;r Fraktionierung verwenden)</td></tr>
+<tr><td><nobr>--refine-cv-remove-above-cutoff</nobr>=<br/>&lt;Zahl&gt;</td><td>Alle <nobr>Target-Vorl&#228;ufer</nobr> mit einem <nobr>Peakfl&#228;chen-CV</nobr> &#252;ber dem Schwellenwert werden entfernt.</td></tr>
+<tr><td><nobr>--refine-cv-global-normalize</nobr>=<br/>&lt;global_standards | equalize_medians | tic&gt;</td><td>Die f&#252;r <nobr>CV-Berechnungen</nobr> verwendeten Fl&#228;chen werden wie angegeben normalisiert. (Standard: keine Normalisierung)</td></tr>
+<tr><td><nobr>--refine-cv-reference-normalize</nobr>=<br/>&lt;Markierungstyp&gt;</td><td>Die f&#252;r <nobr>CV-Berechnungen</nobr> verwendeten Fl&#228;chen werden auf einen Referenztyp normalisiert, z. B. &quot;heavy&quot;.</td></tr>
+<tr><td><nobr>--refine-cv-transitions</nobr>=&lt;all | best&gt;</td><td>Gibt die &#220;berg&#228;nge an, deren Peakfl&#228;chen summiert und in <nobr>CV-Berechnungen</nobr> f&#252;r die <nobr>CV-Verfeinerung</nobr> verwendet werden. (entweder alle oder ein einzelner bester &#220;bergang)</td></tr>
+<tr><td><nobr>--refine-cv-transitions-count</nobr>=&lt;Ganzzahl&gt;</td><td>Gibt die Anzahl der nach Bibliotheksrang ausgew&#228;hlten &#220;berg&#228;nge an (Isotope f&#252;r Vorl&#228;ufer und Bibliothek f&#252;r Fragmente), deren Peakfl&#228;chen summiert und in <nobr>CV-Berechnungen</nobr> f&#252;r die <nobr>CV-Verfeinerung</nobr> verwendet werden.</td></tr>
+<tr><td><nobr>--refine-cv-ms-level</nobr>=&lt;precursors | products&gt;</td><td>Die in den <nobr>CV-Berechnungen</nobr> verwendete <nobr>MS-Stufe</nobr>. Standardwert ist &quot;products&quot;, die bei Methoden wie PRM und DIA meist niedrigere CVs aufweisen als Vorl&#228;ufer.</td></tr>
+<tr><td><nobr>--refine-qvalue-cutoff</nobr>=&lt;Zahl&gt;</td><td>Alle <nobr>Target-Vorl&#228;ufer</nobr> mit einem maximalen <nobr>Detektions-q-Wert</nobr> &#252;ber dem Schwellenwert werden entfernt. Wenn <nobr>--refine-minimum-detections</nobr> verwendet wird, muss mindestens die angegebene Anzahl von Replikaten einen <nobr>Detektions-q-Wert</nobr> unter dem Schwellenwert aufweisen.</td></tr>
+<tr><td><nobr>--refine-minimum-detections</nobr>=&lt;Ganzzahl&gt;</td><td>Alle <nobr>Target-Vorl&#228;ufer</nobr>, bei denen weniger als die angegebene Anzahl von Replikaten einen <nobr>Detektions-q-Wert</nobr> unter <nobr>--refine-qvalue-cutoff</nobr> aufweist, werden entfernt.</td></tr>
+<tr><td><nobr>--refine-gc-p-value-cutoff</nobr>=&lt;Zahl&gt;</td><td>Nur Targets mit einem adjustierten <nobr>p-Wert</nobr> im Gruppenvergleich unter dem angegebenen Schwellenwert behalten. (erforderlich f&#252;r die Verfeinerung per Gruppenvergleich)</td></tr>
+<tr><td><nobr>--refine-gc-fold-change-cutoff</nobr>=&lt;Zahl&gt;</td><td>Nur Targets mit einem Fold Change im Gruppenvergleich &#252;ber diesem Schwellenwert behalten. (optional f&#252;r die Verfeinerung per Gruppenvergleich)</td></tr>
+<tr><td><nobr>--refine-gc-ms-level</nobr>=&lt;Zahl&gt;</td><td>Die <nobr>MS-Stufe</nobr> (1 oder 2) zur Berechnung von Peakfl&#228;chen f&#252;r eine Verfeinerung per Gruppenvergleich. Standardm&#228;&#223;ig Stufe 2, wenn beide Stufen vorhanden sind, andernfalls die vorhandene Stufe.</td></tr>
+<tr><td><nobr>--refine-gc-name</nobr>=&lt;Markierungstyp&gt;</td><td>Der Name eines zuvor definierten Gruppenvergleichs, der bei der Verfeinerung auf signifikant ver&#228;nderte Targets verwendet wird. Geben Sie das Argument mehrfach mit verschiedenen Namen an, um die Vereinigungsmenge mehrerer Vergleiche zu behalten.</td></tr>
+</table>
+<div class="RowType">Exportieren von Berichten</div>
+<table>
+<tr><td><nobr>--report-name</nobr>=&lt;Name&gt;</td><td>Name eines zu exportierenden Berichts, wie er im <nobr>Skyline-Formular</nobr> „Bericht exportieren“ angezeigt wird.</td></tr>
+<tr><td><nobr>--report-file</nobr>=path/to/file.csv</td><td>Pfad, in den der Bericht exportiert wird. Erforderlich, wenn <nobr>--report-name</nobr> angegeben ist.</td></tr>
+<tr><td><nobr>--report-add</nobr>=path/to/file.skyr</td><td>F&#252;gt dem laufenden Programm Berichte aus einer gespeicherten Berichtsvorlagendatei hinzu.</td></tr>
+<tr><td><nobr>--report-conflict-resolution</nobr>=<br/>&lt;overwrite | skip&gt;</td><td>Gibt an, wie Namenskonflikte bei Berichten bei Verwendung von <nobr>--report-add</nobr> aufgel&#246;st werden, entweder durch &#220;berschreiben oder durch &#220;berspringen (standardm&#228;&#223;ig wird bei Konflikten eine Fehlermeldung ausgegeben)</td></tr>
+<tr><td><nobr>--report-format</nobr>=<br/>&lt;csv | tsv | parquet&gt;</td><td>CSV f&#252;r kommagetrennte Berichte (oder semikolongetrennte, je nach Lokalisierung), TSV f&#252;r tabulatorgetrennte Berichte oder PARQUET f&#252;r <nobr>Apache-Parquet-Dateien</nobr>. Wenn dieses Argument fehlt, ist das Format CSV, es sei denn, der Name der <nobr>--report-file</nobr> endet auf &quot;.parquet&quot; [Standard CSV]</td></tr>
+<tr><td><nobr>--report-invariant</nobr>[=True&nbsp;oder&nbsp;False]</td><td>Exportiert den Bericht mit der Spracheinstellung “Invariant”, d. h. mit Zahlenformaten f&#252;r Englisch (USA) und Spalten&#252;berschriften ohne Leerzeichen, ideal f&#252;r die Verwendung mit der <nobr>Statistik-Programmierumgebung</nobr> R. Geben Sie <nobr>--report-invariant</nobr>=False an, um stattdessen lokalisierten Text zu erhalten. Wenn dieses Argument fehlt, sind <nobr>PARQUET-Berichte</nobr> invariant und die anderen Formate lokalisiert.</td></tr>
+</table>
+<div class="RowType">Exportieren von Chromatogrammen</div>
+<table>
+<tr><td><nobr>--chromatogram-file</nobr>=path/to/file.tsv</td><td>Pfad der tabulatorgetrennten Datei, in die Chromatogramme exportiert werden. Standardm&#228;&#223;ig werden Vorl&#228;ufer und Fragmente exportiert.</td></tr>
+<tr><td><nobr>--chromatogram-precursors</nobr></td><td>Exportiert Chromatogramme der Vorl&#228;uferionen. Erfordert das Argument <nobr>--chromatogram-file</nobr>.</td></tr>
+<tr><td><nobr>--chromatogram-products</nobr></td><td>Exportiert Chromatogramme der Fragmentionen. Erfordert das Argument <nobr>--chromatogram-file</nobr>.</td></tr>
+<tr><td><nobr>--chromatogram-base-peaks</nobr></td><td>Exportiert <nobr>Basispeak-Chromatogramme</nobr>. Erfordert das Argument <nobr>--chromatogram-file</nobr>.</td></tr>
+<tr><td><nobr>--chromatogram-tics</nobr></td><td>Exportiert Totalionenchromatogramme. Erfordert das Argument <nobr>--chromatogram-file</nobr>.</td></tr>
+</table>
+<div class="RowType">Exportieren anderer Dateitypen</div>
+<table>
+<tr><td><nobr>--exp-speclib-file</nobr>=path/to/file.blib</td><td>Experimentelle Daten des aktuellen Dokuments in eine Spektralbibliotheksdatei exportieren. Peakfl&#228;chen werden als Spektrenintensit&#228;ten verwendet, <nobr>Apex-Zeiten</nobr> der Peaks als Retentionszeiten, und wenn das Dokument <nobr>iRT-Werte</nobr> enth&#228;lt, werden diese ebenfalls in der Bibliothek gespeichert.</td></tr>
+<tr><td><nobr>--exp-mprophet-features</nobr>=path/to/file.csv</td><td>Alle einzelnen <nobr>Feature-Scores</nobr> jedes Peptids sowie den kombinierten Score, den <nobr>p-Wert</nobr> und den <nobr>q-Wert</nobr> im <nobr>mProphet-Format</nobr> exportieren.</td></tr>
+<tr><td><nobr>--exp-mprophet-best-peaks-only</nobr></td><td><nobr>Feature-Scores</nobr> nur f&#252;r die Peaks mit dem besten Score einschlie&#223;en. Erfordert das Argument <nobr>--exp-mprophet-features</nobr>.</td></tr>
+<tr><td><nobr>--exp-mprophet-targets-only</nobr></td><td><nobr>Feature-Scores</nobr> nur f&#252;r Targets einschlie&#223;en. Erfordert das Argument <nobr>--exp-mprophet-features</nobr>.</td></tr>
+<tr><td><nobr>--exp-mprophet-exclude-feature</nobr>=<br/>&lt;<nobr>Feature-Name</nobr>&gt;</td><td>Dient zum Ausschlie&#223;en eines bestimmten <nobr>Feature-Scores</nobr> anhand seines Namens aus der exportierten Datei. Die Namen finden Sie in der Benutzeroberfl&#228;che. Dieses Argument kann mehrfach verwendet werden, um mehrere Features auszuschlie&#223;en. Erfordert das Argument <nobr>--exp-mprophet-features</nobr>.</td></tr>
+<tr><td><nobr>--exp-annotations</nobr>=path/to/file.csv</td><td>Alle Annotationen des Dokuments in eine Textdatei mit einem <nobr>ElementLocator-Feld</nobr> im von <nobr>--import-annotations</nobr> geforderten Format exportieren. Verwenden Sie <nobr>--exp-annotations-include-properties</nobr>, um auch Eigenschaften einzuschlie&#223;en.</td></tr>
+<tr><td><nobr>--exp-annotations-include-object</nobr>=<br/>&lt;MoleculeGroup | Molecule | Precursor | Transition | Replicate | ResultFile | MoleculeResult | PrecursorResult | TransitionResult&gt;</td><td>Dient zum Angeben der Objekttypen, die in die exportierten Annotationen aufgenommen werden. Standardm&#228;&#223;ig werden alle Objekttypen aufgenommen. Dieses Argument kann mehrfach verwendet werden, um mehrere Objekttypen anzugeben. Erfordert das Argument <nobr>--exp-annotations</nobr>.</td></tr>
+<tr><td><nobr>--exp-annotations-include-properties</nobr></td><td>Dient zum Einschlie&#223;en aller Eigenschaften in die exportierten Annotationen. Standardm&#228;&#223;ig werden keine Eigenschaften eingeschlossen. Erfordert das Argument <nobr>--exp-annotations</nobr>.</td></tr>
+<tr><td><nobr>--exp-annotations-remove-blank-rows</nobr></td><td>Dient zum Entfernen leerer Zeilen aus den exportierten Annotationen. Erfordert das Argument <nobr>--exp-annotations</nobr>.</td></tr>
+</table>
+<div class="RowType">Exportieren von <nobr>Isolations-</nobr>/&#220;bergangslisten</div>
+<table>
+<tr><td><nobr>--exp-isolationlist-instrument</nobr>=<br/>&lt;Agilent QTOF | SCIEX QTOF <nobr>-</nobr> Analyst | Bruker timsTOF | Thermo Q Exactive | Thermo Fusion | Thermo Stellar | Waters Synapt (trap) | Waters Synapt (transfer) | Waters Xevo QTOF&gt;</td><td>Exportiert eine Isolationsliste. Diese Option ist f&#252;r den Export einer Isolationsliste erforderlich und hat keinen Standardwert. Diese Option kann nicht mit <nobr>-</nobr>–<nobr>exp-translist-instrument</nobr> oder –<nobr>exp-method-instrument</nobr> verwendet werden, da eine Isolationsliste und eine &#220;bergangsliste oder Methode nicht gleichzeitig exportiert werden k&#246;nnen.</td></tr>
+<tr><td><nobr>--exp-translist-instrument</nobr>=<br/>&lt;Agilent MH 10.1 and lower | Agilent MassHunter 12 | Agilent MassHunter 12 Ultivo | Agilent MassHunter 12 6495D | Bruker | SCIEX | Shimadzu | Thermo | Thermo Quantiva | Thermo Altis | Waters&gt;</td><td>Exportiert eine &#220;bergangsliste. Diese Option ist f&#252;r den Export einer &#220;bergangsliste erforderlich und hat keinen Standardwert. Diese Option kann nicht mit <nobr>--exp-isolation-list</nobr> oder <nobr>--exp-method-instrument</nobr> verwendet werden, da eine &#220;bergangsliste und eine Isolationsliste oder Methode nicht gleichzeitig exportiert werden k&#246;nnen.</td></tr>
+</table>
+<div class="RowType">Exportieren nativer Ger&#228;temethoden</div>
+<table>
+<tr><td><nobr>--exp-method-instrument</nobr>=<br/>&lt;Agilent 6400 Series | Agilent MassHunter 12 and higher | Bruker QTOF | Bruker timsTOF | SCIEX QQQ/QTRAP <nobr>-</nobr> Analyst | SCIEX QTOF <nobr>-</nobr> Analyst | SCIEX QQQ/QTRAP <nobr>-</nobr> SCIEX OS | SCIEX QTOF <nobr>-</nobr> SCIEX OS | Shimadzu | Thermo | Thermo TSQ Vantage/Ultra | Thermo LTQ (legacy) | Thermo Quantiva | Thermo Altis | Thermo Stellar | Thermo Exploris | Thermo Eclipse | Thermo Fusion | Thermo Fusion Lumos | Waters TQ (MassLynx) | Waters TQ (waters_connect) | Waters Quattro Premier&gt;</td><td>Exportiert eine Methode. Diese Option ist f&#252;r den Export einer Methode erforderlich und hat keinen Standardwert. Diese Option kann nicht mit <nobr>--exp-isolationlist-instrument</nobr> oder <nobr>--exp-translist-instrument</nobr> verwendet werden, da eine Methode und eine <nobr>Isolations-</nobr>/&#220;bergangsliste nicht gleichzeitig exportiert werden k&#246;nnen.</td></tr>
+<tr><td><nobr>--exp-template</nobr>=path/to/file</td><td>Pfad zur Methodenvorlage. Je nach Ger&#228;t kann dies eine Datei oder ein Verzeichnis sein. Diese Option ist f&#252;r den Methodenexport erforderlich.</td></tr>
+</table>
+<div class="RowType">Optionen f&#252;r Methoden und &#220;bergangslisten</div>
+<table>
+<tr><td><nobr>--exp-file</nobr>=path/to/file</td><td>Pfad zur <nobr>Methoden-</nobr> oder &#220;bergangslistendatei (oder zum Verzeichnis), in die exportiert wird. Diese Option ist f&#252;r den Export von Methoden und &#220;bergangslisten erforderlich.</td></tr>
+<tr><td><nobr>--exp-strategy</nobr>=<br/>&lt;Single | Protein | Buckets | WcDecide&gt;</td><td>Strategie zum Aufteilen einer Methode auf Injektionen. Der Standardwert ist “single”.</td></tr>
+<tr><td><nobr>--exp-method-type</nobr>=<br/>&lt;Standard | Scheduled | Triggered&gt;</td><td>Legt eine Standardmethode, zeitgesteuerte oder getriggerte Methode fest. Der Standardwert ist “standard”.</td></tr>
+<tr><td><nobr>--exp-max-trans</nobr>=&lt;Name&gt;</td><td>Maximale Anzahl von &#220;berg&#228;ngen pro Injektion f&#252;r die Exportstrategien “protein” und “buckets” ODER maximale Anzahl gleichzeitiger &#220;berg&#228;nge f&#252;r zeitgesteuerte Methoden. Der Standardwert ist 100.</td></tr>
+<tr><td><nobr>--exp-optimizing</nobr>=&lt;CE | DP&gt;</td><td>Exportiert eine Methode mit zus&#228;tzlichen &#220;berg&#228;ngen, um die optimale Kollisionsenergie oder das optimale Declustering Potential zu ermitteln.</td></tr>
+<tr><td><nobr>--exp-scheduling-replicate</nobr>=&lt;Name&gt;</td><td>Nur beim Erstellen einer zeitgesteuerten oder getriggerten Methode verwenden. Standardm&#228;&#223;ig erfolgt die Zeitsteuerung auf Basis eines Mittelwerts aller Replikate; wenn Sie ein Replikat angeben, wird die Methode auf Basis dieses Replikats zeitgesteuert.</td></tr>
+<tr><td><nobr>--exp-order-by-mz</nobr></td><td>Exportierte Methode nach aufsteigenden m/<nobr>z-Werten</nobr> sortieren (<nobr>Vorl&#228;ufer-m</nobr>/z, dann gegebenenfalls <nobr>Fragment-m</nobr>/z), um das Umschalten des Quadrupols zu optimieren.</td></tr>
+<tr><td><nobr>--exp-ignore-proteins</nobr></td><td>Ignoriert beim Erstellen von Methoden die Proteingrenzen.</td></tr>
+<tr><td><nobr>--exp-primary-count</nobr>=&lt;Ganzzahl&gt;</td><td>Gibt f&#252;r <nobr>--exp-method-type</nobr>=triggered die Anzahl der &#220;berg&#228;nge an, die als prim&#228;r festgelegt werden.</td></tr>
+<tr><td><nobr>--exp-polarity</nobr>=<br/>&lt;all | positive | negative | separate&gt;</td><td>Steuert das Exportverhalten f&#252;r Dokumente mit positiven und negativen &#220;berg&#228;ngen. Erm&#246;glicht die Ausgabe nur positiver oder nur negativer &#220;berg&#228;nge oder erstellt separate Ausgaben f&#252;r jede Polarit&#228;t. Standardm&#228;&#223;ig werden alle ausgegeben; bei Dokumenten mit nur einer Polarit&#228;t wird die Option ignoriert.</td></tr>
+</table>
+<div class="RowType">Herstellerspezifische Optionen f&#252;r Methoden und &#220;bergangslisten</div>
+<table>
+<tr><td>Agilent
+SCIEX</td><td><nobr>--exp-dwell-time</nobr>=&lt;Millisekunden&gt;</td><td>Dwell Time pro &#220;bergang. Diese Option ist f&#252;r nicht zeitgesteuerte &#220;bergangslisten erforderlich.</td></tr>
+<tr><td>Thermo</td><td><nobr>--exp-add-energy-ramp</nobr></td><td>F&#252;gt der &#220;bergangsliste eine zus&#228;tzliche Spalte f&#252;r die Energierampe hinzu.  Optional. Standardwert: false.</td></tr>
+<tr><td>Thermo</td><td><nobr>--exp-use-s-lens</nobr></td><td>F&#252;gt der &#220;bergangsliste eine zus&#228;tzliche Spalte f&#252;r SLens (Standardwert 50) hinzu.  Optional. Standardwert: false.</td></tr>
+<tr><td>Thermo
+Waters</td><td><nobr>--exp-run-length</nobr>=&lt;Minuten&gt;</td><td>Laufdauer des gesamten Gradienten in Minuten. Diese Option ist f&#252;r nicht zeitgesteuerte Experimente erforderlich.</td></tr>
+</table>
+<div class="RowType">Ver&#246;ffentlichen in Panorama</div>
+<table>
+<tr><td><nobr>--panorama-server</nobr>=&lt;<nobr>Server-URL</nobr>&gt;</td><td>URL des <nobr>Panorama-Servers</nobr>, auf dem die <nobr>--in-Datei</nobr> ver&#246;ffentlicht werden soll. Die URL sollte das Protokoll (http oder https), den Hostnamen und bei Bedarf den Port enthalten. Beispiele:
+https://panoramaweb.org
+oder
+http://localhost:8080</td></tr>
+<tr><td><nobr>--panorama-username</nobr>=&lt;Benutzername&gt;</td><td>Benutzername/<nobr>E-Mail-Adresse</nobr> eines Benutzers mit Berechtigung zum Ver&#246;ffentlichen auf dem <nobr>Panorama-Server</nobr>.</td></tr>
+<tr><td><nobr>--panorama-password</nobr>=&lt;Kennwort&gt;</td><td>Das Kennwort eines Benutzers mit Berechtigung zum Ver&#246;ffentlichen auf dem <nobr>Panorama-Server</nobr>.</td></tr>
+<tr><td><nobr>--panorama-folder</nobr>=path/to/folder</td><td>Der Pfad zu einem Ordner auf dem <nobr>Panorama-Server</nobr>, in dem die Datei ver&#246;ffentlicht werden soll (z. B. MyProject/MyFolder).</td></tr>
+</table>
+<p>Wenn die obigen Argumente zusammen mit Argumenten zum Importieren von Ergebnisdateien in das Dokument verwendet werden (--import-file oder -–import-all), wird das Skyline-Dokument nur dann auf den angegebenen Panorama-Server hochgeladen, wenn dem Dokument neue Ergebnisse hinzugefügt wurden.</p>
+<div class="RowType">Einstellungsvorlagen</div>
+<table>
+<tr><td><nobr>--doc-settings-name</nobr>=&lt;Name&gt;</td><td>Der Name einer Einstellungsvorlage, die auf das Dokument angewendet wird, wie er im Men&#252; „Einstellungen“ angezeigt wird.</td></tr>
+<tr><td><nobr>--doc-settings-add</nobr>=path/to/file.skys</td><td>Einstellungsvorlagen aus einer gespeicherten Einstellungsdatei zum laufenden Programm hinzuf&#252;gen.</td></tr>
+<tr><td><nobr>--doc-settings-conflict-resolution</nobr>=&lt;overwrite | skip&gt;</td><td>Gibt an, wie Namenskonflikte bei Einstellungen gel&#246;st werden, entweder durch &#220;berschreiben oder &#220;berspringen, wenn <nobr>--doc-settings-add</nobr> verwendet wird (standardm&#228;&#223;ig wird bei Konflikten eine Fehlermeldung ausgegeben)</td></tr>
+</table>
+<div class="RowType">Dokumenteinstellungen</div>
+<table>
+<tr><td><nobr>--annotation-name</nobr>=&lt;Name&gt;</td><td>Dem Dokument eine Annotation mit dem angegebenen Namen hinzuf&#252;gen. Vorhandene Annotationen mit demselben Namen werden &#252;berschrieben.</td></tr>
+<tr><td><nobr>--annotation-targets</nobr>=<br/>&quot;protein, molecule_list, peptide, molecule, precursor, transition, replicate, precursor_result, transition_result&quot;</td><td>Eine kommagetrennte Liste von <nobr>Target-Typen</nobr>, auf die die Annotation bei einem <nobr>--annotation-name-Vorgang</nobr> angewendet wird.</td></tr>
+<tr><td><nobr>--annotation-type</nobr>=&lt;text | number | true_false | value_list&gt;</td><td>Den Datentyp der Annotation bei einem <nobr>--annotation-name-Vorgang</nobr> festlegen. Standardwert: text.</td></tr>
+<tr><td><nobr>--annotation-values</nobr>=&quot;&lt;Wert&gt;,&nbsp;&lt;Wert&gt;,&nbsp;&lt;Wert&gt;...&quot;</td><td>Eine kommagetrennte Liste von Werten f&#252;r eine Annotation vom Typ value_list bei einem <nobr>--annotation-name-Vorgang</nobr>. Nur bei einem <nobr>--annotation-type</nobr>=<nobr>value_list-Vorgang</nobr> erforderlich.</td></tr>
+<tr><td><nobr>--integrate-all</nobr>[=True&nbsp;oder&nbsp;False]</td><td>Wenn festgelegt, gelten alle &#220;berg&#228;nge, die zwischen den Integrationsgrenzen irgendein Signal beitragen, als gefunden. Wenn nicht festgelegt, gelten nur koeluierende &#220;berg&#228;nge als gefunden. Unabh&#228;ngig von dieser Einstellung wird das gesamte Signal der quantitativen &#220;berg&#228;nge zwischen den Integrationsgrenzen summiert, um die TotalArea des Vorl&#228;ufers zu bilden.</td></tr>
+</table>
+<div class="RowType">Peptideinstellungen</div>
+<table>
+<tr><td><nobr>--pep-digest-enzyme</nobr>=<br/>&lt;Trypsin | Trypsin (semi) | Trypsin/P | TrypsinK | TrypsinR | Chymotrypsin | ArgC | AspN | Clostripain | CNBr | Elastase | Formic Acid | GluC | GluC bicarb | Iodosobenzoate | LysC | LysC/P | LysN | LysN promisc | PepsinA | Protein endopeptidase | Staph protease | <nobr>Trypsin-CNBr</nobr> | <nobr>Trypsin-GluC</nobr>&gt;</td><td>Die Definition des <nobr>Protease-Enzyms</nobr>, mit der Peptidsequenzen aus Proteinsequenzen abgeleitet werden, die dem Dokument als Targets hinzugef&#252;gt werden. Als Targets hinzugef&#252;gte Peptidlisten ignorieren diese Einstellung, au&#223;er beim Z&#228;hlen &#252;berlesener Schnittstellen.</td></tr>
+<tr><td><nobr>--pep-max-missed-cleavages</nobr>=&lt;Ganzzahl&gt;</td><td>Die maximale Anzahl &#252;berlesener Schnittstellen, die in einem Peptid beim Proteinverdau zul&#228;ssig ist.</td></tr>
+<tr><td><nobr>--pep-unique-by</nobr>=<br/>&lt;none | protein | gene | species&gt;</td><td>&quot;Protein&quot; schlie&#223;t jedes Peptid aus, das in mehr als einem Protein des Hintergrundproteoms vorkommt.  
+&quot;Gene&quot; schlie&#223;t jedes Peptid aus, das in Proteinen von mehr als einem Gen des Hintergrundproteoms vorkommt.  
+&quot;Species&quot; schlie&#223;t jedes Peptid aus, das in Proteinen von mehr als einer Spezies des Hintergrundproteoms vorkommt.
+N&#252;tzlich bei Probengemischen mit mehreren Spezies.</td></tr>
+<tr><td><nobr>--background-proteome-name</nobr>=<br/>&lt;None | Name f&#252;r die mit <nobr>--background-proteome-file</nobr> importierte protdb&gt;</td><td>Der Name eines Hintergrundproteoms, das auf das ge&#246;ffnete Dokument angewendet wird. Das Hintergrundproteom gibt die vollst&#228;ndige Menge der Proteine an, die in der in das Massenspektrometer zu injizierenden Probenmatrix vorhanden sein k&#246;nnen. Wenn der Name in Skyline noch nicht definiert ist, muss auch der Pfad zur <nobr>protdb-Datei</nobr> mit <nobr>--background-proteome-file</nobr> festgelegt werden.</td></tr>
+<tr><td><nobr>--background-proteome-file</nobr>=<br/>path/to/file.protdb</td><td>Der Pfad zur <nobr>Hintergrundproteom-Datei</nobr> (protdb), die auf das ge&#246;ffnete Dokument angewendet wird. Der Name kann optional mit <nobr>--background-proteome-name</nobr> angegeben werden; andernfalls wird standardm&#228;&#223;ig der Dateiname verwendet.</td></tr>
+<tr><td><nobr>--pep-min-length</nobr>=&lt;Ganzzahl&gt;</td><td>Die minimale L&#228;nge eines Peptids, das dem Dokument hinzugef&#252;gt wird.</td></tr>
+<tr><td><nobr>--pep-max-length</nobr>=&lt;Ganzzahl&gt;</td><td>Die maximale L&#228;nge eines Peptids, das dem Dokument hinzugef&#252;gt wird.</td></tr>
+<tr><td><nobr>--pep-exclude-nterminal-aas</nobr>=&lt;Ganzzahl&gt;</td><td>Alle Peptide ausschlie&#223;en, die in einem Protein vor dieser Aminos&#228;ureposition beginnen.</td></tr>
+<tr><td><nobr>--pep-exclude-potential-ragged-ends</nobr></td><td>Peptide ausschlie&#223;en, die aus Schnittstellen hervorgehen, denen unmittelbar eine weitere Schnittstelle vorausgeht oder folgt. Z. B. RR, KK, RK, KR bei Trypsin</td></tr>
+<tr><td><nobr>--pep-add-mod</nobr>=<br/>vollst&#228;ndiger Name (z. B. &quot;Oxidation (M)&quot;) | Kurzname (Oxi)</td><td>Dem Dokument eine <nobr>UniMod-Modifikation</nobr> hinzuf&#252;gen. Die Modifikation muss durch den <nobr>PSI-MS-Namen</nobr> zusammen mit der Modifikationsstelle angegeben werden (&quot;Oxidation (M)&quot;).</td></tr>
+<tr><td><nobr>--pep-add-unimod</nobr>=<nobr>UniMod-ID</nobr>&nbsp;(z.&nbsp;B.&nbsp;&quot;35&quot;)</td><td>Dem Dokument eine <nobr>UniMod-Modifikation</nobr> anhand ihrer <nobr>UniMod-ID</nobr> hinzuf&#252;gen. Wenn die Modifikation mehrere Spezifit&#228;ten hat, m&#252;ssen Sie mit <nobr>--pep-add-unimod-aa</nobr> oder <nobr>--pep-add-unimod-term</nobr> ausw&#228;hlen, welche Spezifit&#228;t dem Dokument hinzugef&#252;gt werden soll.</td></tr>
+<tr><td><nobr>--pep-add-unimod-aa</nobr>=<br/>ACDEFGHIKLMNOPQRSTUVWY</td><td>Gibt die Aminos&#228;urespezifit&#228;t f&#252;r die zuletzt mit <nobr>--pep-add-unimod</nobr> hinzugef&#252;gte Peptidmodifikation an.</td></tr>
+<tr><td><nobr>--pep-add-unimod-term</nobr>=&lt;N | C&gt;</td><td>Gibt die Terminusspezifit&#228;t f&#252;r die zuletzt mit <nobr>--pep-add-unimod</nobr> hinzugef&#252;gte Peptidmodifikation an.</td></tr>
+<tr><td><nobr>--pep-add-mod-variable</nobr>=True&nbsp;oder&nbsp;False</td><td>F&#252;gt eine Modifikation als variabel hinzu, wenn &#39;true&#39;, oder als fest, wenn &#39;false&#39;. Nur f&#252;r strukturelle Modifikationen g&#252;ltig, mit Ausnahme reiner Verlustmodifikationen (z. B. Ammonia und Water Loss).</td></tr>
+<tr><td><nobr>--pep-clear-mods</nobr></td><td>Entfernt alle Peptidmodifikationen aus dem aktuell ge&#246;ffneten Dokument.</td></tr>
+<tr><td><nobr>--pep-max-variable-mods</nobr>=&lt;Ganzzahl&gt;</td><td>Die maximale Anzahl variabler Modifikationen, die in Kombination an einer Peptidinstanz auftreten d&#252;rfen.</td></tr>
+<tr><td><nobr>--pep-max-losses</nobr>=&lt;Ganzzahl&gt;</td><td>Die maximale Anzahl von Neutralverlusten, die in Kombination an einer Fragmentinstanz auftreten d&#252;rfen.</td></tr>
+</table>
+<div class="RowType">&#220;bergangseinstellungen</div>
+<table>
+<tr><td><nobr>--tran-precursor-ion-charges</nobr>=<br/>&quot;1,&nbsp;2,&nbsp;3...&quot;</td><td>Eine kommagetrennte Liste von <nobr>Vorl&#228;uferion-Ladungszust&#228;nden</nobr>, die auf Peptidmolek&#252;le angewendet werden, um <nobr>Vorl&#228;ufer-Targets</nobr> zu erzeugen. &#196;ndert die &#220;bergangsfiltereinstellungen des ge&#246;ffneten Dokuments.</td></tr>
+<tr><td><nobr>--tran-product-ion-charges</nobr>=<br/>&quot;1,&nbsp;2,&nbsp;3...&quot;</td><td>Eine kommagetrennte Liste von <nobr>Fragmentionen-Ladungszust&#228;nden</nobr>, die auf Peptidfragmente angewendet werden, um <nobr>Fragmentionen-&#220;berg&#228;nge</nobr> zu erzeugen. &#196;ndert die &#220;bergangsfiltereinstellungen des ge&#246;ffneten Dokuments.</td></tr>
+<tr><td><nobr>--tran-product-ion-types</nobr>=<br/>&quot;a,&nbsp;b,&nbsp;c,&nbsp;x,&nbsp;y,&nbsp;z,&nbsp;p&quot;</td><td>Eine kommagetrennte Liste von Fragmentionentypen, die bei der Peptidfragmentierung erwartet werden, um <nobr>Fragmentionen-&#220;berg&#228;nge</nobr> zu erzeugen. &#196;ndert die &#220;bergangsfiltereinstellungen des ge&#246;ffneten Dokuments.</td></tr>
+<tr><td><nobr>--tran-product-start-ion</nobr>=<br/>&lt;Ion 1 | Ion 2 | Ion 3 | Ion 4 | m/z &gt; Vorl&#228;ufer | (m/z &gt; Vorl&#228;ufer) <nobr>-</nobr> 1 | (m/z &gt; Vorl&#228;ufer) <nobr>-</nobr> 2 | (m/z &gt; Vorl&#228;ufer) + 1 | (m/z &gt; Vorl&#228;ufer) + 2&gt;</td><td>Das kleinste Fragmention, f&#252;r das ein &#220;bergang zul&#228;ssig ist.</td></tr>
+<tr><td><nobr>--tran-product-end-ion</nobr>=<br/>&lt;letztes Ion | letztes Ion <nobr>-</nobr> 1 | letztes Ion <nobr>-</nobr> 2 | letztes Ion <nobr>-</nobr> 3 | 1 Ion | 2 Ionen | 3 Ionen | 4 Ionen | 5 Ionen | 6 Ionen&gt;</td><td>Das gr&#246;&#223;te Fragmention, f&#252;r das ein &#220;bergang zul&#228;ssig ist.</td></tr>
+<tr><td><nobr>--tran-product-clear-special-ions</nobr></td><td>Alle Spezialionen aus den &#220;bergangsfiltereinstellungen entfernen.</td></tr>
+<tr><td><nobr>--tran-product-add-special-ion</nobr>=<br/>&lt;<nobr>N-terminal</nobr> to Proline | <nobr>C-terminal</nobr> to Glu or Asp | <nobr>iTRAQ-114</nobr> | <nobr>iTRAQ-115</nobr> | <nobr>iTRAQ-116</nobr> | <nobr>iTRAQ-117</nobr> | <nobr>TMT-126</nobr> | <nobr>TMT-127L</nobr> | <nobr>TMT-127H</nobr> | <nobr>TMT-128L</nobr> | <nobr>TMT-128H</nobr> | <nobr>TMT-129L</nobr> | <nobr>TMT-129H</nobr> | <nobr>TMT-130L</nobr> | <nobr>TMT-130H</nobr> | <nobr>TMT-131L</nobr> | <nobr>TMT-131H</nobr> | <nobr>TMT-132L</nobr> | <nobr>TMT-132H</nobr> | <nobr>TMT-133L</nobr> | <nobr>TMT-133H</nobr> | <nobr>TMT-134L</nobr> | <nobr>TMT-134H</nobr> | <nobr>TMT-135</nobr>&gt;</td><td>Ein benanntes, vordefiniertes Spezialion hinzuf&#252;gen, wie im Formular „&#220;bergangseinstellungen“ angegeben.</td></tr>
+<tr><td><nobr>--tran-predict-ce</nobr>=<br/>&lt;Keine | Agilent QQQ | SCIEX | Shimadzu QQQ | Thermo TSQ Quantiva | Thermo TSQ Ultra | Thermo TSQ Vantage | Waters Xevo&gt;</td><td>&#196;ndert die Einstellung f&#252;r die Vorhersage der Kollisionsenergie in den &#220;bergangseinstellungen auf eine der zuvor definierten Optionen.</td></tr>
+<tr><td><nobr>--tran-predict-dp</nobr>=<br/>&lt;Keine | SCIEX&gt;</td><td>&#196;ndert die Einstellung f&#252;r die Vorhersage des Declustering Potential in den &#220;bergangseinstellungen auf eine der zuvor definierten Optionen.</td></tr>
+<tr><td><nobr>--tran-predict-cov</nobr>=<br/>&lt;Keine | SCIEX&gt;</td><td>&#196;ndert die Einstellung f&#252;r die Vorhersage der Kompensationsspannung in den &#220;bergangseinstellungen auf eine der zuvor definierten Optionen.</td></tr>
+<tr><td><nobr>--tran-predict-optdb</nobr>=<br/>&lt;Keine&gt;</td><td>&#196;ndert die Optimierungsbibliothek in den &#220;bergangseinstellungen, die zur Vorhersage von Ger&#228;teparametern verwendet wird, auf eine der zuvor definierten Optionen.</td></tr>
+<tr><td><nobr>--tran-use-dia-window-exclusion</nobr></td><td><nobr>Fragmentionen-&#220;berg&#228;nge</nobr> mit m/<nobr>z-Werten</nobr> ausschlie&#223;en, die in den Bereich des <nobr>Vorl&#228;ufer-Isolationsfensters</nobr> fallen. Empfohlen f&#252;r DIA/<nobr>SWATH-Daten</nobr>, bei denen das Signal nicht fragmentierter Vorl&#228;ufer die Wahrscheinlichkeit von Interferenzen erh&#246;hen kann.</td></tr>
+<tr><td><nobr>--library-match-tolerance</nobr>=<br/>&quot;0,5mz&nbsp;or&nbsp;15ppm&quot;</td><td>Maximal zul&#228;ssige Abweichung beim Abgleich vorhergesagter m/<nobr>z-Werte</nobr> von Fragmentionen mit gemessenen m/<nobr>z-Werten</nobr> der Peaks in MS/<nobr>MS-Spektralbibliotheken</nobr>. Die Abweichung kann in m/<nobr>z-</nobr> oder <nobr>PPM-Einheiten</nobr> angegeben werden.</td></tr>
+<tr><td><nobr>--library-pick-product-ions</nobr>=<br/>&lt;none | all | filter | all_plus&gt;</td><td>Die Menge der Fragmentionen, die bei der Auswahl von &#220;berg&#228;ngen ber&#252;cksichtigt werden, die mit m/<nobr>z-Werten</nobr> der Peaks im Bibliotheksspektrum &#252;bereinstimmen. (all: alle angegebenen Ionenladungen und <nobr>-typen</nobr>, filter: Filter anhand von <nobr>Start-</nobr> und End&#252;berg&#228;ngen sowie Spezialionen, oder all_plus: die Vereinigung der beiden anderen Optionen)</td></tr>
+<tr><td><nobr>--library-product-ions</nobr>=<br/>&lt;Ganzzahl&gt;</td><td>Die maximale Anzahl von Fragment&#252;berg&#228;ngen pro Vorl&#228;ufer, die mit Peaks in einem Bibliotheksspektrum &#252;bereinstimmen, geordnet nach Rang der Peakintensit&#228;t.</td></tr>
+<tr><td><nobr>--library-min-product-ions</nobr>=<br/>&lt;Ganzzahl&gt;</td><td>Nur Vorl&#228;ufer mit mindestens dieser Anzahl von Fragment&#252;berg&#228;ngen behalten, die mit Peaks in einem Bibliotheksspektrum &#252;bereinstimmen.</td></tr>
+<tr><td><nobr>--full-scan-precursor-isotopes</nobr>=<br/>&lt;None | Count | Percent&gt;</td><td>Die Bedeutung des <nobr>Vorl&#228;ufer-Schwellenwerts</nobr>, der bei der Auswahl von <nobr>Vorl&#228;ufer-Isotopen&#252;berg&#228;ngen</nobr> f&#252;r die Extraktion aus hochaufl&#246;senden Massenspektren angewendet wird. Count steht f&#252;r eine konstante Anzahl, beginnend beim monoisotopischen Vorl&#228;ufer. Percent steht f&#252;r einen Mindestprozentsatz der intensivsten Vorl&#228;uferspezies, d. h. des Basispeaks. Standardwert: Count.</td></tr>
+<tr><td><nobr>--full-scan-precursor-threshold</nobr>=<br/>&lt;Zahl&gt;</td><td>Die konstante Anzahl von Isotopen (beginnend beim monoisotopischen Vorl&#228;ufer) oder der Prozentsatz der Intensit&#228;t des Basisisotops, der aus hochaufl&#246;senden Spektren extrahiert werden soll.</td></tr>
+<tr><td><nobr>--full-scan-precursor-ignore-sim</nobr></td><td><nobr>SIM-Scans</nobr> bei der Extraktion aus <nobr>Full-Scan-MS1-Spektren</nobr> &#252;berspringen. Zur Verwendung, wenn sowohl <nobr>MS1-&#220;bersichtsscans</nobr> als auch <nobr>SIM-Scans</nobr> vorhanden sind, damit keine Chromatogramme aus beiden extrahiert werden.</td></tr>
+<tr><td><nobr>--full-scan-precursor-isotope-enrichment</nobr>=<br/>&lt;Standard&gt;</td><td>Der Name vordefinierter Einstellungen f&#252;r die Isotopenanreicherung, die f&#252;r die Extraktion aus <nobr>Full-Scan-Daten</nobr> verwendet werden. Falls keine verf&#252;gbar sind, f&#252;gen Sie &#252;ber das Formular „&#220;bergangseinstellungen“ in der Benutzeroberfl&#228;che neue Einstellungen f&#252;r die Isotopenanreicherung hinzu.</td></tr>
+<tr><td><nobr>--full-scan-precursor-analyzer</nobr>=<br/>&lt;centroided | qit | tof | orbitrap | ft_icr | none&gt;</td><td>Der Massenanalysator f&#252;r Vorl&#228;uferspektren (MS1) oder &quot;centroided&quot;, um centroidierte Spektren (und einen Massenfehler in PPM) statt Profilspektren (und ein Aufl&#246;sungsverm&#246;gen) zu verwenden.</td></tr>
+<tr><td><nobr>--full-scan-precursor-res</nobr>=&lt;Aufl&#246;sungsverm&#246;gen&gt;</td><td>Aufl&#246;sungsverm&#246;gen des <nobr>Vorl&#228;ufer-Massenanalysators</nobr>. Wenn der Massenanalysator &#39;Centroided&#39; ist, wird der Wert in PPM angegeben.</td></tr>
+<tr><td><nobr>--full-scan-precursor-res-mz</nobr>=&lt;m/<nobr>z-Wert</nobr>&gt;</td><td>m/<nobr>z-Wert</nobr>, bei dem das Aufl&#246;sungsverm&#246;gen des <nobr>Vorl&#228;ufer-Massenanalysators</nobr> angegeben ist. (gilt nur f&#252;r die Massenanalysatoren orbitrap und ft_icr)</td></tr>
+<tr><td><nobr>--full-scan-acquisition-method</nobr>=<br/>&lt;None | DIA | PRM | DDA | SureQuant | EI&gt;</td><td>Die Aufnahmemethode (None, DIA, PRM, DDA, SureQuant) f&#252;r die Extraktion aus <nobr>Full-Scan-Daten</nobr>.</td></tr>
+<tr><td><nobr>--full-scan-isolation-scheme</nobr>=<br/>&lt;All Ions | Results only | Results (0.5 margin) | SWATH (15 m/z) | SWATH (25 m/z) | SWATH (VW 64) | SWATH (VW 100) | path/to/<nobr>result-file</nobr>, aus der das Isolationsschema importiert wird&gt;</td><td>Der Name eines vordefinierten Isolationsschemas oder ein Pfad zu einer Datendatei, aus der das Isolationsschema importiert wird, das bei der Extraktion aus <nobr>Full-Scan-DIA-Daten</nobr> verwendet wird.</td></tr>
+<tr><td><nobr>--full-scan-product-analyzer</nobr>=<br/>&lt;centroided | qit | tof | orbitrap | ft_icr | none&gt;</td><td>Der Massenanalysator f&#252;r Fragmentspektren oder &quot;centroided&quot;, um centroidierte Spektren (und einen Massenfehler in PPM) statt Profilspektren (und ein Aufl&#246;sungsverm&#246;gen) zu verwenden.</td></tr>
+<tr><td><nobr>--full-scan-product-res</nobr>=&lt;Aufl&#246;sungsverm&#246;gen&gt;</td><td>Aufl&#246;sungsverm&#246;gen des <nobr>Fragment-Massenanalysators</nobr>. Wenn der Massenanalysator &#39;Centroided&#39; ist, wird der Wert in PPM angegeben.</td></tr>
+<tr><td><nobr>--full-scan-product-res-mz</nobr>=&lt;m/<nobr>z-Wert</nobr>&gt;</td><td>Der m/<nobr>z-Wert</nobr>, bei dem das Aufl&#246;sungsverm&#246;gen des <nobr>Fragment-Massenanalysators</nobr> angegeben ist. (gilt nur f&#252;r die Massenanalysatoren orbitrap und ft_icr)</td></tr>
+<tr><td><nobr>--full-scan-rt-filter</nobr>=<br/>&lt;none | scheduling_windows | ms2_ids&gt;</td><td>Legt fest, ob <nobr>Start-</nobr> und Endzeit der Chromatogramme auf einen Bereich um die vorhergesagten Retentionszeiten oder um die Retentionszeiten der MS/<nobr>MS-IDs</nobr> begrenzt werden.</td></tr>
+<tr><td><nobr>--full-scan-rt-filter-tolerance</nobr>=<br/>&lt;Minuten&gt;</td><td>Anzahl der Minuten zu beiden Seiten der vorhergesagten Zeit oder der MS/<nobr>MS-IDs</nobr>, d. h. &#177; Minuten.</td></tr>
+<tr><td><nobr>--ims-library-res</nobr>=&lt;Aufl&#246;sungsverm&#246;gen&gt;</td><td>Aufl&#246;sungsverm&#246;gen der Ionenmobilit&#228;tsdimension, das zum Filtern um Ionenmobilit&#228;tswerte aus den Spektralbibliotheken verwendet wird.</td></tr>
+<tr><td><nobr>--instrument-min-mz</nobr>=&lt;m/<nobr>z-Wert</nobr>&gt;</td><td>Minimaler messbarer m/<nobr>z-Wert</nobr> f&#252;r das Zielger&#228;t, damit keine Vorl&#228;ufer und &#220;berg&#228;nge hinzugef&#252;gt werden, die nicht gemessen werden k&#246;nnen.</td></tr>
+<tr><td><nobr>--instrument-max-mz</nobr>=&lt;m/<nobr>z-Wert</nobr>&gt;</td><td>Maximaler messbarer m/<nobr>z-Wert</nobr> f&#252;r das Zielger&#228;t, damit keine Vorl&#228;ufer und &#220;berg&#228;nge hinzugef&#252;gt werden, die nicht gemessen werden k&#246;nnen.</td></tr>
+<tr><td><nobr>--instrument-dynamic-min-mz</nobr></td><td>Wenn festgelegt, wird der minimale m/<nobr>z-Wert</nobr> f&#252;r Fragmentionen dynamisch aus dem <nobr>Vorl&#228;ufer-m</nobr>/z berechnet, mit einer speziellen Gleichung, die <nobr>Thermo-Scientific</nobr> f&#252;r <nobr>LTQ-Ger&#228;te</nobr> bereitstellt.</td></tr>
+<tr><td><nobr>--instrument-method-mz-tolerance</nobr>=&lt;m/<nobr>z-Wert</nobr>&gt;</td><td>Maximale Abweichung beim Abgleich der m/<nobr>z-Werte</nobr> der &#220;berg&#228;nge in der Ger&#228;temethode mit den vorhergesagten m/<nobr>z-Werten</nobr> der &#220;berg&#228;nge. (Gilt nur f&#252;r isolierte m/<nobr>z-Werte</nobr> bei SRM und PRM.)</td></tr>
+<tr><td><nobr>--instrument-min-time</nobr>=&lt;Minuten&gt;</td><td>Minimal zul&#228;ssige Zeit in Chromatogrammen, unabh&#228;ngig davon, wie sie aufgenommen wurden.  Mit dieser Einstellung lassen sich Arbeitsspeicher und Speicherplatz sparen, die sonst f&#252;r uninteressante Abschnitte des Gradienten belegt w&#252;rden.</td></tr>
+<tr><td><nobr>--instrument-max-time</nobr>=&lt;Minuten&gt;</td><td>Maximal zul&#228;ssige Zeit in Chromatogrammen, unabh&#228;ngig davon, wie sie aufgenommen wurden.  Mit dieser Einstellung lassen sich Arbeitsspeicher und Speicherplatz sparen, die sonst f&#252;r uninteressante Abschnitte des Gradienten belegt w&#252;rden.</td></tr>
+<tr><td><nobr>--instrument-triggered-chromatograms</nobr></td><td>Gibt an, dass die Retentionszeiten, zu denen Spektren f&#252;r bestimmte Analyten aufgenommen wurden, gro&#223;e L&#252;cken aufweisen k&#246;nnen. Peaks werden so gek&#252;rzt, dass sie nicht mit diesen L&#252;cken &#252;berlappen, und es wird kein Hintergrundabzug durchgef&#252;hrt.</td></tr>
+</table>
+<div class="RowType">Installation von Tools</div>
+<p>Mit den folgenden Argumenten können Tools im Menü „Extras“ installiert werden. Sie hängen nicht vom Argument '--in' ab, da sie unabhängig von einem bestimmten Skyline-Dokument sind.</p>
+<table>
+<tr><td><nobr>--tool-add</nobr>=&lt;Name&gt;</td><td>Der Name eines Tools, das &#252;ber seine Einstellungen statt &#252;ber eine <nobr>Installations-ZIP-Datei</nobr> hinzugef&#252;gt wird.</td></tr>
+<tr><td><nobr>--tool-command</nobr>=&lt;Befehl | URL&gt;</td><td>Der Befehl oder die <nobr>Webseiten-URL</nobr>, die f&#252;r einen &#252;ber seine Einstellungen statt &#252;ber eine <nobr>Installations-ZIP-Datei</nobr> hinzugef&#252;gten Befehl ausgef&#252;hrt wird.</td></tr>
+<tr><td><nobr>--tool-arguments</nobr>=&quot;&lt;Argumente&gt;&quot;</td><td>Optionale Befehlszeilenargumente f&#252;r das hinzuzuf&#252;gende Tool, die beim Ausf&#252;hren des Tools verwendet werden. (Gilt nicht f&#252;r <nobr>Web-URL-Befehle</nobr>)</td></tr>
+<tr><td><nobr>--tool-initial-dir</nobr>=path/to/folder</td><td>Optionales Startverzeichnis f&#252;r das hinzuzuf&#252;gende Tool, das beim Ausf&#252;hren des Tools verwendet wird.  (Gilt nicht f&#252;r <nobr>Web-URL-Befehle</nobr>)</td></tr>
+<tr><td><nobr>--tool-conflict-resolution</nobr>=<br/>&lt;overwrite | skip&gt;</td><td>Gibt an, wie ein Namenskonflikt bei Tools gel&#246;st wird: durch &#220;berschreiben einer vorhandenen Installation oder durch &#220;berspringen der Installation des neuen Tools.</td></tr>
+<tr><td><nobr>--tool-report</nobr>=&lt;Berichtsname&gt;</td><td>Der Name eines Berichts in den Einstellungen, der als Eingabebericht f&#252;r das Tool verwendet wird.</td></tr>
+<tr><td><nobr>--tool-output-to-immediate-window</nobr></td><td>Wenn angegeben, wird die Ausgabe des Tools zur Laufzeit an das Direktfenster weitergeleitet.</td></tr>
+<tr><td><nobr>--tool-add-zip</nobr>=path/to/file.zip</td><td>Importiert Tools aus einer <nobr>Tool-Installations-ZIP-Datei</nobr>.</td></tr>
+<tr><td><nobr>--tool-zip-conflict-resolution</nobr>=<br/>&lt;overwrite | parallel&gt;</td><td>Gibt an, ob <nobr>Tool-Konflikte</nobr> aus der angegebenen <nobr>ZIP-Datei</nobr> durch &#220;berschreiben oder durch parallele Installation gel&#246;st werden sollen. Dies betrifft Konflikte bei <nobr>Tool-Versionen</nobr> und Berichtsnamen.</td></tr>
+<tr><td><nobr>--tool-zip-overwrite-annotations</nobr>=<br/>&lt;true | false&gt;</td><td>Gibt an, ob in Konflikt stehende benutzerdefinierte Annotationen aus der angegebenen <nobr>ZIP-Datei</nobr> vorhandene Annotationen &#252;berschreiben (true) oder &#252;bersprungen werden sollen (false).</td></tr>
+<tr><td><nobr>--tool-program-macro</nobr>=<br/>&lt;Programmtitel&gt;[,&lt;Programmversion&gt;]</td><td>Gibt einen Programmtitel und eine Version zur Verwendung mit dem Befehl <nobr>-</nobr>–<nobr>tool-program-path</nobr> an. Zusammen dienen diese Befehle zum Importieren von Tools aus einer <nobr>ZIP-Datei</nobr>, die das Makro $(ProgramPath()) als Befehl verwenden. Weitere Informationen finden Sie in der Dokumentation zu externen Tools. Beispiel:
+<nobr>--tool-program-macro</nobr>=R,2.15.2</td></tr>
+<tr><td><nobr>--tool-program-path</nobr>=path/to/file</td><td>Gibt den Pfad zu einer ausf&#252;hrbaren Datei auf dem lokalen Computer f&#252;r den Programmtitel und die Version an, die mit dem Flag <nobr>--tool-program-macro</nobr> angegeben wurden.</td></tr>
+<tr><td><nobr>--tool-ignore-required-packages</nobr></td><td>Erforderliche Pakete beim Installieren eines Tools aus einer <nobr>ZIP-Datei</nobr> ignorieren.</td></tr>
+</table>
+</body></html>

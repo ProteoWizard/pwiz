@@ -192,7 +192,6 @@ namespace pwiz.Osprey.Tasks
                 if (e.ReleaseSpectrum())
                     released++;
             }
-            FragmentMath.ClearTop6MzCache();
             return released;
         }
 

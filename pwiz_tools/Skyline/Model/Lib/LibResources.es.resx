@@ -1,0 +1,490 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="BiblioSpecLibrary_Load_Data_truncation_in_library_header_File_may_be_corrupted" xml:space="preserve">
+    <value>Datos truncados en el encabezado de la biblioteca. Puede que el archivo esté dañado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLibrary_Load_Data_truncation_in_spectrum_header_File_may_be_corrupted" xml:space="preserve">
+    <value>Datos truncados en el encabezado del espectro. Puede que el archivo esté dañado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLibrary_Load_Data_truncation_in_spectrum_sequence_File_may_be_corrupted" xml:space="preserve">
+    <value>Datos truncados en la secuencia del espectro. Puede que el archivo esté dañado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLibrary_Load_Failed_loading_library__0__" xml:space="preserve">
+    <value>No se pudo cargar la biblioteca '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLibrary_Load_Invalid_precursor_charge_found_File_may_be_corrupted" xml:space="preserve">
+    <value>Se encontró una carga del precursor no válida. Es posible que el archivo esté dañado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLibrary_Load_Loading__0__library" xml:space="preserve">
+    <value>Cargando la biblioteca {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLibrary_ReadSpectrum_Failure_trying_to_read_peaks" xml:space="preserve">
+    <value>Error al intentar leer los picos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLibrary_SpecFilter_Legacy_BiblioSpec_Library" xml:space="preserve">
+    <value>Biblioteca BiblioSpec heredada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteBuilder_BuildLibrary_Building__0__library" xml:space="preserve">
+    <value>Creando la biblioteca {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteBuilder_BuildLibrary_Failed_trying_to_build_the_library__0__" xml:space="preserve">
+    <value>No se pudo crear la biblioteca {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteBuilder_BuildLibrary_Failed_trying_to_build_the_redundant_library__0__" xml:space="preserve">
+    <value>No se pudo crear la biblioteca redundante {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteBuilder_BuildLibrary_Preparing_to_build_library" xml:space="preserve">
+    <value>Preparando la creación de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteBuilder_BuildLibrary_No_spectra_passed_filter_" xml:space="preserve">
+    <value>La búsqueda no produjo ningún espectro que superara el valor de corte de puntuación para crear la biblioteca.
+
+Normalmente esto significa que la búsqueda no devolvió identificaciones o que el valor de corte es demasiado estricto para los datos. Pruebe a ampliar el umbral de valor q / puntuación en la configuración de búsqueda o compruebe que la base de datos FASTA corresponde a los archivos de espectros.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteLibrary_CalculateFileRetentionTimeAlignments_Aligning_library_retention_times" xml:space="preserve">
+    <value>Alineando los tiempos de retención de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteLibrary_CreateCache_Failed_reading_library_header_for__0__" xml:space="preserve">
+    <value>No se pudo leer el encabezado de la biblioteca de {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteLibrary_CreateCache_Unable_to_get_a_valid_count_of_spectra_in_the_library__0__" xml:space="preserve">
+    <value>No se pudo obtener un recuento válido de espectros en la biblioteca {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteLibrary_DeleteDataFiles_Failed_attempting_to_filter_redundant_library__0__to__1_" xml:space="preserve">
+    <value>No se pudo filtrar la biblioteca redundante {0} a {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteLibrary_DeleteDataFiles_Removing_library_runs_from_document_library_" xml:space="preserve">
+    <value>Quitando los análisis de la biblioteca de la biblioteca del documento.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteLibrary_Load_Building_binary_cache_for__0__library" xml:space="preserve">
+    <value>Creando la caché binaria de la biblioteca {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteLibrary_ReadRedundantSpectrum_The_redundant_library__0__does_not_exist" xml:space="preserve">
+    <value>La biblioteca redundante {0} no existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteLibrary_RetentionTimesPsmCount_Unable_to_get_a_valid_count_of_all_spectra_in_the_library__0__" xml:space="preserve">
+    <value>No se pudo obtener un recuento válido de todos los espectros en la biblioteca {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteLibrary_SpecFilter_BiblioSpec_Library" xml:space="preserve">
+    <value>Biblioteca BiblioSpec</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteLibraryLoadLoading__0__library" xml:space="preserve">
+    <value>Cargando la biblioteca {0},</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteSpec_FILTER_BLIB_BiblioSpec_Library" xml:space="preserve">
+    <value>Biblioteca BiblioSpec</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="CachedLibrary_LoadSpectrum_Library_entry_not_found__0__" xml:space="preserve">
+    <value>No se encontró la entrada de biblioteca {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaHelpers_ConvertFastaToKoinaInputCsv_Converting_FASTA_to_Koina_input" xml:space="preserve">
+    <value>Convirtiendo FASTA en entrada de Koina</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaHelpers_ConvertKoinaOutputToDlib_Converting_Koina_output_to_EncyclopeDia_library" xml:space="preserve">
+    <value>Convirtiendo la salida de Koina en biblioteca de EncyclopeDIA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaHelpers_Generate_Waiting_for_chromatogram_library" xml:space="preserve">
+    <value>Esperando la biblioteca de cromatogramas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaHelpers_GenerateLibrary_Generating_chromatogram_library_0_of_1_2" xml:space="preserve">
+    <value>Generando la biblioteca de cromatogramas ({0} de {1}): {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaHelpers_GenerateLibrary_Generating_quantification_library_0_of_1_2" xml:space="preserve">
+    <value>Generando la biblioteca de cuantificación ({0} de {1}): {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopeDiaHelpers_GetConvertedDiaDataFile_Converting_DIA_data_to_mzML" xml:space="preserve">
+    <value>Convirtiendo datos DIA a mzML</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopediaLibrary_FILTER_ELIB_EncyclopeDIA_Libraries" xml:space="preserve">
+    <value>Bibliotecas de EncyclopeDIA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="EncyclopediaSpec_FILTER_ELIB_EncyclopeDIA_Library" xml:space="preserve">
+    <value>Biblioteca de EncyclopeDIA</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FastaToKoina_Enzyme_unsupported_enzyme___0____allowed_values_are___1_" xml:space="preserve">
+    <value>enzima no compatible '{0}'; los valores permitidos son: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Library_ReadComplete_Data_truncation_in_library_header_File_may_be_corrupted" xml:space="preserve">
+    <value>Datos truncados en el encabezado de la biblioteca. Puede que el archivo esté dañado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibrarySpec_ItemDescription_Ignore_explicit_peak_boundaries" xml:space="preserve">
+    <value>Ignorar límites de pico explícitos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibrarySpec_PEP_RANK_COPIES_Spectrum_count" xml:space="preserve">
+    <value>Recuento de espectros</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibrarySpec_PEP_RANK_PICKED_INTENSITY_Picked_intensity" xml:space="preserve">
+    <value>Intensidad seleccionada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibrarySpec_PEP_RANK_TOTAL_INTENSITY_Total_intensity" xml:space="preserve">
+    <value>Intensidad total</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibrarySpec_WriteXml_Document_library_specs_cannot_be_persisted_to_XML_" xml:space="preserve">
+    <value>Las especificaciones de biblioteca del documento no se pueden guardar en XML.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="LibrarySpec_WriteXml_Document_local_library_specs_cannot_be_persisted_to_XML" xml:space="preserve">
+    <value>Las especificaciones de biblioteca local del documento no se pueden guardar en XML.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibrary_SpecFilter_NIST_Spectral_Library" xml:space="preserve">
+    <value>Biblioteca espectral NIST</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_CreateCache_Could_not_read_the_precursor_m_z_value___0__" xml:space="preserve">
+    <value>No se pudo leer el valor de m/z del precursor "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_CreateCache_Could_not_read_the_precursor_CCS_value___0__" xml:space="preserve">
+    <value>No se pudo leer el valor de CCS del precursor "{0}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_CreateCache_Invalid_format_at_peak__0__for__1__" xml:space="preserve">
+    <value>Formato no válido en el pico {0} de {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_CreateCache_molecule_adduct" xml:space="preserve">
+    <value>molécula+aducto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_CreateCache_No_peaks_found_for_peptide__0__" xml:space="preserve">
+    <value>No se encontraron picos para el péptido {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_CreateCache_Peak_count_for_MS_MS_spectrum_excedes_maximum__0__" xml:space="preserve">
+    <value>El número de picos del espectro MS/MS supera el máximo de {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_CreateCache_peptide_charge" xml:space="preserve">
+    <value>péptido+carga</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_CreateCache_Unexpected_end_of_file" xml:space="preserve">
+    <value>Fin de archivo inesperado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_CreateCache_Unexpected_end_of_file_in_peaks_for__0__" xml:space="preserve">
+    <value>Fin de archivo inesperado en los picos de {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_Load_Building_binary_cache_for__0__library" xml:space="preserve">
+    <value>Creando la caché binaria de la biblioteca {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_Load_Failed_loading_library__0__" xml:space="preserve">
+    <value>No se pudo cargar la biblioteca '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_Load_Invalid_precursor_charge_found_File_may_be_corrupted" xml:space="preserve">
+    <value>Se encontró una carga del precursor no válida. Es posible que el archivo esté dañado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_Load_Loading__0__library" xml:space="preserve">
+    <value>Cargando la biblioteca {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_Load_The_file___0___is_not_a_valid_library_" xml:space="preserve">
+    <value>El archivo '{0}' no es una biblioteca válida.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_ReadSpectrum_Failure_trying_to_read_peaks" xml:space="preserve">
+    <value>Error al intentar leer los picos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_ThrowIOException__0__line__1__2__" xml:space="preserve">
+    <value>{0} (línea {1}): {2}</value>
+    <comment>FilePath (line #): message
+Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibSpecBase_PEP_RANK_TFRATIO_TFRatio" xml:space="preserve">
+    <value>TFRatio</value>
+  </data>
+  <data name="ParallelRunner_Generate_An_EncyclopeDIA_task_failed_" xml:space="preserve">
+    <value>Error en una tarea de EncyclopeDIA.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ProgressMonitorForFile_UpdateProgress_Demultiplexing_spectra___0___1_" xml:space="preserve">
+    <value>Desmultiplexando espectros: {0}/{1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMoleculeLibraryAttributes_KeyValuePairs_Average_mass" xml:space="preserve">
+    <value>Masa promedio</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMoleculeLibraryAttributes_KeyValuePairs_Monoisotopic_mass" xml:space="preserve">
+    <value>Masa monoisotópica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SmallMoleculeLibraryAttributes_Validate_A_small_molecule_is_defined_by_a_chemical_formula_and_at_least_one_of_Name__InChiKey__or_other_keys__HMDB_etc_" xml:space="preserve">
+    <value>Una molécula se define mediante una fórmula química y al menos uno de los siguientes: nombre, InChiKey u otras claves (HMDB, etc.)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrastLibrary_SpecFilter_SpectraST_Library" xml:space="preserve">
+    <value>Biblioteca SpectraST</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumMzInfo_CombineSpectrumInfo_Two_incompatible_transition_groups_for_sequence__0___precursor_m_z__1__" xml:space="preserve">
+    <value>Dos grupos de transiciones incompatibles para la secuencia {0}, m/z del precursor {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="SpectrumMzInfo_GetInfoFromLibrary_Library_spectrum_for_sequence__0__is_missing_" xml:space="preserve">
+    <value>Falta el espectro de la biblioteca para la secuencia {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="XHunterLibrary_CreateCache_Data_truncation_in_library_header_File_may_be_corrupted" xml:space="preserve">
+    <value>Datos truncados en el encabezado de la biblioteca. Puede que el archivo esté dañado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="XHunterLibrary_Load_Building_binary_cache_for__0__library" xml:space="preserve">
+    <value>Creando la caché binaria de la biblioteca {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="XHunterLibrary_Load_Failed_loading_library__0__" xml:space="preserve">
+    <value>No se pudo cargar la biblioteca '{0}'.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="XHunterLibrary_Load_Loading__0__library" xml:space="preserve">
+    <value>Cargando la biblioteca {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="XHunterLibrary_ReadSpectrum_Failure_trying_to_read_peaks" xml:space="preserve">
+    <value>Error al intentar leer los picos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="XHunterLibrary_SpecFilter_GPM_Spectral_Library" xml:space="preserve">
+    <value>Biblioteca espectral GPM</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="XHunterLibSpec_PEP_RANK_EXPECT_Expect" xml:space="preserve">
+    <value>Expect</value>
+  </data>
+  <data name="XHunterLibSpec_PEP_RANK_PROCESSED_INTENSITY_Processed_intensity" xml:space="preserve">
+    <value>Intensidad procesada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_GetMod_Unknown_modification__0__at_line__1_" xml:space="preserve">
+    <value>Modificación desconocida {0} en la línea {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_CreateCache_Missing_details_for__0__at_line__1___this_entry_will_be_ignored" xml:space="preserve">
+    <value>Faltan detalles de {0} en la línea {1}; se ignorará esta entrada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_CreateCache_Retention_times_in__0__do_not_state_their_units__read_as_minutes" xml:space="preserve">
+    <value>Los tiempos de retención de {0} no indican sus unidades (detectado por primera vez en la línea {1}, para "{2}"). Parecen estar en formato MS-DIAL, por lo que se leyeron como minutos. Puede editar el archivo y usar "RetentionTimeMins:" o "RetentionTimeSecs:" para indicar las unidades antes de volver a importarlo.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_CreateCache_Retention_times_in__0__do_not_state_their_units__read_as_seconds" xml:space="preserve">
+    <value>Los tiempos de retención de {0} no indican sus unidades (detectado por primera vez en la línea {1}, para "{2}"), por lo que se leyeron como segundos. Puede editar el archivo y usar "RetentionTimeMins:" o "RetentionTimeSecs:" para indicar las unidades antes de volver a importarlo.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteLibrary_ReadFromDatabase_Reading_entries_from__0__library" xml:space="preserve">
+    <value>Leyendo entradas de la biblioteca {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteLibrary_ReadFromDatabase_Reading_retention_times_from__0_" xml:space="preserve">
+    <value>Leyendo tiempos de retención de {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BiblioSpecLiteLibrary_ReadFromDatabase_The_library__0__has_no__1__table" xml:space="preserve">
+    <value>La biblioteca {0} no tiene la tabla {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="NistLibraryBase_ParseName_Failed_to_understand_entry___0___starting_at_line__1_" xml:space="preserve">
+    <value>No se pudo interpretar la entrada "{0}" que comienza en la línea {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannHelpers_RunSearch_Generating_predicted_spectral_library_from_FASTA___" xml:space="preserve">
+    <value>Generando biblioteca espectral predicha a partir de FASTA...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DiannHelpers_RunSearch_Searching_DIA_files_against_predicted_library___" xml:space="preserve">
+    <value>Buscando en los archivos DIA con la biblioteca predicha...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyProgressMonitor_GetTaskName_Fine_tuning_the_model" xml:space="preserve">
+    <value>Ajuste fino del modelo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyProgressMonitor_GetTaskName_First_pass_FDR" xml:space="preserve">
+    <value>FDR de primera pasada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyProgressMonitor_GetTaskName_Predicting_the_library" xml:space="preserve">
+    <value>Predicción de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyProgressMonitor_GetTaskName_Predicting_the_training_library" xml:space="preserve">
+    <value>Predicción de la biblioteca de entrenamiento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyProgressMonitor_GetTaskName_Re_scoring_files" xml:space="preserve">
+    <value>Nueva puntuación de archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyProgressMonitor_GetTaskName_Scoring_files" xml:space="preserve">
+    <value>Puntuación de archivos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="OspreyProgressMonitor_GetTaskName_Second_pass_FDR" xml:space="preserve">
+    <value>La FDR de segunda pasada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

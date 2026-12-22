@@ -47,24 +47,37 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
             public override string ToString()
             {
+                return GetText(LabelFormat.DISPLAY);
+            }
+
+            public string AuditLogText
+            {
+                get { return GetText(LabelFormat.AUDIT_LOG); }
+            }
+
+            private string GetText(LabelFormat labelFormat)
+            {
                 char aa = (Mod.AAs != null) ? Mod.AAs.FirstOrDefault() : '\0';
                 double modMass = AbstractModificationMatcher.GetDefaultModMass(aa, Mod);
                 var sb = new StringBuilder();
                 sb.Append(Mod.AAs);
                 sb.Append('[');
-                sb.Append(Math.Round(modMass, 1));
+                sb.Append(labelFormat.Number(Math.Round(modMass, 1)));
                 sb.Append(']');
                 if (ModificationType.HasValue)
                 {
                     sb.Append(' ');
+                    string typeKey;
                     if (ModificationType == ModType.heavy)
-                        sb.Append(PeptideSearchResources.ListBoxModification_ToString__isotopic_label_);
+                        typeKey = nameof(PeptideSearchResources.ListBoxModification_ToString__isotopic_label_);
                     else if (Mod.IsVariable)
-                        sb.Append(PeptideSearchResources.ListBoxModification_ToString__variable_);
+                        typeKey = nameof(PeptideSearchResources.ListBoxModification_ToString__variable_);
                     else
-                        sb.Append(PeptideSearchResources.ListBoxModification_ToString__fixed_);
+                        typeKey = nameof(PeptideSearchResources.ListBoxModification_ToString__fixed_);
+                    sb.Append(labelFormat.Resource(PeptideSearchResources.ResourceManager, typeKey));
                 }
-                return string.Format(Resources.AbstractModificationMatcherFoundMatches__0__equals__1__, Mod.Name, sb);
+                return labelFormat.Resource(Resources.ResourceManager,
+                    nameof(Resources.AbstractModificationMatcherFoundMatches__0__equals__1__), Mod.Name, sb.ToString());
             }
 
             public bool Equals(ListBoxModification other)
@@ -88,7 +101,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         public MatchModificationsSettings ModificationSettings
         {
-            get { return new MatchModificationsSettings(CheckedModifications.ToList()); }
+            get
+            {
+                return new MatchModificationsSettings(modificationsListBox.CheckedItems.Cast<ListBoxModification>()
+                    .Select(item => item.AuditLogText).ToList());
+            }
         }
 
         public class MatchModificationsSettings
@@ -142,9 +159,16 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         public IEnumerable<string> UnmatchedModifications => unmatchedListBox.Items.Cast<string>();
 
+        /// <summary>
+        /// Fills the lists of modifications for the document. Modifications the user checked before
+        /// stay checked, unless a <paramref name="preset"/> is being applied: then the preset's
+        /// modifications are checked, or the document's when the preset does not list any.
+        /// </summary>
         public bool Initialize(SrmDocument document, SearchSettingsPreset preset = null)
         {
             Document = document;
+            var previouslyChecked = modificationsListBox.CheckedItems.Cast<ListBoxModification>().ToHashSet();
+            bool hadItems = modificationsListBox.Items.Count > 0;
 
             if (!ImportPeptideSearch.HasDocLib && !ImportPeptideSearch.IsDDASearch)
                 return false;
@@ -183,6 +207,14 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     .Concat(preset.HeavyModifications.Select(m => m.Name))
                     .ToHashSet();
                 CheckedModifications = presetModNames;
+            }
+            else if (preset == null && hadItems)
+            {
+                for (int i = 0; i < modificationsListBox.Items.Count; ++i)
+                {
+                    modificationsListBox.SetItemChecked(i,
+                        previouslyChecked.Contains((ListBoxModification) modificationsListBox.Items[i]));
+                }
             }
 
             return modificationsListBox.Items.Count > 0 || unmatchedListBox.Items.Count > 0;

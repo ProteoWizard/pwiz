@@ -1,0 +1,609 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <metadata name="modeUIHandler.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>17, 17</value>
+  </metadata>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
+  <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="btnCancel.Text" xml:space="preserve">
+    <value>Cancelar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnOk.Text" xml:space="preserve">
+    <value>Aceptar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabGeneral.Text" xml:space="preserve">
+    <value>Predicción</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabFilter.Text" xml:space="preserve">
+    <value>Filtro</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabLibrary.Text" xml:space="preserve">
+    <value>Biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnEditSpectrumFilter.Text" xml:space="preserve">
+    <value>&amp;Editar...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label13.Text" xml:space="preserve">
+    <value>Filtrado a&amp;vanzado:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="helpTip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>155, 17</value>
+  </metadata>
+  <data name="cbxTriggeredAcquisition.Text" xml:space="preserve">
+    <value>Adquisición de &amp;cromatogramas activada</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbxTriggeredAcquisition.ToolTip" xml:space="preserve">
+    <value>Indica que puede haber grandes huecos en los tiempos de retención en los que se adquirieron espectros para determinados analitos.
+Los picos se truncarán para que no se solapen con estos huecos y no se realizará la sustracción del fondo.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMaxInclusions.ToolTip" xml:space="preserve">
+    <value>Número máximo de ventanas de inclusión medidas por el instrumento
+de destino durante el barrido multiplexado.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label21.Text" xml:space="preserve">
+    <value>Límite de &amp;inclusiones del firmware:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label30.Text" xml:space="preserve">
+    <value>min</value>
+  </data>
+  <data name="label31.Text" xml:space="preserve">
+    <value>min</value>
+  </data>
+  <data name="label33.Text" xml:space="preserve">
+    <value>Tiempo má&amp;x.:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label34.Text" xml:space="preserve">
+    <value>Tiempo mí&amp;n.:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMaxTime.ToolTip" xml:space="preserve">
+    <value>Tiempo máximo permitido en los cromatogramas, independientemente de cómo
+se adquirieron.  Establecerlo puede ahorrar memoria y espacio en disco
+que se usarían en partes del gradiente sin interés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMinTime.ToolTip" xml:space="preserve">
+    <value>Tiempo mínimo permitido en los cromatogramas, independientemente de cómo
+se adquirieron.  Establecerlo puede ahorrar memoria y espacio en disco
+que se usarían en partes del gradiente sin interés.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label26.Text" xml:space="preserve">
+    <value>m/z</value>
+  </data>
+  <data name="label25.Text" xml:space="preserve">
+    <value>m/z</value>
+  </data>
+  <data name="label24.Text" xml:space="preserve">
+    <value>m/z</value>
+  </data>
+  <data name="cbDynamicMinimum.Text" xml:space="preserve">
+    <value>m/z mín. &amp;dinámico del producto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbDynamicMinimum.ToolTip" xml:space="preserve">
+    <value>Si está marcada, el valor mínimo de m/z de los iones producto se calcula
+dinámicamente a partir del m/z del precursor mediante una ecuación específica
+proporcionada por Thermo-Scientific para instrumentos LTQ</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMaxTrans.ToolTip" xml:space="preserve">
+    <value>Número máximo total de transiciones que el instrumento de destino puede
+medir en una sola inyección, o en blanco si no se aplica ningún máximo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label17.Text" xml:space="preserve">
+    <value>Límite de transiciones del &amp;firmware:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMzMatchTolerance.ToolTip" xml:space="preserve">
+    <value>Diferencia máxima para hacer coincidir los valores de m/z de las transiciones
+del método del instrumento con los valores de m/z predichos de las transiciones.
+(Solo se aplica a datos SRM y de MS/MS dirigida.)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblMethodMatchTolerance.Text" xml:space="preserve">
+    <value>&amp;Tolerancia de m/z del método:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label10.Text" xml:space="preserve">
+    <value>m/z má&amp;x.:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label11.Text" xml:space="preserve">
+    <value>m/&amp;z mín.:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMaxMz.ToolTip" xml:space="preserve">
+    <value>Valor máximo de m/z medible por el instrumento de destino</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMinMz.ToolTip" xml:space="preserve">
+    <value>Valor mínimo de m/z medible por el instrumento de destino</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabInstrument.Text" xml:space="preserve">
+    <value>Instrumento</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabFullScan.Text" xml:space="preserve">
+    <value>Barrido completo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabIonMobility.Text" xml:space="preserve">
+    <value>Movilidad iónica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label19.Text" xml:space="preserve">
+    <value>&amp;Voltaje de compensación:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label20.Text" xml:space="preserve">
+    <value>Biblioteca de &amp;optimización:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelOptimizeType.Text" xml:space="preserve">
+    <value>O&amp;ptimizar por:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="helpTip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>155, 17</value>
+  </metadata>
+  <data name="comboOptimizeType.Items" xml:space="preserve">
+    <value>Precursor</value>
+  </data>
+  <data name="comboOptimizeType.Items1" xml:space="preserve">
+    <value>Transición</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboOptimizeType.ToolTip" xml:space="preserve">
+    <value>Especifica si la optimización se realiza para el total de todas las transiciones
+de cada precursor o para cada transición por separado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbUseOptimized.Text" xml:space="preserve">
+    <value>&amp;Usar valores de optimización si existen</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbUseOptimized.ToolTip" xml:space="preserve">
+    <value>Si está marcada, los valores de optimización de CE o DP medidos se
+usarán para seleccionar el valor exportado en métodos y listas de
+transiciones. Se elegirá el valor que produzca el área total de pico
+máxima.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboDeclusterPotential.ToolTip" xml:space="preserve">
+    <value>Ecuación lineal usada para predecir el potencial de desagrupamiento (DP) óptimo
+de cada precursor a partir de su relación masa/carga. Los péptidos con marcaje isotópico
+usan el DP predicho para la forma no marcada. (Solo instrumentos AB)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label12.Text" xml:space="preserve">
+    <value>Potencial de &amp;desagrupamiento:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboCollisionEnergy.ToolTip" xml:space="preserve">
+    <value>Ecuación lineal usada para predecir la energía de colisión (CE) óptima
+de cada precursor a partir de su relación masa/carga. Los péptidos con marcaje
+isotópico usan la CE predicha para la forma no marcada.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label7.Text" xml:space="preserve">
+    <value>Energía de &amp;colisión:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboIonMass.Items" xml:space="preserve">
+    <value>Monoisotópica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboIonMass.Items1" xml:space="preserve">
+    <value>Promedio</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboIonMass.ToolTip" xml:space="preserve">
+    <value>Estrategia de cálculo de la masa molecular (monoisotópica o promedio)
+que se usa para calcular todas las masas de los iones producto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label2.Text" xml:space="preserve">
+    <value>Masa del &amp;ion producto:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboPrecursorMass.Items" xml:space="preserve">
+    <value>Monoisotópica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboPrecursorMass.Items1" xml:space="preserve">
+    <value>Promedio</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboPrecursorMass.ToolTip" xml:space="preserve">
+    <value>Estrategia de cálculo de la masa molecular (monoisotópica o promedio)
+que se usa para calcular todas las masas de los precursores</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label1.Text" xml:space="preserve">
+    <value>Masa del &amp;precursor:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbExclusionUseDIAWindow.Text" xml:space="preserve">
+    <value>&amp;Usar la ventana de precursor DIA para la exclusión</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbExclusionUseDIAWindow.ToolTip" xml:space="preserve">
+    <value>Si está marcada, la ventana de exclusión del precursor se toma de la configuración de Barrido completo en lugar de ser simétrica alrededor del m/z del precursor. Se recomienda para datos DIA/SWATH.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lbMZ.Text" xml:space="preserve">
+    <value>m/z</value>
+  </data>
+  <data name="tabPage1.Text" xml:space="preserve">
+    <value>Péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label5.Text" xml:space="preserve">
+    <value>Cargas del &amp;precursor:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textPeptideIonTypes.ToolTip" xml:space="preserve">
+    <value>Lista separada por comas de tipos de ion producto (a, b, c, x, y, z, z., z', p para precursor) que se usan
+para calcular los posibles iones producto. z. y z' representan el ion radical z+1 y el ion z+2. Suelen encontrarse en experimentos ExD.
+Como alternativa, se pueden usar z* y z".</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="groupBox1.Text" xml:space="preserve">
+    <value>Selección de iones producto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnEditSpecialTransitions.Text" xml:space="preserve">
+    <value>&amp;Editar lista...</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="btnEditSpecialTransitions.ToolTip" xml:space="preserve">
+    <value>Editar la lista de iones producto especiales disponibles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label18.Text" xml:space="preserve">
+    <value>Iones e&amp;speciales:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="listAlwaysAdd.ToolTip" xml:space="preserve">
+    <value>Conjunto de iones producto especiales que se miden si están presentes, incluso fuera
+del intervalo filtrado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboRangeFrom.ToolTip" xml:space="preserve">
+    <value>Ion producto inicial de un intervalo filtrado de iones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label3.Text" xml:space="preserve">
+    <value>&amp;Desde:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboRangeTo.ToolTip" xml:space="preserve">
+    <value>Punto final de un intervalo filtrado de iones producto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label4.Text" xml:space="preserve">
+    <value>&amp;Hasta:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label6.Text" xml:space="preserve">
+    <value>Cargas de &amp;iones:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label8.Text" xml:space="preserve">
+    <value>&amp;Tipos de ion:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textPeptidePrecursorCharges.ToolTip" xml:space="preserve">
+    <value>Lista separada por comas de estados de carga que se usan para calcular
+las relaciones masa/carga de los precursores</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textPeptideIonCharges.ToolTip" xml:space="preserve">
+    <value>Lista separada por comas de estados de carga que se usan para calcular
+las relaciones masa/carga de los iones producto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="tabPage2.Text" xml:space="preserve">
+    <value>Moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textSmallMoleculeFragmentAdducts.ToolTip" xml:space="preserve">
+    <value>Aductos:
+    
+Las fórmulas de iones pueden contener una descripción del aducto con la notación estándar de facto que se muestra en http://fiehnlab.ucdavis.edu/staff/kind/Metabolomics/MS-Adduct-Calculator (p. ej., "C47H51NO14[M+IsoProp+H]").
+
+Cuando solo se conoce la carga del ion (caso frecuente con los fragmentos), se pueden usar aductos de solo carga como "[M+]" (z=1), "[M-]" (z=-1), "[M+3]" (z=3), etc.
+
+Se admiten multiplicadores (p. ej., el "2" de "[2M+K]") y marcajes isotópicos (p. ej., el "2Cl37" de "[M2Cl37+H]").
+
+Los componentes de aducto reconocidos incluyen los símbolos químicos normales y:
+ACN (C2H3N), DMSO (C2H6OS), FA (CH2O2), Hac (CH3COOH), TFA (C2HF3O2), IsoProp (C3H8O), MeOH (CH3OH), Cl37 (Cl'), Br81 (Br'), H2 (H'), C13 (C'), N15 (N'), O17 (O"), O18 (O')
+
+Los estados de carga se infieren de la presencia de estos componentes de aducto:
+H (+1), K (+1), Na (+1), Li (+1), Br (-1), Cl (-1), F (-1), CH3COO (-1), HCOO (-1), NH4 (+1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelSmallMoleculeFragmentAdducts.Text" xml:space="preserve">
+    <value>Aductos de fragme&amp;nto:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textSmallMoleculeIonTypes.ToolTip" xml:space="preserve">
+    <value>Lista separada por comas de tipos de ion producto (f para fragmento, p para precursor) que se usan para filtrar bibliotecas espectrales, etc.
+</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="labelSmallMoleculeIonTypes.Text" xml:space="preserve">
+    <value>&amp;Tipos de ion:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textSmallMoleculePrecursorAdducts.ToolTip" xml:space="preserve">
+    <value>Aductos:
+    
+Las fórmulas de iones pueden contener una descripción del aducto con la notación estándar de facto que se muestra en http://fiehnlab.ucdavis.edu/staff/kind/Metabolomics/MS-Adduct-Calculator (p. ej., "C47H51NO14[M+IsoProp+H]").
+
+Cuando solo se conoce la carga del ion (caso frecuente con los fragmentos), se pueden usar aductos de solo carga como "[M+]" (z=1), "[M-]" (z=-1), "[M+3]" (z=3), etc.
+
+Se admiten multiplicadores (p. ej., el "2" de "[2M+K]") y marcajes isotópicos (p. ej., el "2Cl37" de "[M2Cl37+H]").
+
+Los componentes de aducto reconocidos incluyen los símbolos químicos normales y:
+ACN (C2H3N), DMSO (C2H6OS), FA (CH2O2), Hac (CH3COOH), TFA (C2HF3O2), IsoProp (C3H8O), MeOH (CH3OH), Cl37 (Cl'), Br81 (Br'), H2 (H'), C13 (C'), N15 (N'), O17 (O"), O18 (O')
+
+Los estados de carga se infieren de la presencia de estos componentes de aducto:
+H (+1), K (+1), Na (+1), Li (+1), Br (-1), Cl (-1), F (-1), CH3COO (-1), HCOO (-1), NH4 (+1)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lblSmallMoleculePrecursorAdducts.Text" xml:space="preserve">
+    <value>&amp;Aductos de precursor:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textExclusionWindow.ToolTip" xml:space="preserve">
+    <value>Ventana de m/z alrededor del m/z del precursor dentro de la cual se excluyen
+las transiciones, o en blanco. Una ventana de 20 excluirá todas las transiciones
+situadas a menos de 10 a cada lado del m/z del precursor.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAutoSelect.Text" xml:space="preserve">
+    <value>Seleccionar &amp;automáticamente todas las transiciones coincidentes</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbAutoSelect.ToolTip" xml:space="preserve">
+    <value>Si está marcada, las transiciones de los péptidos se eligen automáticamente
+según la configuración de filtro y de biblioteca especificada. De lo contrario, toda la selección
+de transiciones debe hacerse editando manualmente el documento.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="lbPrecursorMzWindow.Text" xml:space="preserve">
+    <value>Ventana de e&amp;xclusión de m/z del precursor:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label23.Text" xml:space="preserve">
+    <value>U&amp;nidades de tolerancia:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="comboToleranceUnits.Items" xml:space="preserve">
+    <value>m/z</value>
+  </data>
+  <data name="comboToleranceUnits.Items1" xml:space="preserve">
+    <value>ppm</value>
+  </data>
+  <data name="label9.Text" xml:space="preserve">
+    <value>Tolerancia de coincidencia de &amp;iones:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label22.Text" xml:space="preserve">
+    <value>iones producto como mínimo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textMinIonCount.ToolTip" xml:space="preserve">
+    <value>Seleccionar precursores con al menos este número de transiciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioAllAndFiltered.Text" xml:space="preserve">
+    <value>De cargas y tipos de ion filtrados más iones prod&amp;ucto filtrados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioAllAndFiltered.ToolTip" xml:space="preserve">
+    <value>Aplicar solo las cargas y los tipos de ion de la pestaña Filtro a
+la selección de picos MS/MS que coinciden con iones para la ordenación por rango, pero
+agregar también todos los iones producto que cumplan el filtro completo, si no
+se encuentran en la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioFiltered.Text" xml:space="preserve">
+    <value>De iones pro&amp;ducto filtrados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioFiltered.ToolTip" xml:space="preserve">
+    <value>Aplicar los parámetros de la pestaña Filtro a la selección de picos MS/MS
+que coinciden con iones para la ordenación por rango</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioAll.Text" xml:space="preserve">
+    <value>De &amp;cargas y tipos de ion filtrados</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="radioAll.ToolTip" xml:space="preserve">
+    <value>Aplicar solo las cargas y los tipos de ion de la pestaña Filtro a
+la selección de picos MS/MS que coinciden con iones para la ordenación por rango</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label14.Text" xml:space="preserve">
+    <value>&amp;Seleccionar:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="label15.Text" xml:space="preserve">
+    <value>iones producto</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textIonCount.ToolTip" xml:space="preserve">
+    <value>Seleccionar este número de transiciones para cada precursor según el rango de intensidad
+de los picos del espectro de la biblioteca</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="textTolerance.ToolTip" xml:space="preserve">
+    <value>Diferencia máxima permitida al hacer coincidir los valores de m/z predichos de los iones
+producto con los valores de m/z de los picos medidos de la biblioteca espectral MS/MS</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbLibraryPick.Text" xml:space="preserve">
+    <value>Si hay un e&amp;spectro de biblioteca disponible, seleccionar sus iones más intensos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="cbLibraryPick.ToolTip" xml:space="preserve">
+    <value>Si está marcada, el filtro de transiciones se basa en los picos de la biblioteca espectral MS/MS
+siempre que los péptidos coincidan con un espectro de la biblioteca.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <metadata name="helpTip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>155, 17</value>
+  </metadata>
+  <metadata name="contextMenuStripPrecursorAdduct.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>248, 17</value>
+  </metadata>
+  <metadata name="contextMenuStripFragmentAdduct.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>486, 17</value>
+  </metadata>
+  <metadata name="$this.Localizable" type="System.Boolean, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>True</value>
+  </metadata>
+  <metadata name="$this.TrayHeight" type="System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>97</value>
+  </metadata>
+  <data name="$this.Text" xml:space="preserve">
+    <value>Configuración de transiciones</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

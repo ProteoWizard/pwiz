@@ -1,0 +1,390 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="AbstractPanoramaPublishClient_UploadSharedZipFile_Document_import_was_cancelled_on_the_server__Would_you_like_to_go_to_Panorama_" xml:space="preserve">
+    <value>La importación del documento se canceló en el servidor. ¿Desea ir a Panorama?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractPanoramaPublishClient_UploadSharedZipFile_Upload_succeeded__would_you_like_to_view_the_file_in_Panorama_" xml:space="preserve">
+    <value>La carga se realizó correctamente. ¿Desea ver el archivo en Panorama?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Adduct_ApplyToMolecule_Adduct___0___calls_for_labeling_more__1__atoms_than_are_found_in_the_molecule__2_" xml:space="preserve">
+    <value>El aducto "{0}" requiere marcar más átomos de {1} de los que hay en la molécula {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Adduct_ParseDescription_isotope_error" xml:space="preserve">
+    <value>No se pudo analizar la descripción de marcaje isotópico "{0}" en la descripción de aducto "{1}".
+Los marcajes isotópicos de las descripciones de aducto deben indicarse como recuentos de isótopos (p. ej., "2Cl37" o "2Cl374N15")
+o como un desplazamiento de masa (p. ej., "1.234" o "(-1.234)").
+Isótopos reconocidos: {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AdlerChecksum_MakeForBuff_Invalid_byte_buffer_for_checksum" xml:space="preserve">
+    <value>Búfer de bytes no válido para la suma de comprobación.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AdlerChecksum_MakeForFile_Failure_attempting_to_calculate_a_checksum_for_the_file__0__" xml:space="preserve">
+    <value>Error al intentar calcular una suma de comprobación del archivo {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AdlerChecksum_MakeForString_Invalid_string___0___for_checksum" xml:space="preserve">
+    <value>Cadena "{0}" no válida para la suma de comprobación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AdlerChecksum_ToString_Unknown" xml:space="preserve">
+    <value>Desconocido</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BioMassCalc_ApplyAdductToFormula_Failed_parsing_adduct_description___0____declared_charge__1__does_not_agree_with_calculated_charge__2_" xml:space="preserve">
+    <value>No se pudo analizar la descripción de aducto "{0}": la carga declarada {1} no coincide con la carga calculada {2}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="BioMassCalc_FormatArgumentException__Supported_chemical_symbols_include__" xml:space="preserve">
+    <value> Símbolos químicos admitidos: </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ClipboardEx_GetData_ClipboardEx_implementation_problem" xml:space="preserve">
+    <value>Problema de implementación de ClipboardEx</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ClipboardHelper_GetCopyErrorMessage_Failed_setting_data_to_clipboard_" xml:space="preserve">
+    <value>No se pudieron copiar los datos en el Portapapeles.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ClipboardHelper_GetOpenClipboardMessage_The_process__0__ID__1__has_the_clipboard_open" xml:space="preserve">
+    <value>El proceso '{0}' (ID = {1}) tiene abierto el Portapapeles.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ClipboardHelper_GetPasteErrorMessage_Failed_getting_data_from_the_clipboard_" xml:space="preserve">
+    <value>No se pudieron obtener los datos del Portapapeles.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Could_not_open_web_Browser_to_show_link_" xml:space="preserve">
+    <value>No se pudo abrir el explorador web para mostrar el vínculo:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataGridViewPasteHandler_ClearCells_Cleared__0___1__rows" xml:space="preserve">
+    <value>Se borraron {0}/{1} filas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataGridViewPasteHandler_DataGridViewOnKeyDown_Clear_cells" xml:space="preserve">
+    <value>Borrar celdas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataGridViewPasteHandler_DataGridViewOnKeyDown_Paste" xml:space="preserve">
+    <value>Pegar</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataGridViewPasteHandler_Paste_Pasting_row__0_" xml:space="preserve">
+    <value>Pegando la fila {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DataGridViewPasteHandler_TryConvertValue_Error_converting___0___to_required_type___1_" xml:space="preserve">
+    <value>Error al convertir '{0}' al tipo requerido: {1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DirectoryEx_DirectoryCopy_Source_directory_does_not_exist_or_could_not_be_found__" xml:space="preserve">
+    <value>El directorio de origen no existe o no se encontró: </value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileSaver_CanSave_Cannot_save_to__0__Check_the_path_to_make_sure_the_directory_exists" xml:space="preserve">
+    <value>No se puede guardar en {0}. Compruebe la ruta para asegurarse de que el directorio existe.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileSaver_CanSave_Cannot_save_to__0__The_file_is_read_only" xml:space="preserve">
+    <value>No se puede guardar en {0}. El archivo es de solo lectura.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileStreamManager_CreateStream_Unexpected_error_opening__0__" xml:space="preserve">
+    <value>Error inesperado al abrir {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileStreamManager_GetTempFileName_Access_Denied__unable_to_create_a_file_in_the_folder___0____Adjust_the_folder_write_permissions_or_retry_the_operation_after_moving_or_copying_files_to_a_different_folder_" xml:space="preserve">
+    <value>Acceso denegado: no se puede crear un archivo en la carpeta "{0}". Ajuste los permisos de escritura de la carpeta o reintente la operación después de mover o copiar los archivos a otra carpeta.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileStreamManager_GetTempFileName_Failed_attempting_to_create_a_temporary_file_in_the_folder__0__with_the_following_error_" xml:space="preserve">
+    <value>No se pudo crear un archivo temporal en la carpeta {0}; se produjo el siguiente error:</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="FileStreamManager_GetTempFileName_Win32_Error__0__" xml:space="preserve">
+    <value>Error de Win32: {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Helpers_MakeXmlId_Failure_creating_XML_ID_Input_string_may_not_be_empty" xml:space="preserve">
+    <value>Error al crear el ID de XML. La cadena de entrada no puede estar vacía.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HistogramHelper_CreateAndShowFindResults_Only_showing__0___1__peptides" xml:space="preserve">
+    <value>Solo se muestran {0}/{1} péptidos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HtmlFragment_HtmlFragment_No_data_specified" xml:space="preserve">
+    <value>No se especificaron datos</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HtmlFragment_HtmlFragment_StartFragment_is_already_declared" xml:space="preserve">
+    <value>StartFragment ya está declarado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HtmlFragment_HtmlFragment_StartFragment_must_be_declared_before_EndFragment" xml:space="preserve">
+    <value>StartFragment debe declararse antes que EndFragment</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HtmlFragment_HtmlFragment_StartHtml_is_already_declared" xml:space="preserve">
+    <value>StartHtml ya está declarado</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="HtmlFragment_HtmlFragment_StartHTML_must_be_declared_before_endHTML" xml:space="preserve">
+    <value>StartHTML debe declararse antes de endHTML</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="IonInfo_AdductTips_" xml:space="preserve">
+    <value>Aductos:
+    
+Las fórmulas de iones pueden contener una descripción de aducto en la notación estándar de facto que se muestra en http://fiehnlab.ucdavis.edu/staff/kind/Metabolomics/MS-Adduct-Calculator (p. ej., "C47H51NO14[M+IsoProp+H]").
+
+Cuando solo se conoce la carga del ion (lo habitual en los fragmentos), pueden usarse aductos que solo indican la carga, como "[M+]" (z=1), "[M-]" (z=-1), "[M+3]" (z=3), etc.
+
+Se admiten multiplicadores (p. ej., el "2" de "[2M+K]") y marcajes isotópicos (p. ej., el "2Cl37" de "[M2Cl37+H]").
+
+Los componentes de aducto reconocidos incluyen los símbolos químicos habituales y:{0}
+
+Los estados de carga se deducen de la presencia de estos componentes de aducto:{1}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModeUIAwareFormHelper_EnableNeededButtonsForModeUI_Cannot_switch_to_molecule_interface_because_the_current_document_contains_proteomics_data_" xml:space="preserve">
+    <value>No se puede cambiar a la interfaz de moléculas porque el documento actual contiene datos de proteómica.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModeUIAwareFormHelper_EnableNeededButtonsForModeUI_Cannot_switch_to_proteomics_interface_because_the_current_document_contains_small_molecules_data_" xml:space="preserve">
+    <value>No se puede cambiar a la interfaz de proteómica porque el documento actual contiene datos de moléculas no proteómicas.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModeUIAwareFormHelper_EnableNeededButtonsForModeUI_Would_you_like_to_create_a_new_document_" xml:space="preserve">
+    <value>¿Desea crear un documento nuevo?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModeUIAwareFormHelper_SetModeUIToolStripButtons_Mixed_interface" xml:space="preserve">
+    <value>Interfaz mixta</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModeUIAwareFormHelper_SetModeUIToolStripButtons_Only_show_menus_and_controls_appropriate_to_proteomics_analysis" xml:space="preserve">
+    <value>Mostrar solo los menús y controles adecuados para el análisis proteómico</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModeUIAwareFormHelper_SetModeUIToolStripButtons_Only_show_menus_and_controls_appropriate_to_small_molecule_analysis" xml:space="preserve">
+    <value>Mostrar solo los menús y controles adecuados para el análisis de moléculas no proteómicas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModeUIAwareFormHelper_SetModeUIToolStripButtons_Proteomics_interface" xml:space="preserve">
+    <value>Interfaz de proteómica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModeUIAwareFormHelper_SetModeUIToolStripButtons_Show_all_menus_and_controls" xml:space="preserve">
+    <value>Mostrar todos los menús y controles</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ModeUIAwareFormHelper_SetModeUIToolStripButtons_Small_Molecules_interface" xml:space="preserve">
+    <value>Interfaz de moléculas</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="MultiFileAsynchronousDownloadClient_DownloadFileAsync_Downloading__0_" xml:space="preserve">
+    <value>Descargando {0}</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PooledFileStream_Connect_The_file__0__has_been_modified_since_it_was_first_opened" xml:space="preserve">
+    <value>El archivo {0} se ha modificado desde que se abrió por primera vez.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="PublishDocumentDlg_UploadSharedZipFile_Uploading_File" xml:space="preserve">
+    <value>Cargando archivo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Server_GetKey___anonymous_" xml:space="preserve">
+    <value> (anónimo)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Server_ReadXml_A_Panorama_server_must_be_specified" xml:space="preserve">
+    <value>Se debe especificar un servidor de Panorama.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="Server_ReadXml_Server_URL_is_corrupt" xml:space="preserve">
+    <value>La URL del servidor está dañada.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="WebHelpers_PostToLink_Failure_saving_temporary_post_data_to_disk_" xml:space="preserve">
+    <value>No se pudieron guardar en el disco los datos POST temporales.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="XmlElementHelper_XmlElementHelper_The_class__0__has_no__1__" xml:space="preserve">
+    <value>La clase {0} no tiene {1}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="XmlUtil_GetInvalidDataMessage_It_may_have_been_truncated_during_file_transfer" xml:space="preserve">
+    <value>Es posible que se haya truncado durante la transferencia del archivo.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="XmlUtil_GetInvalidDataMessage_The_file_does_not_appear_to_be_valid_XML" xml:space="preserve">
+    <value>El archivo no parece ser un XML válido.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="XmlUtil_GetInvalidDataMessage_The_file_is_empty" xml:space="preserve">
+    <value>El archivo está vacío.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="XmlUtil_WriteElements_Attempt_to_serialize_list_containing_invalid_type__0__" xml:space="preserve">
+    <value>Intento de serializar una lista que contiene el tipo no válido {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="XmlUtil_WriteElements_Attempt_to_serialize_list_missing_an_element" xml:space="preserve">
+    <value>Intento de serializar una lista a la que le falta un elemento.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ParsedMolecule_SplitFormulaAndMasses_Cannot_parse___0___as_a_mass_offset_in_the_text___1___" xml:space="preserve">
+    <value>No se puede analizar "{0}" como desplazamiento de masa en el texto "{1}"</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractPanoramaPublishClient_UploadSharedZipFile_Would_you_like_to_go_to_Panorama_" xml:space="preserve">
+    <value>¿Desea ir a Panorama?</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="AbstractPanoramaPublishClient_UploadSharedZipFile_An_import_error_occurred_on_the_Panorama_server__0__" xml:space="preserve">
+    <value>Se produjo un error de importación en el servidor de Panorama {0}.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DsvStreamReader_this_Header__0__not_found_in_DSV_file_" xml:space="preserve">
+    <value>No se encontró el encabezado {0} en el archivo DSV.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DsvStreamReader_DsvStreamReader_Stream_is_null_or_empty_" xml:space="preserve">
+    <value>El flujo es nulo o está vacío.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="DsvStreamReader_DsvStreamReader_Empty_stream_" xml:space="preserve">
+    <value>Flujo vacío.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ClipboardHelper_GetGenericClipboardErrorMessage_Failed_accessing_the_clipboard_" xml:space="preserve">
+    <value>No se pudo acceder al Portapapeles.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

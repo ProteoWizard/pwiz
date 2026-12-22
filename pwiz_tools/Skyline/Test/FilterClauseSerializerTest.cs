@@ -103,10 +103,11 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void TestToFilterString()
         {
-            var frenchDataSchema = GetDataSchema(new DataSchemaLocalizer(CultureInfo.GetCultureInfo("fr"),
-                CultureInfo.GetCultureInfo("fr")));
+            // Turkish writes a decimal comma and has no translated resources, so the operator stays English
+            var turkishDataSchema = GetDataSchema(new DataSchemaLocalizer(CultureInfo.GetCultureInfo("tr"),
+                CultureInfo.GetCultureInfo("tr")));
             var serializer =
-                new FilterClauseSerializer(ColumnDescriptor.RootColumn(frenchDataSchema, typeof(SpectrumClass)));
+                new FilterClauseSerializer(ColumnDescriptor.RootColumn(turkishDataSchema, typeof(SpectrumClass)));
             var filterSpec = new FilterSpec(PropertyPath.Root.Property(nameof(SpectrumClass.Ms1Precursors)),
                 FilterOperations.OP_CONTAINS, PrecisionNumber.WithDecimalPlaces(400, 1));
             var text = serializer.ToFilterString(new[] { new FilterClause(new[] { filterSpec }) });

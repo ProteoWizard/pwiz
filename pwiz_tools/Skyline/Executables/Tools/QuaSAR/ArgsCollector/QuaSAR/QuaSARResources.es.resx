@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema
+
+    Version 1.3
+
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+
+    Example:
+
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">1.3</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1">this is my long string</data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+      [base64 mime encoded serialized .NET Framework object]
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+      [base64 mime encoded string representing a byte array form of the .NET Framework object]
+    </data>
+
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+      : System.Serialization.Formatters.Binary.BinaryFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+      : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+      : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+      : using a System.ComponentModel.TypeConverter
+      : and then encoded with base64 encoding.
+  -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="QuaSARCollector_CollectArgs_QuaSAR_requires_peak_areas_for_multiple_label_types_" xml:space="preserve">
+    <value>QuaSAR requiere áreas de pico para varios tipos de marcaje.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuaSARCollector_CollectArgs_QuaSAR_requires_peak_area_values___Input_report_format_may_be_incorrect_" xml:space="preserve">
+    <value>QuaSAR requiere valores de área del pico.  Es posible que el formato del informe de entrada sea incorrecto.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuaSARCollector_CollectArgs_QuaSAR_requires_peak_area_values___The_document_must_have_imported_data_" xml:space="preserve">
+    <value>QuaSAR requiere valores de área del pico.  El documento debe tener datos importados.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuaSARUI_VerifyArguments_Please_enter_a_title" xml:space="preserve">
+    <value>Introduzca un título</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuaSARUI_VerifyArguments_The_analyte_and_standard_cannot_be_the_same" xml:space="preserve">
+    <value>El analito y el estándar no pueden ser el mismo</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuaSARUI_VerifyArguments_Please_enter_the_units_label" xml:space="preserve">
+    <value>Introduzca la etiqueta de unidades</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuaSARUI_VerifyArguments_Please_enter_a_value_for_the_maximum_linear_scale" xml:space="preserve">
+    <value>Introduzca un valor para el máximo de la escala lineal</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuaSARUI_VerifyArguments_Please_enter_a_value_for_the_maximum_log_scale" xml:space="preserve">
+    <value>Introduzca un valor para el máximo de la escala logarítmica</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuaSARUI_VerifyArguments_Please_enter_a_value_for_the_AuDIT_CV_threshold" xml:space="preserve">
+    <value>Introduzca un valor para el umbral de CV de AuDIT</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuaSARUI_VerifyArguments_Please_enter_a_value_for_the_endogenous_confidence_level" xml:space="preserve">
+    <value>Introduzca un valor para el nivel de confianza endógeno</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="QuaSARUI_VerifyArguments_The_endogenous_confidence_interval_must_be_between_0_and_1" xml:space="preserve">
+    <value>El intervalo de confianza endógeno debe estar entre 0 y 1</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArgumentDocumentation_TITLE_The_title_to_be_displayed_on_each_calibration_plot" xml:space="preserve">
+    <value>Título que se mostrará en cada gráfico de calibración</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArgumentDocumentation_CVTABLE_If_checked_then_QuaSAR_generates_a_CV__coefficient_of_variation__table" xml:space="preserve">
+    <value>Si se activa, QuaSAR genera una tabla de CV (coeficiente de variación)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArgumentDocumentation_CALCURVES_If_checked_then_QuaSAR_generates_calibration_curves" xml:space="preserve">
+    <value>Si se activa, QuaSAR genera curvas de calibración</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArgumentDocumentation_LODLOQTABLE_If_checked_then_QuaSAR_generates_a_LOD_LOQ_table" xml:space="preserve">
+    <value>Si se activa, QuaSAR genera una tabla de LOD/LOQ</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArgumentDocumentation_PEAKAREAPLOTS_If_checked_then_QuaSAR_generates_peak_area_plots_with_Peak_Area_units_on_the_y_axis_and_analyte_concentration_on_the_x_axis" xml:space="preserve">
+    <value>Si se activa, QuaSAR genera gráficos de área del pico con la concentración del analito en el eje x y las unidades de área del pico en el eje y</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArgumentDocumentation_LODLOQCOMP_If_checked_then_QuaSAR_generates_a_table_comparing_multiple_methods_of_calculating_LOD_LOQ" xml:space="preserve">
+    <value>Si se activa, QuaSAR genera una tabla que compara varios métodos de cálculo de LOD/LOQ</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArgumentDocumentation_NUMBER_TRANSITIONS_Max_number_of_transitions_to_be_plotted_on_the_calibration_curves" xml:space="preserve">
+    <value>Número máximo de transiciones que se representarán en las curvas de calibración</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArgumentDocumentation_PAR_If_checked_then_use_peak_area_ratio__PAR__for_analysis__instead_of_concentration__with_PAR_on_the_y_axis_and_analyte_concentration_on_the_x_axis" xml:space="preserve">
+    <value>Si se activa, se usa la relación de áreas de pico (PAR) para el análisis (en lugar de la concentración), con la concentración del analito en el eje x y la PAR en el eje y</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArgumentDocumentation_MAXLINEAR_The_maximum_value_for_linear_scale_in_fmols_ul" xml:space="preserve">
+    <value>Valor máximo de la escala lineal en fmols/ul</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArgumentDocumentation_MAXLOG_The_maximum_value_for_log_scale_in_fmols_ul" xml:space="preserve">
+    <value>Valor máximo de la escala logarítmica en fmols/ul</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArgumentDocumentation_AUDIT_If_checked_then_QuaSAR_will_perform_AuDIT_for_interference_detection" xml:space="preserve">
+    <value>Si se activa, QuaSAR realiza AuDIT para detectar interferencias</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArgumentDocumentation_AUDITCVTHRESHOLD_For_AuDIT_the_threshold_for_coefficient_of_variation_below_which_transition_is_quantification_worthy" xml:space="preserve">
+    <value>Para AuDIT, umbral del coeficiente de variación por debajo del cual la transición es apta para la cuantificación</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArgumentDocumentation_PERFORMENDOCALC_If_checked_then_QuaSAR_will_determine_if_the_peptide_has_endogenous_levels_and_will_provide_an_estimate_" xml:space="preserve">
+    <value>Si se activa, QuaSAR determina si el péptido tiene niveles endógenos y proporciona una estimación.</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+  <data name="ArgumentDocumentation_ENDOCONF_Confidence_level_for_endogenous_determination__between_0_and_1__typically_0_95_or_0_99_" xml:space="preserve">
+    <value>Nivel de confianza para la determinación endógena (entre 0 y 1, normalmente 0.95 o 0.99)</value>
+    <comment>Needs Review:New resource</comment>
+  </data>
+</root>

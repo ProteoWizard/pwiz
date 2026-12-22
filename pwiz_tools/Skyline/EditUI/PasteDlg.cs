@@ -18,6 +18,7 @@
  */
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -1069,7 +1070,7 @@ namespace pwiz.Skyline.EditUI
 
                     if (grid != null)
                     {
-                        extraInfo = grid.GetCopyText();
+                        extraInfo = grid.GetCopyText(GetColumnHeaderLogText);
 
                         if (col != null)
                         {
@@ -1088,6 +1089,19 @@ namespace pwiz.Skyline.EditUI
             }
             SelectedPath = newSelectedPath;
             DialogResult = DialogResult.OK;
+        }
+
+        /// <summary>
+        /// Audit log text for a column header, from the form's resources when the header is the
+        /// one designed for the column, or else from the resources the code sets headers from.
+        /// </summary>
+        private static string GetColumnHeaderLogText(DataGridViewColumn column)
+        {
+            var formResources = new ComponentResourceManager(typeof(PasteDlg));
+            var key = column.Name + @".HeaderText";
+            if (Equals(formResources.GetString(key), column.HeaderText))
+                return AuditLogFormat.Format(formResources, key);
+            return AuditLogTokens.FromLocalizedText(column.HeaderText, Resources.ResourceManager);
         }
 
         public override void CancelDialog()

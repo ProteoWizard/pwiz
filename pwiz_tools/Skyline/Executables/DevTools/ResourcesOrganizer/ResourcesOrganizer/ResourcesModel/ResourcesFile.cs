@@ -312,6 +312,13 @@ namespace ResourcesOrganizer.ResourcesModel
             for (int i = 0; i < entries.Count; i++)
             {
                 var entry = entries[i];
+                // The CSV only ever lists text, but a record shared by several files has no Name and
+                // matches on English alone, which would turn a typed value such as DockStyle "None" into
+                // a translation that cannot be parsed.
+                if (!entry.Invariant.IsLocalizableText)
+                {
+                    continue;
+                }
                 foreach (var record in records[entry.Invariant.Name!].Concat(records[string.Empty]))
                 {
                     if (!string.IsNullOrEmpty(record.File) && !FileMatchesRecord(record.File, RelativePath))

@@ -51,5 +51,29 @@ namespace Test
                 }
             }
         }
+
+        [TestMethod]
+        public void TestImportLocalizationCsvSkipsTypedValues()
+        {
+            const string file = "Form.resx";
+            var textKey = new InvariantResourceKey { Name = "label.Text", Value = "None" };
+            var dockKey = new InvariantResourceKey
+            {
+                Name = "label.Dock", Value = "None", File = file,
+                Type = "System.Windows.Forms.DockStyle, System.Windows.Forms"
+            };
+            var resourcesFile = new ResourcesFile(file)
+            {
+                Entries = [new ResourceEntry(textKey.Name, textKey), new ResourceEntry(dockKey.Name, dockKey)]
+            };
+            // A record shared by several files has no Name, so it matches on English alone
+            var record = new LocalizationCsvRecord { English = "None", Translation = "Нет" };
+            var imported = resourcesFile.ImportLocalizationRecords("ru", new[] { record }.ToLookup(r => r.Name),
+                out int matchCount, out _);
+
+            Assert.AreEqual(1, matchCount);
+            Assert.AreEqual("Нет", imported.FindEntry(textKey.Name)!.GetTranslation("ru")?.Value);
+            Assert.IsNull(imported.FindEntry(dockKey.Name)!.GetTranslation("ru"));
+        }
     }
 }

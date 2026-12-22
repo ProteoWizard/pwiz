@@ -656,6 +656,59 @@ namespace pwiz.Osprey.Test
             @"|Encoding\.GetEncoding\(\s*@?""(?i:utf-?8)""");
 
         /// <summary>
+        /// A file's length and times are read through <c>PathEx.GetTargetFileInfo</c> (or
+        /// <c>PathEx.GetTargetFileLength</c>) in Osprey and CarafeSharp production code, never
+        /// from a <c>FileInfo</c> made from a path or from <c>File.GetLastWriteTime</c>. Those
+        /// measure a symbolic link itself - length 0 on Windows, the length of the target path
+        /// on Unix, and the time the link was made - and a workflow manager such as Nextflow
+        /// stages every input as a link. A validity key built that way calls one unchanged
+        /// library two different libraries, or keeps a result after its input changed, and a
+        /// memory budget sized that way counts a multi-GB input as nothing. Opening the file
+        /// and asking the stream for its length is also correct and is not matched. A site
+        /// that must describe the link itself adds an inline comment beginning
+        /// <c>// FileInfo OK:</c> saying why.
+        /// </summary>
+        [TestMethod]
+        public void TestFileMetadataReadThroughPathEx()
+        {
+            string ospreyRoot = FindOspreySourceRoot();
+            string carafeRoot = Path.Combine(Path.GetDirectoryName(ospreyRoot) ?? string.Empty, "CarafeSharp");
+            Assert.IsTrue(Directory.Exists(carafeRoot), carafeRoot);
+            var violations = new List<string>();
+            foreach (string sourceRoot in new[] { ospreyRoot, carafeRoot })
+            {
+                foreach (var file in EnumerateProductionCsFiles(sourceRoot))
+                {
+                    string rel = Path.GetFileName(sourceRoot) + "/" + RelativePath(sourceRoot, file).Replace('\\', '/');
+                    if (rel.IndexOf("/CarafeSharp.Test/", StringComparison.OrdinalIgnoreCase) >= 0)
+                        continue;
+                    string[] lines = File.ReadAllLines(file);
+                    for (int i = 0; i < lines.Length; i++)
+                    {
+                        string line = lines[i];
+                        if (line.Contains(@"// FileInfo OK:"))
+                            continue;
+                        int comment = IndexOfLineComment(line);
+                        string code = comment >= 0 ? line.Substring(0, comment) : line;
+                        if (code.TrimStart().StartsWith(@"*"))
+                            continue;
+                        if (LINK_BLIND_FILE_METADATA.IsMatch(code))
+                            violations.Add(string.Format(@"{0}:{1}: {2}", rel, i + 1, line.Trim()));
+                    }
+                }
+            }
+
+            Assert.AreEqual(0, violations.Count,
+                "File metadata read in a way that measures a symbolic link instead of the file behind it. " +
+                "Use PathEx.GetTargetFileInfo(path) (null when there is no such file) or " +
+                "PathEx.GetTargetFileLength(path):\n" +
+                string.Join("\n", violations));
+        }
+
+        private static readonly Regex LINK_BLIND_FILE_METADATA = new Regex(
+            @"\bnew\s+FileInfo\s*\(|\bFile\.Get(LastWrite|Creation|LastAccess)Time(Utc)?\s*\(");
+
+        /// <summary>
         /// Find the Osprey source root by walking up from the test
         /// assembly location until we see an Osprey.sln-bearing dir.
         /// </summary>

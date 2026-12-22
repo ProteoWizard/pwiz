@@ -46,6 +46,7 @@ using pwiz.Skyline.FileUI.PeptideSearch;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
+using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
@@ -61,7 +62,6 @@ using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Serialization;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.ToolsUI;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
@@ -2265,7 +2265,8 @@ namespace pwiz.Skyline
             }, docPair => AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(
                 transitionCount == 1
                     ? MessageType.pasted_single_small_molecule_transition
-                    : MessageType.pasted_small_molecule_transition_list, docPair.NewDocumentType, transitionCount), csvText));
+                    : MessageType.pasted_small_molecule_transition_list, docPair.NewDocumentType, transitionCount),
+                GetDelimitedLogText(csvText)));
 
             if (modifyingDocumentException != null)
             {
@@ -2472,19 +2473,16 @@ namespace pwiz.Skyline
                 if (string.IsNullOrEmpty(inputs.InputFilename))
                 {
                     // Grab the final grid contents (may have been altered by Associate Proteins, or user additions/deletions
-                    var sb = new StringBuilder();
-                    if (columnDlg.Importer.RowReader.Indices.Headers != null &&
-                        columnDlg.Importer.RowReader.Indices.Headers.Any())
+                    var rowReader = columnDlg.Importer.RowReader;
+                    var lines = new List<string>();
+                    if (rowReader.Indices.Headers != null && rowReader.Indices.Headers.Any())
                     {
                         // Show the headers as the user sees them
-                        sb.AppendLine(string.Join(columnDlg.Importer.RowReader.Separator.ToString(), columnDlg.Importer.RowReader.Indices.Headers));
+                        lines.Add(string.Join(rowReader.Separator.ToString(), rowReader.Indices.Headers));
                     }
-                    foreach (var line in columnDlg.Importer.RowReader.Lines.Where(l => !string.IsNullOrEmpty(l)))
-                    {
-                        // Show the input lines as the user sees them
-                        sb.AppendLine(line);
-                    }
-                    gridValues = sb.ToString();
+                    // Show the input lines as the user sees them, but with numbers in the format of whoever reads the log
+                    lines.AddRange(rowReader.Lines.Where(l => !string.IsNullOrEmpty(l)));
+                    gridValues = AuditLogTokens.DelimitedText(lines, rowReader.Separator, columnDlg.Importer.FormatProvider);
                 }
             }
 
@@ -2590,16 +2588,17 @@ namespace pwiz.Skyline
                 // CONSIDER(brendanx): It would be better to use an object that subclasses AuditLogOperationSettings
                 var columnsUsed = (colSelections == null || colSelections.Count == 0)
                     ? null
-                    : string.Format(SkylineResources.SkylineWindow_ImportMassList_Columns_identified_as__0_, TextUtil.ToCsvLine(colSelections.Select(s => $@"'{s}'")));
+                    : AuditLogFormat.Format(SkylineResources.ResourceManager, nameof(SkylineResources.SkylineWindow_ImportMassList_Columns_identified_as__0_),
+                        AuditLogFormat.List(colSelections.Select(s => $@"'{ImportTransitionListColumnSelectDlg.GetColumnTypeLogText(s)}'")));
 
                 var extraInfo = new List<string>
                 {
-                    string.Format(SkylineResources.SkylineWindow_ImportMassList__0__transitions_added,
+                    AuditLogFormat.Format(SkylineResources.ResourceManager, nameof(SkylineResources.SkylineWindow_ImportMassList__0__transitions_added),
                         docPair.NewDoc.MoleculeTransitionCount - docPair.OldDoc.MoleculeTransitionCount)
                 };
                 if (isAssociateProteins)
                 {
-                    extraInfo.Add(SkylineResources.SkylineWindow_ImportMassList_Associate_Proteins_enabled);
+                    extraInfo.Add(AuditLogFormat.Format(SkylineResources.ResourceManager, nameof(SkylineResources.SkylineWindow_ImportMassList_Associate_Proteins_enabled)));
                 }
                 extraInfo.Add(columnsUsed);
 
@@ -2633,6 +2632,17 @@ namespace pwiz.Skyline
             {
                 Settings.Default.SpectralLibraryList.Insert(0, docLibrarySpec);
             }
+        }
+
+        /// <summary>
+        /// Audit log text for pasted delimited text, with the separator and number format
+        /// detected the same way the import reads it.
+        /// </summary>
+        private static string GetDelimitedLogText(string text)
+        {
+            var lines = MassListInputs.ReadLinesFromText(text);
+            var inputs = new MassListInputs(lines);
+            return AuditLogTokens.DelimitedText(lines, inputs.Separator, inputs.FormatProvider);
         }
 
         public string AssayLibraryFileName
@@ -3701,7 +3711,7 @@ namespace pwiz.Skyline
 
         private void importFeatureDetectionMenuItem_Click(object sender, EventArgs e)
         {
-            ShowImportPeptideSearchDlg(ImportPeptideSearchDlg.Workflow.feature_detection);
+            ShowFeatureDetectionDlg();
         }
 
         private void runPeptideSearchToolStripMenuItem_Click(object sender, EventArgs e)
@@ -3709,25 +3719,19 @@ namespace pwiz.Skyline
             ShowRunPeptideSearchDlg();
         }
 
-        public void ShowImportPeptideSearchDlg(ImportPeptideSearchDlg.Workflow? workflowType)
+        public void ShowImportPeptideSearchDlg(PeptideSearchWizardDlg.Workflow? workflowType)
         {
-            var isFeatureDetection = workflowType is ImportPeptideSearchDlg.Workflow.feature_detection;
-            if (!CheckDocumentExists(isFeatureDetection ?
-                    SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_You_must_save_this_document_before_performing_feature_detection_ :
-                    SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_You_must_save_this_document_before_importing_a_peptide_search_))
+            if (!CheckDocumentExists(SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_You_must_save_this_document_before_importing_a_peptide_search_))
             {
                 return;
             }
             else if (!Document.IsLoaded)
             {
-                MessageDlg.Show(this,
-                    isFeatureDetection ?
-                        SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_The_document_must_be_fully_loaded_before_performing_feature_detection_ :
-                        SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_The_document_must_be_fully_loaded_before_importing_a_peptide_search_);
+                MessageDlg.Show(this, SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_The_document_must_be_fully_loaded_before_importing_a_peptide_search_);
                 return;
             }
 
-            using (var dlg = new ImportPeptideSearchDlg(this, _libraryManager, isFeatureDetection, workflowType))
+            using (var dlg = new ImportPeptideSearchDlg(this, _libraryManager, workflowType))
             {
                 if (dlg.ShowDialog(this) == DialogResult.OK)
                 {
@@ -3737,6 +3741,12 @@ namespace pwiz.Skyline
         }
 
         public void ShowRunPeptideSearchDlg()
+        {
+            ShowRunPeptideSearchDlg(null);
+        }
+
+        /// <param name="directDiaSearchEngine">An engine to search DIA spectra with directly, preselected; null for none</param>
+        private void ShowRunPeptideSearchDlg(SearchEngine? directDiaSearchEngine)
         {
             if (!CheckDocumentExists(SkylineResources.SkylineWindow_ShowRunPeptideSearchDlg_You_must_save_this_document_before_running_a_peptide_search_))
             {
@@ -3748,9 +3758,11 @@ namespace pwiz.Skyline
                 return;
             }
 
-            using (var dlg = new ImportPeptideSearchDlg(this, _libraryManager, true, null))
+            using (var dlg = new RunPeptideSearchDlg(this, _libraryManager, null))
             {
                 dlg.Text = SkylineResources.SkylineWindow_ShowRunPeptideSearchDlg_Run_Peptide_Search;
+                if (directDiaSearchEngine.HasValue)
+                    dlg.PreselectDirectDiaSearch(directDiaSearchEngine.Value);
                 if (dlg.ShowDialog(this) == DialogResult.OK)
                 {
                     // Nothing to do; the dialog does all the work.
@@ -3789,106 +3801,41 @@ namespace pwiz.Skyline
             }
         }
 
+        /// <summary>
+        /// Opens Run Peptide Search set up to search DIA spectra with DIA-NN.
+        /// </summary>
         public void ShowDiannSearchDlg()
         {
-            if (!CheckDocumentExists(SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_You_must_save_this_document_before_importing_a_peptide_search_))
-            {
-                return;
-            }
-            else if (!Document.IsLoaded)
-            {
-                MessageDlg.Show(this, SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_The_document_must_be_fully_loaded_before_importing_a_peptide_search_);
-                return;
-            }
-
-            if (!EnsureDiannInstalled())
-                return;
-
-            using (var dlg = new DiannSearchDlg(this, _libraryManager))
-            {
-                if (dlg.ShowDialog(this) == DialogResult.OK)
-                {
-                    // Nothing to do; the dialog does all the work.
-                }
-            }
+            ShowRunPeptideSearchDlg(SearchEngine.DIANN);
         }
 
         /// <summary>
-        /// Loops until DIA-NN is installed, the user lets us install it, or the user cancels.
-        /// Returns true if DIA-NN is available, false if the user declined to proceed.
-        /// If the Windows uninstall registry exposes an existing DIA-NN install, the user
-        /// is asked whether to reuse that install or download our bundled version.
+        /// Opens Run Peptide Search set up to search DIA spectra with Osprey.
         /// </summary>
-        private bool EnsureDiannInstalled()
-        {
-            if (!File.Exists(DiannHelpers.DiannBinary))
-            {
-                var registered = DiannHelpers.TryGetRegisteredDiannPath();
-                if (!string.IsNullOrEmpty(registered))
-                {
-                    var choice = MultiButtonMsgDlg.Show(this,
-                        string.Format(AlertsResources.EnsureDiannInstalled_Use_existing_or_download__0____1__,
-                            registered, DiannHelpers.DIANN_VERSION),
-                        AlertsResources.EnsureDiannInstalled_Use_Existing,
-                        AlertsResources.EnsureDiannInstalled_Download,
-                        true);
-                    if (choice == DialogResult.Cancel)
-                        return false;
-                    if (choice == DialogResult.Yes)
-                    {
-                        if (Settings.Default.SearchToolList.ContainsKey(SearchToolType.DIANN))
-                            Settings.Default.SearchToolList.Remove(
-                                Settings.Default.SearchToolList[SearchToolType.DIANN]);
-                        Settings.Default.SearchToolList.Add(new SearchTool(SearchToolType.DIANN,
-                            registered, string.Empty, Path.GetDirectoryName(registered), false));
-                    }
-                    // choice == DialogResult.No: fall through to the download dialog
-                }
-            }
-
-            while (!File.Exists(DiannHelpers.DiannBinary))
-            {
-                using var downloadDlg = new DiannDownloadDlg();
-                var result = downloadDlg.ShowDialog(this);
-                if (result == DialogResult.OK)
-                    continue; // download succeeded - loop to re-check
-                if (result == DiannDownloadDlg.SpecifyManuallyResult)
-                {
-                    ShowSearchToolsDlg();
-                    continue; // re-check after user edits the list
-                }
-                return false; // user canceled
-            }
-            return true;
-        }
-
         public void ShowOspreySearchDlg()
         {
-            if (!CheckDocumentExists(SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_You_must_save_this_document_before_importing_a_peptide_search_))
-            {
-                return;
-            }
-            else if (!Document.IsLoaded)
-            {
-                MessageDlg.Show(this, SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_The_document_must_be_fully_loaded_before_importing_a_peptide_search_);
-                return;
-            }
-
-            if (!OspreyInstaller.EnsureInstalled(this))
-                return;
-
-            using (var dlg = new OspreySearchDlg(this, _libraryManager))
-            {
-                if (dlg.ShowDialog(this) == DialogResult.OK)
-                {
-                    // Nothing to do; the dialog does all the work.
-                }
-            }
+            ShowRunPeptideSearchDlg(SearchEngine.Osprey);
         }
 
         public void ShowFeatureDetectionDlg()
         {
-            ShowImportPeptideSearchDlg(ImportPeptideSearchDlg.Workflow.feature_detection);
+            if (!CheckDocumentExists(SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_You_must_save_this_document_before_performing_feature_detection_))
+            {
+                return;
+            }
+            else if (!Document.IsLoaded)
+            {
+                MessageDlg.Show(this, SkylineResources.SkylineWindow_ShowImportPeptideSearchDlg_The_document_must_be_fully_loaded_before_performing_feature_detection_);
+                return;
+            }
+
+            using (var dlg = new RunPeptideSearchDlg(this, _libraryManager, PeptideSearchWizardDlg.Workflow.feature_detection))
+            {
+                if (dlg.ShowDialog(this) == DialogResult.OK)
+                {
+                    // Nothing to do; the dialog does all the work.
+                }
+            }
         }
 
         private bool CheckDocumentExists(String errorMsg)
