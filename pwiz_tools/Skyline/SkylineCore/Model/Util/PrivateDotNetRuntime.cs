@@ -34,8 +34,8 @@ namespace pwiz.Skyline.Model.Util
 
         public PrivateDotNetRuntime()
         {
-            // The runtime this process runs on, rather than whether a dotnet folder exists: only
-            // the installer with a private runtime makes Skyline run on the one beside it.
+            // The runtime this process runs on, rather than whether a dotnet folder exists beside
+            // it: that is the runtime a program Skyline starts should share.
             string exeFolder = Path.GetDirectoryName(typeof(PrivateDotNetRuntime).Assembly.Location);
             string runtimeFolder = Path.GetDirectoryName(typeof(object).Assembly.Location);
             if (exeFolder == null || runtimeFolder == null)

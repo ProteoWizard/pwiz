@@ -1,6 +1,7 @@
 ; -----------------------------------------------------------------------------
 ; .NET Desktop Runtime prerequisite, shared by the framework-dependent installers
-; (ProteoWizard-Sharp, Skyline). Include it from the product script AFTER the
+; (Skyline, and ProteoWizard's NoNetRuntime variant; ProteoWizard-Setup carries its runtime
+; as files instead, see PrivateDotNetRuntime.ps1). Include it from the product script AFTER the
 ; product's own [Files] section and BEFORE its [Run] section, so the runtime is
 ; installed before any "launch the app" [Run] entry executes.
 ;

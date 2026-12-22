@@ -65,8 +65,9 @@ payload deployment. That's a confusing UX wart.
 Inno handles install scope at install-time via `PrivilegesRequired=lowest` +
 `PrivilegesRequiredOverridesAllowed=dialog`. **One Setup.exe, one payload,
 one MSBuild-style staging tree.** UAC fires only when the user picks "for
-everyone" or when the .NET runtime install (which is unavoidably per-machine -
-the runtime goes into `%ProgramFiles%\dotnet\`) actually runs.
+everyone". The .NET runtime is not installed at all: `ProteoWizard-Setup` carries
+it as files beside the programs (see "The .NET runtime travels with the
+programs" below).
 
 ### 3. WiX's prerequisite-detection language was fiddly
 
@@ -92,10 +93,15 @@ deployment tool, etc.).
 scripts/installer/
 ├── Setup.iss              ← one Inno script; the source of truth
 ├── common/                ← pieces shared with the Osprey and Skyline installers
-│   ├── DotNetDesktopRuntime.iss   bundled / NoNetRuntime runtime prerequisite
+│   ├── DotNetDesktopRuntime.iss   the NoNetRuntime check for an installed runtime
+│   ├── PrivateDotNetRuntime.ps1   makes a stage's executables look for a runtime
+│   │                              beside them, and puts the pinned runtime there
+│   ├── PrivateDotNetRuntime.iss   which {app}\dotnet is ours; refuses a folder
+│   │                              with someone else's
+│   ├── RewriteAppHost.proj        the step that rewrites one executable
 │   └── InstallType.iss            standard vs version-specific install page
 ├── build.ps1              ← orchestrator: refresh pins → dotnet build →
-│                            stage → cache runtime → 2× ISCC → write sidecar
+│                            stage → private-runtime stage → 2× ISCC → write sidecar
 │                            (the pin generator now lives in
 │                            build/VendorPinsGenerator, a net8.0 tool so it
 │                            also runs on Linux agents with no pwsh)
@@ -103,20 +109,23 @@ scripts/installer/
 │                            Setup is already installed. Osprey's package.ps1
 │                            and Skyline's Executables/Installer/build.ps1
 │                            call it too
-├── cache/                 ← .NET 10 runtime EXE (~57 MB, .gitignored); the
-│                            Skyline installer build shares it
+├── cache/                 ← the pinned .NET 10 runtime zips and apphost
+│                            template (.gitignored); the Skyline installer
+│                            build shares it
 └── build/                 ← output artifacts (.gitignored):
     ├── ProteoWizard-Sharp-Setup-<ver>.exe              (~66 MB)
     ├── ProteoWizard-Sharp-NoNetRuntime-Setup-<ver>.exe (~10 MB)
     ├── installer-version.txt
-    └── stage/             ← filtered copy of the dotnet build output
+    ├── stage/             ← filtered copy of the dotnet build output,
+    │                        executables rewritten and signed
+    └── stage-privateruntime/  ← stage/ plus dotnet\
 ```
 
 ### Shared with the Osprey and Skyline installers
 
 `pwiz_tools/Osprey/Installer/Setup.iss` and
 `pwiz_tools/Skyline/Executables/Installer/Setup.iss` are built the same way (a
-`.ps1` stages a build output and runs ISCC) and `#include` the two files under
+`.ps1` stages a build output and runs ISCC) and `#include` the files under
 `common/` rather than carrying their own copies:
 
 - `DotNetDesktopRuntime.iss` - the runtime detection, the bundled-EXE `[Files]` +
@@ -127,6 +136,9 @@ scripts/installer/
   `{code:...}` functions `AppId`, `DefaultDirName`-adjustment and
   `UninstallDisplayName` route through. pwiz-sharp and Osprey use it; Skyline
   does not (a Skyline channel always upgrades in place).
+- `PrivateDotNetRuntime.iss` - `IsOurPrivateRuntime` for `[InstallDelete]`, and
+  a `PrepareToInstall` that refuses a folder with someone else's `dotnet`
+  directory in it. pwiz-sharp and Skyline use it.
 
 Both attach their event handlers with Inno 6.1+ event attributes
 (`<event('InitializeWizard')>` etc.), so an including script keeps its own
@@ -138,14 +150,72 @@ after the product's `[Files]` and before its `[Run]` launch entries.
 
 ### Two installer variants from one source
 
-`common/DotNetDesktopRuntime.iss` has a single `#ifndef NoNetRuntime` gate around
-the `[Files]` line that bundles the runtime EXE and the matching `[Run]` entry
-that invokes it. `build.ps1` runs ISCC twice over the same script:
+`build.ps1` runs ISCC twice over the same script, each time with the stage that
+matches the define:
 
-- **Pass 1**: no preprocessor define → bundled variant.
-- **Pass 2**: `/DNoNetRuntime` → lightweight variant; the include's
-  `InitializeSetup` handler aborts with a download-link dialog if the runtime is
-  missing.
+- **Pass 1**: `/DPrivateRuntime` with `stage-privateruntime/` → `ProteoWizard-Setup`.
+  The script includes no runtime prerequisite at all: the runtime is in the payload.
+- **Pass 2**: `/DNoNetRuntime` with `stage/` → lightweight variant;
+  `common/DotNetDesktopRuntime.iss`'s `InitializeSetup` handler aborts with a
+  download-link dialog if the runtime is missing.
+
+`Setup.iss` refuses to compile with neither define, because it cannot tell which
+stage it was given.
+
+### The .NET runtime travels with the programs
+
+Windows includes .NET Framework but no modern .NET, so almost no user has the
+.NET 10 runtime. The first Inno installers embedded Microsoft's runtime installer
+and ran it when the runtime was missing. That installer is per-machine: it raised
+UAC even for a "for me" install, a user without administrator rights could not
+install ProteoWizard at all, and the step took minutes during which Setup showed
+a full progress bar and did not respond.
+
+`ProteoWizard-Setup` now carries the runtime as plain files in `{app}\dotnet`
+(`common/PrivateDotNetRuntime.ps1`; the Skyline installer is moving to the
+same arrangement). Installing only copies files. How it works, and what it costs:
+
+- **The executables are written again, once.** A built executable looks for a
+  machine-wide runtime, and the SDK writes one that looks beside itself
+  (`AppHostDotNetSearch`) only when publishing. `Update-PrivateDotNetRuntimeAppHosts`
+  rewrites each framework-dependent executable in the stage from the apphost
+  template with the SDK's own `CreateAppHost` task (`common/RewriteAppHost.proj`),
+  the one its publish target runs, to search `AppRelative;EnvironmentVariable;Global`:
+  `{app}\dotnet` whenever it exists, ahead of `DOTNET_ROOT`, and otherwise where a
+  built executable looks. So `stage-privateruntime/` is a copy of the stage plus
+  the runtime folder (`Add-PrivateDotNetRuntime`), the executables are signed once
+  and copied signed into it, and every installer ships the same signed files: four
+  executable signatures, plus an uninstaller and a Setup.exe per installer (eight
+  for the two default installers, ten with `-WithVendorSdks`).
+- **The cost: a missing runtime folder no longer fails.** An executable in
+  `ProteoWizard-Setup` whose `dotnet` folder is missing runs on the machine's .NET
+  when there is one, instead of refusing to start. For a user that beats a dead
+  program, but a packaging mistake stops announcing itself: it works on every
+  build and test machine, which all have .NET, and fails only for a user without
+  it, as "install .NET". Only an absent folder falls back. One that exists but is
+  incomplete (no `host\fxr`, or no .NET 10 framework) is still the one the host
+  uses, and the program fails to start even with .NET 10 installed.
+- **And the NoNetRuntime installer uses a `dotnet` folder too.** Its executables
+  are the same files, so one installed into a folder that already has a `dotnet`
+  directory would run on that, not on the machine's .NET. Our installers leave
+  none behind (`[InstallDelete]` below), and every variant refuses a folder that
+  already has someone else's `dotnet` directory in it.
+- **So the build proves it.** `build.ps1` runs the staged msconvert with the .NET
+  host's trace on and fails unless it reports the app-relative runtime, which the
+  host writes only when it took the runtime from the folder; Installer.Tests does
+  the same for the installed one, and Skyline's `Test-Installer.ps1` for an
+  installed SkylineCmd. Those checks are what stand between a packaging mistake
+  and a silent fallback.
+
+`[InstallDelete]` removes `{app}\dotnet` before the files are copied, so an
+upgrade in place never leaves an older runtime version beside the new one. It
+does so only when the folder holds the `private-runtime.txt` marker the build
+puts there: an install can be pointed at any folder, and a `dotnet` directory
+that is not ours must not be deleted. A `dotnet` directory without the marker
+makes the install stop before copying anything (`PrepareToInstall` in
+`common/PrivateDotNetRuntime.iss`): copying our runtime into it would add the
+marker, and the next install would then delete the whole directory, someone
+else's files included.
 
 This is cheaper to maintain than two parallel `.iss` files (the bulk of the
 script - install dirs, shortcuts, registry entries, AppId - is identical and
@@ -312,12 +382,12 @@ Trade-offs to be aware of:
 
 ### .NET runtime version pinning
 
-The bundled runtime is the latest stable .NET 10 at build time (resolved via
-`https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe`, which redirects
-to the current 10.0.x release). pwiz-sharp's projects target `net10.0` /
-`net10.0-windows` so any 10.0.x runtime works. If we ever pin to a specific
-10.0.x SDK + runtime pair for reproducibility, the URL becomes a versioned one
-and the cache filename should follow.
+The runtime the installer carries is pinned in `common/PrivateDotNetRuntime.ps1`:
+a version, and the SHA-512 of each of Microsoft's zips for it, taken from
+`https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json`.
+It never comes from the build machine, so every build of a commit ships the same
+runtime. Because users get .NET security fixes only through our installer now,
+a .NET 10 security release is a reason to raise the pin and release.
 
 ### TeamCity integration
 
