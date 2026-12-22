@@ -29,7 +29,7 @@ using pwiz.Common.Chemistry;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using static Inference.ModelInferRequest.Types;
 
 namespace pwiz.Skyline.Model.Koina.Models

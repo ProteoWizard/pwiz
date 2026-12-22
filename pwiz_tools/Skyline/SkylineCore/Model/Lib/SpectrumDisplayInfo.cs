@@ -20,8 +20,8 @@
 using System;
 using System.Collections;
 using pwiz.CommonMsData;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model.Lib
 {

@@ -19,7 +19,7 @@
  */
 
 using pwiz.Skyline.Controls;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using SkylineTool;
 using System;
 using System.Collections.Generic;

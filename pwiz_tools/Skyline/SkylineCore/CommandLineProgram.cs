@@ -20,11 +20,10 @@
 
 using System;
 using System.IO;
-using Parquet;
 using pwiz.Common;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using Pwiz.Util.Misc;
 
 namespace pwiz.Skyline
@@ -43,11 +42,6 @@ namespace pwiz.Skyline
             // Before anything can load a shell extension that brings its own older msvcp140.
             AppLocalCrt.Pin();
             InitializeProcess();
-            if (!IsPatchedParquetNet())
-            {
-                textWriter.WriteLine(SkylineResources.Program_Main_The_Parquet_dll_at__0__is_not_the_version__1__requires__Reinstall__1__,
-                    typeof(ParquetRowGroupWriter).Assembly.Location, ProgramContext.Name);
-            }
             using var commandLine = new CommandLine(new CommandStatusWriter(textWriter));
             return commandLine.Run(args);
         }
@@ -64,15 +58,6 @@ namespace pwiz.Skyline
             CommonApplicationSettings.ProgramNameAndVersion = Install.ProgramNameAndVersion;
             CommonActionUtil.ExceptionReporter = ProgramContext.ReportException;
             SkylineRemoteAccountServices.Initialize();
-        }
-
-        /// <summary>
-        /// True if the loaded Parquet.dll is pwiz's patched build of Parquet.Net, identified by
-        /// a method the NuGet release does not have. Both have the same assembly identity.
-        /// </summary>
-        public static bool IsPatchedParquetNet()
-        {
-            return typeof(ParquetRowGroupWriter).GetMethod(nameof(ParquetRowGroupWriter.PrepareColumnAsync)) != null;
         }
     }
 }

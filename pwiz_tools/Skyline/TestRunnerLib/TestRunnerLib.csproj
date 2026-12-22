@@ -36,7 +36,7 @@
          than the legacy VS UnitTestFramework, so drop the driver types. -->
     <PackageReference Include="JetBrains.Annotations" Version="2024.3.0" />
     <PackageReference Include="JetBrains.Profiler.Api" Version="1.4.0" />
-    <PackageReference Include="log4net" Version="3.4.0" />
+    <PackageReference Include="log4net" Version="3.6.0" />
     <PackageReference Include="MSTest.TestFramework" Version="3.2.0" />
     <!-- Used by GarbageCollectionTracker to report what is still rooting a survivor. Same
          version as TestUtil and SkylineNightly: staging flattens every project's output into

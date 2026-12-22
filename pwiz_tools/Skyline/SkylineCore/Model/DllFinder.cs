@@ -19,7 +19,7 @@
 
 using Microsoft.Win32;
 using pwiz.Common.Collections;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using System;
 using System.Collections.Generic;
 using System.Globalization;

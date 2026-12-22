@@ -39,11 +39,11 @@ using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.IonMobility;
-using pwiz.Skyline.Util;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Lib.Midas;
 using pwiz.Skyline.Model.Lists;
 using pwiz.Skyline.Model.Serialization;
+using pwiz.Skyline.Model.Util;
 using SampleType = pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.SampleType;
 
 namespace pwiz.Skyline.Model.DocSettings
@@ -1379,7 +1379,7 @@ namespace pwiz.Skyline.Model.DocSettings
                                  targets))
                     {
                         var alignedTime = alignmentFunction.GetY(normalizedTime);
-                        // Console.Out.WriteLine("Mapping normalized time {0} to {1} for file {2}", normalizedTime, alignedTime, filePath.GetFileName());
+                        // Console.Out.WriteLine("Mapping normalized time {0} to {1} for file {2}", normalizedTime, alignedTime, filePath.GetFileName()); // DEBUGGING
                         times.Add(alignedTime);
                     }
                     if (times.Count > 0)

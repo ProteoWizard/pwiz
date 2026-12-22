@@ -23,7 +23,7 @@ using System.Linq;
 using System.Resources;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model.Hibernate;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model
 {

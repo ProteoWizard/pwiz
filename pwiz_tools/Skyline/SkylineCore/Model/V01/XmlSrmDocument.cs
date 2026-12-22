@@ -22,7 +22,7 @@ using System.Globalization;
 using System.Text;
 using System.Xml.Serialization;
 using pwiz.Skyline.Model.DocSettings;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.V01
 {

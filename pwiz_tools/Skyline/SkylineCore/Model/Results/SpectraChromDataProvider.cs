@@ -31,8 +31,8 @@ using pwiz.CommonMsData;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results.Spectra;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -297,6 +297,9 @@ namespace pwiz.Skyline.Model.Results
         {
             lock (_disposeLock)
             {
+                // The extractor thread can start after Dispose has already disposed _spectra
+                if (_isDisposing)
+                    return;
                 ExtractChromatogramsLocked();
             }
         }

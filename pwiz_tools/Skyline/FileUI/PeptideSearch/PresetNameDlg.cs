@@ -18,7 +18,7 @@
  */
 using System;
 using System.Windows.Forms;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.FileUI.PeptideSearch
 {

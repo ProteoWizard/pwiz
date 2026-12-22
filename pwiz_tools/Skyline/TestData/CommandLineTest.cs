@@ -45,9 +45,9 @@ using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineRunner;
 using pwiz.SkylineTestUtil;
 
@@ -3682,6 +3682,15 @@ namespace pwiz.SkylineTestData
                     string command = "--tool-add-zip=" + notZip;
                     string output = RunCommand(command);
                     Assert.IsTrue(output.Contains(Resources.CommandLine_ImportToolsFromZip_Error__the_file_specified_with_the___tool_add_zip_command_is_not_a__zip_file__Please_specify_a_valid__zip_file_));
+                }
+                if (!OperatingSystem.IsWindows())
+                {
+                    // The test tools declare no platforms, which makes them Windows-only
+                    string output = RunCommand("--tool-add-zip=" + TestFilesDir.GetTestPath("UniqueReport.zip"));
+                    AssertEx.Contains(output, string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
+                        "HelloWorld2", ToolManifestMenuItem.GetPlatformDisplayName(ToolManifestMenuItem.CurrentPlatform)));
+                    Assert.AreEqual(0, Settings.Default.ToolList.Count);
+                    return;
                 }
                 {
                     var uniqueReportZip = TestFilesDir.GetTestPath("UniqueReport.zip");

@@ -24,8 +24,8 @@ using System.Linq;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Model
 {
@@ -256,7 +256,7 @@ namespace pwiz.Skyline.Model
             if (notFinal.Any())
             {
                 // Write output in attempt to associate new hangs in nightly tests with the return false below
-//                Console.WriteLine(TextUtil.LineSeparate(@"*** Attempt to complete document with non-final status ***",
+//                Console.WriteLine(TextUtil.LineSeparate(@"*** Attempt to complete document with non-final status ***", // DEBUGGING
 //                    TextUtil.LineSeparate(notFinal.Select(s => string.Format(@"{0} {1}% - {2}", s.State, s.PercentComplete, s.FilePath)))));
                 return false;
             }

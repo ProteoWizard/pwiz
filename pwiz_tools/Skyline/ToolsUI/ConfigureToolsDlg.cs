@@ -31,10 +31,11 @@ using pwiz.Skyline.Controls.Databinding;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.ToolsUI
 {
@@ -377,6 +378,8 @@ namespace pwiz.Skyline.ToolsUI
                     return;
                 }
                 ToolList[spot].Title = textTitle.Text;
+                // Translations of the tool's original title would hide the new one
+                ToolList[spot].TitleTranslations = null;
                 RefreshListBox();
                 listTools.SelectedIndex = spot;                
                 Unsaved = true;
@@ -632,9 +635,10 @@ namespace pwiz.Skyline.ToolsUI
                             Directory.Exists(removeTool.ToolDirPath) &&
                             !referencedPaths.Contains(removeTool.ToolDirPath))
                         {
-                            DirectoryEx.SafeDelete(removeTool.ToolDirPath);                                                                            
+                            DirectoryEx.SafeDelete(removeTool.ToolDirPath);
                         }
-                    }    
+                    }
+                    new ToolDotNetRuntimes().RemoveUnneeded(ToolList);
                 }
 
                 Settings.Default.ToolList = Properties.ToolList.CopyTools(ToolList); 

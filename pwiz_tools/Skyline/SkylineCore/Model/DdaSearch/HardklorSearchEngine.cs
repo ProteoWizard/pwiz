@@ -20,7 +20,6 @@ using pwiz.Common.Chemistry;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -30,11 +29,12 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using System.Text;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model.Results.Spectra.Alignment;
 using pwiz.Skyline.Model.RetentionTimes;
+using pwiz.Skyline.Model.Util;
 using Enzyme = pwiz.Skyline.Model.DocSettings.Enzyme;
 using pwiz.Common.Collections;
 using System.Text.RegularExpressions;
@@ -1248,7 +1248,7 @@ namespace pwiz.Skyline.Model.DdaSearch
                 string convertMessage;
                 if ((string.Compare(mzmlFilePath, rawFile.GetFilePath(), StringComparison.OrdinalIgnoreCase) == 0) ||
                     (File.Exists(mzmlFilePath) &&
-                     File.GetLastWriteTime(mzmlFilePath) > File.GetLastWriteTime(rawFile.GetFilePath()) &&
+                     File.GetLastWriteTime(mzmlFilePath) > PathEx.GetTargetLastWriteTime(rawFile.GetFilePath()) &&
                      MsDataFileImpl.IsValidFile(mzmlFilePath)))
                 {
                     // No need for mzML conversion

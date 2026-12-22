@@ -43,7 +43,7 @@ using Newtonsoft.Json.Linq;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Tools;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 //WARNING: Including TestUtil in this project causes a strange build problem, where the first
 //         build from Visual Studio after a full bjam build removes all of the Skyline project
 //         root files from the Skyline bin directory, leaving it un-runnable until a full
@@ -590,7 +590,10 @@ namespace TestRunner
 
             // delete per-process tools directory
             if (Path.GetFileName(ToolDescriptionHelpers.GetToolsDirectory()) != ToolDescriptionHelpers.GetToolsDirectoryBasis())
+            {
                 DirectoryEx.SafeDelete(ToolDescriptionHelpers.GetToolsDirectory());
+                DirectoryEx.SafeDelete(ToolDescriptionHelpers.GetSharedToolFilesDirectory());
+            }
 
             return allTestsPassed ? 0 : 1;
         }

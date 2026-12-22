@@ -23,7 +23,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.Proteome;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.GroupComparison
 {

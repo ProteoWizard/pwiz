@@ -18,7 +18,7 @@
  */
 
 using pwiz.Common.GUI;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using System;
 using System.ComponentModel;
 using System.Windows.Forms;

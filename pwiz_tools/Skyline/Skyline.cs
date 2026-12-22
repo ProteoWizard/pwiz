@@ -75,11 +75,12 @@ using pwiz.CommonMsData.RemoteApi;
 using pwiz.CommonMsData.RemoteApi.Ardia;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Model.Serialization;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.SettingsUI.Irt;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using Peptide = pwiz.Skyline.Model.Peptide;
 using Timer = System.Windows.Forms.Timer;
 using Transition = pwiz.Skyline.Model.Transition;
@@ -2663,6 +2664,11 @@ namespace pwiz.Skyline
 
         public void PopulateToolsMenu()
         {
+            PopulateToolsMenu(0 != (ModifierKeys & Keys.Shift));
+        }
+
+        public void PopulateToolsMenu(bool showHiddenTools)
+        {
             // Remove all tools from the toolToolStripMenuItem.
             while (!ReferenceEquals(toolsMenu.DropDownItems[0], toolStripSeparatorTools))
             {
@@ -2672,12 +2678,13 @@ namespace pwiz.Skyline
 
             int lastInsertIndex = 0;
             var toolList = Settings.Default.ToolList;
-            foreach (ToolDescription tool in toolList)
+            foreach (ToolDescription tool in toolList.Where(tool => showHiddenTools || !tool.Hidden))
             {
-                if (tool.Title.Contains('\\'))
+                string displayTitle = tool.DisplayTitle;
+                if (displayTitle.Contains('\\'))
                 {
                     ToolStripMenuItem current = toolsMenu;
-                    string[] spliced = tool.Title.Split('\\');
+                    string[] spliced = displayTitle.Split('\\');
                     for (int i = 0; i < spliced.Length-1; i++)
                     {
                         ToolStripMenuItem item;
@@ -2712,7 +2719,7 @@ namespace pwiz.Skyline
                 {
                     ToolMenuItem menuItem = new ToolMenuItem(tool, this)
                         {
-                            Text = tool.Title, 
+                            Text = displayTitle,
                             Image = tool.UpdateAvailable ? ImageResources.ToolUpdateAvailable : null,
                             ImageTransparentColor = Color.Fuchsia
                         };

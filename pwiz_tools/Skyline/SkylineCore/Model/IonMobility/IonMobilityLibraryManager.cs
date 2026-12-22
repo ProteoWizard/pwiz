@@ -18,7 +18,7 @@
  */
 using System.Collections.Generic;
 using pwiz.Skyline.Model.DocSettings.Extensions;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.IonMobility
 {

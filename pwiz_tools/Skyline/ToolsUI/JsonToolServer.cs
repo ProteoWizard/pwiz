@@ -33,9 +33,10 @@ using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.ElementLocators;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using SkylineTool;
 using System;
 using System.Collections;
@@ -289,10 +290,7 @@ namespace pwiz.Skyline.ToolsUI
                                 break;
 
                             var responseJson = HandleRequestWatchingForDisconnect(pipe, requestBytes);
-                            var responseBytes = Encoding.UTF8.GetBytes(responseJson);
-                            pipe.Write(responseBytes, 0, responseBytes.Length);
-                            pipe.Flush();
-                            pipe.WaitForPipeDrain();
+                            SendResponse(pipe, responseJson);
                         }
                         catch (IOException)
                         {
@@ -306,6 +304,19 @@ namespace pwiz.Skyline.ToolsUI
                         Thread.Sleep(100); // Brief pause before retrying
                 }
             }
+        }
+
+        /// <summary>
+        /// Writes a response, which is compact JSON, and a newline after it, in one write. A client
+        /// reading in message mode gets one message and ignores the newline as whitespace. A client
+        /// reading in byte mode, as one on macOS or Linux must, knows the response ended at the newline.
+        /// </summary>
+        private static void SendResponse(PipeStream pipe, string responseJson)
+        {
+            var responseBytes = Encoding.UTF8.GetBytes(responseJson + '\n');
+            pipe.Write(responseBytes, 0, responseBytes.Length);
+            pipe.Flush();
+            pipe.WaitForPipeDrain();
         }
 
         /// <summary>
@@ -636,6 +647,32 @@ namespace pwiz.Skyline.ToolsUI
             }
 
             public bool HasUI => _progressMonitor.HasUI;
+        }
+
+        public string StartMcpConnection(string alwaysAtStartup = null)
+        {
+            WriteConnectionInfo();
+            return GetMcpConnectionStatus(@"started", alwaysAtStartup);
+        }
+
+        /// <summary>
+        /// Saves whether Skyline connects to AI at startup, when <paramref name="alwaysAtStartup"/> is
+        /// "true" or "false", and returns the JSON the AI Connector reads.
+        /// </summary>
+        public static string GetMcpConnectionStatus(string status, string alwaysAtStartup)
+        {
+            if (bool.TryParse(alwaysAtStartup, out bool enable))
+            {
+                Settings.Default.EnableMcpAutoConnect = enable;
+                Settings.Default.Save();
+            }
+
+            return new JObject
+            {
+                [nameof(JsonToolConstants.JSON.status)] = status,
+                [nameof(JsonToolConstants.JSON.auto_connect)] = Settings.Default.EnableMcpAutoConnect,
+                [nameof(JsonToolConstants.JSON.version)] = Install.ProgramNameAndVersion
+            }.ToString(Newtonsoft.Json.Formatting.None);
         }
 
         public string[] GetSettingsListTypes()

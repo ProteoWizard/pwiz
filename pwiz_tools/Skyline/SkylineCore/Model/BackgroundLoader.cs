@@ -22,7 +22,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Linq;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model
 {

@@ -43,11 +43,8 @@
          drops the Antlr3.Runtime dep, OR upgrade Antlr to a net-compatible version. -->
     <PackageReference Include="NHibernate" Version="5.5.2" />
     <PackageReference Include="Iesi.Collections" Version="4.0.5" />
-    <PackageReference Include="log4net" Version="3.4.0" />
-    <!-- MathNet 5.0 removed Control.LinearAlgebraProvider and the internal
-         Resources class. 4.15.x preserves the legacy API surface Skyline uses
-         while still targeting net6+. -->
-    <PackageReference Include="MathNet.Numerics" Version="4.15.0" />
+    <PackageReference Include="log4net" Version="3.6.0" />
+    <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
     <PackageReference Include="Sprache" Version="2.3.1" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.11" />
   </ItemGroup>

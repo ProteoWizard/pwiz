@@ -26,8 +26,8 @@ using System.Xml;
 using System.Xml.Serialization;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Hibernate;
-using pwiz.Skyline.Util;
 using pwiz.Skyline.Model.Hibernate.Query;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.DocSettings
 {
