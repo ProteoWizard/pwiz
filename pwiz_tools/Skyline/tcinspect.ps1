@@ -38,6 +38,12 @@
     which matters here: Skyline targets net10.0-windows, and only 2025.3 and later resolve
     net10.0 projects.
 
+    In the per-commit configuration the two halves run apart. The pre-build is the build step
+    before tcbuild.bat (-PreBuildOnly), because everything after it builds on it. inspectcode
+    then takes five minutes on a tree that is already built, and nothing waits on its result, so
+    build.bat --background-inspection starts it (-StartInBackground) once the build is staged and
+    the tests can begin, and collects it (-WaitForBackground) when they are done.
+
 .EXAMPLE
     pwsh -File .\tcinspect.ps1
 
@@ -103,6 +109,21 @@ param(
     # inspection takes several minutes; this is how you iterate on the reporting.
     [switch] $UseExistingReport,
 
+    # The two halves, so that inspectcode can run alongside the tests (see .DESCRIPTION):
+    # -PreBuildOnly compiles and logs warnings, then exits without a verdict; -InspectOnly runs
+    # inspectcode on the tree that compile left and reports the verdict for both.
+    [switch] $PreBuildOnly,
+    [switch] $InspectOnly,
+    # Launch -InspectOnly as a separate process with its output in -BackgroundLogPath, and return
+    # at once; -WaitForBackground waits for that process and copies its output into this log,
+    # which is when TeamCity sees its importData and publishArtifacts messages.
+    [switch] $StartInBackground,
+    [switch] $WaitForBackground,
+    [string] $BackgroundLogPath = (Join-Path ([System.IO.Path]::GetTempPath()) 'skyline-inspectcode/background.log'),
+    # The pre-builds that failed, handed from -PreBuildOnly to -InspectOnly, whose verdict
+    # depends on them.
+    [string] $FailedPreBuildsPath = (Join-Path ([System.IO.Path]::GetTempPath()) 'skyline-inspectcode/failed-prebuilds.txt'),
+
     # GitHub reporting. These come from TeamCity; with no token the script just prints its
     # verdict, which is what a developer running it locally wants.
     [string] $CommitSha = $env:BUILD_VCS_NUMBER,
@@ -144,6 +165,57 @@ function Complete-Inspection([string] $state, [string] $summary) {
     exit 0
 }
 
+$backgroundPidPath = "$BackgroundLogPath.pid"
+if ($StartInBackground) {
+    try {
+        $logDir = Split-Path -Parent ([System.IO.Path]::GetFullPath($BackgroundLogPath))
+        if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+        # Start-Process joins these with spaces, so every value is quoted here
+        $childArgs = @('-NoProfile', '-File', "`"$PSCommandPath`"", '-InspectOnly',
+                       '-Configuration', $Configuration, '-Platform', $Platform, '-Severity', $Severity,
+                       '-ReportPath', "`"$ReportPath`"", '-BuildWarningsPath', "`"$BuildWarningsPath`"",
+                       '-FailedPreBuildsPath', "`"$FailedPreBuildsPath`"")
+        if ($AutomatedBuild) { $childArgs += '-AutomatedBuild' }
+        $child = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList $childArgs -NoNewWindow -PassThru `
+                               -RedirectStandardOutput $BackgroundLogPath -RedirectStandardError "$BackgroundLogPath.err"
+        Set-Content -LiteralPath $backgroundPidPath -Value $child.Id
+        Write-Host "Code inspection running in the background (process $($child.Id)), output in $BackgroundLogPath"
+    } catch {
+        # Never the reason the build fails: the verdict just has to come from somewhere
+        Write-Host "##teamcity[message text='Could not start the code inspection in the background: $(Format-TcValue $_.Exception.Message)' status='WARNING']"
+        Complete-Inspection 'error' "could not start the code inspection: $($_.Exception.Message)"
+    }
+    exit 0
+}
+
+if ($WaitForBackground) {
+    if (-not (Test-Path -LiteralPath $backgroundPidPath)) {
+        Write-Host 'No background code inspection to wait for.'
+        exit 0
+    }
+    $childId = [int](Get-Content -LiteralPath $backgroundPidPath -Raw)
+    Remove-Item -LiteralPath $backgroundPidPath -Force
+    Write-Host "##teamcity[progressMessage 'Waiting for the background code inspection']"
+    $child = Get-Process -Id $childId -ErrorAction SilentlyContinue
+    if ($child) {
+        # Far beyond the five minutes it takes, so that only a hung inspectcode gets here
+        $child | Wait-Process -Timeout 3600 -ErrorAction SilentlyContinue
+        if (-not $child.HasExited) {
+            $child | Stop-Process -Force -ErrorAction SilentlyContinue
+            Write-Host "##teamcity[message text='The background code inspection did not finish within an hour and was stopped' status='WARNING']"
+            Send-GitHubStatus 'error' 'code inspection did not finish within an hour'
+        }
+    }
+    # Its output only now, all at once: the build log reads in order, and TeamCity acts on its
+    # importData and publishArtifacts messages as they appear here
+    Write-Host "##teamcity[blockOpened name='code inspection']"
+    foreach ($log in @($BackgroundLogPath, "$BackgroundLogPath.err")) {
+        if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | ForEach-Object { Write-Host $_ } }
+    }
+    Write-Host "##teamcity[blockClosed name='code inspection']"
+    exit 0
+}
+
 try {
     $Solution = [System.IO.Path]::GetFullPath($Solution)
     $ReportPath = [System.IO.Path]::GetFullPath($ReportPath)
@@ -155,25 +227,23 @@ try {
         }
     }
 
+    $FailedPreBuildsPath = [System.IO.Path]::GetFullPath($FailedPreBuildsPath)
     $failedPreBuilds = @()
     if (-not $UseExistingReport) {
         if (Test-Path $ReportPath) { Remove-Item $ReportPath -Force }
-        if (Test-Path $BuildWarningsPath) { Remove-Item $BuildWarningsPath -Force }
+        if (-not $InspectOnly) {
+            if (Test-Path $BuildWarningsPath) { Remove-Item $BuildWarningsPath -Force }
+            if (Test-Path $FailedPreBuildsPath) { Remove-Item $FailedPreBuildsPath -Force }
+        }
 
         # Up front, so the check appears on the PR straight away rather than minutes in.
         Send-GitHubStatus 'pending' 'Running ReSharper inspection'
 
-        Write-Host "##teamcity[progressMessage 'Restoring the ReSharper command line tool']"
         # 'dotnet jb' below resolves the tool manifest by walking up from the CURRENT directory,
         # and the manifest is under pwiz_tools/Skyline while CI runs this from the checkout root.
         # Both calls therefore run from the script's own directory.
         Push-Location $PSScriptRoot
         try {
-            & dotnet tool restore
-            if ($LASTEXITCODE -ne 0) {
-                Complete-Inspection 'error' "dotnet tool restore failed with code $LASTEXITCODE; inspection did not run"
-            }
-
             # Shared by the pre-build and inspectcode's own solution build, and kept in step with
             # build.bat's MSBUILD_PROPS: build.bat builds this same x64 tree afterwards, and any
             # property that differs turns that incremental build into a full one.
@@ -185,7 +255,8 @@ try {
             if ($AutomatedBuild) { $buildProperties.AutomatedBuild = 'true' }
 
             $warningsLogger = Get-BuildWarningsLoggerArgs $BuildWarningsPath
-            foreach ($project in @($PreBuild | Where-Object { -not [string]::IsNullOrEmpty($_) })) {
+            $projectsToPreBuild = if ($InspectOnly) { @() } else { @($PreBuild | Where-Object { -not [string]::IsNullOrEmpty($_) }) }
+            foreach ($project in $projectsToPreBuild) {
                 $projectName = Split-Path -Leaf $project
                 Write-Host "##teamcity[progressMessage 'Building $projectName for the inspection']"
                 Write-Host "##teamcity[blockOpened name='pre-build $projectName']"
@@ -202,6 +273,26 @@ try {
                     Write-Host "##teamcity[message text='Pre-build of $(Format-TcValue $project) failed with code $preBuildExit; out-of-solution references will not resolve' status='WARNING']"
                     $failedPreBuilds += $projectName
                 }
+            }
+
+            if ($InspectOnly) {
+                # The verdict counts the pre-build -PreBuildOnly ran; no record of one means none ran
+                if (Test-Path $FailedPreBuildsPath) {
+                    $failedPreBuilds = @(Get-Content -LiteralPath $FailedPreBuildsPath | Where-Object { $_ })
+                }
+            } else {
+                Set-Content -LiteralPath $FailedPreBuildsPath -Value $failedPreBuilds
+            }
+            if ($PreBuildOnly) {
+                # No verdict yet: -InspectOnly gives it, for the pre-build and the inspection together
+                Write-Host "Pre-build done$(if ($failedPreBuilds.Count -gt 0) { "; failed: $($failedPreBuilds -join ', ')" })."
+                exit 0
+            }
+
+            Write-Host "##teamcity[progressMessage 'Restoring the ReSharper command line tool']"
+            & dotnet tool restore
+            if ($LASTEXITCODE -ne 0) {
+                Complete-Inspection 'error' "dotnet tool restore failed with code $LASTEXITCODE; inspection did not run"
             }
 
             Write-Host "##teamcity[progressMessage 'inspectcode over Skyline.sln']"
