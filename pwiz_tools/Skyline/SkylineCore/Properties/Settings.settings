@@ -962,5 +962,8 @@
     <Setting Name="CheckedForSettingsToImport" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>
     </Setting>
+    <Setting Name="ToolStoreUrl" Type="System.String" Scope="User">
+      <Value Profile="(Default)">https://skyline.ms</Value>
+    </Setting>
   </Settings>
 </SettingsFile>

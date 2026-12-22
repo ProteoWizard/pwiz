@@ -20,6 +20,7 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Threading;
@@ -50,7 +51,12 @@ namespace SkylineAiConnector
 
         private bool _autoConnectEnabled;
 
+        // The JSON pipe takes one client at a time and so is busy while the MCP server is in a call, which
+        // can last minutes. Every call is on the UI thread, so it waits only briefly and then uses the legacy pipe.
+        private const int CONNECT_TIMEOUT_MILLIS = 200;
+
         private int _skylineProcessId;
+        private string _jsonPipeName;
         private RemoteClient _remoteClient;
         private bool _mcpConnected; // Skyline supports AI connections and has started one
         private bool _claudePartlyRegistered; // The Claude checkbox shows its third state
@@ -61,6 +67,10 @@ namespace SkylineAiConnector
         {
             InitializeComponent();
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+
+            ConnectorSandbox.ReadArguments(args);
+            if (ConnectorSandbox.IsActive)
+                Text += " - " + ConnectorSandbox.McpServerName;
 
             _versionFormat = labelVersion.Text;
             _documentFormat = labelDocument.Text;
@@ -96,15 +106,16 @@ namespace SkylineAiConnector
             }
 
             string legacyPipeName = args[0];
+            _remoteClient = new RemoteClient(legacyPipeName);
+            _jsonPipeName = JsonToolConstants.GetJsonPipeName(legacyPipeName);
 
-            // Query Skyline version and process ID via the legacy ToolService pipe
-            Version version;
+            System.Version version;
             int processId;
             try
             {
-                _remoteClient = new RemoteClient(legacyPipeName);
-                version = (Version)_remoteClient.RemoteCallName("GetVersion", []);
-                processId = (int)_remoteClient.RemoteCallName("GetProcessId", []);
+                processId = GetProcessId();
+                // Null when the JSON version does not parse, which still means a Skyline new enough to have the JSON pipe
+                version = CallSkyline(client => ParseSkylineVersion(client.GetVersion()), GetLegacyVersion);
             }
             catch
             {
@@ -112,7 +123,7 @@ namespace SkylineAiConnector
                 return;
             }
 
-            if (new System.Version(version.Major, version.Minor, version.Build, version.Revision) < MIN_SKYLINE_VERSION)
+            if (version != null && version < MIN_SKYLINE_VERSION)
             {
                 labelStatus.Text = string.Format("Skyline {0}.{1}.{2}.{3:000} does not support AI connections.",
                     version.Major, version.Minor, version.Build, version.Revision);
@@ -126,14 +137,13 @@ namespace SkylineAiConnector
                 return;
             }
 
-            string versionString = string.Format("{0}.{1}.{2}.{3}",
-                version.Major, version.Minor, version.Build, version.Revision);
+            string versionString = version?.ToString() ?? string.Empty;
 
             // Ask Skyline to write the connection file and get auto-connect state
             string mcpResult;
             try
             {
-                mcpResult = (string)_remoteClient.RemoteCallName("StartMcpConnection", [null]);
+                mcpResult = StartMcpConnection(null);
             }
             catch
             {
@@ -204,18 +214,21 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// Kill any running SkylineMcpServer processes so that the server DLL
-        /// can be overwritten during deployment.
+        /// Kill the running SkylineMcpServer processes started from the folder this connector deploys
+        /// to, so that their files can be overwritten. Servers deployed elsewhere, by a sandbox or by
+        /// the connector a sandbox runs beside, keep running.
         /// </summary>
         private static void StopMcpServerProcesses()
         {
-            foreach (var process in Process.GetProcessesByName("SkylineMcpServer"))
+            foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(McpServerDeployer.MCP_SERVER_EXE)))
             {
                 try
                 {
-                    if (!process.HasExited)
+                    if (!process.HasExited && IsDeployedServer(process))
+                    {
                         process.Kill();
-                    process.WaitForExit(3000);
+                        process.WaitForExit(3000);
+                    }
                 }
                 catch
                 {
@@ -228,6 +241,14 @@ namespace SkylineAiConnector
             }
             // Brief wait for file handles to release
             Thread.Sleep(500);
+        }
+
+        private static bool IsDeployedServer(Process process)
+        {
+            string exePath = process.MainModule?.FileName;
+            return exePath != null &&
+                   string.Equals(Path.GetFullPath(exePath), Path.GetFullPath(McpServerDeployer.DeployedExePath),
+                       StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
@@ -266,7 +287,9 @@ namespace SkylineAiConnector
 
             try
             {
-                string path = (string)_remoteClient.RemoteCallName("GetDocumentPath", []);
+                // The JSON service gives the path with forward slashes
+                string path = CallSkyline(client => client.GetDocumentPath()?.Replace('/', Path.DirectorySeparatorChar),
+                    () => (string)_remoteClient.RemoteCallName("GetDocumentPath", []));
                 labelDocument.Text = string.Format(_documentFormat, path ?? "(unsaved)");
                 labelDocument.Visible = true;
             }
@@ -314,7 +337,7 @@ namespace SkylineAiConnector
                 else
                     ChatAppRegistry.RemoveFromClaude();
                 _claudeLastAttemptFailed = false;
-                if (ShowClaudeRegistration() == CheckState.Indeterminate)
+                if (ShowClaudeRegistration() == ChatAppRegistry.Registration.Partial)
                     labelSetupStatus.Text = CLAUDE_PARTLY_REGISTERED;
                 else if (register)
                     labelSetupStatus.Text = "Claude: Registered. Start Claude to use it. A Claude Code session that is open in a terminal needs to be restarted.";
@@ -326,7 +349,7 @@ namespace SkylineAiConnector
                 // Part of it may have been done, so show what is there now
                 _claudeLastAttemptFailed = true;
                 labelSetupStatus.Text = "Claude: " + ex.Message;
-                if (ShowClaudeRegistration() == CheckState.Indeterminate)
+                if (ShowClaudeRegistration() == ChatAppRegistry.Registration.Partial)
                     labelSetupStatus.Text += " Click Claude again to remove Skyline from Claude.";
             }
         }
@@ -335,15 +358,20 @@ namespace SkylineAiConnector
         /// Sets the Claude checkbox from what is registered, without firing its handler: checked
         /// for every Claude app present, unchecked for none, the third state for some of them.
         /// </summary>
-        private CheckState ShowClaudeRegistration()
+        private ChatAppRegistry.Registration ShowClaudeRegistration()
         {
             bool suppressed = _suppressCheckEvents;
             _suppressCheckEvents = true;
             try
             {
                 var registration = ChatAppRegistry.GetClaudeRegistration();
-                _claudePartlyRegistered = registration == CheckState.Indeterminate;
-                checkClaude.CheckState = registration;
+                _claudePartlyRegistered = registration == ChatAppRegistry.Registration.Partial;
+                checkClaude.CheckState = registration switch
+                {
+                    ChatAppRegistry.Registration.Full => CheckState.Checked,
+                    ChatAppRegistry.Registration.Partial => CheckState.Indeterminate,
+                    _ => CheckState.Unchecked
+                };
                 return registration;
             }
             finally
@@ -503,7 +531,7 @@ namespace SkylineAiConnector
                 checkClaude.Enabled = claudeInstalled;
                 if (!claudeInstalled)
                     checkClaude.Text = "Claude (not installed)";
-                else if (ShowClaudeRegistration() == CheckState.Indeterminate)
+                else if (ShowClaudeRegistration() == ChatAppRegistry.Registration.Partial)
                     labelSetupStatus.Text = CLAUDE_PARTLY_REGISTERED;
 
                 // Gemini / Antigravity
@@ -587,8 +615,7 @@ namespace SkylineAiConnector
                 return;
             try
             {
-                string result = (string)_remoteClient.RemoteCallName("StartMcpConnection",
-                    [checkAutoConnect.Checked.ToString()]);
+                string result = StartMcpConnection(checkAutoConnect.Checked.ToString());
                 _autoConnectEnabled = ParseAutoConnect(result);
                 labelStatus.Text = _autoConnectEnabled
                     ? "Skyline will connect to AI at startup."
@@ -599,6 +626,75 @@ namespace SkylineAiConnector
                 labelStatus.Text = "Error: " + ex.Message;
                 RevertCheckbox(checkAutoConnect);
             }
+        }
+
+        /// <summary>
+        /// The first call, made before the connector knows what Skyline supports: every Skyline with
+        /// the JSON pipe has GetProcessId on it, and an older one only the legacy pipe.
+        /// </summary>
+        private int GetProcessId()
+        {
+            using var client = ConnectJson();
+            if (client == null)
+                return (int)_remoteClient.RemoteCallName("GetProcessId", []);
+            return int.Parse(client.GetProcessId(), CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// A connection to Skyline's JSON pipe, or null when it has none or the pipe is busy.
+        /// </summary>
+        private SkylineJsonToolClient ConnectJson()
+        {
+            try
+            {
+                return SkylineJsonToolClient.Connect(_jsonPipeName, CONNECT_TIMEOUT_MILLIS);
+            }
+            catch (Exception ex) when (ex is TimeoutException || ex is IOException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Calls Skyline's <see cref="IJsonToolService"/>, or its legacy <see cref="IToolService"/> when it has
+        /// no JSON pipe, the pipe is busy, or it answers that it does not have the method. Skyline says which
+        /// methods it has, rather than the connector working it out from Skyline's files, because only the
+        /// answer is the same wherever and however Skyline runs. The legacy calls go once no supported Skyline
+        /// needs them (after Skyline 27.1).
+        /// </summary>
+        private T CallSkyline<T>(Func<SkylineJsonToolClient, T> callJson, Func<T> callLegacy)
+        {
+            using var client = ConnectJson();
+            if (client == null)
+                return callLegacy();
+            try
+            {
+                return callJson(client);
+            }
+            catch (JsonRpcException ex) when (ex.Code == JsonToolConstants.ERROR_METHOD_NOT_FOUND)
+            {
+                return callLegacy();
+            }
+        }
+
+        private string StartMcpConnection(string alwaysAtStartup)
+        {
+            return CallSkyline(client => client.StartMcpConnection(alwaysAtStartup),
+                () => (string)_remoteClient.RemoteCallName("StartMcpConnection", [alwaysAtStartup]));
+        }
+
+        private System.Version GetLegacyVersion()
+        {
+            var version = (Version)_remoteClient.RemoteCallName("GetVersion", []);
+            return new System.Version(version.Major, version.Minor, version.Build, version.Revision);
+        }
+
+        /// <summary>
+        /// Parses the version <see cref="IJsonToolService.GetVersion"/> returns, e.g. "26.1.1.238-6c3244bc0a".
+        /// </summary>
+        private static System.Version ParseSkylineVersion(string version)
+        {
+            return System.Version.TryParse(version?.Split('-')[0], out var result) ? result : null;
         }
 
         private static bool ParseAutoConnect(string json)
