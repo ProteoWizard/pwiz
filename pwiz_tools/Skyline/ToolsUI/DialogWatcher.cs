@@ -25,6 +25,7 @@ using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Windows.Forms;
 using pwiz.Common.SystemUtil.PInvoke;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
 using SkylineTool;
 
@@ -44,16 +45,14 @@ namespace pwiz.Skyline.ToolsUI
     /// All three funnel through <c>PerformActionAndWait</c>, which BeginInvokes the action onto the window's
     /// thread (capturing the sync context, the nesting count, and the open windows there, before running it) and
     /// then waits: it stops and records a new modal that must be dismissed, rides through a transient one (a LongWaitDlg
-    /// reporting progress), completes when the action has finished and the wait condition holds, and trips a watchdog.
+    /// reporting progress), and completes when the action has finished and the wait condition holds.
     /// The action is counted in <see cref="ModalNestingCount"/> while it runs, so one that blocks in a modal loop
     /// keeps the count elevated. Every method must be called off the UI thread.
     /// </summary>
     internal static class DialogWatcher
     {
-        // The wait loop's poll interval, and how many message-loop pumps with no progress (no LongWaitDlg, no
-        // completion) trip the watchdog.
+        // The wait loop's poll interval
         private const int POLL_MILLIS = 30;
-        private const int NO_PROGRESS_LIMIT = 10;
 
         // ===== Pending-action count =====
 
@@ -103,19 +102,49 @@ namespace pwiz.Skyline.ToolsUI
             {
                 action?.Invoke();
                 actionRan = true;
-            }, () => actionRan && waitCondition(), cancellationToken, false);
+            }, () => actionRan && waitCondition(), cancellationToken);
         }
 
         /// <summary>Accepts or cancels the dialog at <paramref name="hwndDlg"/>: posts <paramref name="dismissAction"/>
         /// onto its UI thread, then waits until that window has closed AND the nesting count has dropped back to the
         /// level recorded when the dialog was shown -- i.e. the action that opened it has returned -- stopping early
-        /// on a new modal or the watchdog. A native dialog resolves the control to drive (a Win32 lookup,
+        /// on a new modal. A multi-page form (<see cref="ILongWaitForm"/>) may stay open instead, on its next page: the
+        /// wait then lasts while the form is busy, and returns Completed = false naming the form once it is waiting for
+        /// the user. A native dialog resolves the control to drive (a Win32 lookup,
         /// safe off the dialog's own thread) BEFORE calling this and passes a Win32 gesture as <paramref name="dismissAction"/>
         /// -- a SENT BM_CLICK for a button (so a click that opens a nested modal blocks on the dialog's UI thread,
         /// counted, rather than pinning the pipe thread) or a POSTED Enter where the modal loop must translate it.</summary>
         public static ActionResult OkDialog(IntPtr hwndDlg, Action dismissAction, CancellationToken cancellationToken)
         {
-            return PerformActionAndWait(hwndDlg, dismissAction, DismissedAndDrained(hwndDlg), cancellationToken);
+            var isDismissed = DismissedAndDrained(hwndDlg);
+            bool actionRan = false;
+            bool isWaitingForUser = false;
+            var result = PerformActionAndWait(hwndDlg, () =>
+            {
+                dismissAction();
+                actionRan = true;
+            }, () =>
+            {
+                if (isDismissed())
+                    return true;
+                isWaitingForUser = actionRan && IsWaitingForUser(hwndDlg);
+                return isWaitingForUser;
+            }, cancellationToken);
+            if (!result.Completed || !isWaitingForUser)
+                return result;
+            return new ActionResult
+            {
+                Completed = false,
+                Message = new LlmInstruction(@"The form is still open and is waiting for the user"),
+                FormId = StandaloneWindow.NewStandaloneWindow(hwndDlg, cancellationToken)?.FormId
+            };
+        }
+
+        // Whether the form is a multi-page one which is neither working nor about to close. Call on the form's thread.
+        private static bool IsWaitingForUser(IntPtr hwndDlg)
+        {
+            var form = Control.FromHandle(hwndDlg) as Form;
+            return form is ILongWaitForm { IsBusy: false } && form.Visible && form.DialogResult == DialogResult.None;
         }
 
         /// <summary>Runs <paramref name="function"/> on <paramref name="hwnd"/>'s UI thread and returns its result;
@@ -148,14 +177,14 @@ namespace pwiz.Skyline.ToolsUI
         /// <summary>
         /// Snapshots -- on the caller thread, FIRST -- the nesting count and open top-level windows (pruning the
         /// pre-show tracker to them), then BeginInvokes <paramref name="action"/> onto <paramref name="control"/>'s UI
-        /// thread and waits it out. The hop also captures that thread's sync context (for the watchdog). The wait
+        /// thread and waits it out. The hop also captures that thread's sync context. The wait
         /// returns Completed = false on a new interactive modal (recording its pre-show count); re-throws an exception
-        /// <paramref name="action"/> raised; returns Completed = true once it has run and <paramref name="waitCondition"/>
-        /// holds; and trips the watchdog after <see cref="NO_PROGRESS_LIMIT"/> message-loop pumps with no LongWaitDlg
-        /// and no completion, unless <paramref name="requireProgress"/> is false. Must be called off the UI thread.
+        /// <paramref name="action"/> raised; and returns Completed = true once it has run and
+        /// <paramref name="waitCondition"/> holds. There is no time limit: a caller that will not wait that long
+        /// disconnects. Must be called off the UI thread.
         /// </summary>
         private static ActionResult PerformActionAndWait(Control control, IntPtr hwnd, Action action, Func<bool> waitCondition,
-            CancellationToken cancellationToken, bool requireProgress = true)
+            CancellationToken cancellationToken)
         {
             // Called ON the control's own UI thread this cannot work, ever: the action is posted to that thread and
             // then WAITED for, so the post cannot run until the wait returns and the wait cannot return until the
@@ -225,7 +254,6 @@ namespace pwiz.Skyline.ToolsUI
                 throw;
             }
 
-            int noProgress = 0;
             while (true)
             {
                 // The client that asked for this gave up and disconnected: stop waiting and throw. The posted action
@@ -283,15 +311,6 @@ namespace pwiz.Skyline.ToolsUI
                             // nothing left to wait for: a window whose thread no longer exists is closed.
                             done = true;
                         }
-                        // A returning Send that did not satisfy the condition is one message-loop pump with no
-                        // completion; count it toward the watchdog unless a LongWaitDlg reporting progress shows work advancing.
-                        if (!done && requireProgress)
-                        {
-                            if (openModals.Any(m => m.IsProgressing))
-                                noProgress = 0;
-                            else if (++noProgress >= NO_PROGRESS_LIMIT)
-                                throw new InvalidOperationException(new LlmInstruction(GestureTimeoutMessage));
-                        }
                     }
                     if (done)
                         return new ActionResult { Completed = true };
@@ -303,13 +322,6 @@ namespace pwiz.Skyline.ToolsUI
                     Monitor.Wait(lockObj, POLL_MILLIS);
             }
         }
-
-        // The message the watchdog throws. It says only what is known. NOT that a dialog may be open: a dialog would
-        // have been REPORTED (Completed = false, naming it) rather than timed out on -- so suggesting the caller go
-        // look for one points at the one thing that is provably not the case.
-        private static string GestureTimeoutMessage =>
-            LlmInstruction.Format(
-                @"Timed out: The operation did not finish, but Skyline is not making any progress.");
 
         // ===== Modal-dialog detection and messages =====
 

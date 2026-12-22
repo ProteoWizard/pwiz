@@ -24,6 +24,8 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.UtilUI;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -58,6 +60,66 @@ namespace pwiz.SkylineTestFunctional
             StartToolService();
             ReadFormOnItsOwnThread();
             RefuseToDriveABlockedForm();
+            AcceptMultiPageForm();
+        }
+
+        /// <summary>Accepts a form which goes on to another page instead of closing. The call must last while the form
+        /// is busy, return when the form is waiting for the user, and complete when the form closes.</summary>
+        private void AcceptMultiPageForm()
+        {
+            TwoPageForm wizard = null;
+            SkylineWindow.BeginInvoke((Action) (() =>
+            {
+                using (wizard = new TwoPageForm())
+                    wizard.ShowDialog(SkylineWindow);
+            }));
+            string formId = WaitForMcpConnectorForm(nameof(TwoPageForm));
+            Assert.AreEqual(formId, ResolveModal(McpConnector.DismissWithAcceptButton(formId)));
+            RunUI(() =>
+            {
+                Assert.IsTrue(wizard.IsWorkFinished);
+                Assert.IsFalse(wizard.IsBusy);
+            });
+            AssertComplete(McpConnector.DismissWithAcceptButton(formId));
+            Assert.IsTrue(wizard.IsDisposed);
+        }
+
+        /// <summary>Its accept button first starts work which ends on a timer, and then closes the form.</summary>
+        private class TwoPageForm : FormEx, ILongWaitForm
+        {
+            private readonly System.Windows.Forms.Timer _timer = new System.Windows.Forms.Timer { Interval = 1000 };
+
+            public TwoPageForm()
+            {
+                Text = @"Two Pages";
+                var btnNext = new Button { Text = @"Next" };
+                btnNext.Click += (sender, args) => NextPage();
+                Controls.Add(btnNext);
+                AcceptButton = btnNext;
+                _timer.Tick += (sender, args) =>
+                {
+                    _timer.Stop();
+                    IsWorkFinished = true;
+                };
+            }
+
+            public bool IsBusy => _timer.Enabled;
+            public bool IsWorkFinished { get; private set; }
+
+            private void NextPage()
+            {
+                if (IsWorkFinished)
+                    DialogResult = DialogResult.OK;
+                else
+                    _timer.Start();
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                    _timer.Dispose();
+                base.Dispose(disposing);
+            }
         }
 
         /// <summary>Shows a form on its own thread, with its own message loop, and reads its controls through the

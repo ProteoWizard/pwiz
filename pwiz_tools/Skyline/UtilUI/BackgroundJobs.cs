@@ -26,9 +26,9 @@ using pwiz.Common.SystemUtil;
 namespace pwiz.Skyline.UtilUI
 {
     /// <summary>
-    /// The long operations running with nobody waiting for them, which can therefore be listed and stopped by
-    /// whoever comes along afterwards: a report export whose tool client disconnected, or one the user sent to the
-    /// background from its <see cref="Controls.LongWaitDlg"/>.
+    /// The long operations which can be listed and stopped by whoever comes along: a report export whose tool client
+    /// disconnected, one the user sent to the background from its <see cref="Controls.LongWaitDlg"/>, or one which
+    /// occupies the main window's thread (<see cref="LongOperationRunner"/>), such as pasting into a grid.
     ///
     /// <para>What is running is read from the main window's progress list (only the entries that are a
     /// <see cref="JobProgressStatus"/>), so a job's message and percentage are always the ones the work itself last

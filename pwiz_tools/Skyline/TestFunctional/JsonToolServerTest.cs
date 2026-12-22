@@ -33,6 +33,7 @@ using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json.Linq;
 using pwiz.Common.DataBinding;
+using pwiz.CommonMsData;
 using pwiz.Common.SystemUtil;
 using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.Skyline;
@@ -48,6 +49,7 @@ using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
@@ -2416,6 +2418,7 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.AreEqual(sharedGroups, SkylineWindow.Document.MoleculeGroupCount);
 
             VerifyOpenWithUnreadableLibrary(server);
+            VerifyOpenWithUnreadableDataFile(server);
 
             // --new to leave a clean state for subsequent tests
             string tempPath = TestFilesDir.GetTestPath(@"doc_ops_temp.sky");
@@ -2443,6 +2446,30 @@ namespace pwiz.SkylineTestFunctional
             OkDialog(messageDlg, messageDlg.OkDialog);
             WaitForClosedForm<LongWaitDlg>();
             RunUI(() => Assert.IsFalse(SkylineWindow.Document.IsLoaded));
+        }
+
+        /// <summary>
+        /// A document whose chromatograms cannot be imported is loaded once the import has failed. The progress
+        /// window stays open with the error, for the user to retry from.
+        /// </summary>
+        private void VerifyOpenWithUnreadableDataFile(JsonToolServer server)
+        {
+            const string documentName = @"doc_ops_bad_data";
+            string dataFilePath = TestFilesDir.GetTestPath(documentName + @".mzML");
+            File.WriteAllText(dataFilePath, @"This is not a data file");
+            string documentPath = TestFilesDir.GetTestPath(documentName + SrmDocument.EXT);
+            var document = new SrmDocument(SrmSettingsList.GetDefault()).ChangeMeasuredResults(
+                new MeasuredResults(new[] { new ChromatogramSet(documentName, new[] { new MsDataFilePath(dataFilePath) }) }));
+            document.SerializeToFile(documentPath, documentPath, SkylineVersion.CURRENT, null);
+
+            server.RunCommand(CommandArgs.ARG_IN + documentPath, CommandArgs.ARG_DISCARD_CHANGES);
+            RunUI(() =>
+            {
+                Assert.AreEqual(documentPath, SkylineWindow.DocumentFilePath);
+                Assert.IsTrue(SkylineWindow.Document.IsLoaded);
+                Assert.IsTrue(SkylineWindow.ImportingResultsWindow.HasErrors);
+                SkylineWindow.DestroyAllChromatogramsGraph();
+            });
         }
 
         /// <summary>

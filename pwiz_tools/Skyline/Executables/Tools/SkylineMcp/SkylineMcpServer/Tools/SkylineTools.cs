@@ -1376,6 +1376,8 @@ public static class SkylineTools
         "how far along it is, and get the id needed to stop it with skyline_cancel_job. " +
         "The list also includes operations the user sent to the background with 'Run in Background' " +
         "(the same list as Tools > Running Jobs); do not stop one of those unless the user asks. " +
+        "It also includes operations which keep Skyline from answering most other calls until they end, " +
+        "such as pasting many rows into a grid. " +
         "Other work (importing results, building a library) is not listed and cannot be cancelled here.")]
     public static string GetRunningJobs()
     {

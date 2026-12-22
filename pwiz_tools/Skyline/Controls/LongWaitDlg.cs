@@ -33,8 +33,7 @@ namespace pwiz.Skyline.Controls
     public partial class LongWaitDlg : FormEx, ILongWaitBroker, ILongWaitForm
     {
         // ILongWaitForm: a LongWaitDlg exists only while it is driving a long-running operation, so it is
-        // always "busy" as far as the connector's no-progress watchdog is concerned. This preserves the
-        // watchdog's original behavior, which treated any open LongWaitDlg as a sign that work is advancing.
+        // always "busy".
         public bool IsBusy => true;
 
         private readonly string _cancelMessage = string.Format(@" ({0})", ControlsResources.LongWaitDlg_PerformWork_canceled);
@@ -53,6 +52,9 @@ namespace pwiz.Skyline.Controls
         // The job the work was handed to when the user pressed "Run in Background". Set on the UI thread and read
         // on the work's thread, which goes on reporting progress to it long after this dialog is gone.
         private volatile BackgroundJob _backgroundJob;
+
+        // The job which progress is reported to: the one above, or one which its owner passed to ReportToJob
+        private volatile BackgroundJob _reportedJob;
 
         // these members should only be accessed in a block which locks on _lock
         #region synchronized members
@@ -91,7 +93,7 @@ namespace pwiz.Skyline.Controls
             set
             {
                 _message = value;
-                ReportBackgroundJobProgress();
+                ReportJobProgress();
             }
         }
 
@@ -102,7 +104,7 @@ namespace pwiz.Skyline.Controls
             {
                 Assume.IsTrue(value <= 100);
                 _progressValue = value;
-                ReportBackgroundJobProgress();
+                ReportJobProgress();
             }
         }
 
@@ -430,18 +432,27 @@ namespace pwiz.Skyline.Controls
                 _backgrounded = true;
                 // Inside the lock: once it is released the work can finish and dispose the job, after which its
                 // token cannot be read and a progress report would put it back on the status bar.
-                _backgroundJob.CancellationToken.Register(() => _cancellationTokenSource.Cancel());
-                ReportBackgroundJobProgress();
+                ReportToJob(_backgroundJob);
             }
             Close();
         }
 
-        // Once the work is in the background its progress belongs to the status bar and the job list, not to this
-        // dialog, which is gone. Every report the work makes passes through Message and ProgressValue, so this is
-        // the one place that has to forward.
-        private void ReportBackgroundJobProgress()
+        /// <summary>
+        /// Reports the progress of the work to <paramref name="job"/> as well, and cancels the work when the job is
+        /// cancelled. The work must not report progress after the job has been disposed.
+        /// </summary>
+        public void ReportToJob(BackgroundJob job)
         {
-            _backgroundJob?.UpdateProgress(_message, _progressValue);
+            _reportedJob = job;
+            job.CancellationToken.Register(() => _cancellationTokenSource.Cancel());
+            ReportJobProgress();
+        }
+
+        // Every report the work makes passes through Message and ProgressValue, so this is the one place that has
+        // to forward.
+        private void ReportJobProgress()
+        {
+            _reportedJob?.UpdateProgress(_message, _progressValue);
         }
 
         private void OnClickedCancel()

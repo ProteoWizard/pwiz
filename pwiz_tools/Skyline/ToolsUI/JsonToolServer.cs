@@ -2507,17 +2507,38 @@ namespace pwiz.Skyline.ToolsUI
             /// <see cref="IDocumentOperations"/> implementation. Without this wait, background loading can advance
             /// the MainWindow document past the snapshot returned here, causing stale-document undo entries.
             ///
-            /// <para>Waits as long as loading takes. A document that fails to load never becomes loaded, but the
-            /// error is shown in a message box, which ends the wait by throwing. So does canceling the command.</para>
+            /// <para>Waits as long as loading takes. A document that fails to load never becomes loaded, so an error
+            /// ends the wait by throwing. So does canceling the command.</para>
             /// </summary>
             /// <returns>The loaded document, or null if <paramref name="open"/> returned false</returns>
             private SrmDocument OpenAndLoad(Func<SkylineWindow, bool> open)
             {
                 var mainWindow = JsonUiService.RequireMainWindow();
                 bool success = false;
-                DialogWatcher.EnsureCompleted(DialogWatcher.PerformActionUntil(mainWindow,
-                    () => success = open(mainWindow),
-                    () => !success || mainWindow.Document.IsLoaded, _cancellationToken));
+                Exception loadError = null;
+                // The message box which shows an error can be dismissed before the wait below notices it. A document
+                // whose results fail to import does become loaded, so those errors do not matter here.
+                void OnProgressUpdate(object sender, ProgressUpdateEventArgs args)
+                {
+                    if (args.Progress.IsError && !(args.Progress is MultiProgressStatus))
+                        Volatile.Write(ref loadError, args.Progress.ErrorException);
+                }
+
+                var loaders = mainWindow.BackgroundLoaders.ToList();
+                loaders.ForEach(loader => loader.ProgressUpdateEvent += OnProgressUpdate);
+                try
+                {
+                    DialogWatcher.EnsureCompleted(DialogWatcher.PerformActionUntil(mainWindow,
+                        () => success = open(mainWindow),
+                        () => !success || mainWindow.Document.IsLoaded || Volatile.Read(ref loadError) != null,
+                        _cancellationToken));
+                }
+                finally
+                {
+                    loaders.ForEach(loader => loader.ProgressUpdateEvent -= OnProgressUpdate);
+                }
+                if (success && !mainWindow.Document.IsLoaded && loadError != null)
+                    throw new InvalidOperationException(loadError.Message, loadError);
                 return success ? mainWindow.Document : null;
             }
 
