@@ -115,6 +115,8 @@ namespace pwiz.Skyline.Model.Results
             _fullScan = document.Settings.TransitionSettings.FullScan;
             _instrument = document.Settings.TransitionSettings.Instrument;
             _acquisitionMethod = _fullScan.AcquisitionMethod;
+            // A library which only says how to extract MS2 is from a search that did not use MS1
+            EnabledMs = _fullScan.IsEnabledMs && (ms1Extraction != null || ms2Extraction == null);
             _ionMobilityFunctionsProvider = instrumentInfo;
             if (instrumentInfo != null)
             {
@@ -329,7 +331,8 @@ namespace pwiz.Skyline.Model.Results
 
                             if (EnabledMsMs)
                             {
-                                var transitions = EnabledMs
+                                // Precursors are only extracted from MS2 when the document is not filtering MS1
+                                var transitions = _fullScan.IsEnabledMs
                                     ? nodeGroup.Transitions.Where(nodeTran => !nodeTran.IsMs1)
                                     : nodeGroup.Transitions;
 
@@ -774,7 +777,7 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
-        public bool EnabledMs { get { return _fullScan.PrecursorIsotopes != FullScanPrecursorIsotopes.None; } }
+        public bool EnabledMs { get; }
         public bool IsHighAccMsFilter { get { return _isHighAccMsFilter; } }
         public bool EnabledMsMs { get { return _acquisitionMethod != FullScanAcquisitionMethod.None; } }
         public bool IsHighAccProductFilter { get { return _isHighAccProductFilter; } }

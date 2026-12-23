@@ -181,10 +181,11 @@ namespace pwiz.Skyline.Model.Results
             if (!fullScan.UseLibraryExtractionParameters)
                 return;
             var parameterSet = _document.Settings.GetLibraryParameterSet(FileInfo.FilePath);
-            if (fullScan.IsEnabledMs)
-                _ms1Extraction = new LibraryExtraction(FileInfo.FilePath, parameterSet, 1);
             if (fullScan.IsEnabledMsMs)
                 _ms2Extraction = new LibraryExtraction(FileInfo.FilePath, parameterSet, 2);
+            // MS1 is skipped when the library only has parameters for MS2
+            if (fullScan.IsEnabledMs && (_ms2Extraction == null || parameterSet.FindExtractionParameters(1) != null))
+                _ms1Extraction = new LibraryExtraction(FileInfo.FilePath, parameterSet, 1);
         }
 
         private bool NeedMaxIonMobilityValue(MsDataFileImpl dataFile)

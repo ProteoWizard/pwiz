@@ -1405,7 +1405,8 @@ Checked uses single resolution for extraction width for hgher selectivity in com
   <data name="cbUseLibraryExtractionParameters.ToolTip" xml:space="preserve">
     <value>Extract chromatograms the way the search tool did, using the settings that the spectral library
 has for each data file instead of the mass analyzer settings.
-Data files which the library does not have settings for cannot be imported.</value>
+Data files which the library does not have settings for cannot be imported.
+Precursor chromatograms are not extracted if the library only has settings for MS/MS.</value>
   </data>
   <data name="&gt;&gt;cbUseLibraryExtractionParameters.Name" xml:space="preserve">
     <value>cbUseLibraryExtractionParameters</value>

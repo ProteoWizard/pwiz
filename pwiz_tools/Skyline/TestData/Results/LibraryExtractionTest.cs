@@ -47,7 +47,8 @@ namespace pwiz.SkylineTestData.Results
     [TestClass]
     public class LibraryExtractionTest : AbstractUnitTestEx
     {
-        // Product m/z values in DOCUMENT_XML
+        // The m/z values in DOCUMENT_XML
+        private const double PRECURSOR_MZ = 280.66814;
         private const double Y3_MZ = 318.202347;
         private const double Y4_MZ = 431.286411;
 
@@ -135,6 +136,37 @@ namespace pwiz.SkylineTestData.Results
         }
 
         /// <summary>
+        /// Tests that MS1 is skipped when the library only has parameters for MS2, and that the
+        /// precursor is not extracted from MS2 instead.
+        /// </summary>
+        [TestMethod]
+        public void TestLibraryExtractionWithoutMs1()
+        {
+            var document = DeserializeDocument(DOCUMENT_XML
+                .Replace("<transition_full_scan ", "<transition_full_scan precursor_isotopes='Count' precursor_isotope_filter='1' precursor_mass_analyzer='qit' precursor_res='0.7' ")
+                .Replace("<transition fragment_type='y' fragment_ordinal='4'", "<transition fragment_type='precursor' /><transition fragment_type='y' fragment_ordinal='4'"));
+            Assert.AreEqual(1, document.MoleculeTransitions.Count(transition => transition.IsMs1));
+            var ms2Spectrum = new MsDataSpectrum(new[] { PRECURSOR_MZ, Y3_MZ, Y4_MZ }, new double[] { 10, 20, 30 })
+            {
+                Precursors = ImmutableList<MsPrecursor>.Singleton(new MsPrecursor { PrecursorMz = new SignedMz(280.66) }),
+                Level = 2
+            };
+            var ms1Spectrum = new MsDataSpectrum(new[] { PRECURSOR_MZ }, new double[] { 40 }) { Level = 1 };
+            var parameters = new BlibExtractionParameters { MzTolerance = new[] { 0.3 } };
+            foreach (var hasMs1 in new[] { true, false })
+            {
+                var spectrumFilter = new SpectrumFilter(document, null, null, null, null, null, false, null,
+                    hasMs1 ? CreateExtraction(parameters, 1) : null, CreateExtraction(parameters, 2));
+                Assert.AreEqual(hasMs1, spectrumFilter.EnabledMs);
+                CollectionAssert.AreEqual(new[] { 20f, 30f }, spectrumFilter.Extract(0, new[] { ms2Spectrum }).Single().Intensities);
+                var precursorIntensities = spectrumFilter.SrmSpectraFromMs1Scan(0, null, new[] { ms1Spectrum })
+                    .Where(spectrum => spectrum.PrecursorMz != SignedMz.ZERO) // Not the TIC
+                    .SelectMany(spectrum => spectrum.Intensities).ToArray();
+                CollectionAssert.AreEqual(hasMs1 ? new[] { 40f } : Array.Empty<float>(), precursorIntensities);
+            }
+        }
+
+        /// <summary>
         /// Tests importing results with a library that has parameters for only one of the files, and
         /// that a library minimized for sharing keeps them.
         /// </summary>
@@ -170,7 +202,7 @@ namespace pwiz.SkylineTestData.Results
                 "--import-file=" + TestFilesDir.GetTestPath(withoutParameters + ".mzML"));
             var expectedMessage = string.Format(
                 ResultsResources.NoLibraryExtractionException_NoLibraryExtractionException_,
-                TestFilesDir.GetTestPath(withoutParameters + ".mzML"), 1);
+                TestFilesDir.GetTestPath(withoutParameters + ".mzML"), 2);
             StringAssert.Contains(output, expectedMessage);
 
             string mzmlPath = TestFilesDir.GetTestPath(withParameters + ".mzML");
@@ -247,15 +279,20 @@ namespace pwiz.SkylineTestData.Results
 
         private static ExtractedSpectrum Extract(MsDataSpectrum spectrum, BlibExtractionParameters parameters)
         {
-            var extraction = new LibraryExtraction(new MsDataFilePath("test.mzML"),
-                new BlibParameterSet(null, new List<BlibExtractionParameters> { parameters }), 2);
-            var spectrumFilter = new SpectrumFilter(DeserializeDocument(), null, null, null, null, null, false, null, null, extraction);
+            var spectrumFilter = new SpectrumFilter(DeserializeDocument(), null, null, null, null, null, false, null, null,
+                CreateExtraction(parameters, 2));
             return spectrumFilter.Extract(0, new[] { spectrum }).Single();
         }
 
-        private static SrmDocument DeserializeDocument()
+        private static LibraryExtraction CreateExtraction(BlibExtractionParameters parameters, int msLevel)
         {
-            return (SrmDocument)new XmlSerializer(typeof(SrmDocument)).Deserialize(new StringReader(DOCUMENT_XML));
+            return new LibraryExtraction(new MsDataFilePath("test.mzML"),
+                new BlibParameterSet(null, new List<BlibExtractionParameters> { parameters }), msLevel);
+        }
+
+        private static SrmDocument DeserializeDocument(string xml = DOCUMENT_XML)
+        {
+            return (SrmDocument)new XmlSerializer(typeof(SrmDocument)).Deserialize(new StringReader(xml));
         }
 
         private const string DOCUMENT_XML = @"<srm_settings format_version='21.1'>
