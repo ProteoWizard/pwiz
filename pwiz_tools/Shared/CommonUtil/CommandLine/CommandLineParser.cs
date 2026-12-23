@@ -147,6 +147,14 @@ namespace pwiz.Common.CommandLine
         }
 
         /// <summary>
+        /// The argument <paramref name="token"/> names, or null, without parsing the token's value.
+        /// </summary>
+        public Argument<TContext> FindArgument(string token)
+        {
+            return MatchOption(token, out _, out _);
+        }
+
+        /// <summary>
         /// The argument <paramref name="token"/> names, or null. <paramref name="argText"/> is
         /// the argument as typed, without any inline value, for messages; <paramref name="inlineValue"/>
         /// is the text after the first <c>=</c> (possibly empty) when the token carries one, else null.

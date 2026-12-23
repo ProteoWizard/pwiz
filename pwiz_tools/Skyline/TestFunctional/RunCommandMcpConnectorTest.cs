@@ -22,11 +22,16 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
+using System.Linq;
 using System.Text;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Controls;
+using pwiz.Skyline.Model;
+using pwiz.Skyline.Properties;
+using pwiz.Skyline.ToolsUI;
 using pwiz.SkylineTestUtil;
 using SkylineTool;
 
@@ -52,6 +57,8 @@ namespace pwiz.SkylineTestFunctional
         {
             StartToolService();
             string pipeName = Program.MainJsonToolServer.PipeName;
+            RunCommandsAtTheSameTime(pipeName);
+            CancelReadOnlyCommand(pipeName);
 
             string fastaPath = Path.Combine(Path.GetTempPath(), @"RunCommandMcpConnectorTest.fasta");
             WriteLargeFasta(fastaPath);
@@ -101,6 +108,7 @@ namespace pwiz.SkylineTestFunctional
                 // A command is refused while a modal (here the running command's own LongWaitDlg) blocks the main
                 // window, keeping commands one-at-a-time.
                 AssertCommandRefusedWhileBusy(importArg);
+                RunReadOnlyCommandWhileBusy(pipeName, importArg);
 
                 // The model, reconnected, finds the still-open progress dialog and cancels it through the connector.
                 McpConnector.DismissWithCancelButton(longWaitDlgId);
@@ -112,11 +120,149 @@ namespace pwiz.SkylineTestFunctional
             }
         }
 
-        private void AssertCommandRefusedWhileBusy(string importArg)
+        /// <summary>
+        /// Two connections each run a command which adds a protein, with the main thread held until both commands are
+        /// waiting for it. A command may be refused because the other is running, but one which succeeds must not lose
+        /// its protein to the other.
+        /// </summary>
+        private void RunCommandsAtTheSameTime(string pipeName)
+        {
+            var proteinNames = new[] { @"FIRST_PROTEIN", @"SECOND_PROTEIN" };
+            // Long enough to have peptides after the N-terminal residues which the default peptide filter excludes.
+            var sequences = new[]
+            {
+                @"MAAAAAAAAAAKGGGGGGGGGGRSSSSSSSSSSKDDDDDDDDDDRELVISLIVESK",
+                @"MVVVVVVVVVVKLLLLLLLLLLRTTTTTTTTTTKEEEEEEEEEERPEPTIDEAGAINK"
+            };
+            var fastaPaths = proteinNames.Select(name => Path.Combine(Path.GetTempPath(), name + @".fasta")).ToArray();
+            var succeeded = new bool[proteinNames.Length];
+            var errors = new Exception[proteinNames.Length];
+            using var releaseMainThread = new ManualResetEventSlim(false);
+            try
+            {
+                int startCount = DialogWatcher.ModalNestingCount;
+                SkylineWindow.BeginInvoke((Action) (() => releaseMainThread.Wait()));
+                var threads = Enumerable.Range(0, proteinNames.Length).Select(i =>
+                {
+                    File.WriteAllText(fastaPaths[i], string.Format(">{0}\n{1}\n", proteinNames[i], sequences[i]));
+                    var thread = new Thread(() =>
+                    {
+                        try
+                        {
+                            using var client = SkylineJsonToolClient.Connect(pipeName);
+                            client.RunCommandSilent(new[] { @"--import-fasta=" + fastaPaths[i].Replace('\\', '/') });
+                            succeeded[i] = true;
+                        }
+                        catch (Exception exception)
+                        {
+                            errors[i] = exception;
+                        }
+                    });
+                    thread.Start();
+                    return thread;
+                }).ToArray();
+                WaitForCondition(() => DialogWatcher.ModalNestingCount == startCount + proteinNames.Length);
+                releaseMainThread.Set();
+                foreach (var thread in threads)
+                    Assert.IsTrue(thread.Join(WAIT_TIME));
+            }
+            finally
+            {
+                releaseMainThread.Set();
+                foreach (var fastaPath in fastaPaths)
+                    FileEx.SafeDelete(fastaPath, true);
+            }
+
+            Assert.IsTrue(succeeded.Any(s => s), string.Join(Environment.NewLine, errors.Select(e => e?.ToString())));
+            var documentProteins = SkylineWindow.Document.MoleculeGroups.Select(group => group.Name).ToList();
+            for (int i = 0; i < proteinNames.Length; i++)
+                Assert.AreEqual(succeeded[i], documentProteins.Contains(proteinNames[i]), proteinNames[i]);
+        }
+
+        /// <summary>
+        /// A command which only reads the document runs as a job: another connection can see it and stop it, and then
+        /// its file is not written.
+        /// </summary>
+        private void CancelReadOnlyCommand(string pipeName)
+        {
+            string reportPath = GetReportPath();
+            Exception error = null;
+            using var releaseMainThread = new ManualResetEventSlim(false);
+            Thread thread;
+            try
+            {
+                // The command needs the main thread to give it the document, so this keeps the command from finishing.
+                SkylineWindow.BeginInvoke((Action) (() => releaseMainThread.Wait()));
+                thread = new Thread(() =>
+                {
+                    try
+                    {
+                        using var client = SkylineJsonToolClient.Connect(pipeName);
+                        client.RunCommandSilent(GetReportArgs(reportPath));
+                    }
+                    catch (Exception exception)
+                    {
+                        error = exception;
+                    }
+                });
+                thread.Start();
+                using var otherClient = SkylineJsonToolClient.Connect(pipeName);
+                WaitForCondition(() => otherClient.GetRunningJobs().Length == 1);
+                Assert.IsTrue(otherClient.CancelJob(otherClient.GetRunningJobs()[0].Id).Completed);
+            }
+            finally
+            {
+                releaseMainThread.Set();
+            }
+            Assert.IsTrue(thread.Join(WAIT_TIME));
+            Assert.IsNotNull(error);
+            Assert.IsFalse(File.Exists(reportPath));
+            Assert.AreEqual(0, McpConnector.GetRunningJobs().Length);
+        }
+
+        /// <summary>
+        /// A command which only reads the document runs while another command is changing it, but not if it also has an
+        /// argument which changes the document.
+        /// </summary>
+        private void RunReadOnlyCommandWhileBusy(string pipeName, string importArg)
+        {
+            string reportPath = GetReportPath();
+            var reportArgs = GetReportArgs(reportPath);
+            var document = SkylineWindow.Document;
+            try
+            {
+                AssertCommandRefusedWhileBusy(reportArgs.Append(importArg).ToArray());
+                Assert.IsFalse(File.Exists(reportPath));
+
+                using var client = SkylineJsonToolClient.Connect(pipeName);
+                string output = client.RunCommand(reportArgs);
+                Assert.IsTrue(File.Exists(reportPath), output);
+                Assert.IsNotNull(FindOpenForm<LongWaitDlg>());
+                Assert.AreSame(document, SkylineWindow.Document);
+                Assert.AreEqual(0, client.GetRunningJobs().Length);
+            }
+            finally
+            {
+                FileEx.SafeDelete(reportPath, true);
+            }
+        }
+
+        private static string GetReportPath()
+        {
+            return Path.Combine(Path.GetTempPath(), @"RunCommandMcpConnectorTest.csv");
+        }
+
+        private static string[] GetReportArgs(string reportPath)
+        {
+            var reportName = Settings.Default.PersistedViews.GetViewSpecList(PersistedViews.MainGroup.Id).ViewSpecs.First().Name;
+            return new[] { @"--report-name=" + reportName, @"--report-file=" + reportPath };
+        }
+
+        private void AssertCommandRefusedWhileBusy(params string[] args)
         {
             try
             {
-                McpConnector.RunCommand(new[] { importArg });
+                McpConnector.RunCommand(args);
                 Assert.Fail(@"RunCommand should be refused while a command is already running.");
             }
             catch (InvalidOperationException)

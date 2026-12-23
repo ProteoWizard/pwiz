@@ -2674,6 +2674,55 @@ namespace pwiz.Skyline
             }
         }
 
+        /// <summary>
+        /// The arguments of a command which only reads the document. An argument belongs here only if it changes
+        /// neither the document nor anything else which a command running at the same time could be using, such as the
+        /// settings, the current directory or the culture.
+        /// </summary>
+        private static IEnumerable<Argument> ReadOnlyArguments
+        {
+            get
+            {
+                return new[]
+                {
+                    ARG_SHARE_ZIP, ARG_SHARE_TYPE, ARG_TIMESTAMP, ARG_MEMSTAMP, ARG_LOG_FILE, ARG_HELP, ARG_VERSION,
+                    ARG_VERBOSE_ERRORS,
+                    ARG_REPORT_NAME, ARG_REPORT_FILE, ARG_REPORT_FORMAT, ARG_REPORT_INVARIANT,
+                    ARG_CHROMATOGRAM_FILE, ARG_CHROMATOGRAM_PRECURSORS, ARG_CHROMATOGRAM_PRODUCTS,
+                    ARG_CHROMATOGRAM_BASE_PEAKS, ARG_CHROMATOGRAM_TICS,
+                    ARG_SPECTRAL_LIBRARY_FILE, ARG_MPROPHET_FEATURES_FILE, ARG_MPROPHET_FEATURES_BEST_SCORING_PEAKS,
+                    ARG_MPROPHET_FEATURES_TARGETS_ONLY, ARG_MPROPHET_FEATURES_MPROPHET_EXCLUDE_SCORES,
+                    ARG_ANNOTATIONS_FILE, ARG_ANNOTATIONS_INCLUDE_OBJECTS, ARG_ANNOTATIONS_EXCLUDE_PROPERTIES,
+                    ARG_ANNOTATIONS_REMOVE_BLANK_ROWS,
+                    ARG_PANORAMA_SERVER, ARG_PANORAMA_USERNAME, ARG_PANORAMA_PASSWORD, ARG_PANORAMA_FOLDER,
+                    ARG_EXP_ISOLATION_LIST_INSTRUMENT, ARG_EXP_TRANSITION_LIST_INSTRUMENT, ARG_EXP_METHOD_INSTRUMENT,
+                    ARG_EXP_TEMPLATE, ARG_EXP_FILE, ARG_EXP_STRATEGY, ARG_EXP_METHOD_TYPE, ARG_EXP_MAX_TRANS,
+                    ARG_EXP_OPTIMIZING, ARG_EXP_SCHEDULING_REPLICATE, ARG_EXP_ORDER_BY_MZ, ARG_EXP_IGNORE_PROTEINS,
+                    ARG_EXP_PRIMARY_COUNT, ARG_EXP_POLARITY, ARG_EXP_DWELL_TIME, ARG_EXP_ADD_ENERGY_RAMP,
+                    ARG_EXP_USE_S_LENS, ARG_EXP_RUN_LENGTH
+                };
+            }
+        }
+
+        /// <summary>
+        /// True if a command with these arguments only reads the document. An argument which is not known to only read
+        /// counts as one which does not. Processes none of the arguments, because processing some of them takes effect
+        /// immediately.
+        /// </summary>
+        public static bool IsReadOnly(IEnumerable<string> args)
+        {
+            var readOnlyArguments = ReadOnlyArguments.ToHashSet();
+            return args.All(arg => readOnlyArguments.Contains(FindArgument(arg)));
+        }
+
+        /// <summary>
+        /// The argument which a word on the command line names, or null.
+        /// </summary>
+        public static Argument FindArgument(string arg)
+        {
+            return new CommandLineParser<CommandArgs>(AllArguments).FindArgument(arg);
+        }
+
         public static string GenerateUsageHtml()
         {
             var sb = new StringBuilder();

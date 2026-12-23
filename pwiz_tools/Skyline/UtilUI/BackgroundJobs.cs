@@ -42,10 +42,13 @@ namespace pwiz.Skyline.UtilUI
         private static readonly Dictionary<Guid, CancellationTokenSource> _cancellations =
             new Dictionary<Guid, CancellationTokenSource>();
 
+        // Whether Skyline is exiting, which cancels every job. Guarded by _cancellations.
+        private static bool _isExiting;
+
         /// <summary>
         /// Starts a job and reports it, which is what puts it in the status bar and in <see cref="Running"/>.
         /// DISPOSE the handle when the work is over: that reports the job's final status, which is what takes it
-        /// back out again.
+        /// back out again. A job started while Skyline is exiting is cancelled from the outset.
         /// </summary>
         /// <param name="description">What the job is, in terms the user will read in the status bar
         /// ("Exporting report 'Peak Areas'").</param>
@@ -55,6 +58,10 @@ namespace pwiz.Skyline.UtilUI
             lock (_cancellations)
             {
                 _cancellations.Add(job.JobId, job.CancellationTokenSource);
+                if (_isExiting)
+                {
+                    job.CancellationTokenSource.Cancel();
+                }
             }
             ReportProgress(job.Status);
             return job;
@@ -92,16 +99,44 @@ namespace pwiz.Skyline.UtilUI
         }
 
         /// <summary>
-        /// Asks every running job to stop. Like <see cref="Cancel"/> it is a REQUEST: the jobs stop at their next
-        /// cancellation check, so they are still <see cref="Running"/> for a moment afterwards.
+        /// Asks every job to stop, including any which starts before <see cref="EndExit"/>, because Skyline is about to
+        /// close. Like <see cref="Cancel"/> it is a REQUEST: the jobs stop at their next cancellation check, and
+        /// <see cref="HaveAllEnded"/> says when they have.
         /// </summary>
-        public static void CancelAll()
+        public static void BeginExit()
         {
             lock (_cancellations)
             {
+                _isExiting = true;
                 foreach (var cancellation in _cancellations.Values)
                 {
                     cancellation.Cancel();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Lets jobs run again, once Skyline has closed or is staying open after all.
+        /// </summary>
+        public static void EndExit()
+        {
+            lock (_cancellations)
+            {
+                _isExiting = false;
+            }
+        }
+
+        /// <summary>
+        /// True when no job is left. Unlike <see cref="Running"/> this includes a job which has not reported any
+        /// progress yet.
+        /// </summary>
+        public static bool HaveAllEnded
+        {
+            get
+            {
+                lock (_cancellations)
+                {
+                    return _cancellations.Count == 0;
                 }
             }
         }

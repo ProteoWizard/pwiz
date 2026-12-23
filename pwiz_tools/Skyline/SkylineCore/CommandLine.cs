@@ -130,6 +130,18 @@ namespace pwiz.Skyline
         /// </summary>
         public IProgressMonitor LongWaitBroker { get; set; }
 
+        /// <summary>
+        /// True if others go on using the document while this command runs, so the command must leave its files open.
+        /// </summary>
+        public bool IsDocumentShared { get; set; }
+
+        // An export which is canceled just stops, so this has to be called before its file is committed.
+        private void ThrowIfCanceled()
+        {
+            if (LongWaitBroker?.IsCanceled == true)
+                throw new OperationCanceledException();
+        }
+
         // Builds a progress monitor for a long-running command operation, wired to LongWaitBroker so that -- when the
         // command runs under a LongWaitDlg (IJsonToolService.RunCommand) -- progress reaches the dialog and its Cancel
         // stops the work. In a headless command line LongWaitBroker is null and this is the text-only monitor.
@@ -148,7 +160,9 @@ namespace pwiz.Skyline
         public int Run(string[] args, bool withoutUsage = false, bool test = false)
         {
             // --culture sets the process-wide culture, so restore it for callers that run more than one command
-            // in the same process (the Skyline MCP, the Immediate Window and batch commands).
+            // in the same process (the Skyline MCP, the Immediate Window and batch commands). A command without
+            // --culture must not, because it may have started during one which has it, and would restore that one's.
+            bool changesCulture = args.Any(arg => ReferenceEquals(CommandArgs.FindArgument(arg), CommandArgs.ARG_CULTURE));
             var originalCulture = LocalizationHelper.CurrentCulture;
             var originalUICulture = LocalizationHelper.CurrentUICulture;
             var originalThreadCulture = Thread.CurrentThread.CurrentCulture;
@@ -159,8 +173,11 @@ namespace pwiz.Skyline
             }
             finally
             {
-                LocalizationHelper.CurrentCulture = originalCulture;
-                LocalizationHelper.CurrentUICulture = originalUICulture;
+                if (changesCulture)
+                {
+                    LocalizationHelper.CurrentCulture = originalCulture;
+                    LocalizationHelper.CurrentUICulture = originalUICulture;
+                }
                 Thread.CurrentThread.CurrentCulture = originalThreadCulture;
                 Thread.CurrentThread.CurrentUICulture = originalThreadUICulture;
             }
@@ -330,9 +347,11 @@ namespace pwiz.Skyline
                 Trace.Listeners.Add(traceWarningListener);
                 using (DocContainer = new ResultsMemoryDocumentContainer(null, _skylineFile))
                 // Apply --save-compact-format (if given) for the duration of this invocation, so every
-                // save in this run is deterministic regardless of the persisted setting. Null is a no-op.
-                using (CompactFormatOption.SetOverride(commandArgs.SaveCompactFormat))
+                // save in this run is deterministic regardless of the persisted setting. The override is
+                // process-wide, so without the argument leave alone the one of a command running at the same time.
+                using (commandArgs.SaveCompactFormat == null ? null : CompactFormatOption.SetOverride(commandArgs.SaveCompactFormat))
                 {
+                    DocContainer.SharedDocument = IsDocumentShared ? _doc : null;
                     DocContainer.ProgressMonitor = CreateProgressMonitor(new ProgressStatus(),
                         commandArgs.ImportWarnOnFailure);
                     // Make sure no joining happens on open, if joining is disabled
@@ -1074,7 +1093,7 @@ namespace pwiz.Skyline
                 }
             }
 
-            if (Document != null && Document.Settings.HasResults)
+            if (!IsDocumentShared && Document != null && Document.Settings.HasResults)
             {
                 CollectionUtil.ForEach(Document.Settings.MeasuredResults.ReadStreams, s => s.CloseStream());
             }
@@ -1097,7 +1116,7 @@ namespace pwiz.Skyline
                     sharedFileName = FileTimeEx.GetTimeStampedFileName(_skylineFile);
                 }
                 var sharedFilePath = Path.Combine(sharedFileDir, sharedFileName);
-                if (!ShareDocument(_doc, _skylineFile, sharedFilePath, commandArgs.SharedFileType, _out, commandArgs))
+                if (!ShareDocument(_doc, _skylineFile, sharedFilePath, commandArgs.SharedFileType, _out, commandArgs, LongWaitBroker))
                 {
                     return false;
                 }
@@ -1109,7 +1128,7 @@ namespace pwiz.Skyline
                 if (_importedResults || !commandArgs.ImportingResults)
                 {
                     // Publish document to the given folder on the Panorama Server
-                    var panoramaHelper = new PanoramaPublishHelper(_out);
+                    var panoramaHelper = new PanoramaPublishHelper(_out, LongWaitBroker);
                     return panoramaHelper.PublishToPanorama(commandArgs, _doc, _skylineFile);
                 }
                 else
@@ -3798,6 +3817,7 @@ namespace pwiz.Skyline
                     var rowItemExporter = ReportExporters.ForFormat(dataSchema.DataSchemaLocalizer, reportFormat);
                     rowFactories.ExportReport(saver.Stream, PersistedViews.MainGroup.Id.ViewName(commandArgs.ReportName), rowItemExporter, broker, ref status);
 
+                    ThrowIfCanceled();
                     broker.UpdateProgress(status.Complete());
                     saver.Commit();
                     _out.WriteLine(SkylineResources.CommandLine_ExportLiveReport_Report__0__exported_successfully_to__1__, commandArgs.ReportName, commandArgs.ReportFile);
@@ -3850,6 +3870,7 @@ namespace pwiz.Skyline
                         chromExporter.Export(writer, broker, filesToExport, LocalizationHelper.CurrentCulture,
                             chromExtractors, chromSources);
                         writer.Close();
+                        ThrowIfCanceled();
                         broker.UpdateProgress(status.Complete());
                         saver.Commit();
                         _out.WriteLine(
@@ -3930,6 +3951,7 @@ namespace pwiz.Skyline
                     var calcs = new FeatureCalculators(PeakFeatureCalculator.Calculators.Where(c => excludeScores.IndexOf(c) < 0));
                     handler.WriteScores(writer, cultureInfo, calcs, commandArgs.MProphetUseBestScoringPeaks, !commandArgs.MProphetTargetsOnly, progressMonitor);
                     writer.Close();
+                    ThrowIfCanceled();
                     fs.Commit();
                 }
                 _out.WriteLine(Resources.CommandLine_ExportMProphetFeatures_mProphet_features_file__0__exported_successfully_, mProphetFile);
@@ -3979,6 +4001,7 @@ namespace pwiz.Skyline
                     using (var fileSaver = new FileSaver(annotationsFile))
                     {
                         documentAnnotations.WriteAnnotationsToFile(CancellationToken.None, settings, fileSaver.SafeName);
+                        ThrowIfCanceled();
                         fileSaver.Commit();
                     }
                     _out.WriteLine(Resources.CommandLine_ExportAnnotations_Annotations_file__0__exported_successfully_, annotationsFile);
@@ -4532,6 +4555,7 @@ namespace pwiz.Skyline
 
             //Now is a good time to make this conversion
             _exportProperties = args.ExportCommandProperties;
+            _exportProperties.LongWaitBroker = LongWaitBroker;
             _exportProperties.OptimizeStepSize = optimizeStepSize;
             _exportProperties.OptimizeStepCount = optimizeStepCount;
 
@@ -4848,10 +4872,10 @@ namespace pwiz.Skyline
             return true;
         }
 
-        private static bool ShareDocument(SrmDocument document, string documentPath, string fileDest, ShareType shareType, CommandStatusWriter statusWriter, CommandArgs commandArgs)
+        private static bool ShareDocument(SrmDocument document, string documentPath, string fileDest, ShareType shareType, CommandStatusWriter statusWriter, CommandArgs commandArgs, IProgressMonitor broker)
         {
             var waitBroker = new CommandProgressMonitor(statusWriter,
-                new ProgressStatus(SkylineResources.SkylineWindow_ShareDocument_Compressing_Files));
+                new ProgressStatus(SkylineResources.SkylineWindow_ShareDocument_Compressing_Files), broker: broker);
             var sharing = new SrmDocumentSharing(document, documentPath, fileDest, shareType);
             var success = HandleExceptions(commandArgs, () =>
             {
@@ -4935,10 +4959,12 @@ namespace pwiz.Skyline
         private class PanoramaPublishHelper
         {
             private readonly CommandStatusWriter _statusWriter;
+            private readonly IProgressMonitor _broker;
 
-            public PanoramaPublishHelper(CommandStatusWriter statusWriter)
+            public PanoramaPublishHelper(CommandStatusWriter statusWriter, IProgressMonitor broker)
             {
                 _statusWriter = statusWriter;
+                _broker = broker;
             }
 
             public bool PublishToPanorama(CommandArgs commandArgs, SrmDocument document, string documentPath)
@@ -4969,7 +4995,7 @@ namespace pwiz.Skyline
                 }
                 var zipFilePath = FileTimeEx.GetTimeStampedFileName(documentPath);
                 var published = false;
-                if (ShareDocument(document, documentPath, zipFilePath, selectedShareType, _statusWriter, commandArgs))
+                if (ShareDocument(document, documentPath, zipFilePath, selectedShareType, _statusWriter, commandArgs, _broker))
                 {
                     published = PublishDocToPanorama(commandArgs.PanoramaServer, zipFilePath, commandArgs.PanoramaFolder);
                 }
@@ -4982,7 +5008,7 @@ namespace pwiz.Skyline
             private bool PublishDocToPanorama(PanoramaServer panoramaServer, string zipFilePath, string panoramaFolder)
             {
                 IProgressStatus progressStatus = new ProgressStatus(SkylineResources.PanoramaPublishHelper_PublishDocToPanorama_Uploading_document_to_Panorama);
-                IProgressMonitor progressMonitor = new CommandProgressMonitor(_statusWriter, progressStatus);
+                IProgressMonitor progressMonitor = new CommandProgressMonitor(_statusWriter, progressStatus, broker: _broker);
                 IPanoramaClient publishClient = new WebPanoramaClient(panoramaServer.URI, panoramaServer.Username, panoramaServer.Password);
                 try
                 {
@@ -5085,9 +5111,11 @@ namespace pwiz.Skyline
             _out = output;
         }
 
+        public IProgressMonitor LongWaitBroker { get; set; }
+
         public override void PerformLongExport(Action<IProgressMonitor> performExport)
         {
-            var waitBroker = new CommandProgressMonitor(_out, new ProgressStatus(string.Empty));
+            var waitBroker = new CommandProgressMonitor(_out, new ProgressStatus(string.Empty), broker: LongWaitBroker);
             performExport(waitBroker);
         }
     }

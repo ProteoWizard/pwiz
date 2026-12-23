@@ -186,8 +186,18 @@ namespace pwiz.SkylineTestFunctional
 
             var messageDlg = ShowDialog<MultiButtonMsgDlg>(SkylineWindow.Close);
             var waitDlg = ShowDialog<LongWaitDlg>(messageDlg.ClickOk);
+            // A job which starts during the wait, as a tool can make one do, is cancelled too.
+            using (var lateJob = BackgroundJobs.Start(JOB_DESCRIPTION))
+            {
+                AssertEx.IsTrue(lateJob.IsCancellationRequested);
+            }
             OkDialog(waitDlg, waitDlg.CancelButton.PerformClick);
             AssertEx.IsFalse(SkylineWindow.IsDisposed);
+            // Skyline is staying open, so jobs can run again.
+            using (var nextJob = BackgroundJobs.Start(JOB_DESCRIPTION))
+            {
+                AssertEx.IsFalse(nextJob.IsCancellationRequested);
+            }
             AssertEx.AreEqual(1, BackgroundJobs.Running.Length);
 
             // Everything running has been asked to stop by now, so there is nothing left to ask the user: exiting

@@ -364,6 +364,10 @@ namespace pwiz.Skyline.Model
 
         public OptimizationDbManager OptimizationDbManager { get; private set; }
 
+        /// <summary>
+        /// A document which others go on using after this container is disposed, or null. Its files are left open.
+        /// </summary>
+        public SrmDocument SharedDocument { get; set; }
 
         public override void ResetProgress()
         {
@@ -379,6 +383,15 @@ namespace pwiz.Skyline.Model
         public virtual void Dispose()
         {
             ChromatogramManager.Dispose();
+
+            if (SharedDocument != null)
+            {
+                foreach (var loader in BackgroundLoaders.ToList())
+                {
+                    loader.Unregister(this);
+                    loader.CloseRemovedStreams(SharedDocument, Document);
+                }
+            }
 
             // Release current document to ensure the streams are closed on it
             SetDocument(new SrmDocument(SrmSettingsList.GetDefault()), Document);

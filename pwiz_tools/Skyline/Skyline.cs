@@ -1159,6 +1159,7 @@ namespace pwiz.Skyline
                 if (Settings.Default.SaveException != null)
                 {
                     e.Cancel = true;
+                    BackgroundJobs.EndExit();
                     Program.NoSaveSettings = true;  // let the user close the window without errors next time
                     ExceptionUtil.WrapAndThrowException(Settings.Default.SaveException);
                 }
@@ -1236,6 +1237,7 @@ namespace pwiz.Skyline
                 // Application.Run() in Program.Main() will ever execute.
                 Process.GetCurrentProcess().Kill();
             }
+            BackgroundJobs.EndExit();
         }
 
         #region File menu
@@ -2919,20 +2921,22 @@ namespace pwiz.Skyline
         }
 
         /// <summary>
-        /// Stops whatever is still running and waits for it to end. Returns false to stay in Skyline: the user gave
-        /// up on the wait, with the jobs still stopping.
+        /// Stops whatever is still running, and anything a tool starts from now on, and waits for it to end. Returns
+        /// false to stay in Skyline: the user gave up on the wait, with the jobs still stopping.
         /// </summary>
         private bool StopBackgroundJobs()
         {
-            if (BackgroundJobs.Running.Length == 0)
+            BackgroundJobs.BeginExit();
+            if (BackgroundJobs.HaveAllEnded || WaitForBackgroundJobs())
             {
                 return true;
             }
-            return WaitForBackgroundJobs();
+            BackgroundJobs.EndExit();
+            return false;
         }
 
         /// <summary>
-        /// Asks the jobs to stop and waits for them to actually end, which they do at their own next cancellation check
+        /// Waits for the stopping jobs to actually end, which they do at their own next cancellation check
         /// rather than at once. The wait is itself cancellable: giving up on it stays in Skyline, with the jobs
         /// still stopping.
         /// </summary>
@@ -2945,10 +2949,8 @@ namespace pwiz.Skyline
                 // elapses and no dialog is ever shown.
                 longWaitDlg.PerformWork(this, 500, (ILongWaitBroker broker) =>
                 {
-                    while (!broker.IsCanceled && BackgroundJobs.Running.Length > 0)
+                    while (!broker.IsCanceled && !BackgroundJobs.HaveAllEnded)
                     {
-                        // Each time, because a tool can start another job during the wait.
-                        BackgroundJobs.CancelAll();
                         Thread.Sleep(100);
                     }
                 });
