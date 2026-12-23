@@ -28,7 +28,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using pwiz.BiblioSpec.IO;
 using pwiz.Common.SystemUtil;
+using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.FDR;
 using pwiz.Osprey.FDR.ModelDiagnostics;
@@ -148,10 +150,13 @@ namespace pwiz.Osprey.Tasks
                 yield return ReconciliationFile.PathForInput(input);
             }
 
-            // NOT the per-run .calibration.json. FirstPassFDR's consensus and PerFileRescoring's
-            // planner consume its RT calibration and isolation windows. A SecondPassFDR node
-            // given none produces the same blib and sidecars, which mode 3 of regression.ps1
-            // proves by withholding it.
+            // The mass calibrations, for the extraction parameters the .blib records for each run.
+            // A diagnostics-only regeneration writes no .blib.
+            if (!ctx.Config.DiagnosticsOnly)
+            {
+                foreach (var input in ctx.Config.InputFiles)
+                    yield return CalibrationIO.CalibrationPathForInput(input, ArtifactPaths.ResolveOutputDir(input));
+            }
 
             foreach (string libraryInput in ScoringTaskShared.LibraryInputs(ctx.Config))
                 yield return libraryInput;
@@ -293,6 +298,9 @@ namespace pwiz.Osprey.Tasks
                 // changed with it, and the task stamp compares only this key, so without the term
                 // a resume keeps a blib the current build would not write.
                 + @";blibout=" + BlibSpectrum.FORMAT_VERSION
+                // The extraction parameters of each run, without which a resume would keep a blib
+                // that has none.
+                + @";blibextraction=" + ExtractionParameters.FORMAT_VERSION
                 + @";reconciliation=" + ctx.Config.Identity.ReconciliationParameterHash()
                 // The reconciliation file's format version, as PerFileRescoreTask carries it:
                 // the .blib and the 2nd-pass sidecars report the boundaries that plan assigned.
@@ -388,6 +396,8 @@ namespace pwiz.Osprey.Tasks
             }
 
             var config = ctx.Config;
+            // Ahead of the join, so that a missing calibration file is reported before its cost is paid.
+            var parameterSets = config.DiagnosticsOnly ? null : ExtractionParameters.Load(config, Name);
             // RescoredEntries is the final milestone of the shared buffer:
             // demanding it materializes PerFileRescore (running its rescore /
             // reconciled-input compaction when the driver skipped it), which is what
@@ -589,7 +599,7 @@ namespace pwiz.Osprey.Tasks
             {
                 try
                 {
-                    WriteBlibOutput(rescored, nFiles, libraryById, proteinFdr, config, ctx);
+                    WriteBlibOutput(rescored, nFiles, libraryById, proteinFdr, parameterSets, config, ctx);
                 }
                 catch (Exception ex) when (ex is BlibOutputException || ex is UserMessageException)
                 {
@@ -1253,6 +1263,7 @@ namespace pwiz.Osprey.Tasks
             RescoredEntries rescored, int nFiles,
             IReadOnlyDictionary<uint, LibraryEntry> libraryById,
             SecondPassProteinFdrResult proteinFdr,
+            IReadOnlyDictionary<string, BlibParameterSet> parameterSets,
             OspreyConfig config,
             PipelineContext ctx)
         {
@@ -1335,7 +1346,7 @@ namespace pwiz.Osprey.Tasks
             ctx.LogInfo(LogTag.COUNT, @"Cross-file observations to write: {0}", passingEntries.Count);
 
             BlibOutputWriter.Write(config, rescored.FileNames, libraryById, proteinFdr, bestByPrecursor,
-                bestExpPrecursorQ, sharedBounds, passingEntries, precursorFacts, OutputStamp(ctx));
+                bestExpPrecursorQ, sharedBounds, passingEntries, precursorFacts, parameterSets, OutputStamp(ctx));
 
             // One spectrum per passing precursor (its best run); the peaks are every run's
             // observation of those precursors, written as the per-run retention times.

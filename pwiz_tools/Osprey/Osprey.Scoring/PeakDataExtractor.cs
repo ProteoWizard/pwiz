@@ -1373,13 +1373,10 @@ namespace pwiz.Osprey.Scoring
 
             // MS1 calibration: reverse-calibrate search m/z and use calibrated tolerance.
             // Matches Rust pipeline.rs:5363-5370 (reverse_calibrate_mz + calibrated_tolerance_ppm).
-            double baseTolPpm = 10.0;
-            double ms1TolPpm = baseTolPpm;
+            double ms1TolPpm = MzCalibration.Ms1TolerancePpm(ms1Calibration);
             double searchMz = candidate.PrecursorMz;
             if (ms1Calibration != null && ms1Calibration.Calibrated)
             {
-                // calibrated_tolerance_ppm: max(3*SD, 1.0) ppm
-                ms1TolPpm = Math.Max(3.0 * ms1Calibration.SD, 1.0);
                 // reverse_calibrate_mz: observed ~ theoretical + offset
                 if (ms1Calibration.Unit == MzCalibration.UNIT_TH)
                     searchMz = candidate.PrecursorMz + ms1Calibration.Mean;

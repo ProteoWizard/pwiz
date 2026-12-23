@@ -27,6 +27,7 @@ using System.Linq;
 using System.Xml;
 using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.BiblioSpec.IO;
 using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.IO;
@@ -325,9 +326,55 @@ namespace pwiz.Osprey.Test
                     string.Format(@"{0}: the mean {1:F3} Th misses the tilt by at most {2:F3} Th", inputs[i], meanOnly.Mean, meanMiss));
             }
 
+            // The library records the offsets of both.
+            VerifyExtractionParameters(inputs, workDir, false);
+            VerifyExtractionParameters(inputs, meanDir, false);
+
             // Then that both searches ran to a library: a sanity floor, not a measure of the model.
             AssertShiftedSearchReported(workDir, baseline, workDir);
             Assert.IsTrue(File.Exists(Path.Combine(meanDir, BLIB_FILE)), meanDir);
+        }
+
+        /// <summary>
+        /// The library in <paramref name="workDir"/> gives each run the extraction window its
+        /// calibration file describes, in ppm when <paramref name="hram"/>.
+        /// </summary>
+        private static void VerifyExtractionParameters(IEnumerable<string> inputs, string workDir, bool hram)
+        {
+            using var reader = new BlibReader(Path.Combine(workDir, BLIB_FILE));
+            var parameterSets = reader.ReadParameterSets().ToDictionary(set => set.Id);
+            var files = reader.ReadSourceFiles().ToDictionary(file => Path.GetFileNameWithoutExtension(file.FileName));
+            foreach (string input in inputs)
+            {
+                var file = files[Path.GetFileNameWithoutExtension(input)];
+                Assert.IsNotNull(file.ParameterSetId, input);
+                var parameterSet = parameterSets[file.ParameterSetId.Value];
+                var calibration = CalibrationIO.LoadCalibration(CalibrationIO.CalibrationPathForInput(input, workDir));
+                VerifyWindow(calibration.Ms2Calibration, hram, BlibExtractionParameters.EXTRACTOR_CLOSEST_CENTROID,
+                    parameterSet.FindExtractionParameters(2));
+                if (hram)
+                {
+                    VerifyWindow(calibration.Ms1Calibration, true, BlibExtractionParameters.EXTRACTOR_BASE_PEAK,
+                        parameterSet.FindExtractionParameters(1));
+                }
+                else
+                {
+                    Assert.IsNull(parameterSet.FindExtractionParameters(1), input);
+                }
+            }
+        }
+
+        private static void VerifyWindow(MzCalibrationJson calibration, bool ppm, string extractor, BlibExtractionParameters parameters)
+        {
+            Assert.IsTrue(calibration.Calibrated);
+            Assert.AreEqual(ppm ? @"ppm" : @"Th", calibration.Unit);
+            CollectionAssert.AreEqual(calibration.OffsetCurve?.Mz, parameters.Mz);
+            CollectionAssert.AreEqual(calibration.OffsetCurve?.Offset ?? new[] { calibration.Mean },
+                ppm ? parameters.MzOffsetPpm : parameters.MzOffset);
+            CollectionAssert.AreEqual(new[] { Math.Max(3 * calibration.SD, ppm ? 1 : 0.05) },
+                ppm ? parameters.MzTolerancePpm : parameters.MzTolerance);
+            Assert.AreEqual(extractor, parameters.Extractor);
+            Assert.AreEqual(true, parameters.Centroided);
         }
 
         /// <summary>

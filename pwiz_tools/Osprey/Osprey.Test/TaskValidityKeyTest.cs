@@ -288,6 +288,8 @@ namespace pwiz.Osprey.Test
                     var keys = TaskKeys(config);
                     StringAssert.Contains(keys[SecondPassFdrTask.TASK_NAME],
                         @";blibout=" + BlibSpectrum.FORMAT_VERSION);
+                    StringAssert.Contains(keys[SecondPassFdrTask.TASK_NAME],
+                        @";blibextraction=" + ExtractionParameters.FORMAT_VERSION);
                     // The tasks that plan reconciliation and report its boundaries key on the
                     // reconciliation file's format version, so a new planner action reaches a
                     // resume of the same build version; the tasks ahead of them do not.

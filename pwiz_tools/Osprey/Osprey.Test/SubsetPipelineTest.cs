@@ -390,6 +390,26 @@ namespace pwiz.Osprey.Test
         }
 
         /// <summary>
+        /// The library records each run's extraction parameters, so the task that writes it needs
+        /// every run's calibration.
+        /// </summary>
+        [TestMethod, DoNotParallelize]
+        public void TestSecondPassFdrRequiresCalibration()
+        {
+            string workDir = CreateDir(@"second-pass-calibration");
+            var inputs = RunNames(_dataDir, MZML_EXTENSION, RUN_NAMES).ToArray();
+            RunAnalysis(workDir, inputs, Verifier(false));
+            string path = CalibrationIO.CalibrationPathForInput(inputs[0], workDir);
+            string blib = Path.Combine(workDir, BLIB_FILE);
+            var args = new[] { OspreyCommandArgs.ARG_TASK.ArgumentText, SecondPassFdrTask.TASK_NAME };
+            File.Delete(blib);
+            File.Delete(path);
+            AssertCalibrationRejected(workDir, inputs, args, path, blib);
+            File.WriteAllText(path, @"{");
+            AssertCalibrationRejected(workDir, inputs, args, path, blib);
+        }
+
+        /// <summary>
         /// A failure to write a diagnostic dump must leave the calibration available to
         /// the join. A directory at the dump path blocks the write on every platform.
         /// </summary>
@@ -1387,6 +1407,7 @@ namespace pwiz.Osprey.Test
             Assert.IsTrue(precursors >= MIN_ASTRAL_PRECURSORS, string.Format(@"{0} precursors reported", precursors));
             AssertRetentionTimeRows(blib, precursors, ASTRAL_RUN_NAMES.Length);
             AssertRecoversFullRun(Path.Combine(dataDir, MANIFEST_FILE), blib, MIN_ASTRAL_RECOVERED_FRACTION);
+            VerifyExtractionParameters(inputs, straightDir, true);
 
             string parallelDir = CreateDir(@"astral-parallel");
             RunOsprey(AstralArgs(parallelDir, OspreyCommandArgs.ARG_PARALLEL_FILES.ArgumentText,
@@ -1970,8 +1991,8 @@ namespace pwiz.Osprey.Test
             foreach (string run in data.Runs)
             {
                 string phase3 = dirPrefix + @"phase3_" + run;
-                // The worker has already used the calibration to plan gap-fill.
                 ShipFiles(phase3, phase4Dir, run + ParquetScoreCache.EXT_SCORES_RECONCILED, run + ReconciliationFile.EXT);
+                ShipFiles(dirPrefix + @"phase1_" + run, phase4Dir, run + CalibrationIO.EXT);
                 // Every run's second-pass answer is its reconciled stub, shipped above, and nothing
                 // from its first pass: a SecondPassFDR node needs no per-run 1st-pass file.
             }

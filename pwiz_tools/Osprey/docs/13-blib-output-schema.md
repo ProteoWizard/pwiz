@@ -82,6 +82,16 @@ Both the writer and `OspreyBlibTables` then compile one reusable prepared INSERT
 
 The path stored is a bare `<stem>.mzML` filename, not a computed relative path with `../` segments.
 
+Each file also gets a `ParameterSetId`, naming a `ParameterSets` row (`source = 'Osprey'`) whose `ExtractionParameters` rows say how the run's chromatograms were extracted, so that Skyline can extract the same ones. `ExtractionParameters.cs` builds them from the run's `.calibration.json`:
+
+| | `msLevel` 2 | `msLevel` 1 (HRAM only) |
+|---|---|---|
+| Offset of the window's center from the theoretical m/z | the calibration's mean, or its offset curve with the curve's m/z values in `mz` | the calibration's mean |
+| Tolerance (half the window's width) | the search's: max(3 SD, 1 ppm or 0.05 m/z), or `--fragment-tolerance` if the run was not calibrated | max(3 SD, 1 ppm), or 10 ppm if not calibrated |
+| `extractor` | `closest_centroid` | `base_peak` |
+
+An offset or tolerance is in the `mzOffsetPpm` / `mzTolerancePpm` columns when it is in ppm and in `mzOffset` / `mzTolerance` when it is not. A library has only the columns some row has a value for. An offset curve is stored as blobs of doubles, to be interpolated linearly at the theoretical m/z; the search evaluates it at the observed m/z, a difference of the curve's slope times the offset.
+
 ### Step 4 — Parallel spectrum preparation
 
 `PrepareSpectra` (BlibOutputWriter.cs) builds a `BlibSpectrum` in parallel for each passing precursor from its in-memory library entry (`libraryById[entry.EntryId]`). `BlibSpectrum.FromLibraryEntry` (Osprey.IO/BlibSpectrum.cs) is the one place a library entry becomes blib rows, shared with `--export-library` (`LibraryBlibWriter`):
