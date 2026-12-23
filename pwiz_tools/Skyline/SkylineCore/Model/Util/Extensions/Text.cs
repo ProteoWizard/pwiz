@@ -86,7 +86,7 @@ namespace pwiz.Skyline.Model.Util.Extensions
         /// </summary>
         public static char CsvSeparator
         {
-            get { return GetCsvSeparator(LocalizationHelper.CurrentCulture); }
+            get { return GetCsvSeparator(CultureInfo.CurrentCulture); }
         }
 
         /// <summary>

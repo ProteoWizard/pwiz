@@ -2566,7 +2566,20 @@ namespace pwiz.Skyline.ToolsUI
             private void InvokeOnMainWindow(Action<SkylineWindow> action)
             {
                 DialogWatcher.EnsureCompleted(JsonUiService.InvokeOnMainWindow(
-                    standaloneWindow => action(standaloneWindow.SkylineWindow), _cancellationToken));
+                    standaloneWindow =>
+                    {
+                        UseSkylineCulture();
+                        action(standaloneWindow.SkylineWindow);
+                    }, _cancellationToken));
+            }
+
+            /// <summary>
+            /// The culture of the command's thread, which --culture may have set, comes along with a call to the
+            /// main thread. What the main window shows has to be in the language of Skyline.
+            /// </summary>
+            private static void UseSkylineCulture()
+            {
+                LocalizationHelper.InitThread();
             }
 
             public bool Dirty
@@ -2634,7 +2647,11 @@ namespace pwiz.Skyline.ToolsUI
                 try
                 {
                     DialogWatcher.EnsureCompleted(DialogWatcher.PerformActionUntil(mainWindow,
-                        () => success = open(mainWindow),
+                        () =>
+                        {
+                            UseSkylineCulture();
+                            success = open(mainWindow);
+                        },
                         () => !success || mainWindow.Document.IsLoaded || Volatile.Read(ref loadError) != null,
                         _cancellationToken));
                 }

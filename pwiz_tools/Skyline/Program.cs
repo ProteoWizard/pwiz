@@ -986,7 +986,7 @@ namespace pwiz.Skyline
 
         public static int RunCommand(string[] inputArgs, CommandStatusWriter consoleOut, bool test = false)
         {
-            using (CommandLine cmd = new CommandLine(consoleOut))
+            using (CommandLine cmd = new CommandLine(consoleOut) { OwnsProcess = true })
             {
                 return cmd.Run(inputArgs,false, /* withoutUsage */ test); // test set to true when we are running a test
             }

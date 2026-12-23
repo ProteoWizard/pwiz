@@ -20,6 +20,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -135,6 +136,12 @@ namespace pwiz.Skyline
         /// </summary>
         public bool IsDocumentShared { get; set; }
 
+        /// <summary>
+        /// True if the process exists to run this command, so that --culture applies to every thread in it.
+        /// Otherwise --culture applies only to the thread which runs the command.
+        /// </summary>
+        public bool OwnsProcess { get; set; }
+
         // An export which is canceled just stops, so this has to be called before its file is committed.
         private void ThrowIfCanceled()
         {
@@ -159,10 +166,8 @@ namespace pwiz.Skyline
 
         public int Run(string[] args, bool withoutUsage = false, bool test = false)
         {
-            // --culture sets the process-wide culture, so restore it for callers that run more than one command
-            // in the same process (the Skyline MCP, the Immediate Window and batch commands). A command without
-            // --culture must not, because it may have started during one which has it, and would restore that one's.
-            bool changesCulture = args.Any(arg => ReferenceEquals(CommandArgs.FindArgument(arg), CommandArgs.ARG_CULTURE));
+            // --culture applies only to its own command, and this thread may go on to run others (the Skyline MCP,
+            // the Immediate Window and batch commands).
             var originalCulture = LocalizationHelper.CurrentCulture;
             var originalUICulture = LocalizationHelper.CurrentUICulture;
             var originalThreadCulture = Thread.CurrentThread.CurrentCulture;
@@ -173,7 +178,7 @@ namespace pwiz.Skyline
             }
             finally
             {
-                if (changesCulture)
+                if (OwnsProcess)
                 {
                     LocalizationHelper.CurrentCulture = originalCulture;
                     LocalizationHelper.CurrentUICulture = originalUICulture;
@@ -232,6 +237,9 @@ namespace pwiz.Skyline
                 _out.WriteLine(SkylineResources.CommandLine_Run_Exiting___);
                 return ProgramContext.EXIT_CODE_FAILURE_TO_START;
             }
+
+            if (OwnsProcess && commandArgs.Culture != null)
+                LocalizationHelper.CurrentCulture = LocalizationHelper.CurrentUICulture = commandArgs.Culture;
 
             if (!string.IsNullOrEmpty(commandArgs.LogFile))
             {
@@ -3867,7 +3875,7 @@ namespace pwiz.Skyline
                     {
                         var status = new ProgressStatus(string.Empty);
                         IProgressMonitor broker = CreateProgressMonitor(status);
-                        chromExporter.Export(writer, broker, filesToExport, LocalizationHelper.CurrentCulture,
+                        chromExporter.Export(writer, broker, filesToExport, CultureInfo.CurrentCulture,
                             chromExtractors, chromSources);
                         writer.Close();
                         ThrowIfCanceled();
@@ -3941,7 +3949,7 @@ namespace pwiz.Skyline
                 var mProphetScoringModel = scoringModel as MProphetPeakScoringModel;
                 var handler = new MProphetResultsHandler(Document, mProphetScoringModel);
                 var status = new ProgressStatus(string.Empty);
-                var cultureInfo = LocalizationHelper.CurrentCulture;
+                var cultureInfo = CultureInfo.CurrentCulture;
                 IProgressMonitor progressMonitor = CreateProgressMonitor(status);
                 using (var fs = new FileSaver(mProphetFile))
                 using (var writer = new StreamWriter(fs.SafeName))

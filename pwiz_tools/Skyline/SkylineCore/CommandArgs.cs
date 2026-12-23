@@ -165,14 +165,18 @@ namespace pwiz.Skyline
             ANNOTATION_TARGET_LIST_VALUE
         });
 
-        private static void SetCulture(NameValuePair pair)
+        /// <summary>
+        /// The culture requested with --culture, or null.
+        /// </summary>
+        public CultureInfo Culture { get; private set; }
+
+        private void ParseCulture(NameValuePair pair)
         {
             Assume.IsNotNull(pair.Match); // Must be matched before accessing this
-            var culture = GetKnownCulture(pair.Value);
-            if (culture == null)
-                throw new ValueInvalidException(pair.Match, pair.Value, pair.Match.ValuesForError);
-            LocalizationHelper.CurrentCulture = LocalizationHelper.CurrentUICulture = culture;
-            LocalizationHelper.InitThread(Thread.CurrentThread);
+            Culture = GetKnownCulture(pair.Value) ??
+                      throw new ValueInvalidException(pair.Match, pair.Value, pair.Match.ValuesForError);
+            // The arguments which follow may write errors or help. The rest of the process is not affected.
+            Thread.CurrentThread.CurrentCulture = Thread.CurrentThread.CurrentUICulture = Culture;
         }
 
         /// <summary>
@@ -344,10 +348,10 @@ namespace pwiz.Skyline
         public static readonly Argument ARG_VERBOSE_ERRORS =
             new Argument(@"verbose-errors", (c, p) => c._out.IsVerboseExceptions = true);
         // Help lists the languages Skyline is localized to, but any culture the system knows is accepted (e.g. "en-US").
-        // Parsing checks the value in SetCulture, which also accepts other spellings of a known culture name.
+        // Parsing checks the value in ParseCulture, which also accepts other spellings of a known culture name.
         public static readonly Argument ARG_CULTURE = new Argument(@"culture",
-            () => DISPLAY_LANGUAGE_NAMES.Value, (c, p) => SetCulture(p))
-            // The value is checked by SetCulture when parsed; a token built with + is checked by the same rule.
+            () => DISPLAY_LANGUAGE_NAMES.Value, (c, p) => c.ParseCulture(p))
+            // The value is checked by ParseCulture when parsed; a token built with + is checked by the same rule.
             { HasValueChecking = true, AcceptsValue = name => GetKnownCulture(name) != null };
 
         private static readonly ArgumentGroup GROUP_GENERAL_IO = new ArgumentGroup(() => CommandArgUsage.CommandArgs_GROUP_GENERAL_IO_General_input_output, true,
@@ -1962,7 +1966,7 @@ namespace pwiz.Skyline
         {
             Assume.IsNotNull(p.Match); // Must be matched before accessing this
 
-            var ds = LocalizationHelper.CurrentCulture.NumberFormat.NumberDecimalSeparator;
+            var ds = CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator;
             var match = Regex.Match(p.Value, @$"([+-]?(?:\d+\{ds}?\d*)|(?:\{ds}\d+))\s*(ppm|mz|m/z|da|daltons|th)", RegexOptions.IgnoreCase);
             if (!match.Success)
                 throw new ValueInvalidMzToleranceException(p.Match, p.Value);
@@ -2677,7 +2681,7 @@ namespace pwiz.Skyline
         /// <summary>
         /// The arguments of a command which only reads the document. An argument belongs here only if it changes
         /// neither the document nor anything else which a command running at the same time could be using, such as the
-        /// settings, the current directory or the culture.
+        /// settings or the current directory.
         /// </summary>
         private static IEnumerable<Argument> ReadOnlyArguments
         {
@@ -2685,8 +2689,8 @@ namespace pwiz.Skyline
             {
                 return new[]
                 {
-                    ARG_SHARE_ZIP, ARG_SHARE_TYPE, ARG_TIMESTAMP, ARG_MEMSTAMP, ARG_LOG_FILE, ARG_HELP, ARG_VERSION,
-                    ARG_VERBOSE_ERRORS,
+                    ARG_SHARE_ZIP, ARG_SHARE_TYPE, ARG_TIMESTAMP, ARG_MEMSTAMP, ARG_LOG_FILE, ARG_CULTURE, ARG_HELP,
+                    ARG_VERSION, ARG_VERBOSE_ERRORS,
                     ARG_REPORT_NAME, ARG_REPORT_FILE, ARG_REPORT_FORMAT, ARG_REPORT_INVARIANT,
                     ARG_CHROMATOGRAM_FILE, ARG_CHROMATOGRAM_PRECURSORS, ARG_CHROMATOGRAM_PRODUCTS,
                     ARG_CHROMATOGRAM_BASE_PEAKS, ARG_CHROMATOGRAM_TICS,

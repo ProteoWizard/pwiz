@@ -19,7 +19,9 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.IO.Pipes;
 using System.Linq;
@@ -59,6 +61,7 @@ namespace pwiz.SkylineTestFunctional
             string pipeName = Program.MainJsonToolServer.PipeName;
             RunCommandsAtTheSameTime(pipeName);
             CancelReadOnlyCommand(pipeName);
+            RunCommandInAnotherLanguage(pipeName);
 
             string fastaPath = Path.Combine(Path.GetTempPath(), @"RunCommandMcpConnectorTest.fasta");
             WriteLargeFasta(fastaPath);
@@ -218,6 +221,37 @@ namespace pwiz.SkylineTestFunctional
             Assert.IsNotNull(error);
             Assert.IsFalse(File.Exists(reportPath));
             Assert.AreEqual(0, McpConnector.GetRunningJobs().Length);
+        }
+
+        /// <summary>
+        /// The output of a command is in the language it asks for, but nothing else is. What Skyline does for the command on the main thread is in the language
+        /// of Skyline.
+        /// </summary>
+        private void RunCommandInAnotherLanguage(string pipeName)
+        {
+            var culture = LocalizationHelper.CurrentUICulture;
+            string otherLanguage = culture.TwoLetterISOLanguageName == @"ja" ? @"zh-Hans" : @"ja";
+            var culturesSeen = new List<CultureInfo>();
+            EventHandler<DocumentChangedEventArgs> listener = (sender, args) =>
+            {
+                culturesSeen.Add(LocalizationHelper.CurrentUICulture);
+                culturesSeen.Add(Thread.CurrentThread.CurrentUICulture);
+            };
+            RunUI(() => SkylineWindow.DocumentUIChangedEvent += listener);
+            try
+            {
+                using var client = SkylineJsonToolClient.Connect(pipeName);
+                string output = client.RunCommandSilent(new[] { @"--culture=" + otherLanguage, CommandArgs.ARG_IN.ArgumentText });
+                AssertEx.Contains(output, string.Format(Resources.ResourceManager.GetString(
+                    @"ValueMissingException_ValueMissingException_", new CultureInfo(otherLanguage))!, CommandArgs.ARG_IN.ArgumentText));
+                client.RunCommandSilent(new[] { @"--culture=" + otherLanguage, @"--new", @"--discard-changes" });
+            }
+            finally
+            {
+                RunUI(() => SkylineWindow.DocumentUIChangedEvent -= listener);
+            }
+            Assert.AreEqual(0, SkylineWindow.Document.MoleculeGroupCount);
+            CollectionAssert.AreEqual(new[] { culture }, culturesSeen.Distinct().ToArray());
         }
 
         /// <summary>
