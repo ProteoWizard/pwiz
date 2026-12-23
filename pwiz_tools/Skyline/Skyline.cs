@@ -2928,12 +2928,11 @@ namespace pwiz.Skyline
             {
                 return true;
             }
-            BackgroundJobs.CancelAll();
             return WaitForBackgroundJobs();
         }
 
         /// <summary>
-        /// Waits for the stopping jobs to actually end, which they do at their own next cancellation check
+        /// Asks the jobs to stop and waits for them to actually end, which they do at their own next cancellation check
         /// rather than at once. The wait is itself cancellable: giving up on it stays in Skyline, with the jobs
         /// still stopping.
         /// </summary>
@@ -2948,6 +2947,8 @@ namespace pwiz.Skyline
                 {
                     while (!broker.IsCanceled && BackgroundJobs.Running.Length > 0)
                     {
+                        // Each time, because a tool can start another job during the wait.
+                        BackgroundJobs.CancelAll();
                         Thread.Sleep(100);
                     }
                 });

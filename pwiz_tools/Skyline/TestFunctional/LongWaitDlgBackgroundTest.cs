@@ -64,6 +64,7 @@ namespace pwiz.SkylineTestFunctional
             try
             {
                 TestButtonHiddenWithoutDescription();
+                TestCanceledWorkIsNotBackgrounded();
                 TestWorkRunsOnAsAJob();
             }
             finally
@@ -84,6 +85,31 @@ namespace pwiz.SkylineTestFunctional
             _releaseWork.Set();
             WaitForClosedForm(longWaitDlg);
             WaitForPerformWorkReturned();
+            ResetForNextRun();
+        }
+
+        /// <summary>
+        /// Work which has been cancelled but has not stopped yet can no longer be sent to the background.
+        /// </summary>
+        private void TestCanceledWorkIsNotBackgrounded()
+        {
+            _stopOnCancel = false;
+            StartLongWait(JOB_DESCRIPTION);
+            var longWaitDlg = WaitForOpenForm<LongWaitDlg>();
+            AssertEx.IsTrue(_workStarted.Wait(WAIT_TIME));
+            RunUI(() =>
+            {
+                longWaitDlg.CancelButton.PerformClick();
+                AssertEx.IsFalse(FindBackgroundButton(longWaitDlg).Enabled);
+                longWaitDlg.RunInBackground();
+                AssertEx.IsTrue(longWaitDlg.Visible);
+            });
+            AssertEx.AreEqual(0, BackgroundJobs.Running.Length);
+            _releaseWork.Set();
+            WaitForClosedForm(longWaitDlg);
+            WaitForPerformWorkReturned();
+            AssertEx.AreEqual(LongWaitDlg.JobOutcome.canceled, _outcome);
+            _stopOnCancel = true;
             ResetForNextRun();
         }
 

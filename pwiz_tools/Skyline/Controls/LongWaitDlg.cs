@@ -425,8 +425,9 @@ namespace pwiz.Skyline.Controls
             lock (_lock)
             {
                 // Nothing to hand over: the work either finished while the user was reaching for the button, or
-                // was never started by StartJob, the only caller that says what a job of it would be called.
-                if (_finished || _backgrounded || _jobDescription == null)
+                // was never started by StartJob, the only caller that says what a job of it would be called. Cancelled
+                // work is not handed over either, because it is about to end without doing what the job says.
+                if (_finished || _backgrounded || IsCanceled || _jobDescription == null)
                     return;
                 _backgroundJob = BackgroundJobs.Start(_jobDescription);
                 _backgrounded = true;
@@ -460,6 +461,7 @@ namespace pwiz.Skyline.Controls
             if (!_cancellationTokenSource.IsCancellationRequested)
             {
                 _cancellationTokenSource.Cancel();
+                btnBackground.Enabled = false;
                 labelMessage.Text += _cancelMessage;
             }
         }

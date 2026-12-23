@@ -510,8 +510,9 @@ namespace SkylineTool
         /// without keying on a localized "OK" caption -- then waits until the dialog has closed and any work the
         /// accept resumes has finished. The <see cref="ActionResult.Completed"/> flag is true only when the
         /// connector knew which action opened the dialog and that action has finished; false (with a note in
-        /// <see cref="ActionResult.Message"/>) when it cannot confirm that. A wizard which goes on to its next page
-        /// also reports false, naming the wizard, once it has finished any work and is waiting for the user.
+        /// <see cref="ActionResult.Message"/>) when it cannot confirm that. A form which stays open, such
+        /// as a wizard which goes on to its next page, also reports false, naming the form, once it has finished any
+        /// work and is waiting for the user.
         /// </summary>
         /// <param name="formId">Form identifier from <see cref="GetOpenForms"/>.</param>
         ActionResult DismissWithAcceptButton(string formId);

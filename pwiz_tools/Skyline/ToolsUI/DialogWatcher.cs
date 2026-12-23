@@ -108,9 +108,9 @@ namespace pwiz.Skyline.ToolsUI
         /// <summary>Accepts or cancels the dialog at <paramref name="hwndDlg"/>: posts <paramref name="dismissAction"/>
         /// onto its UI thread, then waits until that window has closed AND the nesting count has dropped back to the
         /// level recorded when the dialog was shown -- i.e. the action that opened it has returned -- stopping early
-        /// on a new modal. A multi-page form (<see cref="ILongWaitForm"/>) may stay open instead, on its next page: the
-        /// wait then lasts while the form is busy, and returns Completed = false naming the form once it is waiting for
-        /// the user. A native dialog resolves the control to drive (a Win32 lookup,
+        /// on a new modal. A form may stay open instead (a wizard on its next page, or the Find window): the wait then
+        /// returns Completed = false naming the form once it is waiting for the user, which an <see cref="ILongWaitForm"/>
+        /// is not while it is busy. A native dialog resolves the control to drive (a Win32 lookup,
         /// safe off the dialog's own thread) BEFORE calling this and passes a Win32 gesture as <paramref name="dismissAction"/>
         /// -- a SENT BM_CLICK for a button (so a click that opens a nested modal blocks on the dialog's UI thread,
         /// counted, rather than pinning the pipe thread) or a POSTED Enter where the modal loop must translate it.</summary>
@@ -140,11 +140,15 @@ namespace pwiz.Skyline.ToolsUI
             };
         }
 
-        // Whether the form is a multi-page one which is neither working nor about to close. Call on the form's thread.
+        // Whether the form is neither working nor about to close, nor blocked by a dialog. Call on the form's thread.
         private static bool IsWaitingForUser(IntPtr hwndDlg)
         {
-            var form = Control.FromHandle(hwndDlg) as Form;
-            return form is ILongWaitForm { IsBusy: false } && form.Visible && form.DialogResult == DialogResult.None;
+            if (Control.FromHandle(hwndDlg) is not Form { Visible: true } form || !User32.IsWindowEnabled(hwndDlg))
+                return false;
+            if (form is ILongWaitForm { IsBusy: true })
+                return false;
+            // Only a modal form closes because its DialogResult was set. The button of a modeless one sets it too.
+            return !form.Modal || form.DialogResult == DialogResult.None;
         }
 
         /// <summary>Runs <paramref name="function"/> on <paramref name="hwnd"/>'s UI thread and returns its result;

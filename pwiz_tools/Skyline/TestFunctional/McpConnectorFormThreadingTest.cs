@@ -24,6 +24,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline;
+using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.UtilUI;
 using pwiz.SkylineTestUtil;
@@ -61,6 +62,22 @@ namespace pwiz.SkylineTestFunctional
             ReadFormOnItsOwnThread();
             RefuseToDriveABlockedForm();
             AcceptMultiPageForm();
+            AcceptFormThatStaysOpen();
+        }
+
+        /// <summary>Accepts the Find window, whose default button finds the next match and leaves the window open.
+        /// The call must return, naming the window, instead of waiting for it to close.</summary>
+        private void AcceptFormThatStaysOpen()
+        {
+            const string peptideSequence = "PEPTIDER";
+            RunUI(() => SkylineWindow.Paste(peptideSequence));
+            var findNodeDlg = ShowDialog<FindNodeDlg>(SkylineWindow.ShowFindNodeDlg);
+            RunUI(() => findNodeDlg.SearchString = peptideSequence);
+            string formId = WaitForMcpConnectorForm(nameof(FindNodeDlg));
+            Assert.AreEqual(formId, ResolveModal(McpConnector.DismissWithAcceptButton(formId)));
+            RunUI(() => Assert.IsTrue(findNodeDlg.Visible));
+            AssertComplete(McpConnector.DismissWithCancelButton(formId));
+            WaitForClosedForm(findNodeDlg);
         }
 
         /// <summary>Accepts a form which goes on to another page instead of closing. The call must last while the form
