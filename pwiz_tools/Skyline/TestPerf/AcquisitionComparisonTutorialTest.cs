@@ -547,7 +547,8 @@ namespace TestPerf
             WaitForConditionUI(() => importPeptideSearchDlg.IsNextButtonEnabled);
             PauseForScreenShot<PeptideSearchWizardDlg.SpectraPage>("DDA Import Peptide Search - Build Spectral Library populated page");
 
-            var messageDlg = ShowDialog<MessageDlg>(() => importPeptideSearchDlg.ClickNextButton());
+            // Building the library takes several times longer while Docker workers load the same disk
+            var messageDlg = ShowDialog<MessageDlg>(() => importPeptideSearchDlg.ClickNextButton(), 3 * WAIT_TIME);
             RunUI(() => AssertEx.Contains(messageDlg.Message, Resources.BiblioSpecLiteBuilder_AmbiguousMatches_The_library_built_successfully__Spectra_matching_the_following_peptides_had_multiple_ambiguous_peptide_matches_and_were_excluded_));
             OkDialog(messageDlg, messageDlg.OkDialog);
 
