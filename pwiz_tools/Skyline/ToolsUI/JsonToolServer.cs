@@ -2411,15 +2411,8 @@ namespace pwiz.Skyline.ToolsUI
                         // is applied to the document below.
                         finished = !broker.IsCanceled;
                     });
-                    if (finished && commandLine.IsDocumentModified)
-                    {
-                        skylineWindow.ModifyDocument(
-                            ToolsUIResources.ToolService_RunCommand_Run_command,
-                            commandLine.GetReplacementDocument,
-                            docPair => AuditLogEntry.CreateSimpleEntry(MessageType.ran_command_line,
-                                docPair.NewDocumentType, args));
-                        skylineWindow.Document.Settings.UpdateLists(skylineWindow.DocumentFilePath);
-                    }
+                    if (finished)
+                        commandLine.UpdateWindow();
                 }
 
                 return capture.ToString();

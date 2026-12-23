@@ -2418,7 +2418,7 @@ namespace pwiz.SkylineTestFunctional
                 @"Expected extracted .sky path after opening .sky.zip, got " + SkylineWindow.DocumentFilePath);
             AssertEx.AreEqual(sharedGroups, SkylineWindow.Document.MoleculeGroupCount);
 
-            VerifyDocumentChangedDuringCommand(newPath);
+            VerifyBatchCommandsUndoRecords(server, newPath);
             VerifyOpenWithUnreadableLibrary(server);
             VerifyOpenWithUnreadableDataFile(server);
 
@@ -2428,33 +2428,31 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// The result of a command which started from the document in the window cannot be used if that document has
-        /// changed. A command which opens a document does not depend on what was in the window.
+        /// Each undo record names the commands whose changes it contains, which are the ones since the previous record.
         /// </summary>
-        private void VerifyDocumentChangedDuringCommand(string documentPath)
+        private void VerifyBatchCommandsUndoRecords(JsonToolServer server, string documentPath)
         {
+            string settingsArg = CommandArgs.ARG_PEPTIDE_MAX_MISSED_CLEAVAGES + @"3";
             string refineArg = CommandArgs.ARG_REFINE_MIN_PEPTIDES + @"100";
-            using (var commandLine = RunCommandAndChangeDocument(refineArg))
-            {
-                AssertEx.ThrowsException<InvalidOperationException>(() =>
-                    commandLine.GetReplacementDocument(SkylineWindow.Document));
-            }
-            using (var commandLine = RunCommandAndChangeDocument(CommandArgs.ARG_OPEN + documentPath,
-                       CommandArgs.ARG_DISCARD_CHANGES.ArgumentText, refineArg))
-            {
-                Assert.AreSame(commandLine.Document, commandLine.GetReplacementDocument(SkylineWindow.Document));
-            }
-        }
+            string outArg = CommandArgs.ARG_OUT + TestFilesDir.GetTestPath(@"doc_ops_batch.sky");
+            string settingsArg2 = CommandArgs.ARG_PEPTIDE_MAX_MISSED_CLEAVAGES + @"1";
+            string batchPath = TestFilesDir.GetTestPath(@"doc_ops_batch.txt");
+            File.WriteAllLines(batchPath, new[] { settingsArg, refineArg, outArg.Quote(), settingsArg2 });
 
-        private ToolServiceCommandLine RunCommandAndChangeDocument(params string[] args)
-        {
-            var commandLine = new ToolServiceCommandLine(SkylineWindow, new CommandStatusWriter(new StringWriter()));
-            var commandArgs = commandLine.ParseCommandArgs(args);
-            Assert.IsTrue(commandArgs.IsParsed);
-            Assert.AreEqual(0, commandLine.Run(commandArgs));
-            Assert.IsTrue(commandLine.IsDocumentModified);
-            RunUI(() => SkylineWindow.ModifyDocument(@"Change document", doc => doc.ChangeDocumentGuid()));
-            return commandLine;
+            server.RunCommand(CommandArgs.ARG_OPEN + documentPath, CommandArgs.ARG_DISCARD_CHANGES.ArgumentText);
+            string output = server.RunCommand(CommandArgs.ARG_BATCH + batchPath);
+            List<string> undoDescriptions = null;
+            RunUI(() => undoDescriptions = SkylineWindow.GetUndoManager().UndoDescriptions.ToList());
+            CollectionAssert.AreEqual(new[]
+            {
+                string.Format(AuditLogStrings.ran_command_line, settingsArg2),
+                string.Format(AuditLogStrings.ran_command_line, CommandLine.JoinArgs(new[] { settingsArg, refineArg, outArg }))
+            }, undoDescriptions, TextUtil.LineSeparate(undoDescriptions.Append(output)));
+
+            const string password = @"secret";
+            var commandArgs = new CommandArgs(new CommandStatusWriter(new StringWriter()), true);
+            commandArgs.ParseArgs(new[] { CommandArgs.ARG_PANORAMA_PASSWORD + password });
+            Assert.IsFalse(commandArgs.ArgumentsForLog.Single().Contains(password));
         }
 
         /// <summary>

@@ -154,9 +154,9 @@ namespace pwiz.Skyline
         /// <summary>
         /// Returns false if the user canceled. Any other failure is an exception.
         /// </summary>
-        protected virtual bool SaveDocument(SrmDocument doc, string saveFile)
+        protected virtual bool SaveDocument(CommandArgs commandArgs, string saveFile)
         {
-            SaveDocument(doc, saveFile, _out);
+            SaveDocument(_doc, saveFile, _out);
             return true;
         }
 
@@ -3815,7 +3815,7 @@ namespace pwiz.Skyline
             _out.WriteLine(SkylineResources.CommandLine_SaveFile_Saving_file___);
             return HandleExceptions(commandArgs, () =>
                 {
-                    if (SaveDocument(_doc, saveFile))
+                    if (SaveDocument(commandArgs, saveFile))
                         _out.WriteLine(Resources.CommandLine_SaveFile_File__0__saved_, Path.GetFileName(saveFile));
                     else
                         _out.WriteLine(SkylineResources.CommandLine_SaveFile_File__0__save_canceled, Path.GetFileName(saveFile));

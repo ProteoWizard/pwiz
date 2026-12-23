@@ -2778,9 +2778,21 @@ namespace pwiz.Skyline
         /// </summary>
         public bool IsParsed { get; private set; }
 
+        /// <summary>
+        /// The arguments as they were typed, except that a password is hidden.
+        /// </summary>
+        public ImmutableList<string> ArgumentsForLog { get; private set; } = ImmutableList<string>.EMPTY;
+
+        private static string HidePassword(string arg)
+        {
+            string prefix = ARG_PANORAMA_PASSWORD.ArgumentText + @"=";
+            return arg.StartsWith(prefix, StringComparison.Ordinal) ? prefix + @"***" : arg;
+        }
+
         public bool ParseArgs(string[] args)
         {
             IsParsed = false;
+            ArgumentsForLog = ImmutableList.ValueOf(args.Select(HidePassword));
             try
             {
                 return IsParsed = ParseArgsInternal(args);

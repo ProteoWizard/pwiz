@@ -19,6 +19,7 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -42,6 +43,8 @@ namespace pwiz.Skyline.ToolsUI
         private readonly SkylineWindow _skylineWindow;
         // The document in the window which the command started from, or null if it opened or created its own.
         private SrmDocument _windowDocument;
+        // The arguments of the commands which made the changes that are not in the window yet.
+        private readonly List<string> _pendingArguments = new List<string>();
 
         public ToolServiceCommandLine(SkylineWindow skylineWindow, CommandStatusWriter output)
             : base(output, skylineWindow.Document, skylineWindow.DocumentFilePath)
@@ -55,19 +58,47 @@ namespace pwiz.Skyline.ToolsUI
         /// </summary>
         public CancellationToken CancellationToken { get; set; }
 
-        /// <summary>
-        /// Returns the document to replace the one in the window with. If the command started from a document which was
-        /// already in the window, its result is only valid while that document is still there, and otherwise this throws.
-        /// </summary>
-        /// <param name="currentDocument">The document which is in the window now</param>
-        public SrmDocument GetReplacementDocument(SrmDocument currentDocument)
+        protected override int ExecuteCommand(CommandArgs commandArgs)
         {
-            if (_windowDocument != null && !ReferenceEquals(_windowDocument, currentDocument))
-            {
-                throw new InvalidOperationException(Resources
-                    .SkylineDataSchema_VerifyDocumentCurrent_The_document_was_modified_in_the_middle_of_the_operation_);
-            }
-            return Document;
+            int exitCode = base.ExecuteCommand(commandArgs);
+            // The commands in a --batch-commands file each come through here themselves.
+            if (IsDocumentModified && commandArgs.RequiresSkylineDocument)
+                _pendingArguments.AddRange(commandArgs.ArgumentsForLog);
+            return exitCode;
+        }
+
+        /// <summary>
+        /// Puts the changes which are not in the window yet there, as a single undo record. Call this on the UI thread
+        /// after the command has finished. Throws if the command started from a document which was already in the
+        /// window, and that document has changed since.
+        /// </summary>
+        public void UpdateWindow()
+        {
+            UpdateWindow(_pendingArguments);
+        }
+
+        private void UpdateWindow(IEnumerable<string> arguments)
+        {
+            if (!IsDocumentModified)
+                return;
+            string argumentsText = JoinArgs(arguments.ToArray());
+            _skylineWindow.ModifyDocument(ToolsUIResources.ToolService_RunCommand_Run_command,
+                doc =>
+                {
+                    if (_windowDocument != null && !ReferenceEquals(doc, _windowDocument))
+                    {
+                        throw new InvalidOperationException(Resources
+                            .SkylineDataSchema_VerifyDocumentCurrent_The_document_was_modified_in_the_middle_of_the_operation_);
+                    }
+                    return Document;
+                },
+                docPair => AuditLogEntry.CreateSimpleEntry(MessageType.ran_command_line, docPair.NewDocumentType,
+                    argumentsText));
+            _skylineWindow.Document.Settings.UpdateLists(_skylineWindow.DocumentFilePath);
+            if (_windowDocument != null)
+                _windowDocument = _skylineWindow.Document;
+            ResetBaselineDocument();
+            _pendingArguments.Clear();
         }
 
         /// <summary>
@@ -166,25 +197,17 @@ namespace pwiz.Skyline.ToolsUI
             if (!success)
                 return null;
             _windowDocument = null;
+            _pendingArguments.Clear();
             return mainWindow.Document;
         }
 
-        protected override bool SaveDocument(SrmDocument doc, string saveFile)
+        protected override bool SaveDocument(CommandArgs commandArgs, string saveFile)
         {
             bool success = false;
             InvokeOnMainWindow(mainWindow =>
             {
                 // Apply any in-memory modifications (from --refine, etc.) before saving
-                if (IsDocumentModified)
-                {
-                    mainWindow.ModifyDocument(
-                        ToolsUIResources.ToolService_RunCommand_Run_command,
-                        GetReplacementDocument,
-                        docPair => AuditLogEntry.CreateSimpleEntry(
-                            MessageType.ran_command_line,
-                            docPair.NewDocumentType, string.Empty));
-                    ResetBaselineDocument();
-                }
+                UpdateWindow(_pendingArguments.Concat(commandArgs.ArgumentsForLog));
                 // Use no-arg SaveDocument when path is null (--save without --in),
                 // which falls back to the window's current DocumentFilePath
                 if (string.IsNullOrEmpty(saveFile))
