@@ -38,9 +38,10 @@
     <Compile Include="..\Executables\DevTools\AssortResources\ResourceReference.cs" Link="AssortResources\ResourceReference.cs" />
   </ItemGroup>
 
-  <!-- SkylineNightly's interrupted-run diagnosis, linked in rather than referenced: the project
-       is a WinExe with its own package set, and these files depend on neither. -->
+  <!-- SkylineNightly's interrupted-run and failed-build diagnosis, linked in rather than
+       referenced: the project is a WinExe with its own package set, and these files depend on neither. -->
   <ItemGroup>
+    <Compile Include="..\SkylineNightly\BuildFailure.cs" Link="SkylineNightly\BuildFailure.cs" />
     <Compile Include="..\SkylineNightly\MachineState.cs" Link="SkylineNightly\MachineState.cs" />
     <Compile Include="..\SkylineNightly\RunInterruption.cs" Link="SkylineNightly\RunInterruption.cs" />
   </ItemGroup>

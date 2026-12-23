@@ -329,6 +329,7 @@ namespace SkylineNightly
             var processInfo = CreateSkylineTesterProcessInfo(skylineNightlySkytr);
 
             Process skylineTesterProcess;
+            string unretryableFailure = null;
             do
             {
                 using var logMonitor = new LogFileMonitor(_logDir, LogFileName, _runSpec);
@@ -346,13 +347,17 @@ namespace SkylineNightly
                     return result;
                 }
             }
-            while (RetryTester(skylineTesterProcess, 60));
+            while (RetryTester(skylineTesterProcess, 60, out unretryableFailure));
 
-            return string.Empty;
+            // Reported as an error, so that "indefinitely" stops instead of starting the same
+            // failing build over and over
+            return unretryableFailure ?? string.Empty;
         }
 
-        private bool RetryTester(Process skylineTesterProcess, int maxRetryMinutes)
+        private bool RetryTester(Process skylineTesterProcess, int maxRetryMinutes, out string unretryableFailure)
         {
+            unretryableFailure = null;
+
             // No retry if the wait time is already exceeded
             var actualDuration = DateTime.UtcNow - skylineTesterProcess.StartTime.ToUniversalTime();
             if (actualDuration.TotalMinutes > maxRetryMinutes)
@@ -360,9 +365,18 @@ namespace SkylineNightly
 
             // And not if there is a log file with tests run in it
             string logFile = GetLatestLog();
-            if (logFile != null && File.Exists(logFile) &&
-                ParseTests(File.ReadAllText(logFile), false) > 0)
+            var log = logFile != null && File.Exists(logFile) ? File.ReadAllText(logFile) : null;
+            if (log != null && ParseTests(log, false) > 0)
             {
+                return false;
+            }
+
+            // Nor if the build stopped for a reason no later attempt can fix
+            var stopLine = BuildFailure.FindUnretryableFailure(log);
+            if (stopLine != null)
+            {
+                unretryableFailure = "No tests run, and retrying cannot fix the build: " + stopLine;
+                Log(unretryableFailure);
                 return false;
             }
 
@@ -1062,11 +1076,19 @@ namespace SkylineNightly
             // Extract leaks.
             ParseLeaks(log);
 
+            // A build that stopped before any test ran
+            if (testCount == 0)
+                AddBuildFailure(log);
+
             var runType = log.Contains("# Perf tests") ? RunType.perf
                 : log.Contains("# Leak checking only") ? RunType.leak
                 : RunType.standard;
             if (runType == RunType.leak)
                 CheckLeakSweepComplete(log);
+            // TestRunner logs the key phrases, so a build that stopped leaves none: post its failure
+            // with the run that was asked for, where its absence would otherwise show
+            else if (testCount == 0 && _runSpec != null)
+                runType = _runSpec.RunType;
             // The working directory in the clone command names the branch (see RunSpec.ShortName)
             var matchBranch = new Regex(@"git\.exe.*clone.*-b.*SkylineTesterForNightly_([a-z]+)").Match(log);
             var branch = !matchBranch.Success ? Branch.master
@@ -1110,7 +1132,7 @@ namespace SkylineNightly
             _nightly["os"] = Environment.OSVersion;
             var buildroot = ParseBuildRoot(log);
             _nightly["revision"] = revisionInfo ?? GetRevision(buildroot);
-            _nightly["git_hash"] = gitHash ?? string.Empty;
+            _nightly["git_hash"] = gitHash ?? GitCommand(buildroot, @"rev-parse --short HEAD");
             _nightly["start"] = _startTime;
             int durationMinutes = (int)parsedDuration.TotalMinutes;
             // Round down or up by 1 minute to report even hours in this common case
@@ -1285,6 +1307,26 @@ namespace SkylineNightly
                         Environment.NewLine);
         }
 
+        /// <summary>
+        /// A build that stopped is reported as a failure, so the results page says why the machine
+        /// ran no tests. Without one there is nothing to post, and the machine just appears to be
+        /// missing.
+        /// </summary>
+        private void AddBuildFailure(string log)
+        {
+            var description = BuildFailure.Describe(log);
+            if (description == null)
+                return;
+            var failure = _failures.Append("failure");
+            failure["name"] = "BuildFailed";
+            failure["timestamp"] = _startTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+            failure["pass"] = "0";
+            failure["test"] = "0";
+            failure["language"] = "en";
+            // Any other character XML cannot carry would make Post fail to read the XML back
+            failure.Set(Environment.NewLine + ReplaceInvalidXmlChars(description) + Environment.NewLine);
+        }
+
         private void ParseFailures(string log)
         {
             var startFailure = new Regex(@"\r\n!!! (\S+) FAILED\r\n", RegexOptions.Compiled);
@@ -1408,7 +1450,8 @@ namespace SkylineNightly
                 Log(string.Format("No log {0} to post with the results", logFile));
             }
 
-            if (string.IsNullOrEmpty(xml) || !xml.Contains("<test id"))
+            // A run with no tests is posted only for its failures, such as a build that stopped
+            if (string.IsNullOrEmpty(xml) || (!xml.Contains("<test id") && !xml.Contains("<failure ")))
             {
                 return @"No tests found in log. No results posted";
             }
@@ -1584,12 +1627,15 @@ namespace SkylineNightly
             return gitOutput.Trim();
         }
 
+        /// <summary>
+        /// The revision for a run whose log has no version banner, as when the build stopped before
+        /// printing it. Computed the way the banner's is, because skyline.ms rejects a run without a
+        /// numeric revision.
+        /// </summary>
         private string GetRevision(string pwizDir)
         {
-
-            var revisionHash = GitCommand(pwizDir, @"rev-parse --short HEAD");
-            var revision = "unknownDate." + revisionHash;
-            return revision;
+            var revision = BuildFailure.RevisionFromCommitDate(GitCommand(pwizDir, @"log -1 --format=%ci HEAD"));
+            return revision ?? "unknownDate." + GitCommand(pwizDir, @"rev-parse --short HEAD");
         }
 
         /// <summary>
