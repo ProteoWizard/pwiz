@@ -59,8 +59,8 @@ namespace pwiz.Skyline.Model.Results
         private readonly TransitionFullScan _fullScan;
         private readonly TransitionInstrument _instrument;
         private readonly FullScanAcquisitionMethod _acquisitionMethod;
-        private readonly bool _isHighAccMsFilter;
-        private readonly bool _isHighAccProductFilter;
+        private readonly ExtractionSettings _ms1Extraction;
+        private readonly ExtractionSettings _ms2Extraction;
         private readonly bool _isSharedTime;
         private readonly double? _minTime;  // Copied from _instrument.MinTime
         private readonly double? _maxTime;  // Copied from _instrument.MaxTime
@@ -102,21 +102,25 @@ namespace pwiz.Skyline.Model.Results
         public IEnumerable<SpectrumFilterPair> FilterPairs { get { return _filterMzValues; } }
         public bool HasRangeRT { get; private set; }
 
-        public SpectrumFilter(SrmDocument document) : this(document, null, null, null, null, null,false, null)
+        public SpectrumFilter(SrmDocument document) : this(document, null, null, null, null, null, false, null,
+            document.Settings.TransitionSettings.FullScan.GetPrecursorExtractionSettings(),
+            document.Settings.TransitionSettings.FullScan.GetProductExtractionSettings())
         {
 
         }
 
+        /// <param name="ms1Extraction">How to extract from MS1 spectra, or null to skip them</param>
+        /// <param name="ms2Extraction">How to extract from MS/MS spectra, or null to skip them</param>
         public SpectrumFilter(SrmDocument document, MsDataFileUri msDataFileUri, IFilterInstrumentInfo instrumentInfo,
             ChromatogramSet chromatogramSet, double? maxObservedIonMobilityValue,
             IRetentionTimePredictor retentionTimePredictor, bool firstPass, GlobalChromatogramExtractor gce,
-            LibraryExtraction ms1Extraction = null, LibraryExtraction ms2Extraction = null)
+            ExtractionSettings ms1Extraction, ExtractionSettings ms2Extraction)
         {
             _fullScan = document.Settings.TransitionSettings.FullScan;
             _instrument = document.Settings.TransitionSettings.Instrument;
             _acquisitionMethod = _fullScan.AcquisitionMethod;
-            // A library which only says how to extract MS2 is from a search that did not use MS1
-            EnabledMs = _fullScan.IsEnabledMs && (ms1Extraction != null || ms2Extraction == null);
+            _ms1Extraction = ms1Extraction;
+            _ms2Extraction = ms2Extraction;
             _ionMobilityFunctionsProvider = instrumentInfo;
             if (instrumentInfo != null)
             {
@@ -167,22 +171,19 @@ namespace pwiz.Skyline.Model.Results
             {
                 if (EnabledMs)
                 {
-                    _isHighAccMsFilter = ms1Extraction?.IsHighAccuracy ??
-                                         !Equals(_fullScan.PrecursorMassAnalyzer, FullScanMassAnalyzerType.qit);
-
                     if (!firstPass && !_isIonMobilityFiltered)
                     {
                         if (gce?.TicChromatogramIndex == null)
                         {
                             var key = TIC_KEY;
                             dictPrecursorMzToFilter.Add(key, new SpectrumFilterPair(key, PeptideDocNode.UNKNOWN_COLOR, dictPrecursorMzToFilter.Count,
-                                _instrument.MinTime, _instrument.MaxTime, _isHighAccMsFilter, _isHighAccProductFilter));
+                                _instrument.MinTime, _instrument.MaxTime, null, null));
                             /*
                              Leaving this here in case we ever decide to fall back to our own BPC extraction in cases where data
                              file doesn't have them ready to go, as in mzXML
                             key = BPC_KEY;
                             dictPrecursorMzToFilter.Add(key, new SpectrumFilterPair(key, PeptideDocNode.UNKNOWN_COLOR, dictPrecursorMzToFilter.Count,
-                                _instrument.MinTime, _instrument.MaxTime, _isHighAccMsFilter, _isHighAccProductFilter));
+                                _instrument.MinTime, _instrument.MaxTime, null, null));
                             */
                         }
                     }
@@ -190,9 +191,6 @@ namespace pwiz.Skyline.Model.Results
                 }
                 if (EnabledMsMs)
                 {
-                    _isHighAccProductFilter = ms2Extraction?.IsHighAccuracy ??
-                                              !Equals(_fullScan.ProductMassAnalyzer, FullScanMassAnalyzerType.qit);
-
                     if (_fullScan.IsAllIons)
                     {
                         _isWatersMse = _isWatersFile;
@@ -207,12 +205,6 @@ namespace pwiz.Skyline.Model.Results
                     instrumentInfo?.ConfigInfoList.FirstOrDefault()?.DiaFrameMsMsWindows != null;
                 PassEntireDiaPasefFrame = instrumentInfo?.PassEntireDiaPasefFrame ?? false;
 
-                Func<double, double> calcWindowsQ1 = _fullScan.GetPrecursorFilterWindow;
-                Func<double, double> calcWindowsQ3 = _fullScan.GetProductFilterWindow;
-                if (ms1Extraction != null)
-                    calcWindowsQ1 = ms1Extraction.GetWindowWidth;
-                if (ms2Extraction != null)
-                    calcWindowsQ3 = ms2Extraction.GetWindowWidth;
                 _minTime = _instrument.MinTime;
                 _maxTime = _instrument.MaxTime;
                 bool canSchedule = !firstPass && CanSchedule(document, retentionTimePredictor);
@@ -312,11 +304,7 @@ namespace pwiz.Skyline.Model.Results
                             if (!dictPrecursorMzToFilter.TryGetValue(key, out var filter))
                             {
                                 filter = new SpectrumFilterPair(key, nodePep.Color, dictPrecursorMzToFilter.Count, minTime, maxTime,
-                                    _isHighAccMsFilter, _isHighAccProductFilter)
-                                {
-                                    Ms1Extraction = ms1Extraction,
-                                    Ms2Extraction = ms2Extraction
-                                };
+                                    ms1Extraction, ms2Extraction);
                                 if (_instrument.TriggeredAcquisition)
                                 {
                                     filter.ScanDescriptionFilter = GetSureQuantScanDescription(document.Settings, nodePep, nodeGroup);
@@ -326,7 +314,7 @@ namespace pwiz.Skyline.Model.Results
 
                             if (EnabledMs)
                             {
-                                filterCount += filter.AddQ1FilterValues(GetMS1MzValues(nodeGroup), calcWindowsQ1);
+                                filterCount += filter.AddQ1FilterValues(GetMS1MzValues(nodeGroup));
                             }
 
                             if (EnabledMsMs)
@@ -339,7 +327,7 @@ namespace pwiz.Skyline.Model.Results
                                 var values = transitions.Select(nodeTran => new SpectrumFilterValues(nodeTran.Mz,
                                     nodeTran.ExplicitValues.IonMobilityHighEnergyOffset ?? ionMobilityFilter.HighEnergyIonMobilityOffset ?? 0));
 
-                                filterCount += filter.AddQ3FilterValues(values, calcWindowsQ3);
+                                filterCount += filter.AddQ3FilterValues(values);
                             }
                         }
                     }
@@ -409,7 +397,7 @@ namespace pwiz.Skyline.Model.Results
                     {
                         var halfWidth = 0.5 * (filter.Ms1ProductFilters.Length > 2 ?
                             filter.Ms1ProductFilters[1].FilterWidth :
-                            calcWindowsQ1(filter.Q1));
+                            ms1Extraction?.GetWindow(filter.Q1, 0).Width ?? 0);
                         if (halfWidth == 0)
                             halfWidth = _instrument.MzMatchTolerance;
                         var mzFilterLow = filter.Q1 - halfWidth;
@@ -777,10 +765,10 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
-        public bool EnabledMs { get; }
-        public bool IsHighAccMsFilter { get { return _isHighAccMsFilter; } }
-        public bool EnabledMsMs { get { return _acquisitionMethod != FullScanAcquisitionMethod.None; } }
-        public bool IsHighAccProductFilter { get { return _isHighAccProductFilter; } }
+        public bool EnabledMs { get { return _ms1Extraction != null; } }
+        public bool IsHighAccMsFilter { get { return true == _ms1Extraction?.IsHighAccuracy; } }
+        public bool EnabledMsMs { get { return _ms2Extraction != null; } }
+        public bool IsHighAccProductFilter { get { return true == _ms2Extraction?.IsHighAccuracy; } }
         public bool IsSharedTime { get { return _isSharedTime; } }
         public bool IsAgilentMse { get { return _isAgilentMse; } }
 

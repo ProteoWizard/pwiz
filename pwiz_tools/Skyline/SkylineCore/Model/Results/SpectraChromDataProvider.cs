@@ -84,8 +84,8 @@ namespace pwiz.Skyline.Model.Results
 
         private const int MAX_FULL_GRADIENT_TRANSITIONS = 20*1000;
 
-        private LibraryExtraction _ms1Extraction;
-        private LibraryExtraction _ms2Extraction;
+        private ExtractionSettings _ms1Extraction;
+        private ExtractionSettings _ms2Extraction;
 
         public SpectraChromDataProvider(MsDataFileImpl dataFile,
             ChromFileInfo fileInfo,
@@ -114,8 +114,6 @@ namespace pwiz.Skyline.Model.Results
                 if (!document.Settings.TransitionSettings.FullScan.IsEnabled)
                     throw new NoFullScanFilteringException(FileInfo.FilePath);
 
-                InitLibraryExtraction();
-
                 // Only use the retention time predictor on non-SRM data, and only when
                 // there are enough transitions to cause performance issues with extracting
                 // full-gradient in a single pass, and then trimming.
@@ -125,6 +123,8 @@ namespace pwiz.Skyline.Model.Results
                     _retentionTimePredictor = retentionTimePredictor;
                 }
             }
+
+            InitExtractionSettings();
 
             // Only mzXML from mzWiff requires the introduction of zero values
             // during interpolation.
@@ -175,18 +175,33 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
-        private void InitLibraryExtraction()
+        private void InitExtractionSettings()
         {
             var fullScan = _document.Settings.TransitionSettings.FullScan;
-            if (!fullScan.UseLibraryExtractionParameters)
+            if (_isSrm || !fullScan.UseLibraryExtractionParameters)
+            {
+                _ms1Extraction = fullScan.GetPrecursorExtractionSettings();
+                _ms2Extraction = fullScan.GetProductExtractionSettings();
                 return;
+            }
             var fileParameters = _document.Settings.GetLibraryFileParameters(FileInfo.FilePath);
             var ms1Parameters = fileParameters?.FindExtractionParameters(1);
             if (fullScan.IsEnabledMsMs)
-                _ms2Extraction = new LibraryExtraction(FileInfo.FilePath, fileParameters?.FindExtractionParameters(2), 2);
+            {
+                _ms2Extraction = new LibraryExtractionSettings(FileInfo.FilePath, fileParameters?.FindExtractionParameters(2), 2);
+                // CONSIDER: The demultiplexers use the same windows for the whole run
+                if (_ms2Extraction.DependsOnRetentionTime && HasDemultiplexing(fullScan.IsolationScheme))
+                    throw new UnsupportedLibraryExtractionException(FileInfo.FilePath);
+            }
             // MS1 is skipped when the library only has parameters for MS2
             if (fullScan.IsEnabledMs && (_ms2Extraction == null || ms1Parameters != null))
-                _ms1Extraction = new LibraryExtraction(FileInfo.FilePath, ms1Parameters, 1);
+                _ms1Extraction = new LibraryExtractionSettings(FileInfo.FilePath, ms1Parameters, 1);
+        }
+
+        private static bool HasDemultiplexing(IsolationScheme isolationScheme)
+        {
+            return isolationScheme != null && isolationScheme.SpecialHandling != IsolationScheme.SpecialHandlingType.NONE &&
+                   !isolationScheme.IsAllIons;
         }
 
         private bool NeedMaxIonMobilityValue(MsDataFileImpl dataFile)

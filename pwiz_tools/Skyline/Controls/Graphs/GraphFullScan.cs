@@ -1749,13 +1749,14 @@ namespace pwiz.Skyline.Controls.Graphs
             var isNegative = (_precursor.DocNode.Id as TransitionGroup)?.PrecursorAdduct.AdductCharge < 0;
             var signedQ1FilterValues = docTransitions.Select(q => q.Key).ToList();
             var key = new PrecursorTextId(_precursor.DocNode.PrecursorMz, null, null, null, null, ChromExtractor.summed);
-            var filter = new SpectrumFilterPair(key, PeptideDocNode.UNKNOWN_COLOR, 0, null, null, false, false);
-            filter.AddQ1FilterValues(signedQ1FilterValues, mz =>
+            var extraction = new CenteredExtractionSettings(mz =>
             {
                 docTransitions.TryGetValue(new SignedMz(mz, isNegative), out var transitionFullScanInfo);
                 return transitionFullScanInfo?.ExtractionWidth ??
                        document.Settings.TransitionSettings.FullScan.GetProductFilterWindow(mz);
-            });
+            }, false);
+            var filter = new SpectrumFilterPair(key, PeptideDocNode.UNKNOWN_COLOR, 0, null, null, extraction, null);
+            filter.AddQ1FilterValues(signedQ1FilterValues);
 
             // extract peak intensities for the document fragments from the current spectrum
             var expectedSpectrum = filter.FilterQ1SpectrumList(new[] { new MsDataSpectrum

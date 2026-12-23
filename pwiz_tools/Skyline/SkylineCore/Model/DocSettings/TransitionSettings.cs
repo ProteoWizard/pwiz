@@ -2680,6 +2680,22 @@ namespace pwiz.Skyline.Model.DocSettings
             return GetFilterWindow(ProductMassAnalyzer, _cachedProductRes, mzQ3);
         }
 
+        /// <summary>How the mass analyzer settings extract MS1 chromatograms, or null when they do not.</summary>
+        public ExtractionSettings GetPrecursorExtractionSettings()
+        {
+            return IsEnabledMs
+                ? new CenteredExtractionSettings(GetPrecursorFilterWindow, PrecursorMassAnalyzer != FullScanMassAnalyzerType.qit)
+                : null;
+        }
+
+        /// <summary>How the mass analyzer settings extract MS/MS chromatograms, or null when they do not.</summary>
+        public ExtractionSettings GetProductExtractionSettings()
+        {
+            return IsEnabledMsMs
+                ? new CenteredExtractionSettings(GetProductFilterWindow, ProductMassAnalyzer != FullScanMassAnalyzerType.qit)
+                : null;
+        }
+
         private static double GetFilterWindow(FullScanMassAnalyzerType analyzerType, double cached, double mz)
         {
             switch (analyzerType)

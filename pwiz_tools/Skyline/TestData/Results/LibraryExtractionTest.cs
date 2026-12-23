@@ -88,6 +88,51 @@ namespace pwiz.SkylineTestData.Results
         }
 
         /// <summary>
+        /// Tests windows that move with retention time, by an amount that depends on m/z at one end.
+        /// </summary>
+        [TestMethod]
+        public void TestLibraryExtractionRetentionTime()
+        {
+            var parameters = new BlibExtractionParameters
+            {
+                RetentionTimeWindows = new[]
+                {
+                    new BlibRetentionTimeWindow { RetentionTime = 10, Window = CreateWindow(0) },
+                    new BlibRetentionTimeWindow
+                    {
+                        RetentionTime = 20,
+                        MzWindows = new[]
+                        {
+                            new BlibMzWindow { Mz = Y3_MZ, Window = CreateWindow(0.2) },
+                            new BlibMzWindow { Mz = Y4_MZ, Window = CreateWindow(0.4) }
+                        }
+                    }
+                }
+            };
+            VerifyExtractedIntensities(5, 1, 10);
+            VerifyExtractedIntensities(10, 1, 10);
+            VerifyExtractedIntensities(15, 2, 20);
+            VerifyExtractedIntensities(20, 3, 30);
+            VerifyExtractedIntensities(25, 3, 30);
+
+            BlibExtractionWindow CreateWindow(double offset)
+            {
+                return new BlibExtractionWindow { MzOffset = offset, MzTolerance = 0.04 };
+            }
+
+            void VerifyExtractedIntensities(double retentionTime, float y3Intensity, float y4Intensity)
+            {
+                var spectrum = new MsDataSpectrum(
+                    new[] { Y3_MZ, Y3_MZ + 0.1, Y3_MZ + 0.2, Y4_MZ, Y4_MZ + 0.2, Y4_MZ + 0.4 }, new double[] { 1, 2, 3, 10, 20, 30 })
+                {
+                    Precursors = ImmutableList<MsPrecursor>.Singleton(new MsPrecursor { PrecursorMz = new SignedMz(280.66) }),
+                    Level = 2, RetentionTime = retentionTime
+                };
+                CollectionAssert.AreEqual(new[] { y3Intensity, y4Intensity }, Extract(spectrum, parameters).Intensities, retentionTime.ToString());
+            }
+        }
+
+        /// <summary>
         /// Tests that the lower m/z is used when two peaks are equally close to the center.
         /// </summary>
         [TestMethod]
@@ -284,9 +329,9 @@ namespace pwiz.SkylineTestData.Results
             return spectrumFilter.Extract(0, new[] { spectrum }).Single();
         }
 
-        private static LibraryExtraction CreateExtraction(BlibExtractionParameters parameters, int msLevel)
+        private static LibraryExtractionSettings CreateExtraction(BlibExtractionParameters parameters, int msLevel)
         {
-            return new LibraryExtraction(new MsDataFilePath("test.mzML"), parameters, msLevel);
+            return new LibraryExtractionSettings(new MsDataFilePath("test.mzML"), parameters, msLevel);
         }
 
         private static SrmDocument DeserializeDocument(string xml = DOCUMENT_XML)
