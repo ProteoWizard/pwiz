@@ -18,8 +18,6 @@
  * limitations under the License.
  */
 
-using System;
-using System.Globalization;
 using System.IO;
 using pwiz.Common.SystemUtil;
 
@@ -38,31 +36,29 @@ namespace pwiz.Skyline
         {
         }
 
-        protected override IDisposable UseCulture(CultureInfo culture)
+        /// <summary>
+        /// Applies --culture to every thread in the process while the command runs.
+        /// </summary>
+        protected override int ExecuteCommand(CommandArgs commandArgs)
         {
-            return new ProcessCultureSetter(culture);
+            var originalCulture = LocalizationHelper.CurrentCulture;
+            var originalUICulture = LocalizationHelper.CurrentUICulture;
+            try
+            {
+                if (commandArgs.Culture != null)
+                    LocalizationHelper.CurrentCulture = LocalizationHelper.CurrentUICulture = commandArgs.Culture;
+                return base.ExecuteCommand(commandArgs);
+            }
+            finally
+            {
+                LocalizationHelper.CurrentCulture = originalCulture;
+                LocalizationHelper.CurrentUICulture = originalUICulture;
+            }
         }
 
         protected override void ShowUsage(CommandArgs commandArgs)
         {
             commandArgs.Usage();
-        }
-
-        private class ProcessCultureSetter : IDisposable
-        {
-            private readonly CultureInfo _originalCulture = LocalizationHelper.CurrentCulture;
-            private readonly CultureInfo _originalUICulture = LocalizationHelper.CurrentUICulture;
-
-            public ProcessCultureSetter(CultureInfo culture)
-            {
-                LocalizationHelper.CurrentCulture = LocalizationHelper.CurrentUICulture = culture;
-            }
-
-            public void Dispose()
-            {
-                LocalizationHelper.CurrentCulture = _originalCulture;
-                LocalizationHelper.CurrentUICulture = _originalUICulture;
-            }
         }
     }
 }

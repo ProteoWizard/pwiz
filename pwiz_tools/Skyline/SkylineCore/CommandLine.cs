@@ -147,15 +147,6 @@ namespace pwiz.Skyline
         }
 
         /// <summary>
-        /// Applies the culture requested with --culture to more than the thread which runs the command, until the
-        /// returned object is disposed.
-        /// </summary>
-        protected virtual IDisposable UseCulture(CultureInfo culture)
-        {
-            return null;
-        }
-
-        /// <summary>
         /// Called when the command has nothing to do.
         /// </summary>
         protected virtual void ShowUsage(CommandArgs commandArgs)
@@ -246,8 +237,15 @@ namespace pwiz.Skyline
                 return ProgramContext.EXIT_CODE_FAILURE_TO_START;
             }
 
-            using var cultureSetter = commandArgs.Culture == null ? null : UseCulture(commandArgs.Culture);
+            return ExecuteCommand(commandArgs);
+        }
 
+        /// <summary>
+        /// Does what the arguments ask for, and returns the exit code. The thread already has the culture requested
+        /// with --culture.
+        /// </summary>
+        protected virtual int ExecuteCommand(CommandArgs commandArgs)
+        {
             if (!string.IsNullOrEmpty(commandArgs.LogFile))
             {
                 var oldOut = _out;
