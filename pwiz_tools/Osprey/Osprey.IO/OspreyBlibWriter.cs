@@ -107,14 +107,14 @@ namespace pwiz.Osprey.IO
         /// Adds a DIA spectrum source file and returns its id: <paramref name="fileName"/> the
         /// acquisition, <paramref name="idFileName"/> the library it was searched against, and
         /// <paramref name="cutoffScore"/> the q-value the spectra were filtered at.
-        /// <paramref name="parameterSet"/> is how the acquisition's chromatograms were extracted, or null
+        /// <paramref name="parameters"/> is how the acquisition's chromatograms were extracted, or null
         /// for a source file nothing was extracted from.
         /// </summary>
-        public long AddSourceFile(string fileName, string idFileName, double cutoffScore, BlibParameterSet parameterSet = null)
+        public long AddSourceFile(string fileName, string idFileName, double cutoffScore, BlibFileParameters parameters = null)
         {
             long id = _writer.AddSourceFile(fileName, idFileName, cutoffScore, BlibWriter.WORKFLOW_TYPE_DIA);
-            if (parameterSet != null)
-                _writer.SetParameterSet(id, _writer.AddParameterSet(parameterSet));
+            if (parameters != null)
+                _writer.AddFileParameters(id, parameters);
             return id;
         }
 

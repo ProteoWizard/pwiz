@@ -45,9 +45,6 @@ namespace pwiz.BiblioSpec.IO
         private readonly BlibWriter _target;
         private readonly Dictionary<long, long> _fileIds = new Dictionary<long, long>();
         private readonly Dictionary<long, BlibProtein> _proteins = new Dictionary<long, BlibProtein>();
-        // The target's parameter set for each of the source's that a copied file refers to.
-        private readonly Dictionary<long, long> _parameterSetIds = new Dictionary<long, long>();
-        private Dictionary<long, BlibParameterSet> _parameterSets;
         private ILookup<long, long> _proteinIds;
         private bool _proteinsLoaded;
         private bool _sourceFilesCopied;
@@ -81,6 +78,7 @@ namespace pwiz.BiblioSpec.IO
                 if (_source.HasColumn(BlibReader.TABLE_PROTEINS, column.Name))
                     _target.AddOptionalColumn(column);
             }
+            var fileParameters = _source.ReadFileParameters();
             foreach (var file in _source.ReadSourceFiles())
             {
                 // As BiblioSpec has always copied a source file: one without an identification
@@ -94,7 +92,8 @@ namespace pwiz.BiblioSpec.IO
                     continue;
                 }
                 _fileIds[file.Id] = _target.AddSourceFile(file.FileName, file.IdFileName ?? file.FileName, cutoff, file.WorkflowType);
-                CopyParameterSet(file, _fileIds[file.Id]);
+                if (fileParameters.TryGetValue(file.Id, out var parameters))
+                    _target.AddFileParameters(_fileIds[file.Id], parameters);
             }
         }
 
@@ -160,19 +159,6 @@ namespace pwiz.BiblioSpec.IO
                 _target.AddSpectrumProtein(targetId, _target.AddProtein(protein.Accession, protein.QValue, protein.Pep));
             }
             return targetId;
-        }
-
-        /// <summary>Gives the target's file the parameter set of the source's, copied to the target the first time a file refers to it.</summary>
-        private void CopyParameterSet(BlibSourceFile file, long targetFileId)
-        {
-            if (!file.ParameterSetId.HasValue)
-                return;
-            _parameterSets = _parameterSets ?? _source.ReadParameterSets().ToDictionary(set => set.Id);
-            if (!_parameterSets.TryGetValue(file.ParameterSetId.Value, out var parameterSet))
-                return;
-            if (!_parameterSetIds.TryGetValue(parameterSet.Id, out long targetSetId))
-                _parameterSetIds.Add(parameterSet.Id, targetSetId = _target.AddParameterSet(parameterSet));
-            _target.SetParameterSet(targetFileId, targetSetId);
         }
 
         private ILookup<long, long> ProteinIds()

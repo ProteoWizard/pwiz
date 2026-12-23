@@ -17,35 +17,81 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace pwiz.BiblioSpec.IO
 {
     /// <summary>
-    /// One <c>ParameterSets</c> row with its <c>ExtractionParameters</c>: how a search tool
-    /// processed the source files that refer to it (<see cref="BlibSourceFile.ParameterSetId"/>).
-    /// Files processed the same way can share one.
+    /// One <c>ParameterSets</c> row: parameters a search tool processed source files with, as a
+    /// JSON object. What the object holds depends on <see cref="ParameterType"/>.
     /// </summary>
     public sealed class BlibParameterSet
     {
-        public BlibParameterSet(string source, IEnumerable<BlibExtractionParameters> extractionParameters, long id = 0)
+        /// <summary><see cref="ParameterType"/>: the parameters are <see cref="BlibExtractionParameters"/>.</summary>
+        public const string TYPE_EXTRACTION_PARAMETERS = @"ExtractionParameters";
+
+        /// <summary>
+        /// Throws <see cref="InvalidDataException"/> for extraction parameters which cannot be read
+        /// or contradict each other. Parameters of a type this version does not know are kept as they are.
+        /// </summary>
+        public BlibParameterSet(string parameterType, string json)
         {
-            Source = source;
-            ExtractionParameters = extractionParameters.ToArray();
-            Id = id;
+            ParameterType = parameterType;
+            Json = json;
+            if (parameterType == TYPE_EXTRACTION_PARAMETERS)
+                ExtractionParameters = BlibExtractionParameters.FromJson(json);
         }
 
-        /// <summary>The library's id for the set, or 0 for one not read from a library.</summary>
-        public long Id { get; }
-        /// <summary>The tool the parameters came from, or null.</summary>
-        public string Source { get; }
-        /// <summary>At most one for each <see cref="BlibExtractionParameters.MsLevel"/>.</summary>
-        public IReadOnlyList<BlibExtractionParameters> ExtractionParameters { get; }
+        public BlibParameterSet(BlibExtractionParameters extractionParameters)
+        {
+            ParameterType = TYPE_EXTRACTION_PARAMETERS;
+            Json = extractionParameters.ToJson();
+            ExtractionParameters = extractionParameters;
+        }
+
+        public string ParameterType { get; }
+        public string Json { get; }
+        /// <summary>The parameters, or null when they are of another type.</summary>
+        public BlibExtractionParameters ExtractionParameters { get; }
+    }
+
+    /// <summary>
+    /// One <c>SpectrumSourceFileParameterSets</c> row: a parameter set of a source file, and which
+    /// of the file's spectra it applies to.
+    /// </summary>
+    public sealed class BlibFileParameterSet
+    {
+        public BlibFileParameterSet(BlibParameterSet parameterSet, int? msLevel = null)
+        {
+            ParameterSet = parameterSet;
+            MsLevel = msLevel;
+        }
+
+        public BlibParameterSet ParameterSet { get; }
+        /// <summary>The MS level the set applies to, or null for every level the file has no other set of the same type for.</summary>
+        public int? MsLevel { get; }
+    }
+
+    /// <summary>
+    /// The parameter sets of one source file. A file can have any number, and files processed the
+    /// same way can share them.
+    /// </summary>
+    public sealed class BlibFileParameters
+    {
+        /// <summary>Throws <see cref="InvalidDataException"/> if more than one set of extraction parameters is for the same MS level.</summary>
+        public BlibFileParameters(IEnumerable<BlibFileParameterSet> parameterSets)
+        {
+            ParameterSets = parameterSets.ToArray();
+            if (ExtractionParameterSets.GroupBy(set => set.MsLevel).Any(group => group.Count() > 1))
+                throw new InvalidDataException(@"A source file has more than one set of extraction parameters for the same MS level");
+        }
+
+        public IReadOnlyList<BlibFileParameterSet> ParameterSets { get; }
 
         /// <summary>
         /// The extraction parameters for spectra of <paramref name="msLevel"/>: the ones given for
@@ -53,34 +99,26 @@ namespace pwiz.BiblioSpec.IO
         /// </summary>
         public BlibExtractionParameters FindExtractionParameters(int msLevel)
         {
-            return ExtractionParameters.FirstOrDefault(p => p.MsLevel == msLevel) ??
-                   ExtractionParameters.FirstOrDefault(p => !p.MsLevel.HasValue);
+            return (ExtractionParameterSets.FirstOrDefault(set => set.MsLevel == msLevel) ??
+                    ExtractionParameterSets.FirstOrDefault(set => !set.MsLevel.HasValue))?.ParameterSet.ExtractionParameters;
         }
 
-        /// <summary>Throws <see cref="InvalidDataException"/> if the parameters contradict each other.</summary>
-        public void Validate()
+        private IEnumerable<BlibFileParameterSet> ExtractionParameterSets
         {
-            foreach (var parameters in ExtractionParameters)
-                parameters.Validate();
-            if (ExtractionParameters.GroupBy(p => p.MsLevel).Any(group => group.Count() > 1))
-                throw new InvalidDataException(@"A parameter set has more than one row of extraction parameters for the same MS level");
+            get { return ParameterSets.Where(set => set.ParameterSet.ExtractionParameters != null); }
         }
     }
 
     /// <summary>
-    /// One <c>ExtractionParameters</c> row: where a tool looked for the signal of an ion, so that
-    /// chromatograms can be extracted from the same place. The extraction window is the
-    /// theoretical m/z plus the offset, give or take the tolerance. Every value is optional, and
-    /// null says nothing about it.
+    /// Where a tool looked for the signal of an ion, so that chromatograms can be extracted from the
+    /// same place. At most one of <see cref="Window"/>, <see cref="MzWindows"/> and
+    /// <see cref="RetentionTimeWindows"/> is given.
     ///
-    /// <para>The numeric values are arrays. An array of one is stored as a number, and a longer
-    /// one as a blob of little-endian doubles, never compressed. An offset or tolerance either has
-    /// one value, which applies everywhere, or one value for each combination of
-    /// <see cref="Mz"/> and <see cref="RetentionTime"/>: all of the retention times for the first
-    /// m/z, then all of them for the second. Values between two points are interpolated linearly,
-    /// and values beyond the ends of an axis are those at its end.</para>
+    /// <para>This is the JSON of a <see cref="BlibParameterSet"/>: each value has the name of its
+    /// property in camel case, and one that is null is left out. Two
+    /// of these are not equal unless they have the same list objects: compare the JSON instead.</para>
     /// </summary>
-    public sealed class BlibExtractionParameters
+    public sealed record BlibExtractionParameters
     {
         /// <summary><see cref="Extractor"/>: the sum of the intensities in the window.</summary>
         public const string EXTRACTOR_SUMMED = @"summed";
@@ -89,105 +127,167 @@ namespace pwiz.BiblioSpec.IO
         /// <summary><see cref="Extractor"/>: the intensity of the centroid closest to the center of the window, the lower m/z on a tie.</summary>
         public const string EXTRACTOR_CLOSEST_CENTROID = @"closest_centroid";
 
-        /// <summary>The MS level these apply to, or null for every level the set has no other row for.</summary>
-        public int? MsLevel { get; set; }
-        /// <summary>The m/z axis, ascending, or null when nothing depends on m/z.</summary>
-        public double[] Mz { get; set; }
-        /// <summary>The retention time axis in minutes, ascending, or null when nothing depends on it.</summary>
-        public double[] RetentionTime { get; set; }
-        /// <summary>Observed minus theoretical m/z. Only one of this and <see cref="MzOffsetPpm"/> can be given.</summary>
-        public double[] MzOffset { get; set; }
-        /// <summary>Observed minus theoretical m/z, in parts per million of the theoretical.</summary>
-        public double[] MzOffsetPpm { get; set; }
-        /// <summary>Half the width of the window, in m/z. Only one of this and <see cref="MzTolerancePpm"/> can be given.</summary>
-        public double[] MzTolerance { get; set; }
-        /// <summary>Half the width of the window, in parts per million of the theoretical m/z.</summary>
-        public double[] MzTolerancePpm { get; set; }
-        /// <summary>Whether the tool used centroided spectra.</summary>
-        public bool? Centroided { get; set; }
-        /// <summary>How the intensity was taken from the window: one of the <c>EXTRACTOR_</c> names.</summary>
-        public string Extractor { get; set; }
+        private static readonly JsonSerializerOptions JSON_OPTIONS = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        };
 
-        /// <summary>Throws <see cref="InvalidDataException"/> if the values contradict each other or do not fit the axes.</summary>
+        /// <summary>Whether the tool used centroided spectra.</summary>
+        public bool? Centroided { get; init; }
+        /// <summary>How the intensity was taken from the window: one of the <c>EXTRACTOR_</c> names.</summary>
+        public string Extractor { get; init; }
+        /// <summary>The window, when it is the same everywhere.</summary>
+        public BlibExtractionWindow Window { get; init; }
+        /// <summary>The windows by m/z, when they do not depend on retention time.</summary>
+        public IReadOnlyList<BlibMzWindow> MzWindows { get; init; }
+        /// <summary>The windows by retention time.</summary>
+        public IReadOnlyList<BlibRetentionTimeWindow> RetentionTimeWindows { get; init; }
+
+        /// <summary>Throws <see cref="InvalidDataException"/> as <see cref="Validate"/> does.</summary>
+        public string ToJson()
+        {
+            Validate();
+            return JsonSerializer.Serialize(this, JSON_OPTIONS);
+        }
+
+        /// <summary>
+        /// Throws <see cref="InvalidDataException"/> for text which is not the JSON of extraction
+        /// parameters, or whose values contradict each other. Names that are not known are ignored.
+        /// </summary>
+        public static BlibExtractionParameters FromJson(string json)
+        {
+            BlibExtractionParameters parameters;
+            try
+            {
+                parameters = JsonSerializer.Deserialize<BlibExtractionParameters>(json ?? string.Empty, JSON_OPTIONS);
+            }
+            catch (JsonException e)
+            {
+                throw new InvalidDataException(@"The extraction parameters could not be read: " + e.Message, e);
+            }
+            if (parameters == null)
+                throw new InvalidDataException(@"The extraction parameters are null");
+            parameters.Validate();
+            return parameters;
+        }
+
+        /// <summary>Throws <see cref="InvalidDataException"/> if the values contradict each other.</summary>
         public void Validate()
         {
-            ValidateAxis(BlibSchema.ExtractionMz, Mz);
-            ValidateAxis(BlibSchema.ExtractionRetentionTime, RetentionTime);
-            ValidateOnlyOne(BlibSchema.ExtractionMzOffset, MzOffset, BlibSchema.ExtractionMzOffsetPpm, MzOffsetPpm);
-            ValidateOnlyOne(BlibSchema.ExtractionMzTolerance, MzTolerance, BlibSchema.ExtractionMzTolerancePpm, MzTolerancePpm);
-            ValidateValues(BlibSchema.ExtractionMzOffset, MzOffset);
-            ValidateValues(BlibSchema.ExtractionMzOffsetPpm, MzOffsetPpm);
-            ValidateTolerance(BlibSchema.ExtractionMzTolerance, MzTolerance);
-            ValidateTolerance(BlibSchema.ExtractionMzTolerancePpm, MzTolerancePpm);
-        }
-
-        private void ValidateTolerance(BlibOptionalColumn column, double[] values)
-        {
-            ValidateValues(column, values);
-            if (values != null && values.Any(value => value <= 0))
-                throw new InvalidDataException(column + @" must be greater than zero");
-        }
-
-        private void ValidateValues(BlibOptionalColumn column, double[] values)
-        {
-            if (values == null)
-                return;
-            ValidateNumbers(column, values);
-            int gridSize = (Mz?.Length ?? 1) * (RetentionTime?.Length ?? 1);
-            if (values.Length != 1 && values.Length != gridSize)
-                throw new InvalidDataException($@"{column} has {values.Length} values where 1 or {gridSize} were expected");
-        }
-
-        private static void ValidateAxis(BlibOptionalColumn column, double[] values)
-        {
-            if (values == null)
-                return;
-            ValidateNumbers(column, values);
-            for (int i = 1; i < values.Length; i++)
+            if (new object[] { Window, MzWindows, RetentionTimeWindows }.Count(value => value != null) > 1)
+                throw new InvalidDataException(@"Only one of window, mzWindows and retentionTimeWindows can be given");
+            Window?.Validate();
+            ValidateMzWindows(MzWindows);
+            if (RetentionTimeWindows != null)
             {
-                if (values[i] <= values[i - 1])
-                    throw new InvalidDataException(column + @" must be in ascending order");
+                ValidateAxis(@"retentionTimeWindows", RetentionTimeWindows.Select(entry => entry?.RetentionTime));
+                foreach (var entry in RetentionTimeWindows)
+                {
+                    if (entry.Window == null == (entry.MzWindows == null))
+                        throw new InvalidDataException(@"Each of the retentionTimeWindows must have either a window or mzWindows");
+                    entry.Window?.Validate();
+                    ValidateMzWindows(entry.MzWindows);
+                }
+            }
+            if (AllWindows().Select(window => window.ValuesGiven).Distinct().Count() > 1)
+                throw new InvalidDataException(@"Every window must give the same values, in the same units");
+        }
+
+        private IEnumerable<BlibExtractionWindow> AllWindows()
+        {
+            var windows = GetWindows(Window, MzWindows);
+            return RetentionTimeWindows == null
+                ? windows
+                : windows.Concat(RetentionTimeWindows.SelectMany(entry => GetWindows(entry.Window, entry.MzWindows)));
+        }
+
+        private static IEnumerable<BlibExtractionWindow> GetWindows(BlibExtractionWindow window, IEnumerable<BlibMzWindow> mzWindows)
+        {
+            return window != null ? new[] { window } : mzWindows?.Select(entry => entry.Window) ?? Enumerable.Empty<BlibExtractionWindow>();
+        }
+
+        private static void ValidateMzWindows(IReadOnlyList<BlibMzWindow> mzWindows)
+        {
+            if (mzWindows == null)
+                return;
+            ValidateAxis(@"mzWindows", mzWindows.Select(entry => entry?.Mz));
+            foreach (var entry in mzWindows)
+            {
+                if (entry.Window == null)
+                    throw new InvalidDataException(@"Each of the mzWindows must have a window");
+                entry.Window.Validate();
             }
         }
 
-        private static void ValidateNumbers(BlibOptionalColumn column, double[] values)
+        private static void ValidateAxis(string name, IEnumerable<double?> axis)
         {
+            var values = axis.ToArray();
             if (values.Length == 0)
-                throw new InvalidDataException(column + @" has no values");
-            if (values.Any(value => double.IsNaN(value) || double.IsInfinity(value)))
-                throw new InvalidDataException(column + @" has a value that is not a number");
-        }
-
-        private static void ValidateOnlyOne(BlibOptionalColumn column1, double[] values1, BlibOptionalColumn column2, double[] values2)
-        {
-            if (values1 != null && values2 != null)
-                throw new InvalidDataException($@"{column1} and {column2} cannot both have values in the same row");
+                throw new InvalidDataException(name + @" is empty");
+            if (values.Any(value => !value.HasValue || !double.IsFinite(value.Value)))
+                throw new InvalidDataException(name + @" has an entry without a number");
+            if (values.Zip(values.Skip(1), (value, next) => value >= next).Any(outOfOrder => outOfOrder))
+                throw new InvalidDataException(name + @" must be in ascending order");
         }
     }
 
-    /// <summary>How the numeric values of <see cref="BlibExtractionParameters"/> are stored: one as a number, more as a blob.</summary>
-    internal static class BlibParameterValue
+    /// <summary>
+    /// The window around an ion's theoretical m/z: its center is the m/z plus the offset, and it
+    /// extends the tolerance to each side.
+    /// </summary>
+    public sealed record BlibExtractionWindow
     {
-        public static object FromNumbers(double[] numbers)
+        /// <summary>Observed minus theoretical m/z. Only one of this and <see cref="MzOffsetPpm"/> can be given.</summary>
+        public double? MzOffset { get; init; }
+        /// <summary>Observed minus theoretical m/z, in parts per million of the theoretical.</summary>
+        public double? MzOffsetPpm { get; init; }
+        /// <summary>Half the width of the window, in m/z. Only one of this and <see cref="MzTolerancePpm"/> can be given.</summary>
+        public double? MzTolerance { get; init; }
+        /// <summary>Half the width of the window, in parts per million of the theoretical m/z.</summary>
+        public double? MzTolerancePpm { get; init; }
+
+        /// <summary>Which of the values are not null, to compare with another window.</summary>
+        internal (bool, bool, bool, bool) ValuesGiven
         {
-            if (numbers == null)
-                return null;
-            return numbers.Length == 1 ? numbers[0] : BlibWriter.EncodeMzs(numbers, false);
+            get { return (MzOffset.HasValue, MzOffsetPpm.HasValue, MzTolerance.HasValue, MzTolerancePpm.HasValue); }
         }
 
-        public static double[] ToNumbers(BlibOptionalColumn column, object value)
+        internal void Validate()
         {
-            switch (value)
-            {
-                case null:
-                    return null;
-                case double number:
-                    return new[] { number };
-                case byte[] blob when blob.Length % sizeof(double) == 0:
-                    return MemoryMarshal.Cast<byte, double>(blob).ToArray();
-                default:
-                    throw new InvalidDataException(column + @" is neither a number nor a blob of 8 byte numbers");
-            }
+            if (MzOffset.HasValue && MzOffsetPpm.HasValue)
+                throw new InvalidDataException(@"mzOffset and mzOffsetPpm cannot both be given");
+            if (MzTolerance.HasValue && MzTolerancePpm.HasValue)
+                throw new InvalidDataException(@"mzTolerance and mzTolerancePpm cannot both be given");
+            if (new[] { MzOffset, MzOffsetPpm, MzTolerance, MzTolerancePpm }.Any(value => value.HasValue && !double.IsFinite(value.Value)))
+                throw new InvalidDataException(@"A window has a value that is not a number");
+            if (MzTolerance <= 0 || MzTolerancePpm <= 0)
+                throw new InvalidDataException(@"The tolerance of a window must be greater than zero");
         }
+    }
+
+    /// <summary>
+    /// The window at one m/z of a list in ascending order. Between two entries the values are
+    /// interpolated linearly, and beyond either end they are those of the last entry.
+    /// </summary>
+    public sealed record BlibMzWindow
+    {
+        [JsonRequired]
+        public double Mz { get; init; }
+        public BlibExtractionWindow Window { get; init; }
+    }
+
+    /// <summary>
+    /// The window at one retention time of a list in ascending order: either the same for every m/z
+    /// (<see cref="Window"/>) or by m/z (<see cref="MzWindows"/>). Between two entries the values
+    /// for an m/z are interpolated linearly, and beyond either end they are those of the last entry.
+    /// </summary>
+    public sealed record BlibRetentionTimeWindow
+    {
+        /// <summary>In minutes.</summary>
+        [JsonRequired]
+        public double RetentionTime { get; init; }
+        public BlibExtractionWindow Window { get; init; }
+        public IReadOnlyList<BlibMzWindow> MzWindows { get; init; }
     }
 }

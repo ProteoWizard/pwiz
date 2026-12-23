@@ -20,6 +20,7 @@
 
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using pwiz.BiblioSpec.IO;
 using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
@@ -34,86 +35,82 @@ namespace pwiz.Osprey.Tasks
     internal static class ExtractionParameters
     {
         /// <summary>Increase when the parameters written for the same search change.</summary>
-        public const int FORMAT_VERSION = 1;
-
-        private const string SOURCE = @"Osprey";
+        public const int FORMAT_VERSION = 2;
 
         /// <summary>
-        /// The parameter set of every input, by run name, from the runs' calibration files. Throws
+        /// The parameters of every input, by run name, from the runs' calibration files. Throws
         /// <see cref="InvalidDataException"/> naming <paramref name="consumer"/> when one is missing
         /// or unreadable.
         /// </summary>
-        public static Dictionary<string, BlibParameterSet> Load(OspreyConfig config, string consumer)
+        public static Dictionary<string, BlibFileParameters> Load(OspreyConfig config, string consumer)
         {
-            var parameterSets = new Dictionary<string, BlibParameterSet>();
+            var fileParameters = new Dictionary<string, BlibFileParameters>();
             foreach (string input in config.InputFiles)
             {
                 ScoringTaskShared.LoadMassCalibrations(input, consumer, out var ms2Calibration, out var ms1Calibration, out _);
-                parameterSets[Path.GetFileNameWithoutExtension(input)] = Create(config, ms1Calibration, ms2Calibration);
+                fileParameters[Path.GetFileNameWithoutExtension(input)] = Create(config, ms1Calibration, ms2Calibration);
             }
-            return parameterSets;
+            return fileParameters;
         }
 
         /// <summary>
-        /// The parameter set of a run with these calibrations. It has MS1 parameters only when the
+        /// The parameters of a run with these calibrations. They have MS1 parameters only when the
         /// search used MS1, which a unit resolution search does not.
         /// </summary>
-        public static BlibParameterSet Create(OspreyConfig config, MzCalibrationResult ms1Calibration, MzCalibrationResult ms2Calibration)
+        public static BlibFileParameters Create(OspreyConfig config, MzCalibrationResult ms1Calibration, MzCalibrationResult ms2Calibration)
         {
-            var parameters = new List<BlibExtractionParameters>();
+            var parameterSets = new List<BlibFileParameterSet>();
             if (ResolutionStrategy.Create(config.ResolutionMode).HasMs1Features)
-                parameters.Add(CreateMs1(ms1Calibration));
-            parameters.Add(CreateMs2(ms2Calibration, config.FragmentTolerance));
-            return new BlibParameterSet(SOURCE, parameters);
+                AddParameters(CreateMs1(ms1Calibration), 1);
+            AddParameters(CreateMs2(ms2Calibration, config.FragmentTolerance), 2);
+            return new BlibFileParameters(parameterSets);
+
+            void AddParameters(BlibExtractionParameters parameters, int msLevel)
+            {
+                parameterSets.Add(new BlibFileParameterSet(new BlibParameterSet(parameters), msLevel));
+            }
         }
 
         private static BlibExtractionParameters CreateMs1(MzCalibrationResult calibration)
         {
-            var parameters = new BlibExtractionParameters
-            {
-                MsLevel = 1,
-                MzTolerancePpm = new[] { MzCalibration.Ms1TolerancePpm(calibration) },
-                Centroided = true,
-                Extractor = BlibExtractionParameters.EXTRACTOR_BASE_PEAK
-            };
-            SetOffset(parameters, calibration, ToleranceUnit.Ppm);
-            return parameters;
+            return CreateParameters(calibration, MzCalibration.Ms1TolerancePpm(calibration), ToleranceUnit.Ppm,
+                BlibExtractionParameters.EXTRACTOR_BASE_PEAK);
         }
 
         private static BlibExtractionParameters CreateMs2(MzCalibrationResult calibration, FragmentToleranceConfig configured)
         {
             var tolerance = FragmentMassErrorWriter.SearchTolerance(calibration, configured);
-            var parameters = new BlibExtractionParameters
-            {
-                MsLevel = 2,
-                Centroided = true,
-                Extractor = BlibExtractionParameters.EXTRACTOR_CLOSEST_CENTROID
-            };
-            if (tolerance.Unit == ToleranceUnit.Ppm)
-                parameters.MzTolerancePpm = new[] { tolerance.Tolerance };
-            else
-                parameters.MzTolerance = new[] { tolerance.Tolerance };
-            SetOffset(parameters, calibration, tolerance.Unit);
-            return parameters;
+            return CreateParameters(calibration, tolerance.Tolerance, tolerance.Unit,
+                BlibExtractionParameters.EXTRACTOR_CLOSEST_CENTROID);
         }
 
         /// <summary>
-        /// Sets the offset and the m/z axis it is given over. A run that was not calibrated was
-        /// searched with no offset, recorded as zero in <paramref name="uncalibratedUnit"/>.
+        /// The offset is in the unit of the calibration. A run that was not calibrated was searched
+        /// with no offset, recorded as zero in the unit of the tolerance.
         /// </summary>
-        private static void SetOffset(BlibExtractionParameters parameters, MzCalibrationResult calibration, ToleranceUnit uncalibratedUnit)
+        private static BlibExtractionParameters CreateParameters(MzCalibrationResult calibration, double tolerance,
+            ToleranceUnit toleranceUnit, string extractor)
         {
-            var offset = new[] { calibration.Calibrated ? calibration.Mean : 0.0 };
-            if (calibration.Calibrated && calibration.HasOffsetCurve)
+            var parameters = new BlibExtractionParameters { Centroided = true, Extractor = extractor };
+            var offsetUnit = calibration.Calibrated ? MzCalibration.ParseUnit(calibration.Unit) : toleranceUnit;
+            if (!calibration.Calibrated || !calibration.HasOffsetCurve)
+                return parameters with { Window = CreateWindow(calibration.Calibrated ? calibration.Mean : 0.0) };
+            return parameters with
             {
-                parameters.Mz = calibration.OffsetCurveMz;
-                offset = calibration.OffsetCurve;
+                MzWindows = calibration.OffsetCurveMz.Zip(calibration.OffsetCurve,
+                    (mz, offset) => new BlibMzWindow { Mz = mz, Window = CreateWindow(offset) }).ToArray()
+            };
+
+            BlibExtractionWindow CreateWindow(double offset)
+            {
+                return new BlibExtractionWindow
+                {
+                    MzOffset = offsetUnit == ToleranceUnit.Ppm ? null : offset,
+                    MzOffsetPpm = offsetUnit == ToleranceUnit.Ppm ? offset : null,
+                    MzTolerance = toleranceUnit == ToleranceUnit.Ppm ? null : tolerance,
+                    MzTolerancePpm = toleranceUnit == ToleranceUnit.Ppm ? tolerance : null
+                };
             }
-            var unit = calibration.Calibrated ? MzCalibration.ParseUnit(calibration.Unit) : uncalibratedUnit;
-            if (unit == ToleranceUnit.Ppm)
-                parameters.MzOffsetPpm = offset;
-            else
-                parameters.MzOffset = offset;
         }
     }
 }

@@ -776,34 +776,21 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>
-        /// Adds a <c>ParameterSets</c> row with its <c>ExtractionParameters</c> and returns its id,
-        /// for <see cref="SetParameterSet"/>. The id <paramref name="parameterSet"/> already has is
-        /// ignored. The tables are created on the first call, and each optional column when a row
-        /// first has a value for it.
+        /// Adds <paramref name="parameters"/> to source file <paramref name="sourceFileId"/>. A
+        /// parameter set the library already has is shared rather than written again. The tables
+        /// are created on the first call.
         /// </summary>
-        public long AddParameterSet(BlibParameterSet parameterSet)
+        public void AddFileParameters(long sourceFileId, BlibFileParameters parameters)
         {
-            if (parameterSet == null)
-                throw new ArgumentNullException(nameof(parameterSet));
-            parameterSet.Validate();
-            long id = 0;
             InTransaction(() =>
             {
                 if (!TableExists(BlibSchema.TABLE_PARAMETER_SETS))
                     Execute(BlibSchema.CreateParameterSets);
-                Execute(@"INSERT INTO ParameterSets DEFAULT VALUES");
-                id = LastInsertRowId();
-                UpdateRow(BlibSchema.TABLE_PARAMETER_SETS, id, (BlibSchema.ParameterSetSource, parameterSet.Source));
-                foreach (var parameters in parameterSet.ExtractionParameters)
-                    AddExtractionParameters(id, parameters);
+                if (!TableExists(BlibSchema.TABLE_FILE_PARAMETER_SETS))
+                    Execute(BlibSchema.CreateFileParameterSets);
+                foreach (var parameterSet in parameters.ParameterSets)
+                    AddFileParameterSet(sourceFileId, FindOrAddParameterSet(parameterSet.ParameterSet), parameterSet.MsLevel);
             });
-            return id;
-        }
-
-        /// <summary>Records that source file <paramref name="sourceFileId"/> was processed with <paramref name="parameterSetId"/>.</summary>
-        public void SetParameterSet(long sourceFileId, long parameterSetId)
-        {
-            UpdateRow(BlibSchema.TABLE_SPECTRUM_SOURCE_FILES, sourceFileId, (BlibSchema.SourceFileParameterSetId, parameterSetId));
         }
 
         /// <summary>
@@ -1344,45 +1331,40 @@ namespace pwiz.BiblioSpec.IO
             }
         }
 
-        private void AddExtractionParameters(long parameterSetId, BlibExtractionParameters parameters)
+        private long FindOrAddParameterSet(BlibParameterSet parameterSet)
         {
-            if (!TableExists(BlibSchema.TABLE_EXTRACTION_PARAMETERS))
-                Execute(BlibSchema.CreateExtractionParameters);
-            Execute(@"INSERT INTO ExtractionParameters (ParameterSetId) VALUES (" + parameterSetId.ToString(CultureInfo.InvariantCulture) + @")");
-            UpdateRow(BlibSchema.TABLE_EXTRACTION_PARAMETERS, LastInsertRowId(),
-                (BlibSchema.ExtractionMsLevel, parameters.MsLevel),
-                (BlibSchema.ExtractionMz, BlibParameterValue.FromNumbers(parameters.Mz)),
-                (BlibSchema.ExtractionRetentionTime, BlibParameterValue.FromNumbers(parameters.RetentionTime)),
-                (BlibSchema.ExtractionMzOffset, BlibParameterValue.FromNumbers(parameters.MzOffset)),
-                (BlibSchema.ExtractionMzOffsetPpm, BlibParameterValue.FromNumbers(parameters.MzOffsetPpm)),
-                (BlibSchema.ExtractionMzTolerance, BlibParameterValue.FromNumbers(parameters.MzTolerance)),
-                (BlibSchema.ExtractionMzTolerancePpm, BlibParameterValue.FromNumbers(parameters.MzTolerancePpm)),
-                (BlibSchema.ExtractionCentroided, parameters.Centroided),
-                (BlibSchema.ExtractionExtractor, parameters.Extractor));
-        }
-
-        /// <summary>Sets the values that are not null in a row, adding the columns the table does not have yet.</summary>
-        private void UpdateRow(string table, long rowId, params (BlibOptionalColumn Column, object Value)[] values)
-        {
-            values = values.Where(value => value.Value != null).ToArray();
-            if (values.Length == 0)
-                return;
-            foreach (var (column, _) in values)
+            using (var command = CreateCommand(@"SELECT id FROM ParameterSets WHERE parameterType = @parameterType AND parameters = @parameters"))
             {
-                if (!HasColumn(column))
-                    Execute(@"ALTER TABLE " + table + @" ADD COLUMN " + column.Name + @" " + column.Type);
+                if (command.ExecuteScalar() is long id)
+                    return id;
             }
-            using var command = BlibSqlite.Command(_connection, @"UPDATE " + table + @" SET " +
-                string.Join(@", ", values.Select(value => value.Column.Name + @" = @" + value.Column.Name)) + @" WHERE rowid = @rowid");
-            foreach (var (column, value) in values)
-                command.Parameters.AddWithValue(@"@" + column.Name, value);
-            command.Parameters.AddWithValue(@"@rowid", rowId);
-            command.ExecuteNonQuery();
+            using (var command = CreateCommand(@"INSERT INTO ParameterSets (parameterType, parameters) VALUES (@parameterType, @parameters)"))
+            {
+                command.ExecuteNonQuery();
+                return LastInsertRowId();
+            }
+
+            SqliteCommand CreateCommand(string sql)
+            {
+                var command = BlibSqlite.Command(_connection, sql);
+                command.Parameters.AddWithValue(@"@parameterType", parameterSet.ParameterType);
+                command.Parameters.AddWithValue(@"@parameters", parameterSet.Json);
+                return command;
+            }
         }
 
-        private bool HasColumn(BlibOptionalColumn column)
+        private void AddFileParameterSet(long sourceFileId, long parameterSetId, int? msLevel)
         {
-            return BlibSqlite.ColumnNames(_connection, column.Table).Contains(column.Name);
+            var column = BlibSchema.FileParameterSetMsLevel;
+            if (msLevel.HasValue && !BlibSqlite.ColumnNames(_connection, column.Table).Contains(column.Name))
+                Execute(@"ALTER TABLE " + column.Table + @" ADD COLUMN " + column.Name + @" " + column.Type);
+            using var command = BlibSqlite.Command(_connection, @"INSERT INTO SpectrumSourceFileParameterSets (SpectrumSourceId, ParameterSetId" +
+                (msLevel.HasValue ? @", msLevel) VALUES (@file, @parameterSet, @msLevel)" : @") VALUES (@file, @parameterSet)"));
+            command.Parameters.AddWithValue(@"@file", sourceFileId);
+            command.Parameters.AddWithValue(@"@parameterSet", parameterSetId);
+            if (msLevel.HasValue)
+                command.Parameters.AddWithValue(@"@msLevel", msLevel.Value);
+            command.ExecuteNonQuery();
         }
 
         private bool TableExists(string table)

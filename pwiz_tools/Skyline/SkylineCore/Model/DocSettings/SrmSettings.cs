@@ -1269,22 +1269,22 @@ namespace pwiz.Skyline.Model.DocSettings
         }
 
         /// <summary>
+        /// How the search tool that made one of the document's libraries processed
+        /// <paramref name="filePath"/>, from the first library that says, or null if none does.
+        /// </summary>
+        public BlibFileParameters GetLibraryFileParameters(MsDataFileUri filePath)
+        {
+            return PeptideSettings.Libraries.Libraries.Where(library => true == library?.IsLoaded)
+                .Select(library => library.GetFileParameters(filePath))
+                .FirstOrDefault(parameters => parameters != null);
+        }
+
+        /// <summary>
         /// If any library has specified explicit peak boundaries for the peptide, then
         /// return a tuple of peakStartTime, peakEndTime.
         /// This method just returns the first peak boundary in any library.
         /// In theory, a library should only have one peak boundary for any peptide.
         /// </summary>
-        /// <summary>
-        /// How the search tool that made one of the document's libraries processed
-        /// <paramref name="filePath"/>, from the first library that says, or null if none does.
-        /// </summary>
-        public BlibParameterSet GetLibraryParameterSet(MsDataFileUri filePath)
-        {
-            return PeptideSettings.Libraries.Libraries.Where(library => true == library?.IsLoaded)
-                .Select(library => library.GetParameterSet(filePath))
-                .FirstOrDefault(parameterSet => parameterSet != null);
-        }
-
         public ExplicitPeakBounds GetExplicitPeakBounds(PeptideDocNode nodePep, MsDataFileUri filePath)
         {
             if (nodePep == null)

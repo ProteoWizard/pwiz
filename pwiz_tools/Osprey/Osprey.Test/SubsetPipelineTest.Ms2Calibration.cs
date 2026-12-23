@@ -342,24 +342,23 @@ namespace pwiz.Osprey.Test
         private static void VerifyExtractionParameters(IEnumerable<string> inputs, string workDir, bool hram)
         {
             using var reader = new BlibReader(Path.Combine(workDir, BLIB_FILE));
-            var parameterSets = reader.ReadParameterSets().ToDictionary(set => set.Id);
+            var fileParameters = reader.ReadFileParameters();
             var files = reader.ReadSourceFiles().ToDictionary(file => Path.GetFileNameWithoutExtension(file.FileName));
             foreach (string input in inputs)
             {
                 var file = files[Path.GetFileNameWithoutExtension(input)];
-                Assert.IsNotNull(file.ParameterSetId, input);
-                var parameterSet = parameterSets[file.ParameterSetId.Value];
+                Assert.IsTrue(fileParameters.TryGetValue(file.Id, out var parameters), input);
                 var calibration = CalibrationIO.LoadCalibration(CalibrationIO.CalibrationPathForInput(input, workDir));
                 VerifyWindow(calibration.Ms2Calibration, hram, BlibExtractionParameters.EXTRACTOR_CLOSEST_CENTROID,
-                    parameterSet.FindExtractionParameters(2));
+                    parameters.FindExtractionParameters(2));
                 if (hram)
                 {
                     VerifyWindow(calibration.Ms1Calibration, true, BlibExtractionParameters.EXTRACTOR_BASE_PEAK,
-                        parameterSet.FindExtractionParameters(1));
+                        parameters.FindExtractionParameters(1));
                 }
                 else
                 {
-                    Assert.IsNull(parameterSet.FindExtractionParameters(1), input);
+                    Assert.IsNull(parameters.FindExtractionParameters(1), input);
                 }
             }
         }
@@ -368,11 +367,12 @@ namespace pwiz.Osprey.Test
         {
             Assert.IsTrue(calibration.Calibrated);
             Assert.AreEqual(ppm ? @"ppm" : @"Th", calibration.Unit);
-            CollectionAssert.AreEqual(calibration.OffsetCurve?.Mz, parameters.Mz);
+            CollectionAssert.AreEqual(calibration.OffsetCurve?.Mz, parameters.MzWindows?.Select(entry => entry.Mz).ToArray());
+            var windows = parameters.MzWindows?.Select(entry => entry.Window).ToArray() ?? new[] { parameters.Window };
             CollectionAssert.AreEqual(calibration.OffsetCurve?.Offset ?? new[] { calibration.Mean },
-                ppm ? parameters.MzOffsetPpm : parameters.MzOffset);
-            CollectionAssert.AreEqual(new[] { Math.Max(3 * calibration.SD, ppm ? 1 : 0.05) },
-                ppm ? parameters.MzTolerancePpm : parameters.MzTolerance);
+                windows.Select(window => ppm ? window.MzOffsetPpm : window.MzOffset).ToArray());
+            double tolerance = Math.Max(3 * calibration.SD, ppm ? 1 : 0.05);
+            Assert.IsTrue(windows.All(window => tolerance == (ppm ? window.MzTolerancePpm : window.MzTolerance)));
             Assert.AreEqual(extractor, parameters.Extractor);
             Assert.AreEqual(true, parameters.Centroided);
         }

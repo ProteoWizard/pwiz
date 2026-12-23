@@ -517,7 +517,7 @@ namespace pwiz.Skyline.Model.Lib.BlibData
                             return null;
                     }
 
-                    CopyParameterSets(writer, library, dictFiles);
+                    CopyFileParameters(writer, library, dictFiles);
                     writer.CommitBatch();
                     writer.Complete();
 
@@ -539,18 +539,14 @@ namespace pwiz.Skyline.Model.Lib.BlibData
                 libraryEntries, FileStreamManager.Default);
         }
 
-        /// <summary>Copies how the source files were processed, with files that shared a parameter set still sharing it.</summary>
-        private static void CopyParameterSets(BlibWriter writer, Library library, IDictionary<string, long> dictFiles)
+        /// <summary>Copies how the source files were processed.</summary>
+        private static void CopyFileParameters(BlibWriter writer, Library library, IDictionary<string, long> dictFiles)
         {
-            var newIds = new Dictionary<BlibParameterSet, long>();
             foreach (var file in dictFiles.OrderBy(file => file.Value))
             {
-                var parameterSet = library.GetParameterSet(MsDataFileUri.Parse(file.Key));
-                if (parameterSet == null)
-                    continue;
-                if (!newIds.TryGetValue(parameterSet, out long newId))
-                    newIds.Add(parameterSet, newId = writer.AddParameterSet(parameterSet));
-                writer.SetParameterSet(file.Value, newId);
+                var parameters = library.GetFileParameters(MsDataFileUri.Parse(file.Key));
+                if (parameters != null)
+                    writer.AddFileParameters(file.Value, parameters);
             }
         }
 

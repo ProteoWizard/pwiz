@@ -397,7 +397,7 @@ namespace pwiz.Osprey.Tasks
 
             var config = ctx.Config;
             // Ahead of the join, so that a missing calibration file is reported before its cost is paid.
-            var parameterSets = config.DiagnosticsOnly ? null : ExtractionParameters.Load(config, Name);
+            var fileParameters = config.DiagnosticsOnly ? null : ExtractionParameters.Load(config, Name);
             // RescoredEntries is the final milestone of the shared buffer:
             // demanding it materializes PerFileRescore (running its rescore /
             // reconciled-input compaction when the driver skipped it), which is what
@@ -599,7 +599,7 @@ namespace pwiz.Osprey.Tasks
             {
                 try
                 {
-                    WriteBlibOutput(rescored, nFiles, libraryById, proteinFdr, parameterSets, config, ctx);
+                    WriteBlibOutput(rescored, nFiles, libraryById, proteinFdr, fileParameters, config, ctx);
                 }
                 catch (Exception ex) when (ex is BlibOutputException || ex is UserMessageException)
                 {
@@ -1263,7 +1263,7 @@ namespace pwiz.Osprey.Tasks
             RescoredEntries rescored, int nFiles,
             IReadOnlyDictionary<uint, LibraryEntry> libraryById,
             SecondPassProteinFdrResult proteinFdr,
-            IReadOnlyDictionary<string, BlibParameterSet> parameterSets,
+            IReadOnlyDictionary<string, BlibFileParameters> fileParameters,
             OspreyConfig config,
             PipelineContext ctx)
         {
@@ -1346,7 +1346,7 @@ namespace pwiz.Osprey.Tasks
             ctx.LogInfo(LogTag.COUNT, @"Cross-file observations to write: {0}", passingEntries.Count);
 
             BlibOutputWriter.Write(config, rescored.FileNames, libraryById, proteinFdr, bestByPrecursor,
-                bestExpPrecursorQ, sharedBounds, passingEntries, precursorFacts, parameterSets, OutputStamp(ctx));
+                bestExpPrecursorQ, sharedBounds, passingEntries, precursorFacts, fileParameters, OutputStamp(ctx));
 
             // One spectrum per passing precursor (its best run); the peaks are every run's
             // observation of those precursors, written as the per-run retention times.

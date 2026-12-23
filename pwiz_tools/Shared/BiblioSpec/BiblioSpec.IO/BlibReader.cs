@@ -65,7 +65,7 @@ namespace pwiz.BiblioSpec.IO
         public const string TABLE_SCORE_TYPES = BlibSchema.TABLE_SCORE_TYPES;
         public const string TABLE_RETENTION_TIMES = BlibSchema.TABLE_RETENTION_TIMES;
         public const string TABLE_PARAMETER_SETS = BlibSchema.TABLE_PARAMETER_SETS;
-        public const string TABLE_EXTRACTION_PARAMETERS = BlibSchema.TABLE_EXTRACTION_PARAMETERS;
+        public const string TABLE_FILE_PARAMETER_SETS = BlibSchema.TABLE_FILE_PARAMETER_SETS;
 
         /// <summary>
         /// The ion mobility columns of the schemas before <see cref="BlibSchema.MinVersionImsUnits"/>,
@@ -164,12 +164,10 @@ namespace pwiz.BiblioSpec.IO
             bool hasIdFile = columns.Contains(@"idFileName");
             bool hasCutoff = columns.Contains(@"cutoffScore");
             bool hasWorkflow = columns.Contains(@"workflowType");
-            bool hasParameterSet = columns.Contains(BlibSchema.SourceFileParameterSetId.Name);
             string sql = @"SELECT id, fileName" +
                          (hasIdFile ? @", idFileName" : string.Empty) +
                          (hasCutoff ? @", cutoffScore" : string.Empty) +
                          (hasWorkflow ? @", workflowType" : string.Empty) +
-                         (hasParameterSet ? @", " + BlibSchema.SourceFileParameterSetId.Name : string.Empty) +
                          @" FROM SpectrumSourceFiles ORDER BY id";
             using (var command = BlibSqlite.Command(_connection, sql))
             using (var reader = command.ExecuteReader())
@@ -179,36 +177,39 @@ namespace pwiz.BiblioSpec.IO
                     int next = 2;
                     string idFile = hasIdFile ? GetString(reader, next++) : null;
                     double? cutoff = hasCutoff ? GetDouble(reader, next++) : null;
-                    int workflow = hasWorkflow ? GetInt32(reader, next++) ?? BlibWriter.WORKFLOW_TYPE_DDA : BlibWriter.WORKFLOW_TYPE_DDA;
-                    long? parameterSet = hasParameterSet ? GetInt64(reader, next) : null;
-                    files.Add(new BlibSourceFile(reader.GetInt64(0), GetString(reader, 1), idFile, cutoff, workflow, parameterSet));
+                    int workflow = hasWorkflow ? GetInt32(reader, next) ?? BlibWriter.WORKFLOW_TYPE_DDA : BlibWriter.WORKFLOW_TYPE_DDA;
+                    files.Add(new BlibSourceFile(reader.GetInt64(0), GetString(reader, 1), idFile, cutoff, workflow));
                 }
             }
             return files;
         }
 
         /// <summary>
-        /// The <c>ParameterSets</c> rows in id order, each with its <c>ExtractionParameters</c>;
-        /// empty in a library without the table. Throws <see cref="InvalidDataException"/> for
-        /// parameters which contradict each other (<see cref="BlibParameterSet.Validate"/>).
+        /// The parameter sets of each source file, by <see cref="BlibSourceFile.Id"/>, without the
+        /// files that have none; empty in a library without the tables. Throws
+        /// <see cref="InvalidDataException"/> for parameters which cannot be read or contradict each other.
         /// </summary>
-        public IReadOnlyList<BlibParameterSet> ReadParameterSets()
+        public IReadOnlyDictionary<long, BlibFileParameters> ReadFileParameters()
         {
-            var parameterSets = new List<BlibParameterSet>();
-            if (!HasTable(TABLE_PARAMETER_SETS))
-                return parameterSets;
-            var extractionParameters = ReadExtractionParameters();
-            string source = HasColumn(TABLE_PARAMETER_SETS, BlibSchema.ParameterSetSource.Name) ? BlibSchema.ParameterSetSource.Name : @"NULL";
-            using var command = BlibSqlite.Command(_connection, @"SELECT id, " + source + @" FROM ParameterSets ORDER BY id");
+            if (!HasTable(TABLE_PARAMETER_SETS) || !HasTable(TABLE_FILE_PARAMETER_SETS))
+                return new Dictionary<long, BlibFileParameters>();
+            var parameterSets = ReadParameterSets();
+            var rows = new List<(long FileId, BlibFileParameterSet ParameterSet)>();
+            using var command = BlibSqlite.Command(_connection, @"SELECT * FROM SpectrumSourceFileParameterSets ORDER BY rowid");
             using var reader = command.ExecuteReader();
+            var ordinals = Enumerable.Range(0, reader.FieldCount).ToDictionary(reader.GetName, StringComparer.OrdinalIgnoreCase);
+            int fileId = ordinals[@"SpectrumSourceId"];
+            int parameterSetId = ordinals[@"ParameterSetId"];
+            int msLevel = ordinals.TryGetValue(BlibSchema.FileParameterSetMsLevel.Name, out int ordinal) ? ordinal : -1;
+            var unknownConditions = ordinals.Values.Except(new[] { fileId, parameterSetId, msLevel }).ToArray();
             while (reader.Read())
             {
-                long id = reader.GetInt64(0);
-                var parameterSet = new BlibParameterSet(GetString(reader, 1), extractionParameters[id], id);
-                parameterSet.Validate();
-                parameterSets.Add(parameterSet);
+                // A set with a condition that is not known here would be applied to spectra it is not for
+                if (unknownConditions.All(reader.IsDBNull) && parameterSets.TryGetValue(reader.GetInt64(parameterSetId), out var parameterSet))
+                    rows.Add((reader.GetInt64(fileId), new BlibFileParameterSet(parameterSet, msLevel < 0 ? null : GetInt32(reader, msLevel))));
             }
-            return parameterSets;
+            return rows.GroupBy(row => row.FileId, row => row.ParameterSet)
+                .ToDictionary(group => group.Key, group => new BlibFileParameters(group));
         }
 
         /// <summary>
@@ -474,44 +475,15 @@ namespace pwiz.BiblioSpec.IO
             return EnumerateSpectra(SpectrumColumnsOfLibrary(), withPeaks && HasTable(TABLE_REF_SPECTRA_PEAKS), false, where).FirstOrDefault();
         }
 
-        /// <summary>The <c>ExtractionParameters</c> rows by <c>ParameterSets</c> id; empty in a library without the table.</summary>
-        private ILookup<long, BlibExtractionParameters> ReadExtractionParameters()
+        /// <summary>The <c>ParameterSets</c> rows by id.</summary>
+        private Dictionary<long, BlibParameterSet> ReadParameterSets()
         {
-            var rows = new List<(long ParameterSetId, BlibExtractionParameters Parameters)>();
-            if (HasTable(TABLE_EXTRACTION_PARAMETERS))
-            {
-                using var command = BlibSqlite.Command(_connection, @"SELECT * FROM ExtractionParameters ORDER BY rowid");
-                using var reader = command.ExecuteReader();
-                var ordinals = Enumerable.Range(0, reader.FieldCount).ToDictionary(reader.GetName, StringComparer.OrdinalIgnoreCase);
-                while (reader.Read())
-                {
-                    long? centroided = GetValue(BlibSchema.ExtractionCentroided) as long?;
-                    rows.Add((reader.GetInt64(ordinals[@"ParameterSetId"]), new BlibExtractionParameters
-                    {
-                        MsLevel = (int?)(GetValue(BlibSchema.ExtractionMsLevel) as long?),
-                        Mz = GetNumbers(BlibSchema.ExtractionMz),
-                        RetentionTime = GetNumbers(BlibSchema.ExtractionRetentionTime),
-                        MzOffset = GetNumbers(BlibSchema.ExtractionMzOffset),
-                        MzOffsetPpm = GetNumbers(BlibSchema.ExtractionMzOffsetPpm),
-                        MzTolerance = GetNumbers(BlibSchema.ExtractionMzTolerance),
-                        MzTolerancePpm = GetNumbers(BlibSchema.ExtractionMzTolerancePpm),
-                        Centroided = centroided.HasValue ? centroided != 0 : null,
-                        Extractor = GetValue(BlibSchema.ExtractionExtractor) as string,
-                    }));
-                }
-
-                // The value, or null for a column the library lacks.
-                object GetValue(BlibOptionalColumn column)
-                {
-                    return ordinals.TryGetValue(column.Name, out int ordinal) && !reader.IsDBNull(ordinal) ? reader.GetValue(ordinal) : null;
-                }
-
-                double[] GetNumbers(BlibOptionalColumn column)
-                {
-                    return BlibParameterValue.ToNumbers(column, GetValue(column));
-                }
-            }
-            return rows.ToLookup(row => row.ParameterSetId, row => row.Parameters);
+            var parameterSets = new Dictionary<long, BlibParameterSet>();
+            using var command = BlibSqlite.Command(_connection, @"SELECT id, parameterType, parameters FROM ParameterSets");
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                parameterSets.Add(reader.GetInt64(0), new BlibParameterSet(GetString(reader, 1), GetString(reader, 2)));
+            return parameterSets;
         }
 
         private SpectrumColumns SpectrumColumnsOfLibrary()

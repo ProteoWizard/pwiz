@@ -861,7 +861,7 @@ namespace pwiz.Skyline.Model.Lib
         /// How the search tool that made this library processed <paramref name="filePath"/>, or null
         /// if the library does not have the file or does not say.
         /// </summary>
-        public virtual BlibParameterSet GetParameterSet(MsDataFileUri filePath)
+        public virtual BlibFileParameters GetFileParameters(MsDataFileUri filePath)
         {
             return null;
         }

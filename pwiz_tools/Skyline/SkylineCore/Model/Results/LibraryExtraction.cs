@@ -19,6 +19,7 @@
  */
 
 using System;
+using System.Linq;
 using pwiz.BiblioSpec.IO;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.DocSettings;
@@ -31,22 +32,23 @@ namespace pwiz.Skyline.Model.Results
     /// </summary>
     public sealed class LibraryExtraction
     {
-        private readonly BlibExtractionParameters _parameters;
+        // In ascending order of m/z. Only one when the window does not depend on m/z.
+        private readonly BlibMzWindow[] _windows;
 
         /// <summary>
-        /// Throws <see cref="MissingDataException"/> when <paramref name="parameterSet"/> is null or
+        /// Throws <see cref="MissingDataException"/> when <paramref name="parameters"/> is null or
         /// does not say how wide the windows are, or when it has something Skyline cannot do.
         /// </summary>
-        public LibraryExtraction(MsDataFileUri filePath, BlibParameterSet parameterSet, int msLevel)
+        public LibraryExtraction(MsDataFileUri filePath, BlibExtractionParameters parameters, int msLevel)
         {
-            _parameters = parameterSet?.FindExtractionParameters(msLevel);
-            if (_parameters == null || _parameters.MzTolerance == null && _parameters.MzTolerancePpm == null)
-                throw new NoLibraryExtractionException(filePath, msLevel);
             // CONSIDER: Support windows that move with retention time when a search tool writes them.
-            if (_parameters.RetentionTime?.Length > 1)
+            if (parameters?.RetentionTimeWindows != null)
                 throw new UnsupportedLibraryExtractionException(filePath);
+            _windows = parameters?.MzWindows?.ToArray() ?? new[] { new BlibMzWindow { Window = parameters?.Window } };
+            if (_windows[0].Window?.MzTolerance == null && _windows[0].Window?.MzTolerancePpm == null)
+                throw new NoLibraryExtractionException(filePath, msLevel);
 
-            switch (_parameters.Extractor)
+            switch (parameters.Extractor)
             {
                 case null:
                 case BlibExtractionParameters.EXTRACTOR_SUMMED:
@@ -72,45 +74,38 @@ namespace pwiz.Skyline.Model.Results
         /// </summary>
         public bool IsHighAccuracy
         {
-            get { return _parameters.MzTolerancePpm != null; }
+            get { return _windows[0].Window.MzTolerancePpm.HasValue; }
         }
 
         /// <summary>The distance from <paramref name="mz"/> to the center of its window.</summary>
         public double GetMzOffset(double mz)
         {
-            return GetMzValue(_parameters.MzOffset, _parameters.MzOffsetPpm, mz);
+            return GetMzValue(window => window.MzOffset, window => window.MzOffsetPpm, mz);
         }
 
         /// <summary>The full width of the window for <paramref name="mz"/>.</summary>
         public double GetWindowWidth(double mz)
         {
-            return 2 * GetMzValue(_parameters.MzTolerance, _parameters.MzTolerancePpm, mz);
+            return 2 * GetMzValue(window => window.MzTolerance, window => window.MzTolerancePpm, mz);
         }
 
-        private double GetMzValue(double[] mzValues, double[] ppmValues, double mz)
+        private double GetMzValue(Func<BlibExtractionWindow, double?> getMzValue, Func<BlibExtractionWindow, double?> getPpmValue, double mz)
         {
-            if (mzValues != null)
-                return Interpolate(mzValues, mz);
-            if (ppmValues != null)
-                return Interpolate(ppmValues, mz) * mz / 1E+6;
-            return 0;
+            return Interpolate(getMzValue, mz) ?? Interpolate(getPpmValue, mz) * mz / 1E+6 ?? 0;
         }
 
-        private double Interpolate(double[] values, double mz)
+        /// <summary>The value at <paramref name="mz"/>, or null when the windows do not have it.</summary>
+        private double? Interpolate(Func<BlibExtractionWindow, double?> getValue, double mz)
         {
-            if (values.Length == 1)
-                return values[0];
-            var axis = _parameters.Mz;
-            int index = Array.BinarySearch(axis, mz);
-            if (index >= 0)
-                return values[index];
-            index = ~index;
-            if (index == 0)
-                return values[0];
-            if (index == axis.Length)
-                return values[index - 1];
-            double fraction = (mz - axis[index - 1]) / (axis[index] - axis[index - 1]);
-            return values[index - 1] + fraction * (values[index] - values[index - 1]);
+            int index = Array.FindIndex(_windows, entry => entry.Mz >= mz);
+            if (index < 0)
+                return getValue(_windows[_windows.Length - 1].Window);
+            var next = _windows[index];
+            if (index == 0 || next.Mz == mz)
+                return getValue(next.Window);
+            var previous = _windows[index - 1];
+            double fraction = (mz - previous.Mz) / (next.Mz - previous.Mz);
+            return getValue(previous.Window) + fraction * (getValue(next.Window) - getValue(previous.Window));
         }
     }
 }
