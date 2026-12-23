@@ -300,7 +300,7 @@ namespace pwiz.Osprey.Tasks
                 + @";blibout=" + BlibSpectrum.FORMAT_VERSION
                 // The extraction parameters of each run, without which a resume would keep a blib
                 // that has none.
-                + @";blibextraction=" + ExtractionParameters.FORMAT_VERSION
+                + @";blibextraction=" + ExtractionParametersBuilder.FORMAT_VERSION
                 + @";reconciliation=" + ctx.Config.Identity.ReconciliationParameterHash()
                 // The reconciliation file's format version, as PerFileRescoreTask carries it:
                 // the .blib and the 2nd-pass sidecars report the boundaries that plan assigned.
@@ -397,7 +397,7 @@ namespace pwiz.Osprey.Tasks
 
             var config = ctx.Config;
             // Ahead of the join, so that a missing calibration file is reported before its cost is paid.
-            var fileParameters = config.DiagnosticsOnly ? null : ExtractionParameters.Load(config, Name);
+            var fileParameters = config.DiagnosticsOnly ? null : ExtractionParametersBuilder.Load(config, Name);
             // RescoredEntries is the final milestone of the shared buffer:
             // demanding it materializes PerFileRescore (running its rescore /
             // reconciled-input compaction when the driver skipped it), which is what

@@ -32,16 +32,16 @@ namespace pwiz.Skyline.Model.Results
     /// </summary>
     public sealed class LibraryExtractionSettings : ExtractionSettings
     {
-        private readonly BlibExtractionParameters _parameters;
+        private readonly ExtractionParameters _parameters;
 
         /// <summary>
         /// Throws <see cref="MissingDataException"/> when <paramref name="parameters"/> is null or
         /// does not say how wide the windows are, or has an extractor Skyline does not know.
         /// </summary>
-        public LibraryExtractionSettings(MsDataFileUri filePath, BlibExtractionParameters parameters, int msLevel)
+        public LibraryExtractionSettings(MsDataFileUri filePath, ExtractionParameters parameters, int msLevel)
         {
             _parameters = parameters;
-            // Every window has the same values as the first (BlibExtractionParameters.Validate)
+            // Every window has the same values as the first (ExtractionParameters.Validate)
             var firstTime = parameters?.RetentionTimeWindows?[0];
             var firstWindow = parameters?.Window ?? firstTime?.Window ??
                 (parameters?.MzWindows ?? firstTime?.MzWindows)?[0].Window;
@@ -53,13 +53,13 @@ namespace pwiz.Skyline.Model.Results
             switch (parameters.Extractor)
             {
                 case null:
-                case BlibExtractionParameters.EXTRACTOR_SUMMED:
+                case ExtractionParameters.EXTRACTOR_SUMMED:
                     Extractor = ChromExtractor.summed;
                     break;
-                case BlibExtractionParameters.EXTRACTOR_BASE_PEAK:
+                case ExtractionParameters.EXTRACTOR_BASE_PEAK:
                     Extractor = ChromExtractor.base_peak;
                     break;
-                case BlibExtractionParameters.EXTRACTOR_CLOSEST_CENTROID:
+                case ExtractionParameters.EXTRACTOR_CLOSEST_CENTROID:
                     Extractor = ChromExtractor.closest_centroid;
                     break;
                 default:
@@ -83,14 +83,14 @@ namespace pwiz.Skyline.Model.Results
                 entry => GetWindow(entry.Window, entry.MzWindows, mz), retentionTime);
         }
 
-        private static ExtractionWindow GetWindow(BlibExtractionWindow window, IReadOnlyList<BlibMzWindow> mzWindows, double mz)
+        private static ExtractionWindow GetWindow(ExtractionParameters.ExtractionWindow window, IReadOnlyList<ExtractionParameters.MzWindow> mzWindows, double mz)
         {
             return window != null
                 ? ToExtractionWindow(window, mz)
                 : Interpolate(mzWindows, entry => entry.Mz, entry => ToExtractionWindow(entry.Window, mz), mz);
         }
 
-        private static ExtractionWindow ToExtractionWindow(BlibExtractionWindow window, double mz)
+        private static ExtractionWindow ToExtractionWindow(ExtractionParameters.ExtractionWindow window, double mz)
         {
             return new ExtractionWindow(
                 window.MzOffset ?? window.MzOffsetPpm * mz / 1E+6 ?? 0,

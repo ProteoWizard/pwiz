@@ -32,7 +32,7 @@ namespace pwiz.Osprey.Tasks
     /// How the search extracted each run's chromatograms, as the output .blib records it for
     /// Skyline to extract the same ones.
     /// </summary>
-    internal static class ExtractionParameters
+    internal static class ExtractionParametersBuilder
     {
         /// <summary>Increase when the parameters written for the same search change.</summary>
         public const int FORMAT_VERSION = 2;
@@ -65,45 +65,45 @@ namespace pwiz.Osprey.Tasks
             AddParameters(CreateMs2(ms2Calibration, config.FragmentTolerance), 2);
             return new BlibFileParameters(parameterSets);
 
-            void AddParameters(BlibExtractionParameters parameters, int msLevel)
+            void AddParameters(ExtractionParameters parameters, int msLevel)
             {
                 parameterSets.Add(new BlibFileParameterSet(new BlibParameterSet(parameters), msLevel));
             }
         }
 
-        private static BlibExtractionParameters CreateMs1(MzCalibrationResult calibration)
+        private static ExtractionParameters CreateMs1(MzCalibrationResult calibration)
         {
             return CreateParameters(calibration, MzCalibration.Ms1TolerancePpm(calibration), ToleranceUnit.Ppm,
-                BlibExtractionParameters.EXTRACTOR_BASE_PEAK);
+                ExtractionParameters.EXTRACTOR_BASE_PEAK);
         }
 
-        private static BlibExtractionParameters CreateMs2(MzCalibrationResult calibration, FragmentToleranceConfig configured)
+        private static ExtractionParameters CreateMs2(MzCalibrationResult calibration, FragmentToleranceConfig configured)
         {
             var tolerance = FragmentMassErrorWriter.SearchTolerance(calibration, configured);
             return CreateParameters(calibration, tolerance.Tolerance, tolerance.Unit,
-                BlibExtractionParameters.EXTRACTOR_CLOSEST_CENTROID);
+                ExtractionParameters.EXTRACTOR_CLOSEST_CENTROID);
         }
 
         /// <summary>
         /// The offset is in the unit of the calibration. A run that was not calibrated was searched
         /// with no offset, recorded as zero in the unit of the tolerance.
         /// </summary>
-        private static BlibExtractionParameters CreateParameters(MzCalibrationResult calibration, double tolerance,
+        private static ExtractionParameters CreateParameters(MzCalibrationResult calibration, double tolerance,
             ToleranceUnit toleranceUnit, string extractor)
         {
-            var parameters = new BlibExtractionParameters { Centroided = true, Extractor = extractor };
+            var parameters = new ExtractionParameters { Centroided = true, Extractor = extractor };
             var offsetUnit = calibration.Calibrated ? MzCalibration.ParseUnit(calibration.Unit) : toleranceUnit;
             if (!calibration.Calibrated || !calibration.HasOffsetCurve)
                 return parameters with { Window = CreateWindow(calibration.Calibrated ? calibration.Mean : 0.0) };
             return parameters with
             {
                 MzWindows = calibration.OffsetCurveMz.Zip(calibration.OffsetCurve,
-                    (mz, offset) => new BlibMzWindow { Mz = mz, Window = CreateWindow(offset) }).ToArray()
+                    (mz, offset) => new ExtractionParameters.MzWindow { Mz = mz, Window = CreateWindow(offset) }).ToArray()
             };
 
-            BlibExtractionWindow CreateWindow(double offset)
+            ExtractionParameters.ExtractionWindow CreateWindow(double offset)
             {
-                return new BlibExtractionWindow
+                return new ExtractionParameters.ExtractionWindow
                 {
                     MzOffset = offsetUnit == ToleranceUnit.Ppm ? null : offset,
                     MzOffsetPpm = offsetUnit == ToleranceUnit.Ppm ? offset : null,

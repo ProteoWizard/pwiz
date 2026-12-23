@@ -349,11 +349,11 @@ namespace pwiz.Osprey.Test
                 var file = files[Path.GetFileNameWithoutExtension(input)];
                 Assert.IsTrue(fileParameters.TryGetValue(file.Id, out var parameters), input);
                 var calibration = CalibrationIO.LoadCalibration(CalibrationIO.CalibrationPathForInput(input, workDir));
-                VerifyWindow(calibration.Ms2Calibration, hram, BlibExtractionParameters.EXTRACTOR_CLOSEST_CENTROID,
+                VerifyWindow(calibration.Ms2Calibration, hram, ExtractionParameters.EXTRACTOR_CLOSEST_CENTROID,
                     parameters.FindExtractionParameters(2));
                 if (hram)
                 {
-                    VerifyWindow(calibration.Ms1Calibration, true, BlibExtractionParameters.EXTRACTOR_BASE_PEAK,
+                    VerifyWindow(calibration.Ms1Calibration, true, ExtractionParameters.EXTRACTOR_BASE_PEAK,
                         parameters.FindExtractionParameters(1));
                 }
                 else
@@ -363,7 +363,7 @@ namespace pwiz.Osprey.Test
             }
         }
 
-        private static void VerifyWindow(MzCalibrationJson calibration, bool ppm, string extractor, BlibExtractionParameters parameters)
+        private static void VerifyWindow(MzCalibrationJson calibration, bool ppm, string extractor, ExtractionParameters parameters)
         {
             Assert.IsTrue(calibration.Calibrated);
             Assert.AreEqual(ppm ? @"ppm" : @"Th", calibration.Unit);

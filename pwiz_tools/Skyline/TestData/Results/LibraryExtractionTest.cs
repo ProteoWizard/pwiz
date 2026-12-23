@@ -60,9 +60,9 @@ namespace pwiz.SkylineTestData.Results
         {
             // Offsets of 0.05 at y3 and 0.1 at y4 fall between, and exactly on, the points of the axis.
             var mzWindows = new[] { (Y3_MZ - 100, 0.02), (Y3_MZ + 100, 0.08), (Y4_MZ, 0.1), (1000, 0.5) }
-                .Select(((double Mz, double Offset) point) => new BlibMzWindow
+                .Select(((double Mz, double Offset) point) => new ExtractionParameters.MzWindow
                 {
-                    Mz = point.Mz, Window = new BlibExtractionWindow { MzOffset = point.Offset, MzTolerance = 0.2 }
+                    Mz = point.Mz, Window = new ExtractionParameters.ExtractionWindow { MzOffset = point.Offset, MzTolerance = 0.2 }
                 }).ToList();
             var spectrum = new MsDataSpectrum(
                 new[] { Y3_MZ - 0.16, Y3_MZ, Y3_MZ + 0.04, Y3_MZ + 0.2, Y3_MZ + 0.26, Y4_MZ + 0.04, Y4_MZ + 0.15, Y4_MZ + 0.29 },
@@ -72,13 +72,13 @@ namespace pwiz.SkylineTestData.Results
                 Level = 2
             };
 
-            VerifyExtractedIntensities(BlibExtractionParameters.EXTRACTOR_SUMMED, 1007, 90);
-            VerifyExtractedIntensities(BlibExtractionParameters.EXTRACTOR_BASE_PEAK, 900, 40);
-            VerifyExtractedIntensities(BlibExtractionParameters.EXTRACTOR_CLOSEST_CENTROID, 7, 30);
+            VerifyExtractedIntensities(ExtractionParameters.EXTRACTOR_SUMMED, 1007, 90);
+            VerifyExtractedIntensities(ExtractionParameters.EXTRACTOR_BASE_PEAK, 900, 40);
+            VerifyExtractedIntensities(ExtractionParameters.EXTRACTOR_CLOSEST_CENTROID, 7, 30);
 
             void VerifyExtractedIntensities(string extractor, double y3Intensity, double y4Intensity)
             {
-                var extractedSpectrum = Extract(spectrum, new BlibExtractionParameters
+                var extractedSpectrum = Extract(spectrum, new ExtractionParameters
                 {
                     MzWindows = mzWindows, Extractor = extractor
                 });
@@ -93,18 +93,18 @@ namespace pwiz.SkylineTestData.Results
         [TestMethod]
         public void TestLibraryExtractionRetentionTime()
         {
-            var parameters = new BlibExtractionParameters
+            var parameters = new ExtractionParameters
             {
                 RetentionTimeWindows = new[]
                 {
-                    new BlibRetentionTimeWindow { RetentionTime = 10, Window = CreateWindow(0) },
-                    new BlibRetentionTimeWindow
+                    new ExtractionParameters.RetentionTimeWindow { RetentionTime = 10, Window = CreateWindow(0) },
+                    new ExtractionParameters.RetentionTimeWindow
                     {
                         RetentionTime = 20,
                         MzWindows = new[]
                         {
-                            new BlibMzWindow { Mz = Y3_MZ, Window = CreateWindow(0.2) },
-                            new BlibMzWindow { Mz = Y4_MZ, Window = CreateWindow(0.4) }
+                            new ExtractionParameters.MzWindow { Mz = Y3_MZ, Window = CreateWindow(0.2) },
+                            new ExtractionParameters.MzWindow { Mz = Y4_MZ, Window = CreateWindow(0.4) }
                         }
                     }
                 }
@@ -115,9 +115,9 @@ namespace pwiz.SkylineTestData.Results
             VerifyExtractedIntensities(20, 3, 30);
             VerifyExtractedIntensities(25, 3, 30);
 
-            BlibExtractionWindow CreateWindow(double offset)
+            ExtractionParameters.ExtractionWindow CreateWindow(double offset)
             {
-                return new BlibExtractionWindow { MzOffset = offset, MzTolerance = 0.04 };
+                return new ExtractionParameters.ExtractionWindow { MzOffset = offset, MzTolerance = 0.04 };
             }
 
             void VerifyExtractedIntensities(double retentionTime, float y3Intensity, float y4Intensity)
@@ -150,10 +150,10 @@ namespace pwiz.SkylineTestData.Results
                 Precursors = ImmutableList<MsPrecursor>.Singleton(new MsPrecursor { PrecursorMz = new SignedMz(280.66) }),
                 Level = 2
             };
-            var extractedSpectrum = Extract(spectrum, new BlibExtractionParameters
+            var extractedSpectrum = Extract(spectrum, new ExtractionParameters
             {
-                Window = new BlibExtractionWindow { MzOffset = offset, MzTolerance = 0.2 },
-                Extractor = BlibExtractionParameters.EXTRACTOR_CLOSEST_CENTROID
+                Window = new ExtractionParameters.ExtractionWindow { MzOffset = offset, MzTolerance = 0.2 },
+                Extractor = ExtractionParameters.EXTRACTOR_CLOSEST_CENTROID
             });
             CollectionAssert.AreEqual(new[] { 10f, 30f }, extractedSpectrum.Intensities);
         }
@@ -169,12 +169,12 @@ namespace pwiz.SkylineTestData.Results
                 Precursors = ImmutableList<MsPrecursor>.Singleton(new MsPrecursor { PrecursorMz = new SignedMz(280.66) }),
                 Level = 2
             };
-            foreach (var extractor in new[] { BlibExtractionParameters.EXTRACTOR_SUMMED, BlibExtractionParameters.EXTRACTOR_BASE_PEAK,
-                         BlibExtractionParameters.EXTRACTOR_CLOSEST_CENTROID })
+            foreach (var extractor in new[] { ExtractionParameters.EXTRACTOR_SUMMED, ExtractionParameters.EXTRACTOR_BASE_PEAK,
+                         ExtractionParameters.EXTRACTOR_CLOSEST_CENTROID })
             {
-                var extractedSpectrum = Extract(spectrum, new BlibExtractionParameters
+                var extractedSpectrum = Extract(spectrum, new ExtractionParameters
                 {
-                    Window = new BlibExtractionWindow { MzOffsetPpm = 5, MzTolerancePpm = 4 }, Extractor = extractor
+                    Window = new ExtractionParameters.ExtractionWindow { MzOffsetPpm = 5, MzTolerancePpm = 4 }, Extractor = extractor
                 });
                 CollectionAssert.AreEqual(new[] { 10f, 20f }, extractedSpectrum.Intensities, extractor);
                 Assert.AreEqual(3, extractedSpectrum.MassErrors[0], 1E-3, extractor);
@@ -199,7 +199,7 @@ namespace pwiz.SkylineTestData.Results
                 Level = 2
             };
             var ms1Spectrum = new MsDataSpectrum(new[] { PRECURSOR_MZ }, new double[] { 40 }) { Level = 1 };
-            var parameters = new BlibExtractionParameters { Window = new BlibExtractionWindow { MzTolerance = 0.3 } };
+            var parameters = new ExtractionParameters { Window = new ExtractionParameters.ExtractionWindow { MzTolerance = 0.3 } };
             foreach (var hasMs1 in new[] { true, false })
             {
                 var spectrumFilter = new SpectrumFilter(document, null, null, null, null, null, false, null,
@@ -231,10 +231,10 @@ namespace pwiz.SkylineTestData.Results
                 writer.DropIndexes();
                 writer.AddFileParameters(ReadSourceFileId(blibPath, withParameters), new BlibFileParameters(new[]
                 {
-                    new BlibFileParameterSet(new BlibParameterSet(new BlibExtractionParameters
+                    new BlibFileParameterSet(new BlibParameterSet(new ExtractionParameters
                     {
-                        Window = new BlibExtractionWindow { MzOffsetPpm = offsetPpm, MzTolerancePpm = tolerancePpm }, Centroided = true,
-                        Extractor = BlibExtractionParameters.EXTRACTOR_CLOSEST_CENTROID
+                        Window = new ExtractionParameters.ExtractionWindow { MzOffsetPpm = offsetPpm, MzTolerancePpm = tolerancePpm }, Centroided = true,
+                        Extractor = ExtractionParameters.EXTRACTOR_CLOSEST_CENTROID
                     }))
                 }));
                 writer.Complete();
@@ -322,14 +322,14 @@ namespace pwiz.SkylineTestData.Results
             Assert.AreNotEqual(0, nonZeroCount);
         }
 
-        private static ExtractedSpectrum Extract(MsDataSpectrum spectrum, BlibExtractionParameters parameters)
+        private static ExtractedSpectrum Extract(MsDataSpectrum spectrum, ExtractionParameters parameters)
         {
             var spectrumFilter = new SpectrumFilter(DeserializeDocument(), null, null, null, null, null, false, null, null,
                 CreateExtraction(parameters, 2));
             return spectrumFilter.Extract(0, new[] { spectrum }).Single();
         }
 
-        private static LibraryExtractionSettings CreateExtraction(BlibExtractionParameters parameters, int msLevel)
+        private static LibraryExtractionSettings CreateExtraction(ExtractionParameters parameters, int msLevel)
         {
             return new LibraryExtractionSettings(new MsDataFilePath("test.mzML"), parameters, msLevel);
         }
