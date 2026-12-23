@@ -53,6 +53,11 @@ namespace pwiz.Skyline.SettingsUI
         // Sometimes this control is used for getting instrument settings for feature detection
         private ImportPeptideSearch.eFeatureDetectionPhase _featureDetectionPhase;
 
+        // Whether MS1 and MS/MS filtering have a mass analyzer to choose. The controls can be disabled
+        // even so, because the settings from the library are used instead.
+        private bool _hasPrecursorAnalyzer;
+        private bool _hasProductAnalyzer;
+
         public FullScanSettingsControl(IModifyDocumentContainer documentContainer, ImportPeptideSearch.eFeatureDetectionPhase forFeatureDetection = ImportPeptideSearch.eFeatureDetectionPhase.none)
         {
             _documentContainer = documentContainer;
@@ -79,6 +84,7 @@ namespace pwiz.Skyline.SettingsUI
             PrecursorMassAnalyzer = FullScan.PrecursorMassAnalyzer;
 
             cbHighSelectivity.Checked = FullScan.UseSelectiveExtraction;
+            cbUseLibraryExtractionParameters.Checked = FullScan.UseLibraryExtractionParameters;
 
             _prevval_comboIsolationScheme = IsolationScheme; // initialize previous value to initial value
         }
@@ -152,6 +158,9 @@ namespace pwiz.Skyline.SettingsUI
         }
 
         public ComboBox ComboAcquisitionMethod => comboAcquisitionMethod;
+        public ComboBox ComboPrecursorAnalyzerType => comboPrecursorAnalyzerType;
+        public ComboBox ComboProductAnalyzerType => comboProductAnalyzerType;
+        public CheckBox CbHighSelectivity => cbHighSelectivity;
 
         public FullScanMassAnalyzerType ProductMassAnalyzer
         {
@@ -231,6 +240,12 @@ namespace pwiz.Skyline.SettingsUI
         {
             get { return cbHighSelectivity.Checked; }
             set { cbHighSelectivity.Checked = value; }
+        }
+
+        public bool UseLibraryExtractionParameters
+        {
+            get { return cbUseLibraryExtractionParameters.Checked; }
+            set { cbUseLibraryExtractionParameters.Checked = value; }
         }
 
         public RetentionTimeFilterType RetentionTimeFilterType
@@ -360,16 +375,35 @@ namespace pwiz.Skyline.SettingsUI
         private void SetPrecursorResEnabled()
         {
             // EI mode treats MS1 data as fragments, so grey out MS1 settings in EI mode
-            var enableRes = (PrecursorIsotopesCurrent != FullScanPrecursorIsotopes.None) && !MS2Only;
-            textPrecursorRes.Enabled = enableRes;
-            textPrecursorAt.Enabled = enableRes;
-            comboPrecursorAnalyzerType.Enabled = enableRes;
+            _hasPrecursorAnalyzer = (PrecursorIsotopesCurrent != FullScanPrecursorIsotopes.None) && !MS2Only;
+            UpdateMassAnalyzersEnabled();
             // Set tooltip on MS1 settings label to explain why combo is disabled
             toolTip.SetToolTip(this.label32,
                 PrecursorIsotopesCurrent == FullScanPrecursorIsotopes.None || !MS2Only
                     ? string.Empty
                     : DocSettingsResources.FullScanAcquisitionMethod_EI_TOOLTIP);
             UpdateMinusOnePrecursorEnabled();
+        }
+
+        private void UpdateMassAnalyzersEnabled()
+        {
+            // The Hardklor settings are for finding features, not for extracting chromatograms
+            bool useMassAnalyzers = !UseLibraryExtractionParameters ||
+                                    _featureDetectionPhase == ImportPeptideSearch.eFeatureDetectionPhase.hardklor_settings;
+            bool enablePrecursor = _hasPrecursorAnalyzer && useMassAnalyzers;
+            comboPrecursorAnalyzerType.Enabled = enablePrecursor;
+            textPrecursorRes.Enabled = enablePrecursor;
+            textPrecursorAt.Enabled = enablePrecursor;
+            bool enableProduct = _hasProductAnalyzer && useMassAnalyzers;
+            comboProductAnalyzerType.Enabled = enableProduct;
+            textProductRes.Enabled = enableProduct && ProductMassAnalyzer != FullScanMassAnalyzerType.none;
+            textProductAt.Enabled = enableProduct;
+        }
+
+        private void cbUseLibraryExtractionParameters_CheckedChanged(object sender, EventArgs e)
+        {
+            UpdateMassAnalyzersEnabled();
+            UpdateSelectivityOption();
         }
 
         private void UpdateMinusOnePrecursorEnabled()
@@ -400,7 +434,8 @@ namespace pwiz.Skyline.SettingsUI
                 comboEnrichments.Enabled = false;
                 // Selection change should set filter m/z textbox correctly
                 comboPrecursorAnalyzerType.SelectedIndex = -1;
-                comboPrecursorAnalyzerType.Enabled = false;
+                _hasPrecursorAnalyzer = false;
+                UpdateMassAnalyzersEnabled();
             }
             else
             {
@@ -413,7 +448,7 @@ namespace pwiz.Skyline.SettingsUI
                     cbIncludeMinusOnePrecursor.Checked = FullScan.IncludeMinusOnePrecursor;
                     if (FullScan.IsotopeEnrichments != null)
                         comboEnrichments.SelectedItem = FullScan.IsotopeEnrichments.Name;
-                    if (!comboPrecursorAnalyzerType.Enabled)
+                    if (!_hasPrecursorAnalyzer)
                         comboPrecursorAnalyzerType.SelectedItem = TransitionFullScan.MassAnalyzerToString(FullScan.PrecursorMassAnalyzer);
                 }
                 else
@@ -424,7 +459,7 @@ namespace pwiz.Skyline.SettingsUI
 
                     var precursorMassAnalyzer = PrecursorMassAnalyzer;
                     bool qitInvalid = percentType && precursorMassAnalyzer == FullScanMassAnalyzerType.qit;
-                    if (!comboPrecursorAnalyzerType.Enabled || qitInvalid)
+                    if (!_hasPrecursorAnalyzer || qitInvalid)
                     {
                         comboPrecursorAnalyzerType.SelectedItem = comboProductAnalyzerType.SelectedItem == null ||
                                                                   (qitInvalid && ProductMassAnalyzer == FullScanMassAnalyzerType.qit)
@@ -438,7 +473,7 @@ namespace pwiz.Skyline.SettingsUI
                 textPrecursorIsotopeFilter.Enabled = true;
             }
             UpdateMinusOnePrecursorEnabled();
-            FullScanEnabledChanged?.Invoke(new FullScanEnabledChangeEventArgs(comboPrecursorAnalyzerType.Enabled, null)); // Fire event so Filter iontypes settings can update as needed
+            FullScanEnabledChanged?.Invoke(new FullScanEnabledChangeEventArgs(_hasPrecursorAnalyzer, null)); // Fire event so Filter iontypes settings can update as needed
             UpdateRetentionTimeFilterUi();
         }
 
@@ -497,7 +532,7 @@ namespace pwiz.Skyline.SettingsUI
                     UseSelectiveExtraction,
                     Enrichments,
                     retentionTimeFilterType,
-                    retentionTimeFilterLength);
+                    retentionTimeFilterLength).ChangeUseLibraryExtractionParameters(UseLibraryExtractionParameters);
             }
             catch (InvalidDataException e)
             {
@@ -669,7 +704,7 @@ namespace pwiz.Skyline.SettingsUI
                 EnableIsolationScheme(false);
                 // Selection change should set filter m/z textbox correctly
                 comboProductAnalyzerType.SelectedIndex = -1;
-                comboProductAnalyzerType.Enabled = false;
+                _hasProductAnalyzer = false;
                 comboIsolationScheme.SelectedIndex = -1;
                 comboIsolationScheme.Enabled = false;
             }
@@ -680,12 +715,12 @@ namespace pwiz.Skyline.SettingsUI
                 // If the combo is being set to the type it started with, use the starting values
                 if (acquisitionMethod == FullScan.AcquisitionMethod)
                 {
-                    if (!comboProductAnalyzerType.Enabled)
+                    if (!_hasProductAnalyzer)
                         comboProductAnalyzerType.SelectedItem = TransitionFullScan.MassAnalyzerToString(FullScan.ProductMassAnalyzer);
                 }
                 else
                 {
-                    if (!comboProductAnalyzerType.Enabled)
+                    if (!_hasProductAnalyzer)
                     {
                         comboProductAnalyzerType.SelectedItem =
                             comboPrecursorAnalyzerType.SelectedItem != null 
@@ -693,11 +728,11 @@ namespace pwiz.Skyline.SettingsUI
                                 : TransitionFullScan.MassAnalyzerToString(FullScanMassAnalyzerType.centroided);
                     }
                 }
-                comboProductAnalyzerType.Enabled = true;
+                _hasProductAnalyzer = true;
             }
 
             SetPrecursorResEnabled(); // EI mode treats MS1 data as fragments, so grey out MS1 settings in EI mode
-            FullScanEnabledChanged?.Invoke(new FullScanEnabledChangeEventArgs(null, comboProductAnalyzerType.Enabled));// Fire event so Filter iontypes settings can update as needed
+            FullScanEnabledChanged?.Invoke(new FullScanEnabledChangeEventArgs(null, _hasProductAnalyzer));// Fire event so Filter iontypes settings can update as needed
             UpdateRetentionTimeFilterUi();
             AcquisitionMethodChanged?.Invoke();
         }
@@ -728,6 +763,7 @@ namespace pwiz.Skyline.SettingsUI
                             textProductAt,
                             labelProductTh,
                             labelProductPPM);
+            UpdateMassAnalyzersEnabled();
             UpdateSelectivityOption();
         }
 
@@ -1010,6 +1046,12 @@ namespace pwiz.Skyline.SettingsUI
 
         private void UpdateSelectivityOption()
         {
+            if (UseLibraryExtractionParameters)
+            {
+                // Keep the choice, in case the mass analyzer settings are used again
+                cbHighSelectivity.Enabled = false;
+                return;
+            }
             cbHighSelectivity.Enabled = IsProfileMode(comboPrecursorAnalyzerType) ||
                                         IsProfileMode(comboProductAnalyzerType);
             if (!cbHighSelectivity.Enabled)
@@ -1053,6 +1095,7 @@ namespace pwiz.Skyline.SettingsUI
             int sepMS1FromMS2 = groupBoxMS2.Top - groupBoxMS1.Bottom;
             int sepMS2FromRT = groupBoxRetentionTimeToKeep.Top - groupBoxMS2.Bottom;
             int sepMS2FromSel = cbHighSelectivity.Top - groupBoxMS2.Bottom;
+            int sepMS2FromLibrary = cbUseLibraryExtractionParameters.Top - groupBoxMS2.Bottom;
             labelEnrichments.Visible = false;
             comboEnrichments.Visible = false;
             groupBoxMS1.Height -= comboEnrichments.Bottom - cbIncludeMinusOnePrecursor.Bottom;
@@ -1155,6 +1198,7 @@ namespace pwiz.Skyline.SettingsUI
             if (!isWorkflowDda)
             {
                 groupBoxMS2.Top = groupBoxMS1.Bottom + sepMS1FromMS2;
+                cbUseLibraryExtractionParameters.Top = groupBoxMS2.Bottom + sepMS2FromLibrary;
                 cbHighSelectivity.Top = groupBoxMS2.Bottom + sepMS2FromSel;
                 groupBoxRetentionTimeToKeep.Top = groupBoxMS2.Bottom + sepMS2FromRT;
 
@@ -1178,7 +1222,8 @@ namespace pwiz.Skyline.SettingsUI
                 if (AcquisitionMethod != FullScanAcquisitionMethod.DDA)
                     AcquisitionMethod = FullScanAcquisitionMethod.None;
 
-                // Reposition selectivity checkbox and retention time filtering groupbox.
+                // Reposition extraction checkboxes and retention time filtering groupbox.
+                cbUseLibraryExtractionParameters.Top = groupBoxMS1.Bottom + sepMS2FromLibrary;
                 cbHighSelectivity.Top = groupBoxMS1.Bottom + sepMS2FromSel;
                 groupBoxRetentionTimeToKeep.Top = groupBoxMS1.Bottom + sepMS2FromRT;
             }

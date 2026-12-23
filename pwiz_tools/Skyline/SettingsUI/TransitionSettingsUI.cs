@@ -346,6 +346,16 @@ namespace pwiz.Skyline.SettingsUI
             set { FullScanSettingsControl.UseSelectiveExtraction = value; }
         }
 
+        public bool UseLibraryExtractionParameters
+        {
+            get { return FullScanSettingsControl.UseLibraryExtractionParameters; }
+            set { FullScanSettingsControl.UseLibraryExtractionParameters = value; }
+        }
+
+        public ComboBox ComboPrecursorAnalyzerType => FullScanSettingsControl.ComboPrecursorAnalyzerType;
+        public ComboBox ComboProductAnalyzerType => FullScanSettingsControl.ComboProductAnalyzerType;
+        public CheckBox CbHighSelectivity => FullScanSettingsControl.CbHighSelectivity;
+
         protected override void OnShown(EventArgs e)
         {
             if (TabControlSel != null)
