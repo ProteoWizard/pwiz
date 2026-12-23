@@ -254,6 +254,10 @@ MacCoss TeamCity Agent 1 has). CI runs the unsigned packaging via `tcpackage.bat
 This is the official artifact downstream tools (e.g. Carafe) should consume rather
 than building their own Osprey publish.
 
+A released copy tells of a newer version after a run at a terminal, and one the installer
+installed upgrades itself with `Osprey --update`; see
+[Newer versions](docs/20-command-line.md#newer-versions).
+
 ### Test builds and releases (TeamCity)
 
 Two on-click TeamCity configs, so the packages can be downloaded and tried between

@@ -22,6 +22,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.UtilUI

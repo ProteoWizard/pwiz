@@ -32,14 +32,16 @@ namespace pwiz.Common.SystemUtil
     /// newer version has been published without ever waiting on the network. A run reports
     /// from a small record kept for the user (<see cref="GetNewerVersion"/>), and brings the
     /// record up to date on a background thread when it has grown old
-    /// (<see cref="RefreshInBackground"/>). A run that ends before the check does simply leaves
-    /// the record as it was, and a later run checks again, so a newer version is reported on
-    /// the run after the one that learned of it.
+    /// (<see cref="RefreshInBackground"/>). A run that is about to end gives a check it started
+    /// a moment to finish (<see cref="WaitForRefresh"/>), since a run as short as asking for
+    /// the version would otherwise never learn anything; past that moment it leaves the
+    /// record as it was and a later run checks again.
     ///
     /// The record holds the latest version seen, not whether it is newer, so that it stops
-    /// applying by itself once the newer version is the one running. It also holds when a
-    /// check was last started, whether or not it succeeded, so that a computer that cannot
-    /// reach the server, or many processes started together, ask once in an interval and not
+    /// applying by itself once the newer version is the one running. It holds when the answer
+    /// was last had, which is asked for again after <see cref="CheckInterval"/>, and when it
+    /// was last asked for, answered or not, so that a computer that cannot reach the server,
+    /// or many processes started together, ask once in <see cref="RetryInterval"/> and not
     /// once a run. A user who does not want to be told turns the notice off
     /// (<see cref="IsOff"/>), which the record remembers, and then nothing is checked.
     /// </summary>
@@ -49,10 +51,12 @@ namespace pwiz.Common.SystemUtil
         private const string TEMP_EXTENSION = ".tmp";
         private const string LATEST_PROPERTY = "latest";
         private const string CHECKED_PROPERTY = "checked";
+        private const string TRIED_PROPERTY = "tried";
         private const string NOTICE_PROPERTY = "notice";
         private const string NOTICE_OFF = "off";
 
         private readonly PublishedVersionChecker _checker;
+        private Thread _refreshThread;
 
         /// <param name="checker">What is published, and the version that is running.</param>
         /// <param name="recordFolder">A folder the user can write to, where the record is kept
@@ -62,15 +66,24 @@ namespace pwiz.Common.SystemUtil
             _checker = checker;
             RecordPath = Path.Combine(recordFolder, checker.ProductName + RECORD_FILE_SUFFIX);
             CheckInterval = TimeSpan.FromDays(1);
+            RetryInterval = TimeSpan.FromHours(1);
             UtcNow = () => DateTime.UtcNow;
         }
 
         public string RecordPath { get; }
 
         /// <summary>
-        /// How old the record gets before a run checks again.
+        /// How old the answer in the record gets before a run asks again.
         /// </summary>
         public TimeSpan CheckInterval { get; set; }
+
+        /// <summary>
+        /// How long after asking, when no answer came, a run asks again: sooner than
+        /// <see cref="CheckInterval"/>, so that a laptop that was offline in the morning
+        /// still learns of a release that day, and long enough that a computer that never
+        /// reaches the server is not slowed by trying.
+        /// </summary>
+        public TimeSpan RetryInterval { get; set; }
 
         /// <summary>
         /// The clock, for a test to move.
@@ -87,7 +100,7 @@ namespace pwiz.Common.SystemUtil
             set
             {
                 var record = ReadRecord();
-                WriteRecord(new Record(record?.Latest, record?.Checked, value));
+                WriteRecord(new Record(record?.Latest, record?.Checked, record?.Tried, value));
             }
         }
 
@@ -108,8 +121,9 @@ namespace pwiz.Common.SystemUtil
         }
 
         /// <summary>
-        /// Whether the record is missing, unreadable or older than <see cref="CheckInterval"/>.
-        /// A check that failed counts: it is not tried again until the interval has passed.
+        /// Whether it is time to ask: the record is missing or unreadable, or its answer is
+        /// older than <see cref="CheckInterval"/> and nothing has asked for a newer one within
+        /// <see cref="RetryInterval"/>.
         /// </summary>
         public bool IsRefreshDue()
         {
@@ -118,11 +132,16 @@ namespace pwiz.Common.SystemUtil
                 return true;
             if (record.IsOff)
                 return false;
-            if (!record.Checked.HasValue)
+            return IsOlderThan(record.Checked, CheckInterval) && IsOlderThan(record.Tried, RetryInterval);
+        }
+
+        private bool IsOlderThan(DateTime? time, TimeSpan interval)
+        {
+            if (!time.HasValue)
                 return true;
-            var age = UtcNow() - record.Checked.Value;
-            // A record from the future, as after a clock change, is checked again too.
-            return age < TimeSpan.Zero || age >= CheckInterval;
+            var age = UtcNow() - time.Value;
+            // A time in the future, as after a clock change, is as good as none.
+            return age < TimeSpan.Zero || age >= interval;
         }
 
         /// <summary>
@@ -137,7 +156,17 @@ namespace pwiz.Common.SystemUtil
                 return null;
             var thread = new Thread(RefreshQuietly) { IsBackground = true, Name = @"Update check" };
             thread.Start();
+            _refreshThread = thread;
             return thread;
+        }
+
+        /// <summary>
+        /// Gives a check that <see cref="RefreshInBackground"/> started, and that is still
+        /// under way, up to the given time to finish. Returns at once when there is none.
+        /// </summary>
+        public void WaitForRefresh(TimeSpan timeout)
+        {
+            _refreshThread?.Join(timeout);
         }
 
         /// <summary>
@@ -146,14 +175,17 @@ namespace pwiz.Common.SystemUtil
         /// </summary>
         public Version Refresh()
         {
-            // Recorded as checked before asking, keeping the version already known: other
-            // processes that start now find a check under way, and a check that fails is not
-            // repeated by every run that follows.
+            // Recorded as tried before asking, keeping what is already known: other processes
+            // that start now find a check under way, and a check that fails, or that the end
+            // of the run cuts short, is not repeated by every run that follows.
             var record = ReadRecord();
             bool isOff = record?.IsOff ?? false;
-            WriteRecord(new Record(record?.Latest, UtcNow(), isOff));
+            var tried = UtcNow();
+            WriteRecord(new Record(record?.Latest, record?.Checked, tried, isOff));
             var published = _checker.DownloadPublishedVersion();
-            WriteRecord(new Record(published, UtcNow(), isOff));
+            // Read again for a notice turned off or on while the answer was on its way
+            isOff = ReadRecord()?.IsOff ?? isOff;
+            WriteRecord(new Record(published, UtcNow(), tried, isOff));
             return published;
         }
 
@@ -180,21 +212,24 @@ namespace pwiz.Common.SystemUtil
                 // No version yet when the only check so far has failed
                 string latestText = json.Value<string>(LATEST_PROPERTY);
                 var latest = latestText == null ? null : Version.Parse(latestText);
-                // No time when the notice was turned off before any check
-                string checkedText = json.Value<string>(CHECKED_PROPERTY);
-                DateTime? checkedTime = null;
-                if (checkedText != null)
-                {
-                    checkedTime = DateTime.Parse(checkedText, CultureInfo.InvariantCulture,
-                        DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
-                }
-                return new Record(latest, checkedTime, Equals(json.Value<string>(NOTICE_PROPERTY), NOTICE_OFF));
+                // No times when the notice was turned off before any check
+                return new Record(latest, ReadTime(json, CHECKED_PROPERTY), ReadTime(json, TRIED_PROPERTY),
+                    Equals(json.Value<string>(NOTICE_PROPERTY), NOTICE_OFF));
             }
             catch (Exception)
             {
                 // Unreadable is the same as missing: a check replaces it.
                 return null;
             }
+        }
+
+        private static DateTime? ReadTime(JObject json, string property)
+        {
+            string text = json.Value<string>(property);
+            if (text == null)
+                return null;
+            return DateTime.Parse(text, CultureInfo.InvariantCulture,
+                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
         }
 
         /// <summary>
@@ -226,6 +261,8 @@ namespace pwiz.Common.SystemUtil
                     json.Add(LATEST_PROPERTY, record.Latest.ToString());
                 if (record.Checked.HasValue)
                     json.Add(CHECKED_PROPERTY, record.Checked.Value.ToString(@"o", CultureInfo.InvariantCulture));
+                if (record.Tried.HasValue)
+                    json.Add(TRIED_PROPERTY, record.Tried.Value.ToString(@"o", CultureInfo.InvariantCulture));
                 if (record.IsOff)
                     json.Add(NOTICE_PROPERTY, NOTICE_OFF);
                 File.WriteAllText(tempPath, json.ToString());
@@ -263,15 +300,17 @@ namespace pwiz.Common.SystemUtil
 
         private class Record
         {
-            public Record(Version latest, DateTime? checkedTime, bool isOff)
+            public Record(Version latest, DateTime? checkedTime, DateTime? triedTime, bool isOff)
             {
                 Latest = latest;
                 Checked = checkedTime;
+                Tried = triedTime;
                 IsOff = isOff;
             }
 
             public Version Latest { get; }
             public DateTime? Checked { get; }
+            public DateTime? Tried { get; }
             public bool IsOff { get; }
         }
     }

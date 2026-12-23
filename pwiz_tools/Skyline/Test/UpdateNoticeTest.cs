@@ -60,7 +60,7 @@ namespace pwiz.SkylineTest
             VerifyRecord(notice, null, true);
 
             // A check that cannot reach the manifest fails quietly in the background, and is
-            // recorded as made, so the runs that follow do not each try again
+            // recorded as tried, so the runs that follow do not each try again
             using (HttpClientTestHelper.SimulateHttp404())
             {
                 var thread = notice.RefreshInBackground();
@@ -72,7 +72,11 @@ namespace pwiz.SkylineTest
                 Assert.IsNull(notice.RefreshInBackground());
                 AssertEx.ThrowsException<Exception>(() => notice.Refresh());
                 VerifyRecord(notice, null, false);
-                _now += notice.CheckInterval;
+                // With no answer yet, it is tried again sooner than an answer is asked for again
+                Assert.IsTrue(notice.RetryInterval < notice.CheckInterval);
+                _now += notice.RetryInterval - TimeSpan.FromMinutes(1);
+                VerifyRecord(notice, null, false);
+                _now += TimeSpan.FromMinutes(1);
                 VerifyRecord(notice, null, true);
             }
 
@@ -91,7 +95,9 @@ namespace pwiz.SkylineTest
                 Assert.IsNull(notice.RefreshInBackground());
                 VerifyRecord(notice, null, false);
                 _now += TimeSpan.FromMinutes(1);
-                notice.RefreshInBackground().Join();
+                // A run that ends at once gives the check it started a moment to finish
+                Assert.IsNotNull(notice.RefreshInBackground());
+                notice.WaitForRefresh(TimeSpan.FromMinutes(1));
             }
             // Reported from the record, with nothing published to ask
             using (HttpClientTestHelper.SimulateHttp404())
@@ -107,6 +113,10 @@ namespace pwiz.SkylineTest
 
                 // A check that fails keeps the version already known, and waits like any other
                 _now += notice.CheckInterval;
+                VerifyRecord(notice, NEWER_VERSION, true);
+                AssertEx.ThrowsException<Exception>(() => notice.Refresh());
+                VerifyRecord(notice, NEWER_VERSION, false);
+                _now += notice.RetryInterval;
                 VerifyRecord(notice, NEWER_VERSION, true);
                 AssertEx.ThrowsException<Exception>(() => notice.Refresh());
                 VerifyRecord(notice, NEWER_VERSION, false);

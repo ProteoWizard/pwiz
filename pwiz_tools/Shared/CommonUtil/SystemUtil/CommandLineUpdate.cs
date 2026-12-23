@@ -19,7 +19,11 @@
  */
 
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
+using System.Runtime.Versioning;
+using System.Security.Principal;
 using pwiz.Common.CommonResources;
 
 namespace pwiz.Common.SystemUtil
@@ -31,6 +35,11 @@ namespace pwiz.Common.SystemUtil
     /// itself never waits on the network: the notice reports what an earlier run learned and,
     /// when that has grown old, a background thread asks again (see <see cref="UpdateNotice"/>).
     /// The text is the same for every program, which gives its own name and arguments.
+    ///
+    /// Installing is refused, with the reason and what to do instead, for a copy no installer
+    /// put there, for a user who cannot replace the installation's files, and while another
+    /// program of the installation runs: the installer would end it to replace its files,
+    /// and with it a search that has run for hours.
     /// </summary>
     public class CommandLineUpdate
     {
@@ -46,6 +55,9 @@ namespace pwiz.Common.SystemUtil
             Notice = new UpdateNotice(checker, recordFolder);
             CommandName = commandName;
             CanReplaceInstallation = true;
+            CanRunInstaller = true;
+            GetRunningPrograms = () => FindProgramsRunningFrom(InstallationFolder);
+            RefreshWait = TimeSpan.FromSeconds(1);
         }
 
         public UpdateNotice Notice { get; }
@@ -70,6 +82,40 @@ namespace pwiz.Common.SystemUtil
         public bool CanReplaceInstallation { get; set; }
 
         /// <summary>
+        /// False for a copy that no installer put where it is, such as one unpacked from a
+        /// zip file, which is told where the newer one is instead.
+        /// </summary>
+        public bool CanRunInstaller { get; set; }
+
+        /// <summary>
+        /// The name of the published file a copy that cannot run the installer is sent to,
+        /// for a version. The installer's when null.
+        /// </summary>
+        public Func<Version, string> GetDownloadFileName { get; set; }
+
+        /// <summary>
+        /// The arguments of the product's own installer that keep the kind of installation
+        /// this one is, for the version being installed. None when null.
+        /// </summary>
+        public Func<Version, string> GetInstallerArguments { get; set; }
+
+        /// <summary>
+        /// The folder the installer replaces, or null when that is not known.
+        /// </summary>
+        public string InstallationFolder { get; set; }
+
+        /// <summary>
+        /// Names the other running programs whose files the installer would replace.
+        /// </summary>
+        public Func<IList<string>> GetRunningPrograms { get; set; }
+
+        /// <summary>
+        /// How long the notice waits for a check this run started, so that a run too short
+        /// for the check to finish still learns something.
+        /// </summary>
+        public TimeSpan RefreshWait { get; set; }
+
+        /// <summary>
         /// Starts a check on a background thread when one is due.
         /// </summary>
         public void RefreshInBackground()
@@ -82,6 +128,7 @@ namespace pwiz.Common.SystemUtil
         /// </summary>
         public void WriteNotice(TextWriter writer)
         {
+            Notice.WaitForRefresh(RefreshWait);
             var newerVersion = Notice.GetNewerVersion();
             if (newerVersion == null)
                 return;
@@ -126,10 +173,23 @@ namespace pwiz.Common.SystemUtil
                 return false;
             if (newerVersion == null)
                 return true;
+            if (!CanRunInstaller)
+            {
+                writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__This_copy_of__0__was_not_installed_by_its_installer_and_cannot_upgrade_itself__Download__1_,
+                    _checker.ProductName, GetDownloadUri(newerVersion).AbsoluteUri);
+                return false;
+            }
             if (!CanReplaceInstallation)
             {
                 writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__This_copy_of__0__was_installed_for_all_users__To_upgrade_it__run_this_command_as_an_administrator__or_download__1_,
                     _checker.ProductName, _checker.GetInstallerUri(newerVersion).AbsoluteUri);
+                return false;
+            }
+            var runningPrograms = GetRunningPrograms();
+            if (runningPrograms.Count > 0)
+            {
+                writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error___0__cannot_be_upgraded_while_it_is_running___1___Run_this_command_again_when_it_has_finished_,
+                    _checker.ProductName, string.Join(@", ", runningPrograms));
                 return false;
             }
 
@@ -138,11 +198,18 @@ namespace pwiz.Common.SystemUtil
             string installerPath;
             try
             {
-                installerPath = _checker.DownloadInstaller(new SilentProgressMonitor(), newerVersion);
+                installerPath = _checker.DownloadInstaller(new DownloadProgressMonitor(writer), newerVersion);
             }
             catch (Exception x)
             {
                 writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__Failed_to_download__0____1_, installerName, x.Message);
+                return false;
+            }
+            if (!_checker.IsPublishedFile(installerPath))
+            {
+                FileEx.SafeDelete(installerPath, true);
+                writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_the_file_that_was_published_and_was_not_run_,
+                    installerName);
                 return false;
             }
             if (!_checker.IsTrustedInstaller(installerPath))
@@ -152,9 +219,69 @@ namespace pwiz.Common.SystemUtil
                     installerName);
                 return false;
             }
-            _checker.RunInstaller(installerPath);
+            try
+            {
+                if (GetInstallerArguments != null)
+                    _checker.InstallerArguments = GetInstallerArguments(newerVersion);
+                _checker.RunInstaller(installerPath);
+            }
+            catch (Exception x)
+            {
+                writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__Failed_to_start_the_installer__0____1_, installerName, x.Message);
+                return false;
+            }
             writer.WriteLine(MessageResources.CommandLineUpdate_Update_Installing__0___1_, _checker.ProductName, newerVersion);
             return true;
+        }
+
+        /// <summary>
+        /// The other processes running a program from the folder or below it, each as its
+        /// name and process id. A process that cannot be asked where it runs from, as one of
+        /// another user, is not one the installer could end either.
+        /// </summary>
+        public static IList<string> FindProgramsRunningFrom(string folder)
+        {
+            var programs = new List<string>();
+            if (string.IsNullOrEmpty(folder))
+                return programs;
+            string prefix = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) +
+                            Path.DirectorySeparatorChar;
+            int currentId = Environment.ProcessId;
+            foreach (var process in Process.GetProcesses())
+            {
+                using (process)
+                {
+                    try
+                    {
+                        if (process.Id == currentId)
+                            continue;
+                        string path = process.MainModule?.FileName;
+                        if (path != null && path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                            programs.Add(string.Format(@"{0} ({1})", Path.GetFileName(path), process.Id));
+                    }
+                    catch (Exception)
+                    {
+                        // Ended meanwhile, or not this user's to look at
+                    }
+                }
+            }
+            return programs;
+        }
+
+        /// <summary>
+        /// Whether this process has administrator rights, which replacing an installation
+        /// for all users takes. Never on a system without that kind of installation.
+        /// </summary>
+        public static bool IsAdministrator()
+        {
+            return OperatingSystem.IsWindows() && IsWindowsAdministrator();
+        }
+
+        [SupportedOSPlatform("windows")]
+        private static bool IsWindowsAdministrator()
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
         }
 
         public static void WriteNotInstalled(TextWriter writer)
@@ -192,13 +319,50 @@ namespace pwiz.Common.SystemUtil
         private void WriteAvailable(TextWriter writer, Version newerVersion)
         {
             writer.WriteLine(MessageResources.CommandLineUpdate_WriteAvailable__0___1__is_available_, _checker.ProductName, newerVersion);
+            // A copy that cannot upgrade itself is told where the newer one is
             writer.WriteLine(MessageResources.CommandLineUpdate_WriteAvailable_To_upgrade_from__0____1_,
-                _checker.CurrentVersion, GetCommand(UpdateArgument));
+                _checker.CurrentVersion, CanRunInstaller ? GetCommand(UpdateArgument) : GetDownloadUri(newerVersion).AbsoluteUri);
+        }
+
+        private Uri GetDownloadUri(Version version)
+        {
+            return _checker.GetPublishedUri(GetDownloadFileName?.Invoke(version) ?? _checker.GetInstallerFileName(version));
         }
 
         private string GetCommand(string argument)
         {
             return CommandName + @" " + argument;
+        }
+
+        /// <summary>
+        /// Writes a line at each fifth of a download, which for an installer is long enough
+        /// to look like nothing is happening.
+        /// </summary>
+        private class DownloadProgressMonitor : IProgressMonitor
+        {
+            private const int PERCENT_STEP = 20;
+            private readonly TextWriter _writer;
+            private int _nextPercent = PERCENT_STEP;
+
+            public DownloadProgressMonitor(TextWriter writer)
+            {
+                _writer = writer;
+            }
+
+            public bool IsCanceled { get { return false; } }
+
+            public bool HasUI { get { return false; } }
+
+            public UpdateProgressResponse UpdateProgress(IProgressStatus status)
+            {
+                int percent = status.PercentComplete;
+                if (percent >= _nextPercent && percent <= 100)
+                {
+                    _writer.WriteLine(@"{0}%", percent - percent % PERCENT_STEP);
+                    _nextPercent = percent - percent % PERCENT_STEP + PERCENT_STEP;
+                }
+                return UpdateProgressResponse.normal;
+            }
         }
     }
 }

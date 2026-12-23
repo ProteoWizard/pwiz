@@ -339,6 +339,29 @@ None of these counts enters a validity key or changes an output byte; one lane i
 | `-h`, `--help` | Show help. Accepts a format: `[ascii\|unicode\|sections\|html\|<Section>]`. |
 | `--help-env` | Show the `OSPREY_*` environment variables (developer switches), grouped by what they change. Accepts `ascii` or `unicode`. See [Environment variables](#environment-variables). |
 | `-v`, `--version` | Show version. |
+| `--check-for-update` | Ask now whether a newer version of Osprey has been published, say which, and exit. |
+| `--update` | Install the newer version when one has been published, and exit. See [Newer versions](#newer-versions). |
+| `--update-notice <on\|off>` | Turn off, or back on, the notice of a newer version and the checks behind it, for this user, and exit. |
+
+### Newer versions
+
+A released copy of Osprey, from the installer or a zip file, tells of a newer version after a run:
+
+```
+Osprey 26.1.1.360 is available.
+To upgrade from 26.1.1.355: Osprey --update
+To turn off this notice: Osprey --update-notice=off
+```
+
+The run never waits for this. The notice reports what a small per-user record holds (`Osprey.update-check.json`, in `%LOCALAPPDATA%\Osprey` on Windows and `~/.local/share/Osprey` on Linux), and a background thread asks the release folder again when the answer is more than a day old, or after an hour when the last attempt got none. The notice goes to stderr and only when stderr is a terminal, so a script, a pipeline and a cluster job neither show it nor ask the server anything. A build from source never shows it. `--check-for-update` asks at once from any copy.
+
+`--update` upgrades a copy the installer installed: it downloads the newer installer, checks it against the SHA-256 the release lists and that it is signed by the publisher that signed the running Osprey, and starts it. The installer then replaces the installation the way it was installed:
+
+- An installation for one user is replaced in place. One for all users needs the command to be run as an administrator, and otherwise the command says so and where the installer is.
+- A version-specific installation is left as it is, and the newer version is installed beside it, in a folder named the same way when the folder is named for its version.
+- While another Osprey runs from the installation, `--update` refuses and names it: the installer would end that process to replace its files.
+- A copy unpacked from a zip file, as every Linux copy is, cannot upgrade itself. `--update` and the notice give the address of the newer zip file instead.
+
 
 ### Log format
 

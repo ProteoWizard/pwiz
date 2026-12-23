@@ -25,7 +25,7 @@ using System.Linq;
 using System.Runtime.Versioning;
 using Microsoft.Win32;
 
-namespace pwiz.Skyline.Model.Util
+namespace pwiz.Common.SystemUtil
 {
     /// <summary>
     /// Reads the Uninstall entries of the Windows registry, where Programs and Features keeps
@@ -45,6 +45,17 @@ namespace pwiz.Skyline.Model.Util
         /// </summary>
         public class Entry
         {
+            /// <summary>
+            /// The name of the entry's registry key, which an installer derives from the
+            /// identity of what it installed.
+            /// </summary>
+            public string KeyName { get; set; }
+            /// <summary>
+            /// Whether the entry is under HKEY_CURRENT_USER: installed "for me", which an
+            /// installer can replace without administrator rights. One installed for everyone
+            /// is under HKEY_LOCAL_MACHINE.
+            /// </summary>
+            public bool IsCurrentUser { get; set; }
             public string DisplayVersion { get; set; }
             public string InstallLocation { get; set; }
             public string UninstallCommand { get; set; }
@@ -69,6 +80,19 @@ namespace pwiz.Skyline.Model.Util
         public static bool IsCurrentUserInstallationFolder(string folder)
         {
             return OperatingSystem.IsWindows() && IsRegisteredFolder(folder, RegistryHive.CurrentUser);
+        }
+
+        /// <summary>
+        /// The entry of the installation in the folder, the current user's own first, or
+        /// null when Programs and Features lists none there.
+        /// </summary>
+        public static Entry FindEntry(string folder)
+        {
+            folder = NormalizeFolder(folder);
+            if (folder == null)
+                return null;
+            return ReadEntries().FirstOrDefault(entry =>
+                string.Equals(NormalizeFolder(entry.InstallLocation), folder, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>
@@ -129,8 +153,12 @@ namespace pwiz.Skyline.Model.Util
                     {
                         using (var subKey = uninstallKey.OpenSubKey(subKeyName))
                         {
-                            if (subKey != null)
-                                entries.Add(ReadEntry(subKey));
+                            if (subKey == null)
+                                continue;
+                            var entry = ReadEntry(subKey);
+                            entry.KeyName = subKeyName;
+                            entry.IsCurrentUser = hive == RegistryHive.CurrentUser;
+                            entries.Add(entry);
                         }
                     }
                 }

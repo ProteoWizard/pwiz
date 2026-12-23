@@ -113,6 +113,7 @@ namespace pwiz.Skyline
                     CurrentUserInstallation = UninstallRegistry.IsCurrentUserInstallationFolder(folder)
                 };
                 var update = Create(checker, PortableSettingsProvider.GetConfigFolder(folder), commandName);
+                update.InstallationFolder = folder;
                 update.CanReplaceInstallation = PortableSettingsProvider.IsFolderOwner(folder);
                 return update;
             }

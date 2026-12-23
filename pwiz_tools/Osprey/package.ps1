@@ -199,6 +199,9 @@ function New-OspreyStage {
         '--self-contained', 'true',
         '-p:PublishSingleFile=false',
         '-p:Platform=x64',
+        # Marks the copy as a released one, which tells its user of a newer version
+        # (OspreyUpdate); a build from source does not
+        '-p:OspreyPackage=true',
         # No -p:Version: as in build.ps1, a global property would also stamp the shared
         # libraries (BiblioSpec.IO) with Osprey's version. Directory.Build.targets stamps
         # the Osprey projects with $version from the same version.ps1; checked below.

@@ -726,6 +726,7 @@ namespace pwiz.Osprey.Test
                 OspreyArgNames.TORCH_RUNTIMES, OspreyArgNames.INSTALL_CUDA_RUNTIME, OspreyArgNames.ENTRAPMENT,
                 OspreyArgNames.ENTRAPMENT_FASTA, OspreyArgNames.ENTRAPMENT_IN_TARGETS, OspreyArgNames.TASK, OspreyArgNames.TRAINING_SEARCH,
                 OspreyArgNames.TASK_FILES, @"timestamp", @"memstamp", @"diskstamp", @"log-file", @"help", @"help-env", @"version", @"culture",
+                OspreyArgNames.CHECK_FOR_UPDATE, OspreyArgNames.UPDATE, OspreyArgNames.UPDATE_NOTICE,
                 // Developer options and outputs a user of a host's settings page has no use for
                 OspreyArgNames.DECOY_PAIRING_MANIFEST, OspreyArgNames.TRAINING_EXPORT, @"training-export-claimant-q",
                 @"training-export-xics", @"perf-stats", OspreyArgNames.KEEP_SCORES_PARQUET,

@@ -19,8 +19,11 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
 using Newtonsoft.Json.Linq;
 using pwiz.Common.CommonResources;
 
@@ -91,22 +94,33 @@ namespace pwiz.Common.SystemUtil
 
         public Version DownloadPublishedVersion()
         {
-            var manifestUri = ManifestUri;
-            string json;
-            using (var client = new HttpClientWithProgress())
-            {
-                json = client.DownloadString(manifestUri);
-            }
+            return DownloadManifest().Version;
+        }
+
+        /// <summary>
+        /// What the manifest said when it was last downloaded, or null before that.
+        /// </summary>
+        public PublishedManifest LastManifest { get; private set; }
+
+        public PublishedManifest DownloadManifest()
+        {
+            string json = DownloadManifestText();
             try
             {
-                return Version.Parse(JObject.Parse(json).Value<string>(VERSION_PROPERTY));
+                return LastManifest = PublishedManifest.Parse(json);
             }
             catch (Exception x)
             {
                 throw new InvalidDataException(string.Format(
                     MessageResources.PublishedVersionChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_,
-                    manifestUri), x);
+                    ManifestUri), x);
             }
+        }
+
+        protected virtual string DownloadManifestText()
+        {
+            using var client = new HttpClientWithProgress();
+            return client.DownloadString(ManifestUri);
         }
 
         /// <summary>
@@ -125,6 +139,21 @@ namespace pwiz.Common.SystemUtil
         }
 
         /// <summary>
+        /// False when the manifest lists the file's SHA-256 and the downloaded file has
+        /// another: it is not the file that was published, whoever signed it. True when the
+        /// manifest has nothing to say about the file.
+        /// </summary>
+        public bool IsPublishedFile(string filePath)
+        {
+            string published = LastManifest?.GetSha256(Path.GetFileName(filePath));
+            if (string.IsNullOrEmpty(published))
+                return true;
+            using var stream = File.OpenRead(filePath);
+            string downloaded = Convert.ToHexString(SHA256.HashData(stream));
+            return string.Equals(published, downloaded, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// Whether this installation runs on a .NET runtime installed on the machine, and so is
         /// offered the installer without one, keeping the kind of installation the user chose.
         /// </summary>
@@ -134,6 +163,12 @@ namespace pwiz.Common.SystemUtil
         /// Whether this installation was installed "for me", rather than for everyone.
         /// </summary>
         public bool CurrentUserInstallation { get; set; }
+
+        /// <summary>
+        /// Arguments of the product's own installer that keep the kind of installation this
+        /// one is, or null when it has none.
+        /// </summary>
+        public string InstallerArguments { get; set; }
 
         /// <summary>
         /// A version's installer is ProductName-Setup-version.exe, which carries its own .NET
@@ -186,9 +221,64 @@ namespace pwiz.Common.SystemUtil
         {
             string arguments = @"/SILENT /SUPPRESSMSGBOXES /NORESTART " +
                                (CurrentUserInstallation ? @"/CURRENTUSER" : @"/ALLUSERS");
+            if (!string.IsNullOrEmpty(InstallerArguments))
+                arguments += @" " + InstallerArguments;
             if (!string.IsNullOrEmpty(moreArguments))
                 arguments += @" " + moreArguments;
             Process.Start(new ProcessStartInfo(installerPath, arguments) { UseShellExecute = true });
+        }
+    }
+
+    /// <summary>
+    /// What a product's manifest says is published: the current version, which is all an
+    /// older manifest holds, and for each file of each release still published its SHA-256.
+    /// </summary>
+    public class PublishedManifest
+    {
+        private const string RELEASES_PROPERTY = "releases";
+        private const string FILES_PROPERTY = "files";
+        private const string NAME_PROPERTY = "name";
+        private const string SHA256_PROPERTY = "sha256";
+
+        private readonly Dictionary<string, string> _sha256ByFileName;
+
+        private PublishedManifest(Version version, Dictionary<string, string> sha256ByFileName)
+        {
+            Version = version;
+            _sha256ByFileName = sha256ByFileName;
+        }
+
+        public Version Version { get; }
+
+        /// <summary>
+        /// The SHA-256 the manifest gives for a file, in hexadecimal, or null when it lists
+        /// no such file or no hash for it.
+        /// </summary>
+        public string GetSha256(string fileName)
+        {
+            return fileName != null && _sha256ByFileName.TryGetValue(fileName, out var sha256) ? sha256 : null;
+        }
+
+        /// <summary>
+        /// Throws when the text is not a manifest with a version. Whatever else is in it and
+        /// not understood is ignored, as the manifest's readers are asked to.
+        /// </summary>
+        public static PublishedManifest Parse(string json)
+        {
+            var manifest = JObject.Parse(json);
+            var version = Version.Parse(manifest.Value<string>(PublishedVersionChecker.VERSION_PROPERTY));
+            var sha256ByFileName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var release in (manifest[RELEASES_PROPERTY] as JArray)?.OfType<JObject>() ?? Enumerable.Empty<JObject>())
+            {
+                foreach (var file in (release[FILES_PROPERTY] as JArray)?.OfType<JObject>() ?? Enumerable.Empty<JObject>())
+                {
+                    string name = file[NAME_PROPERTY]?.Type == JTokenType.String ? file.Value<string>(NAME_PROPERTY) : null;
+                    string sha256 = file[SHA256_PROPERTY]?.Type == JTokenType.String ? file.Value<string>(SHA256_PROPERTY) : null;
+                    if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(sha256))
+                        sha256ByFileName[name] = sha256;
+                }
+            }
+            return new PublishedManifest(version, sha256ByFileName);
         }
     }
 }

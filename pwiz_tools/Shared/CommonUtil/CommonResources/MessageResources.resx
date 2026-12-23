@@ -274,6 +274,18 @@
   <data name="CommandLineUpdate_WriteNotInstalled_Newer_versions_are_checked_for_only_by_a_copy_that_an_installer_installed_" xml:space="preserve">
     <value>Newer versions are checked for only by a copy that an installer installed.</value>
   </data>
+  <data name="CommandLineUpdate_Update_Error___0__cannot_be_upgraded_while_it_is_running___1___Run_this_command_again_when_it_has_finished_" xml:space="preserve">
+    <value>Error: {0} cannot be upgraded while it is running: {1}. Run this command again when it has finished.</value>
+  </data>
+  <data name="CommandLineUpdate_Update_Error__Failed_to_start_the_installer__0____1_" xml:space="preserve">
+    <value>Error: Failed to start the installer {0}: {1}</value>
+  </data>
+  <data name="CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_the_file_that_was_published_and_was_not_run_" xml:space="preserve">
+    <value>Error: The downloaded installer {0} is not the file that was published and was not run.</value>
+  </data>
+  <data name="CommandLineUpdate_Update_Error__This_copy_of__0__was_not_installed_by_its_installer_and_cannot_upgrade_itself__Download__1_" xml:space="preserve">
+    <value>Error: This copy of {0} was not installed by its installer and cannot upgrade itself. Download {1}</value>
+  </data>
   <data name="PublishedVersionChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_" xml:space="preserve">
     <value>The update information at {0} could not be read.</value>
   </data>

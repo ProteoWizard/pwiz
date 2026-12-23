@@ -747,8 +747,29 @@ namespace pwiz.Osprey
             (c, p) =>
             {
                 Console.WriteLine(OspreyResources.Program_Run_Osprey_v_0_, OspreyVersion.DisplayVersion);
+                // The exit skips the end of Main, and asking for the version is when a newer
+                // one is most worth hearing of
+                Program.WriteUpdateNotice();
                 Environment.Exit(0);
             }) { ShortName = @"v" };
+        // Commands about a newer published version (OspreyUpdate). Each is the whole command
+        // line: Program runs it and exits with no search.
+        public static readonly OspreyArgument ARG_CHECK_FOR_UPDATE = new OspreyArgument(OspreyArgNames.CHECK_FOR_UPDATE,
+            (c, p) => { c._config.UpdateCommand = OspreyUpdateCommand.check; });
+        public static readonly OspreyArgument ARG_UPDATE = new OspreyArgument(OspreyArgNames.UPDATE,
+            (c, p) => { c._config.UpdateCommand = OspreyUpdateCommand.install; });
+        public static readonly OspreyArgument ARG_UPDATE_NOTICE = new OspreyArgument(OspreyArgNames.UPDATE_NOTICE,
+            new[] { OspreyArgNames.VALUE_ON, OspreyArgNames.VALUE_OFF },
+            (c, p) =>
+            {
+                // The parser does not hold a value to the listed ones
+                string value = p.Value.ToLowerInvariant();
+                if (value != OspreyArgNames.VALUE_ON && value != OspreyArgNames.VALUE_OFF)
+                    throw new ArgumentException(InvalidValueMessage(p, new[] { OspreyArgNames.VALUE_ON, OspreyArgNames.VALUE_OFF }));
+                c._config.UpdateCommand = value == OspreyArgNames.VALUE_OFF
+                    ? OspreyUpdateCommand.notice_off
+                    : OspreyUpdateCommand.notice_on;
+            });
         // Skyline's --culture: run under a named culture instead of the OS one, for resource
         // lookup. Program applies it before anything is written (see Program.RunCommand), which
         // also reports a name .NET does not know; the parser only consumes the value. Shown in the
@@ -760,7 +781,8 @@ namespace pwiz.Osprey
 
         private static readonly ArgumentGroup<OspreyCommandArgs> GROUP_INFO =
             new ArgumentGroup<OspreyCommandArgs>(() => OspreyResources.OspreyCommandArgs_Group_Diagnostics_Info, true,
-                ARG_MODEL_DIAGNOSTICS, ARG_HELP, ARG_HELP_ENV, ARG_VERSION, ARG_INTERNAL_CULTURE);
+                ARG_MODEL_DIAGNOSTICS, ARG_HELP, ARG_HELP_ENV, ARG_VERSION, ARG_CHECK_FOR_UPDATE, ARG_UPDATE,
+                ARG_UPDATE_NOTICE, ARG_INTERNAL_CULTURE);
 
         public static IEnumerable<IUsageBlock> UsageBlocks
         {

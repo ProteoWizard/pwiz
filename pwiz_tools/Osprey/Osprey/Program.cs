@@ -76,15 +76,40 @@ namespace pwiz.Osprey
             // expects UTF-8, as in "--help html > help.html") arrives as '?' or mojibake. As in
             // SkylineCmd's EncodingManager, switch the console to UTF-8 for the run and put it back.
             Encoding startEncoding = UsesTranslatedText(args) ? SwitchConsoleEncoding(new UTF8Encoding(false)) : null;
+            _updateNotice = OspreyUpdate.BeginNotice();
             try
             {
-                return RunCommand(args, new CommandStatusWriter(Console.Error));
+                int exitCode = RunCommand(args, new CommandStatusWriter(Console.Error));
+                WriteUpdateNotice();
+                return exitCode;
             }
             finally
             {
                 if (startEncoding != null)
                     SwitchConsoleEncoding(startEncoding);
             }
+        }
+
+        // What to write the notice of a newer version with: for a released copy run at a
+        // terminal from Main, so never for a script, a cluster job or an in-process test
+        private static CommandLineUpdate _updateNotice;
+
+        /// <summary>
+        /// Writes the notice of a newer version, when there is one to give, last of all so
+        /// that it is what the user is left looking at. To the error stream itself, not the
+        /// run's log: it is about the program, not the run.
+        /// </summary>
+        internal static void WriteUpdateNotice()
+        {
+            try
+            {
+                _updateNotice?.WriteNotice(Console.Error);
+            }
+            catch (Exception)
+            {
+                // Telling of a newer version is a courtesy that must never cost a run
+            }
+            _updateNotice = null;
         }
 
         /// <summary>
@@ -287,6 +312,13 @@ namespace pwiz.Osprey
                 try
                 {
                     config = OspreyCommandArgs.ParseArgs(args, out librarySettings);
+                    // A command about a newer version of Osprey is the whole command line
+                    if (config.UpdateCommand.HasValue)
+                    {
+                        // What it says is the answer, so no notice of the same thing after it
+                        _updateNotice = null;
+                        return OspreyUpdate.RunCommand(config.UpdateCommand.Value, _out);
+                    }
                     // --install-cuda-runtime is a command of its own: the download, then exit, with
                     // no inputs, no output and no search to validate - but with --log-file honoured,
                     // since a cluster's login node keeps the record there.

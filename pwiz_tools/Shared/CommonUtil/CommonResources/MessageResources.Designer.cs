@@ -579,6 +579,42 @@ namespace pwiz.Common.CommonResources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Error: {0} cannot be upgraded while it is running: {1}. Run this command again when it has finished..
+        /// </summary>
+        public static string CommandLineUpdate_Update_Error___0__cannot_be_upgraded_while_it_is_running___1___Run_this_command_again_when_it_has_finished_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Error___0__cannot_be_upgraded_while_it_is_running___1___Run_this_command_again_when_it_has_finished_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: Failed to start the installer {0}: {1}.
+        /// </summary>
+        public static string CommandLineUpdate_Update_Error__Failed_to_start_the_installer__0____1_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Error__Failed_to_start_the_installer__0____1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: The downloaded installer {0} is not the file that was published and was not run..
+        /// </summary>
+        public static string CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_the_file_that_was_published_and_was_not_run_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_the_file_that_was_published_and_was_not_run_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: This copy of {0} was not installed by its installer and cannot upgrade itself. Download {1}.
+        /// </summary>
+        public static string CommandLineUpdate_Update_Error__This_copy_of__0__was_not_installed_by_its_installer_and_cannot_upgrade_itself__Download__1_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Error__This_copy_of__0__was_not_installed_by_its_installer_and_cannot_upgrade_itself__Download__1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The update information at {0} could not be read..
         /// </summary>
         public static string PublishedVersionChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_ {
