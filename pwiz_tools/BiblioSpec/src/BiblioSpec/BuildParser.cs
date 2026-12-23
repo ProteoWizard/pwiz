@@ -619,6 +619,20 @@ public abstract class BuildParser : IDisposable
         return fileId;
     }
 
+    /// <summary>
+    /// Records where the search tool looked for the peaks of a source file at an MS level, unless
+    /// another input already did.
+    /// </summary>
+    protected internal void AddExtractionParameters(int fileId, ExtractionParameters parameters, int msLevel)
+    {
+        if (BlibMaker.Writer.HasFileParameters(fileId, msLevel))
+            return;
+        BlibMaker.Writer.AddFileParameters(fileId, new BlibFileParameters(new[]
+        {
+            new BlibFileParameterSet(new BlibParameterSet(parameters), msLevel)
+        }));
+    }
+
     // --- sorting helpers -------------------------------------------------------------
 
     /// <summary>

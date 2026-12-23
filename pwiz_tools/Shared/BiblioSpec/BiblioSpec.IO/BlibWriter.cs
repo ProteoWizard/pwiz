@@ -775,6 +775,18 @@ namespace pwiz.BiblioSpec.IO
             return LastInsertRowId();
         }
 
+        /// <summary>Whether source file <paramref name="sourceFileId"/> has a parameter set for <paramref name="msLevel"/>.</summary>
+        public bool HasFileParameters(long sourceFileId, int msLevel)
+        {
+            var column = BlibSchema.FileParameterSetMsLevel;
+            if (!TableExists(BlibSchema.TABLE_FILE_PARAMETER_SETS) || !BlibSqlite.ColumnNames(_connection, column.Table).Contains(column.Name))
+                return false;
+            using var command = BlibSqlite.Command(_connection, @"SELECT 1 FROM SpectrumSourceFileParameterSets WHERE SpectrumSourceId = @file AND msLevel = @msLevel");
+            command.Parameters.AddWithValue(@"@file", sourceFileId);
+            command.Parameters.AddWithValue(@"@msLevel", msLevel);
+            return command.ExecuteScalar() != null;
+        }
+
         /// <summary>
         /// Adds <paramref name="parameters"/> to source file <paramref name="sourceFileId"/>. A
         /// parameter set the library already has is shared rather than written again. The tables

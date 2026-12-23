@@ -66,6 +66,10 @@ public class PepXMLreader : BuildParser
 
     // cpp parity: PepXMLreader.h:88-89.
     private WorkflowType _workflowType = WorkflowType.Dda;
+    // How MSFragger corrected the precursor m/z values of the current run, and how far from them it looked
+    private MzErrorCurve _precursorMzErrors = new();
+    private double _precursorTolerance;
+    private bool _isPrecursorToleranceInDaltons; // Too wide to extract chromatograms with
     private PsmScoreType _scoreType = PsmScoreType.PeptideProphetSomething;
 
     // cpp parity: PepXMLreader.h:92.
@@ -433,6 +437,14 @@ public class PepXMLreader : BuildParser
             {
                 _workflowType = paramValue == "0" ? WorkflowType.Dda : WorkflowType.Dia;
             }
+            else if (paramName == "precursor_true_tolerance")
+            {
+                _precursorTolerance = GetDoubleAttrValueOr("value", 0);
+            }
+            else if (paramName == "precursor_true_units")
+            {
+                _isPrecursorToleranceInDaltons = paramValue == "0";
+            }
         }
         else if (IsElement("search_summary", name))
         {
@@ -727,6 +739,7 @@ public class PepXMLreader : BuildParser
 
         _charge = GetIntRequiredAttrValue("assumed_charge", minCharge, 20);
         _ionMobility = GetDoubleAttrValueOr("ion_mobility", 0.0);
+        AddPrecursorMzError();
 
         // cpp parity: PepXMLreader.cpp:355 — MSFragger + ion_mobility requires *calibrated/uncalibrated MGF/mzML.
         if (_analysisType == Analysis.MsFragger || _parentAnalysisType == Analysis.MsFragger)
@@ -744,6 +757,26 @@ public class PepXMLreader : BuildParser
                 }
             }
         }
+    }
+
+    /// <summary>MSFragger writes the mass of a precursor before and after it corrected it.</summary>
+    private void AddPrecursorMzError()
+    {
+        double observed = GetDoubleAttrValueOr("uncalibrated_precursor_neutral_mass", 0);
+        double corrected = GetDoubleAttrValueOr("precursor_neutral_mass", 0);
+        if (observed > 0 && corrected > 0 && _charge > 0)
+            _precursorMzErrors.Add(corrected / _charge + AminoAcidMasses.ProtonMass, (observed - corrected) / _charge);
+    }
+
+    /// <summary>
+    /// Writes where to look for the precursors of an MSFragger run. There is nothing to say about
+    /// the fragments, since MSFragger does not write how it corrected them.
+    /// </summary>
+    private void AddExtractionParameters(string specFileName)
+    {
+        int fileId = BlibMaker.GetFileId(BlibUtils.GetAbsoluteFilePath(specFileName), BlibMaker.GetCutoffScore());
+        if (fileId >= 0 && _precursorTolerance > 0 && !_isPrecursorToleranceInDaltons)
+            AddExtractionParameters(fileId, _precursorMzErrors.CreateParameters(_precursorTolerance), 1);
     }
 
     // cpp parity: PepXMLreader.cpp:359 — search_hit start. Only top-ranked hit goes in.
@@ -904,8 +937,14 @@ public class PepXMLreader : BuildParser
 
         if (!_isScoreLookup)
         {
+            string specFileName = GetSpecFileName();
             BuildTables(_scoreType, string.Empty, showSpecProgress: true, _workflowType);
+            if (_analysisType == Analysis.MsFragger || _parentAnalysisType == Analysis.MsFragger)
+                AddExtractionParameters(specFileName);
         }
+        _precursorMzErrors = new MzErrorCurve();
+        _precursorTolerance = 0;
+        _isPrecursorToleranceInDaltons = false;
 
         // cpp parity: PepXMLreader.cpp:510 — reset for the next msms_run_summary.
         _massType = 1;

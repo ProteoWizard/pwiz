@@ -84,6 +84,13 @@ public sealed class DiaNNSpecLibReader : BuildParser
     // Optional report column: the global protein-group q-value, written to Proteins.QValue.
     private const string GlobalPgQValueColumn = "Global.PG.Q.Value";
 
+    // Optional report columns: the errors of the m/z values DIA-NN observed before correcting them,
+    // for the precursor and for its best fragment.
+    private const string PrecursorMzColumn = "Precursor.Mz";
+    private const string PrecursorMzErrorColumn = "Ms1.Apex.Mz.Delta";
+    private const string FragmentMzColumn = "Best.Fr.Mz";
+    private const string FragmentMzErrorColumn = "Best.Fr.Mz.Delta";
+
     // cpp parity: DiaNNSpecLibReader.cpp:274 — entry flag bits. Only fFromFasta is referenced by
     // the cpp parseFile but we keep all three names for parity with the cpp source.
     [Flags]
@@ -233,6 +240,7 @@ public sealed class DiaNNSpecLibReader : BuildParser
         string firstRun = string.Empty;
         double scoreThreshold = GetScoreThreshold(BuildInput.GenericQValueInput);
         bool hasProteinQValues = false;
+        var mzErrorsByFileId = new Dictionary<int, FileMzErrors>();
 
         foreach (var row in ReadDiannReport(diannReportFilepath))
         {
@@ -294,6 +302,9 @@ public sealed class DiaNNSpecLibReader : BuildParser
                         FileId = (int)InsertSpectrumFilename(spectrumFilepath, insertAsIs: true, WorkflowType.Dia),
                     };
                     rtList.Add(psmRecord);
+                    if (!mzErrorsByFileId.TryGetValue(psmRecord.FileId, out var mzErrors))
+                        mzErrorsByFileId.Add(psmRecord.FileId, mzErrors = new FileMzErrors(Path.GetFileNameWithoutExtension(spectrumFilepath)));
+                    mzErrors.Add(row);
                     ++redundantPsmCount;
                 }
 
@@ -364,6 +375,8 @@ public sealed class DiaNNSpecLibReader : BuildParser
         _refSpectraIdBySpecIndex.Clear();
         BuildTables(PsmScoreType.GenericQValue);
 
+        AddExtractionParameters(diannReportFilepath, mzErrorsByFileId);
+
         // cpp parity: DiaNNSpecLibReader.cpp:1242 and 1289 — the RetentionTimes rows, one per
         // run that observed the entry. cpp wrote them before the spectra under the speclib index
         // and remapped them by SQL once the duplicate filtering had decided which spectra were
@@ -399,6 +412,60 @@ public sealed class DiaNNSpecLibReader : BuildParser
         _refSpectraIdBySpecIndex[psm.SpecIndex] = refSpectraId;
     }
 
+    // --- extraction parameters ------------------------------------------------------------
+
+    /// <summary>
+    /// Writes where DIA-NN looked for the peaks of each run. The offsets are estimated from the
+    /// report, since DIA-NN does not write its own, and the parameters of an MS level are left out
+    /// when the log does not say how accurate it was assumed to be.
+    /// </summary>
+    private void AddExtractionParameters(string reportPath, Dictionary<int, FileMzErrors> mzErrorsByFileId)
+    {
+        var log = DiannLog.ReadForReport(reportPath);
+        if (log == null)
+            return;
+        foreach (var (fileId, mzErrors) in mzErrorsByFileId)
+        {
+            AddLevel(log.GetMs1Accuracy(mzErrors.RunName), mzErrors.Precursors, 1);
+            AddLevel(log.GetMs2Accuracy(mzErrors.RunName), mzErrors.Fragments, 2);
+
+            void AddLevel(double? accuracyPpm, MzErrorCurve curve, int msLevel)
+            {
+                if (!accuracyPpm.HasValue)
+                    return;
+                AddExtractionParameters(fileId, curve.CreateParameters(accuracyPpm.Value) with
+                {
+                    Centroided = true, Extractor = ExtractionParameters.EXTRACTOR_BASE_PEAK
+                }, msLevel);
+            }
+        }
+    }
+
+    /// <summary>The m/z errors in the report rows of one run.</summary>
+    private sealed class FileMzErrors(string runName)
+    {
+        private const float MaxQValue = 0.01f;
+
+        public string RunName { get; } = runName;
+        public MzErrorCurve Precursors { get; } = new();
+        public MzErrorCurve Fragments { get; } = new();
+
+        public void Add(DiannReportRow row)
+        {
+            if (row.QValue > MaxQValue)
+                return;
+            Add(Precursors, row.PrecursorMz, row.PrecursorMzError);
+            Add(Fragments, row.FragmentMz, row.FragmentMzError);
+        }
+
+        private static void Add(MzErrorCurve curve, float mz, float error)
+        {
+            // An error of exactly zero means that there was no peak
+            if (mz > 0 && float.IsFinite(error) && error != 0)
+                curve.Add(mz, error);
+        }
+    }
+
     // --- sibling-report discovery -------------------------------------------------------
 
     /// <summary>
@@ -416,7 +483,11 @@ public sealed class DiaNNSpecLibReader : BuildParser
         float Rt,
         float RtStart,
         float RtEnd,
-        float Im);
+        float Im,
+        float PrecursorMz,
+        float PrecursorMzError,
+        float FragmentMz,
+        float FragmentMzError);
 
     /// <summary>
     /// Dispatch to <see cref="ReadDiannReportTsv"/> or <see cref="ReadDiannReportParquet"/>
@@ -457,6 +528,10 @@ public sealed class DiaNNSpecLibReader : BuildParser
         int colRtStop = MustFindColumn(hdrCols, "RT.Stop", reportPath);
         int colIm = MustFindColumn(hdrCols, "IM", reportPath);
         int minCols = Math.Max(Math.Max(colIm, colGlobalPgQValue), Math.Max(colRtStop, colGlobalQValue));
+        int colPrecursorMz = Array.IndexOf(hdrCols, PrecursorMzColumn);
+        int colPrecursorMzError = Array.IndexOf(hdrCols, PrecursorMzErrorColumn);
+        int colFragmentMz = Array.IndexOf(hdrCols, FragmentMzColumn);
+        int colFragmentMzError = Array.IndexOf(hdrCols, FragmentMzErrorColumn);
 
         string? line;
         while ((line = sr.ReadLine()) != null)
@@ -478,8 +553,17 @@ public sealed class DiaNNSpecLibReader : BuildParser
                 Rt: ParseFloat(cols[colRt]),
                 RtStart: ParseFloat(cols[colRtStart]),
                 RtEnd: ParseFloat(cols[colRtStop]),
-                Im: ParseFloat(cols[colIm]));
+                Im: ParseFloat(cols[colIm]),
+                PrecursorMz: ParseOptional(cols, colPrecursorMz),
+                PrecursorMzError: ParseOptional(cols, colPrecursorMzError),
+                FragmentMz: ParseOptional(cols, colFragmentMz),
+                FragmentMzError: ParseOptional(cols, colFragmentMzError));
         }
+    }
+
+    private static float ParseOptional(string[] cols, int col)
+    {
+        return col >= 0 && col < cols.Length && cols[col].Length > 0 ? ParseFloat(cols[col]) : float.NaN;
     }
 
     /// <summary>
@@ -516,6 +600,11 @@ public sealed class DiaNNSpecLibReader : BuildParser
         var rtStopField = MustFindParquetField(schema, "RT.Stop", reportPath);
         var imField = MustFindParquetField(schema, "IM", reportPath);
 
+        var precursorMzField = FindDataField(schema, PrecursorMzColumn);
+        var precursorMzErrorField = FindDataField(schema, PrecursorMzErrorColumn);
+        var fragmentMzField = FindDataField(schema, FragmentMzColumn);
+        var fragmentMzErrorField = FindDataField(schema, FragmentMzErrorColumn);
+
         for (int rg = 0; rg < reader.RowGroupCount; rg++)
         {
             using var rgReader = reader.OpenRowGroupReader(rg);
@@ -532,6 +621,10 @@ public sealed class DiaNNSpecLibReader : BuildParser
             float[] rtStart = await ReadFloatColumn(rgReader, rtStartField).ConfigureAwait(false);
             float[] rtStop = await ReadFloatColumn(rgReader, rtStopField).ConfigureAwait(false);
             float[] im = await ReadFloatColumn(rgReader, imField).ConfigureAwait(false);
+            float[]? precursorMz = await ReadOptionalFloatColumn(rgReader, precursorMzField).ConfigureAwait(false);
+            float[]? precursorMzError = await ReadOptionalFloatColumn(rgReader, precursorMzErrorField).ConfigureAwait(false);
+            float[]? fragmentMz = await ReadOptionalFloatColumn(rgReader, fragmentMzField).ConfigureAwait(false);
+            float[]? fragmentMzError = await ReadOptionalFloatColumn(rgReader, fragmentMzErrorField).ConfigureAwait(false);
 
             int n = fileName.Length;
             for (int i = 0; i < n; i++)
@@ -546,7 +639,11 @@ public sealed class DiaNNSpecLibReader : BuildParser
                     Rt: rt[i],
                     RtStart: rtStart[i],
                     RtEnd: rtStop[i],
-                    Im: im[i]);
+                    Im: im[i],
+                    PrecursorMz: precursorMz?[i] ?? float.NaN,
+                    PrecursorMzError: precursorMzError?[i] ?? float.NaN,
+                    FragmentMz: fragmentMz?[i] ?? float.NaN,
+                    FragmentMzError: fragmentMzError?[i] ?? float.NaN);
             }
         }
     }
@@ -627,6 +724,11 @@ public sealed class DiaNNSpecLibReader : BuildParser
                 boxed[i] = values[i];
         }
         return boxed;
+    }
+
+    private static async Task<float[]?> ReadOptionalFloatColumn(Parquet.ParquetRowGroupReader rgReader, Parquet.Schema.DataField? field)
+    {
+        return field is null ? null : await ReadFloatColumn(rgReader, field, float.NaN).ConfigureAwait(false);
     }
 
     /// <summary>
