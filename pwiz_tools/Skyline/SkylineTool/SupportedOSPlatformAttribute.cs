@@ -18,13 +18,14 @@
  */
 
 // ReSharper disable CheckNamespace
-#if NETFRAMEWORK
+#if !NET5_0_OR_GREATER
 namespace System.Runtime.Versioning
 {
     /// <summary>
-    /// .NET Framework, which the AI Connector's build of this assembly targets, has no
-    /// SupportedOSPlatformAttribute; this stands in so the Windows-only classes keep marking
-    /// themselves for the net10.0 build, where the platform analyzer reads it.
+    /// .NET Framework (the AI Connector's build of this assembly) and netstandard2.0 (the
+    /// JsonToolClient package) have no SupportedOSPlatformAttribute; this stands in so the
+    /// Windows-only classes keep marking themselves for the net10.0 build, where the platform
+    /// analyzer reads it.
     /// </summary>
     [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Constructor |
                     AttributeTargets.Enum | AttributeTargets.Event | AttributeTargets.Field |
