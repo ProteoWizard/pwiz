@@ -112,6 +112,7 @@ namespace pwiz.SkylineTestUtil
         public const string ZIP_INSIDE_ZIP = "ZIP inside ZIP does not seem to work on MACS2";
         public const string DOCKER_ROOT_CERTS = "Docker runners do not yet have access to the root certificates needed for Koina";
         public const string DOCKER_JAVA_FREETYPE = "Java cannot load its freetype.dll in Docker runners, which EncyclopeDia needs for its plots";
+        public const string DOCKER_VENDOR_READ = "A vendor reader reads the test's data differently in Docker runners (e.g. a scan ID not found)";
         public const string WEB_BROWSER_USE = "WebBrowser class throws UnauthorizedAccessException on Wine";
     }
 
