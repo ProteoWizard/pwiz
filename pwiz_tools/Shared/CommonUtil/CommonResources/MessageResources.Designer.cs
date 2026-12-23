@@ -462,6 +462,123 @@ namespace pwiz.Common.CommonResources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The notice of a newer version is off..
+        /// </summary>
+        public static string CommandLineUpdate_SetOff_The_notice_of_a_newer_version_is_off_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_SetOff_The_notice_of_a_newer_version_is_off_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The notice of a newer version is on..
+        /// </summary>
+        public static string CommandLineUpdate_SetOff_The_notice_of_a_newer_version_is_on_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_SetOff_The_notice_of_a_newer_version_is_on_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} {1} is the latest version..
+        /// </summary>
+        public static string CommandLineUpdate_TryGetNewerVersion__0___1__is_the_latest_version_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_TryGetNewerVersion__0___1__is_the_latest_version_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: Failed to check for a newer version of {0}: {1}.
+        /// </summary>
+        public static string CommandLineUpdate_TryGetNewerVersion_Error__Failed_to_check_for_a_newer_version_of__0____1_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_TryGetNewerVersion_Error__Failed_to_check_for_a_newer_version_of__0____1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Downloading {0}.
+        /// </summary>
+        public static string CommandLineUpdate_Update_Downloading__0_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Downloading__0_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: Failed to download {0}: {1}.
+        /// </summary>
+        public static string CommandLineUpdate_Update_Error__Failed_to_download__0____1_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Error__Failed_to_download__0____1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: The downloaded installer {0} is not signed by the publisher of this program and was not run..
+        /// </summary>
+        public static string CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_signed_by_the_publisher_of_this_program_and_was_not_run_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_signed_by_the_publisher_of_this_program_and_was_not_run_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: This copy of {0} was installed for all users. To upgrade it, run this command as an administrator, or download {1}.
+        /// </summary>
+        public static string CommandLineUpdate_Update_Error__This_copy_of__0__was_installed_for_all_users__To_upgrade_it__run_this_command_as_an_administrator__or_download__1_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Error__This_copy_of__0__was_installed_for_all_users__To_upgrade_it__run_this_command_as_an_administrator__or_download__1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Installing {0} {1}.
+        /// </summary>
+        public static string CommandLineUpdate_Update_Installing__0___1_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Installing__0___1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} {1} is available..
+        /// </summary>
+        public static string CommandLineUpdate_WriteAvailable__0___1__is_available_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_WriteAvailable__0___1__is_available_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to To upgrade from {0}: {1}.
+        /// </summary>
+        public static string CommandLineUpdate_WriteAvailable_To_upgrade_from__0____1_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_WriteAvailable_To_upgrade_from__0____1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to To turn off this notice: {0}.
+        /// </summary>
+        public static string CommandLineUpdate_WriteNotice_To_turn_off_this_notice___0_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_WriteNotice_To_turn_off_this_notice___0_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Newer versions are checked for only by a copy that an installer installed..
+        /// </summary>
+        public static string CommandLineUpdate_WriteNotInstalled_Newer_versions_are_checked_for_only_by_a_copy_that_an_installer_installed_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_WriteNotInstalled_Newer_versions_are_checked_for_only_by_a_copy_that_an_installer_installed_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The update information at {0} could not be read..
         /// </summary>
         public static string PublishedVersionChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_ {

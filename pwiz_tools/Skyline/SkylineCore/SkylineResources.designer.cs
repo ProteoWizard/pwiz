@@ -1434,69 +1434,6 @@ namespace pwiz.Skyline {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} {1} is the latest version..
-        /// </summary>
-        public static string CommandLineUpdateNotice_CheckNow__0___1__is_the_latest_version_ {
-            get {
-                return ResourceManager.GetString("CommandLineUpdateNotice_CheckNow__0___1__is_the_latest_version_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Error: Failed to check for a newer version of {0}: {1}.
-        /// </summary>
-        public static string CommandLineUpdateNotice_CheckNow_Error__Failed_to_check_for_a_newer_version_of__0____1_ {
-            get {
-                return ResourceManager.GetString("CommandLineUpdateNotice_CheckNow_Error__Failed_to_check_for_a_newer_version_of__0____1_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0} {1} is available; this is {2}. To install it, start {0} and choose Help &gt; Check for Updates..
-        /// </summary>
-        public static string CommandLineUpdateNotice_GetAvailableMessage__0___1__is_available__this_is__2___To_install_it__start__0__and_choose_Help___Check_for_Updates_ {
-            get {
-                return ResourceManager.GetString("CommandLineUpdateNotice_GetAvailableMessage__0___1__is_available__this_is__2___To_install_it__start__0__and_choose_Help___Check_for_Updates_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The notice of a newer version is off..
-        /// </summary>
-        public static string CommandLineUpdateNotice_SetOff_The_notice_of_a_newer_version_is_off_ {
-            get {
-                return ResourceManager.GetString("CommandLineUpdateNotice_SetOff_The_notice_of_a_newer_version_is_off_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The notice of a newer version is on..
-        /// </summary>
-        public static string CommandLineUpdateNotice_SetOff_The_notice_of_a_newer_version_is_on_ {
-            get {
-                return ResourceManager.GetString("CommandLineUpdateNotice_SetOff_The_notice_of_a_newer_version_is_on_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to To turn off this notice: {0}.
-        /// </summary>
-        public static string CommandLineUpdateNotice_WriteNotice_To_turn_off_this_notice___0_ {
-            get {
-                return ResourceManager.GetString("CommandLineUpdateNotice_WriteNotice_To_turn_off_this_notice___0_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Newer versions are checked for only by a copy that the Skyline installer installed..
-        /// </summary>
-        public static string CommandLineUpdateNotice_WriteNotInstalled_Newer_versions_are_checked_for_only_by_a_copy_that_the_Skyline_installer_installed_ {
-            get {
-                return ResourceManager.GetString("CommandLineUpdateNotice_WriteNotInstalled_Newer_versions_are_checked_for_only_by_a_copy_that_the_Skyline_installer_installed_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Error: Failure occurred. Exiting....
         /// </summary>
         public static string CommandLine_Run_Error__Failure_occurred__Exiting___ {

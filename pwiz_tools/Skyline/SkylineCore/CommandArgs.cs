@@ -344,6 +344,7 @@ namespace pwiz.Skyline
         public static readonly Argument ARG_VERBOSE_ERRORS =
             new Argument(@"verbose-errors", (c, p) => c._out.IsVerboseExceptions = true);
         public static readonly Argument ARG_CHECK_FOR_UPDATE = new Argument(@"check-for-update", (c, p) => c.CheckForUpdate());
+        public static readonly Argument ARG_UPDATE = new Argument(@"update", (c, p) => c.Update());
         public static readonly Argument ARG_UPDATE_NOTICE = new Argument(@"update-notice",
             new[] { ARG_VALUE_UPDATE_NOTICE_ON, ARG_VALUE_UPDATE_NOTICE_OFF },
             (c, p) => c.SetUpdateNotice(p.IsValue(ARG_VALUE_UPDATE_NOTICE_OFF)));
@@ -359,7 +360,7 @@ namespace pwiz.Skyline
         private static readonly ArgumentGroup GROUP_GENERAL_IO = new ArgumentGroup(() => CommandArgUsage.CommandArgs_GROUP_GENERAL_IO_General_input_output, true,
             ARG_IN, ARG_OPEN, ARG_SAVE, ARG_SAVE_SETTINGS, ARG_OUT, ARG_SAVE_AS, ARG_SAVE_COMPACT_FORMAT, ARG_NEW, ARG_OVERWRITE,
             ARG_DISCARD_CHANGES, ARG_SHARE_ZIP, ARG_SHARE_TYPE, ARG_BATCH, ARG_DIR, ARG_TIMESTAMP, ARG_MEMSTAMP,
-            ARG_LOG_FILE, ARG_CULTURE, ARG_HELP, ARG_VERSION, ARG_VERBOSE_ERRORS, ARG_CHECK_FOR_UPDATE, ARG_UPDATE_NOTICE)
+            ARG_LOG_FILE, ARG_CULTURE, ARG_HELP, ARG_VERSION, ARG_VERBOSE_ERRORS, ARG_CHECK_FOR_UPDATE, ARG_UPDATE, ARG_UPDATE_NOTICE)
         {
             Validate = c => c.ValidateGeneralArgs()
         };
@@ -372,24 +373,36 @@ namespace pwiz.Skyline
         }
         private bool CheckForUpdate()
         {
-            var updateNotice = CommandLineUpdateNotice.Installed;
-            // A check that fails has reported its error, and ends the run as a failure
-            if (updateNotice != null && !updateNotice.CheckNow(_out))
-                return false;
-            if (updateNotice == null)
-                CommandLineUpdateNotice.WriteNotInstalled(_out);
-            UsageShown = true;  // Keep from showing the full usage table
-            return true;
+            return RunUpdateCommand(updateNotice => updateNotice.CheckNow(_out));
         }
 
-        private void SetUpdateNotice(bool off)
+        private bool Update()
         {
-            UsageShown = true;  // Keep from showing the full usage table
-            var updateNotice = CommandLineUpdateNotice.Installed;
-            if (updateNotice != null)
+            return RunUpdateCommand(updateNotice => updateNotice.Update(_out));
+        }
+
+        private bool SetUpdateNotice(bool off)
+        {
+            return RunUpdateCommand(updateNotice =>
+            {
                 updateNotice.SetOff(off, _out);
-            else
-                CommandLineUpdateNotice.WriteNotInstalled(_out);
+                return true;
+            });
+        }
+
+        /// <summary>
+        /// A command about newer versions, which is only for an installed copy. One that
+        /// fails has reported its error, and ends the run as a failure.
+        /// </summary>
+        private bool RunUpdateCommand(Func<CommandLineUpdate, bool> command)
+        {
+            var updateNotice = CommandLineUpdateNotice.Installed;
+            if (updateNotice == null)
+                CommandLineUpdate.WriteNotInstalled(_out);
+            else if (!command(updateNotice))
+                return false;
+            UsageShown = true;  // Keep from showing the full usage table
+            return true;
         }
 
         private void VersionPwiz()

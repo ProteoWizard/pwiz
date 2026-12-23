@@ -22,8 +22,10 @@ using System;
 using System.IO;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.CommonResources;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest
@@ -170,17 +172,24 @@ namespace pwiz.SkylineTest
             const string commandName = "NoticeTestCmd";
             const string productName = PRODUCT_NAME + " Cmd";
             var checkerBefore = _checker;
-            _checker = new PublishedVersionChecker(productName, INSTALL_URL, CURRENT_VERSION);
-            var installed = new CommandLineUpdateNotice(_checker, folder, commandName);
+            var checker = new TestInstallerChecker(productName, INSTALL_URL, CURRENT_VERSION);
+            _checker = checker;
+            var installed = CommandLineUpdateNotice.Create(checker, folder, commandName);
             var installedBefore = CommandLineUpdateNotice.Installed;
+            string checkArgument = CommandArgs.ARG_CHECK_FOR_UPDATE.ArgumentText;
+            string updateArgument = CommandArgs.ARG_UPDATE.ArgumentText;
+            string offArgument = CommandArgs.ARG_UPDATE_NOTICE + CommandArgs.ARG_VALUE_UPDATE_NOTICE_OFF;
             try
             {
                 // Not an installation: nothing is asked
                 CommandLineUpdateNotice.Installed = null;
                 using (HttpClientTestHelper.SimulateHttp404())
                 {
-                    AssertEx.Contains(RunCommand(CommandArgs.ARG_CHECK_FOR_UPDATE.ArgumentText),
-                        SkylineResources.CommandLineUpdateNotice_WriteNotInstalled_Newer_versions_are_checked_for_only_by_a_copy_that_the_Skyline_installer_installed_);
+                    foreach (var argument in new[] { checkArgument, updateArgument, offArgument })
+                    {
+                        AssertEx.Contains(RunCommand(argument),
+                            MessageResources.CommandLineUpdate_WriteNotInstalled_Newer_versions_are_checked_for_only_by_a_copy_that_an_installer_installed_);
+                    }
                 }
 
                 CommandLineUpdateNotice.Installed = installed;
@@ -188,37 +197,69 @@ namespace pwiz.SkylineTest
                 using (HttpClientTestHelper.SimulateHttp404())
                 {
                     // The failure names the product, ahead of whatever the server said
-                    string failedFormat = SkylineResources.CommandLineUpdateNotice_CheckNow_Error__Failed_to_check_for_a_newer_version_of__0____1_;
-                    AssertEx.Contains(RunCommand(false, CommandArgs.ARG_CHECK_FOR_UPDATE.ArgumentText),
-                        string.Format(failedFormat, productName, string.Empty));
+                    string failed = string.Format(
+                        MessageResources.CommandLineUpdate_TryGetNewerVersion_Error__Failed_to_check_for_a_newer_version_of__0____1_,
+                        productName, string.Empty);
+                    AssertEx.Contains(RunCommand(false, checkArgument), failed);
+                    AssertEx.Contains(RunCommand(false, updateArgument), failed);
                 }
+                string latest = string.Format(MessageResources.CommandLineUpdate_TryGetNewerVersion__0___1__is_the_latest_version_,
+                    productName, CURRENT_VERSION);
                 using (Publish(CURRENT_VERSION))
                 {
-                    AssertEx.Contains(RunCommand(CommandArgs.ARG_CHECK_FOR_UPDATE.ArgumentText),
-                        string.Format(SkylineResources.CommandLineUpdateNotice_CheckNow__0___1__is_the_latest_version_, productName, CURRENT_VERSION));
+                    AssertEx.Contains(RunCommand(checkArgument), latest);
+                    AssertEx.Contains(RunCommand(updateArgument), latest);
                 }
                 Assert.AreEqual(string.Empty, GetNotice(installed));
+                Assert.IsNull(checker.InstallerRun);
 
-                string available = string.Format(
-                    SkylineResources.CommandLineUpdateNotice_GetAvailableMessage__0___1__is_available__this_is__2___To_install_it__start__0__and_choose_Help___Check_for_Updates_,
-                    productName, NEWER_VERSION, CURRENT_VERSION);
+                // A newer version, and what to type to get it
+                string available = TextUtil.LineSeparate(
+                    string.Format(MessageResources.CommandLineUpdate_WriteAvailable__0___1__is_available_, productName, NEWER_VERSION),
+                    string.Format(MessageResources.CommandLineUpdate_WriteAvailable_To_upgrade_from__0____1_, CURRENT_VERSION,
+                        commandName + @" " + updateArgument));
                 using (Publish(NEWER_VERSION))
                 {
-                    AssertEx.Contains(RunCommand(CommandArgs.ARG_CHECK_FOR_UPDATE.ArgumentText), available);
+                    AssertEx.Contains(RunCommand(checkArgument), available);
                 }
                 // A later run reports it without asking, and says how to stop being told
-                string offArgument = CommandArgs.ARG_UPDATE_NOTICE + CommandArgs.ARG_VALUE_UPDATE_NOTICE_OFF;
+                string turnOff = string.Format(MessageResources.CommandLineUpdate_WriteNotice_To_turn_off_this_notice___0_,
+                    commandName + @" " + offArgument);
                 using (HttpClientTestHelper.SimulateHttp404())
                 {
-                    AssertEx.Contains(GetNotice(installed), available, commandName + @" " + offArgument);
+                    AssertEx.Contains(GetNotice(installed), TextUtil.LineSeparate(available, turnOff));
                 }
 
                 AssertEx.Contains(RunCommand(offArgument),
-                    SkylineResources.CommandLineUpdateNotice_SetOff_The_notice_of_a_newer_version_is_off_);
+                    MessageResources.CommandLineUpdate_SetOff_The_notice_of_a_newer_version_is_off_);
                 Assert.AreEqual(string.Empty, GetNotice(installed));
                 AssertEx.Contains(RunCommand(CommandArgs.ARG_UPDATE_NOTICE + CommandArgs.ARG_VALUE_UPDATE_NOTICE_ON),
-                    SkylineResources.CommandLineUpdateNotice_SetOff_The_notice_of_a_newer_version_is_on_);
+                    MessageResources.CommandLineUpdate_SetOff_The_notice_of_a_newer_version_is_on_);
                 AssertEx.Contains(GetNotice(installed), available);
+
+                using (Publish(NEWER_VERSION))
+                {
+                    // Someone who cannot replace the files is told where the installer is
+                    installed.CanReplaceInstallation = false;
+                    AssertEx.Contains(RunCommand(false, updateArgument), checker.GetInstallerUri(NEWER_VERSION).AbsoluteUri);
+                    Assert.IsNull(checker.InstallerDownloaded);
+                    installed.CanReplaceInstallation = true;
+
+                    // An installer that the publisher did not sign is not run
+                    checker.Trusted = false;
+                    string installerName = checker.GetInstallerFileName(NEWER_VERSION);
+                    AssertEx.Contains(RunCommand(false, updateArgument), string.Format(
+                        MessageResources.CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_signed_by_the_publisher_of_this_program_and_was_not_run_,
+                        installerName));
+                    Assert.AreEqual(NEWER_VERSION, checker.InstallerDownloaded);
+                    Assert.IsNull(checker.InstallerRun);
+
+                    checker.Trusted = true;
+                    AssertEx.Contains(RunCommand(updateArgument),
+                        string.Format(MessageResources.CommandLineUpdate_Update_Downloading__0_, installerName),
+                        string.Format(MessageResources.CommandLineUpdate_Update_Installing__0___1_, productName, NEWER_VERSION));
+                    Assert.AreEqual(installerName, Path.GetFileName(checker.InstallerRun));
+                }
             }
             finally
             {
@@ -228,11 +269,43 @@ namespace pwiz.SkylineTest
             }
         }
 
-        private static string GetNotice(CommandLineUpdateNotice updateNotice)
+        private static string GetNotice(CommandLineUpdate update)
         {
             var writer = new StringWriter();
-            updateNotice.WriteNotice(writer);
+            update.WriteNotice(writer);
             return writer.ToString();
+        }
+
+        /// <summary>
+        /// Downloads and runs nothing, and remembers what it was asked to.
+        /// </summary>
+        private class TestInstallerChecker : PublishedVersionChecker
+        {
+            public TestInstallerChecker(string productName, string installUrl, Version currentVersion)
+                : base(productName, installUrl, currentVersion)
+            {
+                Trusted = true;
+            }
+
+            public bool Trusted { get; set; }
+            public Version InstallerDownloaded { get; private set; }
+            public string InstallerRun { get; private set; }
+
+            public override string DownloadInstaller(IProgressMonitor progressMonitor, Version version)
+            {
+                InstallerDownloaded = version;
+                return Path.Combine(Path.GetTempPath(), GetInstallerFileName(version));
+            }
+
+            public override bool IsTrustedInstaller(string installerPath)
+            {
+                return Trusted;
+            }
+
+            public override void RunInstaller(string installerPath)
+            {
+                InstallerRun = installerPath;
+            }
         }
 
         private static void VerifyRecord(UpdateNotice notice, Version expectedNewer, bool expectedDue)

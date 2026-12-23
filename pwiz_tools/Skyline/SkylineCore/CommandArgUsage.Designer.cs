@@ -2254,6 +2254,15 @@ namespace pwiz.Skyline {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Installs the newer version when one has been published: downloads its installer, checks that it is signed by the publisher of this program, and starts it..
+        /// </summary>
+        public static string _update {
+            get {
+                return ResourceManager.GetString("_update", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Turns off, or back on, the notice of a newer version and the checks behind it, for this user..
         /// </summary>
         public static string _update_notice {

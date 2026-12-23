@@ -19,6 +19,7 @@
  */
 
 using System;
+using System.Diagnostics;
 using System.IO;
 using Newtonsoft.Json.Linq;
 using pwiz.Common.CommonResources;
@@ -37,6 +38,9 @@ namespace pwiz.Common.SystemUtil
     {
         public const string MANIFEST_EXTENSION = ".json";
         public const string VERSION_PROPERTY = "version";
+        public const string NO_NET_RUNTIME_INFIX = "-NoNetRuntime";
+        public const string INSTALLER_INFIX = "-Setup-";
+        public const string INSTALLER_EXTENSION = ".exe";
 
         public PublishedVersionChecker(string productName, string installUrl, Version currentVersion)
         {
@@ -118,6 +122,73 @@ namespace pwiz.Common.SystemUtil
             using var httpClient = new HttpClientWithProgress(progressMonitor);
             httpClient.DownloadFile(GetPublishedUri(fileName), filePath);
             return filePath;
+        }
+
+        /// <summary>
+        /// Whether this installation runs on a .NET runtime installed on the machine, and so is
+        /// offered the installer without one, keeping the kind of installation the user chose.
+        /// </summary>
+        public bool NoNetRuntime { get; set; }
+
+        /// <summary>
+        /// Whether this installation was installed "for me", rather than for everyone.
+        /// </summary>
+        public bool CurrentUserInstallation { get; set; }
+
+        /// <summary>
+        /// A version's installer is ProductName-Setup-version.exe, which carries its own .NET
+        /// runtime, or ProductName-NoNetRuntime-Setup-version.exe, which needs one installed.
+        /// </summary>
+        public string GetInstallerFileName(Version version)
+        {
+            string variant = NoNetRuntime ? NO_NET_RUNTIME_INFIX : string.Empty;
+            return ProductName + variant + INSTALLER_INFIX + version + INSTALLER_EXTENSION;
+        }
+
+        public Uri GetInstallerUri(Version version)
+        {
+            return GetPublishedUri(GetInstallerFileName(version));
+        }
+
+        /// <summary>
+        /// True if a downloaded installer may be run: it is signed by the publisher that signed
+        /// this program (see <see cref="AuthenticodeSignature.IsTrustedInstaller"/>).
+        /// </summary>
+        public virtual bool IsTrustedInstaller(string installerPath)
+        {
+            // The installers are for Windows, and so is the way their signatures are read
+            if (!OperatingSystem.IsWindows())
+                return false;
+            using var process = Process.GetCurrentProcess();
+            return AuthenticodeSignature.IsTrustedInstaller(installerPath, process.MainModule?.FileName);
+        }
+
+        /// <summary>
+        /// Downloads the given version's installer into the temporary folder and returns its path.
+        /// </summary>
+        public virtual string DownloadInstaller(IProgressMonitor progressMonitor, Version version)
+        {
+            return DownloadPublishedFile(progressMonitor, GetInstallerFileName(version));
+        }
+
+        /// <summary>
+        /// Starts a downloaded installer with no questions: /SILENT shows only its progress.
+        /// The install mode is this installation's, so that the installer replaces it instead
+        /// of putting a second one beside it; an installation for everyone needs the
+        /// administrator rights its owner already has.
+        /// </summary>
+        public virtual void RunInstaller(string installerPath)
+        {
+            StartInstaller(installerPath);
+        }
+
+        protected void StartInstaller(string installerPath, string moreArguments = null)
+        {
+            string arguments = @"/SILENT /SUPPRESSMSGBOXES /NORESTART " +
+                               (CurrentUserInstallation ? @"/CURRENTUSER" : @"/ALLUSERS");
+            if (!string.IsNullOrEmpty(moreArguments))
+                arguments += @" " + moreArguments;
+            Process.Start(new ProcessStartInfo(installerPath, arguments) { UseShellExecute = true });
         }
     }
 }

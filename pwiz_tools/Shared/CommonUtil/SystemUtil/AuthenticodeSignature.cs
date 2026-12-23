@@ -17,29 +17,31 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using pwiz.Common.SystemUtil.PInvoke;
 
-namespace pwiz.Skyline.UtilUI
+namespace pwiz.Common.SystemUtil
 {
     /// <summary>
-    /// Authenticode signatures of executable files, for deciding whether an installer Skyline
+    /// Authenticode signatures of executable files, for deciding whether an installer a program
     /// downloaded may be run. ClickOnce checked the publisher of every update itself; an
-    /// installer downloaded and started by Skyline is checked here instead.
+    /// installer downloaded and started by the program is checked here instead.
     /// </summary>
+    [SupportedOSPlatform("windows")]
     public static class AuthenticodeSignature
     {
         /// <summary>
-        /// True if the installer may be run by the Skyline whose executable is given: it has a
+        /// True if the installer may be run by the program whose executable is given: it has a
         /// valid signature from the publisher that signed that executable. The publisher is
         /// compared by name, not by certificate, because the certificate is replaced every
-        /// year while its name stays. A Skyline that is not signed itself, as a developer's or
+        /// year while its name stays. A program that is not signed itself, as a developer's or
         /// a test build is not, has no publisher to hold an installer to and accepts any.
         /// </summary>
-        public static bool IsTrustedInstaller(string installerPath, string skylineExePath)
+        public static bool IsTrustedInstaller(string installerPath, string programExePath)
         {
-            string publisher = GetPublisher(skylineExePath);
+            string publisher = GetPublisher(programExePath);
             if (publisher == null)
                 return true;
             return Equals(publisher, GetPublisher(installerPath));
