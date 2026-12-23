@@ -3710,15 +3710,6 @@ namespace pwiz.Skyline {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The update information at {0} could not be read..
-        /// </summary>
-        public static string UpdateChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_ {
-            get {
-                return ResourceManager.GetString("UpdateChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Downloading the {0} installer.
         /// </summary>
         public static string UpgradeManager_Install_Downloading_the__0__installer {

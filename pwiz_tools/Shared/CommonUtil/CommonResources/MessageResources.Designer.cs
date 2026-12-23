@@ -462,6 +462,15 @@ namespace pwiz.Common.CommonResources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The update information at {0} could not be read..
+        /// </summary>
+        public static string PublishedVersionChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_ {
+            get {
+                return ResourceManager.GetString("PublishedVersionChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The {0} step could not reload its results from the intermediate files (exit code {1})..
         /// </summary>
         public static string RehydrateFailedException_The__0__step_could_not_reload_its_results_from_the_intermediate_files__exit_code__1___ {

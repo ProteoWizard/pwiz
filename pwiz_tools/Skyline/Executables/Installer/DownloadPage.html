@@ -14,11 +14,13 @@
     index.html           one product per folder; the product is the folder's name
 
   The page finds <ProductName>.json beside itself, reads the published version
-  from it, and links to <ProductName>-Setup-<version>.exe and the portable
-  <ProductName>-<version>.zip, which carry their own .NET runtime, and to
-  <ProductName>-NoNetRuntime-Setup-<version>.exe and
-  <ProductName>-NoNetRuntime-<version>.zip, which do not. Nothing here needs
-  editing per product or per version.
+  from it, and links to that release's installer and portable .zip, which carry
+  their own .NET runtime, and to the installer and .zip that do not. It takes
+  the files from the manifest's list of releases (see
+  scripts/misc/Publish-InstallerRelease.ps1); a manifest holding only the
+  version, as build.ps1 writes it, gives the names
+  <ProductName>-[NoNetRuntime-][Setup-]<version>. Nothing here needs editing
+  per product or per version.
 -->
 <style>
   :root {
@@ -100,6 +102,34 @@
     return new URL(folder + encodeURIComponent(fileName), window.location.href).href;
   }
 
+  // The current release's Windows file of one kind, from the manifest's list of releases.
+  // A manifest holding only the version has no list: the name then follows from the version.
+  function currentFile(manifest, kind, runtime, nameFromVersion) {
+    var releases = Array.isArray(manifest.releases) ? manifest.releases : [];
+    for (var i = 0; i < releases.length; i++) {
+      var release = releases[i];
+      if (!release || release.version !== manifest.version || !Array.isArray(release.files))
+        continue;
+      for (var j = 0; j < release.files.length; j++) {
+        var file = release.files[j];
+        if (file && typeof file.name === "string" && file.kind === kind &&
+            (file.platform || "win-x64") === "win-x64" && (file.runtime || "bundled") === runtime)
+          return file;
+      }
+    }
+    return { name: nameFromVersion };
+  }
+
+  // "name (104 MB, SHA-256 ...)" as far as the manifest says
+  function describeFile(file) {
+    var facts = [];
+    if (typeof file.size === "number")
+      facts.push((file.size / 1048576).toFixed(1) + " MB");
+    if (typeof file.sha256 === "string")
+      facts.push("SHA-256 " + file.sha256);
+    return facts.length ? " (" + facts.join(", ") + ")" : "";
+  }
+
   function show(id, text) {
     document.getElementById(id).textContent = text;
   }
@@ -131,7 +161,9 @@
       .then(function (manifest) {
         if (!manifest || typeof manifest.version !== "string")
           throw new Error("The version file " + manifestUrl + " does not say what the latest version is.");
-        var fileName = published.product + "-Setup-" + manifest.version + ".exe";
+        var setup = currentFile(manifest, "installer", "bundled",
+          published.product + "-Setup-" + manifest.version + ".exe");
+        var fileName = setup.name;
         var installerUrl = publishedUrl(published.folder, fileName);
         show("version", "Latest version " + manifest.version);
         var link = document.createElement("a");
@@ -140,7 +172,8 @@
         link.textContent = "Download " + published.product + " " + manifest.version;
         document.getElementById("link").appendChild(link);
 
-        var zipName = published.product + "-" + manifest.version + ".zip";
+        var zipFile = currentFile(manifest, "zip", "bundled", published.product + "-" + manifest.version + ".zip");
+        var zipName = zipFile.name;
         var zip = document.getElementById("zip");
         zip.textContent = "Or run it without installing: ";
         var zipLink = document.createElement("a");
@@ -153,8 +186,12 @@
         zip.hidden = false;
 
         // The same two without the private runtime, for computers that have it installed.
-        var lightSetupName = published.product + "-NoNetRuntime-Setup-" + manifest.version + ".exe";
-        var lightZipName = published.product + "-NoNetRuntime-" + manifest.version + ".zip";
+        var lightSetup = currentFile(manifest, "installer", "none",
+          published.product + "-NoNetRuntime-Setup-" + manifest.version + ".exe");
+        var lightZip = currentFile(manifest, "zip", "none",
+          published.product + "-NoNetRuntime-" + manifest.version + ".zip");
+        var lightSetupName = lightSetup.name;
+        var lightZipName = lightZip.name;
         var light = document.getElementById("light");
         light.textContent = "Both carry their own copy of the .NET runtime, so nothing needs to be installed first " +
           "and no administrator rights are needed. If the .NET 10 Desktop Runtime is already installed, " +
@@ -173,12 +210,12 @@
 
         var detail = document.getElementById("detail");
         detail.innerHTML = "Installer: <code></code><br>Zip: <code></code><br>" +
-          "Without the .NET runtime: <code></code>, <code></code>";
+          "Without the .NET runtime: <code></code><br><code></code>";
         var codes = detail.querySelectorAll("code");
-        codes[0].textContent = fileName;
-        codes[1].textContent = zipName;
-        codes[2].textContent = lightSetupName;
-        codes[3].textContent = lightZipName;
+        codes[0].textContent = fileName + describeFile(setup);
+        codes[1].textContent = zipName + describeFile(zipFile);
+        codes[2].textContent = lightSetupName + describeFile(lightSetup);
+        codes[3].textContent = lightZipName + describeFile(lightZip);
         detail.hidden = false;
       })
       .catch(function (e) {
