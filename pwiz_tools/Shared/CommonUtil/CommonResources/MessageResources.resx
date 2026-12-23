@@ -274,6 +274,12 @@
   <data name="CommandLineUpdate_WriteNotice_To_turn_off_this_notice___0_" xml:space="preserve">
     <value>To turn off this notice: {0}</value>
   </data>
+  <data name="CommandLineUpdate_WriteNotAlone_Error___0__must_be_the_only_argument_on_the_command_line_" xml:space="preserve">
+    <value>Error: {0} must be the only argument on the command line.</value>
+  </data>
+  <data name="CommandLineUpdate_WriteNotInBatch_Error___0__cannot_be_used_in_a_file_of_batch_commands_" xml:space="preserve">
+    <value>Error: {0} cannot be used in a file of batch commands.</value>
+  </data>
   <data name="CommandLineUpdate_WriteNotCommandLine_Newer_versions_are_checked_for_and_installed_from_the_command_line_only_by_the_command_line_program_" xml:space="preserve">
     <value>Newer versions are checked for and installed from the command line only by the command-line program.</value>
   </data>

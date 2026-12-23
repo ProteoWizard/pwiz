@@ -371,33 +371,62 @@ namespace pwiz.Skyline
             _out.WriteLine(Install.ProgramNameAndVersion);
             VersionPwiz();
         }
-        private bool CheckForUpdate()
+        private void CheckForUpdate()
         {
-            return RunUpdateCommand(updateNotice => updateNotice.CheckNow(_out));
+            SetUpdateCommand(ARG_CHECK_FOR_UPDATE, updateNotice => updateNotice.CheckNow(_out));
         }
 
-        private bool Update()
+        private void Update()
         {
-            return RunUpdateCommand(updateNotice => updateNotice.Update(_out));
+            SetUpdateCommand(ARG_UPDATE, updateNotice => updateNotice.Update(_out));
         }
 
-        private bool SetUpdateNotice(bool off)
+        private void SetUpdateNotice(bool off)
         {
-            return RunUpdateCommand(updateNotice =>
+            SetUpdateCommand(ARG_UPDATE_NOTICE, updateNotice =>
             {
                 updateNotice.SetOff(off, _out);
                 return true;
             });
         }
 
+        // A command about newer versions is run once the whole command line has been read,
+        // since it must be all there is on it
+        private Argument _updateArgument;
+        private Func<CommandLineUpdate, bool> _updateCommand;
+
+        private void SetUpdateCommand(Argument argument, Func<CommandLineUpdate, bool> command)
+        {
+            _updateArgument = argument;
+            _updateCommand = command;
+        }
+
+        /// <summary>
+        /// True for a line of a file of batch commands, where a command about newer versions
+        /// is refused: the lines after it would run while an installer replaced the program.
+        /// </summary>
+        public bool IsBatchLine { get; set; }
+
         /// <summary>
         /// A command about newer versions, which is only for an installed copy of the
-        /// command-line program. It is the whole run: nothing else on the command line is
-        /// done, least of all while an installer replaces the program. One that fails has
-        /// reported its error, and ends the run as a failure.
+        /// command-line program. It is the whole run, and refused beside other arguments
+        /// rather than run without them, or with them while an installer replaces the
+        /// program. One that fails has reported its error, and ends the run as a failure.
         /// </summary>
-        private bool RunUpdateCommand(Func<CommandLineUpdate, bool> command)
+        private bool RunUpdateCommand(Func<CommandLineUpdate, bool> command, int argumentCount)
         {
+            if (argumentCount > 1)
+            {
+                CommandLineUpdate.WriteNotAlone(_out, _updateArgument.ArgumentText);
+                UsageShown = false; // A failure, whatever came with it
+                return false;
+            }
+            if (IsBatchLine)
+            {
+                CommandLineUpdate.WriteNotInBatch(_out, _updateArgument.ArgumentText);
+                UsageShown = false; // A failure, whatever came with it
+                return false;
+            }
             var updateNotice = CommandLineUpdateNotice.Installed;
             if (updateNotice == null && !CommandLineUpdateNotice.IsCommandLineProgram)
                 CommandLineUpdate.WriteNotCommandLine(_out);
@@ -2840,9 +2869,12 @@ namespace pwiz.Skyline
             // The shared parser under the default grammar: Skyline's strict --name=value, which
             // ignores a bare word and refuses a value outside an argument's declared list.
             _seenArguments.Clear();
+            _updateCommand = null;
             var parser = new CommandLineParser<CommandArgs>(AllArguments);
             if (!parser.Parse(this, args))
                 return false;
+            if (_updateCommand != null)
+                return RunUpdateCommand(_updateCommand, parser.SeenArguments.Count);
             foreach (var seenArgument in parser.SeenArguments)
                 _seenArguments.Add(seenArgument);
 

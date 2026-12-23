@@ -184,16 +184,19 @@ namespace pwiz.Common.SystemUtil
             // that start now find a check under way, and a check that fails, or that the end
             // of the run cuts short, is not repeated by every run that follows.
             var tried = UtcNow();
+            bool isOff;
             lock (_writeLock)
             {
                 var record = ReadRecord();
-                WriteRecord(new Record(record?.Latest, record?.Checked, tried, record?.IsOff ?? false));
+                isOff = record?.IsOff ?? false;
+                WriteRecord(new Record(record?.Latest, record?.Checked, tried, isOff));
             }
             var published = _checker.DownloadPublishedVersion();
             lock (_writeLock)
             {
-                // Read again for a notice turned off or on while the answer was on its way
-                WriteRecord(new Record(published, UtcNow(), tried, ReadRecord()?.IsOff ?? false));
+                // Read again for a notice turned off or on while the answer was on its way,
+                // and when the record cannot be read just now, off stays off
+                WriteRecord(new Record(published, UtcNow(), tried, ReadRecord()?.IsOff ?? isOff));
             }
             return published;
         }

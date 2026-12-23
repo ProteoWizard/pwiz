@@ -312,9 +312,15 @@ namespace pwiz.Osprey
                 try
                 {
                     config = OspreyCommandArgs.ParseArgs(args, out librarySettings);
-                    // A command about a newer version of Osprey is the whole command line
+                    // A command about a newer version of Osprey is the whole command line, and
+                    // refused beside other arguments rather than run without them
                     if (config.UpdateCommand.HasValue)
                     {
+                        if (config.UpdateCommandNotAlone != null)
+                        {
+                            CommandLineUpdate.WriteNotAlone(_out, config.UpdateCommandNotAlone);
+                            return EXIT_CODE_FAILURE_TO_START;
+                        }
                         // What it says is the answer, so no notice of the same thing after it
                         _updateNotice = null;
                         return OspreyUpdate.RunCommand(config.UpdateCommand.Value, _out);

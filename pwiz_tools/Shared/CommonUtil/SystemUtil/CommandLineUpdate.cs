@@ -333,6 +333,20 @@ namespace pwiz.Common.SystemUtil
             writer.WriteLine(MessageResources.CommandLineUpdate_WriteNotCommandLine_Newer_versions_are_checked_for_and_installed_from_the_command_line_only_by_the_command_line_program_);
         }
 
+        /// <summary>
+        /// For a command about newer versions beside other arguments: it is refused rather
+        /// than run without them, or with them while an installer replaces the program.
+        /// </summary>
+        public static void WriteNotAlone(TextWriter writer, string argumentText)
+        {
+            writer.WriteLine(MessageResources.CommandLineUpdate_WriteNotAlone_Error___0__must_be_the_only_argument_on_the_command_line_, argumentText);
+        }
+
+        public static void WriteNotInBatch(TextWriter writer, string argumentText)
+        {
+            writer.WriteLine(MessageResources.CommandLineUpdate_WriteNotInBatch_Error___0__cannot_be_used_in_a_file_of_batch_commands_, argumentText);
+        }
+
         public static void WriteNotInstalled(TextWriter writer)
         {
             writer.WriteLine(MessageResources.CommandLineUpdate_WriteNotInstalled_Newer_versions_are_checked_for_only_by_a_copy_that_an_installer_installed_);

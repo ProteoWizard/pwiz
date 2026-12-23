@@ -874,10 +874,16 @@ namespace pwiz.Osprey
             // Parse stops at a handler that returns false. No Osprey handler means to, so a false
             // here is a handler returning a bool by accident, and every argument after it would be
             // silently ignored (--no-prefilter dropped all that followed it this way).
-            if (!CreateParser().Parse(parser, args))
+            var commandLineParser = CreateParser();
+            if (!commandLineParser.Parse(parser, args))
                 throw new InvalidOperationException(@"An argument handler stopped the parse: " + CommandLineText.Format(@"Osprey", args));
             var config = parser.ToConfig(fdrModel);
             config.CommandLine = CommandLineText.Format(@"Osprey", args);
+            if (config.UpdateCommand.HasValue && (commandLineParser.SeenArguments.Count > 1 || parser._inputFiles.Count > 0))
+            {
+                config.UpdateCommandNotAlone = commandLineParser.SeenArguments.First(arg =>
+                    ReferenceEquals(arg, ARG_CHECK_FOR_UPDATE) || ReferenceEquals(arg, ARG_UPDATE) || ReferenceEquals(arg, ARG_UPDATE_NOTICE)).ArgumentText;
+            }
             librarySettings = parser.InterpretLibraryBuild(config);
             return config;
         }

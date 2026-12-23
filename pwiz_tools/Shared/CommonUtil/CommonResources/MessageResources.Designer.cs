@@ -624,6 +624,24 @@ namespace pwiz.Common.CommonResources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Error: {0} must be the only argument on the command line..
+        /// </summary>
+        public static string CommandLineUpdate_WriteNotAlone_Error___0__must_be_the_only_argument_on_the_command_line_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_WriteNotAlone_Error___0__must_be_the_only_argument_on_the_command_line_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Error: {0} cannot be used in a file of batch commands..
+        /// </summary>
+        public static string CommandLineUpdate_WriteNotInBatch_Error___0__cannot_be_used_in_a_file_of_batch_commands_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_WriteNotInBatch_Error___0__cannot_be_used_in_a_file_of_batch_commands_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Newer versions are checked for and installed from the command line only by the command-line program..
         /// </summary>
         public static string CommandLineUpdate_WriteNotCommandLine_Newer_versions_are_checked_for_and_installed_from_the_command_line_only_by_the_command_line_program_ {

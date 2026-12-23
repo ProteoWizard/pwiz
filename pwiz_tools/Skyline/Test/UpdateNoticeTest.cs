@@ -247,8 +247,6 @@ namespace pwiz.SkylineTest
                     AssertEx.Contains(RunCommand(checkArgument), available);
                     // The answer is the whole run: nothing else on the command line is done,
                     // and the notice after the run has nothing to add
-                    AssertEx.Contains(RunCommand(CommandArgs.ARG_VERSION.ArgumentText), Install.BareVersion);
-                    AssertEx.DoesNotContain(RunCommand(checkArgument, CommandArgs.ARG_VERSION.ArgumentText), Install.BareVersion);
                     Assert.IsTrue(installed.HasAnswered);
                     var notice = new StringWriter();
                     installed.WriteNotice(notice);
@@ -271,6 +269,28 @@ namespace pwiz.SkylineTest
 
                 using (Publish(NEWER_VERSION))
                 {
+                    // Beside other arguments, or on a line of a file of batch commands, a command
+                    // is refused: the rest would be left undone, or done while an installer
+                    // replaced the program
+                    foreach (var argument in new[] { checkArgument, updateArgument, offArgument })
+                    {
+                        AssertEx.Contains(RunCommand(false, argument, CommandArgs.ARG_VERSION.ArgumentText), string.Format(
+                            MessageResources.CommandLineUpdate_WriteNotAlone_Error___0__must_be_the_only_argument_on_the_command_line_,
+                            argument.Split('=')[0]));
+                    }
+                    string batchPath = Path.Combine(Path.GetTempPath(), @"UpdateNoticeTest.batch.txt");
+                    File.WriteAllText(batchPath, updateArgument);
+                    try
+                    {
+                        AssertEx.Contains(RunCommand(false, CommandArgs.ARG_BATCH + batchPath), string.Format(
+                            MessageResources.CommandLineUpdate_WriteNotInBatch_Error___0__cannot_be_used_in_a_file_of_batch_commands_, updateArgument));
+                    }
+                    finally
+                    {
+                        File.Delete(batchPath);
+                    }
+                    Assert.IsNull(checker.InstallerDownloaded);
+
                     // Someone who cannot replace the files is told where the installer is
                     installed.CanReplaceInstallation = false;
                     AssertEx.Contains(RunCommand(false, updateArgument), checker.GetInstallerUri(NEWER_VERSION).AbsoluteUri);

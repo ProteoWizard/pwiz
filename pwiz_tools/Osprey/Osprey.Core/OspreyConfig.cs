@@ -355,6 +355,11 @@ namespace pwiz.Osprey.Core
         /// published version of Osprey, which runs and exits with no search. Null for a run.
         /// </summary>
         public OspreyUpdateCommand? UpdateCommand { get; set; }
+        /// <summary>
+        /// The argument of <see cref="UpdateCommand"/> as typed, when other arguments came
+        /// with it, which it refuses. Null when it is alone, as it must be.
+        /// </summary>
+        public string UpdateCommandNotAlone { get; set; }
 
         /// <summary>
         /// --keep-scores-parquet: also write each run's features - every scalar and feature
