@@ -56,24 +56,28 @@ namespace pwiz.SkylineTest
 
             VerifyRecord(notice, null, true);
 
-            // A check that cannot reach the manifest changes nothing, quietly in the background
+            // A check that cannot reach the manifest fails quietly in the background, and is
+            // recorded as made, so the runs that follow do not each try again
             using (HttpClientTestHelper.SimulateHttp404())
             {
-                AssertEx.ThrowsException<Exception>(() => notice.Refresh());
                 var thread = notice.RefreshInBackground();
                 Assert.IsNotNull(thread);
                 Assert.IsTrue(thread.IsBackground);
                 thread.Join();
+                Assert.IsTrue(File.Exists(notice.RecordPath));
+                VerifyRecord(notice, null, false);
+                Assert.IsNull(notice.RefreshInBackground());
+                AssertEx.ThrowsException<Exception>(() => notice.Refresh());
+                VerifyRecord(notice, null, false);
+                _now += notice.CheckInterval;
+                VerifyRecord(notice, null, true);
             }
-            Assert.IsFalse(File.Exists(notice.RecordPath));
-            VerifyRecord(notice, null, true);
 
             // Nothing newer is published: recorded, but nothing to report
             using (Publish(CURRENT_VERSION))
             {
                 notice.RefreshInBackground().Join();
             }
-            Assert.IsTrue(File.Exists(notice.RecordPath));
             VerifyRecord(notice, null, false);
             Assert.IsNull(notice.RefreshInBackground());
 
@@ -92,7 +96,22 @@ namespace pwiz.SkylineTest
                 VerifyRecord(notice, NEWER_VERSION, false);
                 // Another process of the same user reads the same record
                 VerifyRecord(new UpdateNotice(_checker, folder) { UtcNow = () => _now }, NEWER_VERSION, false);
+                // Another product keeps its own record in the same folder
+                var otherChecker = new PublishedVersionChecker(PRODUCT_NAME + @"-daily", INSTALL_URL, CURRENT_VERSION);
+                var otherNotice = new UpdateNotice(otherChecker, folder) { UtcNow = () => _now };
+                Assert.AreNotEqual(notice.RecordPath, otherNotice.RecordPath);
+                VerifyRecord(otherNotice, null, true);
+
+                // A check that fails keeps the version already known, and waits like any other
+                _now += notice.CheckInterval;
+                VerifyRecord(notice, NEWER_VERSION, true);
+                AssertEx.ThrowsException<Exception>(() => notice.Refresh());
+                VerifyRecord(notice, NEWER_VERSION, false);
             }
+
+            // Any version is newer than a running version that is not known
+            _checker.CurrentVersion = null;
+            VerifyRecord(notice, NEWER_VERSION, false);
 
             // Once the newer version is the one running, the record no longer applies
             _checker.CurrentVersion = NEWER_VERSION;
@@ -114,7 +133,17 @@ namespace pwiz.SkylineTest
             _now -= TimeSpan.FromDays(2);
             VerifyRecord(notice, NEWEST_VERSION, true);
 
-            // No temporary file is left beside the record
+            // No temporary file is left beside the record, and one that a process left
+            // behind long ago is removed by the next check
+            Assert.AreEqual(1, Directory.GetFiles(folder).Length);
+            string abandonedPath = notice.RecordPath + @".abandoned.tmp";
+            File.WriteAllText(abandonedPath, string.Empty);
+            File.SetLastWriteTimeUtc(abandonedPath, DateTime.UtcNow - TimeSpan.FromDays(1));
+            using (Publish(NEWEST_VERSION))
+            {
+                notice.Refresh();
+            }
+            Assert.IsFalse(File.Exists(abandonedPath));
             Assert.AreEqual(1, Directory.GetFiles(folder).Length);
         }
 

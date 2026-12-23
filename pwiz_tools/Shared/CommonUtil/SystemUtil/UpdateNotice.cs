@@ -37,22 +37,27 @@ namespace pwiz.Common.SystemUtil
     /// the run after the one that learned of it.
     ///
     /// The record holds the latest version seen, not whether it is newer, so that it stops
-    /// applying by itself once the newer version is the one running.
+    /// applying by itself once the newer version is the one running. It also holds when a
+    /// check was last started, whether or not it succeeded, so that a computer that cannot
+    /// reach the server, or many processes started together, ask once in an interval and not
+    /// once a run.
     /// </summary>
     public class UpdateNotice
     {
-        public const string RECORD_FILE_NAME = "update-check.json";
+        public const string RECORD_FILE_SUFFIX = ".update-check.json";
+        private const string TEMP_EXTENSION = ".tmp";
         private const string LATEST_PROPERTY = "latest";
         private const string CHECKED_PROPERTY = "checked";
 
         private readonly PublishedVersionChecker _checker;
 
         /// <param name="checker">What is published, and the version that is running.</param>
-        /// <param name="recordFolder">A folder the user can write to, where the record is kept.</param>
+        /// <param name="recordFolder">A folder the user can write to, where the record is kept
+        /// in a file named for the product, so products may share the folder.</param>
         public UpdateNotice(PublishedVersionChecker checker, string recordFolder)
         {
             _checker = checker;
-            RecordPath = Path.Combine(recordFolder, RECORD_FILE_NAME);
+            RecordPath = Path.Combine(recordFolder, checker.ProductName + RECORD_FILE_SUFFIX);
             CheckInterval = TimeSpan.FromDays(1);
             UtcNow = () => DateTime.UtcNow;
         }
@@ -71,18 +76,22 @@ namespace pwiz.Common.SystemUtil
 
         /// <summary>
         /// The latest version the record knows of when it is newer than the one running,
-        /// otherwise null. Reads only the record, never the network.
+        /// otherwise null. Reads only the record, never the network. As in
+        /// <see cref="PublishedVersionChecker.CheckForNewerVersion"/>, any version is newer
+        /// than a running version that is not known.
         /// </summary>
         public Version GetNewerVersion()
         {
             var latest = ReadRecord()?.Latest;
-            if (latest == null || _checker.CurrentVersion == null || latest.CompareTo(_checker.CurrentVersion) <= 0)
+            if (latest == null)
                 return null;
-            return latest;
+            var current = _checker.CurrentVersion;
+            return current == null || latest.CompareTo(current) > 0 ? latest : null;
         }
 
         /// <summary>
         /// Whether the record is missing, unreadable or older than <see cref="CheckInterval"/>.
+        /// A check that failed counts: it is not tried again until the interval has passed.
         /// </summary>
         public bool IsRefreshDue()
         {
@@ -97,8 +106,8 @@ namespace pwiz.Common.SystemUtil
         /// <summary>
         /// Starts a check when one is due and returns at once. The thread is a background
         /// thread, so it never keeps the process from exiting, and a check that fails for any
-        /// reason, such as no network, changes nothing. Returns the thread, or null when no
-        /// check was due.
+        /// reason, such as no network, keeps the version the record had. Returns the thread,
+        /// or null when no check was due.
         /// </summary>
         public Thread RefreshInBackground()
         {
@@ -115,6 +124,10 @@ namespace pwiz.Common.SystemUtil
         /// </summary>
         public Version Refresh()
         {
+            // Recorded as checked before asking, keeping the version already known: other
+            // processes that start now find a check under way, and a check that fails is not
+            // repeated by every run that follows.
+            WriteRecord(ReadRecord()?.Latest);
             var published = _checker.DownloadPublishedVersion();
             WriteRecord(published);
             return published;
@@ -139,8 +152,10 @@ namespace pwiz.Common.SystemUtil
             {
                 if (!File.Exists(RecordPath))
                     return null;
-                var json = JObject.Parse(File.ReadAllText(RecordPath));
-                var latest = Version.Parse(json.Value<string>(LATEST_PROPERTY));
+                var json = JObject.Parse(ReadRecordText());
+                // No version yet when the only check so far has failed
+                string latestText = json.Value<string>(LATEST_PROPERTY);
+                var latest = latestText == null ? null : Version.Parse(latestText);
                 var checkedTime = DateTime.Parse(json.Value<string>(CHECKED_PROPERTY), CultureInfo.InvariantCulture,
                     DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
                 return new Record(latest, checkedTime);
@@ -153,22 +168,35 @@ namespace pwiz.Common.SystemUtil
         }
 
         /// <summary>
+        /// Opened so that another process can replace the record while this one reads it.
+        /// </summary>
+        private string ReadRecordText()
+        {
+            using (var stream = new FileStream(RecordPath, FileMode.Open, FileAccess.Read,
+                       FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(stream))
+            {
+                return reader.ReadToEnd();
+            }
+        }
+
+        /// <summary>
         /// Written whole under another name and then renamed, since many processes of one
-        /// user, as on a cluster, may read and write the record at once.
+        /// user, as on a cluster, may read and write the record at once. The other name is
+        /// unique, because process ids repeat across the computers that share a home folder.
         /// </summary>
         private void WriteRecord(Version latest)
         {
-            string tempPath = RecordPath + @"." + Environment.ProcessId + @".tmp";
+            string tempPath = RecordPath + @"." + Guid.NewGuid().ToString(@"N") + TEMP_EXTENSION;
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(RecordPath) ?? string.Empty);
-                var json = new JObject
-                {
-                    { LATEST_PROPERTY, latest.ToString() },
-                    { CHECKED_PROPERTY, UtcNow().ToString(@"o", CultureInfo.InvariantCulture) }
-                };
+                var json = new JObject { { CHECKED_PROPERTY, UtcNow().ToString(@"o", CultureInfo.InvariantCulture) } };
+                if (latest != null)
+                    json.Add(LATEST_PROPERTY, latest.ToString());
                 File.WriteAllText(tempPath, json.ToString());
                 File.Move(tempPath, RecordPath, true);
+                DeleteAbandonedTempFiles();
             }
             catch (Exception)
             {
@@ -181,6 +209,21 @@ namespace pwiz.Common.SystemUtil
                 {
                     // Nothing more to do about a file that cannot be removed
                 }
+            }
+        }
+
+        /// <summary>
+        /// A process that exits between writing and renaming leaves its temporary file, and
+        /// no later process would use that name again.
+        /// </summary>
+        private void DeleteAbandonedTempFiles()
+        {
+            var folder = Path.GetDirectoryName(RecordPath) ?? string.Empty;
+            var abandonedBefore = DateTime.UtcNow - TimeSpan.FromHours(1);
+            foreach (var path in Directory.GetFiles(folder, Path.GetFileName(RecordPath) + @".*" + TEMP_EXTENSION))
+            {
+                if (File.GetLastWriteTimeUtc(path) < abandonedBefore)
+                    File.Delete(path);
             }
         }
 
