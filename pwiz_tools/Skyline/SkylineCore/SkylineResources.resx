@@ -494,6 +494,27 @@
   <data name="CommandLine_Run_Error__Failed_to_open_log_file__0_" xml:space="preserve">
     <value>Error: Failed to open log file {0}</value>
   </data>
+  <data name="CommandLineUpdateNotice_CheckNow__0___1__is_the_latest_version_" xml:space="preserve">
+    <value>{0} {1} is the latest version.</value>
+  </data>
+  <data name="CommandLineUpdateNotice_CheckNow_Error__Failed_to_check_for_a_newer_version_of__0____1_" xml:space="preserve">
+    <value>Error: Failed to check for a newer version of {0}: {1}</value>
+  </data>
+  <data name="CommandLineUpdateNotice_GetAvailableMessage__0___1__is_available__this_is__2___To_install_it__start__0__and_choose_Help___Check_for_Updates_" xml:space="preserve">
+    <value>{0} {1} is available; this is {2}. To install it, start {0} and choose Help &gt; Check for Updates.</value>
+  </data>
+  <data name="CommandLineUpdateNotice_SetOff_The_notice_of_a_newer_version_is_off_" xml:space="preserve">
+    <value>The notice of a newer version is off.</value>
+  </data>
+  <data name="CommandLineUpdateNotice_SetOff_The_notice_of_a_newer_version_is_on_" xml:space="preserve">
+    <value>The notice of a newer version is on.</value>
+  </data>
+  <data name="CommandLineUpdateNotice_WriteNotice_To_turn_off_this_notice___0_" xml:space="preserve">
+    <value>To turn off this notice: {0}</value>
+  </data>
+  <data name="CommandLineUpdateNotice_WriteNotInstalled_Newer_versions_are_checked_for_only_by_a_copy_that_the_Skyline_installer_installed_" xml:space="preserve">
+    <value>Newer versions are checked for only by a copy that the Skyline installer installed.</value>
+  </data>
   <data name="CommandLine_Run_Error__Failure_occurred__Exiting___" xml:space="preserve">
     <value>Error: Failure occurred. Exiting...</value>
   </data>

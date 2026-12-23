@@ -343,6 +343,12 @@ namespace pwiz.Skyline
         public static readonly Argument ARG_VERSION = new Argument(@"version", (c, p) => c.Version());
         public static readonly Argument ARG_VERBOSE_ERRORS =
             new Argument(@"verbose-errors", (c, p) => c._out.IsVerboseExceptions = true);
+        public static readonly Argument ARG_CHECK_FOR_UPDATE = new Argument(@"check-for-update", (c, p) => c.CheckForUpdate());
+        public static readonly Argument ARG_UPDATE_NOTICE = new Argument(@"update-notice",
+            new[] { ARG_VALUE_UPDATE_NOTICE_ON, ARG_VALUE_UPDATE_NOTICE_OFF },
+            (c, p) => c.SetUpdateNotice(p.IsValue(ARG_VALUE_UPDATE_NOTICE_OFF)));
+        public const string ARG_VALUE_UPDATE_NOTICE_ON = "on";
+        public const string ARG_VALUE_UPDATE_NOTICE_OFF = "off";
         // Help lists the languages Skyline is localized to, but any culture the system knows is accepted (e.g. "en-US").
         // Parsing checks the value in SetCulture, which also accepts other spellings of a known culture name.
         public static readonly Argument ARG_CULTURE = new Argument(@"culture",
@@ -353,7 +359,7 @@ namespace pwiz.Skyline
         private static readonly ArgumentGroup GROUP_GENERAL_IO = new ArgumentGroup(() => CommandArgUsage.CommandArgs_GROUP_GENERAL_IO_General_input_output, true,
             ARG_IN, ARG_OPEN, ARG_SAVE, ARG_SAVE_SETTINGS, ARG_OUT, ARG_SAVE_AS, ARG_SAVE_COMPACT_FORMAT, ARG_NEW, ARG_OVERWRITE,
             ARG_DISCARD_CHANGES, ARG_SHARE_ZIP, ARG_SHARE_TYPE, ARG_BATCH, ARG_DIR, ARG_TIMESTAMP, ARG_MEMSTAMP,
-            ARG_LOG_FILE, ARG_CULTURE, ARG_HELP, ARG_VERSION, ARG_VERBOSE_ERRORS)
+            ARG_LOG_FILE, ARG_CULTURE, ARG_HELP, ARG_VERSION, ARG_VERBOSE_ERRORS, ARG_CHECK_FOR_UPDATE, ARG_UPDATE_NOTICE)
         {
             Validate = c => c.ValidateGeneralArgs()
         };
@@ -364,6 +370,28 @@ namespace pwiz.Skyline
             _out.WriteLine(Install.ProgramNameAndVersion);
             VersionPwiz();
         }
+        private bool CheckForUpdate()
+        {
+            var updateNotice = CommandLineUpdateNotice.Installed;
+            // A check that fails has reported its error, and ends the run as a failure
+            if (updateNotice != null && !updateNotice.CheckNow(_out))
+                return false;
+            if (updateNotice == null)
+                CommandLineUpdateNotice.WriteNotInstalled(_out);
+            UsageShown = true;  // Keep from showing the full usage table
+            return true;
+        }
+
+        private void SetUpdateNotice(bool off)
+        {
+            UsageShown = true;  // Keep from showing the full usage table
+            var updateNotice = CommandLineUpdateNotice.Installed;
+            if (updateNotice != null)
+                updateNotice.SetOff(off, _out);
+            else
+                CommandLineUpdateNotice.WriteNotInstalled(_out);
+        }
+
         private void VersionPwiz()
         {
             UsageShown = true;  // Keep from showing the full usage table

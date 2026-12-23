@@ -2245,6 +2245,24 @@ namespace pwiz.Skyline {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Asks now whether a newer version has been published, and says which. A copy that was installed also says so after a run at a terminal, from a check it makes about once a day..
+        /// </summary>
+        public static string _check_for_update {
+            get {
+                return ResourceManager.GetString("_check_for_update", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Turns off, or back on, the notice of a newer version and the checks behind it, for this user..
+        /// </summary>
+        public static string _update_notice {
+            get {
+                return ResourceManager.GetString("_update_notice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Emits version information for the running installation.
         /// </summary>
         public static string _version {
