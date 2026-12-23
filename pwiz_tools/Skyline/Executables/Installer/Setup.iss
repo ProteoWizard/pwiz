@@ -206,6 +206,10 @@ Name: "{autodesktop}\{#ProductName}"; Filename: "{app}\{#MyAppExe}"; WorkingDir:
 Type: filesandordirs; Name: "{app}\Tools"
 Type: files; Name: "{app}\user.config"
 Type: files; Name: "{app}\user.config.tmp"
+; The record the command line keeps of the newest version it has seen (see
+; CommandLineUpdateNotice), and a temporary file a run may have left beside it.
+Type: files; Name: "{app}\*.update-check.json"
+Type: files; Name: "{app}\*.update-check.json.*.tmp"
 
 [Registry]
 ; Where this product is installed, for SkylineRunner / SkylineBatch / the MCP
