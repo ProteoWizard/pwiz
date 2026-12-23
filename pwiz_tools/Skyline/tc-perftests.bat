@@ -29,7 +29,7 @@ REM #       Tests marked NoParallelTesting still run one at a time on the host. 
 REM #       the MacCoss agents this script turns it on itself (see below).
 REM #
 REM # Environment:
-REM #   SKYLINE_TEST_WORKERS   parallel worker count (1 host + N-1 Docker); default 8.
+REM #   SKYLINE_TEST_WORKERS   parallel worker count (1 host + N-1 Docker); default 4.
 REM #   SKYLINE_TEST_PARALLEL  set to 1 to prefer the parallel Docker run (= --parallel).
 REM #   SKYLINE_PERF_LANGUAGE  UI language for the run; default en.
 REM #   SKYLINE_TEST_ARGS      if set, skip the two standard suites and run a single
@@ -72,11 +72,11 @@ set ERROR_TEXT=
 if "%SKYLINE_TEST_PARALLEL%"=="1" set SEQUENTIAL=0
 REM # The MacCoss lab's own agents (TCA1, TCA26-1, TCA26-2), which all run as maccoss-teamcity,
 REM # run the tests across Docker workers, as tcbuild.bat does; the AWS agents stay sequential.
-REM # The worker count comes from the TeamCity parameter env.PARALLEL_WORKER_COUNT unless
-REM # SKYLINE_TEST_WORKERS is set.
+REM # Perf and tutorial tests need far more memory per worker than the functional tests, so
+REM # they run with 4 workers (3 Docker containers) unless SKYLINE_TEST_WORKERS is set, not
+REM # with the per-commit suite's env.PARALLEL_WORKER_COUNT.
 if /i "%USERNAME%"=="maccoss-teamcity" set SEQUENTIAL=0
-if not defined SKYLINE_TEST_WORKERS if defined PARALLEL_WORKER_COUNT set SKYLINE_TEST_WORKERS=%PARALLEL_WORKER_COUNT%
-if not defined SKYLINE_TEST_WORKERS set SKYLINE_TEST_WORKERS=8
+if not defined SKYLINE_TEST_WORKERS set SKYLINE_TEST_WORKERS=4
 if not defined SKYLINE_PERF_LANGUAGE set SKYLINE_PERF_LANGUAGE=en
 
 REM # Parse args. First non-flag arg is the configuration (Debug|Release).

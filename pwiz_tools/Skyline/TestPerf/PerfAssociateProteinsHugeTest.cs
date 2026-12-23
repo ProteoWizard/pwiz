@@ -34,7 +34,7 @@ namespace TestPerf
         private enum ImportType { FASTA, BGPROTEOME }
         private String _fastaFile;
 
-        [TestMethod]
+        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)] // More memory than a Docker worker has
         public void TestHugeAssociateProteins()
         {
             TestFilesZip = GetPerfTestDataURL(@"PerfAssociateProteinsHugeTest.zip");
@@ -80,30 +80,13 @@ namespace TestPerf
 
 
         /// <summary>
-        /// Waits for the dialog to show an association for its current settings, or an error.
-        /// IsComplete alone is not enough: in a Docker worker the dialog was seen complete with no
-        /// association, which read as a NullReferenceException on the next FinalResults. This says
-        /// so in the log when it happens and keeps waiting, and a timeout reports what the dialog
-        /// showed instead.
+        /// Waits for the dialog to finish and fails with its error if the association failed.
+        /// A failed association (an OutOfMemoryException, for one) completes with no FinalResults,
+        /// which would otherwise surface as a NullReferenceException on the next FinalResults.
         /// </summary>
         private static void WaitForAssociation(AssociateProteinsDlg proteinsDlg)
         {
-            bool reportedEmpty = false;
-            WaitForConditionUI(() =>
-            {
-                if (!proteinsDlg.IsComplete)
-                    return false;
-                if (proteinsDlg.FinalResults != null || proteinsDlg.ErrorMessage != null)
-                    return true;
-                if (!reportedEmpty)
-                {
-                    reportedEmpty = true;
-                    Console.WriteLine(@"AssociateProteinsDlg reported complete with no association; waiting for one");
-                }
-                return false;
-            }, () => string.Format(@"AssociateProteinsDlg: IsComplete={0}, FinalResults={1}, DocumentFinal={2}, Error={3}",
-                proteinsDlg.IsComplete, proteinsDlg.FinalResults != null, proteinsDlg.DocumentFinal != null,
-                proteinsDlg.ErrorMessage ?? @"none"));
+            WaitForCondition(() => proteinsDlg.IsComplete);
             RunUI(() => Assert.IsNull(proteinsDlg.ErrorMessage, proteinsDlg.ErrorMessage));
         }
 
