@@ -276,9 +276,8 @@ namespace SkylineTool
         /// <summary>
         /// Runs command-line arguments against the Skyline instance (same syntax as
         /// SkylineCmd). Output is echoed to Skyline's Immediate Window.
-        /// <para>Commands which may change the document run one at a time: another one is refused while one is running
-        /// or while a dialog is open. A command which only exports from the document can run at any time. It uses the
-        /// document as it is when the command starts, and it is one of the jobs in <see cref="GetRunningJobs"/>.</para>
+        /// <para>Commands run one at a time: another one is refused while one is running or while a dialog is
+        /// open.</para>
         /// </summary>
         /// <param name="args">Pre-parsed command-line arguments.</param>
         /// <returns>Command output text.</returns>

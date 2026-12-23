@@ -31,17 +31,17 @@ using pwiz.Skyline.Model.Util;
 namespace pwiz.Skyline.ToolsUI
 {
     /// <summary>
-    /// Runs a command which may change the document of a <see cref="SkylineWindow"/>. It opens, creates and saves the
+    /// Runs a command line from a tool on the document of a <see cref="SkylineWindow"/>. It opens, creates and saves the
     /// document through the window, which shows progress and keeps track of its path and unsaved changes.
     /// Create it on the UI thread, but run it on another: the command waits for the background loaders, and a loader
     /// reports progress with a blocking Invoke to the UI thread.
     /// </summary>
-    public class DocumentCommandLine : UiCommandLine
+    public class ToolServiceCommandLine : CommandLine
     {
         private readonly SkylineWindow _skylineWindow;
         private readonly SrmDocument _originalDocument;
 
-        public DocumentCommandLine(SkylineWindow skylineWindow, CommandStatusWriter output)
+        public ToolServiceCommandLine(SkylineWindow skylineWindow, CommandStatusWriter output)
             : base(output, skylineWindow.Document, skylineWindow.DocumentFilePath)
         {
             _skylineWindow = skylineWindow;

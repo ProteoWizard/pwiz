@@ -217,7 +217,7 @@ namespace pwiz.Skyline.Model
 
         #endregion
 
-        public void CloseRemovedStreams(SrmDocument document, SrmDocument previous)
+        private void CloseRemovedStreams(SrmDocument document, SrmDocument previous)
         {
             // Finish all cached streams from the previous document, which are no longer
             // in the current document.

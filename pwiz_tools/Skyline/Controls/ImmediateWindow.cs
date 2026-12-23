@@ -137,7 +137,7 @@ namespace pwiz.Skyline.Controls
                 }
                 // Try to parse like SkylineRunner parameters 
                 string[] args = CommandLine.ParseArgs(lineText);
-                CommandLine commandLine = new UiCommandLine(new CommandStatusWriter(_textBoxStreamWriter));
+                var commandLine = new ImmediateWindowCommandLine(new CommandStatusWriter(_textBoxStreamWriter));
                 commandLine.Run(args);
             }
         }

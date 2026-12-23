@@ -218,7 +218,7 @@ namespace pwiz.SkylineTestUtil
         {
             if (doc == null)
             {
-                using (var cmd = new CommandLine())
+                using (var cmd = new ConsoleCommandLine())
                 {
                     Assert.IsTrue(cmd.OpenSkyFile(docPath)); // Handles any path shifts in database files, like our .imsdb file
                     var docLoad = cmd.Document;
@@ -279,7 +279,7 @@ namespace pwiz.SkylineTestUtil
             }
 
             // Save and restore to ensure library caches
-            var cmdline = new CommandLine();
+            var cmdline = new ConsoleCommandLine();
             cmdline.SaveDocument(docResults, docPath, TextWriter.Null);
             Assert.IsTrue(cmdline.OpenSkyFile(docPath)); // Handles any path shifts in database files, like our .imsdb file
             docResults = cmdline.Document;

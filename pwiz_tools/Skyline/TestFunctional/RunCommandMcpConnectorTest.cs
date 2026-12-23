@@ -60,7 +60,7 @@ namespace pwiz.SkylineTestFunctional
             StartToolService();
             string pipeName = Program.MainJsonToolServer.PipeName;
             RunCommandsAtTheSameTime(pipeName);
-            CancelReadOnlyCommand(pipeName);
+            CancelExport();
             RunCommandInAnotherLanguage(pipeName);
 
             string fastaPath = Path.Combine(Path.GetTempPath(), @"RunCommandMcpConnectorTest.fasta");
@@ -111,7 +111,8 @@ namespace pwiz.SkylineTestFunctional
                 // A command is refused while a modal (here the running command's own LongWaitDlg) blocks the main
                 // window, keeping commands one-at-a-time.
                 AssertCommandRefusedWhileBusy(importArg);
-                RunReadOnlyCommandWhileBusy(pipeName, importArg);
+                AssertCommandRefusedWhileBusy(GetReportArgs(GetReportPath()));
+                Assert.IsFalse(File.Exists(GetReportPath()));
 
                 // The model, reconnected, finds the still-open progress dialog and cancels it through the connector.
                 McpConnector.DismissWithCancelButton(longWaitDlgId);
@@ -183,49 +184,21 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// A command which only reads the document runs as a job: another connection can see it and stop it, and then
-        /// its file is not written.
+        /// An export which is canceled does not write its file.
         /// </summary>
-        private void CancelReadOnlyCommand(string pipeName)
+        private void CancelExport()
         {
             string reportPath = GetReportPath();
-            Exception error = null;
-            using var releaseMainThread = new ManualResetEventSlim(false);
-            Thread thread;
-            try
-            {
-                // The command needs the main thread to give it the document, so this keeps the command from finishing.
-                SkylineWindow.BeginInvoke((Action) (() => releaseMainThread.Wait()));
-                thread = new Thread(() =>
-                {
-                    try
-                    {
-                        using var client = SkylineJsonToolClient.Connect(pipeName);
-                        client.RunCommandSilent(GetReportArgs(reportPath));
-                    }
-                    catch (Exception exception)
-                    {
-                        error = exception;
-                    }
-                });
-                thread.Start();
-                using var otherClient = SkylineJsonToolClient.Connect(pipeName);
-                WaitForCondition(() => otherClient.GetRunningJobs().Length == 1);
-                Assert.IsTrue(otherClient.CancelJob(otherClient.GetRunningJobs()[0].Id).Completed);
-            }
-            finally
-            {
-                releaseMainThread.Set();
-            }
-            Assert.IsTrue(thread.Join(WAIT_TIME));
-            Assert.IsNotNull(error);
+            using var commandLine = new ConsoleCommandLine();
+            commandLine.LongWaitBroker = new SilentProgressMonitor(new CancellationToken(true));
+            commandLine.SetDocument(SkylineWindow.Document);
+            Assert.AreNotEqual(0, commandLine.Run(GetReportArgs(reportPath)));
             Assert.IsFalse(File.Exists(reportPath));
-            Assert.AreEqual(0, McpConnector.GetRunningJobs().Length);
         }
 
         /// <summary>
-        /// The output of a command is in the language it asks for, but nothing else is. What Skyline does for the command on the main thread is in the language
-        /// of Skyline.
+        /// The output of a command is in the language it asks for, but nothing else is. What Skyline does for the
+        /// command on the main thread is in the language of Skyline.
         /// </summary>
         private void RunCommandInAnotherLanguage(string pipeName)
         {
@@ -252,33 +225,6 @@ namespace pwiz.SkylineTestFunctional
             }
             Assert.AreEqual(0, SkylineWindow.Document.MoleculeGroupCount);
             CollectionAssert.AreEqual(new[] { culture }, culturesSeen.Distinct().ToArray());
-        }
-
-        /// <summary>
-        /// A command which only reads the document runs while another command is changing it, but not if it also has an
-        /// argument which changes the document.
-        /// </summary>
-        private void RunReadOnlyCommandWhileBusy(string pipeName, string importArg)
-        {
-            string reportPath = GetReportPath();
-            var reportArgs = GetReportArgs(reportPath);
-            var document = SkylineWindow.Document;
-            try
-            {
-                AssertCommandRefusedWhileBusy(reportArgs.Append(importArg).ToArray());
-                Assert.IsFalse(File.Exists(reportPath));
-
-                using var client = SkylineJsonToolClient.Connect(pipeName);
-                string output = client.RunCommand(reportArgs);
-                Assert.IsTrue(File.Exists(reportPath), output);
-                Assert.IsNotNull(FindOpenForm<LongWaitDlg>());
-                Assert.AreSame(document, SkylineWindow.Document);
-                Assert.AreEqual(0, client.GetRunningJobs().Length);
-            }
-            finally
-            {
-                FileEx.SafeDelete(reportPath, true);
-            }
         }
 
         private static string GetReportPath()

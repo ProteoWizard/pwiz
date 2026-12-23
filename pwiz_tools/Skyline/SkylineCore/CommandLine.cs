@@ -62,10 +62,10 @@ using pwiz.Skyline.Model.Util.Extensions;
 namespace pwiz.Skyline
 {
     /// <summary>
-    /// Runs a command line, in a process which exists to do that. The virtual members are what a command does
-    /// differently when it runs inside Skyline.
+    /// Runs a command line. The virtual members are what depends on where the command came from. Unless they are
+    /// overridden, a command works on its own copy of a document, and affects nothing else in the process.
     /// </summary>
-    public class CommandLine : IDisposable/*, IRemoteAccountUserInteraction*/
+    public abstract class CommandLine : IDisposable/*, IRemoteAccountUserInteraction*/
     {
         private CommandStatusWriter _out;
 
@@ -92,7 +92,7 @@ namespace pwiz.Skyline
                  message.StartsWith(Resources.CommandStatusWriter_WriteLine_Error_, StringComparison.CurrentCulture));
         }
 
-        public CommandLine(CommandStatusWriter output, SrmDocument doc = null, string skylineFile = null)
+        protected CommandLine(CommandStatusWriter output, SrmDocument doc = null, string skylineFile = null)
         {
             _out = output;
             _doc = doc;
@@ -108,11 +108,6 @@ namespace pwiz.Skyline
         /// command under. Null for a headless command line (text-only progress, nothing to cancel).
         /// </summary>
         public IProgressMonitor LongWaitBroker { get; set; }
-
-        /// <summary>
-        /// True if others go on using the document while this command runs, so the command must leave its files open.
-        /// </summary>
-        protected virtual bool IsDocumentShared => false;
 
         /// <summary>
         /// True if there are unsaved changes which opening or creating a document would lose.
@@ -157,7 +152,7 @@ namespace pwiz.Skyline
         /// </summary>
         protected virtual IDisposable UseCulture(CultureInfo culture)
         {
-            return new ProcessCultureSetter(culture);
+            return null;
         }
 
         /// <summary>
@@ -165,24 +160,6 @@ namespace pwiz.Skyline
         /// </summary>
         protected virtual void ShowUsage(CommandArgs commandArgs)
         {
-            commandArgs.Usage();
-        }
-
-        private class ProcessCultureSetter : IDisposable
-        {
-            private readonly CultureInfo _originalCulture = LocalizationHelper.CurrentCulture;
-            private readonly CultureInfo _originalUICulture = LocalizationHelper.CurrentUICulture;
-
-            public ProcessCultureSetter(CultureInfo culture)
-            {
-                LocalizationHelper.CurrentCulture = LocalizationHelper.CurrentUICulture = culture;
-            }
-
-            public void Dispose()
-            {
-                LocalizationHelper.CurrentCulture = _originalCulture;
-                LocalizationHelper.CurrentUICulture = _originalUICulture;
-            }
         }
 
         // An export which is canceled just stops, so this has to be called before its file is committed.
@@ -198,11 +175,6 @@ namespace pwiz.Skyline
         private CommandProgressMonitor CreateProgressMonitor(IProgressStatus status, bool warnOnImportFailure = false, double secondsBetweenStatusUpdates = 2.0)
         {
             return new CommandProgressMonitor(_out, status, warnOnImportFailure, secondsBetweenStatusUpdates, LongWaitBroker);
-        }
-
-        public CommandLine()
-            : this(new CommandStatusWriter(new StringWriter()))
-        {
         }
 
         public ResultsMemoryDocumentContainer DocContainer { get; private set; }
@@ -390,11 +362,9 @@ namespace pwiz.Skyline
                 Trace.Listeners.Add(traceWarningListener);
                 using (DocContainer = new ResultsMemoryDocumentContainer(null, _skylineFile))
                 // Apply --save-compact-format (if given) for the duration of this invocation, so every
-                // save in this run is deterministic regardless of the persisted setting. The override is
-                // process-wide, so without the argument leave alone the one of a command running at the same time.
-                using (commandArgs.SaveCompactFormat == null ? null : CompactFormatOption.SetOverride(commandArgs.SaveCompactFormat))
+                // save in this run is deterministic regardless of the persisted setting. Null is a no-op.
+                using (CompactFormatOption.SetOverride(commandArgs.SaveCompactFormat))
                 {
-                    DocContainer.SharedDocument = IsDocumentShared ? _doc : null;
                     DocContainer.ProgressMonitor = CreateProgressMonitor(new ProgressStatus(),
                         commandArgs.ImportWarnOnFailure);
                     // Make sure no joining happens on open, if joining is disabled
@@ -1136,7 +1106,7 @@ namespace pwiz.Skyline
                 }
             }
 
-            if (!IsDocumentShared && Document != null && Document.Settings.HasResults)
+            if (Document != null && Document.Settings.HasResults)
             {
                 CollectionUtil.ForEach(Document.Settings.MeasuredResults.ReadStreams, s => s.CloseStream());
             }

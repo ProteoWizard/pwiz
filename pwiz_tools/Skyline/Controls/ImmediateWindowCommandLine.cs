@@ -18,29 +18,17 @@
  * limitations under the License.
  */
 
-using System;
-using System.Globalization;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Model;
 
-namespace pwiz.Skyline.ToolsUI
+namespace pwiz.Skyline.Controls
 {
     /// <summary>
-    /// Runs a command line inside Skyline, where the rest of Skyline goes on in its own language.
+    /// Runs a command line typed in the <see cref="ImmediateWindow"/>. It does not use the document which is open in
+    /// Skyline: a command has to open one with --in.
     /// </summary>
-    public class UiCommandLine : CommandLine
+    public class ImmediateWindowCommandLine : CommandLine
     {
-        public UiCommandLine(CommandStatusWriter output, SrmDocument document = null, string documentFilePath = null)
-            : base(output, document, documentFilePath)
-        {
-        }
-
-        protected override IDisposable UseCulture(CultureInfo culture)
-        {
-            return null;
-        }
-
-        protected override void ShowUsage(CommandArgs commandArgs)
+        public ImmediateWindowCommandLine(CommandStatusWriter output) : base(output)
         {
         }
     }

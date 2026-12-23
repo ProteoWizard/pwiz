@@ -2364,9 +2364,6 @@ namespace pwiz.Skyline.ToolsUI
             // could not run yet.
             JsonUiService.RequireMainWindow();
 
-            if (CommandArgs.IsReadOnly(args))
-                return RunReadOnlyCommand(args, silent);
-
             // Refuse while a modal dialog blocks the main window. A command modifies the document through the
             // SkylineWindow, and DialogWatcher would post it onto the UI thread where the open modal's own message
             // loop pumps it -- running it re-entrantly under, say, an open Peptide Settings dialog. The transient
@@ -2389,14 +2386,14 @@ namespace pwiz.Skyline.ToolsUI
                 // Another connection's command may have started, or finished and changed the document, since the check
                 // above. Only here, on the UI thread, can neither happen before this command starts.
                 VerifyNoOpenDialog(requestCancellation);
-                DocumentCommandLine commandLine;
+                ToolServiceCommandLine commandLine;
                 bool finished = false;
                 using (var longWaitDlg = new LongWaitDlg())
                 {
                     longWaitDlg.Text = ToolsUIResources.ToolService_RunCommand_Run_command;
                     longWaitDlg.Message = argsDisplay;
 
-                    commandLine = new DocumentCommandLine(Program.MainWindow, new CommandStatusWriter(output))
+                    commandLine = new ToolServiceCommandLine(Program.MainWindow, new CommandStatusWriter(output))
                     {
                         // The dialog's Cancel button, NOT the client disconnect -- the command must outlive the drop.
                         CancellationToken = longWaitDlg.CancellationToken
@@ -2408,8 +2405,9 @@ namespace pwiz.Skyline.ToolsUI
                     {
                         commandLine.LongWaitBroker = broker;
                         commandLine.Run(args);
-                        // A cancel throws out of Run, and then nothing is applied to the document below.
-                        finished = true;
+                        // A cancel may end Run with an error in the output instead of an exception. Either way, nothing
+                        // is applied to the document below.
+                        finished = !broker.IsCanceled;
                     });
                 }
 
@@ -2420,103 +2418,13 @@ namespace pwiz.Skyline.ToolsUI
             }, requestCancellation);
         }
 
-        /// <summary>
-        /// Runs a command which only reads the document. It runs as a job on the calling thread, so it does not keep the
-        /// user or another command waiting, and an open dialog does not matter to it. It uses the document which was
-        /// current when it started, whatever becomes of that document afterwards.
-        /// </summary>
-        private static string RunReadOnlyCommand(string[] args, bool silent)
-        {
-            // The job is listed for every connection to see.
-            var description = TextUtil.SpaceSeparate(args.Select(arg =>
-                    ReferenceEquals(CommandArgs.FindArgument(arg), CommandArgs.ARG_PANORAMA_PASSWORD)
-                        ? CommandArgs.ARG_PANORAMA_PASSWORD.ArgumentText
-                        : arg)
-                .Prepend(ToolsUIResources.ToolService_RunCommand_Run_command));
-            return RunJob(description, (job, cancellationToken) =>
-            {
-                var capture = new StringWriter();
-                TextWriter output = silent
-                    ? capture
-                    : JsonUiService.CreateImmediateWindowTee(capture, string.Join(@" ", args));
-                var (document, documentFilePath) = GetCurrentDocument();
-                if (args.Any(arg => CommandArgs.FindArgument(arg) is CommandArgs.DocArgument))
-                {
-                    // The command would load whatever its document is missing, which must not include the
-                    // chromatograms which Skyline is still importing.
-                    while (document.MeasuredResults is { IsLoaded: false })
-                    {
-                        cancellationToken.WaitHandle.WaitOne(DISCONNECT_POLL_MILLIS);
-                        cancellationToken.ThrowIfCancellationRequested();
-                        (document, documentFilePath) = GetCurrentDocument();
-                    }
-                }
-
-                var originalCulture = Thread.CurrentThread.CurrentCulture;
-                var originalUICulture = Thread.CurrentThread.CurrentUICulture;
-                try
-                {
-                    LocalizationHelper.InitThread();
-                    new ReadOnlyCommandLine(new CommandStatusWriter(output), document, documentFilePath)
-                    {
-                        LongWaitBroker = new CommandJobProgressMonitor(job, cancellationToken)
-                    }.Run(args);
-                }
-                finally
-                {
-                    Thread.CurrentThread.CurrentCulture = originalCulture;
-                    Thread.CurrentThread.CurrentUICulture = originalUICulture;
-                }
-                cancellationToken.ThrowIfCancellationRequested();
-                return capture.ToString();
-            });
-        }
-
-        private static (SrmDocument Document, string FilePath) GetCurrentDocument()
-        {
-            return JsonUiService.InvokeOnUiThread(() =>
-                (Program.MainWindow.Document, Program.MainWindow.DocumentFilePath));
-        }
-
-        /// <summary>
-        /// Reports everything a command does as the progress of one job. A command reports each of its operations as a
-        /// status of its own.
-        /// </summary>
-        private class CommandJobProgressMonitor : IProgressMonitor
-        {
-            private readonly JobProgressStatus _job;
-            private readonly CancellationToken _cancellationToken;
-
-            public CommandJobProgressMonitor(JobProgressStatus job, CancellationToken cancellationToken)
-            {
-                _job = job;
-                _cancellationToken = cancellationToken;
-            }
-
-            public bool IsCanceled => _cancellationToken.IsCancellationRequested;
-
-            public UpdateProgressResponse UpdateProgress(IProgressStatus status)
-            {
-                // The end of one operation is not the end of the job. An error is in the command's output.
-                if (!status.IsFinal)
-                {
-                    BackgroundJobs.ReportProgress(_job
-                        .ChangeMessage(string.IsNullOrEmpty(status.Message) ? _job.Description : status.Message)
-                        .ChangePercentComplete(status.PercentComplete));
-                }
-                return IsCanceled ? UpdateProgressResponse.cancel : UpdateProgressResponse.normal;
-            }
-
-            public bool HasUI => false;
-        }
-
         private static void VerifyNoOpenDialog(CancellationToken cancellationToken)
         {
             var blockingModals = DialogWatcher.GetOpenModals(cancellationToken);
             if (blockingModals.Count > 0)
             {
                 throw new InvalidOperationException(LlmInstruction.Format(
-                    @"Cannot run a command which may change the document while a dialog is open ({0}). Close it, or cancel a running command through its progress dialog, before running the command. A command which only exports from the document can run at any time.",
+                    @"Cannot run a command while a dialog is open ({0}). Close it, or cancel a running command through its progress dialog, before running a command.",
                     string.Join(@"; ", blockingModals.Select(m => m.DetailedMessage))));
             }
         }
