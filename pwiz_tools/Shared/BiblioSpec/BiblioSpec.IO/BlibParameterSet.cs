@@ -32,29 +32,21 @@ namespace pwiz.BiblioSpec.IO
         /// <summary><see cref="ParameterType"/>: the parameters are <see cref="ExtractionParameters"/>.</summary>
         public const string TYPE_EXTRACTION_PARAMETERS = @"ExtractionParameters";
 
-        /// <summary>
-        /// Throws <see cref="InvalidDataException"/> for extraction parameters which cannot be read
-        /// or contradict each other. Parameters of a type this version does not know are kept as they are.
-        /// </summary>
+        /// <summary>The JSON is not looked at until its values are asked for.</summary>
         public BlibParameterSet(string parameterType, string json)
         {
             ParameterType = parameterType;
             Json = json;
-            if (parameterType == TYPE_EXTRACTION_PARAMETERS)
-                ExtractionParameters = ExtractionParameters.FromJson(json);
         }
 
         public BlibParameterSet(ExtractionParameters extractionParameters)
         {
             ParameterType = TYPE_EXTRACTION_PARAMETERS;
             Json = extractionParameters.ToJson();
-            ExtractionParameters = extractionParameters;
         }
 
         public string ParameterType { get; }
         public string Json { get; }
-        /// <summary>The parameters, or null when they are of another type.</summary>
-        public ExtractionParameters ExtractionParameters { get; }
     }
 
     /// <summary>
@@ -80,29 +72,26 @@ namespace pwiz.BiblioSpec.IO
     /// </summary>
     public sealed class BlibFileParameters
     {
-        /// <summary>Throws <see cref="InvalidDataException"/> if more than one set of extraction parameters is for the same MS level.</summary>
         public BlibFileParameters(IEnumerable<BlibFileParameterSet> parameterSets)
         {
             ParameterSets = parameterSets.ToArray();
-            if (ExtractionParameterSets.GroupBy(set => set.MsLevel).Any(group => group.Count() > 1))
-                throw new InvalidDataException(@"A source file has more than one set of extraction parameters for the same MS level");
         }
 
         public IReadOnlyList<BlibFileParameterSet> ParameterSets { get; }
 
         /// <summary>
         /// The extraction parameters for spectra of <paramref name="msLevel"/>: the ones given for
-        /// that level, or else the ones given for every level, or null when there are neither.
+        /// that level, or else the ones given for every level, or null when there are neither. Throws
+        /// if there is more than one set for the level, or as <see cref="ExtractionParameters.FromJson"/> does.
         /// </summary>
         public ExtractionParameters FindExtractionParameters(int msLevel)
         {
-            return (ExtractionParameterSets.FirstOrDefault(set => set.MsLevel == msLevel) ??
-                    ExtractionParameterSets.FirstOrDefault(set => !set.MsLevel.HasValue))?.ParameterSet.ExtractionParameters;
-        }
-
-        private IEnumerable<BlibFileParameterSet> ExtractionParameterSets
-        {
-            get { return ParameterSets.Where(set => set.ParameterSet.ExtractionParameters != null); }
+            var parameterSets = ParameterSets.Where(set => set.ParameterSet.ParameterType == BlibParameterSet.TYPE_EXTRACTION_PARAMETERS)
+                .ToLookup(set => set.MsLevel);
+            var levelSets = parameterSets[parameterSets.Contains(msLevel) ? msLevel : null].ToArray();
+            if (levelSets.Length > 1)
+                throw new InvalidDataException(@"A source file has more than one set of extraction parameters for the same MS level");
+            return levelSets.Length == 0 ? null : ExtractionParameters.FromJson(levelSets[0].ParameterSet.Json);
         }
     }
 }

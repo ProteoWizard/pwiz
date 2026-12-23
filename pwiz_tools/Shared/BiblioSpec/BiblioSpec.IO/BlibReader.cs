@@ -186,27 +186,47 @@ namespace pwiz.BiblioSpec.IO
 
         /// <summary>
         /// The parameter sets of each source file, by <see cref="BlibSourceFile.Id"/>, without the
-        /// files that have none; empty in a library without the tables. Throws
-        /// <see cref="InvalidDataException"/> for parameters which cannot be read or contradict each other.
+        /// files that have none; empty in a library without the tables.
         /// </summary>
         public IReadOnlyDictionary<long, BlibFileParameters> ReadFileParameters()
         {
+            return ReadFileParameters(new WhereClause());
+        }
+
+        /// <summary>The parameter sets of the source file <paramref name="sourceFileId"/>, or null when it has none.</summary>
+        public BlibFileParameters ReadFileParameters(long sourceFileId)
+        {
+            var where = new WhereClause();
+            where.Add(@"f.SpectrumSourceId = @id", @"@id", sourceFileId);
+            return ReadFileParameters(where).Values.FirstOrDefault();
+        }
+
+        private Dictionary<long, BlibFileParameters> ReadFileParameters(WhereClause where)
+        {
             if (!HasTable(TABLE_PARAMETER_SETS) || !HasTable(TABLE_FILE_PARAMETER_SETS))
                 return new Dictionary<long, BlibFileParameters>();
-            var parameterSets = ReadParameterSets();
             var rows = new List<(long FileId, BlibFileParameterSet ParameterSet)>();
-            using var command = BlibSqlite.Command(_connection, @"SELECT * FROM SpectrumSourceFileParameterSets ORDER BY rowid");
+            var sql = new StringBuilder(@"SELECT f.*, p.parameterType, p.parameters FROM SpectrumSourceFileParameterSets f JOIN ParameterSets p ON p.id = f.ParameterSetId");
+            where.AppendTo(sql);
+            sql.Append(@" ORDER BY f.rowid");
+            using var command = BlibSqlite.Command(_connection, sql.ToString());
+            where.Bind(command);
             using var reader = command.ExecuteReader();
             var ordinals = Enumerable.Range(0, reader.FieldCount).ToDictionary(reader.GetName, StringComparer.OrdinalIgnoreCase);
             int fileId = ordinals[@"SpectrumSourceId"];
             int parameterSetId = ordinals[@"ParameterSetId"];
+            int parameterType = ordinals[@"parameterType"];
+            int json = ordinals[@"parameters"];
             int msLevel = ordinals.TryGetValue(BlibSchema.FileParameterSetMsLevel.Name, out int ordinal) ? ordinal : -1;
-            var unknownConditions = ordinals.Values.Except(new[] { fileId, parameterSetId, msLevel }).ToArray();
+            var unknownConditions = ordinals.Values.Except(new[] { fileId, parameterSetId, msLevel, parameterType, json }).ToArray();
             while (reader.Read())
             {
                 // A set with a condition that is not known here would be applied to spectra it is not for
-                if (unknownConditions.All(reader.IsDBNull) && parameterSets.TryGetValue(reader.GetInt64(parameterSetId), out var parameterSet))
+                if (unknownConditions.All(reader.IsDBNull))
+                {
+                    var parameterSet = new BlibParameterSet(GetString(reader, parameterType), GetString(reader, json));
                     rows.Add((reader.GetInt64(fileId), new BlibFileParameterSet(parameterSet, msLevel < 0 ? null : GetInt32(reader, msLevel))));
+                }
             }
             return rows.GroupBy(row => row.FileId, row => row.ParameterSet)
                 .ToDictionary(group => group.Key, group => new BlibFileParameters(group));
@@ -473,17 +493,6 @@ namespace pwiz.BiblioSpec.IO
             var where = new WhereClause();
             where.Add(@"r.id = @id", @"@id", refId);
             return EnumerateSpectra(SpectrumColumnsOfLibrary(), withPeaks && HasTable(TABLE_REF_SPECTRA_PEAKS), false, where).FirstOrDefault();
-        }
-
-        /// <summary>The <c>ParameterSets</c> rows by id.</summary>
-        private Dictionary<long, BlibParameterSet> ReadParameterSets()
-        {
-            var parameterSets = new Dictionary<long, BlibParameterSet>();
-            using var command = BlibSqlite.Command(_connection, @"SELECT id, parameterType, parameters FROM ParameterSets");
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
-                parameterSets.Add(reader.GetInt64(0), new BlibParameterSet(GetString(reader, 1), GetString(reader, 2)));
-            return parameterSets;
         }
 
         private SpectrumColumns SpectrumColumnsOfLibrary()

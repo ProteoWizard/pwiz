@@ -185,7 +185,6 @@ namespace pwiz.Skyline.Model.Results
                 return;
             }
             var fileParameters = _document.Settings.GetLibraryFileParameters(FileInfo.FilePath);
-            var ms1Parameters = fileParameters?.FindExtractionParameters(1);
             if (fullScan.IsEnabledMsMs)
             {
                 _ms2Extraction = new LibraryExtractionSettings(FileInfo.FilePath, fileParameters?.FindExtractionParameters(2), 2);
@@ -193,9 +192,13 @@ namespace pwiz.Skyline.Model.Results
                 if (_ms2Extraction.DependsOnRetentionTime && HasDemultiplexing(fullScan.IsolationScheme))
                     throw new UnsupportedLibraryExtractionException(FileInfo.FilePath);
             }
-            // MS1 is skipped when the library only has parameters for MS2
-            if (fullScan.IsEnabledMs && (_ms2Extraction == null || ms1Parameters != null))
-                _ms1Extraction = new LibraryExtractionSettings(FileInfo.FilePath, ms1Parameters, 1);
+            if (fullScan.IsEnabledMs)
+            {
+                var ms1Parameters = fileParameters?.FindExtractionParameters(1);
+                // MS1 is skipped when the library only has parameters for MS2
+                if (_ms2Extraction == null || ms1Parameters != null)
+                    _ms1Extraction = new LibraryExtractionSettings(FileInfo.FilePath, ms1Parameters, 1);
+            }
         }
 
         private static bool HasDemultiplexing(IsolationScheme isolationScheme)

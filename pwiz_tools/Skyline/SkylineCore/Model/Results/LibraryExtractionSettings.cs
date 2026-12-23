@@ -42,9 +42,7 @@ namespace pwiz.Skyline.Model.Results
         {
             _parameters = parameters;
             // Every window has the same values as the first (ExtractionParameters.Validate)
-            var firstTime = parameters?.RetentionTimeWindows?[0];
-            var firstWindow = parameters?.Window ?? firstTime?.Window ??
-                (parameters?.MzWindows ?? firstTime?.MzWindows)?[0].Window;
+            var firstWindow = parameters?.Windows?[0];
             if (firstWindow?.MzTolerance == null && firstWindow?.MzTolerancePpm == null)
                 throw new NoLibraryExtractionException(filePath, msLevel);
             // As with the mass analyzers of TransitionFullScan, a window of a fixed width is for low resolution data
@@ -72,22 +70,14 @@ namespace pwiz.Skyline.Model.Results
 
         public override bool DependsOnRetentionTime
         {
-            get { return _parameters.RetentionTimeWindows != null; }
+            get { return _parameters.RetentionTimes?.Count > 1; }
         }
 
         public override ExtractionWindow GetWindow(double mz, double retentionTime)
         {
-            if (_parameters.RetentionTimeWindows == null)
-                return GetWindow(_parameters.Window, _parameters.MzWindows, mz);
-            return Interpolate(_parameters.RetentionTimeWindows, entry => entry.RetentionTime,
-                entry => GetWindow(entry.Window, entry.MzWindows, mz), retentionTime);
-        }
-
-        private static ExtractionWindow GetWindow(ExtractionParameters.ExtractionWindow window, IReadOnlyList<ExtractionParameters.MzWindow> mzWindows, double mz)
-        {
-            return window != null
-                ? ToExtractionWindow(window, mz)
-                : Interpolate(mzWindows, entry => entry.Mz, entry => ToExtractionWindow(entry.Window, mz), mz);
+            return Interpolate(_parameters.RetentionTimes, retentionTime,
+                timeIndex => Interpolate(_parameters.Mzs, mz,
+                    mzIndex => ToExtractionWindow(_parameters.GetWindow(timeIndex, mzIndex), mz)));
         }
 
         private static ExtractionWindow ToExtractionWindow(ExtractionParameters.ExtractionWindow window, double mz)
@@ -97,22 +87,20 @@ namespace pwiz.Skyline.Model.Results
                 2 * (window.MzTolerance ?? window.MzTolerancePpm * mz / 1E+6 ?? 0));
         }
 
-        /// <summary>The window at <paramref name="position"/> along a list in ascending order.</summary>
-        private static ExtractionWindow Interpolate<T>(IReadOnlyList<T> entries, Func<T, double> getPosition,
-            Func<T, ExtractionWindow> getWindow, double position)
+        /// <summary>The window at <paramref name="position"/> along an axis, from the windows at the points of the axis.</summary>
+        private static ExtractionWindow Interpolate(IReadOnlyList<double> axis, double position, Func<int, ExtractionWindow> getWindow)
         {
+            int count = axis?.Count ?? 0;
             int index = 0;
-            while (index < entries.Count && getPosition(entries[index]) < position)
+            while (index < count && axis[index] < position)
                 index++;
-            if (index == entries.Count)
-                return getWindow(entries[entries.Count - 1]);
-            double nextPosition = getPosition(entries[index]);
-            var next = getWindow(entries[index]);
-            if (index == 0 || nextPosition == position)
+            if (index == count)
+                return getWindow(Math.Max(0, count - 1));
+            var next = getWindow(index);
+            if (index == 0 || axis[index] == position)
                 return next;
-            double previousPosition = getPosition(entries[index - 1]);
-            var previous = getWindow(entries[index - 1]);
-            double fraction = (position - previousPosition) / (nextPosition - previousPosition);
+            var previous = getWindow(index - 1);
+            double fraction = (position - axis[index - 1]) / (axis[index] - axis[index - 1]);
             return new ExtractionWindow(
                 previous.MzOffset + fraction * (next.MzOffset - previous.MzOffset),
                 previous.Width + fraction * (next.Width - previous.Width));

@@ -17,6 +17,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -27,8 +28,14 @@ namespace pwiz.BiblioSpec.IO
 {
     /// <summary>
     /// Where a tool looked for the signal of an ion, so that chromatograms can be extracted from the
-    /// same place. At most one of <see cref="Window"/>, <see cref="MzWindows"/> and
-    /// <see cref="RetentionTimeWindows"/> is given.
+    /// same place.
+    ///
+    /// <para><see cref="Windows"/> has one entry for each combination of <see cref="RetentionTimes"/>
+    /// and <see cref="Mzs"/>, ordered by retention time and then by m/z: all of the m/z values for
+    /// the first retention time, then all of them for the second. An axis that is null or empty is
+    /// one the windows do not depend on, and counts as one value, so with neither there is a single
+    /// window. Between two points of an axis the values are interpolated linearly, and beyond either
+    /// end they are those at the end.</para>
     ///
     /// <para>This is the JSON of a <see cref="BlibParameterSet"/>: each value has the name of its
     /// property in camel case, and one that is null is left out. Two of these
@@ -53,12 +60,18 @@ namespace pwiz.BiblioSpec.IO
         public bool? Centroided { get; init; }
         /// <summary>How the intensity was taken from the window: one of the <c>EXTRACTOR_</c> names.</summary>
         public string Extractor { get; init; }
-        /// <summary>The window, when it is the same everywhere.</summary>
-        public ExtractionWindow Window { get; init; }
-        /// <summary>The windows by m/z, when they do not depend on retention time.</summary>
-        public IReadOnlyList<MzWindow> MzWindows { get; init; }
-        /// <summary>The windows by retention time.</summary>
-        public IReadOnlyList<RetentionTimeWindow> RetentionTimeWindows { get; init; }
+        /// <summary>The m/z axis, ascending.</summary>
+        public IReadOnlyList<double> Mzs { get; init; }
+        /// <summary>The retention time axis in minutes, ascending.</summary>
+        public IReadOnlyList<double> RetentionTimes { get; init; }
+        /// <summary>The windows in order of retention time and then m/z, or null when the tool did not say.</summary>
+        public IReadOnlyList<ExtractionWindow> Windows { get; init; }
+
+        /// <summary>The window at a position on each axis, which is zero for an axis there is not.</summary>
+        public ExtractionWindow GetWindow(int retentionTimeIndex, int mzIndex)
+        {
+            return Windows[retentionTimeIndex * AxisLength(Mzs) + mzIndex];
+        }
 
         /// <summary>Throws <see cref="InvalidDataException"/> as <see cref="Validate"/> does.</summary>
         public string ToJson()
@@ -68,20 +81,13 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>
-        /// Throws <see cref="InvalidDataException"/> for text which is not the JSON of extraction
-        /// parameters, or whose values contradict each other. Names that are not known are ignored.
+        /// Throws <see cref="JsonException"/> for text which is not the JSON of extraction parameters,
+        /// and <see cref="InvalidDataException"/> if the values contradict each other. Names that are
+        /// not known are ignored.
         /// </summary>
         public static ExtractionParameters FromJson(string json)
         {
-            ExtractionParameters parameters;
-            try
-            {
-                parameters = JsonSerializer.Deserialize<ExtractionParameters>(json ?? string.Empty, JSON_OPTIONS);
-            }
-            catch (JsonException e)
-            {
-                throw new InvalidDataException(@"The extraction parameters could not be read: " + e.Message, e);
-            }
+            var parameters = JsonSerializer.Deserialize<ExtractionParameters>(json, JSON_OPTIONS);
             if (parameters == null)
                 throw new InvalidDataException(@"The extraction parameters are null");
             parameters.Validate();
@@ -91,59 +97,33 @@ namespace pwiz.BiblioSpec.IO
         /// <summary>Throws <see cref="InvalidDataException"/> if the values contradict each other.</summary>
         public void Validate()
         {
-            if (new object[] { Window, MzWindows, RetentionTimeWindows }.Count(value => value != null) > 1)
-                throw new InvalidDataException(@"Only one of window, mzWindows and retentionTimeWindows can be given");
-            Window?.Validate();
-            ValidateMzWindows(MzWindows);
-            if (RetentionTimeWindows != null)
-            {
-                ValidateAxis(@"retentionTimeWindows", RetentionTimeWindows.Select(entry => entry?.RetentionTime));
-                foreach (var entry in RetentionTimeWindows)
-                {
-                    if (entry.Window == null == (entry.MzWindows == null))
-                        throw new InvalidDataException(@"Each of the retentionTimeWindows must have either a window or mzWindows");
-                    entry.Window?.Validate();
-                    ValidateMzWindows(entry.MzWindows);
-                }
-            }
-            if (AllWindows().Select(window => window.ValuesGiven).Distinct().Count() > 1)
+            ValidateAxis(@"mzs", Mzs);
+            ValidateAxis(@"retentionTimes", RetentionTimes);
+            if (Windows == null)
+                return;
+            int expectedCount = AxisLength(RetentionTimes) * AxisLength(Mzs);
+            if (Windows.Count != expectedCount)
+                throw new InvalidDataException($@"There are {Windows.Count} windows where {expectedCount} were expected");
+            if (Windows.Contains(null))
+                throw new InvalidDataException(@"One of the windows is null");
+            foreach (var window in Windows)
+                window.Validate();
+            if (Windows.Select(window => window.ValuesGiven).Distinct().Count() > 1)
                 throw new InvalidDataException(@"Every window must give the same values, in the same units");
         }
 
-        private IEnumerable<ExtractionWindow> AllWindows()
+        private static int AxisLength(IReadOnlyList<double> axis)
         {
-            var windows = GetWindows(Window, MzWindows);
-            return RetentionTimeWindows == null
-                ? windows
-                : windows.Concat(RetentionTimeWindows.SelectMany(entry => GetWindows(entry.Window, entry.MzWindows)));
+            return Math.Max(1, axis?.Count ?? 0);
         }
 
-        private static IEnumerable<ExtractionWindow> GetWindows(ExtractionWindow window, IEnumerable<MzWindow> mzWindows)
+        private static void ValidateAxis(string name, IReadOnlyList<double> axis)
         {
-            return window != null ? new[] { window } : mzWindows?.Select(entry => entry.Window) ?? Enumerable.Empty<ExtractionWindow>();
-        }
-
-        private static void ValidateMzWindows(IReadOnlyList<MzWindow> mzWindows)
-        {
-            if (mzWindows == null)
+            if (axis == null)
                 return;
-            ValidateAxis(@"mzWindows", mzWindows.Select(entry => entry?.Mz));
-            foreach (var entry in mzWindows)
-            {
-                if (entry.Window == null)
-                    throw new InvalidDataException(@"Each of the mzWindows must have a window");
-                entry.Window.Validate();
-            }
-        }
-
-        private static void ValidateAxis(string name, IEnumerable<double?> axis)
-        {
-            var values = axis.ToArray();
-            if (values.Length == 0)
-                throw new InvalidDataException(name + @" is empty");
-            if (values.Any(value => !value.HasValue || !double.IsFinite(value.Value)))
-                throw new InvalidDataException(name + @" has an entry without a number");
-            if (values.Zip(values.Skip(1), (value, next) => value >= next).Any(outOfOrder => outOfOrder))
+            if (!axis.All(double.IsFinite))
+                throw new InvalidDataException(name + @" has a value that is not a number");
+            if (axis.Zip(axis.Skip(1), (value, next) => value >= next).Any(outOfOrder => outOfOrder))
                 throw new InvalidDataException(name + @" must be in ascending order");
         }
 
@@ -179,31 +159,6 @@ namespace pwiz.BiblioSpec.IO
                 if (MzTolerance <= 0 || MzTolerancePpm <= 0)
                     throw new InvalidDataException(@"The tolerance of a window must be greater than zero");
             }
-        }
-
-        /// <summary>
-        /// The window at one m/z of a list in ascending order. Between two entries the values are
-        /// interpolated linearly, and beyond either end they are those of the last entry.
-        /// </summary>
-        public sealed record MzWindow
-        {
-            [JsonRequired]
-            public double Mz { get; init; }
-            public ExtractionWindow Window { get; init; }
-        }
-
-        /// <summary>
-        /// The window at one retention time of a list in ascending order: either the same for every m/z
-        /// (<see cref="Window"/>) or by m/z (<see cref="MzWindows"/>). Between two entries the values
-        /// for an m/z are interpolated linearly, and beyond either end they are those of the last entry.
-        /// </summary>
-        public sealed record RetentionTimeWindow
-        {
-            /// <summary>In minutes.</summary>
-            [JsonRequired]
-            public double RetentionTime { get; init; }
-            public ExtractionWindow Window { get; init; }
-            public IReadOnlyList<MzWindow> MzWindows { get; init; }
         }
     }
 }

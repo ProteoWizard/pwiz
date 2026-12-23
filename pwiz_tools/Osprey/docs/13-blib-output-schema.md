@@ -86,11 +86,11 @@ Each file is also linked to the `ParameterSets` rows that say how the run's chro
 
 | | `msLevel` 2 | `msLevel` 1 (HRAM only) |
 |---|---|---|
-| Offset of the window's center from the theoretical m/z | the calibration's mean, or its offset curve with an entry of `mzWindows` for each of its points | the calibration's mean |
+| Offset of the window's center from the theoretical m/z | the calibration's mean, or its offset curve with a window for each of its points | the calibration's mean |
 | Tolerance (half the window's width) | the search's: max(3 SD, 1 ppm or 0.05 m/z), or `--fragment-tolerance` if the run was not calibrated | max(3 SD, 1 ppm), or 10 ppm if not calibrated |
 | `extractor` | `closest_centroid` | `base_peak` |
 
-An offset or tolerance is named `mzOffsetPpm` / `mzTolerancePpm` when it is in ppm and `mzOffset` / `mzTolerance` when it is not. These are in `window` when the offset is the same at every m/z. An offset curve is `mzWindows` instead, an array with an `mz` and a `window` for each point of the curve, to be interpolated linearly at the theoretical m/z; the search evaluates it at the observed m/z, a difference of the curve's slope times the offset.
+An offset or tolerance is named `mzOffsetPpm` / `mzTolerancePpm` when it is in ppm and `mzOffset` / `mzTolerance` when it is not. Both are in an entry of the `windows` array, which has just one when the offset is the same at every m/z. An offset curve has its m/z values in `mzs` and a window for each of them, to be interpolated linearly at the theoretical m/z; the search evaluates it at the observed m/z, a difference of the curve's slope times the offset.
 
 ### Step 4 — Parallel spectrum preparation
 

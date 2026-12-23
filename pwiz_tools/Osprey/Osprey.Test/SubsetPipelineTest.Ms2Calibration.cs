@@ -367,12 +367,11 @@ namespace pwiz.Osprey.Test
         {
             Assert.IsTrue(calibration.Calibrated);
             Assert.AreEqual(ppm ? @"ppm" : @"Th", calibration.Unit);
-            CollectionAssert.AreEqual(calibration.OffsetCurve?.Mz, parameters.MzWindows?.Select(entry => entry.Mz).ToArray());
-            var windows = parameters.MzWindows?.Select(entry => entry.Window).ToArray() ?? new[] { parameters.Window };
+            CollectionAssert.AreEqual(calibration.OffsetCurve?.Mz, parameters.Mzs?.ToArray());
             CollectionAssert.AreEqual(calibration.OffsetCurve?.Offset ?? new[] { calibration.Mean },
-                windows.Select(window => ppm ? window.MzOffsetPpm : window.MzOffset).ToArray());
+                parameters.Windows.Select(window => ppm ? window.MzOffsetPpm : window.MzOffset).ToArray());
             double tolerance = Math.Max(3 * calibration.SD, ppm ? 1 : 0.05);
-            Assert.IsTrue(windows.All(window => tolerance == (ppm ? window.MzTolerancePpm : window.MzTolerance)));
+            Assert.IsTrue(parameters.Windows.All(window => tolerance == (ppm ? window.MzTolerancePpm : window.MzTolerance)));
             Assert.AreEqual(extractor, parameters.Extractor);
             Assert.AreEqual(true, parameters.Centroided);
         }

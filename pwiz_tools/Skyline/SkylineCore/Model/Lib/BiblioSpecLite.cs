@@ -446,13 +446,11 @@ namespace pwiz.Skyline.Model.Lib
                 proteinGroupsBySpectraId = ProteinGroupsBySpectraId(reader);
                 _globalQValueLevels = ImmutableList.ValueOf(ReadGlobalQValueLevels(reader));
                 scoreTypesById = reader.ReadScoreTypes();
-                var fileParameters = reader.ReadFileParameters();
                 foreach (var file in reader.ReadSourceFiles())
                 {
-                    fileParameters.TryGetValue(file.Id, out var parameters);
                     // Save the search result file, too (may be distinct from the spectra source file)
                     librarySourceFiles.Add(new BiblioLiteSourceInfo((int)file.Id, file.FileName ?? string.Empty,
-                        file.IdFileName ?? string.Empty, file.CutoffScore, (WorkflowType)file.WorkflowType, parameters));
+                        file.IdFileName ?? string.Empty, file.CutoffScore, (WorkflowType)file.WorkflowType));
                 }
                 return true;
             });
@@ -887,7 +885,10 @@ namespace pwiz.Skyline.Model.Lib
         public override BlibFileParameters GetFileParameters(MsDataFileUri filePath)
         {
             int iFile = FindSource(filePath);
-            return iFile < 0 ? null : _librarySourceFiles[iFile].Parameters;
+            if (iFile < 0)
+                return null;
+            int fileId = _librarySourceFiles[iFile].Id;
+            return _sqliteConnection.ExecuteWithReader(reader => reader.ReadFileParameters(fileId));
         }
 
         public override ExplicitPeakBounds GetExplicitPeakBounds(MsDataFileUri filePath, IEnumerable<Target> peptideSequences)
@@ -1504,14 +1505,13 @@ namespace pwiz.Skyline.Model.Lib
 
         private struct BiblioLiteSourceInfo
         {
-            public BiblioLiteSourceInfo(int id, string filePath, string idFilePath, double? cutoffScore, WorkflowType workflowType, BlibFileParameters parameters) : this()
+            public BiblioLiteSourceInfo(int id, string filePath, string idFilePath, double? cutoffScore, WorkflowType workflowType) : this()
             {
                 Id = id;
                 FilePath = filePath;
                 IdFilePath = idFilePath;
                 CutoffScore = cutoffScore;
                 WorkflowType = workflowType;
-                Parameters = parameters;
             }
 
             public int Id { get; private set; }
@@ -1519,7 +1519,6 @@ namespace pwiz.Skyline.Model.Lib
             public string IdFilePath { get; private set; } // File from which the IDs were taken (e.g. search results file from Mascot etc)
             public double? CutoffScore { get; }
             public WorkflowType WorkflowType { get; private set; } // DDA or DIA
-            public BlibFileParameters Parameters { get; }
 
             public string BaseName
             {

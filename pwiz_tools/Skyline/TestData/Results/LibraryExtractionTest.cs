@@ -22,6 +22,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text.Json;
 using System.Xml.Serialization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.BiblioSpec.IO;
@@ -59,11 +60,9 @@ namespace pwiz.SkylineTestData.Results
         public void TestLibraryExtractionWindow()
         {
             // Offsets of 0.05 at y3 and 0.1 at y4 fall between, and exactly on, the points of the axis.
-            var mzWindows = new[] { (Y3_MZ - 100, 0.02), (Y3_MZ + 100, 0.08), (Y4_MZ, 0.1), (1000, 0.5) }
-                .Select(((double Mz, double Offset) point) => new ExtractionParameters.MzWindow
-                {
-                    Mz = point.Mz, Window = new ExtractionParameters.ExtractionWindow { MzOffset = point.Offset, MzTolerance = 0.2 }
-                }).ToList();
+            var mzs = new[] { Y3_MZ - 100, Y3_MZ + 100, Y4_MZ, 1000 };
+            var windows = new[] { 0.02, 0.08, 0.1, 0.5 }
+                .Select(offset => new ExtractionParameters.ExtractionWindow { MzOffset = offset, MzTolerance = 0.2 }).ToArray();
             var spectrum = new MsDataSpectrum(
                 new[] { Y3_MZ - 0.16, Y3_MZ, Y3_MZ + 0.04, Y3_MZ + 0.2, Y3_MZ + 0.26, Y4_MZ + 0.04, Y4_MZ + 0.15, Y4_MZ + 0.29 },
                 new double[] { 5000, 100, 7, 900, 6000, 20, 30, 40 })
@@ -80,7 +79,7 @@ namespace pwiz.SkylineTestData.Results
             {
                 var extractedSpectrum = Extract(spectrum, new ExtractionParameters
                 {
-                    MzWindows = mzWindows, Extractor = extractor
+                    Mzs = mzs, Windows = windows, Extractor = extractor
                 });
                 CollectionAssert.AreEqual(new[] { (float)y3Intensity, (float)y4Intensity }, extractedSpectrum.Intensities, extractor);
                 Assert.IsNull(extractedSpectrum.MassErrors);
@@ -88,26 +87,16 @@ namespace pwiz.SkylineTestData.Results
         }
 
         /// <summary>
-        /// Tests windows that move with retention time, by an amount that depends on m/z at one end.
+        /// Tests windows that move with retention time by an amount that depends on m/z.
         /// </summary>
         [TestMethod]
         public void TestLibraryExtractionRetentionTime()
         {
             var parameters = new ExtractionParameters
             {
-                RetentionTimeWindows = new[]
-                {
-                    new ExtractionParameters.RetentionTimeWindow { RetentionTime = 10, Window = CreateWindow(0) },
-                    new ExtractionParameters.RetentionTimeWindow
-                    {
-                        RetentionTime = 20,
-                        MzWindows = new[]
-                        {
-                            new ExtractionParameters.MzWindow { Mz = Y3_MZ, Window = CreateWindow(0.2) },
-                            new ExtractionParameters.MzWindow { Mz = Y4_MZ, Window = CreateWindow(0.4) }
-                        }
-                    }
-                }
+                RetentionTimes = new[] { 10.0, 20 },
+                Mzs = new[] { Y3_MZ, Y4_MZ },
+                Windows = new[] { CreateWindow(0), CreateWindow(0), CreateWindow(0.2), CreateWindow(0.4) }
             };
             VerifyExtractedIntensities(5, 1, 10);
             VerifyExtractedIntensities(10, 1, 10);
@@ -152,7 +141,7 @@ namespace pwiz.SkylineTestData.Results
             };
             var extractedSpectrum = Extract(spectrum, new ExtractionParameters
             {
-                Window = new ExtractionParameters.ExtractionWindow { MzOffset = offset, MzTolerance = 0.2 },
+                Windows = new[] { new ExtractionParameters.ExtractionWindow { MzOffset = offset, MzTolerance = 0.2 } },
                 Extractor = ExtractionParameters.EXTRACTOR_CLOSEST_CENTROID
             });
             CollectionAssert.AreEqual(new[] { 10f, 30f }, extractedSpectrum.Intensities);
@@ -174,7 +163,7 @@ namespace pwiz.SkylineTestData.Results
             {
                 var extractedSpectrum = Extract(spectrum, new ExtractionParameters
                 {
-                    Window = new ExtractionParameters.ExtractionWindow { MzOffsetPpm = 5, MzTolerancePpm = 4 }, Extractor = extractor
+                    Windows = new[] { new ExtractionParameters.ExtractionWindow { MzOffsetPpm = 5, MzTolerancePpm = 4 } }, Extractor = extractor
                 });
                 CollectionAssert.AreEqual(new[] { 10f, 20f }, extractedSpectrum.Intensities, extractor);
                 Assert.AreEqual(3, extractedSpectrum.MassErrors[0], 1E-3, extractor);
@@ -199,7 +188,7 @@ namespace pwiz.SkylineTestData.Results
                 Level = 2
             };
             var ms1Spectrum = new MsDataSpectrum(new[] { PRECURSOR_MZ }, new double[] { 40 }) { Level = 1 };
-            var parameters = new ExtractionParameters { Window = new ExtractionParameters.ExtractionWindow { MzTolerance = 0.3 } };
+            var parameters = new ExtractionParameters { Windows = new[] { new ExtractionParameters.ExtractionWindow { MzTolerance = 0.3 } } };
             foreach (var hasMs1 in new[] { true, false })
             {
                 var spectrumFilter = new SpectrumFilter(document, null, null, null, null, null, false, null,
@@ -226,21 +215,15 @@ namespace pwiz.SkylineTestData.Results
             const double tolerancePpm = 6;
             TestFilesDir = new TestFilesDir(TestContext, @"TestFunctional\ExplicitMissingPeakBoundsTest.zip");
             string blibPath = TestFilesDir.GetTestPath("DiaNN_search_1_percent_FDR.blib");
-            using (var writer = BlibWriter.Open(blibPath, true))
+            AddFileParameters(blibPath, withParameters, new BlibParameterSet(new ExtractionParameters
             {
-                writer.DropIndexes();
-                writer.AddFileParameters(ReadSourceFileId(blibPath, withParameters), new BlibFileParameters(new[]
-                {
-                    new BlibFileParameterSet(new BlibParameterSet(new ExtractionParameters
-                    {
-                        Window = new ExtractionParameters.ExtractionWindow { MzOffsetPpm = offsetPpm, MzTolerancePpm = tolerancePpm }, Centroided = true,
-                        Extractor = ExtractionParameters.EXTRACTOR_CLOSEST_CENTROID
-                    }))
-                }));
-                writer.Complete();
-            }
+                Windows = new[] { new ExtractionParameters.ExtractionWindow { MzOffsetPpm = offsetPpm, MzTolerancePpm = tolerancePpm } },
+                Centroided = true, Extractor = ExtractionParameters.EXTRACTOR_CLOSEST_CENTROID
+            }));
 
             string docPath = TestFilesDir.GetTestPath("ExplicitMissingPeakBoundsTest.sky");
+            string docWithoutOptionPath = TestFilesDir.GetTestPath("WithoutOption.sky");
+            File.Copy(docPath, docWithoutOptionPath);
             File.WriteAllText(docPath, File.ReadAllText(docPath).Replace("<transition_full_scan ",
                 "<transition_full_scan use_library_extraction_parameters=\"true\" "));
 
@@ -266,9 +249,26 @@ namespace pwiz.SkylineTestData.Results
             using (var reader = new BlibReader(minimizedPath))
             {
                 var fileParameters = reader.ReadFileParameters().Single();
-                Assert.AreEqual(offsetPpm, fileParameters.Value.FindExtractionParameters(1).Window.MzOffsetPpm);
+                Assert.AreEqual(offsetPpm, fileParameters.Value.FindExtractionParameters(1).Windows.Single().MzOffsetPpm);
                 Assert.AreEqual(withParameters, reader.ReadSourceFiles().Single(file => file.Id == fileParameters.Key).FileName);
             }
+
+            // Parameters which cannot be read only matter to a document that uses them
+            const string badJson = "{";
+            AddFileParameters(blibPath, withoutParameters, new BlibParameterSet(BlibParameterSet.TYPE_EXTRACTION_PARAMETERS, badJson));
+            string importBadFile = "--import-file=" + TestFilesDir.GetTestPath(withoutParameters + ".mzML");
+            RunCommand(true, "--in=" + docWithoutOptionPath, importBadFile, "--out=" + TestFilesDir.GetTestPath("ImportedWithoutOption.sky"));
+            output = RunCommand(false, "--in=" + docPath, importBadFile);
+            StringAssert.Contains(output, Assert.ThrowsException<JsonException>(() => ExtractionParameters.FromJson(badJson)).Message);
+        }
+
+        private static void AddFileParameters(string blibPath, string fileName, BlibParameterSet parameterSet)
+        {
+            long fileId = ReadSourceFileId(blibPath, fileName);
+            using var writer = BlibWriter.Open(blibPath, true);
+            writer.DropIndexes();
+            writer.AddFileParameters(fileId, new BlibFileParameters(new[] { new BlibFileParameterSet(parameterSet) }));
+            writer.Complete();
         }
 
         private static long ReadSourceFileId(string blibPath, string fileName)
