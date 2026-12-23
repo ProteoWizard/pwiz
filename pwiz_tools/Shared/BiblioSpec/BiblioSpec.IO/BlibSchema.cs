@@ -113,6 +113,10 @@ namespace pwiz.BiblioSpec.IO
         public const string TABLE_LIB_METADATA = "LibMetadata";
         /// <summary>Optional: the decoy and entrapment design of a library that supplies its own decoys.</summary>
         public const string TABLE_DECOY_PAIRS = "DecoyPairs";
+        /// <summary>Optional: the sets of parameters the source files were processed with (<see cref="BlibParameterSet"/>).</summary>
+        public const string TABLE_PARAMETER_SETS = "ParameterSets";
+        /// <summary>Optional: how each parameter set extracted chromatograms (<see cref="BlibExtractionParameters"/>).</summary>
+        public const string TABLE_EXTRACTION_PARAMETERS = "ExtractionParameters";
 
         /// <summary>
         /// Every table of the format, the optional ones included, in creation order: what a
@@ -123,6 +127,7 @@ namespace pwiz.BiblioSpec.IO
             TABLE_LIB_INFO, TABLE_REF_SPECTRA, TABLE_MODIFICATIONS, TABLE_REF_SPECTRA_PEAKS, TABLE_PROTEINS,
             TABLE_REF_SPECTRA_PROTEINS, TABLE_REF_SPECTRA_PEAK_ANNOTATIONS, TABLE_SPECTRUM_SOURCE_FILES, TABLE_SCORE_TYPES,
             TABLE_ION_MOBILITY_TYPES, TABLE_RETENTION_TIMES, TABLE_LIB_METADATA, TABLE_DECOY_PAIRS,
+            TABLE_PARAMETER_SETS, TABLE_EXTRACTION_PARAMETERS,
         };
 
         // --- small-molecule columns ---------------------------------------------------------------
@@ -381,6 +386,28 @@ namespace pwiz.BiblioSpec.IO
         /// <summary>The index a reader joining a target to its decoy needs; the primary key serves the other direction.</summary>
         public const string IdxDecoyPairsTargetName = "idx_DecoyPairs_TargetRefSpectraID";
         public const string CreateIdxDecoyPairsTarget = "CREATE INDEX " + IdxDecoyPairsTargetName + " ON DecoyPairs(TargetRefSpectraID)";
+
+        // Only the columns every row needs. BlibWriter.AddParameterSet adds each of the others below
+        // when a row first has a value for it, so these tables never have a column without values.
+        public const string CreateParameterSets = "CREATE TABLE ParameterSets (id INTEGER PRIMARY KEY)";
+        public const string CreateExtractionParameters =
+            "CREATE TABLE ExtractionParameters (ParameterSetId INTEGER NOT NULL REFERENCES ParameterSets(id))";
+
+        /// <summary>The <c>ParameterSets</c> row a source file was processed with.</summary>
+        public static readonly BlibOptionalColumn SourceFileParameterSetId = new BlibOptionalColumn(TABLE_SPECTRUM_SOURCE_FILES, "ParameterSetId", "INTEGER");
+
+        public static readonly BlibOptionalColumn ParameterSetSource = new BlibOptionalColumn(TABLE_PARAMETER_SETS, "source", "TEXT");
+
+        // The numeric values are a REAL, or a blob when there is more than one (BlibExtractionParameters).
+        public static readonly BlibOptionalColumn ExtractionMsLevel = new BlibOptionalColumn(TABLE_EXTRACTION_PARAMETERS, "msLevel", "INTEGER");
+        public static readonly BlibOptionalColumn ExtractionMz = new BlibOptionalColumn(TABLE_EXTRACTION_PARAMETERS, "mz", "REAL");
+        public static readonly BlibOptionalColumn ExtractionRetentionTime = new BlibOptionalColumn(TABLE_EXTRACTION_PARAMETERS, "retentionTime", "REAL");
+        public static readonly BlibOptionalColumn ExtractionMzOffset = new BlibOptionalColumn(TABLE_EXTRACTION_PARAMETERS, "mzOffset", "REAL");
+        public static readonly BlibOptionalColumn ExtractionMzOffsetPpm = new BlibOptionalColumn(TABLE_EXTRACTION_PARAMETERS, "mzOffsetPpm", "REAL");
+        public static readonly BlibOptionalColumn ExtractionMzTolerance = new BlibOptionalColumn(TABLE_EXTRACTION_PARAMETERS, "mzTolerance", "REAL");
+        public static readonly BlibOptionalColumn ExtractionMzTolerancePpm = new BlibOptionalColumn(TABLE_EXTRACTION_PARAMETERS, "mzTolerancePpm", "REAL");
+        public static readonly BlibOptionalColumn ExtractionCentroided = new BlibOptionalColumn(TABLE_EXTRACTION_PARAMETERS, "centroided", "INTEGER");
+        public static readonly BlibOptionalColumn ExtractionExtractor = new BlibOptionalColumn(TABLE_EXTRACTION_PARAMETERS, "extractor", "TEXT");
 
         // --- optional columns (BlibOptionalColumn) ---------------------------------------------
         // Not versioned: adding one does not change CurrentMinorVersion, and readers test for the

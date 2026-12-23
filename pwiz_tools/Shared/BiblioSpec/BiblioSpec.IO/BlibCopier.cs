@@ -45,6 +45,9 @@ namespace pwiz.BiblioSpec.IO
         private readonly BlibWriter _target;
         private readonly Dictionary<long, long> _fileIds = new Dictionary<long, long>();
         private readonly Dictionary<long, BlibProtein> _proteins = new Dictionary<long, BlibProtein>();
+        // The target's parameter set for each of the source's that a copied file refers to.
+        private readonly Dictionary<long, long> _parameterSetIds = new Dictionary<long, long>();
+        private Dictionary<long, BlibParameterSet> _parameterSets;
         private ILookup<long, long> _proteinIds;
         private bool _proteinsLoaded;
         private bool _sourceFilesCopied;
@@ -59,8 +62,9 @@ namespace pwiz.BiblioSpec.IO
         /// Copies every <c>SpectrumSourceFiles</c> row of the source, in id order, and adds the
         /// source's optional columns to the target. A file the target already has by name is
         /// reused, its cutoff set to unknown (-1) when the two disagree, as BiblioSpec records a
-        /// file whose spectra were filtered at more than one threshold. Called once, before the
-        /// spectra; <see cref="CopySpectrum(BlibSpectrumRecord,int,bool)"/> calls it if not.
+        /// file whose spectra were filtered at more than one threshold. The parameter sets of
+        /// the files added are copied with them; a file the target already has keeps what it had.
+        /// Called once, before the spectra; <see cref="CopySpectrum(BlibSpectrumRecord,int,bool)"/> calls it if not.
         /// </summary>
         public void CopySourceFiles()
         {
@@ -90,6 +94,7 @@ namespace pwiz.BiblioSpec.IO
                     continue;
                 }
                 _fileIds[file.Id] = _target.AddSourceFile(file.FileName, file.IdFileName ?? file.FileName, cutoff, file.WorkflowType);
+                CopyParameterSet(file, _fileIds[file.Id]);
             }
         }
 
@@ -155,6 +160,19 @@ namespace pwiz.BiblioSpec.IO
                 _target.AddSpectrumProtein(targetId, _target.AddProtein(protein.Accession, protein.QValue, protein.Pep));
             }
             return targetId;
+        }
+
+        /// <summary>Gives the target's file the parameter set of the source's, copied to the target the first time a file refers to it.</summary>
+        private void CopyParameterSet(BlibSourceFile file, long targetFileId)
+        {
+            if (!file.ParameterSetId.HasValue)
+                return;
+            _parameterSets = _parameterSets ?? _source.ReadParameterSets().ToDictionary(set => set.Id);
+            if (!_parameterSets.TryGetValue(file.ParameterSetId.Value, out var parameterSet))
+                return;
+            if (!_parameterSetIds.TryGetValue(parameterSet.Id, out long targetSetId))
+                _parameterSetIds.Add(parameterSet.Id, targetSetId = _target.AddParameterSet(parameterSet));
+            _target.SetParameterSet(targetFileId, targetSetId);
         }
 
         private ILookup<long, long> ProteinIds()

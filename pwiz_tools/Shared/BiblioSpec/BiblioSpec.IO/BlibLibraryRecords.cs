@@ -99,13 +99,14 @@ namespace pwiz.BiblioSpec.IO
     /// <summary>One <c>SpectrumSourceFiles</c> row, as <see cref="BlibWriter.AddSourceFile"/> writes it.</summary>
     public sealed class BlibSourceFile
     {
-        public BlibSourceFile(long id, string fileName, string idFileName, double? cutoffScore, int workflowType)
+        public BlibSourceFile(long id, string fileName, string idFileName, double? cutoffScore, int workflowType, long? parameterSetId = null)
         {
             Id = id;
             FileName = fileName;
             IdFileName = idFileName;
             CutoffScore = cutoffScore;
             WorkflowType = workflowType;
+            ParameterSetId = parameterSetId;
         }
 
         /// <summary>The id <c>RefSpectra.fileID</c> and <c>RetentionTimes.SpectrumSourceID</c> refer to.</summary>
@@ -116,6 +117,8 @@ namespace pwiz.BiblioSpec.IO
         public double? CutoffScore { get; }
         /// <summary><see cref="BlibWriter.WORKFLOW_TYPE_DDA"/> or <see cref="BlibWriter.WORKFLOW_TYPE_DIA"/>; DDA in a library before the column.</summary>
         public int WorkflowType { get; }
+        /// <summary>The <see cref="BlibParameterSet"/> the file was processed with, or null when the library does not say.</summary>
+        public long? ParameterSetId { get; }
     }
 
     /// <summary>
@@ -200,7 +203,8 @@ namespace pwiz.BiblioSpec.IO
     /// <see cref="BlibWriter.AddOptionalColumn"/>; a reader tests for the column, never for a
     /// schema version, and BlibFilter carries it from the redundant library to the non-redundant
     /// one while a BlibBuild merge drops it, since a global value from one experiment means
-    /// nothing next to one from another.
+    /// nothing next to one from another. The columns of <see cref="BlibParameterSet"/> are also
+    /// optional, but describe one file each, so a merge keeps them.
     /// </summary>
     public sealed class BlibOptionalColumn
     {

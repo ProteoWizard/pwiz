@@ -776,6 +776,37 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>
+        /// Adds a <c>ParameterSets</c> row with its <c>ExtractionParameters</c> and returns its id,
+        /// for <see cref="SetParameterSet"/>. The id <paramref name="parameterSet"/> already has is
+        /// ignored. The tables are created on the first call, and each optional column when a row
+        /// first has a value for it.
+        /// </summary>
+        public long AddParameterSet(BlibParameterSet parameterSet)
+        {
+            if (parameterSet == null)
+                throw new ArgumentNullException(nameof(parameterSet));
+            parameterSet.Validate();
+            long id = 0;
+            InTransaction(() =>
+            {
+                if (!TableExists(BlibSchema.TABLE_PARAMETER_SETS))
+                    Execute(BlibSchema.CreateParameterSets);
+                Execute(@"INSERT INTO ParameterSets DEFAULT VALUES");
+                id = LastInsertRowId();
+                UpdateRow(BlibSchema.TABLE_PARAMETER_SETS, id, (BlibSchema.ParameterSetSource, parameterSet.Source));
+                foreach (var parameters in parameterSet.ExtractionParameters)
+                    AddExtractionParameters(id, parameters);
+            });
+            return id;
+        }
+
+        /// <summary>Records that source file <paramref name="sourceFileId"/> was processed with <paramref name="parameterSetId"/>.</summary>
+        public void SetParameterSet(long sourceFileId, long parameterSetId)
+        {
+            UpdateRow(BlibSchema.TABLE_SPECTRUM_SOURCE_FILES, sourceFileId, (BlibSchema.SourceFileParameterSetId, parameterSetId));
+        }
+
+        /// <summary>
         /// Writes a spectrum: its <c>RefSpectra</c> row, its peak blobs, its annotations, its
         /// modifications and its protein mappings. Returns the <c>RefSpectra</c> id. A spectrum
         /// with a null <see cref="BlibSpectrumRecord.MzBlob"/> gets no <c>RefSpectraPeaks</c> row,
@@ -1311,6 +1342,47 @@ namespace pwiz.BiblioSpec.IO
                         _proteinIds[reader.GetString(1)] = reader.GetInt64(0);
                 }
             }
+        }
+
+        private void AddExtractionParameters(long parameterSetId, BlibExtractionParameters parameters)
+        {
+            if (!TableExists(BlibSchema.TABLE_EXTRACTION_PARAMETERS))
+                Execute(BlibSchema.CreateExtractionParameters);
+            Execute(@"INSERT INTO ExtractionParameters (ParameterSetId) VALUES (" + parameterSetId.ToString(CultureInfo.InvariantCulture) + @")");
+            UpdateRow(BlibSchema.TABLE_EXTRACTION_PARAMETERS, LastInsertRowId(),
+                (BlibSchema.ExtractionMsLevel, parameters.MsLevel),
+                (BlibSchema.ExtractionMz, BlibParameterValue.FromNumbers(parameters.Mz)),
+                (BlibSchema.ExtractionRetentionTime, BlibParameterValue.FromNumbers(parameters.RetentionTime)),
+                (BlibSchema.ExtractionMzOffset, BlibParameterValue.FromNumbers(parameters.MzOffset)),
+                (BlibSchema.ExtractionMzOffsetPpm, BlibParameterValue.FromNumbers(parameters.MzOffsetPpm)),
+                (BlibSchema.ExtractionMzTolerance, BlibParameterValue.FromNumbers(parameters.MzTolerance)),
+                (BlibSchema.ExtractionMzTolerancePpm, BlibParameterValue.FromNumbers(parameters.MzTolerancePpm)),
+                (BlibSchema.ExtractionCentroided, parameters.Centroided),
+                (BlibSchema.ExtractionExtractor, parameters.Extractor));
+        }
+
+        /// <summary>Sets the values that are not null in a row, adding the columns the table does not have yet.</summary>
+        private void UpdateRow(string table, long rowId, params (BlibOptionalColumn Column, object Value)[] values)
+        {
+            values = values.Where(value => value.Value != null).ToArray();
+            if (values.Length == 0)
+                return;
+            foreach (var (column, _) in values)
+            {
+                if (!HasColumn(column))
+                    Execute(@"ALTER TABLE " + table + @" ADD COLUMN " + column.Name + @" " + column.Type);
+            }
+            using var command = BlibSqlite.Command(_connection, @"UPDATE " + table + @" SET " +
+                string.Join(@", ", values.Select(value => value.Column.Name + @" = @" + value.Column.Name)) + @" WHERE rowid = @rowid");
+            foreach (var (column, value) in values)
+                command.Parameters.AddWithValue(@"@" + column.Name, value);
+            command.Parameters.AddWithValue(@"@rowid", rowId);
+            command.ExecuteNonQuery();
+        }
+
+        private bool HasColumn(BlibOptionalColumn column)
+        {
+            return BlibSqlite.ColumnNames(_connection, column.Table).Contains(column.Name);
         }
 
         private bool TableExists(string table)
