@@ -42,6 +42,7 @@ using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
@@ -4193,6 +4194,43 @@ namespace pwiz.SkylineTestData
             // The DocArgument validation catches it as "no document specified".
             string output = AbstractUnitTestEx.RunCommand(false, CommandArgs.ARG_NEW);
             AssertEx.Contains(output, new ValueMissingException(CommandArgs.ARG_NEW).Message);
+        }
+
+        /// <summary>
+        /// Verifies that --new ignores the user's current settings. If it used them, the document would wait
+        /// forever to load a library which the settings contain but which was never connected to its file.
+        /// </summary>
+        [TestMethod]
+        public void ConsoleNewDocumentDefaultSettingsTest()
+        {
+            TestFilesDir = new TestFilesDir(TestContext, COMMAND_FILE);
+            var defaultSettings = SrmSettingsList.GetDefault();
+            var savedSettingsList = Settings.Default.SrmSettingsList;
+            try
+            {
+                var userSettings = defaultSettings.ChangePeptideFilter(filter => filter.ChangeExcludeNTermAAs(99));
+                VerifyNewDocumentHasDefaultSettings(userSettings, @"new_filter.sky");
+
+                var librarySpec = new BiblioSpecLiteSpec(@"Unconnected", TestFilesDir.GetTestPath(@"unconnected.blib"));
+                userSettings = defaultSettings.ChangePeptideLibraries(libraries =>
+                    libraries.ChangeLibraries(new LibrarySpec[] { librarySpec }, new Library[] { null }));
+                VerifyNewDocumentHasDefaultSettings(userSettings, @"new_library.sky");
+            }
+            finally
+            {
+                Settings.Default.SrmSettingsList = savedSettingsList;
+            }
+        }
+
+        private void VerifyNewDocumentHasDefaultSettings(SrmSettings userSettings, string fileName)
+        {
+            Settings.Default.SrmSettingsList = Settings.Default.SrmSettingsList.ChangeItemAt(0, userSettings);
+            string docPath = TestFilesDir.GetTestPath(fileName);
+            RunCommand(CommandArgs.ARG_NEW + docPath);
+            var newSettings = ResultsUtil.DeserializeDocument(docPath).Settings;
+            var defaultSettings = SrmSettingsList.GetDefault();
+            Assert.AreEqual(defaultSettings.PeptideSettings.Filter, newSettings.PeptideSettings.Filter);
+            Assert.AreEqual(0, newSettings.PeptideSettings.Libraries.Libraries.Count);
         }
 
         [TestMethod]

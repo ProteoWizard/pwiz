@@ -840,7 +840,7 @@ Waters</value>
     <value>在提取色谱图时，排除用于建立库的结果文件。对用于肽段谱图匹配的文件进行转换和预处理(可能不适合于色谱图提取)时，这非常有用。</value>
   </data>
   <data name="_new" xml:space="preserve">
-    <value>使用当前的 Skyline 设置创建新文档。</value>
+    <value>使用默认的 Skyline 设置创建新文档。</value>
   </data>
   <data name="_overwrite" xml:space="preserve">
     <value>如果 --new 指定的文件路径已存在，则覆盖该文件路径且不报错。</value>

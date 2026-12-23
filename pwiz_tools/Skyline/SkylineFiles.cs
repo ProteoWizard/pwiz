@@ -155,12 +155,16 @@ namespace pwiz.Skyline
 
         public void NewDocument(bool forced)
         {
+            // Create a new document with the user's default settings.
+            NewDocument(forced, SrmSettingsList.GetNewDocumentSettings(Settings.Default.SrmSettingsList[0]));
+        }
+
+        public void NewDocument(bool forced, SrmSettings settings)
+        {
             if (!forced && !CheckSaveDocument())
                 return;
 
-            // Create a new document with the default settings.
-            var savedSettings = Settings.Default.SrmSettingsList[0];
-            var document = new SrmDocument(SrmSettingsList.GetNewDocumentSettings(savedSettings));
+            var document = new SrmDocument(settings);
             document = ConnectDocument(this, document, null) ??
                        new SrmDocument(SrmSettingsList.GetDefault());
 
