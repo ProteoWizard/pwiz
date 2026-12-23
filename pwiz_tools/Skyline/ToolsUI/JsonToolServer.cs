@@ -2389,50 +2389,32 @@ namespace pwiz.Skyline.ToolsUI
                 // Another connection's command may have started, or finished and changed the document, since the check
                 // above. Only here, on the UI thread, can neither happen before this command starts.
                 VerifyNoOpenDialog(requestCancellation);
-                var docBefore = Program.MainWindow.Document;
-                var docFilePath = Program.MainWindow.DocumentFilePath;
-
-                SrmDocument docAfter = null;
+                DocumentCommandLine commandLine;
+                bool finished = false;
                 using (var longWaitDlg = new LongWaitDlg())
                 {
                     longWaitDlg.Text = ToolsUIResources.ToolService_RunCommand_Run_command;
                     longWaitDlg.Message = argsDisplay;
 
+                    commandLine = new DocumentCommandLine(Program.MainWindow, new CommandStatusWriter(output))
+                    {
+                        // The dialog's Cancel button, NOT the client disconnect -- the command must outlive the drop.
+                        CancellationToken = longWaitDlg.CancellationToken
+                    };
+
                     // PerformWork runs the command on its own background thread while pumping the modal here; the
                     // broker it hands back drives the dialog's progress and reports its Cancel to the command.
                     longWaitDlg.PerformWork(Program.MainWindow, 500, broker =>
                     {
-                        var commandLine = new CommandLine(new CommandStatusWriter(output), docBefore, docFilePath)
-                        {
-                            LongWaitBroker = broker,
-                            // Document operations go through SkylineWindow UI, so --in/--new/--save/--out show
-                            // LongWaitDlg progress and update DocumentFilePath and clean state. Cancellation is the
-                            // dialog's Cancel button, NOT the client disconnect -- the command must outlive the drop.
-                            DocumentOperations = new SkylineWindowDocumentOperations(longWaitDlg.CancellationToken)
-                        };
-                        commandLine.Run(args, true);
-                        // Set only after Run returns: a cancel throws out of here, leaving docAfter null so nothing
-                        // is applied to the document below.
-                        docAfter = commandLine.Document;
+                        commandLine.LongWaitBroker = broker;
+                        commandLine.Run(args);
+                        // A cancel throws out of Run, and then nothing is applied to the document below.
+                        finished = true;
                     });
                 }
 
-                // If the command modified the document, apply it back to SkylineWindow as a single undo record with a
-                // RunCommand audit log entry. We are on the UI thread here (CallFunction posted us), so modify directly.
-                // Skip if the host already has the current doc (from --in/--new/--save/--out going through
-                // SkylineWindowDocumentOperations).
-                if (docAfter != null &&
-                    !ReferenceEquals(docAfter, docBefore) &&
-                    !ReferenceEquals(docAfter, Program.MainWindow.Document))
-                {
-                    Program.MainWindow.ModifyDocument(
-                        ToolsUIResources.ToolService_RunCommand_Run_command,
-                        doc => docAfter,
-                        docPair => AuditLogEntry.CreateSimpleEntry(
-                            MessageType.ran_command_line,
-                            docPair.NewDocumentType, args));
-                    Program.MainWindow.Document.Settings.UpdateLists(Program.MainWindow.DocumentFilePath);
-                }
+                if (finished)
+                    commandLine.ApplyToWindow(args);
 
                 return capture.ToString();
             }, requestCancellation);
@@ -2475,11 +2457,10 @@ namespace pwiz.Skyline.ToolsUI
                 try
                 {
                     LocalizationHelper.InitThread();
-                    new CommandLine(new CommandStatusWriter(output), document, documentFilePath)
+                    new ReadOnlyCommandLine(new CommandStatusWriter(output), document, documentFilePath)
                     {
-                        LongWaitBroker = new CommandJobProgressMonitor(job, cancellationToken),
-                        IsDocumentShared = true
-                    }.Run(args, true);
+                        LongWaitBroker = new CommandJobProgressMonitor(job, cancellationToken)
+                    }.Run(args);
                 }
                 finally
                 {
@@ -2537,157 +2518,6 @@ namespace pwiz.Skyline.ToolsUI
                 throw new InvalidOperationException(LlmInstruction.Format(
                     @"Cannot run a command which may change the document while a dialog is open ({0}). Close it, or cancel a running command through its progress dialog, before running the command. A command which only exports from the document can run at any time.",
                     string.Join(@"; ", blockingModals.Select(m => m.DetailedMessage))));
-            }
-        }
-
-        /// <summary>
-        /// <see cref="IDocumentOperations"/> implementation that delegates to
-        /// SkylineWindow UI methods, providing LongWaitDlg progress and proper
-        /// DocumentFilePath/clean-state management.
-        /// </summary>
-        // Note the command itself must stay OFF the UI thread: it waits here for the background loaders, and a
-        // loader reports progress with a blocking Invoke to the UI thread.
-        private class SkylineWindowDocumentOperations : IDocumentOperations
-        {
-            private readonly CancellationToken _cancellationToken;
-
-            public SkylineWindowDocumentOperations(CancellationToken cancellationToken)
-            {
-                _cancellationToken = cancellationToken;
-            }
-
-            /// <summary>
-            /// Runs <paramref name="action"/> on the main window through the dialog-watch, so a step that raises a
-            /// dialog -- an --in whose raw files have moved puts up MissingFileDlg -- does not hold the pipe
-            /// server's one thread while it is up. The dialog becomes the error this throws (there is no
-            /// ActionResult to return through <see cref="IDocumentOperations"/>), which leaves the server free to
-            /// take the request that dismisses it.
-            /// </summary>
-            private void InvokeOnMainWindow(Action<SkylineWindow> action)
-            {
-                DialogWatcher.EnsureCompleted(JsonUiService.InvokeOnMainWindow(
-                    standaloneWindow =>
-                    {
-                        UseSkylineCulture();
-                        action(standaloneWindow.SkylineWindow);
-                    }, _cancellationToken));
-            }
-
-            /// <summary>
-            /// The culture of the command's thread, which --culture may have set, comes along with a call to the
-            /// main thread. What the main window shows has to be in the language of Skyline.
-            /// </summary>
-            private static void UseSkylineCulture()
-            {
-                LocalizationHelper.InitThread();
-            }
-
-            public bool Dirty
-            {
-                get
-                {
-                    bool dirty = false;
-                    InvokeOnMainWindow(mainWindow => dirty = mainWindow.Dirty);
-                    return dirty;
-                }
-            }
-
-            public SrmDocument OpenDocument(string skylineFile)
-            {
-                return OpenAndLoad(mainWindow => mainWindow.OpenDocumentFilePath(skylineFile));
-            }
-
-            public SrmDocument NewDocument(string skylineFile, bool overwrite)
-            {
-                return OpenAndLoad(mainWindow =>
-                {
-                    if (skylineFile != null && overwrite)
-                    {
-                        FileEx.SafeDelete(skylineFile);
-                        FileEx.SafeDelete(Path.ChangeExtension(skylineFile, ChromatogramCache.EXT));
-                    }
-                    // Forced — dirty check is handled by the CLI layer
-                    // before reaching this point via --discard-changes.
-                    mainWindow.NewDocument(true);
-                    if (skylineFile != null)
-                    {
-                        // Save empty document to set DocumentFilePath so subsequent
-                        // --save commands know the correct path
-                        mainWindow.SaveDocument(skylineFile);
-                    }
-                    return true;
-                });
-            }
-
-            /// <summary>
-            /// Runs <paramref name="open"/> and waits for the background loaders to finish, so that the document
-            /// returned to <see cref="CommandLine"/> is fully loaded, matching the contract of the command-line
-            /// <see cref="IDocumentOperations"/> implementation. Without this wait, background loading can advance
-            /// the MainWindow document past the snapshot returned here, causing stale-document undo entries.
-            ///
-            /// <para>Waits as long as loading takes. A document that fails to load never becomes loaded, so an error
-            /// ends the wait by throwing. So does canceling the command.</para>
-            /// </summary>
-            /// <returns>The loaded document, or null if <paramref name="open"/> returned false</returns>
-            private SrmDocument OpenAndLoad(Func<SkylineWindow, bool> open)
-            {
-                var mainWindow = JsonUiService.RequireMainWindow();
-                bool success = false;
-                Exception loadError = null;
-                // The message box which shows an error can be dismissed before the wait below notices it. A document
-                // whose results fail to import does become loaded, so those errors do not matter here.
-                void OnProgressUpdate(object sender, ProgressUpdateEventArgs args)
-                {
-                    if (args.Progress.IsError && !(args.Progress is MultiProgressStatus))
-                        Volatile.Write(ref loadError, args.Progress.ErrorException);
-                }
-
-                var loaders = mainWindow.BackgroundLoaders.ToList();
-                loaders.ForEach(loader => loader.ProgressUpdateEvent += OnProgressUpdate);
-                try
-                {
-                    DialogWatcher.EnsureCompleted(DialogWatcher.PerformActionUntil(mainWindow,
-                        () =>
-                        {
-                            UseSkylineCulture();
-                            success = open(mainWindow);
-                        },
-                        () => !success || mainWindow.Document.IsLoaded || Volatile.Read(ref loadError) != null,
-                        _cancellationToken));
-                }
-                finally
-                {
-                    loaders.ForEach(loader => loader.ProgressUpdateEvent -= OnProgressUpdate);
-                }
-                if (success && !mainWindow.Document.IsLoaded && loadError != null)
-                    throw new InvalidOperationException(loadError.Message, loadError);
-                return success ? mainWindow.Document : null;
-            }
-
-            public bool SaveDocument(SrmDocument doc, string saveFile)
-            {
-                bool success = false;
-                InvokeOnMainWindow(mainWindow =>
-                {
-                    // Apply any in-memory modifications (from --refine, etc.) before saving
-                    var currentDoc = mainWindow.Document;
-                    if (!ReferenceEquals(doc, currentDoc))
-                    {
-                        mainWindow.ModifyDocument(
-                            ToolsUIResources.ToolService_RunCommand_Run_command,
-                            d => doc,
-                            docPair => AuditLogEntry.CreateSimpleEntry(
-                                MessageType.ran_command_line,
-                                docPair.NewDocumentType, string.Empty));
-                    }
-                    // Use no-arg SaveDocument when path is null (--save without --in),
-                    // which falls back to the window's current DocumentFilePath
-                    if (string.IsNullOrEmpty(saveFile))
-                        success = mainWindow.SaveDocument();
-                    else
-                        success = mainWindow.SaveDocument(saveFile);
-                });
-                return success;
             }
         }
 

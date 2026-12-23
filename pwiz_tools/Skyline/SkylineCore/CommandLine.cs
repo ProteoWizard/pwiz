@@ -62,30 +62,10 @@ using pwiz.Skyline.Model.Util.Extensions;
 namespace pwiz.Skyline
 {
     /// <summary>
-    /// Abstraction for document-level file operations (open, new, save) used by
-    /// CommandLine. Default implementation wraps existing CommandLine methods.
-    /// Override for SkylineWindow-hosted execution (MCP) to delegate to UI methods
-    /// with LongWaitDlg progress.
+    /// Runs a command line, in a process which exists to do that. The virtual members are what a command does
+    /// differently when it runs inside Skyline.
     /// </summary>
-    public interface IDocumentOperations
-    {
-        /// <summary>
-        /// True if the host has unsaved changes that would be lost by opening
-        /// or creating a new document. Always false for CLI mode (no dirty tracking).
-        /// </summary>
-        bool Dirty { get; }
-
-        SrmDocument OpenDocument(string skylineFile);
-        SrmDocument NewDocument(string skylineFile, bool overwrite);
-
-        /// <summary>
-        /// Returns false if operation is canceled by the user. Otherwise, it throws
-        /// an exception if there is a true failure, like an IOException.
-        /// </summary>
-        bool SaveDocument(SrmDocument doc, string saveFile);
-    }
-
-    public class CommandLine : IDisposable, IDocumentOperations/*, IRemoteAccountUserInteraction*/
+    public class CommandLine : IDisposable/*, IRemoteAccountUserInteraction*/
     {
         private CommandStatusWriter _out;
 
@@ -117,12 +97,10 @@ namespace pwiz.Skyline
             _out = output;
             _doc = doc;
             _skylineFile = skylineFile;
-            DocumentOperations = this;
         }
 
         public SrmDocument Document { get { return _doc; } }
         public ImportPeptideSearch ImportPeptideSearch { get; private set; }
-        public IDocumentOperations DocumentOperations { get; set; }
 
         /// <summary>
         /// When set, long-running command operations mirror their progress to this broker and honor its
@@ -134,13 +112,78 @@ namespace pwiz.Skyline
         /// <summary>
         /// True if others go on using the document while this command runs, so the command must leave its files open.
         /// </summary>
-        public bool IsDocumentShared { get; set; }
+        protected virtual bool IsDocumentShared => false;
 
         /// <summary>
-        /// True if the process exists to run this command, so that --culture applies to every thread in it.
-        /// Otherwise --culture applies only to the thread which runs the command.
+        /// True if there are unsaved changes which opening or creating a document would lose.
         /// </summary>
-        public bool OwnsProcess { get; set; }
+        protected virtual bool IsDirty => false;
+
+        /// <summary>
+        /// Returns the document, or null after writing an error.
+        /// </summary>
+        protected virtual SrmDocument OpenDocument(string skylineFile)
+        {
+            return OpenSkyFile(skylineFile) ? _doc : null;
+        }
+
+        /// <summary>
+        /// Returns the document, or null after writing an error.
+        /// </summary>
+        /// <param name="skylineFile">Path to create the document at, or null for a document which has no path yet</param>
+        /// <param name="overwrite">True to replace a file which exists</param>
+        protected virtual SrmDocument NewDocument(string skylineFile, bool overwrite)
+        {
+            if (skylineFile == null)
+            {
+                _out.WriteLine(Resources.Error___0_, new ValueMissingException(CommandArgs.ARG_NEW).Message);
+                return null;
+            }
+            return NewSkyFile(skylineFile, overwrite) ? _doc : null;
+        }
+
+        /// <summary>
+        /// Returns false if the user canceled. Any other failure is an exception.
+        /// </summary>
+        protected virtual bool SaveDocument(SrmDocument doc, string saveFile)
+        {
+            SaveDocument(doc, saveFile, _out);
+            return true;
+        }
+
+        /// <summary>
+        /// Applies the culture requested with --culture to more than the thread which runs the command, until the
+        /// returned object is disposed.
+        /// </summary>
+        protected virtual IDisposable UseCulture(CultureInfo culture)
+        {
+            return new ProcessCultureSetter(culture);
+        }
+
+        /// <summary>
+        /// Called when the command has nothing to do.
+        /// </summary>
+        protected virtual void ShowUsage(CommandArgs commandArgs)
+        {
+            commandArgs.Usage();
+        }
+
+        private class ProcessCultureSetter : IDisposable
+        {
+            private readonly CultureInfo _originalCulture = LocalizationHelper.CurrentCulture;
+            private readonly CultureInfo _originalUICulture = LocalizationHelper.CurrentUICulture;
+
+            public ProcessCultureSetter(CultureInfo culture)
+            {
+                LocalizationHelper.CurrentCulture = LocalizationHelper.CurrentUICulture = culture;
+            }
+
+            public void Dispose()
+            {
+                LocalizationHelper.CurrentCulture = _originalCulture;
+                LocalizationHelper.CurrentUICulture = _originalUICulture;
+            }
+        }
 
         // An export which is canceled just stops, so this has to be called before its file is committed.
         private void ThrowIfCanceled()
@@ -164,33 +207,26 @@ namespace pwiz.Skyline
 
         public ResultsMemoryDocumentContainer DocContainer { get; private set; }
 
-        public int Run(string[] args, bool withoutUsage = false, bool test = false)
+        public int Run(string[] args, bool test = false)
         {
             // --culture applies only to its own command, and this thread may go on to run others (the Skyline MCP,
             // the Immediate Window and batch commands).
-            var originalCulture = LocalizationHelper.CurrentCulture;
-            var originalUICulture = LocalizationHelper.CurrentUICulture;
             var originalThreadCulture = Thread.CurrentThread.CurrentCulture;
             var originalThreadUICulture = Thread.CurrentThread.CurrentUICulture;
             try
             {
-                return RunAndReconcileStatus(args, withoutUsage, test);
+                return RunAndReconcileStatus(args, test);
             }
             finally
             {
-                if (OwnsProcess)
-                {
-                    LocalizationHelper.CurrentCulture = originalCulture;
-                    LocalizationHelper.CurrentUICulture = originalUICulture;
-                }
                 Thread.CurrentThread.CurrentCulture = originalThreadCulture;
                 Thread.CurrentThread.CurrentUICulture = originalThreadUICulture;
             }
         }
 
-        private int RunAndReconcileStatus(string[] args, bool withoutUsage, bool test)
+        private int RunAndReconcileStatus(string[] args, bool test)
         {
-            var exitStatus = RunInner(args, withoutUsage);
+            var exitStatus = RunInner(args);
 
             // Handle cases where the error reporting and exit code are out of synch
             // TODO: Add testing that fails when these happen and fix the causes
@@ -216,7 +252,7 @@ namespace pwiz.Skyline
             return exitStatus;
         }
 
-        private int RunInner(string[] args, bool withoutUsage = false)
+        private int RunInner(string[] args)
         {
             //RemoteSession.RemoteAccountUserInteraction = this;
 
@@ -238,8 +274,7 @@ namespace pwiz.Skyline
                 return ProgramContext.EXIT_CODE_FAILURE_TO_START;
             }
 
-            if (OwnsProcess && commandArgs.Culture != null)
-                LocalizationHelper.CurrentCulture = LocalizationHelper.CurrentUICulture = commandArgs.Culture;
+            using var cultureSetter = commandArgs.Culture == null ? null : UseCulture(commandArgs.Culture);
 
             if (!string.IsNullOrEmpty(commandArgs.LogFile))
             {
@@ -303,8 +338,8 @@ namespace pwiz.Skyline
             }
             if (!commandArgs.RequiresSkylineDocument)
             {
-                if (!anyAction && !withoutUsage)
-                    commandArgs.Usage();
+                if (!anyAction)
+                    ShowUsage(commandArgs);
 
                 // Exit quietly because Run(args[]) ran successfully. No work with a skyline document was called for.
                 return ProgramContext.EXIT_CODE_SUCCESS;
@@ -312,7 +347,7 @@ namespace pwiz.Skyline
 
             var skylineFile = commandArgs.SkylineFile;
             bool switchingDocument = skylineFile != null || commandArgs.CreateNewFile;
-            if (switchingDocument && !commandArgs.DiscardChanges && DocumentOperations.Dirty)
+            if (switchingDocument && !commandArgs.DiscardChanges && IsDirty)
             {
                 _out.WriteLine(SkylineResources.CommandLine_RunInner_Error__The_document_has_unsaved_changes__Use___save____out__or___discard_changes_before___new_or___in_);
                 return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
@@ -323,8 +358,8 @@ namespace pwiz.Skyline
                 if (!commandArgs.CreateNewFile)
                     _out.WriteLine(Resources.CommandLine_OpenSkyFile_Opening_file___);
                 _doc = commandArgs.CreateNewFile
-                    ? DocumentOperations.NewDocument(skylineFile, commandArgs.OverwriteExisting)
-                    : DocumentOperations.OpenDocument(skylineFile);
+                    ? NewDocument(skylineFile, commandArgs.OverwriteExisting)
+                    : OpenDocument(skylineFile);
                 if (_doc == null)
                 {
                     _out.WriteLine(SkylineResources.CommandLine_Run_Exiting___);
@@ -336,7 +371,7 @@ namespace pwiz.Skyline
             else if (commandArgs.CreateNewFile)
             {
                 // --new without a path: only valid when running against a live Skyline instance
-                _doc = DocumentOperations.NewDocument(null, false);
+                _doc = NewDocument(null, false);
                 if (_doc == null)
                 {
                     _out.WriteLine(SkylineResources.CommandLine_Run_Exiting___);
@@ -3764,7 +3799,7 @@ namespace pwiz.Skyline
             _out.WriteLine(SkylineResources.CommandLine_SaveFile_Saving_file___);
             return HandleExceptions(commandArgs, () =>
                 {
-                    if (DocumentOperations.SaveDocument(_doc, saveFile))
+                    if (SaveDocument(_doc, saveFile))
                         _out.WriteLine(Resources.CommandLine_SaveFile_File__0__saved_, Path.GetFileName(saveFile));
                     else
                         _out.WriteLine(SkylineResources.CommandLine_SaveFile_File__0__save_canceled, Path.GetFileName(saveFile));
@@ -5079,35 +5114,6 @@ namespace pwiz.Skyline
                     throw new NotImplementedException();
             }
         }*/
-
-        #region IDocumentOperations
-
-        // CLI mode never has unsaved changes to lose
-        bool IDocumentOperations.Dirty => false;
-
-        SrmDocument IDocumentOperations.OpenDocument(string skylineFile)
-        {
-            return OpenSkyFile(skylineFile) ? _doc : null;
-        }
-
-        SrmDocument IDocumentOperations.NewDocument(string skylineFile, bool overwrite)
-        {
-            if (skylineFile == null)
-            {
-                // Mimic the usage error before --new was allowed inside running Skyline UI
-                _out.WriteLine(Resources.Error___0_, new ValueMissingException(CommandArgs.ARG_NEW).Message);
-                return null;
-            }
-            return NewSkyFile(skylineFile, overwrite) ? _doc : null;
-        }
-
-        bool IDocumentOperations.SaveDocument(SrmDocument doc, string saveFile)
-        {
-            SaveDocument(doc, saveFile, _out);
-            return true;    // It didn't throw an exception and there is no user cancellation with the command-line.
-        }
-
-        #endregion
     }
 
     public class ExportCommandProperties : ExportProperties

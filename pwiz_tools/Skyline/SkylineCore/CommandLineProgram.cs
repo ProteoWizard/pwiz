@@ -42,7 +42,7 @@ namespace pwiz.Skyline
             // Before anything can load a shell extension that brings its own older msvcp140.
             AppLocalCrt.Pin();
             InitializeProcess();
-            using var commandLine = new CommandLine(new CommandStatusWriter(textWriter)) { OwnsProcess = true };
+            using var commandLine = new CommandLine(new CommandStatusWriter(textWriter));
             return commandLine.Run(args);
         }
 
