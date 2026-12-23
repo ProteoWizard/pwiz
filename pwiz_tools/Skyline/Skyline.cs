@@ -528,8 +528,17 @@ namespace pwiz.Skyline
         {
             get
             {
-                return !DiscardChanges && _documentUI != null && _savedVersion != _documentUI.UserRevisionIndex;
+                return _documentUI != null && HasUnsavedChanges(_documentUI);
             }
+        }
+
+        /// <summary>
+        /// True if the document, which is or was in this window, differs from what was last opened or saved.
+        /// This can be called on any thread.
+        /// </summary>
+        public bool HasUnsavedChanges(SrmDocument document)
+        {
+            return !DiscardChanges && _savedVersion != document.UserRevisionIndex;
         }
 
         public bool IsClosing { get { return _closing; } }

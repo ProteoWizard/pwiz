@@ -93,15 +93,7 @@ namespace pwiz.Skyline.ToolsUI
             LocalizationHelper.InitThread();
         }
 
-        protected override bool IsDirty
-        {
-            get
-            {
-                bool dirty = false;
-                InvokeOnMainWindow(mainWindow => dirty = mainWindow.Dirty);
-                return dirty;
-            }
-        }
+        protected override bool IsDirty => _skylineWindow.HasUnsavedChanges(_skylineWindow.Document);
 
         protected override SrmDocument OpenDocument(string skylineFile)
         {
