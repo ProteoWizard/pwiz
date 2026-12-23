@@ -109,7 +109,8 @@ namespace pwiz.Skyline.Model.Results
 
         public SpectrumFilter(SrmDocument document, MsDataFileUri msDataFileUri, IFilterInstrumentInfo instrumentInfo,
             ChromatogramSet chromatogramSet, double? maxObservedIonMobilityValue,
-            IRetentionTimePredictor retentionTimePredictor, bool firstPass, GlobalChromatogramExtractor gce)
+            IRetentionTimePredictor retentionTimePredictor, bool firstPass, GlobalChromatogramExtractor gce,
+            LibraryExtraction ms1Extraction = null, LibraryExtraction ms2Extraction = null)
         {
             _fullScan = document.Settings.TransitionSettings.FullScan;
             _instrument = document.Settings.TransitionSettings.Instrument;
@@ -164,8 +165,8 @@ namespace pwiz.Skyline.Model.Results
             {
                 if (EnabledMs)
                 {
-                    _isHighAccMsFilter = !Equals(_fullScan.PrecursorMassAnalyzer,
-                        FullScanMassAnalyzerType.qit);
+                    _isHighAccMsFilter = ms1Extraction?.IsHighAccuracy ??
+                                         !Equals(_fullScan.PrecursorMassAnalyzer, FullScanMassAnalyzerType.qit);
 
                     if (!firstPass && !_isIonMobilityFiltered)
                     {
@@ -187,8 +188,8 @@ namespace pwiz.Skyline.Model.Results
                 }
                 if (EnabledMsMs)
                 {
-                    _isHighAccProductFilter = !Equals(_fullScan.ProductMassAnalyzer,
-                        FullScanMassAnalyzerType.qit);
+                    _isHighAccProductFilter = ms2Extraction?.IsHighAccuracy ??
+                                              !Equals(_fullScan.ProductMassAnalyzer, FullScanMassAnalyzerType.qit);
 
                     if (_fullScan.IsAllIons)
                     {
@@ -206,6 +207,10 @@ namespace pwiz.Skyline.Model.Results
 
                 Func<double, double> calcWindowsQ1 = _fullScan.GetPrecursorFilterWindow;
                 Func<double, double> calcWindowsQ3 = _fullScan.GetProductFilterWindow;
+                if (ms1Extraction != null)
+                    calcWindowsQ1 = ms1Extraction.GetWindowWidth;
+                if (ms2Extraction != null)
+                    calcWindowsQ3 = ms2Extraction.GetWindowWidth;
                 _minTime = _instrument.MinTime;
                 _maxTime = _instrument.MaxTime;
                 bool canSchedule = !firstPass && CanSchedule(document, retentionTimePredictor);
@@ -305,7 +310,11 @@ namespace pwiz.Skyline.Model.Results
                             if (!dictPrecursorMzToFilter.TryGetValue(key, out var filter))
                             {
                                 filter = new SpectrumFilterPair(key, nodePep.Color, dictPrecursorMzToFilter.Count, minTime, maxTime,
-                                    _isHighAccMsFilter, _isHighAccProductFilter);
+                                    _isHighAccMsFilter, _isHighAccProductFilter)
+                                {
+                                    Ms1Extraction = ms1Extraction,
+                                    Ms2Extraction = ms2Extraction
+                                };
                                 if (_instrument.TriggeredAcquisition)
                                 {
                                     filter.ScanDescriptionFilter = GetSureQuantScanDescription(document.Settings, nodePep, nodeGroup);
@@ -397,7 +406,7 @@ namespace pwiz.Skyline.Model.Results
                     {
                         var halfWidth = 0.5 * (filter.Ms1ProductFilters.Length > 2 ?
                             filter.Ms1ProductFilters[1].FilterWidth :
-                            _fullScan.GetPrecursorFilterWindow(filter.Q1));
+                            calcWindowsQ1(filter.Q1));
                         if (halfWidth == 0)
                             halfWidth = _instrument.MzMatchTolerance;
                         var mzFilterLow = filter.Q1 - halfWidth;

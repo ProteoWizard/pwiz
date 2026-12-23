@@ -17,12 +17,16 @@
  * limitations under the License.
  */
 
+using System;
+
 namespace pwiz.Skyline.Model.Results
 {
     public class IntensityAccumulator
     {
         public double TotalIntensity { get; set; }
         public double MeanMassError { get; set; }
+        /// <summary>How far from the target the point chosen by <see cref="ChromExtractor.closest_centroid"/> is.</summary>
+        public double ClosestDistance { get; set; } = double.MaxValue;
         bool _highAcc;
         ChromExtractor _extractor;
         private double _targetMz;
@@ -37,6 +41,19 @@ namespace pwiz.Skyline.Model.Results
 
         public void AddPoint(double mz, double intensity)
         {
+            if (_extractor == ChromExtractor.closest_centroid)
+            {
+                double distance = Math.Abs(mz - _targetMz);
+                // Points come in ascending order, so the lower m/z is kept on a tie.
+                if (distance < ClosestDistance)
+                {
+                    ClosestDistance = distance;
+                    TotalIntensity = intensity;
+                    MeanMassError = _highAcc ? mz - _targetMz : 0;
+                }
+                return;
+            }
+
             if (_extractor == ChromExtractor.summed)
                 TotalIntensity += intensity;
             else if (intensity > TotalIntensity)

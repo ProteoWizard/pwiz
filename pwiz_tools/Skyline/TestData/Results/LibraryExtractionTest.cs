@@ -1,0 +1,283 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.6) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Xml.Serialization;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.BiblioSpec.IO;
+using pwiz.Common.Chemistry;
+using pwiz.Common.Collections;
+using pwiz.Common.Spectra;
+using pwiz.CommonMsData;
+using pwiz.ProteowizardWrapper;
+using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.DocSettings.Extensions;
+using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Results;
+using pwiz.SkylineTestUtil;
+
+namespace pwiz.SkylineTestData.Results
+{
+    /// <summary>
+    /// Tests extracting chromatograms from where a spectral library says its search tool looked
+    /// (<see cref="TransitionFullScan.UseLibraryExtractionParameters"/>).
+    /// </summary>
+    [TestClass]
+    public class LibraryExtractionTest : AbstractUnitTestEx
+    {
+        // Product m/z values in DOCUMENT_XML
+        private const double Y3_MZ = 318.202347;
+        private const double Y4_MZ = 431.286411;
+
+        /// <summary>
+        /// Tests which points of a spectrum each extractor uses, when the window is off center by
+        /// an amount that depends on m/z.
+        /// </summary>
+        [TestMethod]
+        public void TestLibraryExtractionWindow()
+        {
+            // Offsets of 0.05 at y3 and 0.1 at y4 fall between, and exactly on, the points of the axis.
+            var mzAxis = new[] { Y3_MZ - 100, Y3_MZ + 100, Y4_MZ, 1000 };
+            var mzOffset = new[] { 0.02, 0.08, 0.1, 0.5 };
+            var spectrum = new MsDataSpectrum(
+                new[] { Y3_MZ - 0.16, Y3_MZ, Y3_MZ + 0.04, Y3_MZ + 0.2, Y3_MZ + 0.26, Y4_MZ + 0.04, Y4_MZ + 0.15, Y4_MZ + 0.29 },
+                new double[] { 5000, 100, 7, 900, 6000, 20, 30, 40 })
+            {
+                Precursors = ImmutableList<MsPrecursor>.Singleton(new MsPrecursor { PrecursorMz = new SignedMz(280.66) }),
+                Level = 2
+            };
+
+            VerifyExtractedIntensities(BlibExtractionParameters.EXTRACTOR_SUMMED, 1007, 90);
+            VerifyExtractedIntensities(BlibExtractionParameters.EXTRACTOR_BASE_PEAK, 900, 40);
+            VerifyExtractedIntensities(BlibExtractionParameters.EXTRACTOR_CLOSEST_CENTROID, 7, 30);
+
+            void VerifyExtractedIntensities(string extractor, double y3Intensity, double y4Intensity)
+            {
+                var extractedSpectrum = Extract(spectrum, new BlibExtractionParameters
+                {
+                    Mz = mzAxis, MzOffset = mzOffset, MzTolerance = new[] { 0.2 }, Extractor = extractor
+                });
+                CollectionAssert.AreEqual(new[] { (float)y3Intensity, (float)y4Intensity }, extractedSpectrum.Intensities, extractor);
+                Assert.IsNull(extractedSpectrum.MassErrors);
+            }
+        }
+
+        /// <summary>
+        /// Tests that the lower m/z is used when two peaks are equally close to the center.
+        /// </summary>
+        [TestMethod]
+        public void TestLibraryExtractionTie()
+        {
+            var transitions = DeserializeDocument().MoleculeTransitions.ToArray();
+            // Powers of two, so that the peaks are exactly as far from the center as each other
+            const double offset = 0.125;
+            const double distance = 0.0625;
+            var spectrum = new MsDataSpectrum(
+                transitions.Select(transition => transition.Mz.Value).OrderBy(mz => mz)
+                    .SelectMany(mz => new[] { mz + offset - distance, mz + offset + distance }).ToArray(),
+                new double[] { 10, 20, 30, 40 })
+            {
+                Precursors = ImmutableList<MsPrecursor>.Singleton(new MsPrecursor { PrecursorMz = new SignedMz(280.66) }),
+                Level = 2
+            };
+            var extractedSpectrum = Extract(spectrum, new BlibExtractionParameters
+            {
+                MzOffset = new[] { offset }, MzTolerance = new[] { 0.2 },
+                Extractor = BlibExtractionParameters.EXTRACTOR_CLOSEST_CENTROID
+            });
+            CollectionAssert.AreEqual(new[] { 10f, 30f }, extractedSpectrum.Intensities);
+        }
+
+        /// <summary>
+        /// Tests that mass errors are measured from the center of the window.
+        /// </summary>
+        [TestMethod]
+        public void TestLibraryExtractionMassError()
+        {
+            var spectrum = new MsDataSpectrum(new[] { Y3_MZ * (1 + 8E-6), Y4_MZ * (1 + 2E-6) }, new double[] { 10, 20 })
+            {
+                Precursors = ImmutableList<MsPrecursor>.Singleton(new MsPrecursor { PrecursorMz = new SignedMz(280.66) }),
+                Level = 2
+            };
+            foreach (var extractor in new[] { BlibExtractionParameters.EXTRACTOR_SUMMED, BlibExtractionParameters.EXTRACTOR_BASE_PEAK,
+                         BlibExtractionParameters.EXTRACTOR_CLOSEST_CENTROID })
+            {
+                var extractedSpectrum = Extract(spectrum, new BlibExtractionParameters
+                {
+                    MzOffsetPpm = new[] { 5.0 }, MzTolerancePpm = new[] { 4.0 }, Extractor = extractor
+                });
+                CollectionAssert.AreEqual(new[] { 10f, 20f }, extractedSpectrum.Intensities, extractor);
+                Assert.AreEqual(3, extractedSpectrum.MassErrors[0], 1E-3, extractor);
+                Assert.AreEqual(-3, extractedSpectrum.MassErrors[1], 1E-3, extractor);
+            }
+        }
+
+        /// <summary>
+        /// Tests importing results with a library that has parameters for only one of the files, and
+        /// that a library minimized for sharing keeps them.
+        /// </summary>
+        [TestMethod]
+        public void TestImportUsingLibraryExtraction()
+        {
+            const string withParameters = "Dora_10152022_DIA_HeLa_100pct_A02_27";
+            const string withoutParameters = "Dora_10152022_DIA_HeLa_50pct_B04_43";
+            const double offsetPpm = 3;
+            const double tolerancePpm = 6;
+            TestFilesDir = new TestFilesDir(TestContext, @"TestFunctional\ExplicitMissingPeakBoundsTest.zip");
+            string blibPath = TestFilesDir.GetTestPath("DiaNN_search_1_percent_FDR.blib");
+            using (var writer = BlibWriter.Open(blibPath, true))
+            {
+                writer.DropIndexes();
+                long id = writer.AddParameterSet(new BlibParameterSet("Test", new[]
+                {
+                    new BlibExtractionParameters
+                    {
+                        MzOffsetPpm = new[] { offsetPpm }, MzTolerancePpm = new[] { tolerancePpm }, Centroided = true,
+                        Extractor = BlibExtractionParameters.EXTRACTOR_CLOSEST_CENTROID
+                    }
+                }));
+                writer.SetParameterSet(ReadSourceFileId(blibPath, withParameters), id);
+                writer.Complete();
+            }
+
+            string docPath = TestFilesDir.GetTestPath("ExplicitMissingPeakBoundsTest.sky");
+            File.WriteAllText(docPath, File.ReadAllText(docPath).Replace("<transition_full_scan ",
+                "<transition_full_scan use_library_extraction_parameters=\"true\" "));
+
+            string output = RunCommand(false, "--in=" + docPath,
+                "--import-file=" + TestFilesDir.GetTestPath(withoutParameters + ".mzML"));
+            var expectedMessage = string.Format(
+                ResultsResources.NoLibraryExtractionException_NoLibraryExtractionException_,
+                TestFilesDir.GetTestPath(withoutParameters + ".mzML"), 1);
+            StringAssert.Contains(output, expectedMessage);
+
+            string mzmlPath = TestFilesDir.GetTestPath(withParameters + ".mzML");
+            string outPath = TestFilesDir.GetTestPath("Imported.sky");
+            string zipPath = TestFilesDir.GetTestPath("Imported.sky.zip");
+            RunCommand(true, "--in=" + docPath, "--import-file=" + mzmlPath, "--out=" + outPath,
+                "--share-zip=" + zipPath, "--share-type=minimal");
+            VerifyChromatograms(outPath, mzmlPath, offsetPpm, tolerancePpm);
+
+            string minimizedPath = TestFilesDir.GetTestPath("Minimized.blib");
+            using (var zip = ZipFile.OpenRead(zipPath))
+            {
+                zip.Entries.Single(entry => entry.Name == Path.GetFileName(blibPath)).ExtractToFile(minimizedPath);
+            }
+            using (var reader = new BlibReader(minimizedPath))
+            {
+                var parameterSet = reader.ReadParameterSets().Single();
+                Assert.AreEqual(offsetPpm, parameterSet.ExtractionParameters.Single().MzOffsetPpm.Single());
+                foreach (var file in reader.ReadSourceFiles())
+                    Assert.AreEqual(file.FileName == withParameters ? parameterSet.Id : null, file.ParameterSetId);
+            }
+        }
+
+        private static long ReadSourceFileId(string blibPath, string fileName)
+        {
+            using var reader = new BlibReader(blibPath);
+            return reader.ReadSourceFiles().Single(file => file.FileName == fileName).Id;
+        }
+
+        /// <summary>
+        /// Compares every point of the document's chromatograms with the peaks in the data file.
+        /// </summary>
+        private static void VerifyChromatograms(string docPath, string mzmlPath, double offsetPpm, double tolerancePpm)
+        {
+            var doc = ResultsUtil.DeserializeDocument(docPath);
+            // Nothing here says where the library file is, and loading would wait for it
+            doc = doc.ChangeSettings(doc.Settings.ChangePeptideLibraries(libraries =>
+                libraries.ChangeLibraries(Array.Empty<LibrarySpec>(), Array.Empty<Library>())));
+            using var docContainer = new ResultsTestDocumentContainer(null, docPath);
+            docContainer.SetDocument(doc, null, true);
+            docContainer.AssertComplete();
+            doc = docContainer.Document;
+            using var dataFile = new MsDataFileImpl(mzmlPath);
+            var spectra = Enumerable.Range(0, dataFile.SpectrumCount).Select(dataFile.GetSpectrum)
+                .ToDictionary(spectrum => (float)spectrum.RetentionTime.GetValueOrDefault());
+            float tolerance = (float)doc.Settings.TransitionSettings.Instrument.MzMatchTolerance;
+            int nonZeroCount = 0;
+            foreach (var nodePep in doc.Molecules)
+            {
+                foreach (var nodeGroup in nodePep.TransitionGroups)
+                {
+                    Assert.IsTrue(doc.MeasuredResults.TryLoadChromatogram(0, nodePep, nodeGroup, tolerance, out var chromatograms));
+                    foreach (var transition in nodeGroup.Transitions.Where(transition => transition.IsMs1))
+                    {
+                        var timeIntensities = chromatograms.Single()
+                            .GetTransitionInfo(transition, tolerance, TransformChrom.raw).TimeIntensities;
+                        double center = transition.Mz * (1 + offsetPpm / 1E6);
+                        for (int i = 0; i < timeIntensities.NumPoints; i++)
+                        {
+                            var spectrum = spectra[timeIntensities.Times[i]];
+                            int closest = Enumerable.Range(0, spectrum.Mzs.Length)
+                                .Where(peak => Math.Abs(spectrum.Mzs[peak] - center) < transition.Mz * tolerancePpm / 1E6)
+                                .OrderBy(peak => Math.Abs(spectrum.Mzs[peak] - center))
+                                .DefaultIfEmpty(-1).First();
+                            Assert.AreEqual(closest < 0 ? 0 : (float)spectrum.Intensities[closest], timeIntensities.Intensities[i]);
+                            if (closest >= 0)
+                                nonZeroCount++;
+                        }
+                    }
+                }
+            }
+            Assert.AreNotEqual(0, nonZeroCount);
+        }
+
+        private static ExtractedSpectrum Extract(MsDataSpectrum spectrum, BlibExtractionParameters parameters)
+        {
+            var extraction = new LibraryExtraction(new MsDataFilePath("test.mzML"),
+                new BlibParameterSet(null, new List<BlibExtractionParameters> { parameters }), 2);
+            var spectrumFilter = new SpectrumFilter(DeserializeDocument(), null, null, null, null, null, false, null, null, extraction);
+            return spectrumFilter.Extract(0, new[] { spectrum }).Single();
+        }
+
+        private static SrmDocument DeserializeDocument()
+        {
+            return (SrmDocument)new XmlSerializer(typeof(SrmDocument)).Deserialize(new StringReader(DOCUMENT_XML));
+        }
+
+        private const string DOCUMENT_XML = @"<srm_settings format_version='21.1'>
+  <settings_summary name='Default'>
+    <peptide_settings>
+      <enzyme name='Trypsin' cut='KR' no_cut='P' sense='C' />
+    </peptide_settings>
+    <transition_settings>
+      <transition_prediction precursor_mass_type='Monoisotopic' fragment_mass_type='Monoisotopic' optimize_by='None' />
+      <transition_filter precursor_charges='2' product_charges='1' fragment_types='y' fragment_range_first='m/z &gt; precursor' fragment_range_last='3 ions' precursor_mz_window='0' auto_select='true' />
+      <transition_instrument min_mz='150' max_mz='2000' mz_match_tolerance='0.055' />
+      <transition_full_scan acquisition_method='Targeted' product_mass_analyzer='qit' product_res='0.7' />
+    </transition_settings>
+  </settings_summary>
+  <peptide_list label_name='peptides1' auto_manage_children='false'>
+    <peptide sequence='ELVIS' modified_sequence='ELVIS'>
+      <precursor charge='2' precursor_mz='280.66814' modified_sequence='ELVIS'>
+        <transition fragment_type='y' fragment_ordinal='4' product_charge='1' />
+        <transition fragment_type='y' fragment_ordinal='3' product_charge='1' />
+      </precursor>
+    </peptide>
+  </peptide_list>
+</srm_settings>";
+    }
+}

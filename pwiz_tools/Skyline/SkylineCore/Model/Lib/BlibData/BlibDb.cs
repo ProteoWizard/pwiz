@@ -28,6 +28,7 @@ using pwiz.BiblioSpec.IO;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib.Midas;
 using pwiz.Skyline.Model.Results;
@@ -516,6 +517,7 @@ namespace pwiz.Skyline.Model.Lib.BlibData
                             return null;
                     }
 
+                    CopyParameterSets(writer, library, dictFiles);
                     writer.CommitBatch();
                     writer.Complete();
 
@@ -535,6 +537,21 @@ namespace pwiz.Skyline.Model.Lib.BlibData
 
             return new BiblioSpecLiteLibrary(librarySpec, libLsid, libraryRevision, schemaVersion,
                 libraryEntries, FileStreamManager.Default);
+        }
+
+        /// <summary>Copies how the source files were processed, with files that shared a parameter set still sharing it.</summary>
+        private static void CopyParameterSets(BlibWriter writer, Library library, IDictionary<string, long> dictFiles)
+        {
+            var newIds = new Dictionary<BlibParameterSet, long>();
+            foreach (var file in dictFiles.OrderBy(file => file.Value))
+            {
+                var parameterSet = library.GetParameterSet(MsDataFileUri.Parse(file.Key));
+                if (parameterSet == null)
+                    continue;
+                if (!newIds.TryGetValue(parameterSet, out long newId))
+                    newIds.Add(parameterSet, newId = writer.AddParameterSet(parameterSet));
+                writer.SetParameterSet(file.Value, newId);
+            }
         }
 
         /// <summary>

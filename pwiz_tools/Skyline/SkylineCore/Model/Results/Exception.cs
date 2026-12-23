@@ -50,6 +50,23 @@ namespace pwiz.Skyline.Model.Results
         }
     }
 
+    internal class NoLibraryExtractionException : MissingDataException
+    {
+        public NoLibraryExtractionException(MsDataFileUri importPath, int msLevel)
+            // The base class replaces {0} with the path
+            : base(string.Format(ResultsResources.NoLibraryExtractionException_NoLibraryExtractionException_, @"{0}", msLevel), importPath)
+        {
+        }
+    }
+
+    internal class UnsupportedLibraryExtractionException : MissingDataException
+    {
+        public UnsupportedLibraryExtractionException(MsDataFileUri importPath)
+            : base(ResultsResources.UnsupportedLibraryExtractionException_UnsupportedLibraryExtractionException_, importPath)
+        {
+        }
+    }
+
     internal class NoCentroidedDataException : MissingDataException
     {
         public NoCentroidedDataException(MsDataFileUri importPath, Exception innerException)

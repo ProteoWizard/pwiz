@@ -2410,6 +2410,14 @@ namespace pwiz.Skyline.Model.DocSettings
         [Track]
         public bool IgnoreSimScans { get; private set; }
 
+        /// <summary>
+        /// Whether the windows chromatograms are extracted from, and what is taken from them, come
+        /// from what a spectral library says its search tool did with each file, instead of from the
+        /// mass analyzer settings. A file no library says that about cannot be imported.
+        /// </summary>
+        [Track]
+        public bool UseLibraryExtractionParameters { get; private set; }
+
         public double ResPerFilter { get { return UseSelectiveExtraction ? RES_PER_FILTER_SELECTIVE : RES_PER_FILTER; } }
 
         // MS/MS filtering
@@ -2879,6 +2887,11 @@ namespace pwiz.Skyline.Model.DocSettings
             return ChangeProp(ImClone(this), im => im.UseSelectiveExtraction = prop);
         }
 
+        public TransitionFullScan ChangeUseLibraryExtractionParameters(bool prop)
+        {
+            return ChangeProp(ImClone(this), im => im.UseLibraryExtractionParameters = prop);
+        }
+
         public TransitionFullScan ChangeIgnoreSimScans(bool prop)
         {
             return ChangeProp(ImClone(this), im => im.IgnoreSimScans = prop);
@@ -2923,6 +2936,7 @@ namespace pwiz.Skyline.Model.DocSettings
             retention_time_filter_type,
             retention_time_filter_length,
             ignore_sim_scans,
+            use_library_extraction_parameters,
         }
 
         void IValidating.Validate()
@@ -3118,6 +3132,7 @@ namespace pwiz.Skyline.Model.DocSettings
                 }
             }
             UseSelectiveExtraction = reader.GetBoolAttribute(ATTR.selective_extraction);
+            UseLibraryExtractionParameters = reader.GetBoolAttribute(ATTR.use_library_extraction_parameters);
             RetentionTimeFilterType = RetentionTimeFilterType.none;
             RetentionTimeFilterLength = 0;
             if (reader.GetBoolAttribute(ATTR.scheduled_filter))
@@ -3205,6 +3220,8 @@ namespace pwiz.Skyline.Model.DocSettings
                 writer.WriteAttribute(ATTR.ignore_sim_scans, true);
             if (UseSelectiveExtraction)
                 writer.WriteAttribute(ATTR.selective_extraction, true);
+            if (UseLibraryExtractionParameters)
+                writer.WriteAttribute(ATTR.use_library_extraction_parameters, true);
             if (RetentionTimeFilterType != RetentionTimeFilterType.none)
             {
                 writer.WriteAttribute(ATTR.retention_time_filter_type, RetentionTimeFilterType);
@@ -3241,6 +3258,7 @@ namespace pwiz.Skyline.Model.DocSettings
                 other.PrecursorRes.Equals(PrecursorRes) &&
                 other.IgnoreSimScans == IgnoreSimScans &&
                 other.UseSelectiveExtraction == UseSelectiveExtraction &&
+                other.UseLibraryExtractionParameters == UseLibraryExtractionParameters &&
                 other.PrecursorResMz.Equals(PrecursorResMz) &&
                 other.RetentionTimeFilterType == RetentionTimeFilterType &&
                 other.RetentionTimeFilterLength == RetentionTimeFilterLength &&
@@ -3273,6 +3291,7 @@ namespace pwiz.Skyline.Model.DocSettings
                 result = (result*397) ^ (PrecursorResMz.HasValue ? PrecursorResMz.Value.GetHashCode() : 0);
                 result = (result*397) ^ IgnoreSimScans.GetHashCode();
                 result = (result*397) ^ UseSelectiveExtraction.GetHashCode();
+                result = (result*397) ^ UseLibraryExtractionParameters.GetHashCode();
                 result = (result*397) ^ RetentionTimeFilterType.GetHashCode();
                 result = (result*397) ^ RetentionTimeFilterLength.GetHashCode();
                 result = (result*397) ^ SpectrumFilter.GetHashCode();

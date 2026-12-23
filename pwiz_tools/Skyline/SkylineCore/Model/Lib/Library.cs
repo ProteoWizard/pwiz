@@ -28,6 +28,7 @@ using System.Xml.Schema;
 using System.Xml.Serialization;
 using JetBrains.Annotations;
 using pwiz.BiblioSpec;
+using pwiz.BiblioSpec.IO;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
@@ -855,6 +856,15 @@ namespace pwiz.Skyline.Model.Lib
         /// <param name="retentionTimes"></param>
         /// <returns>True if retention time information was retrieved successfully</returns>
         public abstract bool TryGetRetentionTimes(int fileIndex, out LibraryRetentionTimes retentionTimes);
+
+        /// <summary>
+        /// How the search tool that made this library processed <paramref name="filePath"/>, or null
+        /// if the library does not have the file or does not say.
+        /// </summary>
+        public virtual BlibParameterSet GetParameterSet(MsDataFileUri filePath)
+        {
+            return null;
+        }
 
         /// <summary>
         /// If an explicit peak boundary has been set for any of the peptide sequences, then return 

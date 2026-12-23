@@ -24,6 +24,7 @@ using System.Linq;
 using System.Threading;
 using System.Xml;
 using System.Xml.Serialization;
+using pwiz.BiblioSpec.IO;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
@@ -1273,6 +1274,17 @@ namespace pwiz.Skyline.Model.DocSettings
         /// This method just returns the first peak boundary in any library.
         /// In theory, a library should only have one peak boundary for any peptide.
         /// </summary>
+        /// <summary>
+        /// How the search tool that made one of the document's libraries processed
+        /// <paramref name="filePath"/>, from the first library that says, or null if none does.
+        /// </summary>
+        public BlibParameterSet GetLibraryParameterSet(MsDataFileUri filePath)
+        {
+            return PeptideSettings.Libraries.Libraries.Where(library => true == library?.IsLoaded)
+                .Select(library => library.GetParameterSet(filePath))
+                .FirstOrDefault(parameterSet => parameterSet != null);
+        }
+
         public ExplicitPeakBounds GetExplicitPeakBounds(PeptideDocNode nodePep, MsDataFileUri filePath)
         {
             if (nodePep == null)
@@ -2236,6 +2248,13 @@ namespace pwiz.Skyline.Model.DocSettings
                             new IsolationScheme(null, Array.Empty<IsolationWindow>(),
                                 IsolationScheme.SpecialHandlingType.ALL_IONS))));
                 }
+            }
+
+            if (documentFormat < DocumentFormat.LIBRARY_EXTRACTION_PARAMETERS &&
+                result.TransitionSettings.FullScan.UseLibraryExtractionParameters)
+            {
+                result = result.ChangeTransitionSettings(result.TransitionSettings.ChangeFullScan(
+                    result.TransitionSettings.FullScan.ChangeUseLibraryExtractionParameters(false)));
             }
 
             return result;

@@ -84,6 +84,9 @@ namespace pwiz.Skyline.Model.Results
 
         private const int MAX_FULL_GRADIENT_TRANSITIONS = 20*1000;
 
+        private LibraryExtraction _ms1Extraction;
+        private LibraryExtraction _ms2Extraction;
+
         public SpectraChromDataProvider(MsDataFileImpl dataFile,
             ChromFileInfo fileInfo,
             SrmDocument document,
@@ -111,6 +114,8 @@ namespace pwiz.Skyline.Model.Results
                 if (!document.Settings.TransitionSettings.FullScan.IsEnabled)
                     throw new NoFullScanFilteringException(FileInfo.FilePath);
 
+                InitLibraryExtraction();
+
                 // Only use the retention time predictor on non-SRM data, and only when
                 // there are enough transitions to cause performance issues with extracting
                 // full-gradient in a single pass, and then trimming.
@@ -137,7 +142,8 @@ namespace pwiz.Skyline.Model.Results
             // Create the filter responsible for chromatogram extraction
             bool firstPass = (_retentionTimePredictor != null);
             _filter = new SpectrumFilter(_document, FileInfo.FilePath, new DataFileInstrumentInfo(dataFile),
-                _chromatogramSet, _maxIonMobilityValue, _retentionTimePredictor, firstPass, _globalChromatogramExtractor);
+                _chromatogramSet, _maxIonMobilityValue, _retentionTimePredictor, firstPass, _globalChromatogramExtractor,
+                _ms1Extraction, _ms2Extraction);
 
             if (!_isSrm && (_filter.EnabledMs || _filter.EnabledMsMs))
             {
@@ -167,6 +173,18 @@ namespace pwiz.Skyline.Model.Results
 
                 throw;
             }
+        }
+
+        private void InitLibraryExtraction()
+        {
+            var fullScan = _document.Settings.TransitionSettings.FullScan;
+            if (!fullScan.UseLibraryExtractionParameters)
+                return;
+            var parameterSet = _document.Settings.GetLibraryParameterSet(FileInfo.FilePath);
+            if (fullScan.IsEnabledMs)
+                _ms1Extraction = new LibraryExtraction(FileInfo.FilePath, parameterSet, 1);
+            if (fullScan.IsEnabledMsMs)
+                _ms2Extraction = new LibraryExtraction(FileInfo.FilePath, parameterSet, 2);
         }
 
         private bool NeedMaxIonMobilityValue(MsDataFileImpl dataFile)
@@ -272,7 +290,8 @@ namespace pwiz.Skyline.Model.Results
 
             // Start the second pass
             _filter = new SpectrumFilter(_document, FileInfo.FilePath, _filter, _chromatogramSet, _maxIonMobilityValue,
-                _retentionTimePredictor, false, _globalChromatogramExtractor);
+                _retentionTimePredictor, false, _globalChromatogramExtractor,
+                _ms1Extraction, _ms2Extraction);
             _spectra = null;
             _isSrm = false;
 

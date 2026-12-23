@@ -1903,7 +1903,7 @@ namespace pwiz.Skyline.Model.Results
 
     public enum ChromSource : byte { fragment, sim, ms1, unknown  }
 
-    public enum ChromExtractor : byte { summed, base_peak, qc }
+    public enum ChromExtractor : byte { summed, base_peak, qc, closest_centroid }
 
     public class ChromKey : Immutable, IComparable<ChromKey>
     {
