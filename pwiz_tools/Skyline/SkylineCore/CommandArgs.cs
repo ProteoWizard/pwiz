@@ -2773,11 +2773,17 @@ namespace pwiz.Skyline
             _out.WriteLine(value, obs);
         }
 
+        /// <summary>
+        /// True if the arguments were parsed without an error, and did not only ask for help.
+        /// </summary>
+        public bool IsParsed { get; private set; }
+
         public bool ParseArgs(string[] args)
         {
+            IsParsed = false;
             try
             {
-                return ParseArgsInternal(args);
+                return IsParsed = ParseArgsInternal(args);
             }
             catch (UsageException x)
             {

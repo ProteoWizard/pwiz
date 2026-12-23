@@ -27,6 +27,7 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.ToolsUI
 {
@@ -39,13 +40,14 @@ namespace pwiz.Skyline.ToolsUI
     public class ToolServiceCommandLine : CommandLine
     {
         private readonly SkylineWindow _skylineWindow;
-        private readonly SrmDocument _originalDocument;
+        // The document in the window which the command started from, or null if it opened or created its own.
+        private SrmDocument _windowDocument;
 
         public ToolServiceCommandLine(SkylineWindow skylineWindow, CommandStatusWriter output)
             : base(output, skylineWindow.Document, skylineWindow.DocumentFilePath)
         {
             _skylineWindow = skylineWindow;
-            _originalDocument = Document;
+            _windowDocument = Document;
         }
 
         /// <summary>
@@ -54,25 +56,18 @@ namespace pwiz.Skyline.ToolsUI
         public CancellationToken CancellationToken { get; set; }
 
         /// <summary>
-        /// Applies the changes made by the command to the window as a single undo record, unless opening or saving
-        /// has already put the document there. Call this on the UI thread after the command has finished.
+        /// Returns the document to replace the one in the window with. If the command started from a document which was
+        /// already in the window, its result is only valid while that document is still there, and otherwise this throws.
         /// </summary>
-        public void ApplyToWindow(string[] args)
+        /// <param name="currentDocument">The document which is in the window now</param>
+        public SrmDocument GetReplacementDocument(SrmDocument currentDocument)
         {
-            var document = Document;
-            if (document == null || ReferenceEquals(document, _originalDocument) ||
-                ReferenceEquals(document, _skylineWindow.Document))
+            if (_windowDocument != null && !ReferenceEquals(_windowDocument, currentDocument))
             {
-                return;
+                throw new InvalidOperationException(Resources
+                    .SkylineDataSchema_VerifyDocumentCurrent_The_document_was_modified_in_the_middle_of_the_operation_);
             }
-
-            _skylineWindow.ModifyDocument(
-                ToolsUIResources.ToolService_RunCommand_Run_command,
-                doc => document,
-                docPair => AuditLogEntry.CreateSimpleEntry(
-                    MessageType.ran_command_line,
-                    docPair.NewDocumentType, args));
-            _skylineWindow.Document.Settings.UpdateLists(_skylineWindow.DocumentFilePath);
+            return Document;
         }
 
         /// <summary>
@@ -176,7 +171,10 @@ namespace pwiz.Skyline.ToolsUI
             }
             if (success && !mainWindow.Document.IsLoaded && loadError != null)
                 throw new InvalidOperationException(loadError.Message, loadError);
-            return success ? mainWindow.Document : null;
+            if (!success)
+                return null;
+            _windowDocument = null;
+            return mainWindow.Document;
         }
 
         protected override bool SaveDocument(SrmDocument doc, string saveFile)
@@ -185,15 +183,15 @@ namespace pwiz.Skyline.ToolsUI
             InvokeOnMainWindow(mainWindow =>
             {
                 // Apply any in-memory modifications (from --refine, etc.) before saving
-                var currentDoc = mainWindow.Document;
-                if (!ReferenceEquals(doc, currentDoc))
+                if (IsDocumentModified)
                 {
                     mainWindow.ModifyDocument(
                         ToolsUIResources.ToolService_RunCommand_Run_command,
-                        d => doc,
+                        GetReplacementDocument,
                         docPair => AuditLogEntry.CreateSimpleEntry(
                             MessageType.ran_command_line,
                             docPair.NewDocumentType, string.Empty));
+                    SetDocumentUnmodified();
                 }
                 // Use no-arg SaveDocument when path is null (--save without --in),
                 // which falls back to the window's current DocumentFilePath
@@ -201,6 +199,8 @@ namespace pwiz.Skyline.ToolsUI
                     success = mainWindow.SaveDocument();
                 else
                     success = mainWindow.SaveDocument(saveFile);
+                if (_windowDocument != null)
+                    _windowDocument = mainWindow.Document;
             });
             return success;
         }

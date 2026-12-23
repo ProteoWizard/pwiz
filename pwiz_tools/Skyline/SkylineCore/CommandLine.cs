@@ -70,6 +70,7 @@ namespace pwiz.Skyline
         private CommandStatusWriter _out;
 
         private SrmDocument _doc;
+        private SrmDocument _unmodifiedDocument;
         private string _skylineFile;
 
         private ExportCommandProperties _exportProperties;
@@ -95,11 +96,23 @@ namespace pwiz.Skyline
         protected CommandLine(CommandStatusWriter output, SrmDocument doc = null, string skylineFile = null)
         {
             _out = output;
-            _doc = doc;
+            _doc = _unmodifiedDocument = doc;
             _skylineFile = skylineFile;
         }
 
         public SrmDocument Document { get { return _doc; } }
+
+        /// <summary>
+        /// True if commands have changed the document since it was opened, or since the last
+        /// <see cref="SetDocumentUnmodified"/>. Loading a document does not change it.
+        /// </summary>
+        public bool IsDocumentModified => _doc != null && !ReferenceEquals(_doc, _unmodifiedDocument);
+
+        protected void SetDocumentUnmodified()
+        {
+            _unmodifiedDocument = _doc;
+        }
+
         public ImportPeptideSearch ImportPeptideSearch { get; private set; }
 
         /// <summary>
@@ -172,13 +185,44 @@ namespace pwiz.Skyline
 
         public int Run(string[] args, bool test = false)
         {
-            // --culture applies only to its own command, and this thread may go on to run others (the Skyline MCP,
-            // the Immediate Window and batch commands).
+            return Run(ParseCommandArgs(args), test);
+        }
+
+        /// <summary>
+        /// Parses arguments for <see cref="Run(CommandArgs, bool)"/>. Errors, and help which is asked for, are written
+        /// to the output.
+        /// </summary>
+        public CommandArgs ParseCommandArgs(string[] args)
+        {
+            var commandArgs = new CommandArgs(_out, _doc != null);
+            CallAndRestoreThreadCulture(() => commandArgs.ParseArgs(args));
+            return commandArgs;
+        }
+
+        /// <summary>
+        /// Runs arguments which came from <see cref="ParseCommandArgs"/>, and returns the exit code. If they could not
+        /// be parsed, this only returns the exit code for that.
+        /// </summary>
+        public int Run(CommandArgs commandArgs, bool test = false)
+        {
+            return CallAndRestoreThreadCulture(() =>
+            {
+                if (commandArgs.Culture != null)
+                    Thread.CurrentThread.CurrentCulture = Thread.CurrentThread.CurrentUICulture = commandArgs.Culture;
+                return RunAndReconcileStatus(commandArgs, test);
+            });
+        }
+
+        /// <summary>
+        /// --culture applies only to its own command, and this thread may go on to do other things.
+        /// </summary>
+        private static T CallAndRestoreThreadCulture<T>(Func<T> function)
+        {
             var originalThreadCulture = Thread.CurrentThread.CurrentCulture;
             var originalThreadUICulture = Thread.CurrentThread.CurrentUICulture;
             try
             {
-                return RunAndReconcileStatus(args, test);
+                return function();
             }
             finally
             {
@@ -187,9 +231,9 @@ namespace pwiz.Skyline
             }
         }
 
-        private int RunAndReconcileStatus(string[] args, bool test)
+        private int RunAndReconcileStatus(CommandArgs commandArgs, bool test)
         {
-            var exitStatus = RunInner(args);
+            var exitStatus = RunInner(commandArgs);
 
             // Handle cases where the error reporting and exit code are out of synch
             // TODO: Add testing that fails when these happen and fix the causes
@@ -215,15 +259,13 @@ namespace pwiz.Skyline
             return exitStatus;
         }
 
-        private int RunInner(string[] args)
+        private int RunInner(CommandArgs commandArgs)
         {
             //RemoteSession.RemoteAccountUserInteraction = this;
 
             _importedResults = false;
 
-            var commandArgs = new CommandArgs(_out, _doc != null);
-
-            if(!commandArgs.ParseArgs(args))
+            if (!commandArgs.IsParsed)
             {
                 if (commandArgs.UsageShown)
                 {
@@ -335,6 +377,7 @@ namespace pwiz.Skyline
                     _out.WriteLine(SkylineResources.CommandLine_Run_Exiting___);
                     return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
                 }
+                SetDocumentUnmodified();
                 _out.WriteLine(Resources.CommandLine_OpenSkyFile_File__0__opened_, Path.GetFileName(skylineFile));
                 _skylineFile = skylineFile;
             }
@@ -347,6 +390,7 @@ namespace pwiz.Skyline
                     _out.WriteLine(SkylineResources.CommandLine_Run_Exiting___);
                     return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
                 }
+                SetDocumentUnmodified();
             }
             else if (_doc == null)
             {
@@ -661,8 +705,11 @@ namespace pwiz.Skyline
         {
             if (_doc != null && !_doc.IsLoaded)
             {
+                bool wasModified = IsDocumentModified;
                 DocContainer.SetDocument(_doc, DocContainer.Document, true);
                 SetDocument(DocContainer.Document);
+                if (!wasModified)
+                    SetDocumentUnmodified();
             }
         }
 

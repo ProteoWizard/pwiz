@@ -2386,33 +2386,41 @@ namespace pwiz.Skyline.ToolsUI
                 // Another connection's command may have started, or finished and changed the document, since the check
                 // above. Only here, on the UI thread, can neither happen before this command starts.
                 VerifyNoOpenDialog(requestCancellation);
-                ToolServiceCommandLine commandLine;
                 bool finished = false;
                 using (var longWaitDlg = new LongWaitDlg())
                 {
                     longWaitDlg.Text = ToolsUIResources.ToolService_RunCommand_Run_command;
                     longWaitDlg.Message = argsDisplay;
-
-                    commandLine = new ToolServiceCommandLine(Program.MainWindow, new CommandStatusWriter(output))
+                    var skylineWindow = Program.MainWindow;
+                    using var commandLine = new ToolServiceCommandLine(skylineWindow, new CommandStatusWriter(output))
                     {
                         // The dialog's Cancel button, NOT the client disconnect -- the command must outlive the drop.
                         CancellationToken = longWaitDlg.CancellationToken
                     };
+                    var commandArgs = commandLine.ParseCommandArgs(args);
 
                     // PerformWork runs the command on its own background thread while pumping the modal here; the
                     // broker it hands back drives the dialog's progress and reports its Cancel to the command.
-                    longWaitDlg.PerformWork(Program.MainWindow, 500, broker =>
+                    // The document change lock cannot be held meanwhile: the threads which load a document that the
+                    // command opens, and which save one, need it.
+                    longWaitDlg.PerformWork(skylineWindow, 500, broker =>
                     {
                         commandLine.LongWaitBroker = broker;
-                        commandLine.Run(args);
+                        commandLine.Run(commandArgs);
                         // A cancel may end Run with an error in the output instead of an exception. Either way, nothing
                         // is applied to the document below.
                         finished = !broker.IsCanceled;
                     });
+                    if (finished && commandLine.IsDocumentModified)
+                    {
+                        skylineWindow.ModifyDocument(
+                            ToolsUIResources.ToolService_RunCommand_Run_command,
+                            commandLine.GetReplacementDocument,
+                            docPair => AuditLogEntry.CreateSimpleEntry(MessageType.ran_command_line,
+                                docPair.NewDocumentType, args));
+                        skylineWindow.Document.Settings.UpdateLists(skylineWindow.DocumentFilePath);
+                    }
                 }
-
-                if (finished)
-                    commandLine.ApplyToWindow(args);
 
                 return capture.ToString();
             }, requestCancellation);

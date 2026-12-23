@@ -2400,6 +2400,7 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.AreEqual(combinedPath, SkylineWindow.DocumentFilePath, combinedResult);
             AssertEx.AreEqual(0, SkylineWindow.Document.MoleculeGroupCount);
             AssertEx.FileExists(combinedPath);
+            Assert.IsFalse(SkylineWindow.Dirty);
 
             // --in with .sky.zip: regression check that the MCP path dispatches
             // through OpenSharedFile (extract first) rather than feeding the
@@ -2417,12 +2418,43 @@ namespace pwiz.SkylineTestFunctional
                 @"Expected extracted .sky path after opening .sky.zip, got " + SkylineWindow.DocumentFilePath);
             AssertEx.AreEqual(sharedGroups, SkylineWindow.Document.MoleculeGroupCount);
 
+            VerifyDocumentChangedDuringCommand(newPath);
             VerifyOpenWithUnreadableLibrary(server);
             VerifyOpenWithUnreadableDataFile(server);
 
             // --new to leave a clean state for subsequent tests
             string tempPath = TestFilesDir.GetTestPath(@"doc_ops_temp.sky");
             server.RunCommand(CommandArgs.ARG_NEW + tempPath, CommandArgs.ARG_OVERWRITE);
+        }
+
+        /// <summary>
+        /// The result of a command which started from the document in the window cannot be used if that document has
+        /// changed. A command which opens a document does not depend on what was in the window.
+        /// </summary>
+        private void VerifyDocumentChangedDuringCommand(string documentPath)
+        {
+            string refineArg = CommandArgs.ARG_REFINE_MIN_PEPTIDES + @"100";
+            using (var commandLine = RunCommandAndChangeDocument(refineArg))
+            {
+                AssertEx.ThrowsException<InvalidOperationException>(() =>
+                    commandLine.GetReplacementDocument(SkylineWindow.Document));
+            }
+            using (var commandLine = RunCommandAndChangeDocument(CommandArgs.ARG_OPEN + documentPath,
+                       CommandArgs.ARG_DISCARD_CHANGES.ArgumentText, refineArg))
+            {
+                Assert.AreSame(commandLine.Document, commandLine.GetReplacementDocument(SkylineWindow.Document));
+            }
+        }
+
+        private ToolServiceCommandLine RunCommandAndChangeDocument(params string[] args)
+        {
+            var commandLine = new ToolServiceCommandLine(SkylineWindow, new CommandStatusWriter(new StringWriter()));
+            var commandArgs = commandLine.ParseCommandArgs(args);
+            Assert.IsTrue(commandArgs.IsParsed);
+            Assert.AreEqual(0, commandLine.Run(commandArgs));
+            Assert.IsTrue(commandLine.IsDocumentModified);
+            RunUI(() => SkylineWindow.ModifyDocument(@"Change document", doc => doc.ChangeDocumentGuid()));
+            return commandLine;
         }
 
         /// <summary>
