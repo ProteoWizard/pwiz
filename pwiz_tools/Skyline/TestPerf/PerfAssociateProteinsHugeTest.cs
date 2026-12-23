@@ -80,6 +80,34 @@ namespace TestPerf
 
 
         /// <summary>
+        /// Waits for the dialog to show an association for its current settings, or an error.
+        /// IsComplete alone is not enough: in a Docker worker the dialog was seen complete with no
+        /// association, which read as a NullReferenceException on the next FinalResults. This says
+        /// so in the log when it happens and keeps waiting, and a timeout reports what the dialog
+        /// showed instead.
+        /// </summary>
+        private static void WaitForAssociation(AssociateProteinsDlg proteinsDlg)
+        {
+            bool reportedEmpty = false;
+            WaitForConditionUI(() =>
+            {
+                if (!proteinsDlg.IsComplete)
+                    return false;
+                if (proteinsDlg.FinalResults != null || proteinsDlg.ErrorMessage != null)
+                    return true;
+                if (!reportedEmpty)
+                {
+                    reportedEmpty = true;
+                    Console.WriteLine(@"AssociateProteinsDlg reported complete with no association; waiting for one");
+                }
+                return false;
+            }, () => string.Format(@"AssociateProteinsDlg: IsComplete={0}, FinalResults={1}, DocumentFinal={2}, Error={3}",
+                proteinsDlg.IsComplete, proteinsDlg.FinalResults != null, proteinsDlg.DocumentFinal != null,
+                proteinsDlg.ErrorMessage ?? @"none"));
+            RunUI(() => Assert.IsNull(proteinsDlg.ErrorMessage, proteinsDlg.ErrorMessage));
+        }
+
+        /// <summary>
         /// Tests the form
         /// - Makes sure correct number of matches were found
         /// </summary>
@@ -95,7 +123,7 @@ namespace TestPerf
                 RunUI(proteinsDlg.UseBackgroundProteome);
             }
 
-            WaitForCondition(() => proteinsDlg.IsComplete);
+            WaitForAssociation(proteinsDlg);
 
             //PauseTest();
             Assert.AreEqual(425484, proteinsDlg.FinalResults.PeptidesMapped);
@@ -109,7 +137,7 @@ namespace TestPerf
                 proteinsDlg.FindMinimalProteinList = false;
                 proteinsDlg.SelectedSharedPeptides = ProteinAssociation.SharedPeptides.AssignedToBestProtein;
             });
-            WaitForCondition(() => proteinsDlg.IsComplete);
+            WaitForAssociation(proteinsDlg);
             //Console.WriteLine($"KeepAllProteins AssignedToBestProtein {proteinsDlg.FinalResults.FinalProteinCount} {proteinsDlg.FinalResults.FinalPeptideCount}");
             Assert.AreEqual(471387, proteinsDlg.FinalResults.FinalPeptideCount);
             Assert.AreEqual(48572, proteinsDlg.FinalResults.FinalProteinCount);
@@ -118,7 +146,7 @@ namespace TestPerf
                 proteinsDlg.FindMinimalProteinList = true;
                 proteinsDlg.SelectedSharedPeptides = ProteinAssociation.SharedPeptides.DuplicatedBetweenProteins;
             });
-            WaitForCondition(() => proteinsDlg.IsComplete);
+            WaitForAssociation(proteinsDlg);
             //Console.WriteLine($"MinimalProteinList DuplicatedBetweenProteins {proteinsDlg.FinalResults.FinalProteinCount} {proteinsDlg.FinalResults.FinalPeptideCount}");
             Assert.AreEqual(744438, proteinsDlg.FinalResults.FinalPeptideCount);
             Assert.AreEqual(49193, proteinsDlg.FinalResults.FinalProteinCount);
@@ -127,7 +155,7 @@ namespace TestPerf
                 proteinsDlg.FindMinimalProteinList = false;
                 proteinsDlg.SelectedSharedPeptides = ProteinAssociation.SharedPeptides.Removed;
             });
-            WaitForCondition(() => proteinsDlg.IsComplete);
+            WaitForAssociation(proteinsDlg);
             //Console.WriteLine($"KeepAllProteins Removed {proteinsDlg.FinalResults.FinalProteinCount} {proteinsDlg.FinalResults.FinalPeptideCount}");
             Assert.AreEqual(167189, proteinsDlg.FinalResults.FinalPeptideCount);
             Assert.AreEqual(41606, proteinsDlg.FinalResults.FinalProteinCount);
@@ -135,7 +163,7 @@ namespace TestPerf
 
                 proteinsDlg.GeneLevelParsimony = true;
             });
-            WaitForCondition(() => proteinsDlg.IsComplete);
+            WaitForAssociation(proteinsDlg);
             //Console.WriteLine($"GeneLevelParsimony {proteinsDlg.FinalResults.FinalProteinCount} {proteinsDlg.FinalResults.FinalPeptideCount}");
             Assert.AreEqual(408175, proteinsDlg.FinalResults.FinalPeptideCount);
             Assert.AreEqual(20649, proteinsDlg.FinalResults.FinalProteinCount);
