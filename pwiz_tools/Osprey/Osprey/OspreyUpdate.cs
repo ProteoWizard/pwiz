@@ -132,7 +132,8 @@ namespace pwiz.Osprey
             return new CommandLineUpdate(checker, recordFolder, PRODUCT_NAME)
             {
                 UpdateArgument = OspreyCommandArgs.ARG_UPDATE.ArgumentText,
-                NoticeOffArgument = OspreyArgNames.Text(OspreyArgNames.UPDATE_NOTICE, OspreyArgNames.VALUE_OFF)
+                // Rendered by the argument, so the notice follows however Osprey spells a value
+                NoticeOffArgument = OspreyCommandArgs.ARG_UPDATE_NOTICE + OspreyArgNames.VALUE_OFF
             };
         }
 
