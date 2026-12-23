@@ -28,7 +28,6 @@ using pwiz.Skyline.Controls.Databinding.AuditLog;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.SeqNode;
 using pwiz.Skyline.UtilUI;
-using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
 using SkylineTool;
 using System;
