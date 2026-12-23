@@ -183,7 +183,7 @@ namespace pwiz.Skyline.ToolsUI
                         docPair => AuditLogEntry.CreateSimpleEntry(
                             MessageType.ran_command_line,
                             docPair.NewDocumentType, string.Empty));
-                    SetDocumentUnmodified();
+                    ResetBaselineDocument();
                 }
                 // Use no-arg SaveDocument when path is null (--save without --in),
                 // which falls back to the window's current DocumentFilePath

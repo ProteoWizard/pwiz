@@ -70,7 +70,8 @@ namespace pwiz.Skyline
         private CommandStatusWriter _out;
 
         private SrmDocument _doc;
-        private SrmDocument _unmodifiedDocument;
+        // What IsDocumentModified compares the document to. Changes made before this do not matter.
+        private SrmDocument _baselineDocument;
         private string _skylineFile;
 
         private ExportCommandProperties _exportProperties;
@@ -96,7 +97,7 @@ namespace pwiz.Skyline
         protected CommandLine(CommandStatusWriter output, SrmDocument doc = null, string skylineFile = null)
         {
             _out = output;
-            _doc = _unmodifiedDocument = doc;
+            _doc = _baselineDocument = doc;
             _skylineFile = skylineFile;
         }
 
@@ -104,13 +105,13 @@ namespace pwiz.Skyline
 
         /// <summary>
         /// True if commands have changed the document since it was opened, or since the last
-        /// <see cref="SetDocumentUnmodified"/>. Loading a document does not change it.
+        /// <see cref="ResetBaselineDocument"/>. Loading a document does not change it.
         /// </summary>
-        public bool IsDocumentModified => _doc != null && !ReferenceEquals(_doc, _unmodifiedDocument);
+        public bool IsDocumentModified => _doc != null && !ReferenceEquals(_doc, _baselineDocument);
 
-        protected void SetDocumentUnmodified()
+        protected void ResetBaselineDocument()
         {
-            _unmodifiedDocument = _doc;
+            _baselineDocument = _doc;
         }
 
         public ImportPeptideSearch ImportPeptideSearch { get; private set; }
@@ -377,7 +378,7 @@ namespace pwiz.Skyline
                     _out.WriteLine(SkylineResources.CommandLine_Run_Exiting___);
                     return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
                 }
-                SetDocumentUnmodified();
+                ResetBaselineDocument();
                 _out.WriteLine(Resources.CommandLine_OpenSkyFile_File__0__opened_, Path.GetFileName(skylineFile));
                 _skylineFile = skylineFile;
             }
@@ -390,7 +391,7 @@ namespace pwiz.Skyline
                     _out.WriteLine(SkylineResources.CommandLine_Run_Exiting___);
                     return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
                 }
-                SetDocumentUnmodified();
+                ResetBaselineDocument();
             }
             else if (_doc == null)
             {
@@ -709,7 +710,7 @@ namespace pwiz.Skyline
                 DocContainer.SetDocument(_doc, DocContainer.Document, true);
                 SetDocument(DocContainer.Document);
                 if (!wasModified)
-                    SetDocumentUnmodified();
+                    ResetBaselineDocument();
             }
         }
 
