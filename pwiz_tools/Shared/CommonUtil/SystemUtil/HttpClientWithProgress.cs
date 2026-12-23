@@ -1288,9 +1288,12 @@ namespace pwiz.Common.SystemUtil
                     (ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel))
                     continue;
 
-                // Skip virtual adapters
-                if ((ni.Description.IndexOf(@"virtual", StringComparison.OrdinalIgnoreCase) >= 0) ||
-                    (ni.Name.IndexOf(@"virtual", StringComparison.OrdinalIgnoreCase) >= 0))
+                // Skip virtual adapters, but not a container's own: in a process-isolated Windows
+                // container the only way out is a "Hyper-V Virtual Ethernet Container Adapter"
+                bool isContainerAdapter = ni.Description.IndexOf(@"Container Adapter", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!isContainerAdapter &&
+                    ((ni.Description.IndexOf(@"virtual", StringComparison.OrdinalIgnoreCase) >= 0) ||
+                     (ni.Name.IndexOf(@"virtual", StringComparison.OrdinalIgnoreCase) >= 0)))
                     continue;
 
                 return true;

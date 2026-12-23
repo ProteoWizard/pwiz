@@ -543,6 +543,7 @@ namespace TestRunner
             catch (Exception e)
             {
                 Console.WriteLine("\nCaught exception in TestRunnner.Program.Main:\n" + e.Message);
+                ReportBuildProblem(e.Message);
                 if (string.IsNullOrEmpty(e.StackTrace))
                     Console.WriteLine("No stacktrace");
                 else
@@ -768,6 +769,53 @@ namespace TestRunner
         private static long MinBytesPerBigWorker => MemoryInfo.Gibibyte * 6;
         //static bool testRequeue = true;
 
+        /// <summary>
+        /// Under TeamCity, marks the build failed the moment TestRunner stops, with its reason. The
+        /// scripts that call it go on to the other test passes and fail the step only at the end,
+        /// so a run that never started a test - no firewall rule, no Docker image - would otherwise
+        /// show as passing until then, and as an exit code and a short test count after.
+        /// </summary>
+        private static void ReportBuildProblem(string message)
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TEAMCITY_VERSION")))
+                return;
+            var firstLine = (message ?? string.Empty).Split('\n')[0].Trim();
+            var description = $"TestRunner stopped: {firstLine}";
+            if (description.Length > 1000)
+                description = description.Substring(0, 997) + "...";
+            var escaped = new StringBuilder(description)
+                .Replace("|", "||").Replace("'", "|'").Replace("\n", "|n").Replace("\r", "|r")
+                .Replace("[", "|[").Replace("]", "|]");
+            Console.WriteLine($"##teamcity[buildProblem description='{escaped}']");
+            Console.Out.Flush();
+        }
+
+        private const string ALWAYS_UP_PASSWORD_VARIABLE = "ALWAYS_UP_PASSWORD";
+
+        /// <summary>
+        /// The password for the AlwaysUpCLT binaries the Docker worker image is built with: the
+        /// alwaysupcltpassword argument, else the ALWAYS_UP_PASSWORD environment variable, as a build
+        /// agent sets it, else typed at the console. A run nobody can type it into stops and says what
+        /// to set rather than waiting forever.
+        /// </summary>
+        private static string GetAlwaysUpPassword(CommandLineArgs commandLineArgs)
+        {
+            var pass = commandLineArgs.ArgAsStringOrDefault("alwaysupcltpassword");
+            if (string.IsNullOrEmpty(pass))
+                pass = Environment.GetEnvironmentVariable(ALWAYS_UP_PASSWORD_VARIABLE);
+            if (!string.IsNullOrEmpty(pass))
+                return pass;
+            if (Console.IsInputRedirected || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TEAMCITY_VERSION")))
+            {
+                throw new InvalidOperationException(
+                    $"Building the {RunTests.DOCKER_IMAGE_NAME} Docker image needs the password for the AlwaysUpCLT " +
+                    $"binaries, and nobody can type it here. Set the {ALWAYS_UP_PASSWORD_VARIABLE} environment variable " +
+                    "or pass alwaysupcltpassword=. " + RunTests.GETTING_PARALLEL_TESTING_WORKING);
+            }
+            Console.Write("Enter password to extract AlwaysUpCLT_licensed_binaries: ");
+            return GetPasswordFromConsole();
+        }
+
         private static string GetPasswordFromConsole()
         {
             ConsoleKey key;
@@ -819,6 +867,7 @@ namespace TestRunner
                 string checkOutput = RunTests.RunCommand("docker", dockerArgs, "Error checking whether always_up_runner can start");
                 if (checkOutput.Contains("StartService FAILED"))
                 {
+                    Console.WriteLine(checkOutput.Trim());
                     Console.WriteLine("Check failed. Deleting and rebuilding always_up_runner image.");
                     // rebuild image
                     RunTests.RunCommand("docker", $"rmi {RunTests.DOCKER_IMAGE_NAME}", "Error deleting always_up_runner");
@@ -848,9 +897,16 @@ namespace TestRunner
                         throw new IOException($"Cannot build Docker image without AlwaysUpRunner. {ex.Message}", ex);
                     }
 
-                    Console.Write("Enter password to extract AlwaysUpCLT_licensed_binaries: ");
-                    var pass = commandLineArgs.ArgAsStringOrDefault("alwaysupcltpassword") ?? GetPasswordFromConsole();
-                    RunTests.RunCommand(Path.Combine(buildPath, "AlwaysUpCLT_licensed_binaries.exe"), $"-y \"-p{pass}\" \"-o{buildPath}\"", "Wrong password?");
+                    var pass = GetAlwaysUpPassword(commandLineArgs);
+                    try
+                    {
+                        RunTests.RunCommand(Path.Combine(buildPath, "AlwaysUpCLT_licensed_binaries.exe"), $"-y \"-p{pass}\" \"-o{buildPath}\"", "Wrong password?");
+                    }
+                    catch (InvalidOperationException e) when (!string.IsNullOrEmpty(pass))
+                    {
+                        // The message repeats the command line, and with it the password, into the build log
+                        throw new InvalidOperationException(e.Message.Replace(pass, @"********"));
+                    }
                 }
 
                 string productName = (string) Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "ProductName", null);
@@ -1027,8 +1083,9 @@ namespace TestRunner
             return Path.ChangeExtension(GetContainerTestRunnerExe(), ".dll") + " ";
         }
 
-        // Environment fragment spliced into `docker run` for the Docker workers. Currently empty:
-        // container workers no longer need SKYLINE_TESTRUNNER_SKIP_SYSTEM_HEAPS to dodge the segment-heap
+        // Options spliced into `docker run` for the Docker workers: the --isolation from
+        // SKYLINE_DOCKER_ISOLATION, if set. No environment variables are passed: container workers
+        // no longer need SKYLINE_TESTRUNNER_SKIP_SYSTEM_HEAPS to dodge the segment-heap
         // AccessViolation -- on net8 GetProcessHeapSizes reads committed/reserved with HeapSummary instead
         // of walking the heaps a Windows Server container uses by default, so the committed-heap
         // leak-tracking number keeps working in the container. Kept as the single seam for any future
@@ -1036,7 +1093,25 @@ namespace TestRunner
         // GetTestRunnerExe - not by an environment variable.)
         private static string GetDockerEnvArgs()
         {
-            return string.Empty;
+            return GetDockerIsolationArg();
+        }
+
+        private const string DOCKER_ISOLATION_VARIABLE = "SKYLINE_DOCKER_ISOLATION";
+
+        /// <summary>
+        /// The --isolation for the worker containers, from SKYLINE_DOCKER_ISOLATION (process or
+        /// hyperv), or Docker's default when it is not set: hyperv on Windows 10 and 11, process on
+        /// Windows Server. Process isolation shares the host's CPUs where hyperv gives each container
+        /// 2, which is what makes the choice worth measuring.
+        /// </summary>
+        private static string GetDockerIsolationArg()
+        {
+            var isolation = Environment.GetEnvironmentVariable(DOCKER_ISOLATION_VARIABLE)?.Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(isolation))
+                return string.Empty;
+            if (isolation != "process" && isolation != "hyperv")
+                throw new ArgumentException($"{DOCKER_ISOLATION_VARIABLE} must be process or hyperv, not '{isolation}'");
+            return $"--isolation={isolation} ";
         }
 
         private static void LaunchAndWaitForDockerWorker(int i, CommandLineArgs commandLineArgs, ref string workerNames, bool bigWorker,
@@ -1147,6 +1222,10 @@ namespace TestRunner
         /// </para>
         /// </summary>
         private const int MISSED_HEARTBEATS_BEFORE_DEAD = 3;
+
+        // How many workers may go away while running one test before the test counts as failed.
+        // Before that it goes back in the queue for another worker, and passing there is passing.
+        private const int MAX_LOST_WORKERS_PER_TEST = 3;
 
         /// <summary>
         /// How long one worker may spend on one dispatch before it is taken to have wedged rather than
@@ -1265,6 +1344,21 @@ namespace TestRunner
             }
 
             /// <summary>
+            /// How many workers went away while holding this entry, without returning a result.
+            /// </summary>
+            public int LostWorkerCount { get; private set; }
+
+            /// <summary>
+            /// Counts one more worker lost while holding this entry, and says whether it should be
+            /// given another worker: a worker that stops responding once says more about the worker
+            /// than the test, so only the <see cref="MAX_LOST_WORKERS_PER_TEST"/>th one fails it.
+            /// </summary>
+            public bool RecordLostWorker()
+            {
+                return ++LostWorkerCount < MAX_LOST_WORKERS_PER_TEST;
+            }
+
+            /// <summary>
             /// The tools directories running <see cref="Pass"/> will touch, which a worker must have all
             /// of to check this entry out. Normally just the one for the language the entry was queued
             /// under, but pass 1 cycles every language itself, so it needs all of them.
@@ -1286,6 +1380,15 @@ namespace TestRunner
                         PathEx.GetTestDirectoryName(TestInfo.TestMethod.Name, ResolvedCultureName(culture)));
                 }
             }
+
+            /// <summary>
+            /// Everything a worker must claim to check this entry out: its
+            /// <see cref="RequiredToolsDirectories"/>, and the shared test data the test names with
+            /// ExclusiveTestDataAttribute, which no two tests may use at once in any language. The
+            /// data claims are prefixed so that none can ever equal a directory name.
+            /// </summary>
+            public IEnumerable<string> RequiredClaims =>
+                RequiredToolsDirectories.Concat(TestInfo.ExclusiveTestData.Select(name => @"test data: " + name));
 
             /// <summary>
             /// The culture name the CLIENT ends up running under, which is what its tools directory
@@ -1495,7 +1598,7 @@ namespace TestRunner
                 claimed = null;
                 while (queue.TryDequeue(out var candidate))
                 {
-                    var required = candidate.RequiredToolsDirectories.ToList();
+                    var required = candidate.RequiredClaims.ToList();
 
                     // Nothing is ever going to free these, so this entry can never run. Putting it back
                     // would leave the queue permanently non-empty, and no worker would ever conclude
@@ -1594,7 +1697,10 @@ namespace TestRunner
 
             // check docker daemon is working and build always_up_runner if necessary
             if (dockerWorkerCount > 0)
+            {
                 CheckDocker(commandLineArgs);
+                WorkerFirewall.EnsureWorkersCanConnect();
+            }
 
             // open socket that listens for workers to connect
             // workerNames is declared out here so the teardown scope can read the names as they
@@ -1640,7 +1746,23 @@ namespace TestRunner
                     long normalWorkerBytes = MinBytesPerNormalWorker * normalWorkerCount;
                     long totalWorkerBytes = normalWorkerBytes + MinBytesPerBigWorker;
                     if (availableBytesForNormalWorkers < normalWorkerBytes)
-                        throw new ArgumentException($"not enough free memory ({MemoryInfo.AvailableBytes / MemoryInfo.Mebibyte} MB) for {workerCount} workers: need at least {totalWorkerBytes / MemoryInfo.Mebibyte} MB");
+                    {
+                        // As many workers as the free memory holds rather than none: on a shared
+                        // machine something else can be holding memory the run counted on, and
+                        // fewer workers is a slower run where stopping is a failed one
+                        long fitting = Math.Max(0, availableBytesForNormalWorkers / MinBytesPerNormalWorker);
+                        if (fitting < 1)
+                            throw new ArgumentException($"not enough free memory ({MemoryInfo.AvailableBytes / MemoryInfo.Mebibyte} MB) for {workerCount} workers: need at least {totalWorkerBytes / MemoryInfo.Mebibyte} MB");
+                        var reduced = $"Only {MemoryInfo.AvailableBytes / MemoryInfo.Mebibyte} MB of memory is free, " +
+                                      $"enough for {fitting} of the {normalWorkerCount} Docker workers asked for " +
+                                      $"({totalWorkerBytes / MemoryInfo.Mebibyte} MB needed); running with {fitting}.";
+                        Console.WriteLine(reduced);
+                        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TEAMCITY_VERSION")))
+                            Console.WriteLine($"##teamcity[message text='{reduced}' status='WARNING']");
+                        normalWorkerCount = (int) fitting;
+                        dockerWorkerCount = normalWorkerCount;
+                        workerCount = normalWorkerCount + 1;
+                    }
 
                     long perWorkerBytes = availableBytesForNormalWorkers / normalWorkerCount;
 
@@ -1871,12 +1993,56 @@ namespace TestRunner
                                     bool wedged = !gotResult && workerInfo.Wedged;
                                     if (!gotResult && !wedged)
                                     {
+                                        // A worker given up on for missed heartbeats may still be running
+                                        // its test, starved of CPU rather than dead. Stop its container
+                                        // before its claims are released below, or the next worker to take
+                                        // the same tools directory or test data would share it with a
+                                        // process still using it.
+                                        if (!workerName.Contains(HOST_WORKER_NAME) && !cts.IsCancellationRequested)
+                                        {
+                                            try
+                                            {
+                                                RunTests.RunCommand("docker", $"kill {workerName}", $"Failed to stop {workerName}");
+                                            }
+                                            catch (Exception e)
+                                            {
+                                                // Usually gone already, which is the outcome wanted
+                                                Console.Error.WriteLine(e.Message);
+                                            }
+                                        }
                                         // Put it back even when the run is being cancelled and nobody
                                         // will pick it up again. A test that got no result did not run,
                                         // and leaving it in the queue is what lets the end of the run
-                                        // notice that and say so instead of reporting success.
-                                        Console.Error.WriteLine($"No result for test {workerInfo.CurrentTest}; requeuing...");
-                                        QueueFor(testInfo).Enqueue(testInfo);
+                                        // notice that and say so instead of reporting success. Only a
+                                        // test that has now lost MAX_LOST_WORKERS_PER_TEST workers stays
+                                        // out, failed: by then it is the likelier cause.
+                                        if (testInfo.RecordLostWorker() || cts.IsCancellationRequested)
+                                        {
+                                            Console.Error.WriteLine($"No result for test {workerInfo.CurrentTest}; requeuing " +
+                                                                    $"(worker {testInfo.LostWorkerCount} of {MAX_LOST_WORKERS_PER_TEST} it may lose)...");
+                                            QueueFor(testInfo).Enqueue(testInfo);
+                                        }
+                                        else
+                                        {
+                                            Interlocked.Increment(ref testsFailed);
+                                            // The !!! shape Report() and SkylineNightly parse, in the log
+                                            lock (workerInfoByName)
+                                            {
+                                                foreach (var line in new[]
+                                                {
+                                                    $"!!! {testName} FAILED",
+                                                    $"{MAX_LOST_WORKERS_PER_TEST} workers stopped responding while running " +
+                                                    $"{workerInfo.CurrentTest}, each given up on without a result, so the test " +
+                                                    @"is not tried again. No stack trace: nothing came back from the workers.",
+                                                    @"!!!"
+                                                })
+                                                {
+                                                    Console.WriteLine(line);
+                                                    log?.WriteLine(line);
+                                                }
+                                                log?.Flush();
+                                            }
+                                        }
                                     }
 
                                     // Only stop counting this test as in flight once it is either queued
@@ -1954,26 +2120,16 @@ namespace TestRunner
                                     // pair it usually is, which would mean never noticing a worker died
                                     if (workerInfo.Retired || cts.IsCancellationRequested)
                                         return;
-                                    // Reported as a FAILURE of the TEST, in the shape Report() and
-                                    // SkylineNightly parse, and written to the LOG rather than only to
-                                    // the console. Deliberately says nothing about WHY the worker went
-                                    // quiet: all this detection knows is that heartbeats stopped, and a
-                                    // container starved of CPU can miss its window while its test runs
-                                    // on - see MISSED_HEARTBEATS_BEFORE_DEAD. The exit code would settle
-                                    // it, but `docker run --rm` deletes the container before anything
-                                    // can ask. What IS known is that no result ever came back, which is
-                                    // a failure of the test whatever caused it.
-                                    // A lost worker used to be one plain line among thousands of
-                                    // results: it named the test but counted for nothing, so a run
-                                    // that shed half its workers still ended saying "No failures" and
-                                    // read as a 40% performance regression instead of five crashes.
-                                    // CurrentTest is "Name/Language/Pass"; the bare name goes on the
-                                    // !!! line because that is what the parsers key on.
-                                    // Only a worker that was HOLDING a test failed one. Between tests it
-                                    // takes nothing down with it, and naming a test there is worse than
-                                    // saying nothing: the !!! shape makes Report() and SkylineNightly
-                                    // record whatever word follows as a failing test, so a placeholder
-                                    // becomes a test called "(no test)" in the failure list.
+                                    // Written to the LOG rather than only to the console, so a run that
+                                    // sheds workers says so. Deliberately says nothing about WHY the
+                                    // worker went quiet: all this detection knows is that heartbeats
+                                    // stopped, and a container starved of CPU can miss its window while
+                                    // its test runs on - see MISSED_HEARTBEATS_BEFORE_DEAD. The exit code
+                                    // would settle it, but `docker run --rm` deletes the container before
+                                    // anything can ask. Not a failure of the test it held: that goes back
+                                    // in the queue for another worker, and fails only when
+                                    // MAX_LOST_WORKERS_PER_TEST workers are lost running it - see where
+                                    // the worker's connection gives up waiting for its result.
                                     var lostTest = workerInfo.CurrentTest;
                                     var report = lostTest == null
                                         ? new[]
@@ -1983,11 +2139,8 @@ namespace TestRunner
                                         }
                                         : new[]
                                         {
-                                            $"!!! {lostTest.Split('/')[0]} FAILED",
                                             $"Worker {workerName} stopped responding while running {lostTest} and " +
-                                            @"was given up on. No result was ever produced for it, and no stack " +
-                                            @"trace: nothing came back from the worker to write one.",
-                                            @"!!!"
+                                            @"was given up on. No result came back for that test."
                                         };
                                     lock (workerInfoByName)   // Every worker's heartbeat runs its own thread
                                     {

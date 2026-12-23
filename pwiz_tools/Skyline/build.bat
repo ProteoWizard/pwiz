@@ -19,6 +19,7 @@ REM # Usage:
 REM #   build.bat [Debug|Release] [--i-agree-to-the-vendor-licenses]
 REM #             [--require-vendor-support] [--automated] [--official] [--parallel] [--no-tests]
 REM #             [--build-only] [--with-tutorial-perf] [--no-warnings-as-errors]
+REM #             [--background-inspection]
 REM #
 REM # Flags:
 REM #   --i-agree-to-the-vendor-licenses
@@ -47,6 +48,11 @@ REM #       parallelmode=server) instead of the default host-only sequential run
 REM #       Needs Docker Desktop in Windows-container mode + the always_up_runner
 REM #       image. Much faster for the full functional suite. Also settable via
 REM #       SKYLINE_TEST_PARALLEL=1.
+REM #   --background-inspection
+REM #       Run tcinspect.ps1's inspectcode half alongside the tests: started once the
+REM #       build is staged, collected before this script ends. The per-commit TeamCity
+REM #       configuration passes it, after running tcinspect.ps1 -PreBuildOnly as the
+REM #       step before. Never fails the build; the inspection reports its own status.
 REM #   --build-only
 REM #       Compile only: skip staging, the distro zips and the whole test step.
 REM #       This is what the top-level bs.bat gives a developer - the same projects
@@ -120,6 +126,8 @@ set SEQUENTIAL=1
 set BUILDONLY=0
 set WITHTUTORIALPERF=0
 set WARNINGSASERRORS=1
+set BGINSPECT=0
+set INSPECTION_STARTED=0
 set TEST_SKIP=
 set SKIP_DLLS=
 set PERF_TESTS=
@@ -154,6 +162,7 @@ if /i "%~1"=="--parallel" (set SEQUENTIAL=0) else ^
 if /i "%~1"=="--build-only" (set BUILDONLY=1) else ^
 if /i "%~1"=="--with-tutorial-perf" (set WITHTUTORIALPERF=1) else ^
 if /i "%~1"=="--no-warnings-as-errors" (set WARNINGSASERRORS=0) else ^
+if /i "%~1"=="--background-inspection" (set BGINSPECT=1) else ^
 if /i "%~1"=="--skip-tutorial-tests" (set "SKIP_DLLS=!SKIP_DLLS!,TestTutorial.dll") else ^
 if /i "%~1"=="--skip-connected-tests" (set "SKIP_DLLS=!SKIP_DLLS!,TestConnected.dll") else ^
 if /i "%~1"=="--coverage" (echo ##teamcity[message text='--coverage is temporarily disabled in build.bat; ignoring' status='WARNING']) else ^
@@ -366,6 +375,10 @@ if %NOTESTS%==1 (
     goto tests_done
 )
 
+REM # The inspection starts only now: inspectcode builds the solution itself, and on a tree
+REM # that is built and staged that build changes nothing the tests run from.
+if %BGINSPECT%==1 call :start_inspection
+
 set TC_TEST_RESULTS=%SCRIPT_DIR%\TestResults
 if exist "%TC_TEST_RESULTS%" rmdir /s /q "%TC_TEST_RESULTS%"
 mkdir "%TC_TEST_RESULTS%"
@@ -442,6 +455,7 @@ popd
 if %EXIT% NEQ 0 (set "ERROR_TEXT=TestRunner reported test failures" & goto error)
 
 :tests_done
+call :finish_inspection
 popd
 exit /b 0
 
@@ -459,6 +473,27 @@ goto :eof
 echo ##teamcity[progressMessage 'dotnet build %~1 (%CONFIG%)']
 dotnet build "%~1" -f net10.0-windows --no-restore -nologo %MSBUILD_PROPS%
 if errorlevel 1 (set EXIT=1 & set "ERROR_TEXT=dotnet build %~1 failed")
+goto :eof
+
+REM # Start tcinspect.ps1's inspectcode half in the background (--background-inspection).
+:start_inspection
+set INSPECT_ARGS=-Configuration %CONFIG%
+if %AUTOMATED%==1 set INSPECT_ARGS=%INSPECT_ARGS% -AutomatedBuild
+pwsh -NoProfile -File "%SCRIPT_DIR%\tcinspect.ps1" -StartInBackground %INSPECT_ARGS%
+set INSPECTION_STARTED=1
+goto :eof
+
+REM # Collect the background inspection, or, when the build failed before it could start, run
+REM # it here, so that its GitHub status is never left pending. Leaves EXIT alone.
+:finish_inspection
+if not "%BGINSPECT%"=="1" goto :eof
+set INSPECT_ARGS=-Configuration %CONFIG%
+if %AUTOMATED%==1 set INSPECT_ARGS=%INSPECT_ARGS% -AutomatedBuild
+if "%INSPECTION_STARTED%"=="1" (
+    pwsh -NoProfile -File "%SCRIPT_DIR%\tcinspect.ps1" -WaitForBackground
+) else (
+    pwsh -NoProfile -File "%SCRIPT_DIR%\tcinspect.ps1" -InspectOnly %INSPECT_ARGS%
+)
 goto :eof
 
 REM # Run one TestRunner pass from the staging dir (cwd is already %STAGE_DIR%).
@@ -494,5 +529,6 @@ goto :eof
 
 :error
 echo ##teamcity[message text='%ERROR_TEXT%' status='ERROR']
+call :finish_inspection
 popd
 exit /b %EXIT%

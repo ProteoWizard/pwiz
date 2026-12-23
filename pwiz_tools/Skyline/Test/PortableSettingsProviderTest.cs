@@ -21,8 +21,10 @@
 using System;
 using System.Configuration;
 using System.IO;
+using System.Linq;
 using System.Security.Principal;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Microsoft.Win32;
 using pwiz.Skyline.Model.Util;
 using pwiz.SkylineTestUtil;
 
@@ -53,8 +55,61 @@ namespace pwiz.SkylineTest
             TestFilesDir = new TestFilesDir(TestContext, TEST_ZIP_PATH);
             var ownedFolder = TestFilesDir.GetTestPath(@"Owned");
             Directory.CreateDirectory(ownedFolder);
+            // Made the user's own explicitly: a folder an elevated process creates is owned by
+            // Administrators instead, which outside an installation for everyone does not count
+            // as the user's.
+            // Only then, since without elevation the user may not write the owner even to the
+            // value it already has.
+            var directoryInfo = new DirectoryInfo(ownedFolder);
+            var security = directoryInfo.GetAccessControl();
+            using (var identity = WindowsIdentity.GetCurrent())
+            {
+                if (!identity.User.Equals(security.GetOwner(typeof(SecurityIdentifier))))
+                {
+                    security.SetOwner(identity.User);
+                    directoryInfo.SetAccessControl(security);
+                }
+            }
             Assert.IsTrue(PortableSettingsProvider.IsOwnedByCurrentUser(ownedFolder));
             Assert.AreEqual(ownedFolder, PortableSettingsProvider.GetConfigFolder(ownedFolder));
+        }
+
+        /// <summary>
+        /// A group owning a folder makes its members owners only of an installation for everyone,
+        /// registered under HKEY_LOCAL_MACHINE. A build made with a full administrator token is
+        /// owned by Administrators, and every elevated administrator, service account and
+        /// container user is in that group, so counting it there would have them all share, and
+        /// write at once, one user.config. Everyone stands in for the owning group, since every
+        /// user is a member of it and making a group the owner of a real folder takes elevation.
+        /// </summary>
+        [TestMethod]
+        public void TestGroupOwnsOnlyMachineInstallations()
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive(@"Folder ownership is read from Windows ACLs; off Windows no folder counts as owned");
+                return;
+            }
+            TestFilesDir = new TestFilesDir(TestContext, TEST_ZIP_PATH);
+            var buildFolder = TestFilesDir.GetTestPath(@"Build");
+            Directory.CreateDirectory(buildFolder);
+            var everyone = new SecurityIdentifier(WellKnownSidType.WorldSid, null);
+            using var identity = WindowsIdentity.GetCurrent();
+            Assert.IsTrue(new WindowsPrincipal(identity).IsInRole(everyone));
+
+            Assert.IsTrue(PortableSettingsProvider.IsOwner(identity, identity.User, buildFolder));
+            Assert.IsFalse(UninstallRegistry.IsMachineInstallationFolder(buildFolder));
+            Assert.IsFalse(PortableSettingsProvider.IsOwner(identity, everyone, buildFolder));
+
+            // Any program installed for everyone will do, and a container image may have none.
+            var machineInstallation = UninstallRegistry.ReadUninstallEntries(RegistryHive.LocalMachine)
+                .Select(entry => UninstallRegistry.NormalizeFolder(entry.InstallLocation))
+                .FirstOrDefault(folder => folder != null);
+            if (machineInstallation != null)
+            {
+                Assert.IsTrue(UninstallRegistry.IsMachineInstallationFolder(machineInstallation));
+                Assert.IsTrue(PortableSettingsProvider.IsOwner(identity, everyone, machineInstallation));
+            }
         }
 
         /// <summary>

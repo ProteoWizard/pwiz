@@ -51,6 +51,7 @@ namespace TestRunnerLib
         public readonly bool IsPerfTest;
         public readonly int? MinidumpLeakThreshold;
         public readonly bool DoNotRunInParallel;
+        public readonly string[] ExclusiveTestData; // Shared test data no two tests may use at once, from ExclusiveTestDataAttribute
         public readonly bool DoNotRunInNightly;
         public readonly bool DoNotUseUnicode; // If true, test is known to have trouble with Unicode (3rd party tool, mz5, etc), or the system does not support it
         public readonly DateTime? SkipTestUntil; // If set, test will be skipped if the current (UTC) date is before the SkipTestUntil date
@@ -69,6 +70,10 @@ namespace TestRunnerLib
                               (RunTests.GetAttribute(testMethod, "NoUnicodeTestingAttribute") != null); 
             var noParallelTestAttr = RunTests.GetAttribute(testMethod, "NoParallelTestingAttribute");
             DoNotRunInParallel = noParallelTestAttr != null;
+
+            var exclusiveTestDataAttr = RunTests.GetAttribute(testMethod, "ExclusiveTestDataAttribute");
+            ExclusiveTestData = exclusiveTestDataAttr?.GetType().GetProperty("Names")?.GetValue(exclusiveTestDataAttr) as string[]
+                                ?? Array.Empty<string>();
 
             var noNightlyTestAttr = RunTests.GetAttribute(testMethod, "NoNightlyTestingAttribute");
             DoNotRunInNightly = noNightlyTestAttr != null;

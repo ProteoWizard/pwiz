@@ -34,7 +34,7 @@ namespace TestPerf
         private enum ImportType { FASTA, BGPROTEOME }
         private String _fastaFile;
 
-        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)] // Doesn't do well on slower VMs
+        [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)] // More memory than a Docker worker has
         public void TestHugeAssociateProteins()
         {
             TestFilesZip = GetPerfTestDataURL(@"PerfAssociateProteinsHugeTest.zip");
@@ -80,6 +80,17 @@ namespace TestPerf
 
 
         /// <summary>
+        /// Waits for the dialog to finish and fails with its error if the association failed.
+        /// A failed association (an OutOfMemoryException, for one) completes with no FinalResults,
+        /// which would otherwise surface as a NullReferenceException on the next FinalResults.
+        /// </summary>
+        private static void WaitForAssociation(AssociateProteinsDlg proteinsDlg)
+        {
+            WaitForCondition(() => proteinsDlg.IsComplete);
+            RunUI(() => Assert.IsNull(proteinsDlg.ErrorMessage, proteinsDlg.ErrorMessage));
+        }
+
+        /// <summary>
         /// Tests the form
         /// - Makes sure correct number of matches were found
         /// </summary>
@@ -95,7 +106,7 @@ namespace TestPerf
                 RunUI(proteinsDlg.UseBackgroundProteome);
             }
 
-            WaitForCondition(() => proteinsDlg.IsComplete);
+            WaitForAssociation(proteinsDlg);
 
             //PauseTest();
             Assert.AreEqual(425484, proteinsDlg.FinalResults.PeptidesMapped);
@@ -109,7 +120,7 @@ namespace TestPerf
                 proteinsDlg.FindMinimalProteinList = false;
                 proteinsDlg.SelectedSharedPeptides = ProteinAssociation.SharedPeptides.AssignedToBestProtein;
             });
-            WaitForCondition(() => proteinsDlg.IsComplete);
+            WaitForAssociation(proteinsDlg);
             //Console.WriteLine($"KeepAllProteins AssignedToBestProtein {proteinsDlg.FinalResults.FinalProteinCount} {proteinsDlg.FinalResults.FinalPeptideCount}");
             Assert.AreEqual(471387, proteinsDlg.FinalResults.FinalPeptideCount);
             Assert.AreEqual(48572, proteinsDlg.FinalResults.FinalProteinCount);
@@ -118,7 +129,7 @@ namespace TestPerf
                 proteinsDlg.FindMinimalProteinList = true;
                 proteinsDlg.SelectedSharedPeptides = ProteinAssociation.SharedPeptides.DuplicatedBetweenProteins;
             });
-            WaitForCondition(() => proteinsDlg.IsComplete);
+            WaitForAssociation(proteinsDlg);
             //Console.WriteLine($"MinimalProteinList DuplicatedBetweenProteins {proteinsDlg.FinalResults.FinalProteinCount} {proteinsDlg.FinalResults.FinalPeptideCount}");
             Assert.AreEqual(744438, proteinsDlg.FinalResults.FinalPeptideCount);
             Assert.AreEqual(49193, proteinsDlg.FinalResults.FinalProteinCount);
@@ -127,7 +138,7 @@ namespace TestPerf
                 proteinsDlg.FindMinimalProteinList = false;
                 proteinsDlg.SelectedSharedPeptides = ProteinAssociation.SharedPeptides.Removed;
             });
-            WaitForCondition(() => proteinsDlg.IsComplete);
+            WaitForAssociation(proteinsDlg);
             //Console.WriteLine($"KeepAllProteins Removed {proteinsDlg.FinalResults.FinalProteinCount} {proteinsDlg.FinalResults.FinalPeptideCount}");
             Assert.AreEqual(167189, proteinsDlg.FinalResults.FinalPeptideCount);
             Assert.AreEqual(41606, proteinsDlg.FinalResults.FinalProteinCount);
@@ -135,7 +146,7 @@ namespace TestPerf
 
                 proteinsDlg.GeneLevelParsimony = true;
             });
-            WaitForCondition(() => proteinsDlg.IsComplete);
+            WaitForAssociation(proteinsDlg);
             //Console.WriteLine($"GeneLevelParsimony {proteinsDlg.FinalResults.FinalProteinCount} {proteinsDlg.FinalResults.FinalPeptideCount}");
             Assert.AreEqual(408175, proteinsDlg.FinalResults.FinalPeptideCount);
             Assert.AreEqual(20649, proteinsDlg.FinalResults.FinalProteinCount);

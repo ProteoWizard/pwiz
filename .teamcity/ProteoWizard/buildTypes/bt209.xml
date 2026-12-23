@@ -36,14 +36,14 @@
       <runner id="Skyline_Code_Inspection" name="Skyline code inspection" type="simpleRunner">
         <parameters>
           <param name="command.executable" value="pwsh" />
-          <param name="command.parameters" value="-NoProfile -File pwiz_tools/Skyline/tcinspect.ps1 -AutomatedBuild" />
+          <param name="command.parameters" value="-NoProfile -File pwiz_tools/Skyline/tcinspect.ps1 -AutomatedBuild -PreBuildOnly" />
           <param name="teamcity.step.mode" value="default" />
         </parameters>
       </runner>
       <runner id="RUNNER_simpleRunner_131" name="" type="simpleRunner">
         <parameters>
           <param name="command.executable" value="pwiz_tools/Skyline/tcbuild.bat" />
-          <param name="command.parameters" value="--i-agree-to-the-vendor-licenses --automated --require-vendor-support" />
+          <param name="command.parameters" value="--i-agree-to-the-vendor-licenses --automated --require-vendor-support --background-inspection" />
           <param name="teamcity.step.mode" value="default" />
         </parameters>
       </runner>

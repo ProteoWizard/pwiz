@@ -40,7 +40,7 @@ namespace TestPerf // Note: tests in the "TestPerf" namespace only run when the 
     public class MeasuredDriftTimesPerfTest : AbstractFunctionalTestEx
     {
 
-        [TestMethod, NoParallelTesting(TestExclusionReason.VENDOR_FILE_LOCKING)] 
+        [TestMethod, ExclusiveTestData("IMSFiltering")] // The Agilent reader locks the .d files it reads
         public void MeasuredDriftValuesPerfTest()
         {
             TestFilesZipPaths = new[] {

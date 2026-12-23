@@ -22,7 +22,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using Microsoft.Win32;
 using pwiz.Skyline.Model.Util;
 
@@ -37,23 +36,6 @@ namespace pwiz.Skyline.UtilUI
     /// </summary>
     public class RegisteredInstallations
     {
-        private const string UNINSTALL_KEY_PATH = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
-        private const string DISPLAY_VERSION = @"DisplayVersion";
-        private const string INSTALL_LOCATION = @"InstallLocation";
-        private const string UNINSTALL_STRING = @"UninstallString";
-        private const string QUIET_UNINSTALL_STRING = @"QuietUninstallString";
-
-        /// <summary>
-        /// What one Uninstall registry entry says, which is all this class needs from the
-        /// registry.
-        /// </summary>
-        private class UninstallEntry
-        {
-            public string DisplayVersion { get; set; }
-            public string InstallLocation { get; set; }
-            public string UninstallCommand { get; set; }
-        }
-
         public RegisteredInstallations(string productName)
         {
             ProductName = productName;
@@ -77,9 +59,9 @@ namespace pwiz.Skyline.UtilUI
             // The same installation is registered in more than one place when it is visible
             // from both registry views, and it should be offered once.
             var foldersSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var entry in ReadUninstallEntries())
+            foreach (var entry in UninstallRegistry.ReadUninstallEntries(RegistryHive.CurrentUser, RegistryHive.LocalMachine))
             {
-                var folder = NormalizeFolder(entry.InstallLocation);
+                var folder = UninstallRegistry.NormalizeFolder(entry.InstallLocation);
                 if (folder == null || !foldersSeen.Add(folder))
                     continue;
                 var executable = Path.Combine(folder, ProductName + @".exe");
@@ -105,7 +87,7 @@ namespace pwiz.Skyline.UtilUI
         /// </summary>
         public bool IsInstallationFolder(string folder)
         {
-            return IsRegisteredFolder(folder, RegistryHive.CurrentUser, RegistryHive.LocalMachine);
+            return UninstallRegistry.IsRegisteredFolder(folder, RegistryHive.CurrentUser, RegistryHive.LocalMachine);
         }
 
         /// <summary>
@@ -116,82 +98,7 @@ namespace pwiz.Skyline.UtilUI
         /// </summary>
         public bool IsCurrentUserInstallationFolder(string folder)
         {
-            return IsRegisteredFolder(folder, RegistryHive.CurrentUser);
-        }
-
-        private static bool IsRegisteredFolder(string folder, params RegistryHive[] hives)
-        {
-            folder = NormalizeFolder(folder);
-            return folder != null && ReadUninstallEntries(hives).Any(entry =>
-                string.Equals(NormalizeFolder(entry.InstallLocation), folder, StringComparison.OrdinalIgnoreCase));
-        }
-
-        /// <summary>
-        /// The Uninstall entries of every program on the machine, from both hives and both
-        /// registry views, since an installer can register in any of them.
-        /// </summary>
-        private static IEnumerable<UninstallEntry> ReadUninstallEntries()
-        {
-            return ReadUninstallEntries(RegistryHive.CurrentUser, RegistryHive.LocalMachine);
-        }
-
-        private static IEnumerable<UninstallEntry> ReadUninstallEntries(params RegistryHive[] hives)
-        {
-            var entries = new List<UninstallEntry>();
-            foreach (var hive in hives)
-            {
-                foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
-                    ReadUninstallEntries(hive, view, entries);
-            }
-            return entries;
-        }
-
-        private static void ReadUninstallEntries(RegistryHive hive, RegistryView view, ICollection<UninstallEntry> entries)
-        {
-            try
-            {
-                using (var baseKey = RegistryKey.OpenBaseKey(hive, view))
-                using (var uninstallKey = baseKey.OpenSubKey(UNINSTALL_KEY_PATH))
-                {
-                    if (uninstallKey == null)
-                        return;
-                    foreach (var subKeyName in uninstallKey.GetSubKeyNames())
-                    {
-                        using (var subKey = uninstallKey.OpenSubKey(subKeyName))
-                        {
-                            if (subKey != null)
-                                entries.Add(ReadUninstallEntry(subKey));
-                        }
-                    }
-                }
-            }
-            catch (Exception)
-            {
-                // An unreadable part of the registry costs the caller nothing but the
-                // installations registered there.
-            }
-        }
-
-        private static UninstallEntry ReadUninstallEntry(RegistryKey subKey)
-        {
-            return new UninstallEntry
-            {
-                DisplayVersion = subKey.GetValue(DISPLAY_VERSION) as string,
-                InstallLocation = subKey.GetValue(INSTALL_LOCATION) as string,
-                // The interactive command, so that the user gets to confirm, and the quiet one
-                // when that is all the installer registered.
-                UninstallCommand = subKey.GetValue(UNINSTALL_STRING) as string ??
-                                   subKey.GetValue(QUIET_UNINSTALL_STRING) as string
-            };
-        }
-
-        private static string NormalizeFolder(string installLocation)
-        {
-            if (string.IsNullOrWhiteSpace(installLocation))
-                return null;
-            var folder = installLocation.Trim().Trim('"')
-                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            return folder.Length == 0 ? null : folder;
+            return UninstallRegistry.IsRegisteredFolder(folder, RegistryHive.CurrentUser);
         }
 
         private static string ReadExecutableVersion(string executable)

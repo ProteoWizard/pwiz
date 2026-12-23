@@ -1342,6 +1342,10 @@ namespace pwiz.SkylineTest
                 filenames.AddRange(Directory.GetFiles(Path.Combine(root, @"..", @"Shared", @"CommonUtil"), fileMask, SearchOption.AllDirectories));
                 filenames.AddRange(Directory.GetFiles(Path.Combine(root, @"..", @"Shared", @"CommonBaseUI"), fileMask, SearchOption.AllDirectories));
                 filenames.AddRange(Directory.GetFiles(Path.Combine(root, @"..", @"Shared", @"CommonUI"), fileMask, SearchOption.AllDirectories));
+                // Build output is not source. It is also rewritten while this runs when a build goes on
+                // beside the tests, as the per-commit build's code inspection does, so a file listed
+                // here can be gone by the time it is read.
+                filenames.RemoveAll(filename => filename.Contains(@"\bin\") || filename.Contains(@"\obj\"));
 
                 foreach (var filename in filenames)
                 {
