@@ -128,18 +128,22 @@ namespace pwiz.Skyline.ToolsUI
 
         protected override SrmDocument OpenDocument(string skylineFile)
         {
-            return OpenAndLoad(mainWindow => mainWindow.OpenDocumentFilePath(skylineFile));
+            using var loadErrorListener = new LoadErrorListener(_skylineWindow);
+            bool success = false;
+            InvokeOnMainWindow(mainWindow => success = mainWindow.OpenDocumentFilePath(skylineFile));
+            return success ? WaitForOpenedDocument(loadErrorListener) : null;
         }
 
         protected override SrmDocument NewDocument(string skylineFile, bool overwrite)
         {
-            return OpenAndLoad(mainWindow =>
+            if (skylineFile != null && overwrite)
             {
-                if (skylineFile != null && overwrite)
-                {
-                    FileEx.SafeDelete(skylineFile);
-                    FileEx.SafeDelete(Path.ChangeExtension(skylineFile, ChromatogramCache.EXT));
-                }
+                FileEx.SafeDelete(skylineFile);
+                FileEx.SafeDelete(Path.ChangeExtension(skylineFile, ChromatogramCache.EXT));
+            }
+            using var loadErrorListener = new LoadErrorListener(_skylineWindow);
+            InvokeOnMainWindow(mainWindow =>
+            {
                 // Forced — dirty check is handled by the CLI layer
                 // before reaching this point via --discard-changes.
                 mainWindow.NewDocument(true);
@@ -149,56 +153,59 @@ namespace pwiz.Skyline.ToolsUI
                     // --save commands know the correct path
                     mainWindow.SaveDocument(skylineFile);
                 }
-                return true;
             });
+            return WaitForOpenedDocument(loadErrorListener);
         }
 
         /// <summary>
-        /// Runs <paramref name="open"/> and waits for the background loaders to finish, so that the document
-        /// returned is fully loaded, as it is in <see cref="CommandLine"/>. Without this wait, background loading can advance
-        /// the MainWindow document past the snapshot returned here, causing stale-document undo entries.
+        /// Waits for the background loaders to finish with the document which the command has put in the window, so that
+        /// the document returned is fully loaded, as it is in <see cref="CommandLine"/>. Without this wait, background
+        /// loading can advance the window's document past the snapshot returned here, causing stale-document undo entries.
         ///
         /// <para>Waits as long as loading takes. A document that fails to load never becomes loaded, so an error
         /// ends the wait by throwing. So does canceling the command.</para>
         /// </summary>
-        /// <returns>The loaded document, or null if <paramref name="open"/> returned false</returns>
-        private SrmDocument OpenAndLoad(Func<SkylineWindow, bool> open)
+        private SrmDocument WaitForOpenedDocument(LoadErrorListener loadErrorListener)
         {
-            var mainWindow = _skylineWindow;
-            bool success = false;
-            Exception loadError = null;
-            // The message box which shows an error can be dismissed before the wait below notices it. A document
-            // whose results fail to import does become loaded, so those errors do not matter here.
-            void OnProgressUpdate(object sender, ProgressUpdateEventArgs args)
-            {
-                if (args.Progress.IsError && !(args.Progress is MultiProgressStatus))
-                    Volatile.Write(ref loadError, args.Progress.ErrorException);
-            }
-
-            var loaders = mainWindow.BackgroundLoaders.ToList();
-            loaders.ForEach(loader => loader.ProgressUpdateEvent += OnProgressUpdate);
-            try
-            {
-                DialogWatcher.EnsureCompleted(DialogWatcher.PerformActionUntil(mainWindow,
-                    () =>
-                    {
-                        UseSkylineCulture();
-                        success = open(mainWindow);
-                    },
-                    () => !success || mainWindow.Document.IsLoaded || Volatile.Read(ref loadError) != null,
-                    CancellationToken));
-            }
-            finally
-            {
-                loaders.ForEach(loader => loader.ProgressUpdateEvent -= OnProgressUpdate);
-            }
-            if (success && !mainWindow.Document.IsLoaded && loadError != null)
-                throw new InvalidOperationException(loadError.Message, loadError);
-            if (!success)
-                return null;
             _windowDocument = null;
             _pendingArguments.Clear();
-            return mainWindow.Document;
+            DialogWatcher.EnsureCompleted(DialogWatcher.PerformActionUntil(_skylineWindow, null,
+                () => _skylineWindow.Document.IsLoaded || loadErrorListener.Error != null, CancellationToken));
+            var document = _skylineWindow.Document;
+            if (!document.IsLoaded)
+                throw new InvalidOperationException(loadErrorListener.Error.Message, loadErrorListener.Error);
+            return document;
+        }
+
+        /// <summary>
+        /// Remembers an error from the background loaders of a window. Create this before giving the window a document,
+        /// because loading can fail immediately, and the message box which shows the error can be dismissed before
+        /// anything waits for the document to be loaded.
+        /// </summary>
+        private class LoadErrorListener : IDisposable
+        {
+            private readonly List<BackgroundLoader> _loaders;
+            private Exception _error;
+
+            public LoadErrorListener(SkylineWindow skylineWindow)
+            {
+                _loaders = skylineWindow.BackgroundLoaders.ToList();
+                _loaders.ForEach(loader => loader.ProgressUpdateEvent += OnProgressUpdate);
+            }
+
+            public Exception Error => Volatile.Read(ref _error);
+
+            public void Dispose()
+            {
+                _loaders.ForEach(loader => loader.ProgressUpdateEvent -= OnProgressUpdate);
+            }
+
+            private void OnProgressUpdate(object sender, ProgressUpdateEventArgs args)
+            {
+                // A document whose results fail to import does become loaded, so those errors do not matter here.
+                if (args.Progress.IsError && !(args.Progress is MultiProgressStatus))
+                    Volatile.Write(ref _error, args.Progress.ErrorException);
+            }
         }
 
         protected override bool SaveDocument(CommandArgs commandArgs, string saveFile)
