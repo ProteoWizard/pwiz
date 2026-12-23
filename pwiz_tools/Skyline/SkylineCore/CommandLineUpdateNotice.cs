@@ -42,6 +42,14 @@ namespace pwiz.Skyline
         // The programs an installation is named for, the one that is not released first
         private static readonly string[] CHANNELS = { @"Skyline-daily", @"Skyline" };
 
+        /// <summary>
+        /// True in the command-line program, which CommandLineProgram.Run says. A command line
+        /// also runs inside Skyline, from its Immediate Window and its tool server, where the
+        /// commands about newer versions are refused: an installer they started would end
+        /// Skyline under its user, who has Help > Check for Updates.
+        /// </summary>
+        public static bool IsCommandLineProgram { get; set; }
+
         private static CommandLineUpdate _installed;
         private static bool _installedKnown;
 
@@ -55,6 +63,8 @@ namespace pwiz.Skyline
             {
                 if (!_installedKnown)
                 {
+                    if (!IsCommandLineProgram)
+                        return null;
                     _installed = FindInstalled();
                     _installedKnown = true;
                 }

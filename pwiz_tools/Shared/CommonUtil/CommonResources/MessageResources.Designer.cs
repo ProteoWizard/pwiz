@@ -615,6 +615,24 @@ namespace pwiz.Common.CommonResources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0} {1} is already installed in {2}.
+        /// </summary>
+        public static string CommandLineUpdate_Update__0___1__is_already_installed_in__2_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update__0___1__is_already_installed_in__2_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Newer versions are checked for and installed from the command line only by the command-line program..
+        /// </summary>
+        public static string CommandLineUpdate_WriteNotCommandLine_Newer_versions_are_checked_for_and_installed_from_the_command_line_only_by_the_command_line_program_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_WriteNotCommandLine_Newer_versions_are_checked_for_and_installed_from_the_command_line_only_by_the_command_line_program_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The update information at {0} could not be read..
         /// </summary>
         public static string PublishedVersionChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_ {

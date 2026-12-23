@@ -247,6 +247,9 @@
   <data name="CommandLineUpdate_TryGetNewerVersion_Error__Failed_to_check_for_a_newer_version_of__0____1_" xml:space="preserve">
     <value>Error: Failed to check for a newer version of {0}: {1}</value>
   </data>
+  <data name="CommandLineUpdate_Update__0___1__is_already_installed_in__2_" xml:space="preserve">
+    <value>{0} {1} is already installed in {2}</value>
+  </data>
   <data name="CommandLineUpdate_Update_Downloading__0_" xml:space="preserve">
     <value>Downloading {0}</value>
   </data>
@@ -270,6 +273,9 @@
   </data>
   <data name="CommandLineUpdate_WriteNotice_To_turn_off_this_notice___0_" xml:space="preserve">
     <value>To turn off this notice: {0}</value>
+  </data>
+  <data name="CommandLineUpdate_WriteNotCommandLine_Newer_versions_are_checked_for_and_installed_from_the_command_line_only_by_the_command_line_program_" xml:space="preserve">
+    <value>Newer versions are checked for and installed from the command line only by the command-line program.</value>
   </data>
   <data name="CommandLineUpdate_WriteNotInstalled_Newer_versions_are_checked_for_only_by_a_copy_that_an_installer_installed_" xml:space="preserve">
     <value>Newer versions are checked for only by a copy that an installer installed.</value>

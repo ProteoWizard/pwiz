@@ -45,6 +45,7 @@ namespace pwiz.Skyline
             // Before anything can load a shell extension that brings its own older msvcp140.
             AppLocalCrt.Pin();
             InitializeProcess();
+            CommandLineUpdateNotice.IsCommandLineProgram = true;
             var updateNotice = noticeWriter == null ? null : CommandLineUpdateNotice.Installed;
             updateNotice?.RefreshInBackground();
             int exitCode;

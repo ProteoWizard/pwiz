@@ -56,6 +56,7 @@ namespace pwiz.Common.SystemUtil
         private const string NOTICE_OFF = "off";
 
         private readonly PublishedVersionChecker _checker;
+        private readonly object _writeLock = new object();
         private Thread _refreshThread;
 
         /// <param name="checker">What is published, and the version that is running.</param>
@@ -99,8 +100,12 @@ namespace pwiz.Common.SystemUtil
             get { return ReadRecord()?.IsOff ?? false; }
             set
             {
-                var record = ReadRecord();
-                WriteRecord(new Record(record?.Latest, record?.Checked, record?.Tried, value));
+                // Not between a check's reading of the record and its writing of the answer
+                lock (_writeLock)
+                {
+                    var record = ReadRecord();
+                    WriteRecord(new Record(record?.Latest, record?.Checked, record?.Tried, value));
+                }
             }
         }
 
@@ -178,14 +183,18 @@ namespace pwiz.Common.SystemUtil
             // Recorded as tried before asking, keeping what is already known: other processes
             // that start now find a check under way, and a check that fails, or that the end
             // of the run cuts short, is not repeated by every run that follows.
-            var record = ReadRecord();
-            bool isOff = record?.IsOff ?? false;
             var tried = UtcNow();
-            WriteRecord(new Record(record?.Latest, record?.Checked, tried, isOff));
+            lock (_writeLock)
+            {
+                var record = ReadRecord();
+                WriteRecord(new Record(record?.Latest, record?.Checked, tried, record?.IsOff ?? false));
+            }
             var published = _checker.DownloadPublishedVersion();
-            // Read again for a notice turned off or on while the answer was on its way
-            isOff = ReadRecord()?.IsOff ?? isOff;
-            WriteRecord(new Record(published, UtcNow(), tried, isOff));
+            lock (_writeLock)
+            {
+                // Read again for a notice turned off or on while the answer was on its way
+                WriteRecord(new Record(published, UtcNow(), tried, ReadRecord()?.IsOff ?? false));
+            }
             return published;
         }
 

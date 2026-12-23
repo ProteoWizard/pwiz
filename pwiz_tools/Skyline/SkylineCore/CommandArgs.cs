@@ -391,18 +391,22 @@ namespace pwiz.Skyline
         }
 
         /// <summary>
-        /// A command about newer versions, which is only for an installed copy. One that
-        /// fails has reported its error, and ends the run as a failure.
+        /// A command about newer versions, which is only for an installed copy of the
+        /// command-line program. It is the whole run: nothing else on the command line is
+        /// done, least of all while an installer replaces the program. One that fails has
+        /// reported its error, and ends the run as a failure.
         /// </summary>
         private bool RunUpdateCommand(Func<CommandLineUpdate, bool> command)
         {
             var updateNotice = CommandLineUpdateNotice.Installed;
-            if (updateNotice == null)
+            if (updateNotice == null && !CommandLineUpdateNotice.IsCommandLineProgram)
+                CommandLineUpdate.WriteNotCommandLine(_out);
+            else if (updateNotice == null)
                 CommandLineUpdate.WriteNotInstalled(_out);
             else if (!command(updateNotice))
                 return false;
-            UsageShown = true;  // Keep from showing the full usage table
-            return true;
+            UsageShown = true;  // Ends the run as a success, without the usage table
+            return false;
         }
 
         private void VersionPwiz()

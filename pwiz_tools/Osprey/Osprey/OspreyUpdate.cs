@@ -58,6 +58,7 @@ namespace pwiz.Osprey
         private const string INSTALL_TYPE_VERSIONED = "/INSTALLTYPE=versioned";
         private const string INSTALL_DIR_FORMAT = "/DIR=\"{0}\"";
         private const string UNINSTALL_KEY_SUFFIX = "_is1";
+        private const string INSTALL_TASKS_FORMAT = "/TASKS=\"{0}\"";
 
         private static CommandLineUpdate _current;
 
@@ -158,15 +159,14 @@ namespace pwiz.Osprey
             }
             else
             {
-                // The newer version goes beside this one, which stays as it is, and in a
-                // folder named as this one is when this one is named for its version.
+                // The newer version goes beside this one, which stays as it is: in a folder
+                // named as this one is when this one is named for its version, and with the
+                // optional tasks chosen for this one, since the installer finds no earlier
+                // choice under the newer version's own registration and would take them all.
                 update.GetInstallerArguments = published =>
-                {
-                    string siblingFolder = GetSiblingFolder(folder, version, published);
-                    return siblingFolder == null
-                        ? INSTALL_TYPE_VERSIONED
-                        : INSTALL_TYPE_VERSIONED + @" " + string.Format(INSTALL_DIR_FORMAT, siblingFolder);
-                };
+                    GetVersionSpecificArguments(folder, version, published, installation.SelectedTasks);
+                // Once it is there, it is neither installed again nor told of
+                update.FindInstalledVersion = published => FindVersionSpecificFolder(installation, version, published);
             }
             return update;
         }
@@ -202,6 +202,32 @@ namespace pwiz.Osprey
         {
             return installation.KeyName != null &&
                    installation.KeyName.EndsWith(@"_" + version + UNINSTALL_KEY_SUFFIX, StringComparison.OrdinalIgnoreCase);
+        }
+
+        internal static string GetVersionSpecificArguments(string folder, Version version, Version published, string selectedTasks)
+        {
+            string arguments = INSTALL_TYPE_VERSIONED;
+            string siblingFolder = GetSiblingFolder(folder, version, published);
+            if (siblingFolder != null)
+                arguments += @" " + string.Format(INSTALL_DIR_FORMAT, siblingFolder);
+            if (selectedTasks != null)
+                arguments += @" " + string.Format(INSTALL_TASKS_FORMAT, selectedTasks);
+            return arguments;
+        }
+
+        /// <summary>
+        /// Where the version-specific installation of the published version is, registered
+        /// as the running one is but for the version in its key, or null when there is none.
+        /// </summary>
+        private static string FindVersionSpecificFolder(UninstallRegistry.Entry installation, Version version, Version published)
+        {
+            string versionSuffix = @"_" + version + UNINSTALL_KEY_SUFFIX;
+            string publishedKeyName = installation.KeyName.Substring(0, installation.KeyName.Length - versionSuffix.Length) +
+                                      @"_" + published + UNINSTALL_KEY_SUFFIX;
+            return UninstallRegistry.ReadEntries()
+                .Where(entry => string.Equals(entry.KeyName, publishedKeyName, StringComparison.OrdinalIgnoreCase))
+                .Select(entry => UninstallRegistry.NormalizeFolder(entry.InstallLocation))
+                .FirstOrDefault(installedFolder => installedFolder != null);
         }
 
         /// <summary>

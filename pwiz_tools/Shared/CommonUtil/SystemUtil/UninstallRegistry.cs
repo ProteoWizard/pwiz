@@ -39,6 +39,7 @@ namespace pwiz.Common.SystemUtil
         private const string INSTALL_LOCATION = @"InstallLocation";
         private const string UNINSTALL_STRING = @"UninstallString";
         private const string QUIET_UNINSTALL_STRING = @"QuietUninstallString";
+        private const string INNO_SELECTED_TASKS = @"Inno Setup: Selected Tasks";
 
         /// <summary>
         /// What one Uninstall registry entry says.
@@ -59,6 +60,11 @@ namespace pwiz.Common.SystemUtil
             public string DisplayVersion { get; set; }
             public string InstallLocation { get; set; }
             public string UninstallCommand { get; set; }
+            /// <summary>
+            /// The optional tasks chosen when an Inno Setup installer installed it, separated
+            /// by commas and empty when none was chosen, or null for another kind of installer.
+            /// </summary>
+            public string SelectedTasks { get; set; }
         }
 
         /// <summary>
@@ -180,7 +186,8 @@ namespace pwiz.Common.SystemUtil
                 // The interactive command, so that the user gets to confirm, and the quiet one
                 // when that is all the installer registered.
                 UninstallCommand = subKey.GetValue(UNINSTALL_STRING) as string ??
-                                   subKey.GetValue(QUIET_UNINSTALL_STRING) as string
+                                   subKey.GetValue(QUIET_UNINSTALL_STRING) as string,
+                SelectedTasks = subKey.GetValue(INNO_SELECTED_TASKS) as string
             };
         }
     }

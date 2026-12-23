@@ -57,10 +57,16 @@ namespace pwiz.Common.SystemUtil
             CanReplaceInstallation = true;
             CanRunInstaller = true;
             GetRunningPrograms = () => FindProgramsRunningFrom(InstallationFolder);
-            RefreshWait = TimeSpan.FromSeconds(1);
+            RefreshWait = TimeSpan.FromSeconds(2);
         }
 
         public UpdateNotice Notice { get; }
+
+        /// <summary>
+        /// True once one of the commands has answered in this run, which leaves the notice
+        /// after the run nothing to add.
+        /// </summary>
+        public bool HasAnswered { get; set; }
 
         public string CommandName { get; }
 
@@ -100,6 +106,12 @@ namespace pwiz.Common.SystemUtil
         public Func<Version, string> GetInstallerArguments { get; set; }
 
         /// <summary>
+        /// The folder a version is already installed in, for a product whose versions can be
+        /// installed side by side, so that it is not installed, or told of, a second time.
+        /// </summary>
+        public Func<Version, string> FindInstalledVersion { get; set; }
+
+        /// <summary>
         /// The folder the installer replaces, or null when that is not known.
         /// </summary>
         public string InstallationFolder { get; set; }
@@ -111,7 +123,8 @@ namespace pwiz.Common.SystemUtil
 
         /// <summary>
         /// How long the notice waits for a check this run started, so that a run too short
-        /// for the check to finish still learns something.
+        /// for the check to finish still learns something. A check takes a fraction of a
+        /// second where the server answers, and is due about once a day.
         /// </summary>
         public TimeSpan RefreshWait { get; set; }
 
@@ -128,9 +141,11 @@ namespace pwiz.Common.SystemUtil
         /// </summary>
         public void WriteNotice(TextWriter writer)
         {
+            if (HasAnswered)
+                return;
             Notice.WaitForRefresh(RefreshWait);
             var newerVersion = Notice.GetNewerVersion();
-            if (newerVersion == null)
+            if (newerVersion == null || FindInstalledVersion?.Invoke(newerVersion) != null)
                 return;
             writer.WriteLine();
             WriteAvailable(writer, newerVersion);
@@ -144,6 +159,7 @@ namespace pwiz.Common.SystemUtil
         /// </summary>
         public bool CheckNow(TextWriter writer)
         {
+            HasAnswered = true;
             if (!TryGetNewerVersion(writer, out var newerVersion))
                 return false;
             if (newerVersion != null)
@@ -156,6 +172,7 @@ namespace pwiz.Common.SystemUtil
         /// </summary>
         public void SetOff(bool off, TextWriter writer)
         {
+            HasAnswered = true;
             Notice.IsOff = off;
             writer.WriteLine(off
                 ? MessageResources.CommandLineUpdate_SetOff_The_notice_of_a_newer_version_is_off_
@@ -169,10 +186,18 @@ namespace pwiz.Common.SystemUtil
         /// </summary>
         public bool Update(TextWriter writer)
         {
+            HasAnswered = true;
             if (!TryGetNewerVersion(writer, out var newerVersion))
                 return false;
             if (newerVersion == null)
                 return true;
+            string installedFolder = FindInstalledVersion?.Invoke(newerVersion);
+            if (installedFolder != null)
+            {
+                writer.WriteLine(MessageResources.CommandLineUpdate_Update__0___1__is_already_installed_in__2_,
+                    _checker.ProductName, newerVersion, installedFolder);
+                return true;
+            }
             if (!CanRunInstaller)
             {
                 writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__This_copy_of__0__was_not_installed_by_its_installer_and_cannot_upgrade_itself__Download__1_,
@@ -205,29 +230,44 @@ namespace pwiz.Common.SystemUtil
                 writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__Failed_to_download__0____1_, installerName, x.Message);
                 return false;
             }
-            if (!_checker.IsPublishedFile(installerPath))
-            {
-                FileEx.SafeDelete(installerPath, true);
-                writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_the_file_that_was_published_and_was_not_run_,
-                    installerName);
-                return false;
-            }
-            if (!_checker.IsTrustedInstaller(installerPath))
-            {
-                FileEx.SafeDelete(installerPath, true);
-                writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_signed_by_the_publisher_of_this_program_and_was_not_run_,
-                    installerName);
-                return false;
-            }
+            // Held open from before it is checked until it runs, so that the file that runs
+            // is the file that was checked: nothing can write to it or replace it meanwhile
+            FileStream installerHold;
             try
             {
-                if (GetInstallerArguments != null)
-                    _checker.InstallerArguments = GetInstallerArguments(newerVersion);
-                _checker.RunInstaller(installerPath);
+                installerHold = new FileStream(installerPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             }
             catch (Exception x)
             {
-                writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__Failed_to_start_the_installer__0____1_, installerName, x.Message);
+                writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__Failed_to_download__0____1_, installerName, x.Message);
+                return false;
+            }
+            string refusal = null;
+            using (installerHold)
+            {
+                if (!_checker.IsPublishedFile(installerPath))
+                    refusal = MessageResources.CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_the_file_that_was_published_and_was_not_run_;
+                else if (!_checker.IsTrustedInstaller(installerPath))
+                    refusal = MessageResources.CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_signed_by_the_publisher_of_this_program_and_was_not_run_;
+                else
+                {
+                    try
+                    {
+                        if (GetInstallerArguments != null)
+                            _checker.InstallerArguments = GetInstallerArguments(newerVersion);
+                        _checker.RunInstaller(installerPath);
+                    }
+                    catch (Exception x)
+                    {
+                        writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__Failed_to_start_the_installer__0____1_, installerName, x.Message);
+                        return false;
+                    }
+                }
+            }
+            if (refusal != null)
+            {
+                FileEx.SafeDelete(installerPath, true);
+                writer.WriteLine(refusal, installerName);
                 return false;
             }
             writer.WriteLine(MessageResources.CommandLineUpdate_Update_Installing__0___1_, _checker.ProductName, newerVersion);
@@ -282,6 +322,15 @@ namespace pwiz.Common.SystemUtil
         {
             using var identity = WindowsIdentity.GetCurrent();
             return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+        }
+
+        /// <summary>
+        /// For a program with windows that also runs command lines, in which an installer
+        /// started by one would end the program under its user.
+        /// </summary>
+        public static void WriteNotCommandLine(TextWriter writer)
+        {
+            writer.WriteLine(MessageResources.CommandLineUpdate_WriteNotCommandLine_Newer_versions_are_checked_for_and_installed_from_the_command_line_only_by_the_command_line_program_);
         }
 
         public static void WriteNotInstalled(TextWriter writer)

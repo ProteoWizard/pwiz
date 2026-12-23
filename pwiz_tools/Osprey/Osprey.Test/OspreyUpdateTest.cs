@@ -66,6 +66,13 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(Path.Combine(parent, @"Osprey " + NEWER_VERSION),
                 OspreyUpdate.GetSiblingFolder(Path.Combine(parent, @"Osprey " + CURRENT_VERSION), CURRENT_VERSION, NEWER_VERSION));
             Assert.IsNull(OspreyUpdate.GetSiblingFolder(Path.Combine(parent, @"Osprey"), CURRENT_VERSION, NEWER_VERSION));
+            // And is installed with the optional tasks chosen for this one, none included
+            string versionedFolder = Path.Combine(parent, @"Osprey " + CURRENT_VERSION);
+            string withTasks = OspreyUpdate.GetVersionSpecificArguments(versionedFolder, CURRENT_VERSION, NEWER_VERSION, @"addtopath");
+            StringAssert.Contains(withTasks, Path.Combine(parent, @"Osprey " + NEWER_VERSION));
+            StringAssert.EndsWith(withTasks, @"=""addtopath""");
+            StringAssert.EndsWith(OspreyUpdate.GetVersionSpecificArguments(versionedFolder, CURRENT_VERSION, NEWER_VERSION, string.Empty), @"=""""");
+            Assert.AreNotEqual(withTasks, OspreyUpdate.GetVersionSpecificArguments(versionedFolder, CURRENT_VERSION, NEWER_VERSION, null));
         }
 
         [TestMethod]
@@ -122,6 +129,10 @@ namespace pwiz.Osprey.Test
                 string upgradeCommand = string.Format(MessageResources.CommandLineUpdate_WriteAvailable_To_upgrade_from__0____1_,
                     CURRENT_VERSION, OspreyUpdate.PRODUCT_NAME + @" " + updateArgument);
                 StringAssert.Contains(Run(Program.EXIT_CODE_SUCCESS, checkArgument), upgradeCommand);
+                // The answer leaves the notice after the same run nothing to add
+                var sameRun = new StringWriter();
+                update.WriteNotice(sameRun);
+                Assert.AreEqual(string.Empty, sameRun.ToString());
                 string notice = GetNotice(update);
                 StringAssert.Contains(notice, available);
                 StringAssert.Contains(notice, upgradeCommand);
@@ -180,6 +191,15 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(Path.Combine(folder, installerName), checker.InstallerRun);
                 Assert.AreEqual(@"/TEST=" + NEWER_VERSION, checker.InstallerArguments);
 
+                // A version already installed beside this one is neither installed again nor told of
+                string besideFolder = Path.Combine(folder, @"beside");
+                update.FindInstalledVersion = published => besideFolder;
+                StringAssert.Contains(Run(Program.EXIT_CODE_SUCCESS, updateArgument), string.Format(
+                    MessageResources.CommandLineUpdate_Update__0___1__is_already_installed_in__2_,
+                    OspreyUpdate.PRODUCT_NAME, NEWER_VERSION, besideFolder));
+                Assert.AreEqual(string.Empty, GetNotice(update));
+                update.FindInstalledVersion = null;
+
                 // Once it is the version running, there is nothing more to say
                 checker.CurrentVersion = NEWER_VERSION;
                 Assert.AreEqual(string.Empty, GetNotice(update));
@@ -214,8 +234,12 @@ namespace pwiz.Osprey.Test
             return output;
         }
 
+        /// <summary>
+        /// The notice after a later run than the one a command answered in.
+        /// </summary>
         private static string GetNotice(CommandLineUpdate update)
         {
+            update.HasAnswered = false;
             var writer = new StringWriter();
             update.WriteNotice(writer);
             return writer.ToString();

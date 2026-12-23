@@ -25,6 +25,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.CommonResources;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
@@ -191,8 +192,21 @@ namespace pwiz.SkylineTest
             string offArgument = CommandArgs.ARG_UPDATE_NOTICE + CommandArgs.ARG_VALUE_UPDATE_NOTICE_OFF;
             try
             {
-                // Not an installation: nothing is asked
+                // Inside Skyline, as from its Immediate Window, the commands are refused: an
+                // installer they started would end Skyline under its user
                 CommandLineUpdateNotice.Installed = null;
+                using (HttpClientTestHelper.SimulateHttp404())
+                {
+                    Assert.IsFalse(CommandLineUpdateNotice.IsCommandLineProgram);
+                    foreach (var argument in new[] { checkArgument, updateArgument, offArgument })
+                    {
+                        AssertEx.Contains(RunCommand(argument),
+                            MessageResources.CommandLineUpdate_WriteNotCommandLine_Newer_versions_are_checked_for_and_installed_from_the_command_line_only_by_the_command_line_program_);
+                    }
+                }
+
+                // Not an installation: nothing is asked
+                CommandLineUpdateNotice.IsCommandLineProgram = true;
                 using (HttpClientTestHelper.SimulateHttp404())
                 {
                     foreach (var argument in new[] { checkArgument, updateArgument, offArgument })
@@ -231,6 +245,14 @@ namespace pwiz.SkylineTest
                 using (Publish(NEWER_VERSION))
                 {
                     AssertEx.Contains(RunCommand(checkArgument), available);
+                    // The answer is the whole run: nothing else on the command line is done,
+                    // and the notice after the run has nothing to add
+                    AssertEx.Contains(RunCommand(CommandArgs.ARG_VERSION.ArgumentText), Install.BareVersion);
+                    AssertEx.DoesNotContain(RunCommand(checkArgument, CommandArgs.ARG_VERSION.ArgumentText), Install.BareVersion);
+                    Assert.IsTrue(installed.HasAnswered);
+                    var notice = new StringWriter();
+                    installed.WriteNotice(notice);
+                    Assert.AreEqual(string.Empty, notice.ToString());
                 }
                 // A later run reports it without asking, and says how to stop being told
                 string turnOff = string.Format(MessageResources.CommandLineUpdate_WriteNotice_To_turn_off_this_notice___0_,
@@ -274,13 +296,19 @@ namespace pwiz.SkylineTest
             finally
             {
                 CommandLineUpdateNotice.Installed = installedBefore;
+                CommandLineUpdateNotice.IsCommandLineProgram = false;
                 _checker = checkerBefore;
+                FileEx.SafeDelete(checker.InstallerPath, true);
                 File.Delete(installed.Notice.RecordPath);
             }
         }
 
+        /// <summary>
+        /// The notice after a later run than the one a command answered in.
+        /// </summary>
         private static string GetNotice(CommandLineUpdate update)
         {
+            update.HasAnswered = false;
             var writer = new StringWriter();
             update.WriteNotice(writer);
             return writer.ToString();
@@ -300,11 +328,14 @@ namespace pwiz.SkylineTest
             public bool Trusted { get; set; }
             public Version InstallerDownloaded { get; private set; }
             public string InstallerRun { get; private set; }
+            public string InstallerPath { get; private set; }
 
             public override string DownloadInstaller(IProgressMonitor progressMonitor, Version version)
             {
                 InstallerDownloaded = version;
-                return Path.Combine(Path.GetTempPath(), GetInstallerFileName(version));
+                InstallerPath = Path.Combine(Path.GetTempPath(), GetInstallerFileName(version));
+                File.WriteAllText(InstallerPath, string.Empty);
+                return InstallerPath;
             }
 
             public override bool IsTrustedInstaller(string installerPath)
