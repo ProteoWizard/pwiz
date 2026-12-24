@@ -109,8 +109,9 @@ namespace pwiz.Skyline.Model.Results
 
         }
 
-        /// <param name="ms1Extraction">How to extract from MS1 spectra, or null to skip them</param>
-        /// <param name="ms2Extraction">How to extract from MS/MS spectra, or null to skip them</param>
+        /// <summary>
+        /// Either of the extraction settings can be null, which means to skip the spectra of that MS level.
+        /// </summary>
         public SpectrumFilter(SrmDocument document, MsDataFileUri msDataFileUri, IFilterInstrumentInfo instrumentInfo,
             ChromatogramSet chromatogramSet, double? maxObservedIonMobilityValue,
             IRetentionTimePredictor retentionTimePredictor, bool firstPass, GlobalChromatogramExtractor gce,

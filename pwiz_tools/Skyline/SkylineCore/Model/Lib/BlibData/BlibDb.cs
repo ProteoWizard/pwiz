@@ -495,7 +495,7 @@ namespace pwiz.Skyline.Model.Lib.BlibData
                                     (int)refId,
                                     null,
                                     precursor.ProteinName));
-                            if (library.FindSpectrumId(libKey) is long oldId)
+                            if (library.FindSpectrumId(libKey) is { } oldId)
                                 spectrumIds.Add((oldId, refId));
 
                             // Save entries in the redundant library.

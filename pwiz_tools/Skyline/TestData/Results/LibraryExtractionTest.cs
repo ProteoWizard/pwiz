@@ -19,6 +19,7 @@
  */
 
 using System;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -28,7 +29,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.BiblioSpec.IO;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
-using pwiz.Common.Spectra;
 using pwiz.CommonMsData;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model;
@@ -117,7 +117,7 @@ namespace pwiz.SkylineTestData.Results
                     Precursors = ImmutableList<MsPrecursor>.Singleton(new MsPrecursor { PrecursorMz = new SignedMz(280.66) }),
                     Level = 2, RetentionTime = retentionTime
                 };
-                CollectionAssert.AreEqual(new[] { y3Intensity, y4Intensity }, Extract(spectrum, parameters).Intensities, retentionTime.ToString());
+                CollectionAssert.AreEqual(new[] { y3Intensity, y4Intensity }, Extract(spectrum, parameters).Intensities, retentionTime.ToString(CultureInfo.InvariantCulture));
             }
         }
 
