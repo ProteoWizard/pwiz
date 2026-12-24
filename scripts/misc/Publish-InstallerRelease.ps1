@@ -24,7 +24,8 @@
                           disk only: skyline.ms takes no .html file), and, last, the
                           manifest <Product>.json there: that is the moment installed copies
                           and the install page start to see the new version
-                        * tags the commit <Product>-<version> on GitHub (-GitHubTokenFile)
+                        * tags the commit <Product>-<version> on GitHub (-GitHubTokenFile),
+                          or <Product>-<version>-<short hash> when another commit has that tag
                         * keeps them as this build's own artifacts, which the release config
                           keeps permanently: the archive of every release
                       Each of the first two is skipped, and says so, until it is configured.
@@ -41,24 +42,30 @@
 
       -Mode Withdraw  takes a release back out of the download folder: -Version leaves the
                       manifest, which then names the newest release still listed as current,
-                      and its files are deleted. With -TestRelease, or from any build that
+                      and its files are deleted. -Commit says which, when the manifest lists
+                      more than one release of that version. With -TestRelease, or from any build that
                       could not release, it acts on the test subfolder. The Git tag and the
                       archived artifacts stay.
 
-    Never replaces a different file of the same name, in the folder or as a Git tag: the name
-    carries the version, which two builds of one day share.
+    A release is the commit it was built from. The version alone does not say which release
+    it is, because two commits built on one day share it, so both can be published: the
+    first keeps the names the build gave its files, and each later one is published with the
+    short commit hash after the version (Osprey-Setup-26.1.1.357-c00b1d0124.exe). Never
+    replaces or renames a published file, and never moves a Git tag.
 
     The manifest <Product>.json is one file for every reader: the update check of installed
     copies (which reads only "version"), the install page and the command-line update. The
     release composes it from the published one, so it lists every release still published:
 
       { "format": 1, "product": "Osprey", "version": "<the current release>",
+        "commit": "<its commit>",
         "releases": [ { "version", "date", "commit",
                         "files": [ { "name", "kind": "installer" | "zip", "platform": "win-x64",
                                      "runtime": "none" (only when it needs .NET installed),
                                      "size", "sha256" } ] } ] }
 
-    Newest first. File names are relative to the manifest's own folder. Readers ignore the
+    Newest first: by version, and among the releases of one version the one published last.
+    File names are relative to the manifest's own folder. Readers ignore the
     properties they do not know; "format" rises only for a change an old reader cannot survive.
 
 .PARAMETER Product
@@ -84,6 +91,8 @@
 
 .PARAMETER Commit
     Describe: the full commit hash the installers were built from.
+    Withdraw: the commit hash, or the start of it, of the release to withdraw, when the
+    manifest lists more than one release of -Version.
 
 .PARAMETER BuildId
     Release: the TeamCity build id (not the build number) of the build to release.
@@ -186,9 +195,9 @@ function Get-FolderKey([string]$folder) {
 function Get-Sha256([string]$path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
 # A release's file as the manifest lists it. This is the one place a file name is taken apart,
 # so that no reader of the manifest has to: <Product>-[NoNetRuntime-][Setup-]<version>[-<platform>]
-function Get-ManifestFile($file, [string]$folder) {
+function Get-ManifestFile($file, [string]$folder, [string]$publishedName) {
     $entry = [ordered]@{
-        name     = $file.name
+        name     = $publishedName
         kind     = if ($file.name -like '*.exe') { 'installer' } else { 'zip' }
         platform = if ($file.name -match '-((?:win|linux|osx)-(?:x64|arm64))\.[A-Za-z]+$') { $Matches[1] } else { 'win-x64' }
     }
@@ -198,6 +207,15 @@ function Get-ManifestFile($file, [string]$folder) {
     $entry
 }
 function Get-FileListKey($files) { (@($files) | ForEach-Object { "$($_.name):$($_.sha256)" } | Sort-Object) -join '|' }
+# What makes two listed releases the same release: the commit, which says exactly what was
+# built. Only a release that records none (a local trial) goes by its version.
+function Get-ReleaseKey($release) {
+    if ("$($release.commit)" -match '^[0-9a-f]{40}$') { "$($release.commit)" } else { "version:$($release.version)" }
+}
+# The start of a commit hash as file names and tags carry it, as long as the programs show it
+function Get-ShortCommit([string]$commit) { if ($commit -match '^[0-9a-f]{40}$') { $commit.Substring(0, 10) } else { $null } }
+# Newest first: by version, and within one version in the order given
+function Sort-Releases($releases) { @(@($releases) | Sort-Object -Stable { [version]$_.version } -Descending) }
 function Test-ReleaseBranch([string]$branch, [bool]$isDefault) {
     if ($isDefault) { return $true }
     foreach ($pattern in $ReleaseBranch) { if ($branch -like $pattern) { return $true } }
@@ -405,6 +423,7 @@ $thisIsReleaseBuild = $PSBoundParameters.ContainsKey('Branch') -and
 if ($Mode -eq 'Withdraw') {
     if ($Product.Contains(',')) { Fail '-Mode Withdraw needs one -Product' }
     if ($Version -notmatch '^\d+(\.\d+){1,3}$') { Fail '-Mode Withdraw needs -Version, the release to withdraw' }
+    if ($Commit -and $Commit -notmatch '^[0-9a-f]{7,40}$') { Fail "-Commit '$Commit' is not a commit hash, or the start of one" }
     if (-not $PublishTo -or $PublishTo.Contains(',')) { Fail '-Mode Withdraw needs one -PublishTo folder' }
     if (-not $WorkDir) { $WorkDir = [IO.Path]::GetTempPath() }   # only for copies read back to check them
     New-Item -ItemType Directory -Path $WorkDir -Force | Out-Null
@@ -430,8 +449,12 @@ if ($Mode -eq 'Withdraw') {
     # Every listed release is written back, so each must be one this script can order
     $unreadable = @($listed | Where-Object { "$($_.version)" -notmatch '^\d+(\.\d+){1,3}$' } | ForEach-Object { "'$($_.version)'" })
     if ($unreadable.Count -gt 0) { Fail "$manifestTarget lists a release this script cannot order: $($unreadable -join ', '). Correct the manifest by hand first." }
-    $withdrawn = @($listed | Where-Object { $_.version -eq $Version })
-    if ($withdrawn.Count -gt 1) { Fail "$manifestTarget lists release $Version $($withdrawn.Count) times" }
+    $withdrawn = @($listed | Where-Object { $_.version -eq $Version -and (-not $Commit -or "$($_.commit)".StartsWith($Commit)) })
+    if ($withdrawn.Count -gt 1) {
+        Fail "$manifestTarget lists $($withdrawn.Count) releases of ${Version}: pass -Commit to say which ($(($withdrawn | ForEach-Object { Get-ShortCommit "$($_.commit)" }) -join ', '))"
+    }
+    # The files of the releases that stay, whatever their names
+    $kept = @($listed | Where-Object { $withdrawn -notcontains $_ } | ForEach-Object { $_.files } | ForEach-Object { "$($_.name)" })
     $inManifest = $withdrawn.Count -eq 1
     if ($inManifest) {
         $names = @($withdrawn[0].files | ForEach-Object { "$($_.name)" })
@@ -444,19 +467,25 @@ if ($Mode -eq 'Withdraw') {
     else {
         # Already out of the manifest, as after a withdrawal whose deleting failed: what is
         # left of it goes by the names a build gives its files
-        $candidates = "$Product-Setup-$Version.exe", "$Product-NoNetRuntime-Setup-$Version.exe", "$Product-$Version.zip",
-            "$Product-NoNetRuntime-$Version.zip", "$Product-$Version-win-x64.zip", "$Product-$Version-linux-x64.zip"
-        try { $names = @($candidates | Where-Object { Test-Target (Join-Target $targetDir $_) }) }
+        # With -Commit, the names a later release of the version was published under
+        $inName = if ($Commit.Length -ge 10) { "$Version-$($Commit.Substring(0, 10))" } else { $Version }
+        $candidates = "$Product-Setup-$inName.exe", "$Product-NoNetRuntime-Setup-$inName.exe", "$Product-$inName.zip",
+            "$Product-NoNetRuntime-$inName.zip", "$Product-$inName-win-x64.zip", "$Product-$inName-linux-x64.zip"
+        try { $names = @($candidates | Where-Object { $_ -notin $kept -and (Test-Target (Join-Target $targetDir $_)) }) }
         catch { Fail "Could not look for files of $Product $Version in ${targetDir}: $($_.Exception.Message)" }
         if ($names.Count -eq 0) { Fail "$manifestTarget does not list a release $Version, and no file of it is in $targetDir" }
         # A manifest from before releases were listed: deleting the files would leave it naming them
-        if ("$($published.version)" -eq $Version) {
+        if ("$($published.version)" -eq $Version -and $listed.Count -eq 0) {
             Fail "$manifestTarget names $Version as the current release without listing it, so there is nothing to go back to. Release the version that replaces it first, or correct the manifest by hand."
         }
     }
-    $remaining = @($listed | Where-Object { $_.version -ne $Version } | Sort-Object { [version]$_.version } -Descending)
+    $remaining = Sort-Releases ($listed | Where-Object { $withdrawn -notcontains $_ })
     # The current release stays current unless it is the one withdrawn, or the manifest named none that it lists
-    $current = "$($published.version)"
+    $currentRelease = $remaining | Where-Object {
+        if ($published.commit) { "$($_.commit)" -eq "$($published.commit)" } else { "$($_.version)" -eq "$($published.version)" }
+    } | Select-Object -First 1
+    if (-not $currentRelease -and $remaining.Count -gt 0) { $currentRelease = $remaining[0] }
+    $current = "$($currentRelease.version)"
     if ($remaining.Count -eq 0) {
         # Releases published before the manifest listed them may still be in the folder, and
         # nothing would name one of them as current
@@ -465,7 +494,6 @@ if ($Mode -eq 'Withdraw') {
         }
         $current = $null
     }
-    elseif ($current -notin @($remaining | ForEach-Object version)) { $current = $remaining[0].version }
     $where = if ($real) { $targetDir } else { "$targetDir (test releases)" }
     Write-Host "==> $(if ($DryRun) { 'dry run of withdrawing' } else { 'withdrawing' }) $Product $Version from $where" -ForegroundColor Cyan
     if ($DryRun) {
@@ -481,6 +509,7 @@ if ($Mode -eq 'Withdraw') {
             $manifest = [ordered]@{}
             foreach ($property in $published.PSObject.Properties) { $manifest[$property.Name] = $property.Value }
             $manifest.version = $current
+            if ($manifest.Contains('commit') -or $currentRelease.commit) { $manifest.commit = "$($currentRelease.commit)" }
             $manifest.releases = $remaining
             $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $temp -Encoding utf8NoBOM
             Publish-Replacement $temp $manifestTarget (Get-Sha256 $temp)
@@ -577,6 +606,7 @@ if ($build -and $build.revisions.revision -and $info.commit -notin @($build.revi
 if (-not $info.signed) { $notReleasable.Add('its installers are not signed') }
 if ($info.commit -notmatch '^[0-9a-f]{40}$') { $notReleasable.Add("it records no commit ('$($info.commit)')") }
 $tag = "$($info.product)-$($info.version)"
+$shortCommit = Get-ShortCommit "$($info.commit)"
 
 # The download folder: the one the build names as its own, which must be one this config
 # publishes to; without that, the one folder this config has
@@ -637,18 +667,27 @@ foreach ($file in @($info.files) + $replaced) {
     else { Write-Host "    verified: $($file.name), signature $($signature.status)" }
 }
 
-# The Git tag must be free, or already on this commit (a rerun)
+# The Git tag must be free, or already on this commit (a rerun). The version's own tag belongs
+# to the first commit released with it; a later one is tagged with its short hash as well.
 $gitHubHeaders = @{ Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28'; 'User-Agent' = 'pwiz-release' }
 if ($gitHubToken) { $gitHubHeaders.Authorization = "Bearer $gitHubToken" }
+function Get-TagCommit([string]$name) {
+    try {
+        $ref = Invoke-RestMethod -Uri "https://api.github.com/repos/$GitHubRepo/git/ref/tags/$name" -Headers $gitHubHeaders -TimeoutSec 60
+        if ($ref.object.type -eq 'tag') { return (Invoke-RestMethod -Uri $ref.object.url -Headers $gitHubHeaders -TimeoutSec 60).object.sha }
+        return $ref.object.sha
+    }
+    catch { if ($_.Exception.Response.StatusCode.value__ -ne 404) { Fail "Could not read tag $name of ${GitHubRepo}: $($_.Exception.Message)" } }
+    return $null
+}
 $tagCommit = $null
 if ($real) {
-    try {
-        $ref = Invoke-RestMethod -Uri "https://api.github.com/repos/$GitHubRepo/git/ref/tags/$tag" -Headers $gitHubHeaders -TimeoutSec 60
-        $tagCommit = if ($ref.object.type -eq 'tag') { (Invoke-RestMethod -Uri $ref.object.url -Headers $gitHubHeaders -TimeoutSec 60).object.sha } else { $ref.object.sha }
-    }
-    catch { if ($_.Exception.Response.StatusCode.value__ -ne 404) { Fail "Could not read tag $tag of ${GitHubRepo}: $($_.Exception.Message)" } }
+    $tagCommit = Get-TagCommit $tag
     if ($tagCommit -and $tagCommit -ne $info.commit) {
-        Fail "Tag $tag is already on commit $tagCommit, not $($info.commit). Releases built on one day share a version; this one cannot replace that one."
+        Write-Host "    tag $tag is on commit $tagCommit, an earlier release of this version: this one is tagged $tag-$shortCommit"
+        $tag = "$tag-$shortCommit"
+        $tagCommit = Get-TagCommit $tag
+        if ($tagCommit -and $tagCommit -ne $info.commit) { Fail "Tag $tag is already on commit $tagCommit, not $($info.commit)" }
     }
 }
 
@@ -662,14 +701,6 @@ else {
     $targetDir = if ($real) { $PublishTo.TrimEnd('/', '\') } else { Join-Target $PublishTo 'test' }
     if (-not $isUrl -and -not (Test-Path -LiteralPath $PublishTo -PathType Container)) {
         Fail "The folder $PublishTo is not reachable from $([Environment]::MachineName) as $([Environment]::UserName)"
-    }
-    $toCopy = foreach ($file in $info.files) {
-        $target = Join-Target $targetDir $file.name
-        try { $existing = Get-TargetSha256 $target }
-        catch { Fail "Could not check ${target}: $($_.Exception.Message)" }
-        if (-not $existing) { $file; continue }
-        if ($existing -eq $file.sha256) { Write-Host "    already there: $($file.name)"; continue }
-        Fail "$target is a different file from this build's $($file.name). Releases built on one day share a version; this one cannot replace that one."
     }
     # The download page is one name for every version, so a release replaces it, once the
     # installers it points at are in place
@@ -728,24 +759,57 @@ else {
         Write-Skipped "$manifestTarget listed $($unreadable -join ', '), which this release drops from the list; its files stay in the folder"
     }
     $earlier = @($published.releases | Where-Object { $_ -and "$($_.version)" -match '^\d+(\.\d+){1,3}$' })
+    # This release as it is already listed (a rerun), and the other releases of its version
+    $key = Get-ReleaseKey $info
+    $same = $earlier | Where-Object { (Get-ReleaseKey $_) -eq $key } | Select-Object -First 1
+    $others = @($earlier | Where-Object { $_.version -eq $info.version -and (Get-ReleaseKey $_) -ne $key })
+    # The name each file is published under: the build's, or with the short commit hash after
+    # the version when the build's name belongs to another release of the version
+    $toCopy = foreach ($file in $info.files) {
+        $listedFile = $same.files | Where-Object { "$($_.sha256)" -eq $file.sha256 } | Select-Object -First 1
+        if ($same -and -not $listedFile) {
+            Fail "$manifestTarget already lists a release of commit $($info.commit), with other files than this build's $($file.name). Withdraw that release first to publish this build in its place."
+        }
+        $name = if ($listedFile) { "$($listedFile.name)" } else { $file.name }
+        $target = Join-Target $targetDir $name
+        try { $existing = Get-TargetSha256 $target }
+        catch { Fail "Could not check ${target}: $($_.Exception.Message)" }
+        if (-not $listedFile -and ($others.Count -gt 0 -or ($existing -and $existing -ne $file.sha256))) {
+            if (-not $shortCommit) { Fail "$target belongs to another release of $($info.version), and this build records no commit to tell its files apart by" }
+            $name = $file.name.Replace($info.version, "$($info.version)-$shortCommit")
+            $target = Join-Target $targetDir $name
+            try { $existing = Get-TargetSha256 $target }
+            catch { Fail "Could not check ${target}: $($_.Exception.Message)" }
+        }
+        $file | Add-Member -NotePropertyName publishedName -NotePropertyValue $name -Force
+        if (-not $existing) { $file; continue }
+        if ($existing -eq $file.sha256) { Write-Host "    already there: $name"; continue }
+        Fail "$target is a different file from this build's $($file.name), which is commit $($info.commit)"
+    }
     $entry = [ordered]@{
         version = $info.version
         date    = (Get-Date).ToString('yyyy-MM-dd')
         commit  = $info.commit
-        files   = @($info.files | ForEach-Object { Get-ManifestFile $_ $WorkDir })
+        files   = @($info.files | ForEach-Object { Get-ManifestFile $_ $WorkDir $_.publishedName })
     }
-    # A rerun keeps the entry as it was published, with its date
-    $same = $earlier | Where-Object { $_.version -eq $info.version } | Select-Object -First 1
+    # A rerun keeps the entry as it was published, with its date and its place in the list
     if ($same -and (Get-FileListKey $same.files) -eq (Get-FileListKey $entry.files)) { $entry = $same }
-    $releases = @(@($entry) + @($earlier | Where-Object { $_.version -ne $info.version }) | Sort-Object { [version]$_.version } -Descending)
-    $manifest = [ordered]@{ format = 1; product = $info.product; version = $info.version; releases = $releases }
+    $releases = @(if ($same) { Sort-Releases ($earlier | ForEach-Object { if ($_ -eq $same) { $entry } else { $_ } }) }
+        else { Sort-Releases (@($entry) + $earlier) })
+    # A rerun of a release that is no longer the current one of its version leaves the current one current
+    $currentRelease = $entry
+    if ($same -and -not $AllowOlder -and "$($published.version)" -eq $info.version -and $published.commit -and "$($published.commit)" -ne "$($info.commit)") {
+        $listedCurrent = $earlier | Where-Object { "$($_.commit)" -eq "$($published.commit)" } | Select-Object -First 1
+        if ($listedCurrent) { $currentRelease = $listedCurrent }
+    }
+    $manifest = [ordered]@{ format = 1; product = $info.product; version = "$($currentRelease.version)"; commit = "$($currentRelease.commit)"; releases = $releases }
     if ($published) { foreach ($property in $published.PSObject.Properties) { if (-not $manifest.Contains($property.Name)) { $manifest[$property.Name] = $property.Value } } }
     $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $manifestPath -Encoding utf8NoBOM
     $manifestCurrent = $published -and ($published | ConvertTo-Json -Depth 8 -Compress) -eq ($manifest | ConvertTo-Json -Depth 8 -Compress)
-    $manifestSummary = "$manifestName (version $($info.version), $($releases.Count) release$(if ($releases.Count -ne 1) { 's' }) listed)"
+    $manifestSummary = "$manifestName (version $($manifest.version)$(if ($manifest.commit) { " commit $(Get-ShortCommit $manifest.commit)" }), $($releases.Count) release$(if ($releases.Count -ne 1) { 's' }) listed)"
     if ($manifestCurrent) { Write-Host "    already current: $manifestSummary" }
     if ($DryRun) {
-        $toCopy | ForEach-Object { Write-Host "    would publish to ${targetDir}: $($_.name)" }
+        $toCopy | ForEach-Object { Write-Host "    would publish to ${targetDir}: $($_.publishedName)" }
         $toReplace | ForEach-Object { Write-Host "    would replace in ${targetDir}: $($_.name)" }
         if (-not $manifestCurrent) { Write-Host "    would replace in ${targetDir}: $manifestSummary" }
     }
@@ -760,10 +824,10 @@ else {
                 if ($response.StatusCode -notin 201, 405) { throw "MKCOL $targetDir answered $($response.StatusCode)" }
             }
             foreach ($file in $toCopy) {
-                $current = Join-Target $targetDir $file.name
+                $current = Join-Target $targetDir $file.publishedName
                 Publish-Target (Join-Path $WorkDir $file.name) $current $file.sha256 $published
                 $current = $null
-                Write-Host "    published to ${targetDir}: $($file.name)"
+                Write-Host "    published to ${targetDir}: $($file.publishedName)"
             }
         }
         catch {

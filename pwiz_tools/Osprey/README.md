@@ -290,6 +290,14 @@ The release config always runs the release script from master, because it holds
 the upload key and the GitHub token. A change to the script is tested locally
 (`-SourceDir`, see the script's help) until it is merged.
 
+A release is the commit it was built from. Two commits built on one day share a
+version, and both can be released: the first keeps the file names and the
+`Osprey-<version>` tag, and a later one is published with its short commit hash
+after the version (`Osprey-Setup-<version>-<hash>.exe`, tag
+`Osprey-<version>-<hash>`). `Osprey.json` lists each as its own release and names
+the one released last as current. The same commit built again is refused until
+its earlier release is withdrawn.
+
 A build that is never released needs no cleanup: it expires. To withdraw a release
 that was made, delete its `Osprey-<version>` tag on GitHub, remove its files from
 skyline.ms, and remove the "Osprey - Release" build on TeamCity (its artifacts go
