@@ -49,11 +49,11 @@ namespace pwiz.Skyline.Controls
         private readonly CancellationTokenSource _cancellationTokenSource;
         private ManualResetEvent _completionEvent;
 
-        // The job the work was handed to when the user pressed "Run in Background". Set on the UI thread and read
-        // on the work's thread, which goes on reporting progress to it long after this dialog is gone.
+        // The job which the work became when the user pressed "Run in Background". The work goes on reporting progress
+        // to it after this dialog has closed.
         private volatile BackgroundJob _backgroundJob;
 
-        // The job which progress is reported to: the one above, or one which its owner passed to ReportToJob
+        // The job which progress is reported to: _backgroundJob, or one which was passed to ReportToJob
         private volatile BackgroundJob _reportedJob;
 
         // these members should only be accessed in a block which locks on _lock
@@ -113,12 +113,11 @@ namespace pwiz.Skyline.Controls
         {
             completed,
             canceled,
-            /// <summary>The user sent it to the background; it is still running, as a job.</summary>
+            /// <summary>The work is still running, as a job.</summary>
             backgrounded
         }
 
-        // What the work is called once it is running in the background. Set by StartJob only, which is what makes
-        // the button - and backgrounding at all - something a caller opts into.
+        // What the work is called once it is running in the background, or null if it cannot be sent there.
         private string _jobDescription;
 
         public override string DetailedMessage
@@ -160,9 +159,9 @@ namespace pwiz.Skyline.Controls
             ProgressValue = (int)(step * 100.0 / totalSteps);
         }
 
-        // PerformWork always runs performWork to completion before returning (even on cancel, which is
-        // cooperative), so the delegate is never stored for later. [InstantHandle] tells ReSharper this,
-        // so callers can capture and then modify local variables without an "access to modified closure" warning.
+        // performWork has finished by the time PerformWork returns, even if it was cancelled, so callers can capture and
+        // then modify local variables. [InstantHandle] keeps ReSharper from warning about an "access to modified closure".
+        // The exception is work which StartJob runs.
         public void PerformWork(Control parent, int delayMillis, [InstantHandle] Action performWork)
         {
             var indefiniteWaitBroker = new IndefiniteWaitBroker(performWork);
@@ -179,27 +178,19 @@ namespace pwiz.Skyline.Controls
         }
 
         /// <summary>
-        /// Runs work that the user may send to the background, and reports what became of it. The same as
-        /// <see cref="PerformWork(Control,int,Action{IProgressMonitor})"/> except that this dialog offers a "Run in
-        /// Background" button: pressing it closes the dialog and returns from here with
-        /// <see cref="JobOutcome.backgrounded"/>, leaving the work running as a job that reports to the status bar
-        /// and can be cancelled there (Tools > Running Jobs).
+        /// Runs work which the user may send to the background. The dialog has a "Run in Background" button which closes it
+        /// and makes this return <see cref="JobOutcome.backgrounded"/> while the work goes on as a job, which shows its
+        /// progress in the status bar and can be stopped from Tools > Running Jobs.
         ///
-        /// <para>It is a separate method, and not an option on PerformWork, because the work has to be written for
-        /// it. The delegate OUTLIVES this call, so it must be SELF-CONTAINED: everything that finishes the
-        /// operation - committing a file, reporting a result - has to happen inside it, since the caller resumes
-        /// the moment the button is pressed and there is nobody left to do it afterwards. Work that applies its
-        /// result to the document when it lands may not be run this way at all - the user goes on editing while it
-        /// runs, and it would finish by overwriting what they did - nor may work that asks the user something part
-        /// way through (the ShowDialog below), which has no window left to show it in once this one has closed.
-        /// Everything else keeps calling PerformWork, whose delegate is always finished with by the time it
-        /// returns.</para>
+        /// <para>Because the work can outlive this call, it has to do everything itself that finishes the operation, such as
+        /// committing a file. It must not change the document, which the user may be editing in the meantime, or use
+        /// <see cref="ShowDialog(Func{IWin32Window,DialogResult})"/>.</para>
         /// </summary>
         /// <param name="parent">The window the dialog belongs to.</param>
         /// <param name="delayMillis">How long to let the work run before showing the dialog at all.</param>
-        /// <param name="jobDescription">What the job is called in the status bar and the job list once it is
-        /// backgrounded ("Exporting report 'Peak Areas'").</param>
-        /// <param name="performWork">The work. Must be self-contained - see above.</param>
+        /// <param name="jobDescription">What the job is called in the status bar and the job list
+        /// ("Exporting report 'Peak Areas'").</param>
+        /// <param name="performWork">The work, which may still be running after this returns.</param>
         public JobOutcome StartJob(Control parent, int delayMillis, string jobDescription,
             Action<IProgressMonitor> performWork)
         {
@@ -245,8 +236,7 @@ namespace pwiz.Skyline.Controls
             }
             finally
             {
-                // Once the work is in the background its failure is the job's to report (FinishBackgroundJob), even
-                // when it failed before this line was reached. StartJob tells the caller only that it was backgrounded.
+                // FinishBackgroundJob reports the failure of work which is in the background
                 var x = _backgroundJob == null ? _exception : null;
 
                 // Get rid of this window before leaving this function
@@ -353,10 +343,7 @@ namespace pwiz.Skyline.Controls
         }
 
         /// <summary>
-        /// Ends the job this work was sent to, if it was sent to one. This is where a backgrounded operation
-        /// reports what became of it: <see cref="PerformWork(Control,int,Action{ILongWaitBroker})"/> returned when
-        /// the user pressed the button, so the caller that would have been thrown the exception, or seen the
-        /// operation through, is long gone.
+        /// Ends the job, if the work was sent to the background, and reports the error if the work failed.
         /// </summary>
         private void FinishBackgroundJob()
         {
@@ -364,7 +351,6 @@ namespace pwiz.Skyline.Controls
             if (job == null)
                 return;
 
-            // A cancel is not a failure to report - the same rule PerformWork applies to what it rethrows.
             if (_exception != null && !(IsCanceled && _exception.HasException<OperationCanceledException>()))
             {
                 job.Failed(_exception);
@@ -415,24 +401,18 @@ namespace pwiz.Skyline.Controls
         }
 
         /// <summary>
-        /// Hands the running work to a <see cref="BackgroundJob"/> and closes this dialog, which returns
-        /// <see cref="StartJob"/> to its caller while the work goes on. From here the job reports its progress to
-        /// the main window's status bar, and cancelling the job is what stops it - it is registered to trip this
-        /// dialog's own cancellation, so the work goes on watching the one token it always has.
+        /// Turns the running work into a <see cref="BackgroundJob"/> and closes this dialog. Does nothing if the work has
+        /// finished or been cancelled, or was not started by <see cref="StartJob"/>.
         /// </summary>
         public void RunInBackground()
         {
             lock (_lock)
             {
-                // Nothing to hand over: the work either finished while the user was reaching for the button, or
-                // was never started by StartJob, the only caller that says what a job of it would be called. Cancelled
-                // work is not handed over either, because it is about to end without doing what the job says.
                 if (_finished || _backgrounded || IsCanceled || _jobDescription == null)
                     return;
                 _backgroundJob = BackgroundJobs.Start(_jobDescription);
                 _backgrounded = true;
-                // Inside the lock: once it is released the work can finish and dispose the job, after which its
-                // token cannot be read and a progress report would put it back on the status bar.
+                // Inside the lock, because after that the work can finish and dispose the job
                 ReportToJob(_backgroundJob);
             }
             Close();
@@ -449,8 +429,6 @@ namespace pwiz.Skyline.Controls
             ReportJobProgress();
         }
 
-        // Every report the work makes passes through Message and ProgressValue, so this is the one place that has
-        // to forward.
         private void ReportJobProgress()
         {
             _reportedJob?.UpdateProgress(_message, _progressValue);

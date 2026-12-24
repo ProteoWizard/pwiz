@@ -1125,8 +1125,7 @@ namespace pwiz.Skyline
         {
             e.Cancel = false;
 
-            // Asked before the offer to save, since it would be worse to ask about saving and only then refuse to
-            // close. The jobs are stopped only after it, so cancelling at the save prompt leaves them running.
+            // The jobs are not stopped until after the offer to save, because the user can still cancel there
             if (!AskToStopBackgroundJobs())
             {
                 e.Cancel = true;
@@ -2885,9 +2884,6 @@ namespace pwiz.Skyline
             ShowRunningJobsDlg();
         }
 
-        // The status bar is where a background job's progress shows, so double-clicking it is the direct way to
-        // the list the progress came from. Only the text: the progress bar is a native control that never sees a
-        // double-click.
         private void statusGeneral_DoubleClick(object sender, EventArgs e)
         {
             ShowRunningJobsDlg();
@@ -2902,17 +2898,11 @@ namespace pwiz.Skyline
         }
 
         /// <summary>
-        /// Asks whether to stop the background jobs still running, which must happen before the window closes: a
-        /// job goes on writing its file and reporting progress on its own thread, and closing the window out from
-        /// under one would leave it writing into a process being torn down. Stopping them is
-        /// <see cref="StopBackgroundJobs"/>, once nothing else can keep Skyline open.
-        ///
-        /// <para>Returns false to stay in Skyline.</para>
+        /// Asks whether to stop the background jobs which are still running. Returns false to stay in Skyline.
         /// </summary>
         private bool AskToStopBackgroundJobs()
         {
-            // Jobs that have already been asked to stop are not worth asking about again - they are only worth
-            // waiting for.
+            // Do not ask again about jobs which have already been asked to stop
             var uncanceled = BackgroundJobs.Running.Where(job => !BackgroundJobs.IsCancelRequested(job.JobId)).ToArray();
             if (uncanceled.Length == 0)
             {
@@ -2930,8 +2920,8 @@ namespace pwiz.Skyline
         }
 
         /// <summary>
-        /// Stops whatever is still running, and anything a tool starts from now on, and waits for it to end. Returns
-        /// false to stay in Skyline: the user gave up on the wait, with the jobs still stopping.
+        /// Stops the background jobs, and any which start from now on, and waits for them to end. Returns false to stay in
+        /// Skyline because the user cancelled the wait.
         /// </summary>
         private bool StopBackgroundJobs()
         {
@@ -2945,17 +2935,13 @@ namespace pwiz.Skyline
         }
 
         /// <summary>
-        /// Waits for the stopping jobs to actually end, which they do at their own next cancellation check
-        /// rather than at once. The wait is itself cancellable: giving up on it stays in Skyline, with the jobs
-        /// still stopping.
+        /// Returns false if the user cancelled the wait.
         /// </summary>
         private bool WaitForBackgroundJobs()
         {
             using (var longWaitDlg = new LongWaitDlg())
             {
                 longWaitDlg.Message = SkylineResources.SkylineWindow_WaitForBackgroundJobs_Waiting_for_background_jobs_to_end;
-                // The delay is what keeps this invisible in the ordinary case, where the jobs stop long before it
-                // elapses and no dialog is ever shown.
                 longWaitDlg.PerformWork(this, 500, (ILongWaitBroker broker) =>
                 {
                     while (!broker.IsCanceled && !BackgroundJobs.HaveAllEnded)
@@ -4239,9 +4225,7 @@ namespace pwiz.Skyline
         }
 
         /// <summary>
-        /// A snapshot of the progress being reported right now - what the status bar is showing, and everything
-        /// queued behind it. A copy, because the list is written by the threads doing the work, so it must not be
-        /// enumerated outside its lock.
+        /// A copy of the progress which is being reported: what the status bar is showing, and everything queued behind it.
         /// </summary>
         public IProgressStatus[] ProgressStatuses
         {

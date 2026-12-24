@@ -446,13 +446,11 @@ namespace SkylineTool
     }
 
     /// <summary>
-    /// One background job Skyline is still working on, returned by <see cref="IJsonToolService.GetRunningJobs"/>:
-    /// a call to this service that outlived its caller, or an operation the user sent to the background. Only
-    /// these can be cancelled: other work (a results import, a library build) is not reported here.
+    /// One background job which Skyline is working on. See <see cref="IJsonToolService.GetRunningJobs"/>.
     /// </summary>
     public class JobInfo
     {
-        /// <summary>The job's identifier - what <see cref="IJsonToolService.CancelJob"/> takes.</summary>
+        /// <summary>What <see cref="IJsonToolService.CancelJob"/> takes.</summary>
         public string Id { get; set; }
         /// <summary>What the job is, in the terms of the call that started it ("Exporting report 'Peak Areas'").</summary>
         public string Description { get; set; }
@@ -461,8 +459,7 @@ namespace SkylineTool
         /// <summary>How far along the job is, or -1 when it cannot say (an operation of unknown length).</summary>
         public int PercentComplete { get; set; }
         /// <summary>
-        /// True once <see cref="IJsonToolService.CancelJob"/> has been called for this job. It is still listed:
-        /// a job stops at its next cancellation check, so it can appear here for a moment after being cancelled.
+        /// True if the job has been asked to stop, but has not stopped yet.
         /// </summary>
         public bool CancelRequested { get; set; }
     }

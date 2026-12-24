@@ -103,8 +103,8 @@ namespace pwiz.Skyline.Controls.Graphs
                 }
                 finally
                 {
-                    // A calculation which failed is also complete. This is queued before the error gets reported,
-                    // so that the graph is already complete when the user sees the error.
+                    // This is queued before the error gets reported, so that the graph is already complete when the user
+                    // sees the error.
                     BeginInvoke(cancellationToken, () =>
                     {
                         Assume.IsTrue(ReferenceEquals(_progressTuple.Item1, cancellationTokenSource));

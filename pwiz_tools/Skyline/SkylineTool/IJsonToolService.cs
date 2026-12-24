@@ -46,26 +46,22 @@ namespace SkylineTool
         // --- Jobs ---
 
         /// <summary>
-        /// Returns the background jobs Skyline is still working on. A long call whose caller gave up waiting (the
-        /// connection was dropped) goes on running as a job, so this is how to find out what is still going and to
-        /// get the id needed to stop it.
+        /// Returns the background jobs which Skyline is working on: calls to this service from any connection, including
+        /// ones whose caller has disconnected, operations the user sent to the background with "Run in Background", and
+        /// operations which keep Skyline from responding until they end, such as pasting many rows into a grid. While one
+        /// of those is running, <see cref="GetOpenForms"/> waits for it, but this and <see cref="CancelJob"/> do not.
         ///
-        /// <para>The list is the one Tools > Running Jobs shows: calls to this service from any connection,
-        /// operations the user sent to the background with "Run in Background", and operations which keep Skyline
-        /// from responding until they end, such as pasting many rows into a grid. While one of those is running,
-        /// <see cref="GetOpenForms"/> waits for it, but this and <see cref="CancelJob"/> do not. Other work - importing results,
-        /// building a library - is not reported and cannot be cancelled here; it has its own progress UI.</para>
+        /// <para>Other work, such as importing results or building a library, is not reported and cannot be cancelled
+        /// here.</para>
         /// </summary>
         JobInfo[] GetRunningJobs();
 
         /// <summary>
-        /// Asks a running job to stop, and reports in <see cref="ActionResult.Completed"/> whether there was such
-        /// a job to ask. It is a REQUEST: the job stops at its next cancellation check, so call
-        /// <see cref="GetRunningJobs"/> again to see it go.
+        /// Asks a running job to stop. The job stops at its next cancellation check, so it can still be in
+        /// <see cref="GetRunningJobs"/> after this returns.
         ///
-        /// <para><see cref="ActionResult.Completed"/> is false, with the reason in
-        /// <see cref="ActionResult.Message"/>, when no job has that id - which usually means it had already
-        /// finished.</para>
+        /// <para><see cref="ActionResult.Completed"/> is false when no job has that id, which usually means that it had
+        /// already finished.</para>
         /// </summary>
         /// <param name="jobId">The <see cref="JobInfo.Id"/> of the job to stop.</param>
         ActionResult CancelJob(string jobId);

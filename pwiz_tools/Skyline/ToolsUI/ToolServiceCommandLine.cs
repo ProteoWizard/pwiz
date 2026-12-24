@@ -177,13 +177,11 @@ namespace pwiz.Skyline.ToolsUI
             }
             InvokeOnMainWindow(mainWindow =>
             {
-                // Forced — dirty check is handled by the CLI layer
-                // before reaching this point via --discard-changes.
+                // CommandLine has already checked whether there are unsaved changes
                 mainWindow.NewDocument(true, SrmSettingsList.GetDefault());
                 if (skylineFile != null)
                 {
-                    // Save empty document to set DocumentFilePath so subsequent
-                    // --save commands know the correct path
+                    // This sets DocumentFilePath, which later --save commands use
                     mainWindow.SaveDocument(skylineFile);
                 }
             });
@@ -192,11 +190,8 @@ namespace pwiz.Skyline.ToolsUI
 
         /// <summary>
         /// Waits for the background loaders to finish with the document which the command has put in the window, so that
-        /// the document returned is fully loaded, as it is in <see cref="CommandLine"/>. Without this wait, background
-        /// loading can advance the window's document past the snapshot returned here, causing stale-document undo entries.
-        ///
-        /// <para>Waits as long as loading takes. A document that fails to load never becomes loaded, and then the user
-        /// can cancel the command.</para>
+        /// the document returned is fully loaded, as it is in <see cref="CommandLine"/>. The user can cancel the command if
+        /// the document is never going to be loaded.
         /// </summary>
         private SrmDocument WaitForOpenedDocument()
         {
@@ -217,10 +212,8 @@ namespace pwiz.Skyline.ToolsUI
             bool success = false;
             InvokeOnMainWindow(mainWindow =>
             {
-                // Apply any in-memory modifications (from --refine, etc.) before saving
                 UpdateWindow(_pendingArguments.Concat(commandArgs.ArgumentsForLog));
-                // Use no-arg SaveDocument when path is null (--save without --in),
-                // which falls back to the window's current DocumentFilePath
+                // There is no path when --save is used without --in
                 if (string.IsNullOrEmpty(saveFile))
                     success = mainWindow.SaveDocument();
                 else

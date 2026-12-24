@@ -33,16 +33,17 @@ namespace pwiz.Skyline.ToolsUI
 {
     /// <summary>
     /// Runs one unit of connector work on a window's own UI thread and watches, from the caller (pipe) thread, for
-    /// it to finish or for a modal dialog to appear. Three entry points, all keyed on a window handle:
+    /// it to finish or for a modal dialog to appear. The entry points are:
     /// <list type="bullet">
     /// <item><c>PerformAction</c> -- post an action (a click, a set-value) and return when it finishes or
     /// leaves open a modal that will not go away by itself.</item>
+    /// <item><see cref="PerformActionUntil"/> -- the same, but also wait for a condition to hold.</item>
     /// <item><see cref="OkDialog"/> -- accept/cancel a dialog: post its dismiss gesture, then wait until that
     /// window has closed AND the nesting count has drained back to the level its opener left.</item>
     /// <item><see cref="CallFunction{T}"/> -- run a value-producing read and return its result, throwing if a modal
     /// got in the way.</item>
     /// </list>
-    /// All three funnel through <c>PerformActionAndWait</c>, which BeginInvokes the action onto the window's
+    /// All of them funnel through <c>PerformActionAndWait</c>, which BeginInvokes the action onto the window's
     /// thread (capturing the sync context, the nesting count, and the open windows there, before running it) and
     /// then waits: it stops and records a new modal that must be dismissed, rides through a transient one (a LongWaitDlg
     /// reporting progress), and completes when the action has finished and the wait condition holds.
@@ -51,7 +52,6 @@ namespace pwiz.Skyline.ToolsUI
     /// </summary>
     internal static class DialogWatcher
     {
-        // The wait loop's poll interval
         private const int POLL_MILLIS = 30;
 
         // ===== Pending-action count =====
@@ -76,7 +76,7 @@ namespace pwiz.Skyline.ToolsUI
         /// </summary>
         internal static Control UiThreadWindow => (Control) Program.MainWindow ?? Program.StartWindow;
 
-        // ===== The three entry points =====
+        // ===== The entry points =====
 
         /// <summary>Posts <paramref name="action"/> onto <paramref name="hwnd"/>'s UI thread and waits until it
         /// finishes, or until it opens/leaves a modal that must be dismissed (Completed = false, with that modal's message).</summary>
@@ -92,8 +92,7 @@ namespace pwiz.Skyline.ToolsUI
 
         /// <summary>Posts <paramref name="action"/> onto <paramref name="control"/>'s UI thread and waits until
         /// <paramref name="waitCondition"/>, judged on that thread once the action has run, holds -- or until a modal
-        /// that must be dismissed opens. For work that goes on in the background after the action: it waits as long
-        /// as the work takes, and a caller that will not wait that long disconnects.</summary>
+        /// that must be dismissed opens.</summary>
         public static ActionResult PerformActionUntil(Control control, Action action, Func<bool> waitCondition,
             CancellationToken cancellationToken)
         {
@@ -184,8 +183,7 @@ namespace pwiz.Skyline.ToolsUI
         /// thread and waits it out. The hop also captures that thread's sync context. The wait
         /// returns Completed = false on a new interactive modal (recording its pre-show count); re-throws an exception
         /// <paramref name="action"/> raised; and returns Completed = true once it has run and
-        /// <paramref name="waitCondition"/> holds. There is no time limit: a caller that will not wait that long
-        /// disconnects. Must be called off the UI thread.
+        /// <paramref name="waitCondition"/> holds. Must be called off the UI thread.
         /// </summary>
         private static ActionResult PerformActionAndWait(Control control, IntPtr hwnd, Action action, Func<bool> waitCondition,
             CancellationToken cancellationToken)
@@ -260,10 +258,8 @@ namespace pwiz.Skyline.ToolsUI
 
             while (true)
             {
-                // The client that asked for this gave up and disconnected: stop waiting and throw. The posted action
-                // is left running (a LongWaitDlg keeps working, its delegate still counted) -- only this wait is
-                // abandoned, which is what frees the pipe server to serve this client's next request. No message: the
-                // connection it would have gone back on is already gone.
+                // The client has disconnected. Only this wait is abandoned: the posted action is left running, and is still
+                // counted.
                 cancellationToken.ThrowIfCancellationRequested();
 
                 // A new modal that will NOT go away by itself (one not open at the start) means an action opened, or
@@ -326,7 +322,7 @@ namespace pwiz.Skyline.ToolsUI
             }
         }
 
-        // The result for a wait which a new interactive modal ends, or null if there is none.
+        // Returns null if there is no new interactive modal
         private static ActionResult GetNewModalResult(HashSet<IntPtr> startWindows, int startCount,
             CancellationToken cancellationToken)
         {

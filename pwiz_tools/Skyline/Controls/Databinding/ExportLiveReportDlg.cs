@@ -168,9 +168,8 @@ namespace pwiz.Skyline.Controls.Databinding
                 var jobDescription = string.Format(
                     DatabindingResources.ExportLiveReportDlg_ExportReport_Exporting_report___0__, viewName.Value.Name);
 
-                // Not a using: the file is written by the WORK below, which owns the saver from the moment it
-                // starts. Once the user sends the export to the background there is no caller left to commit it.
-                // Created last, so nothing between here and StartJob can throw and leave it undisposed.
+                // The work below disposes this, because the export may still be running when this method returns.
+                // Nothing between here and StartJob can throw.
                 var fileSaver = new FileSaver(filename, true);
                 if (!fileSaver.CanSave(this))
                 {
@@ -178,9 +177,7 @@ namespace pwiz.Skyline.Controls.Databinding
                     return false;
                 }
 
-                // StartJob, not PerformWork: the user may leave this export running in the background. It qualifies
-                // because it writes only its own file and reads a snapshot of the document (GetSkylineDataSchema
-                // clones it), so nothing it does depends on what the user does next.
+                // This can go on in the background because it writes only its own file, and reads a snapshot of the document.
                 // ReSharper disable once RedundantLambdaParameterType
                 var outcome = longWaitDlg.StartJob(this, 1500, jobDescription, (IProgressMonitor progressMonitor) =>
                 {
@@ -189,15 +186,13 @@ namespace pwiz.Skyline.Controls.Databinding
                         progressMonitor.UpdateProgress(status);
                         var rowFactories = RowFactories.GetRowFactories(longWaitDlg.CancellationToken, dataSchema);
                         rowFactories.ExportReport(fileSaver.Stream, viewName.Value, rowItemExporter, progressMonitor, ref status);
-                        // A cancelled export stops part way through the file, so it must not be committed. The
-                        // saver discards what it wrote as it is disposed.
+                        // A cancelled export stops part way through the file, so it must not be committed.
                         if (!progressMonitor.IsCanceled)
                         {
                             fileSaver.Commit();
                         }
                     }
                 });
-                // Backgrounding is not cancelling: the export is running, and this dialog is done with it.
                 return outcome != LongWaitDlg.JobOutcome.canceled;
             }
             catch (Exception x)

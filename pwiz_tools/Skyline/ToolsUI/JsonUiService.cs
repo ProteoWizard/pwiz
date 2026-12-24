@@ -562,13 +562,11 @@ namespace pwiz.Skyline.ToolsUI
         /// the same set <see cref="FindFormById"/> matches an id against, so a form that is listed here can always
         /// be resolved.
         ///
-        /// <para>ONE trip to the main window describes them all: every form lives on its thread, so from there each
-        /// can report itself in full. Describing each form through ITS OWN window instead would post a message to a
-        /// window that may be closing -- and a destroyed window drops the message, so the read would never
-        /// return.</para>
+        /// <para>This makes a single call to the main window. Calling each form's own window could wait forever, because a
+        /// window which is being destroyed drops the messages posted to it.</para>
         ///
-        /// <para>The trip waits for as long as the main thread is busy. An operation that keeps it busy for long, such
-        /// as a grid paste, is a job, which can be listed and cancelled without this (see
+        /// <para>The call waits for as long as the main thread is busy. An operation which keeps it busy for long, such as
+        /// a grid paste, is a job, which can be listed and cancelled without this (see
         /// <see cref="LongOperationRunner"/>).</para></summary>
         public static FormInfo[] GetOpenForms(CancellationToken cancellationToken = default)
         {
@@ -627,7 +625,6 @@ namespace pwiz.Skyline.ToolsUI
             return window;
         }
 
-        // How often ResolveForm looks again for a native dialog that is open but not yet ready to be driven
         private const int NATIVE_DIALOG_READY_POLL_MILLIS = 30;
 
         // The window the id names, or null when no window that can be driven has it.

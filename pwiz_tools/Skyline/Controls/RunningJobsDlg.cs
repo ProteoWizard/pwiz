@@ -27,8 +27,7 @@ using pwiz.Skyline.UtilUI;
 namespace pwiz.Skyline.Controls
 {
     /// <summary>
-    /// Shows what is running in the background and lets the user stop it: the operations they sent there with a
-    /// LongWaitDlg's "Run in Background", and the ones a tool left running when it stopped waiting for them.
+    /// Shows the <see cref="BackgroundJobs"/> which are running and lets the user stop them.
     /// </summary>
     public partial class RunningJobsDlg : FormEx
     {
@@ -40,8 +39,7 @@ namespace pwiz.Skyline.Controls
         }
 
         /// <summary>
-        /// Puts what is running into the list. Rows are matched to jobs by id and updated in place, so the row the
-        /// user has selected stays selected (and stays theirs to cancel) while its progress advances underneath.
+        /// Updates the rows in place, so that the selected job stays selected.
         /// </summary>
         private void RefreshJobs()
         {
@@ -75,8 +73,7 @@ namespace pwiz.Skyline.Controls
                     item.SubItems[2].Text = GetProgressText(job);
                 }
 
-                // Keep a job selected, so Stop Job always has an obvious target - most of the time there is only
-                // the one, and the user came here to stop it.
+                // Keep a job selected, so that Stop Job always has something to act on
                 if (listJobs.SelectedItems.Count == 0 && listJobs.Items.Count > 0)
                 {
                     listJobs.Items[0].Selected = true;
@@ -89,8 +86,6 @@ namespace pwiz.Skyline.Controls
             UpdateButtons();
         }
 
-        // A percentage, except while the job cannot say how far along it is (-1, which shows as a marquee in the
-        // status bar), or once it has been asked to stop and is finishing what it was doing.
         private string GetProgressText(JobProgressStatus job)
         {
             if (BackgroundJobs.IsCancelRequested(job.JobId))
@@ -115,8 +110,7 @@ namespace pwiz.Skyline.Controls
         }
 
         /// <summary>
-        /// Asks the selected job to stop. It stops at its next cancellation check, so the row stays until it has -
-        /// reading "Stopping" in the meantime. Named Stop because "Cancel" would read as cancelling the dialog.
+        /// Asks the selected job to stop. Its row stays, reading "Stopping", until the job has ended.
         /// </summary>
         public void StopSelectedJob()
         {

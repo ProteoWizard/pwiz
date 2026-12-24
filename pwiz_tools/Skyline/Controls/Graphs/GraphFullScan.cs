@@ -911,8 +911,6 @@ namespace pwiz.Skyline.Controls.Graphs
                 }
                 finally
                 {
-                    // The load is over even when there is nothing to draw: the file had no spectrum there, or the
-                    // graph is hidden.
                     IsComplete = true;
                 }
             });
@@ -978,7 +976,7 @@ namespace pwiz.Skyline.Controls.Graphs
             FireZoomEvent();
             if (peakTypeMessage != null)
             {
-                // The graph has nothing left to do while the user reads the message
+                // Set this first, because the message is modal
                 IsComplete = true;
                 MessageDlg.Show(this, peakTypeMessage);
             }
@@ -992,7 +990,7 @@ namespace pwiz.Skyline.Controls.Graphs
         private void HandleLoadScanExceptionUI(Exception ex)
         {
             SetScanTitle(GraphsResources.GraphFullScan_LoadScan_Spectrum_unavailable);
-            // The graph has nothing left to do while the user reads the message
+            // Set this first, because the message is modal
             IsComplete = true;
             MessageDlg.ShowException(this, ex);
         }
@@ -1082,7 +1080,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
                 // No full scans can be displayed.
                 _graphHelper.SetErrorGraphItem(new UnavailableMSGraphItem());
-                // Taking the scan provider away drops a load that had not started
+                // A load which has not started yet gets dropped, so nothing else would set this
                 IsComplete = true;
             }
 
@@ -1107,7 +1105,6 @@ namespace pwiz.Skyline.Controls.Graphs
             // Display scan id as 1-based to match SeeMS.
             lblScanId.Text = (scanId+1).ToString(@"D");
 
-            // SetSpectra or HandleLoadScanException is called when the load below ends
             IsComplete = false;
 
             RunBackground(LoadingTextIfNoChange);
@@ -2316,8 +2313,7 @@ namespace pwiz.Skyline.Controls.Graphs
         }
 
         /// <summary>
-        /// False only while a spectrum is being loaded in the background. A load that fails or finds no spectrum
-        /// ends it too, so this always becomes true again.
+        /// False only while a spectrum is being loaded in the background.
         /// </summary>
         public bool IsComplete { get; private set; } = true;
 

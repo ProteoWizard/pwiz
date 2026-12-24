@@ -127,8 +127,7 @@ namespace pwiz.Skyline.ToolsUI
         private readonly Dictionary<string, MethodInfo> _methods;
         private volatile bool _stopping;
 
-        // The diagnostic log of the request being served on this thread, or null when that request did not ask for
-        // one. Thread-local for the same reason as the cancellation below: each connection is served on its own thread.
+        // The diagnostic log of the request being served on this thread, or null if that request did not ask for one.
         private static readonly ThreadLocal<ToolLog> _currentLog = new ThreadLocal<ToolLog>();
 
         // ===== Client-disconnect cancellation =====
@@ -153,8 +152,6 @@ namespace pwiz.Skyline.ToolsUI
         private static CancellationToken RequestCancellation =>
             _requestCancellation.Value?.Token ?? CancellationToken.None;
 
-        // How often the pipe is peeked while a request is in flight: free enough to run continuously, quick enough
-        // that a client which gave up does not wait noticeably for the server to notice it is gone.
         private const int DISCONNECT_POLL_MILLIS = 200;
 
         public string PipeName { get { return _pipeName; } }
@@ -264,9 +261,8 @@ namespace pwiz.Skyline.ToolsUI
         }
 
         /// <summary>
-        /// Accepts connections and hands each to its own thread, then goes straight back to waiting, so a client
-        /// parked in a long verb never keeps another client out. The pipe allows any number of instances, as the
-        /// legacy <see cref="RemoteService"/> does.
+        /// Accepts connections and serves each on its own thread, so that a client which is waiting for a long call does not
+        /// keep other clients out.
         /// </summary>
         private void ServerLoop()
         {
@@ -303,7 +299,6 @@ namespace pwiz.Skyline.ToolsUI
             }
         }
 
-        // Handles requests on one connection until the client disconnects or the server stops.
         private void ServeConnection(NamedPipeServerStream pipe)
         {
             using (pipe)
@@ -313,7 +308,7 @@ namespace pwiz.Skyline.ToolsUI
                     try
                     {
                         var requestBytes = ReadAllBytes(pipe);
-                        // A client may keep its connection open between calls, so the server can stop while it waits.
+                        // The server may have stopped while this was waiting for a request
                         if (requestBytes.Length == 0 || _stopping)
                             break;
 
@@ -342,9 +337,7 @@ namespace pwiz.Skyline.ToolsUI
         }
 
         /// <summary>
-        /// Serves one request with a fresh cancellation, watching the pipe for the whole call so a client that gives
-        /// up and disconnects abandons it. Without this the connection's thread stays parked in a long verb (a
-        /// document load riding its LongWaitDlg) long after anyone wants the answer.
+        /// Serves one request, and abandons waiting for it if the client disconnects.
         /// </summary>
         private string HandleRequestWatchingForDisconnect(NamedPipeServerStream pipe, byte[] requestBytes)
         {
@@ -569,8 +562,7 @@ namespace pwiz.Skyline.ToolsUI
             if (BackgroundJobs.Cancel(id))
                 return new ActionResult { Completed = true };
 
-            // Not an error: the job most likely finished between the caller listing it and cancelling it, which is
-            // the outcome the caller wanted anyway.
+            // Not an error, because the job most likely finished after the caller listed it
             return new ActionResult
             {
                 Completed = false,
@@ -580,19 +572,13 @@ namespace pwiz.Skyline.ToolsUI
         }
 
         /// <summary>
-        /// Runs <paramref name="work"/> as a job: its progress is reported to the main window for as long as it
-        /// runs, which is both how the user sees it in the status bar and how <see cref="GetRunningJobs"/> and
-        /// <see cref="CancelJob"/> find it. That matters when the caller has given up waiting: the request is
-        /// abandoned, but the work goes on, and a later call can then ask what is still running and stop it.
-        ///
-        /// <para>The work is handed the job to report progress against (pass it as the status) and the token that
-        /// <see cref="CancelJob"/> trips, which it must watch to be stoppable -- directly, and through a
-        /// <see cref="JobProgressMonitor"/> for work that asks its progress monitor instead.</para>
+        /// Runs <paramref name="work"/> as a job, so that it shows in the status bar and can be listed and cancelled through
+        /// other connections. The work goes on after its caller disconnects, unless <paramref name="stopIfAbandoned"/>.
         /// </summary>
         /// <param name="description">What the job is called in the status bar and the job list.</param>
-        /// <param name="work">The work, handed the job's status and the token it must watch.</param>
+        /// <param name="work">The work, which gets the status to report progress with, and the token it must watch.</param>
         /// <param name="stopIfAbandoned">True for work whose only result is the response, such as reading report
-        /// rows: once the caller has gone there is no one to receive it, so the work stops instead of going on.</param>
+        /// rows.</param>
         internal static T RunJob<T>(string description, Func<JobProgressStatus, CancellationToken, T> work,
             bool stopIfAbandoned = false)
         {
@@ -609,18 +595,14 @@ namespace pwiz.Skyline.ToolsUI
             }
             catch (Exception x) when (RequestCancellation.IsCancellationRequested && !(x is OperationCanceledException))
             {
-                // The caller has gone, so the error response this becomes reaches no one. Reporting it on the job is
-                // what shows the user that work they may have been waiting on failed (a full disk, a locked file).
+                // The caller has gone, so the job is the only way for the error to reach anyone
                 job.Failed(x);
                 throw;
             }
         }
 
         /// <summary>
-        /// Forwards a job's progress to Skyline's status bar (the main window) but answers for cancellation itself,
-        /// which the main window knows nothing about: <see cref="SkylineWindow"/> reports canceled only when it is
-        /// closing, so work that asks its monitor whether to stop -- the report exporter asks once per row -- would
-        /// never see a <see cref="CancelJob"/>.
+        /// Forwards the progress of a job to the main window, but is also cancelled when the job is.
         /// </summary>
         private class JobProgressMonitor : IProgressMonitor
         {
@@ -637,9 +619,8 @@ namespace pwiz.Skyline.ToolsUI
 
             public UpdateProgressResponse UpdateProgress(IProgressStatus status)
             {
-                // A final status would take the job out of the progress list while the operation still has work
-                // left after it: the exporter reports Complete before the file is committed. The job's end is
-                // reported once the whole operation is over, when RunJob disposes it (or by Failed).
+                // A final status would end the job, but the operation may still have work to do: the exporter reports
+                // Complete before the file is committed.
                 var response = status.IsFinal ? UpdateProgressResponse.normal : _progressMonitor.UpdateProgress(status);
                 return _cancellationToken.IsCancellationRequested ? UpdateProgressResponse.cancel : response;
             }
@@ -1269,9 +1250,8 @@ namespace pwiz.Skyline.ToolsUI
             return CallOnForm<StandaloneForm, ImageBytesMetadata>(formId, form => form.FindGraph().GetImageBytes());
         }
 
-        // A graph redraws a moment after the selection or the view changes -- on a timer, and then with its data
-        // calculated in the background -- so a graph read at once can still show what was there before (e.g. the
-        // previous peptide's peak areas across 40 replicates). Waits for the graph being read, and only for that one.
+        // Graphs are redrawn a moment after the selection or the view changes, so a graph which was read at once could
+        // still show the previous peptide.
         private void WaitForGraph(string formId)
         {
             var form = (ResolveForm(formId) as StandaloneForm)?.Form as DockableFormEx;
@@ -1319,8 +1299,7 @@ namespace pwiz.Skyline.ToolsUI
                 () => !IsChromatogramUpdatePending(mainWindow), RequestCancellation);
             if (!result.Completed)
                 return result;
-            // The spectrum loads in the background (seconds for ion mobility data), and only then does the
-            // chromatogram draw the selection circle, so a graph read at once shows "Loading..." and no circle
+            // The chromatogram gets its selection circle only after the spectrum has loaded
             result = DialogWatcher.PerformActionUntil(mainWindow,
                 () => JsonUiService.ShowFullScan(mainWindow, retentionTime, transitionLocator),
                 () => mainWindow.GraphFullScan?.IsComplete != false && !IsChromatogramUpdatePending(mainWindow),
@@ -1332,7 +1311,7 @@ namespace pwiz.Skyline.ToolsUI
             return result;
         }
 
-        // Whether the active replicate's chromatogram, the one a full scan is clicked on, is still to be redrawn
+        // Whether the chromatogram which a full scan is clicked on is still to be redrawn
         private static bool IsChromatogramUpdatePending(SkylineWindow mainWindow)
         {
             var graphChrom = mainWindow.GetGraphChrom(mainWindow.SelectedGraphChromName);
@@ -1607,13 +1586,10 @@ namespace pwiz.Skyline.ToolsUI
                 {
                     if (!saver.CanSave())
                         throw new IOException(LlmInstruction.SpaceSeparate(@"Cannot write to", filePath));
-                    // The JOB is the status the export reports against, which is what makes its progress the job's
-                    // progress -- the same entry in the status bar, and the percentage GetRunningJobs reports.
                     IProgressStatus status = job;
                     rowFactories.ExportReport(saver.Stream, viewName, exporter,
                         new JobProgressMonitor(Program.MainWindow, cancellationToken), ref status);
-                    // A cancelled export just stops mid-file (its row enumerator ends early), so nothing may be
-                    // committed: throwing leaves the FileSaver to discard the partial file it wrote.
+                    // A cancelled export stops part way through the file, so it must not be committed
                     cancellationToken.ThrowIfCancellationRequested();
                     saver.Commit();
                 }
@@ -1651,7 +1627,6 @@ namespace pwiz.Skyline.ToolsUI
             {
                 if (!saver.CanSave())
                     throw new IOException(LlmInstruction.SpaceSeparate(@"Cannot write to", filePath));
-                // Reported against the job, and cancelled with it - see ExportNamedReport.
                 IProgressStatus status = job;
                 rowFactories.ExportReport(saver.Stream, viewSpec, layout, exporter,
                     new JobProgressMonitor(Program.MainWindow, cancellationToken), ref status);
@@ -1989,8 +1964,6 @@ namespace pwiz.Skyline.ToolsUI
                     };
                 }
                 layout?.ApplyFormats(enumerator.ColumnFormats);
-                // Reporting against the job is what shows the read in the status bar and gives GetRunningJobs its
-                // percentage; the monitor is also what ends the row loop below when the job is cancelled.
                 enumerator.SetProgressMonitor(new JobProgressMonitor(Program.MainWindow, cancellationToken), job);
 
                 // Total can come from two cheap sources:
@@ -2008,15 +1981,13 @@ namespace pwiz.Skyline.ToolsUI
                     knownTotal = totalLong.Value > int.MaxValue ? int.MaxValue : (int)totalLong.Value;
                 var result = BuildReportRowsResult(enumerator, localizer, offset, count,
                     includeMaxLength, requestedColumns, reportName, knownTotal);
-                // A cancelled read ends its row loop early, which would otherwise be reported as a short report
-                // rather than as the cancellation it is.
+                // A cancelled read has only some of the rows
                 cancellationToken.ThrowIfCancellationRequested();
                 return result;
             }
             finally
             {
-                // Both stay conditional: this also runs when the enumerator is what threw, and there is nothing to
-                // dispose then. (ReSharper judges only the path that got here normally, where both exist.)
+                // These can be null if an exception was thrown above
                 // ReSharper disable ConstantConditionalAccessQualifier
                 enumerator?.Dispose();
                 bindingListSource?.Dispose();
@@ -2369,11 +2340,9 @@ namespace pwiz.Skyline.ToolsUI
             // could not run yet.
             JsonUiService.RequireMainWindow();
 
-            // Refuse while a modal dialog blocks the main window. A command modifies the document through the
-            // SkylineWindow, and DialogWatcher would post it onto the UI thread where the open modal's own message
-            // loop pumps it -- running it re-entrantly under, say, an open Peptide Settings dialog. The transient
-            // LongWaitDlg of a command still running after its client disconnected counts here too, keeping commands
-            // one-at-a-time: cancel that one (drive its progress dialog) or wait for it before starting another.
+            // If a command ran while a dialog was open, it would change the document underneath that dialog, because the
+            // dialog's message loop runs what is posted to the UI thread. The LongWaitDlg of another command counts too, so
+            // commands run one at a time.
             var requestCancellation = RequestCancellation;
             VerifyNoOpenDialog(requestCancellation);
 
@@ -2381,15 +2350,10 @@ namespace pwiz.Skyline.ToolsUI
             string argsDisplay = string.Join(@" ", args.Select(CommandArgs.HidePassword));
             TextWriter output = silent ? capture : JsonUiService.CreateImmediateWindowTee(capture, argsDisplay);
 
-            // Run the command on a LongWaitDlg's background thread (so the user sees Skyline is busy and can cancel),
-            // driven from this pipe thread by DialogWatcher.CallFunction: it returns the captured output when the
-            // command finishes, throws if the command leaves an interactive dialog open (EnsureCompleted), and -- if
-            // the client disconnects first (the MCP drops the pipe after ~30s) -- abandons only the WAIT, throwing to
-            // free the pipe while the command keeps running under its dialog for the model to cancel by hand.
+            // If the client disconnects, only this wait ends. The command goes on under its LongWaitDlg.
             return DialogWatcher.CallFunction(IntPtr.Zero, () =>
             {
-                // Another connection's command may have started, or finished and changed the document, since the check
-                // above. Only here, on the UI thread, can neither happen before this command starts.
+                // Check again on the UI thread, because another connection may have started a command since the check above
                 VerifyNoOpenDialog(requestCancellation);
                 bool finished = false;
                 using (var longWaitDlg = new LongWaitDlg())
@@ -2399,21 +2363,18 @@ namespace pwiz.Skyline.ToolsUI
                     var skylineWindow = Program.MainWindow;
                     using var commandLine = new ToolServiceCommandLine(skylineWindow, new CommandStatusWriter(output))
                     {
-                        // The dialog's Cancel button, NOT the client disconnect -- the command must outlive the drop.
+                        // The user can cancel the command, but it goes on if the client disconnects
                         CancellationToken = longWaitDlg.CancellationToken
                     };
                     var commandArgs = commandLine.ParseCommandArgs(args);
 
-                    // PerformWork runs the command on its own background thread while pumping the modal here; the
-                    // broker it hands back drives the dialog's progress and reports its Cancel to the command.
-                    // The document change lock cannot be held meanwhile: the threads which load a document that the
-                    // command opens, and which save one, need it.
+                    // The document change lock cannot be held while this runs, because the threads which load and save the
+                    // document need it
                     longWaitDlg.PerformWork(skylineWindow, 500, broker =>
                     {
                         commandLine.LongWaitBroker = broker;
                         commandLine.Run(commandArgs);
-                        // A cancel may end Run with an error in the output instead of an exception. Either way, nothing
-                        // is applied to the document below.
+                        // Run may return normally after a cancel, with an error in the output
                         finished = !broker.IsCanceled;
                     });
                     if (finished)
