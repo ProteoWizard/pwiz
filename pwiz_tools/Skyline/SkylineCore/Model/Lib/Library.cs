@@ -867,6 +867,15 @@ namespace pwiz.Skyline.Model.Lib
         }
 
         /// <summary>
+        /// The <see cref="BlibParameterSet.RefSpectraId"/> that <see cref="GetFileParameters"/> has for
+        /// <paramref name="key"/>, or null if the library does not have it.
+        /// </summary>
+        public virtual long? FindSpectrumId(LibKey key)
+        {
+            return null;
+        }
+
+        /// <summary>
         /// If an explicit peak boundary has been set for any of the peptide sequences, then return 
         /// that peak boundary.
         /// </summary>

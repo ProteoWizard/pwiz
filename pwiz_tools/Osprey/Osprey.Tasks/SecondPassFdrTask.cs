@@ -1263,7 +1263,7 @@ namespace pwiz.Osprey.Tasks
             RescoredEntries rescored, int nFiles,
             IReadOnlyDictionary<uint, LibraryEntry> libraryById,
             SecondPassProteinFdrResult proteinFdr,
-            IReadOnlyDictionary<string, BlibFileParameters> fileParameters,
+            IReadOnlyDictionary<string, IReadOnlyList<BlibParameterSet>> fileParameters,
             OspreyConfig config,
             PipelineContext ctx)
         {

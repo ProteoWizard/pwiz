@@ -1270,13 +1270,33 @@ namespace pwiz.Skyline.Model.DocSettings
 
         /// <summary>
         /// How the search tool that made one of the document's libraries processed
-        /// <paramref name="filePath"/>, from the first library that says, or null if none does.
+        /// <paramref name="filePath"/>, from the first <paramref name="library"/> that says, or null
+        /// if none does.
         /// </summary>
-        public BlibFileParameters GetLibraryFileParameters(MsDataFileUri filePath)
+        public BlibFileParameters GetLibraryFileParameters(MsDataFileUri filePath, out Library library)
         {
-            return PeptideSettings.Libraries.Libraries.Where(library => true == library?.IsLoaded)
-                .Select(library => library.GetFileParameters(filePath))
-                .FirstOrDefault(parameters => parameters != null);
+            foreach (var loadedLibrary in PeptideSettings.Libraries.Libraries.Where(lib => true == lib?.IsLoaded))
+            {
+                var parameters = loadedLibrary.GetFileParameters(filePath);
+                if (parameters != null)
+                {
+                    library = loadedLibrary;
+                    return parameters;
+                }
+            }
+            library = null;
+            return null;
+        }
+
+        /// <summary>
+        /// The keys a library may have a precursor under: its own first, and then those of the same
+        /// precursor with the other label types. A decoy has the keys of the precursor it was made from.
+        /// </summary>
+        public IEnumerable<LibKey> GetLibKeys(PeptideDocNode nodePep, TransitionGroupDocNode nodeGroup)
+        {
+            return GetTypedSequences(nodePep.SourceUnmodifiedTarget, nodePep.SourceExplicitMods, nodeGroup.PrecursorAdduct)
+                .OrderBy(typedSequence => Equals(typedSequence.LabelType, nodeGroup.LabelType) ? 0 : 1)
+                .Select(typedSequence => typedSequence.ModifiedSequence.GetLibKey(typedSequence.Adduct));
         }
 
         /// <summary>

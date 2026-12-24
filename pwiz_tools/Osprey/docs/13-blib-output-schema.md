@@ -82,7 +82,7 @@ Both the writer and `OspreyBlibTables` then compile one reusable prepared INSERT
 
 The path stored is a bare `<stem>.mzML` filename, not a computed relative path with `../` segments.
 
-Each file is also linked to the `ParameterSets` rows that say how the run's chromatograms were extracted, so that Skyline can extract the same ones. A `SpectrumSourceFileParameterSets` row links the two (`SpectrumSourceId`, `ParameterSetId`) and has the `msLevel` the set applies to. A `ParameterSets` row has `parameterType = 'ExtractionParameters'` and the values as a JSON object in `parameters`, and runs with the same values share it. `ExtractionParametersBuilder.cs` builds them from the run's `.calibration.json`:
+Each file also has `ParameterSets` rows that say how the run's chromatograms were extracted, so that Skyline can extract the same ones. A row has the file in `SpectrumSourceId`, the `msLevel` the set applies to, `parameterType = 'ExtractionParameters'`, and the values as a JSON object in `parameters`. Its `RefSpectraId` is null, since Osprey uses the same values for every precursor. `ExtractionParametersBuilder.cs` builds them from the run's `.calibration.json`:
 
 | | `msLevel` 2 | `msLevel` 1 (HRAM only) |
 |---|---|---|

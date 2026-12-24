@@ -110,11 +110,12 @@ namespace pwiz.Osprey.IO
         /// <paramref name="parameters"/> is how the acquisition's chromatograms were extracted, or null
         /// for a source file nothing was extracted from.
         /// </summary>
-        public long AddSourceFile(string fileName, string idFileName, double cutoffScore, BlibFileParameters parameters = null)
+        public long AddSourceFile(string fileName, string idFileName, double cutoffScore,
+            IEnumerable<BlibParameterSet> parameters = null)
         {
             long id = _writer.AddSourceFile(fileName, idFileName, cutoffScore, BlibWriter.WORKFLOW_TYPE_DIA);
-            if (parameters != null)
-                _writer.AddFileParameters(id, parameters);
+            foreach (var parameterSet in parameters ?? Array.Empty<BlibParameterSet>())
+                _writer.AddParameterSet(parameterSet with { SpectrumSourceId = id });
             return id;
         }
 

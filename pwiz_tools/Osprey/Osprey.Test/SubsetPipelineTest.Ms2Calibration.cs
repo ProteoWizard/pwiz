@@ -342,12 +342,12 @@ namespace pwiz.Osprey.Test
         private static void VerifyExtractionParameters(IEnumerable<string> inputs, string workDir, bool hram)
         {
             using var reader = new BlibReader(Path.Combine(workDir, BLIB_FILE));
-            var fileParameters = reader.ReadFileParameters();
             var files = reader.ReadSourceFiles().ToDictionary(file => Path.GetFileNameWithoutExtension(file.FileName));
             foreach (string input in inputs)
             {
                 var file = files[Path.GetFileNameWithoutExtension(input)];
-                Assert.IsTrue(fileParameters.TryGetValue(file.Id, out var parameters), input);
+                var parameters = reader.ReadFileParameters(file.Id);
+                Assert.IsNotNull(parameters, input);
                 var calibration = CalibrationIO.LoadCalibration(CalibrationIO.CalibrationPathForInput(input, workDir));
                 VerifyWindow(calibration.Ms2Calibration, hram, ExtractionParameters.EXTRACTOR_CLOSEST_CENTROID,
                     parameters.FindExtractionParameters(2));

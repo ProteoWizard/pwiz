@@ -72,7 +72,7 @@ namespace pwiz.Osprey.Tasks
             Dictionary<(string, string), double[]> sharedBounds,
             List<PassingObservation> passingEntries,
             Dictionary<(string, byte), (bool AnyPassesRunFdr, string BestRunFile, int NRuns)> precursorFacts,
-            IReadOnlyDictionary<string, BlibFileParameters> fileParameters,
+            IReadOnlyDictionary<string, IReadOnlyList<BlibParameterSet>> fileParameters,
             ArtifactStamp stamp)
         {
             double fdrThreshold = config.RunFdr; // run-level threshold for ID-line semantics
@@ -216,7 +216,7 @@ namespace pwiz.Osprey.Tasks
         private static Dictionary<string, long> CreateSourceFiles(
             OspreyBlibWriter writer, OspreyConfig config,
             IReadOnlyList<string> fileNames, double fdrThreshold,
-            IReadOnlyDictionary<string, BlibFileParameters> fileParameters)
+            IReadOnlyDictionary<string, IReadOnlyList<BlibParameterSet>> fileParameters)
         {
             string libraryIdName = Path.GetFileName(config.LibrarySource.Path);
             // The data files, on every route. A Stage 7 node used to be handed parquets and

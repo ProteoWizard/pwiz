@@ -200,8 +200,7 @@ namespace pwiz.BiblioSpec.IO
     /// <see cref="BlibWriter.AddOptionalColumn"/>; a reader tests for the column, never for a
     /// schema version, and BlibFilter carries it from the redundant library to the non-redundant
     /// one while a BlibBuild merge drops it, since a global value from one experiment means
-    /// nothing next to one from another. <see cref="BlibSchema.FileParameterSetMsLevel"/> is also
-    /// optional, but describes one file, so a merge keeps it.
+    /// nothing next to one from another.
     /// </summary>
     public sealed class BlibOptionalColumn
     {

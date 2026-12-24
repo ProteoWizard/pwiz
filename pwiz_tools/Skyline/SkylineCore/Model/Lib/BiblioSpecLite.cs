@@ -891,6 +891,12 @@ namespace pwiz.Skyline.Model.Lib
             return _sqliteConnection.ExecuteWithReader(reader => reader.ReadFileParameters(fileId));
         }
 
+        public override long? FindSpectrumId(LibKey key)
+        {
+            int i = FindEntry(key);
+            return i < 0 ? null : _libraryEntries[i].Id;
+        }
+
         public override ExplicitPeakBounds GetExplicitPeakBounds(MsDataFileUri filePath, IEnumerable<Target> peptideSequences)
         {
             if (!_anyExplicitPeakBounds)

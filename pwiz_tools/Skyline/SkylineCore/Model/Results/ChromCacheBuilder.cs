@@ -188,7 +188,7 @@ namespace pwiz.Skyline.Model.Results
                         var fullScan = _document.Settings.TransitionSettings.FullScan;
                         // Whether the library's search tool used centroided spectra overrides the mass analyzer settings
                         var fileParameters = fullScan.UseLibraryExtractionParameters
-                            ? _document.Settings.GetLibraryFileParameters(MSDataFilePath)
+                            ? _document.Settings.GetLibraryFileParameters(MSDataFilePath, out _)
                             : null;
                         string docDir = Path.GetDirectoryName(CachePath) ?? Directory.GetCurrentDirectory();
                         using var cancellationTokenSource = new PollingCancellationToken(() => _loader.IsCanceled);
@@ -200,9 +200,9 @@ namespace pwiz.Skyline.Model.Results
                                 !fullScan
                                     .IsEnabledMsMs, // If we don't want MS2, ask reader to totally skip it (not guaranteed)
                             CentroidMs1 = fullScan.IsEnabledMs &&
-                                          (fileParameters?.FindExtractionParameters(1)?.Centroided ?? fullScan.IsCentroidedMs),
+                                          (fileParameters?.FindFirstExtractionParameters(1)?.Centroided ?? fullScan.IsCentroidedMs),
                             CentroidMs2 = fullScan.IsEnabledMsMs &&
-                                          (fileParameters?.FindExtractionParameters(2)?.Centroided ?? fullScan.IsCentroidedMsMs),
+                                          (fileParameters?.FindFirstExtractionParameters(2)?.Centroided ?? fullScan.IsCentroidedMsMs),
                             PassEntireDiaPasefFrame = true, // Ask for diaPASEF frames as single chunks instead of split by isolation ranges
                             DownloadPath = docDir
                         };

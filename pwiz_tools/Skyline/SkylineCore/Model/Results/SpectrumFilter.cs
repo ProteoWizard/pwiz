@@ -304,7 +304,8 @@ namespace pwiz.Skyline.Model.Results
                             if (!dictPrecursorMzToFilter.TryGetValue(key, out var filter))
                             {
                                 filter = new SpectrumFilterPair(key, nodePep.Color, dictPrecursorMzToFilter.Count, minTime, maxTime,
-                                    ms1Extraction, ms2Extraction);
+                                    ms1Extraction?.ForPrecursor(document.Settings, nodePep, nodeGroup),
+                                    ms2Extraction?.ForPrecursor(document.Settings, nodePep, nodeGroup));
                                 if (_instrument.TriggeredAcquisition)
                                 {
                                     filter.ScanDescriptionFilter = GetSureQuantScanDescription(document.Settings, nodePep, nodeGroup);

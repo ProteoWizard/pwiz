@@ -21,6 +21,7 @@ using System;
 using System.IO;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util.Extensions;
 
@@ -55,6 +56,12 @@ namespace pwiz.Skyline.Model.Results
         public NoLibraryExtractionException(MsDataFileUri importPath, int msLevel)
             // The base class replaces {0} with the path
             : base(string.Format(ResultsResources.NoLibraryExtractionException_NoLibraryExtractionException_, @"{0}", msLevel), importPath)
+        {
+        }
+
+        public NoLibraryExtractionException(MsDataFileUri importPath, int msLevel, LibKey precursor)
+            : base(string.Format(ResultsResources.NoLibraryExtractionException_NoLibraryExtractionException_Precursor, @"{0}", msLevel,
+                precursor.ToString().Replace(@"{", @"{{").Replace(@"}", @"}}")), importPath)
         {
         }
     }

@@ -690,6 +690,9 @@ public class BlibFilter : BlibMaker
                 throw new BlibException(false, "Error inserting row into RetentionTimes: " + ex.Message);
             }
         }
+        // The spectrum chosen for the library speaks for its own source file, and the others for theirs
+        _copier!.CopyParameterSets(specId, oneIon.Select(spectrum => (long)spectrum.LibSpecId)
+            .OrderBy(id => id == specId ? 0 : 1));
     }
 
     /// <summary>

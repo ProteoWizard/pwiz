@@ -24,10 +24,10 @@ using System.Linq;
 namespace pwiz.BiblioSpec.IO
 {
     /// <summary>
-    /// One <c>ParameterSets</c> row: parameters a search tool processed source files with, as a
-    /// JSON object. What the object holds depends on <see cref="ParameterType"/>.
+    /// One <c>ParameterSets</c> row: parameters a search tool processed data with, as a JSON
+    /// object, and what they apply to. What the object holds depends on <see cref="ParameterType"/>.
     /// </summary>
-    public sealed class BlibParameterSet
+    public sealed record BlibParameterSet
     {
         /// <summary><see cref="ParameterType"/>: the parameters are <see cref="ExtractionParameters"/>.</summary>
         public const string TYPE_EXTRACTION_PARAMETERS = @"ExtractionParameters";
@@ -47,51 +47,77 @@ namespace pwiz.BiblioSpec.IO
 
         public string ParameterType { get; }
         public string Json { get; }
+
+        /// <summary>The source file the set applies to, or null for every file.</summary>
+        public long? SpectrumSourceId { get; init; }
+        /// <summary>The <c>RefSpectra</c> row whose precursor the set applies to, or null for every precursor.</summary>
+        public long? RefSpectraId { get; init; }
+        /// <summary>The MS level the set applies to, or null for every level.</summary>
+        public int? MsLevel { get; init; }
     }
 
     /// <summary>
-    /// One <c>SpectrumSourceFileParameterSets</c> row: a parameter set of a source file, and which
-    /// of the file's spectra it applies to.
-    /// </summary>
-    public sealed class BlibFileParameterSet
-    {
-        public BlibFileParameterSet(BlibParameterSet parameterSet, int? msLevel = null)
-        {
-            ParameterSet = parameterSet;
-            MsLevel = msLevel;
-        }
-
-        public BlibParameterSet ParameterSet { get; }
-        /// <summary>The MS level the set applies to, or null for every level the file has no other set of the same type for.</summary>
-        public int? MsLevel { get; }
-    }
-
-    /// <summary>
-    /// The parameter sets of one source file. A file can have any number, and files processed the
-    /// same way can share them.
+    /// The parameter sets that apply to one source file, or to individual precursors in it. Where
+    /// more than one applies, the most specific is used: one for the precursor before one for every
+    /// precursor, then one for the file before one for every file, then one for the MS level before
+    /// one for every level.
     /// </summary>
     public sealed class BlibFileParameters
     {
-        public BlibFileParameters(IEnumerable<BlibFileParameterSet> parameterSets)
+        private readonly ILookup<(long? RefSpectraId, bool IsForFile, int? MsLevel), BlibParameterSet> _extractionSets;
+
+        public BlibFileParameters(IEnumerable<BlibParameterSet> parameterSets)
         {
             ParameterSets = parameterSets.ToArray();
+            _extractionSets = ParameterSets.Where(set => set.ParameterType == BlibParameterSet.TYPE_EXTRACTION_PARAMETERS)
+                .ToLookup(set => (set.RefSpectraId, set.SpectrumSourceId.HasValue, set.MsLevel));
         }
 
-        public IReadOnlyList<BlibFileParameterSet> ParameterSets { get; }
+        public IReadOnlyList<BlibParameterSet> ParameterSets { get; }
+
+        /// <summary>Whether any extraction parameters are for an individual precursor.</summary>
+        public bool HasPrecursorExtractionParameters
+        {
+            get { return _extractionSets.Any(group => group.Key.RefSpectraId.HasValue); }
+        }
 
         /// <summary>
-        /// The extraction parameters for spectra of <paramref name="msLevel"/>: the ones given for
-        /// that level, or else the ones given for every level, or null when there are neither. Throws
-        /// if there is more than one set for the level, or as <see cref="ExtractionParameters.FromJson"/> does.
+        /// The extraction parameters for spectra of <paramref name="msLevel"/>, for the precursor of
+        /// the <c>RefSpectra</c> row <paramref name="refSpectraId"/> or, when it is null, for every
+        /// precursor. Null when there are none. Throws if more than one set applies equally, or as
+        /// <see cref="ExtractionParameters.FromJson"/> does.
         /// </summary>
-        public ExtractionParameters FindExtractionParameters(int msLevel)
+        public ExtractionParameters FindExtractionParameters(int msLevel, long? refSpectraId = null)
         {
-            var parameterSets = ParameterSets.Where(set => set.ParameterSet.ParameterType == BlibParameterSet.TYPE_EXTRACTION_PARAMETERS)
-                .ToLookup(set => set.MsLevel);
-            var levelSets = parameterSets[parameterSets.Contains(msLevel) ? msLevel : null].ToArray();
-            if (levelSets.Length > 1)
-                throw new InvalidDataException(@"A source file has more than one set of extraction parameters for the same MS level");
-            return levelSets.Length == 0 ? null : ExtractionParameters.FromJson(levelSets[0].ParameterSet.Json);
+            foreach (long? id in refSpectraId.HasValue ? new[] { refSpectraId, null } : new long?[] { null })
+            {
+                foreach (bool isForFile in new[] { true, false })
+                {
+                    foreach (int? level in new int?[] { msLevel, null })
+                    {
+                        var sets = _extractionSets[(id, isForFile, level)].ToArray();
+                        if (sets.Length > 1)
+                            throw new InvalidDataException(@"A library has more than one set of extraction parameters for the same source file, precursor and MS level");
+                        if (sets.Length == 1)
+                            return ExtractionParameters.FromJson(sets[0].Json);
+                    }
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The extraction parameters for every precursor or, when there are none, those of the first
+        /// precursor that has any. For values that have to be the same for the whole file.
+        /// </summary>
+        public ExtractionParameters FindFirstExtractionParameters(int msLevel)
+        {
+            var parameters = FindExtractionParameters(msLevel);
+            if (parameters != null)
+                return parameters;
+            var first = ParameterSets.FirstOrDefault(set => set.ParameterType == BlibParameterSet.TYPE_EXTRACTION_PARAMETERS &&
+                                                            (set.MsLevel ?? msLevel) == msLevel);
+            return first == null ? null : ExtractionParameters.FromJson(first.Json);
         }
     }
 }

@@ -627,10 +627,7 @@ public abstract class BuildParser : IDisposable
     {
         if (BlibMaker.Writer.HasFileParameters(fileId, msLevel))
             return;
-        BlibMaker.Writer.AddFileParameters(fileId, new BlibFileParameters(new[]
-        {
-            new BlibFileParameterSet(new BlibParameterSet(parameters), msLevel)
-        }));
+        BlibMaker.Writer.AddParameterSet(new BlibParameterSet(parameters) { SpectrumSourceId = fileId, MsLevel = msLevel });
     }
 
     // --- sorting helpers -------------------------------------------------------------
@@ -1101,7 +1098,7 @@ public abstract class BuildParser : IDisposable
 
         // cpp parity: BuildParser.cpp:638 - a failed insert is a BlibException, which
         // BuildTables annotates with the PSM.
-        OnSpectrumInserted(psm, BlibMaker.InsertSpectrum(record));
+        OnSpectrumInserted(psm, curSpectrum, BlibMaker.InsertSpectrum(record), record.FileId);
     }
 
     /// <summary>
@@ -1109,7 +1106,7 @@ public abstract class BuildParser : IDisposable
     /// for a reader that writes rows referring to its spectra after the duplicate filtering
     /// has decided which are written (the DIA-NN reader's retention times).
     /// </summary>
-    protected virtual void OnSpectrumInserted(PSM psm, int refSpectraId)
+    protected virtual void OnSpectrumInserted(PSM psm, SpecData spectrum, int refSpectraId, long fileId)
     {
     }
 

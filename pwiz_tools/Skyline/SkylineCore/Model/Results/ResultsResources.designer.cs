@@ -622,6 +622,15 @@ namespace pwiz.Skyline.Model.Results {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The spectral libraries in this document do not have settings for extracting MS{1} chromatograms of the precursor {2} from the file {0}. To extract chromatograms with the mass analyzer settings instead, go to Settings &gt; Transition Settings &gt; Full-Scan and uncheck "Use extraction settings from library"..
+        /// </summary>
+        public static string NoLibraryExtractionException_NoLibraryExtractionException_Precursor {
+            get {
+                return ResourceManager.GetString("NoLibraryExtractionException_NoLibraryExtractionException_Precursor", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to No SRM/MRM data found in {0}..
         /// </summary>
         public static string NoSrmDataException_NoSrmDataException_No_SRM_MRM_data_found_in__0__ {

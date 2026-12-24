@@ -35,16 +35,16 @@ namespace pwiz.Osprey.Tasks
     internal static class ExtractionParametersBuilder
     {
         /// <summary>Increase when the parameters written for the same search change.</summary>
-        public const int FORMAT_VERSION = 3;
+        public const int FORMAT_VERSION = 4;
 
         /// <summary>
         /// The parameters of every input, by run name, from the runs' calibration files. Throws
         /// <see cref="InvalidDataException"/> naming <paramref name="consumer"/> when one is missing
         /// or unreadable.
         /// </summary>
-        public static Dictionary<string, BlibFileParameters> Load(OspreyConfig config, string consumer)
+        public static Dictionary<string, IReadOnlyList<BlibParameterSet>> Load(OspreyConfig config, string consumer)
         {
-            var fileParameters = new Dictionary<string, BlibFileParameters>();
+            var fileParameters = new Dictionary<string, IReadOnlyList<BlibParameterSet>>();
             foreach (string input in config.InputFiles)
             {
                 ScoringTaskShared.LoadMassCalibrations(input, consumer, out var ms2Calibration, out var ms1Calibration, out _);
@@ -57,17 +57,17 @@ namespace pwiz.Osprey.Tasks
         /// The parameters of a run with these calibrations. They have MS1 parameters only when the
         /// search used MS1, which a unit resolution search does not.
         /// </summary>
-        public static BlibFileParameters Create(OspreyConfig config, MzCalibrationResult ms1Calibration, MzCalibrationResult ms2Calibration)
+        public static IReadOnlyList<BlibParameterSet> Create(OspreyConfig config, MzCalibrationResult ms1Calibration, MzCalibrationResult ms2Calibration)
         {
-            var parameterSets = new List<BlibFileParameterSet>();
+            var parameterSets = new List<BlibParameterSet>();
             if (ResolutionStrategy.Create(config.ResolutionMode).HasMs1Features)
                 AddParameters(CreateMs1(ms1Calibration), 1);
             AddParameters(CreateMs2(ms2Calibration, config.FragmentTolerance), 2);
-            return new BlibFileParameters(parameterSets);
+            return parameterSets;
 
             void AddParameters(ExtractionParameters parameters, int msLevel)
             {
-                parameterSets.Add(new BlibFileParameterSet(new BlibParameterSet(parameters), msLevel));
+                parameterSets.Add(new BlibParameterSet(parameters) { MsLevel = msLevel });
             }
         }
 

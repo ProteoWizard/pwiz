@@ -272,6 +272,9 @@ It is recommended that you delete this file so that Skyline can create a new fil
   <data name="NoLibraryExtractionException_NoLibraryExtractionException_" xml:space="preserve">
     <value>The spectral libraries in this document do not have settings for extracting MS{1} chromatograms from the file {0}. To extract chromatograms with the mass analyzer settings instead, go to Settings &gt; Transition Settings &gt; Full-Scan and uncheck "Use extraction settings from library".</value>
   </data>
+  <data name="NoLibraryExtractionException_NoLibraryExtractionException_Precursor" xml:space="preserve">
+    <value>The spectral libraries in this document do not have settings for extracting MS{1} chromatograms of the precursor {2} from the file {0}. To extract chromatograms with the mass analyzer settings instead, go to Settings &gt; Transition Settings &gt; Full-Scan and uncheck "Use extraction settings from library".</value>
+  </data>
   <data name="UnsupportedLibraryExtractionException_UnsupportedLibraryExtractionException_" xml:space="preserve">
     <value>The spectral library has settings for extracting chromatograms from the file {0} which this version of Skyline does not support. To extract chromatograms with the mass analyzer settings instead, go to Settings &gt; Transition Settings &gt; Full-Scan and uncheck "Use extraction settings from library".</value>
   </data>

@@ -19,6 +19,7 @@
  */
 
 using System;
+using pwiz.Skyline.Model.DocSettings;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -39,6 +40,12 @@ namespace pwiz.Skyline.Model.Results
             get { return false; }
         }
 
+        /// <summary>The settings for one precursor, when they are not the same for all of them.</summary>
+        public virtual ExtractionSettings ForPrecursor(SrmSettings settings, PeptideDocNode nodePep, TransitionGroupDocNode nodeGroup)
+        {
+            return this;
+        }
+
         /// <summary>Where to look for an ion of <paramref name="mz"/> in a spectrum at <paramref name="retentionTime"/> minutes.</summary>
         public abstract ExtractionWindow GetWindow(double mz, double retentionTime);
     }
@@ -49,7 +56,7 @@ namespace pwiz.Skyline.Model.Results
 
     /// <summary>
     /// Sums the intensities in a window centered on the ion's m/z, as the mass analyzer settings of
-    /// <see cref="DocSettings.TransitionFullScan"/> do.
+    /// <see cref="TransitionFullScan"/> do.
     /// </summary>
     public sealed class CenteredExtractionSettings : ExtractionSettings
     {

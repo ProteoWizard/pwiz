@@ -394,6 +394,7 @@ namespace pwiz.Skyline.Model.Lib.BlibData
                 libAuthority, libId, Guid.NewGuid(), libraryRevision, schemaVersion);
 
             var dictLibrary = new Dictionary<LibKey, BiblioLiteSpectrumInfo>();
+            var spectrumIds = new List<(long OldId, long NewId)>();
             var setRedundantSpectraIds = new HashSet<int>();
 
             // Hash table to store the database IDs of any source files in the library
@@ -494,6 +495,8 @@ namespace pwiz.Skyline.Model.Lib.BlibData
                                     (int)refId,
                                     null,
                                     precursor.ProteinName));
+                            if (library.FindSpectrumId(libKey) is long oldId)
+                                spectrumIds.Add((oldId, refId));
 
                             // Save entries in the redundant library.
                             var redundantObservations = observations.Where(observation => observation.Key != null).ToList();
@@ -517,7 +520,7 @@ namespace pwiz.Skyline.Model.Lib.BlibData
                             return null;
                     }
 
-                    CopyFileParameters(writer, library, dictFiles);
+                    CopyParameterSets(writer, library, dictFiles, spectrumIds.ToLookup(ids => ids.OldId, ids => ids.NewId));
                     writer.CommitBatch();
                     writer.Complete();
 
@@ -539,14 +542,33 @@ namespace pwiz.Skyline.Model.Lib.BlibData
                 libraryEntries, FileStreamManager.Default);
         }
 
-        /// <summary>Copies how the source files were processed.</summary>
-        private static void CopyFileParameters(BlibWriter writer, Library library, IDictionary<string, long> dictFiles)
+        /// <summary>
+        /// Copies how the source files, and the precursors being kept, were processed.
+        /// </summary>
+        private static void CopyParameterSets(BlibWriter writer, Library library, IDictionary<string, long> dictFiles,
+            ILookup<long, long> newSpectrumIds)
         {
+            bool copiedSetsForEveryFile = false;
             foreach (var file in dictFiles.OrderBy(file => file.Value))
             {
                 var parameters = library.GetFileParameters(MsDataFileUri.Parse(file.Key));
-                if (parameters != null)
-                    writer.AddFileParameters(file.Value, parameters);
+                if (parameters == null)
+                    continue;
+                foreach (var parameterSet in parameters.ParameterSets)
+                {
+                    // Those for every file come with each of the files
+                    if (!parameterSet.SpectrumSourceId.HasValue && copiedSetsForEveryFile)
+                        continue;
+                    var newSet = parameterSet with { SpectrumSourceId = parameterSet.SpectrumSourceId.HasValue ? file.Value : null };
+                    if (!parameterSet.RefSpectraId.HasValue)
+                        writer.AddParameterSet(newSet);
+                    else
+                    {
+                        foreach (long newId in newSpectrumIds[parameterSet.RefSpectraId.Value])
+                            writer.AddParameterSet(newSet with { RefSpectraId = newId });
+                    }
+                }
+                copiedSetsForEveryFile = true;
             }
         }
 

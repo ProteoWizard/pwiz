@@ -203,8 +203,8 @@ namespace pwiz.SkylineTestData.Results
         }
 
         /// <summary>
-        /// Tests importing results with a library that has parameters for only one of the files, and
-        /// that a library minimized for sharing keeps them.
+        /// Tests importing results with a library that has parameters for only one of the files, with
+        /// different ones for one of the precursors, and that a library minimized for sharing keeps them.
         /// </summary>
         [TestMethod]
         public void TestImportUsingLibraryExtraction()
@@ -212,6 +212,7 @@ namespace pwiz.SkylineTestData.Results
             const string withParameters = "Dora_10152022_DIA_HeLa_100pct_A02_27";
             const string withoutParameters = "Dora_10152022_DIA_HeLa_50pct_B04_43";
             const double offsetPpm = 3;
+            const double precursorOffsetPpm = -2;
             const double tolerancePpm = 6;
             TestFilesDir = new TestFilesDir(TestContext, @"TestFunctional\ExplicitMissingPeakBoundsTest.zip");
             string blibPath = TestFilesDir.GetTestPath("DiaNN_search_1_percent_FDR.blib");
@@ -222,6 +223,14 @@ namespace pwiz.SkylineTestData.Results
             }));
 
             string docPath = TestFilesDir.GetTestPath("ExplicitMissingPeakBoundsTest.sky");
+            var (precursor, refSpectraId) = FindLibraryPrecursor(docPath, blibPath);
+            var precursorParameterSet = new BlibParameterSet(new ExtractionParameters
+            {
+                Windows = new[] { new ExtractionParameters.ExtractionWindow { MzOffsetPpm = precursorOffsetPpm, MzTolerancePpm = tolerancePpm } },
+                Centroided = true, Extractor = ExtractionParameters.EXTRACTOR_CLOSEST_CENTROID
+            }) { RefSpectraId = refSpectraId };
+            AddFileParameters(blibPath, withParameters, precursorParameterSet);
+
             string docWithoutOptionPath = TestFilesDir.GetTestPath("WithoutOption.sky");
             File.Copy(docPath, docWithoutOptionPath);
             File.WriteAllText(docPath, File.ReadAllText(docPath).Replace("<transition_full_scan ",
@@ -239,7 +248,8 @@ namespace pwiz.SkylineTestData.Results
             string zipPath = TestFilesDir.GetTestPath("Imported.sky.zip");
             RunCommand(true, "--in=" + docPath, "--import-file=" + mzmlPath, "--out=" + outPath,
                 "--share-zip=" + zipPath, "--share-type=minimal");
-            VerifyChromatograms(outPath, mzmlPath, offsetPpm, tolerancePpm);
+            VerifyChromatograms(outPath, mzmlPath,
+                nodeGroup => Equals(nodeGroup.PrecursorMz, precursor.PrecursorMz) ? precursorOffsetPpm : offsetPpm, tolerancePpm);
 
             string minimizedPath = TestFilesDir.GetTestPath("Minimized.blib");
             using (var zip = ZipFile.OpenRead(zipPath))
@@ -248,17 +258,30 @@ namespace pwiz.SkylineTestData.Results
             }
             using (var reader = new BlibReader(minimizedPath))
             {
-                var fileParameters = reader.ReadFileParameters().Single();
-                Assert.AreEqual(offsetPpm, fileParameters.Value.FindExtractionParameters(1).Windows.Single().MzOffsetPpm);
-                Assert.AreEqual(withParameters, reader.ReadSourceFiles().Single(file => file.Id == fileParameters.Key).FileName);
+                var fileId = reader.ReadSourceFiles().Single(file => file.FileName == withParameters).Id;
+                var parameterSets = reader.ReadParameterSets();
+                Assert.AreEqual(2, parameterSets.Count);
+                Assert.IsTrue(parameterSets.All(set => set.SpectrumSourceId == fileId));
+                var fileParameters = reader.ReadFileParameters(fileId);
+                Assert.AreEqual(offsetPpm, fileParameters.FindExtractionParameters(1).Windows.Single().MzOffsetPpm);
+                long minimizedId = parameterSets.Single(set => set.RefSpectraId.HasValue).RefSpectraId.Value;
+                Assert.AreEqual(precursor.PrecursorMz, reader.ReadSpectrum(minimizedId, false).PrecursorMz, .001);
+                Assert.AreEqual(precursorOffsetPpm, fileParameters.FindExtractionParameters(1, minimizedId).Windows.Single().MzOffsetPpm);
             }
+
+            // Parameters for only one precursor are not enough to import a file
+            string importOtherFile = "--import-file=" + TestFilesDir.GetTestPath(withoutParameters + ".mzML");
+            AddFileParameters(blibPath, withoutParameters, precursorParameterSet);
+            output = RunCommand(false, "--in=" + docPath, importOtherFile);
+            Assert.IsTrue(new[] { 1, 2 }.Any(msLevel => output.Contains(string.Format(
+                ResultsResources.NoLibraryExtractionException_NoLibraryExtractionException_Precursor,
+                TestFilesDir.GetTestPath(withoutParameters + ".mzML"), msLevel, "|").Split('|')[0])), output);
 
             // Parameters which cannot be read only matter to a document that uses them
             const string badJson = "{";
             AddFileParameters(blibPath, withoutParameters, new BlibParameterSet(BlibParameterSet.TYPE_EXTRACTION_PARAMETERS, badJson));
-            string importBadFile = "--import-file=" + TestFilesDir.GetTestPath(withoutParameters + ".mzML");
-            RunCommand(true, "--in=" + docWithoutOptionPath, importBadFile, "--out=" + TestFilesDir.GetTestPath("ImportedWithoutOption.sky"));
-            output = RunCommand(false, "--in=" + docPath, importBadFile);
+            RunCommand(true, "--in=" + docWithoutOptionPath, importOtherFile, "--out=" + TestFilesDir.GetTestPath("ImportedWithoutOption.sky"));
+            output = RunCommand(false, "--in=" + docPath, importOtherFile);
             StringAssert.Contains(output, Assert.ThrowsException<JsonException>(() => ExtractionParameters.FromJson(badJson)).Message);
         }
 
@@ -267,8 +290,20 @@ namespace pwiz.SkylineTestData.Results
             long fileId = ReadSourceFileId(blibPath, fileName);
             using var writer = BlibWriter.Open(blibPath, true);
             writer.DropIndexes();
-            writer.AddFileParameters(fileId, new BlibFileParameters(new[] { new BlibFileParameterSet(parameterSet) }));
+            writer.AddParameterSet(parameterSet with { SpectrumSourceId = fileId });
             writer.Complete();
+        }
+
+        /// <summary>A precursor of the document, but not its only one, and the id of its library spectrum.</summary>
+        private static (TransitionGroupDocNode Precursor, long RefSpectraId) FindLibraryPrecursor(string docPath, string blibPath)
+        {
+            var doc = ResultsUtil.DeserializeDocument(docPath);
+            Assert.AreNotEqual(1, doc.MoleculeTransitionGroupCount);
+            using var reader = new BlibReader(blibPath);
+            var spectra = reader.ReadSpectra(false).ToLookup(spectrum => (spectrum.PeptideSeq, spectrum.PrecursorCharge), spectrum => spectrum.Id);
+            return doc.Molecules.SelectMany(nodePep => nodePep.TransitionGroups.Select(nodeGroup =>
+                    (nodeGroup, spectra[(nodePep.Peptide.Sequence, nodeGroup.PrecursorCharge)].ToArray())))
+                .Where(tuple => tuple.Item2.Length == 1).Select(tuple => (tuple.nodeGroup, tuple.Item2[0])).First();
         }
 
         private static long ReadSourceFileId(string blibPath, string fileName)
@@ -280,7 +315,8 @@ namespace pwiz.SkylineTestData.Results
         /// <summary>
         /// Compares every point of the document's chromatograms with the peaks in the data file.
         /// </summary>
-        private static void VerifyChromatograms(string docPath, string mzmlPath, double offsetPpm, double tolerancePpm)
+        private static void VerifyChromatograms(string docPath, string mzmlPath,
+            Func<TransitionGroupDocNode, double> getOffsetPpm, double tolerancePpm)
         {
             var doc = ResultsUtil.DeserializeDocument(docPath);
             // Nothing here says where the library file is, and loading would wait for it
@@ -304,7 +340,7 @@ namespace pwiz.SkylineTestData.Results
                     {
                         var timeIntensities = chromatograms.Single()
                             .GetTransitionInfo(transition, tolerance, TransformChrom.raw).TimeIntensities;
-                        double center = transition.Mz * (1 + offsetPpm / 1E6);
+                        double center = transition.Mz * (1 + getOffsetPpm(nodeGroup) / 1E6);
                         for (int i = 0; i < timeIntensities.NumPoints; i++)
                         {
                             var spectrum = spectra[timeIntensities.Times[i]];

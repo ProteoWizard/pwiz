@@ -535,10 +535,12 @@ public class BlibBuilder : BlibMaker
             // whether the source library was redundant.
             if (skip)
                 continue;
-            if (selecting)
-                copier.CopySpectrum(spectrum.Id, 1, keepId: false);
-            else
-                copier.CopySpectrum(spectrum, 1, keepId: false);
+            var sourceId = spectrum.Id;
+            var targetId = selecting
+                ? copier.CopySpectrum(sourceId, 1, keepId: false)
+                : copier.CopySpectrum(spectrum, 1, keepId: false);
+            if (targetId.HasValue)
+                copier.CopyParameterSets(targetId.Value, new[] { sourceId });
         }
 
         EndTransaction();

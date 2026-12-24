@@ -407,7 +407,7 @@ public sealed class DiaNNSpecLibReader : BuildParser
     }
 
     /// <summary>Records the RefSpectra id each speclib entry's spectrum was written under, for the retention times.</summary>
-    protected override void OnSpectrumInserted(PSM psm, int refSpectraId)
+    protected override void OnSpectrumInserted(PSM psm, SpecData spectrum, int refSpectraId, long fileId)
     {
         _refSpectraIdBySpecIndex[psm.SpecIndex] = refSpectraId;
     }

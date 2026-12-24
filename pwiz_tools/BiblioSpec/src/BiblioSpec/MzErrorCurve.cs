@@ -24,7 +24,7 @@ namespace Pwiz.Tools.BiblioSpec;
 
 /// <summary>
 /// The correction a search tool made to the m/z values of one source file, estimated from the errors
-/// it reported for individual ions, for a tool that does not write the correction itself. It is a
+/// of individual ions, for a tool that does not write the correction itself. It is a
 /// quadratic in m/z, which is what DIA-NN uses.
 /// </summary>
 internal sealed class MzErrorCurve
@@ -133,7 +133,7 @@ internal sealed class MzErrorCurve
         return mz => constant + (linear + quadratic * mz / scale) * mz / scale;
     }
 
-    private static double Median(IEnumerable<double> values)
+    public static double Median(IEnumerable<double> values)
     {
         var sorted = values.Order().ToArray();
         return (sorted[(sorted.Length - 1) / 2] + sorted[sorted.Length / 2]) / 2;

@@ -184,20 +184,26 @@ namespace pwiz.Skyline.Model.Results
                 _ms2Extraction = fullScan.GetProductExtractionSettings();
                 return;
             }
-            var fileParameters = _document.Settings.GetLibraryFileParameters(FileInfo.FilePath);
+            var fileParameters = _document.Settings.GetLibraryFileParameters(FileInfo.FilePath, out var library);
             if (fullScan.IsEnabledMsMs)
             {
-                _ms2Extraction = new LibraryExtractionSettings(FileInfo.FilePath, fileParameters?.FindExtractionParameters(2), 2);
+                _ms2Extraction = CreateExtractionSettings(2);
                 // CONSIDER: The demultiplexers use the same windows for the whole run
-                if (_ms2Extraction.DependsOnRetentionTime && HasDemultiplexing(fullScan.IsolationScheme))
+                if (HasDemultiplexing(fullScan.IsolationScheme) && _ms2Extraction.DependsOnRetentionTime)
                     throw new UnsupportedLibraryExtractionException(FileInfo.FilePath);
             }
             if (fullScan.IsEnabledMs)
             {
-                var ms1Parameters = fileParameters?.FindExtractionParameters(1);
                 // MS1 is skipped when the library only has parameters for MS2
-                if (_ms2Extraction == null || ms1Parameters != null)
-                    _ms1Extraction = new LibraryExtractionSettings(FileInfo.FilePath, ms1Parameters, 1);
+                if (_ms2Extraction == null || fileParameters?.FindFirstExtractionParameters(1) != null)
+                    _ms1Extraction = CreateExtractionSettings(1);
+            }
+
+            ExtractionSettings CreateExtractionSettings(int msLevel)
+            {
+                if (true == fileParameters?.HasPrecursorExtractionParameters)
+                    return new LibraryPrecursorExtractionSettings(FileInfo.FilePath, library, fileParameters, msLevel);
+                return new LibraryExtractionSettings(FileInfo.FilePath, fileParameters?.FindExtractionParameters(msLevel), msLevel);
             }
         }
 
