@@ -151,7 +151,7 @@
     <value>Replicate '{0}' already exists in the document, using '{1}' instead.</value>
   </data>
   <data name="ValidatingIonMobilityPeptide_ValidateCollisionalCrossSection_Measured_collisional_cross_section_values_must_be_valid_decimal_numbers_greater_than_zero_" xml:space="preserve">
-    <value>Measured collisional cross section values must be valid decimal numbers greater than zero.</value>
+    <value>Measured collision cross section values must be valid decimal numbers greater than zero.</value>
   </data>
   <data name="LocateFileDlg_LocateFileDlg_If_you_have_it_installed_please_provide_the_path_below" xml:space="preserve">
     <value>If you have it installed please provide the path below.</value>
@@ -1202,7 +1202,7 @@ If you do not have the original file, you may build the library with embedded sp
     <value>{0} was added to the Tools Menu.</value>
   </data>
   <data name="SmallMoleculeTransitionListReader_ReadPrecursorOrProductColumns_Invalid_collisional_cross_section_value__0_" xml:space="preserve">
-    <value>Invalid collisional cross section value {0}</value>
+    <value>Invalid collision cross section value {0}</value>
   </data>
   <data name="CommandLine_CanReadFile_Error__File_does_not_exist___0__" xml:space="preserve">
     <value>Error: File does not exist: {0}.</value>
@@ -1262,7 +1262,7 @@ Supported values include:
     <value>Reintegration of results requires a trained peak scoring model.</value>
   </data>
   <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_pasted_text_must_at_a_minimum_contain_columns_for_peptide_and_adduct__along_with_collisional_cross_section_and_or_ion_mobility_" xml:space="preserve">
-    <value>The pasted text must at a minimum contain columns for peptide and adduct, along with collisional cross section and/or ion mobility.</value>
+    <value>The pasted text must at a minimum contain columns for peptide and adduct, along with collision cross section and/or ion mobility.</value>
   </data>
   <data name="CommandLine_ExportInstrumentFile_Error__triggered_acquistion_requires_a_spectral_library_or_imported_results_in_order_to_rank_transitions_" xml:space="preserve">
     <value>Error: triggered acquistion requires a spectral library or imported results in order to rank transitions.</value>
@@ -2593,7 +2593,7 @@ Most peptide transition lists can be imported with the "File|Import|Transition L
     <value>Unable to determine format of delimiter separated value file</value>
   </data>
   <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_Missing_collisional_cross_section_value_on_line__0__" xml:space="preserve">
-    <value>Missing collisional cross section value on line {0}.</value>
+    <value>Missing collision cross section value on line {0}.</value>
   </data>
   <data name="Skyline_protein" xml:space="preserve">
     <value>protein</value>
@@ -2987,7 +2987,7 @@ Please contact the Panorama server administrator to upgrade the server.</value>
     <value>This tool requires {0} version {1}.</value>
   </data>
   <data name="MeasuredCollisionalCrossSection_Validate_Collisional_cross_section_values_must_be_greater_than_0_" xml:space="preserve">
-    <value>Collisional cross section values must be greater than 0.</value>
+    <value>Collision cross section values must be greater than 0.</value>
   </data>
   <data name="AlertDlg_GetDefaultButtonText__Abort" xml:space="preserve">
     <value>&amp;Abort</value>

@@ -190,7 +190,7 @@
     <value>0</value>
   </data>
   <data name="label1.Text" xml:space="preserve">
-    <value>Import peptide collisional cross section values from:</value>
+    <value>Import peptide collision cross section values from:</value>
   </data>
   <data name="&gt;&gt;label1.Name" xml:space="preserve">
     <value>label1</value>

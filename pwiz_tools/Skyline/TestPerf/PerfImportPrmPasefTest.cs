@@ -20,6 +20,7 @@
 
 using System;
 using System.Diagnostics;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Chemistry;
 using pwiz.Common.SystemUtil;
@@ -97,6 +98,21 @@ namespace TestPerf // Note: tests in the "TestPerf" namespace only run when the 
             // Does CCS show up in reports?
             TestReports();
 
+            // Rescore picks peaks again from the cached chromatograms, which do not keep the
+            // per-point observed IM and CCS, so it clears them rather than keep values measured
+            // for peaks it may have replaced
+            AssertObservedIonMobilityClearedByRescore();
+        }
+
+        private void AssertObservedIonMobilityClearedByRescore()
+        {
+            var before = GetObservedIonMobilityValues(SkylineWindow.Document);
+            AssertEx.IsTrue(before.Any(value => value.Item2.HasValue), @"Expected observed CCS from the vendor calibration");
+            RescoreResults();
+            var after = GetObservedIonMobilityValues(SkylineWindow.Document);
+            AssertEx.AreEqual(before.Count, after.Count);
+            AssertEx.IsTrue(after.All(value => !value.Item1.HasValue && !value.Item2.HasValue),
+                @"Expected rescoring to clear observed IM and CCS");
         }
 
         private void TestReports(string msg = null)

@@ -773,7 +773,7 @@ namespace pwiz.Skyline.Model.DocSettings
     }
 
     /// <summary>
-    /// Contains ion mobility and its Collisional Cross Section basis (if known), 
+    /// Contains ion mobility and its Collision Cross Section basis (if known), 
     /// and the effect on ion mobility in high energy spectra as in Waters MSe
     /// </summary>
     public class IonMobilityAndCCS : Immutable, IComparable

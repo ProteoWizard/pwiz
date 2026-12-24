@@ -129,7 +129,7 @@ namespace pwiz.Skyline.Model.IonMobility
     /// <summary>
     /// A PrecursorIonMobilities object consists of a single precursor ion, and one
     /// or more IonMobilityAndCCS objects (this supports the "multiple conformer" case
-    /// where an ion is likely to have more than one collisional cross section due to folding etc.)
+    /// where an ion is likely to have more than one collision cross section due to folding etc.)
     /// </summary>
     public class PrecursorIonMobilities
     {

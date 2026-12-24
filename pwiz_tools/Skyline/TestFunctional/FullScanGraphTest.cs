@@ -35,6 +35,7 @@ using pwiz.SkylineTestUtil;
 using System.Collections.Generic;
 using System.Globalization;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.SettingsUI;
 
@@ -68,7 +69,10 @@ namespace pwiz.SkylineTestFunctional
                 {"ReplicateName","ID12692_01_UCA168_3727_040714"},
                 {"RetentionTime",33.05.ToString(CultureInfo.CurrentCulture)},
                 {"IonMobility",3.477.ToString(CultureInfo.CurrentCulture) + " msec"},
+                {"ObservedIonMobility", string.Format(GraphsResources.GraphFullScan_ToolTip_ObservedValueWithErrorFormat,
+                    (3.377).ToString(CultureInfo.CurrentCulture), (-2.9).ToString(CultureInfo.CurrentCulture)) + " msec"},
                 {"IsolationWindow","50:2000 (-975:+975)"},
+                {"PeakRetentionTime",32.95.ToString(CultureInfo.CurrentCulture)},
                 {"IonMobilityRange",TextUtil.AppendColon(0.069.ToString(CultureInfo.CurrentCulture)) + 13.8.ToString(CultureInfo.CurrentCulture)},
                 {"IonMobilityFilterRange",TextUtil.AppendColon(3.152.ToString(CultureInfo.CurrentCulture)) + 3.651.ToString(CultureInfo.CurrentCulture)},
                 {"ScanId","1.0.309201 - 1.0.309400"},
@@ -89,7 +93,10 @@ namespace pwiz.SkylineTestFunctional
                 {"ReplicateName","ID12692_01_UCA168_3727_040714"},
                 {"RetentionTime", (33.1).ToString(CultureInfo.CurrentCulture)},
                 {"IonMobility", (3.326).ToString(CultureInfo.CurrentCulture) + " msec"},
+                {"ObservedIonMobility", string.Format(GraphsResources.GraphFullScan_ToolTip_ObservedValueWithErrorFormat,
+                    (3.37).ToString(CultureInfo.CurrentCulture), (1.33).ToString(CultureInfo.CurrentCulture)) + " msec"},
                 {"IsolationWindow","50:2000 (-975:+975)"},
+                {"PeakRetentionTime",33.03.ToString(CultureInfo.CurrentCulture)},
                 {"IonMobilityRange", TextUtil.AppendColon(0.069.ToString(CultureInfo.CurrentCulture)) + 13.8.ToString(CultureInfo.CurrentCulture)},
                 {"IonMobilityFilterRange",TextUtil.AppendColon(3.152.ToString(CultureInfo.CurrentCulture)) + 3.651.ToString(CultureInfo.CurrentCulture)},
                 {"ScanId","2.0.309601 - 2.0.309800"},
@@ -112,7 +119,10 @@ namespace pwiz.SkylineTestFunctional
                 { "ReplicateName", "ID12692_01_UCA168_3727_040714" },
                 { "RetentionTime", (32.96).ToString(CultureInfo.CurrentCulture) },
                 { "IonMobility", (5.716).ToString(CultureInfo.CurrentCulture) + " msec" },
+                { "ObservedIonMobility", string.Format(GraphsResources.GraphFullScan_ToolTip_ObservedValueWithErrorFormat,
+                    (5.811).ToString(CultureInfo.CurrentCulture), (1.65).ToString(CultureInfo.CurrentCulture)) + " msec" },
                 { "IsolationWindow", "50:2000 (-975:+975)" },
+                { "PeakRetentionTime", 33.03.ToString(CultureInfo.CurrentCulture) },
                 {
                     "IonMobilityRange",
                     TextUtil.AppendColon((0.069).ToString(CultureInfo.CurrentCulture)) + (13.8).ToString(CultureInfo.CurrentCulture)
@@ -337,6 +347,7 @@ namespace pwiz.SkylineTestFunctional
             ClickChromatogram(33.11, 15.055, PaneKey.PRODUCTS);
             TestScale(529, 533, 0, 50);
             TestPropertySheet(expectedPropertiesProduct);
+            TestMs1ShowsPrecursorObservedIonMobility();
             ClickChromatogram(33.06, 68.8, PaneKey.PRECURSORS);
             TestScale(452, 456, 0, 300);
             TestPropertySheet(expectedPropertiesPrecursor);
@@ -358,6 +369,7 @@ namespace pwiz.SkylineTestFunctional
             //annotations are not shown in the offscreen mode
             TestSpecialIonsAnnotations();
             TestIonMatchToleranceUnitSetting();
+            TestFormatWithPercentError();
 
             // we need to increase the ion match tolerance to have sufficient number of peaks for dotp calculation.
             var transitionSettingsUI = ShowDialog<TransitionSettingsUI>(SkylineWindow.ShowTransitionSettingsUI);
@@ -594,6 +606,33 @@ namespace pwiz.SkylineTestFunctional
                 string.Format("Expected non-zero summed intensity near IM={0}", imValue));
         }
 
+        // The observed-line tooltip and properties pane share this formatter. A percent error
+        // too small to show must read as zero (not "-0"), a small but real error must stay
+        // visible, and a zero target (no ground truth) renders the value alone.
+        private static void TestFormatWithPercentError()
+        {
+            var culture = CultureInfo.CurrentCulture;
+            string zeroPct = (0.0).ToString(Formats.PercentError, culture);
+
+            const double tinyObservedIm = 1.0, tinyTargetIm = 1.00004; // ~ -0.004%
+            Assert.AreEqual(string.Format(GraphsResources.GraphFullScan_ToolTip_ObservedValueWithErrorFormat,
+                    tinyObservedIm.ToString(Formats.IonMobility, culture), zeroPct),
+                GraphFullScan.FormatWithPercentError(tinyObservedIm, tinyTargetIm, Formats.IonMobility));
+
+            const double observedIm = 33.79, targetIm = 33.805; // ~ -0.044%
+            double imPct = 100.0 * (observedIm - targetIm) / targetIm;
+            AssertEx.Contains(GraphFullScan.FormatWithPercentError(observedIm, targetIm, Formats.IonMobility),
+                imPct.ToString(Formats.PercentError, culture));
+
+            const double observedCcs = 260.88, targetCcs = 261;
+            double ccsPct = 100.0 * (observedCcs - targetCcs) / targetCcs;
+            AssertEx.Contains(GraphFullScan.FormatWithPercentError(observedCcs, targetCcs, Formats.CCS),
+                ccsPct.ToString(Formats.PercentError, culture));
+
+            Assert.AreEqual(observedIm.ToString(Formats.IonMobility, culture),
+                GraphFullScan.FormatWithPercentError(observedIm, 0, Formats.IonMobility));
+        }
+
         private void TestSpecialIonsAnnotations()
         {
             var testIon = new MeasuredIon("Reporter_Test", "C31H47N14O4", 679.3899, 679.3899, Adduct.M_PLUS, true);
@@ -667,6 +706,49 @@ namespace pwiz.SkylineTestFunctional
             WaitForGraphs();
             TestScale(100, 600, 0, 400);    // The matched ion count below does not depend on the scale
             RunUI(() => AssertEx.AreEqual(48, SkylineWindow.GraphFullScan.SpectrumInfo.PeaksMatched.Count()));
+        }
+
+        /// <summary>
+        /// With a fragment chromatogram clicked, switching the Full Scan graph to MS1 shows the
+        /// precursor's observed ion mobility - the predicted-abundance-weighted mean over its MS1
+        /// isotope channels, as the Document Grid reports it - not the clicked fragment's.
+        /// </summary>
+        private void TestMs1ShowsPrecursorObservedIonMobility()
+        {
+            // Computed here from the stored per-transition values, independent of the graph code
+            var nodeGroup = SkylineWindow.Document.MoleculeTransitionGroups.Single(g => Math.Floor(g.PrecursorMz) == 453);
+            double weightedSum = 0, totalWeight = 0;
+            double? targetIm = null;
+            foreach (var nodeTran in nodeGroup.Transitions.Where(t => t.IsMs1))
+            {
+                var chromInfo = nodeTran.Results[0].Single(ci => ci.OptimizationStep == 0);
+                targetIm ??= chromInfo.IonMobility.IonMobility.Mobility;
+                if (!(chromInfo.ObservedIonMobility > 0))
+                    continue;
+                weightedSum += chromInfo.ObservedIonMobility.Value * nodeTran.IsotopeDistInfo.Proportion;
+                totalWeight += nodeTran.IsotopeDistInfo.Proportion;
+            }
+            Assert.IsTrue(totalWeight > 0 && targetIm.HasValue);
+            var fragmentObservedIm = nodeGroup.Transitions.Where(t => !t.IsMs1)
+                .Select(t => t.Results[0].Single(ci => ci.OptimizationStep == 0).ObservedIonMobility).First(im => im > 0);
+            var expectedObservedIm = weightedSum / totalWeight;
+            // Otherwise this test cannot tell the precursor value from a fragment's
+            Assert.AreNotEqual(Math.Round(fragmentObservedIm.Value, 3), Math.Round(expectedObservedIm, 3));
+
+            RunUI(() => SkylineWindow.GraphFullScan.SelectScanType(ChromSource.ms1));
+            WaitForConditionUI(() => SkylineWindow.GraphFullScan.IsLoaded);
+            WaitForGraphs();
+            var msGraph = SkylineWindow.GraphFullScan.MsGraphExtension;
+            var propertiesButton = SkylineWindow.GraphFullScan.PropertyButton;
+            RunUI(() => propertiesButton.PerformClick());
+            WaitForConditionUI(() => msGraph.PropertiesVisible);
+            WaitForGraphs();
+            string observedIonMobility = null;
+            RunUI(() => observedIonMobility = ((FullScanProperties)msGraph.PropertiesSheet.SelectedObject).ObservedIonMobility);
+            RunUI(() => propertiesButton.PerformClick());
+            WaitForConditionUI(() => !msGraph.PropertiesVisible);
+            var expected = GraphFullScan.FormatWithPercentError(expectedObservedIm, targetIm.Value, Formats.IonMobility) + " msec";
+            AssertEx.AreEqual(expected, observedIonMobility);
         }
 
         private void TestPropertySheet(Dictionary<string, object> expectedPropertiesDict)

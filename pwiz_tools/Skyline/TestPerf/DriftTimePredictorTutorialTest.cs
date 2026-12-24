@@ -24,16 +24,21 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Windows.Forms;
 using DigitalRune.Windows.Docking;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Chemistry;
+using pwiz.Common.DataBinding;
+using pwiz.Common.DataBinding.Controls.Editor;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
+using pwiz.Skyline.Controls.Databinding;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.EditUI;
 using pwiz.Skyline.FileUI;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.IonMobility;
 using pwiz.Skyline.Model.Results;
@@ -50,10 +55,21 @@ namespace TestPerf // This would be in tutorial tests if it didn't take about 10
     [TestClass]
     public class DriftTimePredictorTutorialTest : AbstractFunctionalTestEx
     {
-        private const string BSA_Frag = "BSA_Frag_100nM_18May15_Fir_15-04-02.d";
-        private const string Yeast_BSA = "Yeast_0pt1ug_BSA_100nM_18May15_Fir_15-04-01.d";
-
+        private const string BSA_FRAG_NAME = "BSA_Frag_100nM_18May15_Fir_15-04-02";
+        private const string YEAST_BSA_NAME = "Yeast_0pt1ug_BSA_100nM_18May15_Fir_15-04-01";
+        private const string EXT_D = ".d";
         private const string EXT_ZIP = ".zip";
+
+        // The 2015 acquisitions with an added AcqData\OverrideImsCal.xml (single-field
+        // TFix/Beta), derived by transferring Agilent-calibrated CCS values for the BSA
+        // peptides onto these drift times
+        private const string DATA_ROOT = "http://skyline.ms/tutorials/IMSFiltering/";
+
+        // Largest observed error is 1.2%, QTALVELLK in the water run the library was trained on
+        private const double MAX_CCS_ERROR_PERCENT = 1.5;
+
+        private static string BsaFragFile { get { return BSA_FRAG_NAME + EXT_D; } }
+        private static string YeastBsaFile { get { return YEAST_BSA_NAME + EXT_D; } }
 
         [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)]
         public void TestDriftTimePredictorTutorial()
@@ -69,19 +85,18 @@ namespace TestPerf // This would be in tutorial tests if it didn't take about 10
 
             LinkPdf = "https://skyline.ms/_webdav/home/software/Skyline/%40files/tutorials/IMSFiltering-20_2.pdf";
 
-            const string dataRoot = "http://skyline.ms/tutorials/data-drift/";
             TestFilesZipPaths = new[]
             {
                 @"http://skyline.ms/tutorials/IMSFiltering.zip",
                 @"TestPerf\DriftTimePredictorExtra.zip",
                 @"TestPerf\DriftTimePredictorViews.zip",
-                dataRoot + BSA_Frag + EXT_ZIP,
-                dataRoot + Yeast_BSA + EXT_ZIP,
+                DATA_ROOT + BsaFragFile + EXT_ZIP,
+                DATA_ROOT + YeastBsaFile + EXT_ZIP,
             };
 
             TestFilesZipExtractHere = new[] {false, false, false, true, true};
 
-            TestFilesPersistent = new[] { BSA_Frag, Yeast_BSA };
+            TestFilesPersistent = new[] { BsaFragFile, YeastBsaFile };
 
             RunFunctionalTest();            
         }
@@ -144,14 +159,14 @@ namespace TestPerf // This would be in tutorial tests if it didn't take about 10
                 RunUI(() =>
                 {
                     openDataSourceDialog.SetCurrentDirectory(new MsDataFilePath(DataPath));
-                    openDataSourceDialog.SelectAllFileType(".d");
+                    openDataSourceDialog.SelectAllFileType(EXT_D);
                 });
                 PauseForScreenShot<OpenDataSourceDialog>("Import results files");
 
                 OkDialog(openDataSourceDialog, openDataSourceDialog.Open);
             }
 
-            string yeastReplicateName = Path.GetFileNameWithoutExtension(Yeast_BSA);
+            string yeastReplicateName = Path.GetFileNameWithoutExtension(YeastBsaFile);
             if (!PauseForAllChromatogramsGraphScreenShot("Importing Results form", 35, "00:01:10", 58f, 1.2e7f,
                 new Dictionary<string, int>
                 {
@@ -161,8 +176,8 @@ namespace TestPerf // This would be in tutorial tests if it didn't take about 10
                 return;
             WaitForDocumentChangeLoaded(document, 1000 * 60 * 60 * 10); // 10 minutes
 
-            string BSAFragName = Path.GetFileNameWithoutExtension(BSA_Frag);
-            string YeastName = Path.GetFileNameWithoutExtension(Yeast_BSA);
+            string BSAFragName = Path.GetFileNameWithoutExtension(BsaFragFile);
+            string YeastName = Path.GetFileNameWithoutExtension(YeastBsaFile);
 
             // Arrange graphs tiled
             RunUI(() =>
@@ -329,7 +344,7 @@ namespace TestPerf // This would be in tutorial tests if it didn't take about 10
                 if (IsPauseForScreenShots)
                 {
                     // Show a typical user path rather than the test folder, which differs between checkouts.
-                    const string databasePathScreenShot = @"C:\Users\Brendan\Documents\IMS\BSA.imsdb";
+                    const string databasePathScreenShot = @"C:\Users\Brendan\Documents\IMSFiltering\BSA.imsdb";
                     using (new ScopedAction(
                                () => RunUI(() => editIonMobilityLibraryDlg.DatabasePath = databasePathScreenShot),
                                () => RunUI(() => editIonMobilityLibraryDlg.DatabasePath = databasePath)))
@@ -340,6 +355,12 @@ namespace TestPerf // This would be in tutorial tests if it didn't take about 10
 
                 // Check that a new value was calculated for all precursors
                 RunUI(() => Assert.AreEqual(SkylineWindow.Document.MoleculeTransitionGroupCount, editIonMobilityLibraryDlg.LibraryMobilitiesFlatCount));
+                // The raw data carries a CCS calibration, so every value should have a CCS
+                RunUI(() =>
+                {
+                    foreach (var item in editIonMobilityLibraryDlg.LibraryMobilitiesFlat)
+                        Assert.IsTrue(item.CollisionalCrossSectionNullable.HasValue, item.ToString());
+                });
 
                 OkDialog(editIonMobilityLibraryDlg, () => editIonMobilityLibraryDlg.OkDialog());
 
@@ -376,7 +397,7 @@ namespace TestPerf // This would be in tutorial tests if it didn't take about 10
                 RunDlg<OpenDataSourceDialog>(importResults.OkDialog, openDataSourceDialog =>
                 {
                     openDataSourceDialog.SetCurrentDirectory(new MsDataFilePath(DataPath));
-                    openDataSourceDialog.SelectAllFileType(Yeast_BSA);
+                    openDataSourceDialog.SelectAllFileType(YeastBsaFile);
                     openDataSourceDialog.Open();
                 });
             }
@@ -402,7 +423,7 @@ namespace TestPerf // This would be in tutorial tests if it didn't take about 10
             PauseForScreenShot("Yeast chromatogram and RTs - prtsc-paste-edit", null, bmp =>
                 ClipSkylineWindowShotWithForms(bmp, new DockableForm[]
                 {
-                    SkylineWindow.GetGraphChrom(Path.GetFileNameWithoutExtension(Yeast_BSA)),
+                    SkylineWindow.GetGraphChrom(YeastName),
                     SkylineWindow.GraphRetentionTime
                 }));
             RunUI(() => SkylineWindow.Width = ScaledWidth(SkylineWindow, wideWidth));
@@ -419,6 +440,18 @@ namespace TestPerf // This would be in tutorial tests if it didn't take about 10
                 });
                 PauseForFullScanGraphScreenShot("Full-scan graph zoomed");
                 RunUI(() => Assert.IsTrue(fullScanGraph.TitleText.Contains(clickTime.ToString(CultureInfo.CurrentCulture))));
+
+                // The precursor scan shows the target (dashed) and observed (dotted) ion mobility lines
+                RunUI(() => fullScanGraph.SelectScanType(ChromSource.ms1));
+                // The MS1 scan loads in the background and rescales the axes when it arrives
+                WaitForConditionUI(() => fullScanGraph.IsLoaded);
+                WaitForGraphs();
+                // The lines are only a fraction of a drift time bin apart, so zoom in close around the filter range
+                RunUI(() => fullScanGraph.SetIonMobilityScale(23.8, 25.2));
+                if (IsPauseForScreenShots)
+                    RunUI(() => Assert.IsTrue(fullScanGraph.ShowObservedIonMobilityTooltipForScreenshot()));
+                // A form shot rather than a graph shot, which would leave out the tooltip window
+                PauseForScreenShot(fullScanGraph, "Full-scan graph MS1 with observed ion mobility");
                 RunUI(SkylineWindow.HideFullScanGraph);
             }
 
@@ -450,7 +483,66 @@ namespace TestPerf // This would be in tutorial tests if it didn't take about 10
 
             WaitForDocumentChangeLoaded(docFiltered, 1000 * 60 * 60 * 5); // 5 minutes
 
+            // Observed CCS needs ion mobility filtered extraction, which both replicates now have
+            ShowObservedCcsReport();
+
             // TODO: Check peak ranks before and after
+        }
+
+        private void ShowObservedCcsReport()
+        {
+            const string reportName = "Observed CCS";
+            var documentGrid = ShowDialog<DocumentGridForm>(() => SkylineWindow.ShowDocumentGrid(true));
+            var manageViewsForm = ShowDialog<ManageViewsForm>(documentGrid.NavBar.ManageViews);
+            var viewEditor = ShowDialog<ViewEditor>(manageViewsForm.AddView);
+            var peptides = PropertyPath.Parse("Proteins!*.Peptides!*");
+            var precursors = peptides.Property(nameof(pwiz.Skyline.Model.Databinding.Entities.Peptide.Precursors)).LookupAllItems();
+            var precursorResults = precursors.Property(nameof(Precursor.Results)).LookupAllItems().Property("Value");
+            RunUI(() =>
+            {
+                viewEditor.ViewName = reportName;
+                // TrySelect fails if a column is not where the tutorial text says it is
+                foreach (var path in new[]
+                         {
+                             peptides,
+                             precursors,
+                             precursorResults.Property(nameof(PrecursorResult.ObservedIonMobility)),
+                             precursorResults.Property(nameof(PrecursorResult.ObservedCcs)),
+                             precursorResults.Property(nameof(PrecursorResult.CcsErrorPercent))
+                         })
+                {
+                    Assert.IsTrue(viewEditor.ChooseColumnsTab.TrySelect(path), "Unable to select {0}", path);
+                    viewEditor.ChooseColumnsTab.AddSelectedColumn();
+                }
+                // One row per precursor, with the water and yeast values side by side
+                PivotReplicateAndIsotopeLabelWidget.SetPivotReplicate(viewEditor, true);
+            });
+            OkDialog(viewEditor, viewEditor.OkDialog);
+            OkDialog(manageViewsForm, manageViewsForm.OkDialog);
+            RunUI(() => documentGrid.ChooseView(reportName));
+            WaitForConditionUI(() => documentGrid.IsComplete);
+
+            // Every precursor in both replicates should match its library CCS closely
+            RunUI(() =>
+            {
+                var errorColumns = documentGrid.BindingListSource.GetItemProperties(null).OfType<ColumnPropertyDescriptor>()
+                    .Where(pd => pd.PropertyPath.Name == nameof(PrecursorResult.CcsErrorPercent)).ToArray();
+                Assert.AreEqual(2, errorColumns.Length);    // One per replicate
+                var grid = documentGrid.DataGridView;
+                Assert.AreEqual(SkylineWindow.Document.MoleculeTransitionGroupCount, grid.RowCount);
+                foreach (var errorColumn in errorColumns)
+                {
+                    var column = documentGrid.FindColumn(errorColumn.PropertyPath);
+                    foreach (DataGridViewRow row in grid.Rows)
+                    {
+                        var error = row.Cells[column.Index].Value as double?;
+                        Assert.IsNotNull(error, errorColumn.DisplayName);
+                        Assert.IsTrue(Math.Abs(error.Value) < MAX_CCS_ERROR_PERCENT, @"{0}: {1}", errorColumn.DisplayName, error);
+                    }
+                }
+            });
+            PauseForScreenShot<DocumentGridForm>("Document Grid with observed CCS");
+            OkDialog(documentGrid, documentGrid.Close);
         }
 
         private void VerifyCombinedIonMobility(SrmDocument doc)

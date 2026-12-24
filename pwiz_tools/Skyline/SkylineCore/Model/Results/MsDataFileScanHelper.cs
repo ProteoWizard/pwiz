@@ -73,6 +73,35 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
+        /// <summary>
+        /// Index of the transition the displayed scans describe: the clicked transition when it
+        /// was extracted from scans of the current <see cref="Source"/>, otherwise the first
+        /// transition that was (e.g. the precursor after switching from a fragment to MS1).
+        /// </summary>
+        public int DisplayedTransitionIndex
+        {
+            get
+            {
+                var transitions = ScanProvider.Transitions;
+                if (TransitionIndex >= 0 && TransitionIndex < transitions.Length &&
+                    transitions[TransitionIndex].Source == Source)
+                {
+                    return TransitionIndex;
+                }
+                int index = transitions.IndexOf(t => t.Source == Source);
+                return index >= 0 ? index : TransitionIndex;
+            }
+        }
+
+        public TransitionFullScanInfo DisplayedTransition
+        {
+            get
+            {
+                int index = DisplayedTransitionIndex;
+                return index >= 0 && index < ScanProvider.Transitions.Length ? ScanProvider.Transitions[index] : null;
+            }
+        }
+
         public int ScanIndex { get; set; }
 
         public int? OptStep { get; private set; }
@@ -241,7 +270,7 @@ namespace pwiz.Skyline.Model.Results
         }
 
         /// <summary>
-        /// Return a collisional cross section for this ion mobility at this mz, if reader supports this
+        /// Return a collision cross section for this ion mobility at this mz, if reader supports this
         /// </summary>
         public double? CCSFromIonMobility(IonMobilityValue ionMobility, double mz, int charge)
         {
@@ -394,7 +423,7 @@ namespace pwiz.Skyline.Model.Results
             }
 
             /// <summary>
-            /// Return a collisional cross section for this ion mobility at this mz, if reader supports this
+            /// Return a collision cross section for this ion mobility at this mz, if reader supports this
             /// </summary>
             public double? CCSFromIonMobility(IonMobilityValue ionMobility, double mz, int charge)
             {

@@ -1177,7 +1177,7 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Collisional Cross Section (sqA).
+        ///   Looks up a localized string similar to Collision Cross Section (sqA).
         /// </summary>
         public static string ExplicitTransitionGroupValues_CollisionalCrossSectionSqA {
             get {

@@ -11,7 +11,7 @@
     <p>
         In this tutorial, you will learn how data from a simple mixture can be used to create ion mobility libraries for use in ion mobility separation
         (IMS) with more complex samples. By first training with a simple data set, in this case bovine serum albumin (BSA) spiked into water, ion
-        mobility and collision cross section values can be added to a Skyline document. The stored ion mobility for a given precursor can be used to
+        mobility and collision cross section (CCS) values can be added to a Skyline document. The stored ion mobility for a given precursor can be used to
         increase the selectivity of precursor and fragment extracted ion chromatograms above what can be realized by high mass resolution alone,
         thereby reducing interference from other ions.
     </p>
@@ -47,14 +47,25 @@
     </p>
     <p>
         <a
-            href="http://skyline.ms/tutorials/data-drift/BSA_Frag_100nM_18May15_Fir_15-04-02.d.zip">http://skyline.ms/tutorials/data-drift/BSA_Frag_100nM_18May15_Fir_15-04-02.d.zip</a><br /><u><span
-                class="blue">http://skyline.ms/tutorials/data-drift/Yeast_0pt1ug_BSA_100nM_18May15_Fir_15-04-01.d.zip</span></u>
+            href="https://skyline.ms/tutorials/IMSFiltering/BSA_Frag_100nM_18May15_Fir_15-04-02.d.zip">https://skyline.ms/tutorials/IMSFiltering/BSA_Frag_100nM_18May15_Fir_15-04-02.d.zip</a><br /><a
+            href="https://skyline.ms/tutorials/IMSFiltering/Yeast_0pt1ug_BSA_100nM_18May15_Fir_15-04-01.d.zip">https://skyline.ms/tutorials/IMSFiltering/Yeast_0pt1ug_BSA_100nM_18May15_Fir_15-04-01.d.zip</a>
     </p>
     <p>
         This is a total of nearly 5GB of data, so download may take a while. Once downloaded, unzip the .d files to your previously created
         “Documents\IMSFiltering“ folder so that it contains subfolders named BSA_Frag_100nM_18May15_Fir_15-04-02.d and
-        Yeast_0pt1ug_BSA_50nM_18May15_Fir_15-04-01.d. Note that while these are referred to as files in this tutorial, they are technically folders.
+        Yeast_0pt1ug_BSA_100nM_18May15_Fir_15-04-01.d. Note that while these are referred to as files in this tutorial, they are technically folders.
     </p>
+    <table>
+        <tr>
+            <td><b>Note</b>: These files were acquired in 2015 without a CCS calibration. For this tutorial, a
+                single-field CCS calibration has been added to each file (AcqData\OverrideImsCal.xml). If you have copies of these files from an
+                earlier version of this tutorial, download them again: the earlier copies have no calibration, and the <b>CCS</b> values in this
+                tutorial would be empty. The calibration was estimated by matching the drift
+                times of the BSA peptides to CCS values for the same ions measured on calibrated Agilent instruments, and agrees with those values
+                to about 1.3% (root mean square). The CCS values you will see in this tutorial are fine for learning, but they are not reference
+                measurements.</td>
+        </tr>
+    </table>
     <p>
         The file <i>BSA_Frag_100nM_18May15_Fir_15-04-02.d</i> contains the raw data from a tryptic digest of BSA standard mix in water, which should
         make a clean training set for BSA peptide drift times. The file <i>Yeast_0pt1ug_BSA_100nM_18May15_Fir_15-04-01.d</i> contains the raw data
@@ -346,15 +357,15 @@
         preferential fragment ions are known from a prior measurement and stored in libraries. 
     </p>
     <p>
-        Though not described in this document, it is possible to process “All Ions” data sets which contain MS/MS fragment data with the latest version
-        of Spectrum Mill (or PLGS for Waters data sets) with the result that the peptide spectrum matching results already are annotated with drift
-        time and in the case of Agilent data sets, if the data file previously had a Single Field calibration applied, then also with collision cross
-        sections. 
+        Ion mobility values can also come from peptide search results. When you build a spectral library from a search of ion mobility data,
+        Skyline stores the ion mobility of each identified spectrum in the library, and can use it for filtering in the same way as an ion
+        mobility library. Search tools that report ion mobility include Spectrum Mill for Agilent data, PLGS for Waters data, and MaxQuant,
+        DIA-NN and Spectronaut for Bruker timsTOF data.
     </p>
     <p>
-        In this tutorial, however, we will use the most broadly applicable approach of learning the drift times and collision cross section (if the
-        data files have been Single Field calibrated) directly from the BSA standard sample and then applying it to more complex data. This is
-        accomplished via the Use Results button in the Edit Ion Mobility Library dialog. 
+        In this tutorial, however, you will use the most broadly applicable approach of learning the drift times directly from the BSA standard
+        sample and then applying them to more complex data. Along with each drift time, Skyline will learn the corresponding CCS. This is
+        accomplished via the <b>Use Results</b> button in the <b>Edit Ion Mobility Library</b> form.
     </p>
     <p>
         To create the ion mobility library for this tutorial, first remove the yeast data by doing the following:
@@ -386,18 +397,26 @@
         <li>In the <b>File name</b> field of the <b>Create Ion Mobility Library</b> form, enter “BSA” – Skyline will automatically
             add the extension .imsdb. (The folder should already be the IMSFiltering folder you created for this tutorial.)</li>
         <li>Click the <b>Save</b> button.</li>
+        <li>Check <b>Offset ion mobility values for high energy spectra</b>.</li>
         <li>Click the <b>Use Results</b> button in the <b>Edit Ion Mobility Library</b> form.</li>
     </ul>
     <p>
-        This starts the training process, which enumerates each peptide precursor loading the apex MS1 and MS/MS spectra just as you did manually for
-        the charge 3 precursor of the peptide NE<b><u>C</u></b>FLSHKDDSPDLPK. Skyline then determines the resolution width drift time range
-        that would produce the maximum signal in the MS1 spectrum for the targeted <i>m/z</i> ranges. It then does the same for MS/MS and records
-        any small shift that may separate the MS1 and MS/MS signal. 
+        This starts the training process. For each peptide precursor, Skyline loads the MS1 spectra at the chromatographic peak, just as you did
+        manually for the charge 3 precursor of the peptide NE<b><u>C</u></b>FLSHKDDSPDLPK, and measures the signal of the precursor isotope
+        peaks at each drift time step. At each step it sums that signal over a drift time range as wide as the filter window you just set
+        (resolving power 50), and compares the relative abundances of the isotope peaks in the sum to the isotope distribution expected for the
+        peptide. Skyline chooses the range where that match is best, using intensity to decide between ranges that match about equally well,
+        and records the most intense drift time step within it. Matching the isotope distribution, rather than simply looking for the most
+        signal, keeps Skyline from being misled by the isotope peaks of some other ion at a different drift time.
     </p>
     <p>
-        If the file contains calibration values then the library entries are recorded with a collisional cross section derived from the observed ion
-        mobility peaks. This CCS information can later be used with other independently calibrated data files to determine the appropriate ion
-        mobility value for filtering purposes.
+        Skyline then does the same with the MS/MS spectra. Fragment ions are formed in the collision cell, after the drift tube, and reach the
+        detector slightly earlier than their precursors. Because you checked <b>Offset ion mobility values for high energy spectra</b>, Skyline
+        records this small shift with each library entry and applies it when filtering MS/MS spectra.
+    </p>
+    <p>
+        Each library entry also records the CCS calculated from its drift time. Skyline can later convert this CCS to the
+        appropriate ion mobility value for filtering data from different sources.
     </p>
     <p class="keep-next">
         When the training is complete, the form should look like this:
@@ -406,14 +425,16 @@
         <img src="s-19.png" />
     </p>
     <p>
-        Note that the peptide NE<b><u>C</u></b>FLSHKDDSPDLPK you have been looking at was found to yield peak intensity at 24.5064 ms, about
+        Note that the peptide NE<b><u>C</u></b>FLSHKDDSPDLPK you have been looking at was assigned a drift time of 24.5064 ms, about
         where you would expect from the 3D spectrum plots you have examined.
     </p>
     <p>
-        Note also that the CCS column is left empty. If these data files contained calibration values, then the CCS value would have been be calculated
-        and stored as well, allowing for calibrated drift time extraction in all results data sets. In this case, these particular files do not
-        support CCS calibration (most do, you are unlikely to encounter this with your own ion mobility data). In this case, you will have to rely on
-        drift time consistency between runs, which works without issue in this example.
+        The <b>CCS</b> column is filled in as well. The 24.5064 ms drift time of the charge 3 precursor of NE<b><u>C</u></b>FLSHKDDSPDLPK
+        corresponds to a CCS of about 515 Å<sup>2</sup>. A drift time depends on the pressure, temperature and electric
+        field in the drift tube, so it can change from one instrument to another and even from day to day on the same instrument. CCS is a
+        property of the ion itself, so it does not. An ion mobility library that stores CCS values can therefore be used to filter
+        data from other runs, including runs acquired under different conditions, by converting each CCS back to the drift time expected in
+        that run.
     </p>
     <ul>
         <li>Click the <b>OK</b> button to save the ion mobility library.</li>
@@ -461,7 +482,7 @@
     </ul>
     <p>
         Note that in this example we are working with MS/MS data, but it is also possible to import MS1 only ion mobility data files. In this case
-        drift times or collisional cross section will still be used to apply a filter to MS1 spectra. Not included will be the delta drift times for
+        drift times or CCS values will still be used to apply a filter to MS1 spectra. Not included will be the delta drift times for
         fragments. With the increased signal intensity associated with MS1 data and the increased selectivity afforded by ion mobility, workflows that
         are focused on quantitative results may consider forgoing the inclusion of fragmentation when using ion mobility.
     </p>
@@ -512,6 +533,51 @@
         <i>m/z</i> range used to extract the chromatogram point you clicked on.
     </p>
     <p>
+        The filter tells Skyline where to look, but it is also worth checking where the ion actually appeared. To compare the two for the
+        precursor ion, do the following:
+    </p>
+    <ul>
+        <li>In the <b>Scan type</b> dropdown list at the top of the <b>Full-Scan</b> graph, choose <b>MS1</b>.</li>
+        <li>Zoom in on the filter range by dragging a box with the mouse across the full width of the graph, from just below the violet
+            range to just above it.</li>
+        <li>Hover the mouse over the dotted horizontal line inside the violet filter range.</li>
+    </ul>
+    <p class="keep-next">
+        The <b>Full-Scan</b> graph should look something like this:
+    </p>
+    <p>
+        <img src="s-26.png" />
+    </p>
+    <p>
+        Two lines now cross the filter range. The dashed line marks the ion mobility Skyline filtered on: the value from your ion mobility
+        library, at the center of the filter range. The dotted line marks the ion mobility Skyline observed for this precursor at the picked
+        chromatographic peak. The tooltip for the dotted line shows the observed drift time and CCS, each with its percent error relative to
+        the library value, along with the area, height and width (FWHM) of the mobility peak. Hovering over the dashed line shows the filter
+        values instead.
+    </p>
+    <p>
+        The observed drift time is within a fraction of a percent of the library value. That should be no surprise: you trained the library on
+        the water sample, which contains the same BSA peptides, acquired on the same instrument on the same day. The two values still differ,
+        however, because they are measured in different ways:
+    </p>
+    <ul>
+        <li>The instrument records drift time in discrete steps, which appear as the evenly spaced rows of points in the graph. Training records
+            a single step, chosen as described earlier by matching the expected isotope distribution, so the library value always falls exactly
+            on one of these rows.</li>
+        <li>The observed value is the intensity-weighted average drift time of the signal inside the filter range, in the scan at the apex
+            of the chromatographic peak. It usually falls between rows, wherever the center of the mobility peak lies.</li>
+    </ul>
+    <p>
+        The rows here are about 0.16 ms apart, so a difference of less than half a row, well under 1%, is expected even when the library value
+        is right. Ordinary run-to-run variation adds a little more.
+    </p>
+    <p>
+        What matters is that the mobility peak, shown in the plot to the left of the graph, sits well inside the filter range. If the observed
+        value drifted toward the edge of the range, part of the signal for the ion would fall outside the filter and be lost, and you would
+        want to retrain the ion mobility library or widen the filter. Later in this tutorial you will use the <b>Document Grid</b> to check
+        these values for every precursor at once.
+    </p>
+    <p>
         A great deal of interference has been removed from the chromatograms, and Skyline has picked the correct peak a little more than 1 minute after
         the peak from the water data. If you review all the peptides the picked peaks for all but the missing peptide
         T<b><u>C</u></b>VADESHAG<b><u>C</u></b>EK, but your note should still be there to remind you, denoted by a red triangle in
@@ -523,7 +589,7 @@
         the fragment ions of the first peptide in the document FKDLGEEHFK:
     </p>
     <p>
-        <img src="s-26.png" />
+        <img src="s-27.png" />
     </p>
     <p>
         Interference that coelutes as nicely some of the chromatograms in this file could easily be coming from other charge states of the same
@@ -546,12 +612,67 @@
         shortened to just 6 minutes, like for yeast, and greater agreement between the two samples with greatly reduced interference in both from the
         original import in this tutorial.
     </p>
+    <h1>Checking Observed CCS Against the Library</h1>
+    <p>
+        When it extracts chromatograms with ion mobility filtering, Skyline also records the ion mobility at which each precursor was observed
+        and the corresponding CCS. Comparing these values with the ion mobility library gives you another check, in a
+        dimension independent of retention time and <i>m/z</i>, that the peak Skyline picked is the ion you are targeting.
+    </p>
+    <p>
+        To see these values for both replicates, do the following:
+    </p>
+    <ul>
+        <li>On the <b>View</b> menu, choose <b>Live Reports</b>, and click <b>Document Grid</b>.</li>
+        <li>Click the <b>Reports</b> button at the top of the <b>Document Grid</b>, and choose <b>Manage Reports</b>.</li>
+        <li>Click the <b>Add</b> button in the <b>Manage Reports</b> form.</li>
+        <li>In the <b>Report Name</b> field, enter “Observed CCS”.</li>
+        <li>In the column tree on the left, expand <b>Proteins</b>, and check <b>Peptides</b>.</li>
+        <li>Expand <b>Peptides</b>, and check <b>Precursors</b>.</li>
+        <li>Expand <b>Precursors</b>, then <b>Precursor Results</b>, and check <b>Observed Ion Mobility</b>, <b>Observed CCS</b> and
+            <b>CCS Error Percent</b>.</li>
+        <li>Check the <b>Pivot Replicate Name</b> checkbox.</li>
+        <li>Click the <b>OK</b> button.</li>
+        <li>Click the <b>OK</b> button in the <b>Manage Reports</b> form.</li>
+        <li>Click the <b>Reports</b> button, and choose <b>Observed CCS</b>.</li>
+    </ul>
+    <p>
+        With <b>Pivot Replicate Name</b> checked, each precursor gets one row, with the values from the water and yeast replicates side by
+        side.
+    </p>
+    <p class="keep-next">
+        The <b>Document Grid</b> should look something like this:
+    </p>
+    <p>
+        <img src="s-28.png" />
+    </p>
+    <p>
+        The <b>CCS Error Percent</b> columns show how far the CCS observed in each replicate is from the CCS stored in the library. In both
+        replicates most precursors fall within 0.5% of their library values. In the yeast sample every precursor is within 1%, even though the
+        yeast background adds a great deal of signal near many of these peptides.
+    </p>
+    <p>
+        The errors in the water sample are no smaller, although the library was trained on it. As you saw in the <b>Full-Scan</b> graph, the
+        library records a single drift time step, while the observed value is an average over the whole mobility peak, so the two differ even
+        for the run the library came from. QTALVELLK shows the largest error, about -1% in both replicates. An error that repeats in every run
+        like this comes from the library value rather than from the peak Skyline picked. A precursor whose error is much larger in one run
+        than in the others deserves a closer look: the peak Skyline picked there may belong to a different ion that happens to share its
+        retention time and <i>m/z</i>.
+    </p>
+    <p>
+        Because CCS does not depend on the conditions in the drift tube, this comparison would work just as well for a run acquired on another
+        instrument, where the drift times themselves might differ noticeably from those in the library.
+    </p>
+    <ul>
+        <li>Close the <b>Document Grid</b>.</li>
+    </ul>
     <h1>Conclusion</h1>
     <p>
         In this tutorial, you have learned how to work in Skyline with mass spectrometry data with an ion mobility separation. You now understand the
         settings required for chromatogram extraction from this data. You have learned to interpret the alternating MS1 and MS/MS three-dimensional
         spectra produced by an ion mobility enabled mass spectrometer. You can now train an ion mobility library from a simplified sample for use in a
-        more complex sample and use that library to enhance the selectivity of chromatograms extracted by Skyline. With the interactive plots in
+        more complex sample and use that library to enhance the selectivity of chromatograms extracted by Skyline. Because the library stores a
+        CCS for each precursor, it can be applied to other data, and the observed CCS of each peak gives you
+        an additional check that Skyline has found the right ion. With the interactive plots in
         Skyline, you can now navigate and understand this highly dimensional data and you will be able to use it to improve your quantitative
         measurements of target ions.
     </p>
