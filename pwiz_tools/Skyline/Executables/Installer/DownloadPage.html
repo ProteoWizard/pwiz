@@ -103,12 +103,15 @@
   }
 
   // The current release's Windows file of one kind, from the manifest's list of releases.
-  // A manifest holding only the version has no list: the name then follows from the version.
+  // The current release is the one of the manifest's commit: two commits built on one day
+  // share a version. A manifest holding only the version has no list: the name then follows
+  // from the version.
   function currentFile(manifest, kind, runtime, nameFromVersion) {
     var releases = Array.isArray(manifest.releases) ? manifest.releases : [];
     for (var i = 0; i < releases.length; i++) {
       var release = releases[i];
-      if (!release || release.version !== manifest.version || !Array.isArray(release.files))
+      if (!release || release.version !== manifest.version || !Array.isArray(release.files) ||
+          (typeof manifest.commit === "string" && manifest.commit && release.commit !== manifest.commit))
         continue;
       for (var j = 0; j < release.files.length; j++) {
         var file = release.files[j];
