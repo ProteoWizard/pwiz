@@ -113,6 +113,9 @@ namespace pwiz.SkylineTestFunctional
             var messageDlg = FindOpenForm<MessageDlg>();
             Assert.IsNotNull(messageDlg);
             Assert.IsFalse(string.IsNullOrEmpty(result.FormId));
+            // Reading the graph does not wait for the message box to be dismissed
+            string graphFormId = server.GetOpenForms().Single(form => form.Type == nameof(GraphFullScan)).Id;
+            Assert.IsNotNull(server.GetGraphImageBytes(graphFormId));
             OkDialog(messageDlg, messageDlg.OkDialog);
             WaitForConditionUI(() => SkylineWindow.GraphFullScan.IsLoaded);
             File.Move(hiddenFilePath, dataFilePath);

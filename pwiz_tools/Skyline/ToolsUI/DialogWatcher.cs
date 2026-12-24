@@ -266,19 +266,13 @@ namespace pwiz.Skyline.ToolsUI
                 // connection it would have gone back on is already gone.
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var openModals = GetOpenModals(cancellationToken);
                 // A new modal that will NOT go away by itself (one not open at the start) means an action opened, or
                 // left open, a dialog someone has to deal with: record its pre-show count so a later OkDialog can wait
                 // the count back to it, then stop and report it. A TRANSIENT modal -- a LongWaitDlg -- is not a stop:
                 // it closes when its work finishes, so the wait rides through it rather than handing it to the caller.
-                var newModal = openModals
-                    .FirstOrDefault(m => m.IsModal && !m.IsTransient && !startWindows.Contains(m.Hwnd));
-                if (newModal != null)
-                {
-                    RecordModalPreShowCount(newModal, startCount);
-                    return new ActionResult
-                        { Completed = false, Message = newModal.DetailedMessage, FormId = newModal.FormId };
-                }
+                var newModalResult = GetNewModalResult(startWindows, startCount, cancellationToken);
+                if (newModalResult != null)
+                    return newModalResult;
 
                 WindowsFormsSynchronizationContext ctx;
                 bool actionRan;
@@ -317,7 +311,12 @@ namespace pwiz.Skyline.ToolsUI
                         }
                     }
                     if (done)
-                        return new ActionResult { Completed = true };
+                    {
+                        // What made the condition hold may have opened a modal since the check above: a graph has
+                        // finished loading when it shows the error about its spectrum.
+                        return GetNewModalResult(startWindows, startCount, cancellationToken) ??
+                               new ActionResult { Completed = true };
+                    }
                 }
 
                 // Park until the posted delegate pulses a state change (context captured, action finished) or the
@@ -325,6 +324,19 @@ namespace pwiz.Skyline.ToolsUI
                 lock (lockObj)
                     Monitor.Wait(lockObj, POLL_MILLIS);
             }
+        }
+
+        // The result for a wait which a new interactive modal ends, or null if there is none.
+        private static ActionResult GetNewModalResult(HashSet<IntPtr> startWindows, int startCount,
+            CancellationToken cancellationToken)
+        {
+            var newModal = GetOpenModals(cancellationToken)
+                .FirstOrDefault(m => m.IsModal && !m.IsTransient && !startWindows.Contains(m.Hwnd));
+            if (newModal == null)
+                return null;
+            RecordModalPreShowCount(newModal, startCount);
+            return new ActionResult
+                { Completed = false, Message = newModal.DetailedMessage, FormId = newModal.FormId };
         }
 
         // ===== Modal-dialog detection and messages =====

@@ -177,7 +177,9 @@ namespace pwiz.SkylineTestFunctional
             // clear landing, and once it has, the names typed next cannot be wiped by a still-pending clear -- so a
             // single type-and-open sticks and no re-type-until-it-holds loop is needed.
             dlg.EnterPath(folder);
-            dlg.Accept();
+            var result = dlg.DismissWithAcceptButton();
+            Assert.IsFalse(result.Completed, @"The Open dialog stays open when it is given a folder.");
+            Assert.AreEqual(dlg.FormId, result.FormId);
             WaitForCondition(() => DialogShowsFolder(dlg, folder),
                 @"The Open dialog did not navigate to the requested folder.");
             WaitForCondition(() => string.IsNullOrEmpty(dlg.GetFormValue(@"File name")),

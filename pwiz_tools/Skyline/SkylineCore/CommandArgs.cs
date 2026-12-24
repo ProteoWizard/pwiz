@@ -2783,7 +2783,10 @@ namespace pwiz.Skyline
         /// </summary>
         public ImmutableList<string> ArgumentsForLog { get; private set; } = ImmutableList<string>.EMPTY;
 
-        private static string HidePassword(string arg)
+        /// <summary>
+        /// Returns the argument as it can be shown to the user or logged.
+        /// </summary>
+        public static string HidePassword(string arg)
         {
             string prefix = ARG_PANORAMA_PASSWORD.ArgumentText + @"=";
             return arg.StartsWith(prefix, StringComparison.Ordinal) ? prefix + @"***" : arg;

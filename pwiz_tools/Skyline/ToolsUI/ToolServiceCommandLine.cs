@@ -24,10 +24,10 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Menus;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Results;
-using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.ToolsUI
@@ -70,7 +70,8 @@ namespace pwiz.Skyline.ToolsUI
         /// <summary>
         /// Puts the changes which are not in the window yet there, as a single undo record. Call this on the UI thread
         /// after the command has finished. Throws if the command started from a document which was already in the
-        /// window, and that document has changed since.
+        /// window, and the user has changed that document since. What background loaders have changed is replaced,
+        /// and they do it again.
         /// </summary>
         public void UpdateWindow()
         {
@@ -85,7 +86,8 @@ namespace pwiz.Skyline.ToolsUI
             _skylineWindow.ModifyDocument(ToolsUIResources.ToolService_RunCommand_Run_command,
                 doc =>
                 {
-                    if (_windowDocument != null && !ReferenceEquals(doc, _windowDocument))
+                    if (_windowDocument != null && (!ReferenceEquals(doc.Id, _windowDocument.Id) ||
+                                                    doc.UserRevisionIndex != _windowDocument.UserRevisionIndex))
                     {
                         throw new InvalidOperationException(Resources
                             .SkylineDataSchema_VerifyDocumentCurrent_The_document_was_modified_in_the_middle_of_the_operation_);
@@ -126,12 +128,44 @@ namespace pwiz.Skyline.ToolsUI
 
         protected override bool IsDirty => _skylineWindow.HasUnsavedChanges(_skylineWindow.Document);
 
+        /// <summary>
+        /// Waits for the document in the window to be loaded, however long that takes. The user can cancel the command
+        /// if the document is never going to be loaded.
+        /// </summary>
+        protected override SrmDocument GetCurrentDocument(CommandArgs commandArgs)
+        {
+            // After opening a document, or changing it, the command goes on with its own copy
+            if (_windowDocument == null || IsDocumentModified)
+                return base.GetCurrentDocument(commandArgs);
+            if (!IsLoaded(_skylineWindow.Document))
+            {
+                ShowMessage(MenusResources.RefineMenu_ShowReintegrateDialog_Waiting_for_document_to_finish_loading);
+                WaitForLoaded();
+                ShowMessage(JoinArgs(commandArgs.ArgumentsForLog.ToArray()));
+            }
+            return _windowDocument = _skylineWindow.Document;
+        }
+
+        private void ShowMessage(string message)
+        {
+            LongWaitBroker?.UpdateProgress(new ProgressStatus(message));
+        }
+
+        /// <summary>
+        /// Returns whether the background loaders have finished with everything in the document that affects results.
+        /// Training a peak scoring model starts only when the document is otherwise loaded, and changes the peaks.
+        /// </summary>
+        private static bool IsLoaded(SrmDocument document)
+        {
+            return document.IsLoaded &&
+                   !(document.Settings.HasResults && document.Settings.PeptideSettings.Integration.IsAutoTrain);
+        }
+
         protected override SrmDocument OpenDocument(string skylineFile)
         {
-            using var loadErrorListener = new LoadErrorListener(_skylineWindow);
             bool success = false;
             InvokeOnMainWindow(mainWindow => success = mainWindow.OpenDocumentFilePath(skylineFile));
-            return success ? WaitForOpenedDocument(loadErrorListener) : null;
+            return success ? WaitForOpenedDocument() : null;
         }
 
         protected override SrmDocument NewDocument(string skylineFile, bool overwrite)
@@ -141,7 +175,6 @@ namespace pwiz.Skyline.ToolsUI
                 FileEx.SafeDelete(skylineFile);
                 FileEx.SafeDelete(Path.ChangeExtension(skylineFile, ChromatogramCache.EXT));
             }
-            using var loadErrorListener = new LoadErrorListener(_skylineWindow);
             InvokeOnMainWindow(mainWindow =>
             {
                 // Forced — dirty check is handled by the CLI layer
@@ -154,7 +187,7 @@ namespace pwiz.Skyline.ToolsUI
                     mainWindow.SaveDocument(skylineFile);
                 }
             });
-            return WaitForOpenedDocument(loadErrorListener);
+            return WaitForOpenedDocument();
         }
 
         /// <summary>
@@ -162,50 +195,21 @@ namespace pwiz.Skyline.ToolsUI
         /// the document returned is fully loaded, as it is in <see cref="CommandLine"/>. Without this wait, background
         /// loading can advance the window's document past the snapshot returned here, causing stale-document undo entries.
         ///
-        /// <para>Waits as long as loading takes. A document that fails to load never becomes loaded, so an error
-        /// ends the wait by throwing. So does canceling the command.</para>
+        /// <para>Waits as long as loading takes. A document that fails to load never becomes loaded, and then the user
+        /// can cancel the command.</para>
         /// </summary>
-        private SrmDocument WaitForOpenedDocument(LoadErrorListener loadErrorListener)
+        private SrmDocument WaitForOpenedDocument()
         {
             _windowDocument = null;
             _pendingArguments.Clear();
-            DialogWatcher.EnsureCompleted(DialogWatcher.PerformActionUntil(_skylineWindow, null,
-                () => _skylineWindow.Document.IsLoaded || loadErrorListener.Error != null, CancellationToken));
-            var document = _skylineWindow.Document;
-            if (!document.IsLoaded)
-                throw new InvalidOperationException(loadErrorListener.Error.Message, loadErrorListener.Error);
-            return document;
+            WaitForLoaded();
+            return _skylineWindow.Document;
         }
 
-        /// <summary>
-        /// Remembers an error from the background loaders of a window. Create this before giving the window a document,
-        /// because loading can fail immediately, and the message box which shows the error can be dismissed before
-        /// anything waits for the document to be loaded.
-        /// </summary>
-        private class LoadErrorListener : IDisposable
+        private void WaitForLoaded()
         {
-            private readonly List<BackgroundLoader> _loaders;
-            private Exception _error;
-
-            public LoadErrorListener(SkylineWindow skylineWindow)
-            {
-                _loaders = skylineWindow.BackgroundLoaders.ToList();
-                _loaders.ForEach(loader => loader.ProgressUpdateEvent += OnProgressUpdate);
-            }
-
-            public Exception Error => Volatile.Read(ref _error);
-
-            public void Dispose()
-            {
-                _loaders.ForEach(loader => loader.ProgressUpdateEvent -= OnProgressUpdate);
-            }
-
-            private void OnProgressUpdate(object sender, ProgressUpdateEventArgs args)
-            {
-                // A document whose results fail to import does become loaded, so those errors do not matter here.
-                if (args.Progress.IsError && !(args.Progress is MultiProgressStatus))
-                    Volatile.Write(ref _error, args.Progress.ErrorException);
-            }
+            DialogWatcher.EnsureCompleted(DialogWatcher.PerformActionUntil(_skylineWindow, null,
+                () => IsLoaded(_skylineWindow.Document), CancellationToken));
         }
 
         protected override bool SaveDocument(CommandArgs commandArgs, string saveFile)

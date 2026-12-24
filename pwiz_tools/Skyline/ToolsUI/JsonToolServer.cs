@@ -2372,7 +2372,7 @@ namespace pwiz.Skyline.ToolsUI
             VerifyNoOpenDialog(requestCancellation);
 
             var capture = new StringWriter();
-            string argsDisplay = string.Join(@" ", args);
+            string argsDisplay = string.Join(@" ", args.Select(CommandArgs.HidePassword));
             TextWriter output = silent ? capture : JsonUiService.CreateImmediateWindowTee(capture, argsDisplay);
 
             // Run the command on a LongWaitDlg's background thread (so the user sees Skyline is busy and can cancel),
@@ -2411,7 +2411,14 @@ namespace pwiz.Skyline.ToolsUI
                         finished = !broker.IsCanceled;
                     });
                     if (finished)
+                    {
                         commandLine.UpdateWindow();
+                    }
+                    else
+                    {
+                        capture.WriteLine(new LlmInstruction(
+                            @"The command was canceled. Changes which it had not saved or put in the document were discarded."));
+                    }
                 }
 
                 return capture.ToString();

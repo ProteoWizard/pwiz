@@ -42,6 +42,7 @@ using pwiz.Skyline.Controls;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.Startup;
 using pwiz.Skyline.EditUI;
+using pwiz.Skyline.Menus;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
@@ -2419,7 +2420,9 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.AreEqual(sharedGroups, SkylineWindow.Document.MoleculeGroupCount);
 
             VerifyBatchCommandsUndoRecords(server, newPath);
-            VerifyOpenWithUnreadableLibrary(server);
+            VerifyDocumentChangedDuringCommand();
+            VerifyOpenWithUnreadableLibrary(server, newPath);
+            VerifyCommandWaitsForDocument(server);
             VerifyOpenWithUnreadableDataFile(server);
 
             // --new to leave a clean state for subsequent tests
@@ -2453,13 +2456,15 @@ namespace pwiz.SkylineTestFunctional
             var commandArgs = new CommandArgs(new CommandStatusWriter(new StringWriter()), true);
             commandArgs.ParseArgs(new[] { CommandArgs.ARG_PANORAMA_PASSWORD + password });
             Assert.IsFalse(commandArgs.ArgumentsForLog.Single().Contains(password));
+            server.RunCommand(CommandArgs.ARG_PANORAMA_PASSWORD + password);
+            Assert.IsFalse(GetImmediateWindowText().Contains(password));
         }
 
         /// <summary>
-        /// A document whose library cannot be read never becomes loaded. The error ends the wait of the command that
-        /// opened it, and dismissing the error ends the command.
+        /// A document whose library cannot be read never becomes loaded. The message about the error ends the call which
+        /// ran the command, and the user can end the command itself.
         /// </summary>
-        private void VerifyOpenWithUnreadableLibrary(JsonToolServer server)
+        private void VerifyOpenWithUnreadableLibrary(JsonToolServer server, string readableDocumentPath)
         {
             const string libraryName = @"doc_ops_unreadable";
             string libraryPath = TestFilesDir.GetTestPath(libraryName + BiblioSpecLiteSpec.EXT);
@@ -2469,13 +2474,125 @@ namespace pwiz.SkylineTestFunctional
                 libraries.ChangeLibrarySpecs(new LibrarySpec[] { new BiblioSpecLiteSpec(libraryName, libraryPath) })));
             document.SerializeToFile(documentPath, documentPath, SkylineVersion.CURRENT, null);
 
-            AssertEx.ThrowsException<InvalidOperationException>(() =>
-                server.RunCommand(CommandArgs.ARG_IN + documentPath, CommandArgs.ARG_DISCARD_CHANGES));
+            RunCommandWithLoadError(server, CommandArgs.ARG_IN + documentPath, CommandArgs.ARG_DISCARD_CHANGES.ArgumentText);
+
+            // What a batch file changed in the previous document does not end up in the one which failed to load
+            server.RunCommand(CommandArgs.ARG_OPEN + readableDocumentPath, CommandArgs.ARG_DISCARD_CHANGES.ArgumentText);
+            string batchPath = TestFilesDir.GetTestPath(libraryName + @".txt");
+            File.WriteAllLines(batchPath, new[]
+            {
+                CommandArgs.ARG_PEPTIDE_MAX_MISSED_CLEAVAGES + @"3",
+                (CommandArgs.ARG_IN + documentPath).Quote()
+            });
+            RunCommandWithLoadError(server, CommandArgs.ARG_BATCH + batchPath);
+            Assert.AreEqual(documentPath, SkylineWindow.DocumentFilePath);
+            Assert.AreEqual(document.Settings.PeptideSettings.DigestSettings.MaxMissedCleavages,
+                SkylineWindow.Document.Settings.PeptideSettings.DigestSettings.MaxMissedCleavages);
+            Assert.IsTrue(SkylineWindow.Document.Settings.HasLibraries);
+        }
+
+        private void RunCommandWithLoadError(JsonToolServer server, params string[] args)
+        {
+            AssertEx.ThrowsException<InvalidOperationException>(() => server.RunCommand(args));
             var messageDlg = FindOpenForm<MessageDlg>();
             Assert.IsNotNull(messageDlg);
             OkDialog(messageDlg, messageDlg.OkDialog);
-            WaitForClosedForm<LongWaitDlg>();
+            // The command goes on waiting if the message was shown before the wait began
+            WaitForConditionUI(() =>
+            {
+                var longWaitDlg = FindOpenForm<LongWaitDlg>();
+                longWaitDlg?.CancelButton.PerformClick();
+                return longWaitDlg == null;
+            });
             RunUI(() => Assert.IsFalse(SkylineWindow.Document.IsLoaded));
+        }
+
+        /// <summary>
+        /// A command on a document which is not loaded waits for it, until the user cancels or the document is loaded.
+        /// </summary>
+        private void VerifyCommandWaitsForDocument(JsonToolServer server)
+        {
+            const int missedCleavages = 3;
+            string settingsArg = CommandArgs.ARG_PEPTIDE_MAX_MISSED_CLEAVAGES + missedCleavages.ToString();
+            var unloadedDocument = SkylineWindow.Document;
+            Assert.IsFalse(unloadedDocument.IsLoaded);
+
+            string canceledOutput = RunCommandWhileNotLoaded(server, settingsArg, dlg => dlg.CancelButton.PerformClick());
+            Assert.AreSame(unloadedDocument, SkylineWindow.Document);
+
+            string output = RunCommandWhileNotLoaded(server, settingsArg, dlg =>
+                Assert.IsTrue(SkylineWindow.SetDocument(unloadedDocument.ChangeSettings(
+                    unloadedDocument.Settings.ChangePeptideLibraries(libraries =>
+                        libraries.ChangeLibrarySpecs(Array.Empty<LibrarySpec>()))), unloadedDocument)));
+            Assert.AreEqual(missedCleavages,
+                SkylineWindow.Document.Settings.PeptideSettings.DigestSettings.MaxMissedCleavages);
+            Assert.IsFalse(SkylineWindow.Document.Settings.HasLibraries);
+            // The output of a command which was canceled says so
+            Assert.AreNotEqual(output, canceledOutput);
+        }
+
+        private string RunCommandWhileNotLoaded(JsonToolServer server, string arg, Action<LongWaitDlg> endWait)
+        {
+            string output = null;
+            Exception error = null;
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    output = server.RunCommand(arg);
+                }
+                catch (Exception exception)
+                {
+                    error = exception;
+                }
+            });
+            thread.Start();
+            var longWaitDlg = WaitForOpenForm<LongWaitDlg>();
+            WaitForConditionUI(() => Equals(longWaitDlg.Message,
+                MenusResources.RefineMenu_ShowReintegrateDialog_Waiting_for_document_to_finish_loading));
+            RunUI(() => endWait(longWaitDlg));
+            Assert.IsTrue(thread.Join(WAIT_TIME));
+            Assert.IsNull(error, error?.ToString());
+            return output;
+        }
+
+        /// <summary>
+        /// What a background loader changes while a command runs does not matter, but what the user changes does.
+        /// </summary>
+        private void VerifyDocumentChangedDuringCommand()
+        {
+            WaitForDocumentLoaded();
+            const int missedCleavages = 4;
+            ToolServiceCommandLine RunMissedCleavages()
+            {
+                ToolServiceCommandLine commandLine = null;
+                RunUI(() => commandLine = new ToolServiceCommandLine(SkylineWindow, new CommandStatusWriter(new StringWriter())));
+                Assert.AreEqual(0, commandLine.Run(new[] { CommandArgs.ARG_PEPTIDE_MAX_MISSED_CLEAVAGES + missedCleavages.ToString() }));
+                Assert.IsTrue(commandLine.IsDocumentModified);
+                return commandLine;
+            }
+
+            var document = SkylineWindow.Document;
+            using (var commandLine = RunMissedCleavages())
+            {
+                RunUI(() => SkylineWindow.ModifyDocument(@"Changed by the user", doc => doc.ChangeSettings(
+                    doc.Settings.ChangeTransitionFilter(filter => filter.ChangePeptideProductCharges(new[] { Adduct.SINGLY_PROTONATED, Adduct.DOUBLY_PROTONATED })))));
+                var changedDocument = SkylineWindow.Document;
+                Assert.AreNotSame(document, changedDocument);
+                RunUI(() => AssertEx.ThrowsException<InvalidOperationException>(() => commandLine.UpdateWindow()));
+                Assert.AreSame(changedDocument, SkylineWindow.Document);
+            }
+
+            using (var commandLine = RunMissedCleavages())
+            {
+                document = SkylineWindow.Document;
+                // As a loader does, without counting it as a change by the user
+                Assert.IsTrue(SkylineWindow.SetDocument(document.ChangeSettings(document.Settings.ChangePeptideIntegration(
+                    integration => integration.ChangeAutoTrain(PeptideIntegration.AutoTrainType.default_model))), document));
+                RunUI(() => commandLine.UpdateWindow());
+                Assert.AreEqual(missedCleavages,
+                    SkylineWindow.Document.Settings.PeptideSettings.DigestSettings.MaxMissedCleavages);
+            }
         }
 
         /// <summary>

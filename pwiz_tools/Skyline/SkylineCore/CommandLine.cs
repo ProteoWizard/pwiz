@@ -152,6 +152,14 @@ namespace pwiz.Skyline
         }
 
         /// <summary>
+        /// Returns the document for a command which neither opens nor creates one, or null if there is none.
+        /// </summary>
+        protected virtual SrmDocument GetCurrentDocument(CommandArgs commandArgs)
+        {
+            return _doc;
+        }
+
+        /// <summary>
         /// Returns false if the user canceled. Any other failure is an exception.
         /// </summary>
         protected virtual bool SaveDocument(CommandArgs commandArgs, string saveFile)
@@ -370,6 +378,8 @@ namespace pwiz.Skyline
             {
                 if (!commandArgs.CreateNewFile)
                     _out.WriteLine(Resources.CommandLine_OpenSkyFile_Opening_file___);
+                // If this throws, changes to the previous document must not end up in the one which replaced it.
+                _doc = null;
                 _doc = commandArgs.CreateNewFile
                     ? NewDocument(skylineFile, commandArgs.OverwriteExisting)
                     : OpenDocument(skylineFile);
@@ -385,6 +395,7 @@ namespace pwiz.Skyline
             else if (commandArgs.CreateNewFile)
             {
                 // --new without a path: only valid when running against a live Skyline instance
+                _doc = null;
                 _doc = NewDocument(null, false);
                 if (_doc == null)
                 {
@@ -393,10 +404,17 @@ namespace pwiz.Skyline
                 }
                 ResetBaselineDocument();
             }
-            else if (_doc == null)
+            else
             {
-                _out.WriteLine(SkylineResources.CommandLine_Run_Exiting___);
-                return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
+                bool wasModified = IsDocumentModified;
+                _doc = GetCurrentDocument(commandArgs);
+                if (_doc == null)
+                {
+                    _out.WriteLine(SkylineResources.CommandLine_Run_Exiting___);
+                    return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
+                }
+                if (!wasModified)
+                    ResetBaselineDocument();
             }
 
             TraceWarningListener traceWarningListener = new TraceWarningListener(_out);

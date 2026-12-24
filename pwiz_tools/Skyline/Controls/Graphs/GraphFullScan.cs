@@ -925,21 +925,21 @@ namespace pwiz.Skyline.Controls.Graphs
                 return;
             _rmis = null;
 
-
+            string peakTypeMessage = null;
             var peakType = _msDataFileScanHelper.ParsePeakTypeEnumName(Settings.Default.FullScanPeakType);
             if (peakType != PeakType.chromDefault)
             {
                 var requestedCentroids = (peakType == PeakType.centroided);
                 if (spectra[0].Centroided != requestedCentroids)
                 {
-                    MessageDlg.Show(this, string.Format(
+                    peakTypeMessage = string.Format(
                         GraphsResources.GraphFullScan_SetSpectraUI__peak_type_not_available,
                         _msDataFileScanHelper.GetPeakTypeLocalizedName(requestedCentroids
                             ? PeakType.centroided
                             : PeakType.profile),
                         _msDataFileScanHelper.GetPeakTypeLocalizedName(spectra[0].Centroided
                             ? PeakType.centroided
-                            : PeakType.profile)));
+                            : PeakType.profile));
 
                     this.comboBoxPeakType.SelectedIndexChanged -= this.comboBoxPeakType_SelectedIndexChanged;
                     Settings.Default.FullScanPeakType = PeakType.chromDefault.ToString();
@@ -976,6 +976,12 @@ namespace pwiz.Skyline.Controls.Graphs
 
             UpdateUI();
             FireZoomEvent();
+            if (peakTypeMessage != null)
+            {
+                // The graph has nothing left to do while the user reads the message
+                IsLoaded = true;
+                MessageDlg.Show(this, peakTypeMessage);
+            }
         }
 
         private void HandleLoadScanException(Exception ex)
@@ -986,8 +992,9 @@ namespace pwiz.Skyline.Controls.Graphs
         private void HandleLoadScanExceptionUI(Exception ex)
         {
             SetScanTitle(GraphsResources.GraphFullScan_LoadScan_Spectrum_unavailable);
-            MessageDlg.ShowException(this, ex);
+            // The graph has nothing left to do while the user reads the message
             IsLoaded = true;
+            MessageDlg.ShowException(this, ex);
         }
 
         private SrmDocument DocumentUI
