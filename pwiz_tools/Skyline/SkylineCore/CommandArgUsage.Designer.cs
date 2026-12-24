@@ -1258,7 +1258,7 @@ namespace pwiz.Skyline {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Create a new document using the current Skyline settings..
+        ///   Looks up a localized string similar to Create a new document using the default Skyline settings..
         /// </summary>
         public static string _new {
             get {
