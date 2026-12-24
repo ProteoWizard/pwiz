@@ -1636,6 +1636,13 @@ namespace pwiz.Skyline.Controls.Graphs
                         if(imAndCss.HasCollisionalCrossSection)
                             spectrumProperties.CCS = imAndCss.CollisionalCrossSectionSqA.Value.ToString(Formats.CCS);
                     }
+                    // Another scan type than that of the chromatogram which was clicked on may have been chosen
+                    var extractionRange = GetExtractionRange(transition);
+                    if (TransitionAppliesToScan(transition) && extractionRange.Width > 0)
+                    {
+                        spectrumProperties.ExtractionWindowTargetMz = extractionRange.Center.ToString(Formats.Mz);
+                        spectrumProperties.ExtractionWindowWidth = extractionRange.Width.ToString(Formats.Mz);
+                    }
                 }
                 if (hasIonMobilityDimension)
                 {
@@ -1698,19 +1705,6 @@ namespace pwiz.Skyline.Controls.Graphs
 
                 if (_documentContainer is SkylineWindow stateProvider)
                 {
-                    var selectedTransitionId = GraphSpectrum.SpectrumNodeSelection.GetCurrent(stateProvider).NodeTran?.Id;
-                    var selectedTransition = _msDataFileScanHelper.ScanProvider.Transitions.FirstOrDefault(t =>
-                        selectedTransitionId != null && ReferenceEquals(t.Id, selectedTransitionId) && TransitionAppliesToScan(t));
-                    if (selectedTransition != null)
-                    {
-                        var range = GetExtractionRange(selectedTransition);
-                        if (range.Width > 0)
-                        {
-                            spectrumProperties.ExtractionWindowTargetMz = range.Center.ToString(Formats.Mz);
-                            spectrumProperties.ExtractionWindowWidth = range.Width.ToString(Formats.Mz);
-                        }
-                    }
-
                     var chromSet = stateProvider.DocumentUI.Settings.MeasuredResults?.Chromatograms.FirstOrDefault(
                         chrom => chrom.ContainsFile(_msDataFileScanHelper.ScanProvider.DataFilePath));
                     spectrumProperties.ReplicateName = chromSet?.Name;

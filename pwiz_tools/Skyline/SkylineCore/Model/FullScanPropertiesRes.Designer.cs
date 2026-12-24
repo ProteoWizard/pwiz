@@ -241,7 +241,7 @@ namespace pwiz.Skyline.Model {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Center of the m/z range extracted from this spectrum for the selected transition..
+        ///   Looks up a localized string similar to Center of the m/z range extracted from this spectrum for the transition whose chromatogram was clicked..
         /// </summary>
         internal static string Description_ExtractionWindowTargetMz {
             get {
@@ -250,7 +250,7 @@ namespace pwiz.Skyline.Model {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Full width of the m/z range extracted from this spectrum for the selected transition..
+        ///   Looks up a localized string similar to Full width of the m/z range extracted from this spectrum for the transition whose chromatogram was clicked..
         /// </summary>
         internal static string Description_ExtractionWindowWidth {
             get {

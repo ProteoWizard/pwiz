@@ -205,7 +205,13 @@ namespace pwiz.SkylineTestFunctional
                                         extractorsWithChoice.Add(extractor);
                                 }
                             });
-                            VerifyProperties(nodeGroup, transitions.ToArray(), time);
+                            foreach (var nodeTran in transitions)
+                            {
+                                RunUI(() => Assert.IsTrue(SkylineWindow.GetGraphChrom(DATA_FILE_NAME).ShowFullScan(time, nodeTran.Id)));
+                                WaitForConditionUI(() => SkylineWindow.GraphFullScan.IsLoaded);
+                                WaitForGraphs();
+                                RunUI(() => VerifyProperties(GetExpectedRange(nodeGroup, nodeTran, time)));
+                            }
                         }
                     }
                 }
@@ -230,32 +236,13 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// Verifies that the property sheet describes the window of the transition selected in the
-        /// Targets tree, and has nothing about it when a precursor is selected.
+        /// Verifies that the property sheet describes the window of the transition whose chromatogram was clicked.
         /// </summary>
-        private void VerifyProperties(TransitionGroupDocNode nodeGroup, TransitionDocNode[] transitions, double retentionTime)
+        private static void VerifyProperties(ExtractionRange expectedRange)
         {
-            var precursorPath = SkylineWindow.SelectedPath;
-            VerifyWindowProperties(null);
-            foreach (var nodeTran in transitions)
-            {
-                RunUI(() => SkylineWindow.SelectedPath = new IdentityPath(precursorPath, nodeTran.Id));
-                WaitForGraphs();
-                VerifyWindowProperties(GetExpectedRange(nodeGroup, nodeTran, retentionTime));
-            }
-            RunUI(() => SkylineWindow.SelectedPath = precursorPath);
-            WaitForGraphs();
-            VerifyWindowProperties(null);
-        }
-
-        private static void VerifyWindowProperties(ExtractionRange? expectedRange)
-        {
-            RunUI(() =>
-            {
-                var properties = (FullScanProperties)SkylineWindow.GraphFullScan.MsGraphExtension.PropertiesSheet.SelectedObject;
-                Assert.AreEqual(expectedRange?.Center.ToString(Formats.Mz), properties.ExtractionWindowTargetMz);
-                Assert.AreEqual(expectedRange?.Width.ToString(Formats.Mz), properties.ExtractionWindowWidth);
-            });
+            var properties = (FullScanProperties)SkylineWindow.GraphFullScan.MsGraphExtension.PropertiesSheet.SelectedObject;
+            Assert.AreEqual(expectedRange.Center.ToString(Formats.Mz), properties.ExtractionWindowTargetMz);
+            Assert.AreEqual(expectedRange.Width.ToString(Formats.Mz), properties.ExtractionWindowWidth);
         }
 
         private static void VerifyExtractionBoxes(ExtractionRange[] expectedRanges)
