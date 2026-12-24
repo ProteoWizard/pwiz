@@ -49,7 +49,7 @@ using PeakType = pwiz.Skyline.Model.Results.MsDataFileScanHelper.PeakType;
 
 namespace pwiz.Skyline.Controls.Graphs
 {
-    public partial class GraphFullScan : DockableFormEx, IGraphContainer, IMzScalePlot, IMenuControlImplementer
+    public partial class GraphFullScan : DockableFormEx, IGraphContainer, IMzScalePlot, IMenuControlImplementer, IUpdatesAsynchronously
     {
         private const int MIN_DOT_RADIUS = 4;
         private const int MAX_DOT_RADIUS = 13;
@@ -913,7 +913,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 {
                     // The load is over even when there is nothing to draw: the file had no spectrum there, or the
                     // graph is hidden.
-                    IsLoaded = true;
+                    IsComplete = true;
                 }
             });
         }
@@ -979,7 +979,7 @@ namespace pwiz.Skyline.Controls.Graphs
             if (peakTypeMessage != null)
             {
                 // The graph has nothing left to do while the user reads the message
-                IsLoaded = true;
+                IsComplete = true;
                 MessageDlg.Show(this, peakTypeMessage);
             }
         }
@@ -993,7 +993,7 @@ namespace pwiz.Skyline.Controls.Graphs
         {
             SetScanTitle(GraphsResources.GraphFullScan_LoadScan_Spectrum_unavailable);
             // The graph has nothing left to do while the user reads the message
-            IsLoaded = true;
+            IsComplete = true;
             MessageDlg.ShowException(this, ex);
         }
 
@@ -1083,7 +1083,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 // No full scans can be displayed.
                 _graphHelper.SetErrorGraphItem(new UnavailableMSGraphItem());
                 // Taking the scan provider away drops a load that had not started
-                IsLoaded = true;
+                IsComplete = true;
             }
 
             UpdateUI(false);
@@ -1108,7 +1108,7 @@ namespace pwiz.Skyline.Controls.Graphs
             lblScanId.Text = (scanId+1).ToString(@"D");
 
             // SetSpectra or HandleLoadScanException is called when the load below ends
-            IsLoaded = false;
+            IsComplete = false;
 
             RunBackground(LoadingTextIfNoChange);
 
@@ -2306,7 +2306,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public void FireSelectedScanChanged(double retentionTime)
         {
-            IsLoaded = true;
+            IsComplete = true;
             var transitionId = _msDataFileScanHelper.CurrentTransition?.Id;
             SelectedScanChanged?.Invoke(this,
                 _msDataFileScanHelper.MsDataSpectra != null && transitionId != null
@@ -2319,7 +2319,7 @@ namespace pwiz.Skyline.Controls.Graphs
         /// False only while a spectrum is being loaded in the background. A load that fails or finds no spectrum
         /// ends it too, so this always becomes true again.
         /// </summary>
-        public bool IsLoaded { get; private set; } = true;
+        public bool IsComplete { get; private set; } = true;
 
         public void OnDocumentUIChanged(object sender, DocumentChangedEventArgs e)
         {

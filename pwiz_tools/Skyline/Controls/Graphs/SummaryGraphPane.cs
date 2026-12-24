@@ -69,6 +69,14 @@ namespace pwiz.Skyline.Controls.Graphs
         public GraphSummary GraphSummary { get; private set; }
         public PaneKey PaneKey { get; protected set; }
 
+        /// <summary>
+        /// True while something is being calculated in the background, after which this pane will be drawn again.
+        /// </summary>
+        public virtual bool IsUpdatePending
+        {
+            get { return false; }
+        }
+
         Rectangle ITipDisplayer.RectToScreen(Rectangle r)
         {
             if (!GraphSummary.GraphControl.IsDisposed)

@@ -156,7 +156,7 @@ namespace pwiz.SkylineTestFunctional
 
             var graphFullScan = WaitForOpenForm<GraphFullScan>();
             Assert.IsNotNull(graphFullScan);
-            WaitForConditionUI(() => graphFullScan.IsLoaded);
+            WaitForConditionUI(() => graphFullScan.IsComplete);
 
             // The opposite-polarity precursor must not be rendered for a positive scan. The crash fix
             // skips it when assigning spectrum points, but the curve/label/mass-error loops in

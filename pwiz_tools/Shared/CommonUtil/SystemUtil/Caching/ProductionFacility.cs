@@ -190,38 +190,13 @@ namespace pwiz.Common.SystemUtil.Caching
                 lock (Cache)
                 {
                     Result = result;
-                    _isNotifying = true;
                     _cancellationTokenSource?.Cancel();
                     listeners = _listeners.ToArray();
                 }
 
-                try
+                foreach (var listener in listeners)
                 {
-                    foreach (var listener in listeners)
-                    {
-                        listener.OnProductAvailable(Key, result);
-                    }
-                }
-                finally
-                {
-                    _isNotifying = false;
-                }
-            }
-
-            // True between setting the result and telling the last listener about it
-            private volatile bool _isNotifying;
-
-            public object Owner => null;
-
-            /// <summary>
-            /// True if <paramref name="owner"/> asked for this product and has not yet been given it.
-            /// </summary>
-            public bool IsAwaitedBy(object owner)
-            {
-                lock (Cache)
-                {
-                    return _listeners.Any(listener => ReferenceEquals(owner, listener.Owner) &&
-                                                      (Result == null || _isNotifying || listener.HasPendingNotifications));
+                    listener.OnProductAvailable(Key, result);
                 }
             }
 
@@ -258,7 +233,6 @@ namespace pwiz.Common.SystemUtil.Caching
                     {
                         try
                         {
-                            Cache.IncrementWaitingCount();
                             object value = Key.Producer.ProduceResult(progressCallback, Key.WorkParameter,
                                 _dependencyResultValues);
                             NotifyResultAvailable(ProductionResult.Success(value));
@@ -267,27 +241,11 @@ namespace pwiz.Common.SystemUtil.Caching
                         {
                             NotifyResultAvailable(ProductionResult.Error(ex));
                         }
-                        finally
-                        {
-                            Cache.DecrementWaitingCount();
-                        }
                     });
                 }
             }
 
             public ProductionResult Result { get; private set; }
-
-            public bool HasPendingNotifications
-            {
-                get
-                {
-                    lock (Cache)
-                    {
-                        return _listeners.Any(listener => listener.HasPendingNotifications);
-                    }
-
-                }
-            }
 
             public void OnProductStatusChanged(WorkOrder key, int progress)
             {
@@ -310,40 +268,6 @@ namespace pwiz.Common.SystemUtil.Caching
             }
             
             public int ProgressValue { get; private set; }
-        }
-
-        public bool IsWaiting()
-        {
-            lock (this)
-            {
-                return _waitingCount != 0 || _entries.Values.Any(entry=>entry.HasPendingNotifications);
-            }
-        }
-
-        /// <summary>
-        /// True if <paramref name="owner"/> is waiting for a product, whatever else is being produced.
-        /// </summary>
-        public bool IsWaiting(object owner)
-        {
-            lock (this)
-            {
-                return _entries.Values.Any(entry => entry.IsAwaitedBy(owner));
-            }
-        }
-
-        private int _waitingCount;
-        public int GetWaitingCount()
-        {
-            return _waitingCount;
-        }
-        public void IncrementWaitingCount()
-        {
-            Interlocked.Increment(ref _waitingCount);
-        }
-
-        public void DecrementWaitingCount()
-        {
-            Interlocked.Decrement(ref _waitingCount);
         }
     }
 }

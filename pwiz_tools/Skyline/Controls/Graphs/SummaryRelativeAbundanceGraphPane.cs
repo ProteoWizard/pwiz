@@ -697,6 +697,11 @@ namespace pwiz.Skyline.Controls.Graphs
             }
         }
 
+        public override bool IsUpdatePending
+        {
+            get { return _graphDataReceiver.IsWaiting || _labelLayoutRunner.IsPending; }
+        }
+
         public bool IsComplete
         {
             get

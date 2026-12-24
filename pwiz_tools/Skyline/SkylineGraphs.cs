@@ -30,7 +30,6 @@ using DigitalRune.Windows.Docking;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
-using pwiz.Common.SystemUtil.Caching;
 using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Alerts;
@@ -931,23 +930,23 @@ namespace pwiz.Skyline
                     throw new InvalidOperationException(
                         SkylineResources.SkylineWindow_IsGraphUpdatePending_Must_be_called_from_event_thread);
                 }
-                return _timerGraphs.Enabled || (_graphSpectrum != null && _graphSpectrum.IsGraphUpdatePending) || ProductionFacility.DEFAULT.IsWaiting() ||
-                       LabelLayoutRunner.AnyPending;
+                return _timerGraphs.Enabled || IncompleteForms.Any();
             }
         }
 
+        private static IEnumerable<Form> IncompleteForms
+        {
+            get { return FormUtil.OpenForms.Where(form => !form.IsDisposed && form is IUpdatesAsynchronously { IsComplete: false }); }
+        }
+
         /// <summary>
-        /// Returns true if <paramref name="graphForm"/> still needs to be updated to show the current selection,
-        /// whatever the other graphs are doing. Must be called on the event thread.
+        /// Returns true if this window has changes which it has not told <paramref name="graphForm"/> about yet. What
+        /// the form does after that is for <see cref="IUpdatesAsynchronously"/> to say. Must be called on the event thread.
         /// </summary>
         public bool IsUpdatePending(Control graphForm)
         {
             var queued = _timerGraphs.Enabled ? _timerGraphs.Tag as ICollection<IUpdatable> : null;
-            return queued?.Any(graph => ReferenceEquals(graph, graphForm)) == true ||
-                   (graphForm as GraphSpectrum)?.IsGraphUpdatePending == true ||
-                   (graphForm as GraphFullScan)?.IsLoaded == false ||
-                   ProductionFacility.DEFAULT.IsWaiting(graphForm) ||
-                   LabelLayoutRunner.IsPendingOn(graphForm);
+            return queued?.Any(graph => ReferenceEquals(graph, graphForm)) == true;
         }
 
         /// <summary>
@@ -975,12 +974,8 @@ namespace pwiz.Skyline
                     pending.Add(string.Format(@"graph update timer still enabled (interval {0} ms, {1} queued: {2})",
                         _timerGraphs.Interval, queued?.Count ?? 0, names));
                 }
-                if (_graphSpectrum != null && _graphSpectrum.IsGraphUpdatePending)
-                    pending.Add(@"spectrum graph still updating");
-                if (ProductionFacility.DEFAULT.IsWaiting())
-                    pending.Add(@"production facility still waiting");
-                if (LabelLayoutRunner.AnyPending)
-                    pending.Add(@"label layout still running");
+                pending.AddRange(IncompleteForms.Select(form =>
+                    string.Format(@"{0} '{1}' not complete", form.GetType().Name, form.Text)));
                 return pending.Count == 0 ? @"nothing pending" : string.Join(@", ", pending);
             }
         }

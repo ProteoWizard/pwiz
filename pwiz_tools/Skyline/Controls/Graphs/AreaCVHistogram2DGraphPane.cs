@@ -55,6 +55,11 @@ namespace pwiz.Skyline.Controls.Graphs
             _receiver = AreaCVGraphData.PRODUCER.RegisterCustomer(graphSummary, OnProductAvailable);
         }
 
+        public override bool IsUpdatePending
+        {
+            get { return _receiver.IsWaiting; }
+        }
+
 
         public int Items { get; private set; }
 

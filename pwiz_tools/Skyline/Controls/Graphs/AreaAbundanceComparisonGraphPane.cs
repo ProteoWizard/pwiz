@@ -97,6 +97,11 @@ namespace pwiz.Skyline.Controls.Graphs
             _graphDataReceiver.ProgressChange += UpdateProgressHandler;
         }
 
+        public override bool IsUpdatePending
+        {
+            get { return _graphDataReceiver.IsWaiting; }
+        }
+
         /// <summary>
         /// True when the graph has finished computing and displaying data for the current document.
         /// </summary>

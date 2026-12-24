@@ -117,7 +117,7 @@ namespace pwiz.SkylineTestFunctional
             string graphFormId = server.GetOpenForms().Single(form => form.Type == nameof(GraphFullScan)).Id;
             Assert.IsNotNull(server.GetGraphImageBytes(graphFormId));
             OkDialog(messageDlg, messageDlg.OkDialog);
-            WaitForConditionUI(() => SkylineWindow.GraphFullScan.IsLoaded);
+            WaitForConditionUI(() => SkylineWindow.GraphFullScan.IsComplete);
             File.Move(hiddenFilePath, dataFilePath);
         }
 
@@ -137,7 +137,7 @@ namespace pwiz.SkylineTestFunctional
         {
             RunUI(() =>
             {
-                Assert.IsTrue(SkylineWindow.GraphFullScan.IsLoaded);
+                Assert.IsTrue(SkylineWindow.GraphFullScan.IsComplete);
                 Assert.AreSame(transitionId, SkylineWindow.SelectedScanTransition);
             });
         }

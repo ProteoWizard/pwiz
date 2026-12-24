@@ -1100,7 +1100,7 @@ namespace pwiz.SkylineTestTutorial
                 SkylineWindow.GraphFullScan.LeftButton?.PerformClick();
             });
             WaitForGraphs();
-            WaitForConditionUI(() => SkylineWindow.GraphFullScan.IsLoaded);
+            WaitForConditionUI(() => SkylineWindow.GraphFullScan.IsComplete);
             RunUI(() =>
             {
                 currentProperties = msGraph.PropertiesSheet.SelectedObject as FullScanProperties;

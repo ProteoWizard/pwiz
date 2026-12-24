@@ -78,6 +78,20 @@ namespace pwiz.Skyline.UtilUI
     }
 
     /// <summary>
+    /// A form which might have updates pending: it can still be working on what it has been given to show, or waiting
+    /// to, after the call which gave it that has returned.
+    /// </summary>
+    public interface IUpdatesAsynchronously
+    {
+        /// <summary>
+        /// False while the form is still working on what it has been given to show. A form which has nothing to show,
+        /// or which failed, has no more work to do, and is complete. Call this on the event thread: on any other
+        /// thread the answer may be wrong, because the form can be changing at the same time.
+        /// </summary>
+        bool IsComplete { get; }
+    }
+
+    /// <summary>
     /// Implement if you need a graph to persist some information
     /// into the .view file
     /// </summary>

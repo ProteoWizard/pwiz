@@ -163,6 +163,11 @@ namespace pwiz.Skyline.Controls.Graphs
             _calcListener = NormalizedValueCalculator.PRODUCER.RegisterCustomer(graphSummary, OnNormalizedValueCalculatorAvailable);
         }
 
+        public override bool IsUpdatePending
+        {
+            get { return _calcListener.IsWaiting; }
+        }
+
         protected override void InitFromData(GraphData graphData)
         {
             base.InitFromData(graphData);

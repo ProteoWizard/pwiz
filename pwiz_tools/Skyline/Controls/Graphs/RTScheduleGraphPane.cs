@@ -91,6 +91,11 @@ namespace pwiz.Skyline.Controls.Graphs
             YAxis.Scale.Min = 0;
         }
 
+        public override bool IsUpdatePending
+        {
+            get { return !_dataCalculator.IsComplete; }
+        }
+
         public override void UpdateGraph(bool selectionChanged)
         {
             var inputData = InputData.MakeInputData(this);

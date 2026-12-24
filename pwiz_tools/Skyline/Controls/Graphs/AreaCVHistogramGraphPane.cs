@@ -54,6 +54,11 @@ namespace pwiz.Skyline.Controls.Graphs
             _receiver = AreaCVGraphData.PRODUCER.RegisterCustomer(graphSummary, () => graphSummary.UpdateUI());
         }
 
+        public override bool IsUpdatePending
+        {
+            get { return _receiver.IsWaiting; }
+        }
+
         public int Items { get { return GetTotalBars(); } }
 
         public override bool HasToolbar { get { return true; } }

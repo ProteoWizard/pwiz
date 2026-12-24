@@ -1279,7 +1279,13 @@ namespace pwiz.Skyline.ToolsUI
                 return;
             var mainWindow = JsonUiService.RequireMainWindow();
             EnsureCompleted(DialogWatcher.PerformActionUntil(mainWindow, null,
-                () => !mainWindow.IsUpdatePending(form), RequestCancellation));
+                () => IsUpToDate(mainWindow, form), RequestCancellation));
+        }
+
+        // Whether the form shows the current selection and view, and has nothing left to do in the background
+        private static bool IsUpToDate(SkylineWindow mainWindow, DockableFormEx form)
+        {
+            return !mainWindow.IsUpdatePending(form) && (form as IUpdatesAsynchronously)?.IsComplete != false;
         }
 
         // The geometry verbs go through the graph's UiActions, so what each one MEANS lives in one place and is
@@ -1317,7 +1323,7 @@ namespace pwiz.Skyline.ToolsUI
             // chromatogram draw the selection circle, so a graph read at once shows "Loading..." and no circle
             result = DialogWatcher.PerformActionUntil(mainWindow,
                 () => JsonUiService.ShowFullScan(mainWindow, retentionTime, transitionLocator),
-                () => mainWindow.GraphFullScan?.IsLoaded != false && !IsChromatogramUpdatePending(mainWindow),
+                () => mainWindow.GraphFullScan?.IsComplete != false && !IsChromatogramUpdatePending(mainWindow),
                 RequestCancellation);
             if (!result.Completed)
                 return result;
@@ -1330,7 +1336,7 @@ namespace pwiz.Skyline.ToolsUI
         private static bool IsChromatogramUpdatePending(SkylineWindow mainWindow)
         {
             var graphChrom = mainWindow.GetGraphChrom(mainWindow.SelectedGraphChromName);
-            return graphChrom != null && mainWindow.IsUpdatePending(graphChrom);
+            return graphChrom != null && !IsUpToDate(mainWindow, graphChrom);
         }
 
         // Both find the control the way set_value does (by the label/type GetControls reports). InvokeNow gates

@@ -129,6 +129,14 @@ namespace pwiz.Skyline.Controls
             _updateNodeStatesRequired = true;
         }
 
+        /// <summary>
+        /// True while the values which the tree shows are being calculated in the background.
+        /// </summary>
+        public bool IsUpdatePending
+        {
+            get { return _receiver?.IsWaiting == true; }
+        }
+
         public void InitializeTree(IDocumentUIContainer documentUIContainer)
         {            
             DocumentContainer = documentUIContainer;

@@ -38,36 +38,6 @@ namespace pwiz.Skyline.Controls.Graphs
         private const double MAX_LABELS_PER_CELL = 4.0;
         private const double MAX_LABEL_AREA_RATIO = 0.3;
 
-        private static readonly List<WeakReference<LabelLayoutRunner>> RUNNERS = new List<WeakReference<LabelLayoutRunner>>();
-
-        /// <summary>
-        /// True if any runner has a layout waiting or running. Used by tests to wait for labels to be
-        /// placed before checking or capturing a graph. Must be called on the event thread.
-        /// </summary>
-        public static bool AnyPending
-        {
-            get { return AnyRunner(runner => runner.IsPending); }
-        }
-
-        /// <summary>
-        /// True if a layout is waiting or running for a graph on <paramref name="form"/>. Must be called on the
-        /// event thread.
-        /// </summary>
-        public static bool IsPendingOn(System.Windows.Forms.Control form)
-        {
-            return AnyRunner(runner => runner.IsPending &&
-                                       form.Contains((runner._pendingRequest ?? runner._currentRequest).GraphControl));
-        }
-
-        private static bool AnyRunner(Func<LabelLayoutRunner, bool> predicate)
-        {
-            lock (RUNNERS)
-            {
-                RUNNERS.RemoveAll(r => !r.TryGetTarget(out _));
-                return RUNNERS.Any(r => r.TryGetTarget(out var runner) && predicate(runner));
-            }
-        }
-
         private Thread _labelLayoutWorkerThread;
         private CancellationTokenSource _labelLayoutCts;
         private IProgressStatus _labelLayoutStatus;
@@ -231,15 +201,6 @@ namespace pwiz.Skyline.Controls.Graphs
                     result.Add(point);
             }
             return result;
-        }
-
-        public LabelLayoutRunner()
-        {
-            lock (RUNNERS)
-            {
-                RUNNERS.RemoveAll(r => !r.TryGetTarget(out _));
-                RUNNERS.Add(new WeakReference<LabelLayoutRunner>(this));
-            }
         }
 
         /// <summary>

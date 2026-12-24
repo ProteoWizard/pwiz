@@ -30,7 +30,7 @@ using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Clustering
 {
-    public class DataboundGraph : DockableFormEx
+    public class DataboundGraph : DockableFormEx, IUpdatesAsynchronously
     {
         private BindingListSource _bindingListSource;
         private DataboundGridControl _databoundGridControl;

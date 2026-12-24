@@ -63,6 +63,11 @@ namespace pwiz.Skyline.Controls.Graphs
             Receiver.ProgressChange += UpdateProgressHandler;
         }
 
+        public override bool IsUpdatePending
+        {
+            get { return Receiver.IsWaiting; }
+        }
+
         public void UpdateProgressHandler()
         {
             if (Receiver.IsProcessing())

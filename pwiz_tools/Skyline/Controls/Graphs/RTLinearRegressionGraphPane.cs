@@ -504,6 +504,11 @@ namespace pwiz.Skyline.Controls.Graphs
 
             return anyChanges;
         }
+        public override bool IsUpdatePending
+        {
+            get { return _graphDataReceiver.IsWaiting; }
+        }
+
         public bool IsCalculating
         {
             get
