@@ -43,6 +43,9 @@ namespace pwiz.SkylineTest
         private static readonly Version CURRENT_VERSION = new Version(3, 6, 1, 10171);
         private static readonly Version NEWER_VERSION = new Version(3, 6, 1, 10172);
         private static readonly Version NEWEST_VERSION = new Version(3, 7, 0, 10173);
+        private const string FIRST_COMMIT = "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d";
+        private const string SECOND_COMMIT = "9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c";
+        private const string UNLISTED_COMMIT = "0123456789abcdef0123456789abcdef01234567";
 
         private PublishedVersionChecker _checker;
         private DateTime _now;
@@ -160,6 +163,7 @@ namespace pwiz.SkylineTest
             VerifyRecord(notice, NEWEST_VERSION, true);
 
             TestCommandLine(folder);
+            VerifySecondReleaseOfDay(folder);
 
             // No temporary file is left beside the record, and one that a process left
             // behind long ago is removed by the next check
@@ -367,6 +371,64 @@ namespace pwiz.SkylineTest
             {
                 InstallerRun = installerPath;
             }
+        }
+
+        /// <summary>
+        /// A second release of one day has the version of the first and another commit. It is
+        /// newer only for a copy built from a commit the manifest lists as one it took the
+        /// place of, and its installers are the ones the manifest names for it, which a later
+        /// run knows from the record.
+        /// </summary>
+        private void VerifySecondReleaseOfDay(string folder)
+        {
+            string productName = PRODUCT_NAME + @" Commit";
+            string firstShort = FIRST_COMMIT.Substring(0, PublishedRelease.SHORT_COMMIT_LENGTH);
+            string secondShort = SECOND_COMMIT.Substring(0, PublishedRelease.SHORT_COMMIT_LENGTH);
+            var checker = new PublishedVersionChecker(productName, INSTALL_URL, NEWER_VERSION) { CurrentCommit = firstShort };
+            string firstInstaller = checker.GetInstallerFileName(NEWER_VERSION);
+            string secondInstaller = productName + @"-Setup-" + NEWER_VERSION + @"-" + secondShort + @".exe";
+            string secondNoRuntime = productName + @"-NoNetRuntime-Setup-" + NEWER_VERSION + @"-" + secondShort + @".exe";
+            string json = "{ \"format\": 1, \"version\": \"" + NEWER_VERSION + "\", \"commit\": \"" + SECOND_COMMIT + "\", \"releases\": [ " +
+                          "{ \"version\": \"" + NEWER_VERSION + "\", \"commit\": \"" + SECOND_COMMIT + "\", \"files\": [ " +
+                          "{ \"name\": \"" + secondNoRuntime + "\", \"kind\": \"installer\", \"platform\": \"win-x64\", \"runtime\": \"none\" }, " +
+                          "{ \"name\": \"" + secondInstaller + "\", \"kind\": \"installer\", \"platform\": \"win-x64\" } ] }, " +
+                          "{ \"version\": \"" + NEWER_VERSION + "\", \"commit\": \"" + FIRST_COMMIT + "\", \"files\": [ " +
+                          "{ \"name\": \"" + firstInstaller + "\", \"kind\": \"installer\", \"platform\": \"win-x64\" } ] }, " +
+                          "{ \"version\": \"" + CURRENT_VERSION + "\", \"commit\": \"" + UNLISTED_COMMIT + "\", \"files\": [] } ] }";
+            var notice = new UpdateNotice(checker, folder) { UtcNow = () => _now };
+            var manifestUri = checker.ManifestUri;
+            using (new HttpClientTestHelper(new HttpClientTestBehavior
+                   {
+                       ResponseFactory = uri => Equals(uri, manifestUri) ? new MemoryStream(Encoding.UTF8.GetBytes(json)) : null
+                   }))
+            {
+                Assert.AreEqual(NEWER_VERSION, checker.CheckForNewerVersion());
+                Assert.AreEqual(secondInstaller, checker.GetInstallerFileName(NEWER_VERSION));
+                Assert.AreEqual(NEWER_VERSION, notice.Refresh());
+            }
+
+            // A later run, and one of an installation without its own .NET runtime
+            var laterChecker = new PublishedVersionChecker(productName, INSTALL_URL, NEWER_VERSION) { CurrentCommit = firstShort };
+            var laterNotice = new UpdateNotice(laterChecker, folder) { UtcNow = () => _now };
+            var newer = laterNotice.GetNewerRelease();
+            Assert.IsNotNull(newer);
+            Assert.AreEqual(SECOND_COMMIT, newer.Commit);
+            Assert.AreEqual(firstInstaller, laterChecker.GetInstallerFileName(NEWER_VERSION));
+            Assert.AreEqual(secondInstaller, laterChecker.GetInstallerFileName(newer));
+            laterChecker.NoNetRuntime = true;
+            Assert.AreEqual(secondNoRuntime, laterChecker.GetInstallerFileName(newer));
+
+            // Not for the second release itself, a copy that does not know its commit, or one
+            // the manifest does not list under this version, such as a build of a developer
+            foreach (string commit in new[] { SECOND_COMMIT, secondShort, null, string.Empty, UNLISTED_COMMIT })
+            {
+                laterChecker.CurrentCommit = commit;
+                Assert.IsNull(laterNotice.GetNewerRelease());
+            }
+            // An older version is told of it whatever its commit
+            laterChecker.CurrentVersion = CURRENT_VERSION;
+            Assert.AreEqual(NEWER_VERSION, laterNotice.GetNewerVersion());
+            File.Delete(notice.RecordPath);
         }
 
         private static void VerifyRecord(UpdateNotice notice, Version expectedNewer, bool expectedDue)

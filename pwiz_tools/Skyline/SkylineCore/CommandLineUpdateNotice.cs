@@ -118,6 +118,7 @@ namespace pwiz.Skyline
                     commandName = DEFAULT_COMMAND_NAME;
                 var checker = new PublishedVersionChecker(productName, installUrl, currentVersion)
                 {
+                    CurrentCommit = Install.GitHash,
                     // The same installer as the one that made this installation
                     NoNetRuntime = new PrivateDotNetRuntime().Folder == null,
                     CurrentUserInstallation = UninstallRegistry.IsCurrentUserInstallationFolder(folder)

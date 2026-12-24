@@ -144,11 +144,13 @@ namespace pwiz.Osprey
             var installation = UninstallRegistry.FindEntry(folder);
             var checker = new PublishedVersionChecker(PRODUCT_NAME, OspreyEnvironment.InstallUrl ?? INSTALL_URL, version)
             {
+                CurrentCommit = OspreyVersion.GitHash,
                 CurrentUserInstallation = installation != null && installation.IsCurrentUser
             };
             var update = Create(checker, RecordFolder);
             string runtime = PackageRuntime ?? (OperatingSystem.IsWindows() ? RID_WINDOWS : RID_LINUX);
             update.GetDownloadFileName = published => PRODUCT_NAME + @"-" + published + @"-" + runtime + ZIP_EXTENSION;
+            update.DownloadPlatform = runtime;
             update.CanRunInstaller = installation != null;
             if (installation == null)
                 return update;
@@ -168,6 +170,10 @@ namespace pwiz.Osprey
                     GetVersionSpecificArguments(folder, version, published, installation.SelectedTasks);
                 // Once it is there, it is neither installed again nor told of
                 update.FindInstalledVersion = published => FindVersionSpecificFolder(installation, version, published);
+                // Only a later commit of this version replaces the files of this folder
+                update.GetRunningPrograms = () => Equals(checker.LastManifest?.Version, version)
+                    ? CommandLineUpdate.FindProgramsRunningFrom(folder)
+                    : Array.Empty<string>();
             }
             return update;
         }

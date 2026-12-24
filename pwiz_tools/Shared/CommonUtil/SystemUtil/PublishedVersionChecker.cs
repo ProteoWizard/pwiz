@@ -33,9 +33,12 @@ namespace pwiz.Common.SystemUtil
     /// Finds out whether a newer version of a product than this one has been published. A
     /// product is published in a folder (its install URL) that holds a manifest named for it,
     /// ProductName.json, and the files of each version. The manifest's "version" property is
-    /// the current version: <code>{ "version": "26.1.1.260" }</code>. Whatever else the
-    /// manifest holds is ignored here, so the file can grow without breaking installed copies.
-    /// Nothing in this class depends on the product or on a user interface.
+    /// the current version: <code>{ "version": "26.1.1.260" }</code>. A manifest that lists
+    /// its releases names the commit each was built from, and then a release of the running
+    /// version built from a later commit is newer too (see <see cref="PublishedRelease"/>).
+    /// Whatever else the manifest holds is ignored here, so the file can grow without
+    /// breaking installed copies. Nothing in this class depends on the product or on a user
+    /// interface.
     /// </summary>
     public class PublishedVersionChecker
     {
@@ -57,6 +60,12 @@ namespace pwiz.Common.SystemUtil
         /// published version counts as newer.
         /// </summary>
         public Version CurrentVersion { get; set; }
+
+        /// <summary>
+        /// The Git commit the running version was built from, as much of its hash as is
+        /// known, or null. Two releases of one day have one version and differ only in this.
+        /// </summary>
+        public string CurrentCommit { get; set; }
 
         /// <summary>
         /// The folder the manifest and the files of each version are published in.
@@ -82,14 +91,18 @@ namespace pwiz.Common.SystemUtil
         }
 
         /// <summary>
-        /// The published version when it is newer than this one, otherwise null.
+        /// The published version when it is newer than this one, otherwise null. It is this
+        /// one's own version when the current release is a later commit of the same day.
         /// </summary>
         public Version CheckForNewerVersion()
         {
-            var publishedVersion = DownloadPublishedVersion();
-            if (CurrentVersion == null || publishedVersion.CompareTo(CurrentVersion) > 0)
-                return publishedVersion;
-            return null;
+            var published = DownloadManifest().Current;
+            return IsNewer(published) ? published.Version : null;
+        }
+
+        public bool IsNewer(PublishedRelease published)
+        {
+            return published.IsNewerThan(CurrentVersion, CurrentCommit);
         }
 
         public Version DownloadPublishedVersion()
@@ -173,8 +186,28 @@ namespace pwiz.Common.SystemUtil
         /// <summary>
         /// A version's installer is ProductName-Setup-version.exe, which carries its own .NET
         /// runtime, or ProductName-NoNetRuntime-Setup-version.exe, which needs one installed.
+        /// The current release's installer is the one the manifest last downloaded names for
+        /// it, since a second release of one day is published under another name.
         /// </summary>
         public string GetInstallerFileName(Version version)
+        {
+            var current = LastManifest?.Current;
+            return current != null && Equals(current.Version, version)
+                ? GetInstallerFileName(current)
+                : GetVersionInstallerFileName(version);
+        }
+
+        /// <summary>
+        /// The installer of a release, of the kind this installation was made by: as the
+        /// release names it, or as its version does when the release lists no files.
+        /// </summary>
+        public string GetInstallerFileName(PublishedRelease release)
+        {
+            return release.GetFileName(PublishedFile.KIND_INSTALLER, null, NoNetRuntime) ??
+                   GetVersionInstallerFileName(release.Version);
+        }
+
+        private string GetVersionInstallerFileName(Version version)
         {
             string variant = NoNetRuntime ? NO_NET_RUNTIME_INFIX : string.Empty;
             return ProductName + variant + INSTALLER_INFIX + version + INSTALLER_EXTENSION;
@@ -230,25 +263,30 @@ namespace pwiz.Common.SystemUtil
     }
 
     /// <summary>
-    /// What a product's manifest says is published: the current version, which is all an
-    /// older manifest holds, and for each file of each release still published its SHA-256.
+    /// What a product's manifest says is published: the current release, which is only a
+    /// version in an older manifest, and for each file of each release still published its
+    /// SHA-256.
     /// </summary>
     public class PublishedManifest
     {
+        private const string COMMIT_PROPERTY = "commit";
         private const string RELEASES_PROPERTY = "releases";
         private const string FILES_PROPERTY = "files";
-        private const string NAME_PROPERTY = "name";
-        private const string SHA256_PROPERTY = "sha256";
 
         private readonly Dictionary<string, string> _sha256ByFileName;
 
-        private PublishedManifest(Version version, Dictionary<string, string> sha256ByFileName)
+        private PublishedManifest(PublishedRelease current, Dictionary<string, string> sha256ByFileName)
         {
-            Version = version;
+            Current = current;
             _sha256ByFileName = sha256ByFileName;
         }
 
-        public Version Version { get; }
+        public Version Version { get { return Current.Version; } }
+
+        /// <summary>
+        /// The release the manifest names as current. Never null.
+        /// </summary>
+        public PublishedRelease Current { get; }
 
         /// <summary>
         /// The SHA-256 the manifest gives for a file, in hexadecimal, or null when it lists
@@ -267,18 +305,181 @@ namespace pwiz.Common.SystemUtil
         {
             var manifest = JObject.Parse(json);
             var version = Version.Parse(manifest.Value<string>(PublishedVersionChecker.VERSION_PROPERTY));
+            string commit = ReadString(manifest, COMMIT_PROPERTY);
             var sha256ByFileName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            IList<PublishedFile> currentFiles = null;
+            var earlierCommits = new List<string>();
             foreach (var release in (manifest[RELEASES_PROPERTY] as JArray)?.OfType<JObject>() ?? Enumerable.Empty<JObject>())
             {
-                foreach (var file in (release[FILES_PROPERTY] as JArray)?.OfType<JObject>() ?? Enumerable.Empty<JObject>())
+                var files = ((release[FILES_PROPERTY] as JArray)?.OfType<JObject>() ?? Enumerable.Empty<JObject>())
+                    .Select(PublishedFile.FromJson).Where(file => file != null).ToList();
+                foreach (var file in files.Where(file => !string.IsNullOrEmpty(file.Sha256)))
+                    sha256ByFileName[file.Name] = file.Sha256;
+                // The releases of the current version: the current one, which the manifest
+                // names by its commit or else lists first, and those it took the place of
+                if (!Version.TryParse(ReadString(release, PublishedVersionChecker.VERSION_PROPERTY), out var releaseVersion) ||
+                    !Equals(releaseVersion, version))
                 {
-                    string name = file[NAME_PROPERTY]?.Type == JTokenType.String ? file.Value<string>(NAME_PROPERTY) : null;
-                    string sha256 = file[SHA256_PROPERTY]?.Type == JTokenType.String ? file.Value<string>(SHA256_PROPERTY) : null;
-                    if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(sha256))
-                        sha256ByFileName[name] = sha256;
+                    continue;
                 }
+                string releaseCommit = ReadString(release, COMMIT_PROPERTY);
+                bool isCurrent = currentFiles == null &&
+                                 (commit == null || PublishedRelease.IsSameCommit(commit, releaseCommit));
+                if (isCurrent)
+                    currentFiles = files;
+                else if (!string.IsNullOrEmpty(releaseCommit))
+                    earlierCommits.Add(releaseCommit);
             }
-            return new PublishedManifest(version, sha256ByFileName);
+            return new PublishedManifest(new PublishedRelease(version, commit, earlierCommits, currentFiles), sha256ByFileName);
+        }
+
+        internal static string ReadString(JObject json, string property)
+        {
+            return json[property]?.Type == JTokenType.String ? json.Value<string>(property) : null;
+        }
+    }
+
+    /// <summary>
+    /// A release as its manifest lists it: the version, the Git commit it was built from and
+    /// its files. The commit is what tells two releases of one day apart, since the version
+    /// counts days. A release is newer than a running copy of its own version only when the
+    /// manifest also lists the commit that copy was built from, as one this release took
+    /// the place of. A copy the manifest does not list, such as a build of a developer or a
+    /// release that was withdrawn, is left as it is.
+    /// </summary>
+    public class PublishedRelease
+    {
+        public const int SHORT_COMMIT_LENGTH = 10;
+        private const int MIN_COMMIT_LENGTH = 7;
+
+        public PublishedRelease(Version version, string commit = null, IEnumerable<string> earlierCommits = null,
+            IEnumerable<PublishedFile> files = null)
+        {
+            Version = version;
+            Commit = string.IsNullOrEmpty(commit) ? null : commit;
+            EarlierCommits = (earlierCommits ?? Enumerable.Empty<string>()).ToArray();
+            Files = (files ?? Enumerable.Empty<PublishedFile>()).ToArray();
+        }
+
+        public Version Version { get; }
+
+        /// <summary>
+        /// The hash of the commit, or null in a manifest that names none.
+        /// </summary>
+        public string Commit { get; }
+
+        /// <summary>
+        /// The commits of the other releases of this version the manifest lists.
+        /// </summary>
+        public IList<string> EarlierCommits { get; }
+
+        public IList<PublishedFile> Files { get; }
+
+        public bool IsNewerThan(Version currentVersion, string currentCommit)
+        {
+            if (currentVersion == null)
+                return true;
+            int compare = Version.CompareTo(currentVersion);
+            if (compare != 0)
+                return compare > 0;
+            return !IsSameCommit(Commit, currentCommit) &&
+                   EarlierCommits.Any(earlier => IsSameCommit(earlier, currentCommit));
+        }
+
+        /// <summary>
+        /// The name of the file of a kind, for a platform when one is given, that carries
+        /// its own .NET runtime or needs one installed, or null when no such file is listed.
+        /// </summary>
+        public string GetFileName(string kind, string platform, bool noNetRuntime)
+        {
+            return Files.FirstOrDefault(file => Equals(file.Kind, kind) &&
+                                                (platform == null || Equals(file.Platform, platform)) &&
+                                                file.NoNetRuntime == noNetRuntime)?.Name;
+        }
+
+        /// <summary>
+        /// The version, followed by the short hash of the commit when the version alone would
+        /// not tell this release from the other one in a sentence.
+        /// </summary>
+        public static string GetVersionText(Version version, string commit, bool withCommit)
+        {
+            if (!withCommit || string.IsNullOrEmpty(commit))
+                return version.ToString();
+            return version + @"-" + (commit.Length > SHORT_COMMIT_LENGTH ? commit.Substring(0, SHORT_COMMIT_LENGTH) : commit);
+        }
+
+        /// <summary>
+        /// Whether two hashes name one commit, either of which may be only the start of it.
+        /// </summary>
+        public static bool IsSameCommit(string commit, string otherCommit)
+        {
+            if (string.IsNullOrEmpty(commit) || string.IsNullOrEmpty(otherCommit))
+                return false;
+            if (Math.Min(commit.Length, otherCommit.Length) < MIN_COMMIT_LENGTH)
+                return false;
+            return commit.StartsWith(otherCommit, StringComparison.OrdinalIgnoreCase) ||
+                   otherCommit.StartsWith(commit, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>
+    /// A file of a release as its manifest lists it.
+    /// </summary>
+    public class PublishedFile
+    {
+        public const string KIND_INSTALLER = "installer";
+        public const string KIND_ZIP = "zip";
+        private const string NAME_PROPERTY = "name";
+        private const string KIND_PROPERTY = "kind";
+        private const string PLATFORM_PROPERTY = "platform";
+        private const string RUNTIME_PROPERTY = "runtime";
+        private const string RUNTIME_NONE = "none";
+        private const string SHA256_PROPERTY = "sha256";
+
+        public PublishedFile(string name, string kind, string platform, bool noNetRuntime, string sha256 = null)
+        {
+            Name = name;
+            Kind = kind;
+            Platform = platform;
+            NoNetRuntime = noNetRuntime;
+            Sha256 = sha256;
+        }
+
+        public string Name { get; }
+        public string Kind { get; }
+        public string Platform { get; }
+        /// <summary>
+        /// Whether the file needs a .NET runtime installed on the machine.
+        /// </summary>
+        public bool NoNetRuntime { get; }
+        public string Sha256 { get; }
+
+        /// <summary>
+        /// Null for an entry without a name.
+        /// </summary>
+        public static PublishedFile FromJson(JObject json)
+        {
+            string name = PublishedManifest.ReadString(json, NAME_PROPERTY);
+            if (string.IsNullOrEmpty(name))
+                return null;
+            return new PublishedFile(name, PublishedManifest.ReadString(json, KIND_PROPERTY),
+                PublishedManifest.ReadString(json, PLATFORM_PROPERTY),
+                Equals(PublishedManifest.ReadString(json, RUNTIME_PROPERTY), RUNTIME_NONE),
+                PublishedManifest.ReadString(json, SHA256_PROPERTY));
+        }
+
+        public JObject ToJson()
+        {
+            var json = new JObject { { NAME_PROPERTY, Name } };
+            if (Kind != null)
+                json.Add(KIND_PROPERTY, Kind);
+            if (Platform != null)
+                json.Add(PLATFORM_PROPERTY, Platform);
+            if (NoNetRuntime)
+                json.Add(RUNTIME_PROPERTY, RUNTIME_NONE);
+            if (Sha256 != null)
+                json.Add(SHA256_PROPERTY, Sha256);
+            return json;
         }
     }
 }

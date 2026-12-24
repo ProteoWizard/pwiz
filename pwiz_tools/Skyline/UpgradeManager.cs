@@ -249,6 +249,9 @@ namespace pwiz.Skyline
                                 versionCurrent.Minor != versionAvailable.Minor;
             bool isRelease = versionAvailable.Build == 0;
 
+            // A later release of the same day has the same version, and only its commit to show
+            if (Equals(versionCurrent, versionAvailable))
+                return PublishedRelease.GetVersionText(versionAvailable, Checker.LastManifest?.Current.Commit, true);
             if (majorUpgrade && isRelease)
                 return string.Format(@"{0}.{1}", versionAvailable.Major, versionAvailable.Minor);
             return versionAvailable.ToString();

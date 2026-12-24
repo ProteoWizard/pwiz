@@ -41,6 +41,7 @@ namespace pwiz.Skyline.UtilUI
         public UpdateChecker() : base(GetProductName(), Settings.Default.InstallUrl, GetCurrentVersion())
         {
             var assembly = typeof(Program).Assembly;
+            CurrentCommit = Install.GitHash;
             string channel = GetChannel();
             // Only a Skyline that the installer put where it runs from is offered the published
             // one; a build output or a copied folder has no installation to upgrade.

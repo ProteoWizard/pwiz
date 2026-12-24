@@ -100,6 +100,13 @@ namespace pwiz.Common.SystemUtil
         public Func<Version, string> GetDownloadFileName { get; set; }
 
         /// <summary>
+        /// The platform of the zip file such a copy is sent to, as the manifest names it. A
+        /// release that lists that file is the better source of its name, since a second
+        /// release of one day is published under another name. None when null.
+        /// </summary>
+        public string DownloadPlatform { get; set; }
+
+        /// <summary>
         /// The arguments of the product's own installer that keep the kind of installation
         /// this one is, for the version being installed. None when null.
         /// </summary>
@@ -144,11 +151,11 @@ namespace pwiz.Common.SystemUtil
             if (HasAnswered)
                 return;
             Notice.WaitForRefresh(RefreshWait);
-            var newerVersion = Notice.GetNewerVersion();
-            if (newerVersion == null || FindInstalledVersion?.Invoke(newerVersion) != null)
+            var newer = Notice.GetNewerRelease();
+            if (newer == null || FindInstalled(newer) != null)
                 return;
             writer.WriteLine();
-            WriteAvailable(writer, newerVersion);
+            WriteAvailable(writer, newer);
             writer.WriteLine(MessageResources.CommandLineUpdate_WriteNotice_To_turn_off_this_notice___0_,
                 GetCommand(NoticeOffArgument));
         }
@@ -160,10 +167,10 @@ namespace pwiz.Common.SystemUtil
         public bool CheckNow(TextWriter writer)
         {
             HasAnswered = true;
-            if (!TryGetNewerVersion(writer, out var newerVersion))
+            if (!TryGetNewerRelease(writer, out var newer))
                 return false;
-            if (newerVersion != null)
-                WriteAvailable(writer, newerVersion);
+            if (newer != null)
+                WriteAvailable(writer, newer);
             return true;
         }
 
@@ -187,11 +194,12 @@ namespace pwiz.Common.SystemUtil
         public bool Update(TextWriter writer)
         {
             HasAnswered = true;
-            if (!TryGetNewerVersion(writer, out var newerVersion))
+            if (!TryGetNewerRelease(writer, out var newer))
                 return false;
-            if (newerVersion == null)
+            if (newer == null)
                 return true;
-            string installedFolder = FindInstalledVersion?.Invoke(newerVersion);
+            var newerVersion = newer.Version;
+            string installedFolder = FindInstalled(newer);
             if (installedFolder != null)
             {
                 writer.WriteLine(MessageResources.CommandLineUpdate_Update__0___1__is_already_installed_in__2_,
@@ -201,13 +209,13 @@ namespace pwiz.Common.SystemUtil
             if (!CanRunInstaller)
             {
                 writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__This_copy_of__0__was_not_installed_by_its_installer_and_cannot_upgrade_itself__Download__1_,
-                    _checker.ProductName, GetDownloadUri(newerVersion).AbsoluteUri);
+                    _checker.ProductName, GetDownloadUri(newer).AbsoluteUri);
                 return false;
             }
             if (!CanReplaceInstallation)
             {
                 writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__This_copy_of__0__was_installed_for_all_users__To_upgrade_it__run_this_command_as_an_administrator__or_download__1_,
-                    _checker.ProductName, _checker.GetInstallerUri(newerVersion).AbsoluteUri);
+                    _checker.ProductName, _checker.GetPublishedUri(_checker.GetInstallerFileName(newer)).AbsoluteUri);
                 return false;
             }
             var runningPrograms = GetRunningPrograms();
@@ -218,7 +226,9 @@ namespace pwiz.Common.SystemUtil
                 return false;
             }
 
-            string installerName = _checker.GetInstallerFileName(newerVersion);
+            // The checker gives the version's installer the same name: the name the manifest
+            // just read has for it
+            string installerName = _checker.GetInstallerFileName(newer);
             writer.WriteLine(MessageResources.CommandLineUpdate_Update_Downloading__0_, installerName);
             string installerPath;
             try
@@ -270,7 +280,8 @@ namespace pwiz.Common.SystemUtil
                 writer.WriteLine(refusal, installerName);
                 return false;
             }
-            writer.WriteLine(MessageResources.CommandLineUpdate_Update_Installing__0___1_, _checker.ProductName, newerVersion);
+            writer.WriteLine(MessageResources.CommandLineUpdate_Update_Installing__0___1_, _checker.ProductName,
+                GetVersionText(newer));
             return true;
         }
 
@@ -354,15 +365,15 @@ namespace pwiz.Common.SystemUtil
 
         /// <summary>
         /// Asks what is published. False when that failed, which has been written; otherwise
-        /// the newer version, or null when this is the latest, which has been written too.
+        /// the newer release, or null when this is the latest, which has been written too.
         /// </summary>
-        private bool TryGetNewerVersion(TextWriter writer, out Version newerVersion)
+        private bool TryGetNewerRelease(TextWriter writer, out PublishedRelease newer)
         {
-            newerVersion = null;
-            Version published;
+            newer = null;
+            PublishedRelease published;
             try
             {
-                published = Notice.Refresh();
+                published = Notice.RefreshRelease();
             }
             catch (Exception x)
             {
@@ -371,25 +382,54 @@ namespace pwiz.Common.SystemUtil
                 return false;
             }
 
-            var current = _checker.CurrentVersion;
-            if (current == null || published.CompareTo(current) > 0)
-                newerVersion = published;
+            if (_checker.IsNewer(published))
+                newer = published;
             else
-                writer.WriteLine(MessageResources.CommandLineUpdate_TryGetNewerVersion__0___1__is_the_latest_version_, _checker.ProductName, current);
+                writer.WriteLine(MessageResources.CommandLineUpdate_TryGetNewerVersion__0___1__is_the_latest_version_,
+                    _checker.ProductName, _checker.CurrentVersion);
             return true;
         }
 
-        private void WriteAvailable(TextWriter writer, Version newerVersion)
+        private void WriteAvailable(TextWriter writer, PublishedRelease newer)
         {
-            writer.WriteLine(MessageResources.CommandLineUpdate_WriteAvailable__0___1__is_available_, _checker.ProductName, newerVersion);
+            writer.WriteLine(MessageResources.CommandLineUpdate_WriteAvailable__0___1__is_available_, _checker.ProductName,
+                GetVersionText(newer));
             // A copy that cannot upgrade itself is told where the newer one is
             writer.WriteLine(MessageResources.CommandLineUpdate_WriteAvailable_To_upgrade_from__0____1_,
-                _checker.CurrentVersion, CanRunInstaller ? GetCommand(UpdateArgument) : GetDownloadUri(newerVersion).AbsoluteUri);
+                PublishedRelease.GetVersionText(_checker.CurrentVersion, _checker.CurrentCommit, IsSameVersion(newer)),
+                CanRunInstaller ? GetCommand(UpdateArgument) : GetDownloadUri(newer).AbsoluteUri);
         }
 
-        private Uri GetDownloadUri(Version version)
+        /// <summary>
+        /// Whether the release is a later commit of the version that is running, which then
+        /// takes the commit to tell from it.
+        /// </summary>
+        private bool IsSameVersion(PublishedRelease newer)
         {
-            return _checker.GetPublishedUri(GetDownloadFileName?.Invoke(version) ?? _checker.GetInstallerFileName(version));
+            return Equals(newer.Version, _checker.CurrentVersion);
+        }
+
+        private string GetVersionText(PublishedRelease newer)
+        {
+            return PublishedRelease.GetVersionText(newer.Version, newer.Commit, IsSameVersion(newer));
+        }
+
+        /// <summary>
+        /// Where the release is installed beside this one, or null. A later commit of the
+        /// running version is not: what is installed under that version is this copy.
+        /// </summary>
+        private string FindInstalled(PublishedRelease newer)
+        {
+            return IsSameVersion(newer) ? null : FindInstalledVersion?.Invoke(newer.Version);
+        }
+
+        private Uri GetDownloadUri(PublishedRelease newer)
+        {
+            string fileName = DownloadPlatform == null
+                ? null
+                : newer.GetFileName(PublishedFile.KIND_ZIP, DownloadPlatform, false);
+            return _checker.GetPublishedUri(fileName ?? GetDownloadFileName?.Invoke(newer.Version) ??
+                                            _checker.GetInstallerFileName(newer));
         }
 
         private string GetCommand(string argument)

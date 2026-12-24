@@ -22,6 +22,7 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using Newtonsoft.Json.Linq;
 
@@ -37,8 +38,11 @@ namespace pwiz.Common.SystemUtil
     /// the version would otherwise never learn anything; past that moment it leaves the
     /// record as it was and a later run checks again.
     ///
-    /// The record holds the latest version seen, not whether it is newer, so that it stops
-    /// applying by itself once the newer version is the one running. It holds when the answer
+    /// The record holds the latest release seen, not whether it is newer, so that it stops
+    /// applying by itself once the newer version is the one running. With the version it
+    /// holds what tells a second release of one day from the first and where its files are:
+    /// the commit, the commits it took the place of and the names of its files, as the
+    /// manifest gives them (see <see cref="PublishedRelease"/>). It holds when the answer
     /// was last had, which is asked for again after <see cref="CheckInterval"/>, and when it
     /// was last asked for, answered or not, so that a computer that cannot reach the server,
     /// or many processes started together, ask once in <see cref="RetryInterval"/> and not
@@ -50,6 +54,9 @@ namespace pwiz.Common.SystemUtil
         public const string RECORD_FILE_SUFFIX = ".update-check.json";
         private const string TEMP_EXTENSION = ".tmp";
         private const string LATEST_PROPERTY = "latest";
+        private const string COMMIT_PROPERTY = "commit";
+        private const string EARLIER_PROPERTY = "earlier";
+        private const string FILES_PROPERTY = "files";
         private const string CHECKED_PROPERTY = "checked";
         private const string TRIED_PROPERTY = "tried";
         private const string NOTICE_PROPERTY = "notice";
@@ -117,12 +124,20 @@ namespace pwiz.Common.SystemUtil
         /// </summary>
         public Version GetNewerVersion()
         {
+            return GetNewerRelease()?.Version;
+        }
+
+        /// <summary>
+        /// The latest release the record knows of when it is newer than the one running,
+        /// which a later commit of the running version is too, otherwise null.
+        /// </summary>
+        public PublishedRelease GetNewerRelease()
+        {
             var record = ReadRecord();
             var latest = record?.Latest;
             if (latest == null || record.IsOff)
                 return null;
-            var current = _checker.CurrentVersion;
-            return current == null || latest.CompareTo(current) > 0 ? latest : null;
+            return _checker.IsNewer(latest) ? latest : null;
         }
 
         /// <summary>
@@ -180,6 +195,14 @@ namespace pwiz.Common.SystemUtil
         /// </summary>
         public Version Refresh()
         {
+            return RefreshRelease().Version;
+        }
+
+        /// <summary>
+        /// As <see cref="Refresh"/>, returning all the manifest says of the current release.
+        /// </summary>
+        public PublishedRelease RefreshRelease()
+        {
             // Recorded as tried before asking, keeping what is already known: other processes
             // that start now find a check under way, and a check that fails, or that the end
             // of the run cuts short, is not repeated by every run that follows.
@@ -191,7 +214,7 @@ namespace pwiz.Common.SystemUtil
                 isOff = record?.IsOff ?? false;
                 WriteRecord(new Record(record?.Latest, record?.Checked, tried, isOff));
             }
-            var published = _checker.DownloadPublishedVersion();
+            var published = _checker.DownloadManifest().Current;
             lock (_writeLock)
             {
                 // Read again for a notice turned off or on while the answer was on its way,
@@ -223,7 +246,12 @@ namespace pwiz.Common.SystemUtil
                 var json = JObject.Parse(ReadRecordText());
                 // No version yet when the only check so far has failed
                 string latestText = json.Value<string>(LATEST_PROPERTY);
-                var latest = latestText == null ? null : Version.Parse(latestText);
+                var latest = latestText == null
+                    ? null
+                    : new PublishedRelease(Version.Parse(latestText), json.Value<string>(COMMIT_PROPERTY),
+                        (json[EARLIER_PROPERTY] as JArray)?.Values<string>(),
+                        (json[FILES_PROPERTY] as JArray)?.OfType<JObject>().Select(PublishedFile.FromJson)
+                        .Where(file => file != null));
                 // No times when the notice was turned off before any check
                 return new Record(latest, ReadTime(json, CHECKED_PROPERTY), ReadTime(json, TRIED_PROPERTY),
                     Equals(json.Value<string>(NOTICE_PROPERTY), NOTICE_OFF));
@@ -270,7 +298,15 @@ namespace pwiz.Common.SystemUtil
                 Directory.CreateDirectory(Path.GetDirectoryName(RecordPath) ?? string.Empty);
                 var json = new JObject();
                 if (record.Latest != null)
-                    json.Add(LATEST_PROPERTY, record.Latest.ToString());
+                {
+                    json.Add(LATEST_PROPERTY, record.Latest.Version.ToString());
+                    if (record.Latest.Commit != null)
+                        json.Add(COMMIT_PROPERTY, record.Latest.Commit);
+                    if (record.Latest.EarlierCommits.Count > 0)
+                        json.Add(EARLIER_PROPERTY, new JArray(record.Latest.EarlierCommits));
+                    if (record.Latest.Files.Count > 0)
+                        json.Add(FILES_PROPERTY, new JArray(record.Latest.Files.Select(file => file.ToJson())));
+                }
                 if (record.Checked.HasValue)
                     json.Add(CHECKED_PROPERTY, record.Checked.Value.ToString(@"o", CultureInfo.InvariantCulture));
                 if (record.Tried.HasValue)
@@ -312,7 +348,7 @@ namespace pwiz.Common.SystemUtil
 
         private class Record
         {
-            public Record(Version latest, DateTime? checkedTime, DateTime? triedTime, bool isOff)
+            public Record(PublishedRelease latest, DateTime? checkedTime, DateTime? triedTime, bool isOff)
             {
                 Latest = latest;
                 Checked = checkedTime;
@@ -320,7 +356,7 @@ namespace pwiz.Common.SystemUtil
                 IsOff = isOff;
             }
 
-            public Version Latest { get; }
+            public PublishedRelease Latest { get; }
             public DateTime? Checked { get; }
             public DateTime? Tried { get; }
             public bool IsOff { get; }

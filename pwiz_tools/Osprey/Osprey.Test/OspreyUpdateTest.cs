@@ -40,6 +40,10 @@ namespace pwiz.Osprey.Test
         private const string INSTALL_URL = "https://osprey.example.org/installers/";
         private static readonly Version CURRENT_VERSION = new Version(26, 1, 1, 100);
         private static readonly Version NEWER_VERSION = new Version(26, 1, 1, 200);
+        private const string FIRST_COMMIT = "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d";
+        private const string SECOND_COMMIT = "9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c";
+        private const string UNLISTED_COMMIT = "0123456789abcdef0123456789abcdef01234567";
+        private const string PLATFORM_LINUX = "linux-x64";
 
         public TestContext TestContext { get; set; }
 
@@ -217,6 +221,8 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(notice, GetNotice(update));
                 // And then nothing asks again until the answer has grown old
                 Assert.IsNull(update.Notice.RefreshInBackground());
+
+                VerifySecondReleaseOfDay(checker, update, folder);
             }
             finally
             {
@@ -224,6 +230,76 @@ namespace pwiz.Osprey.Test
                 if (Directory.Exists(folder))
                     Directory.Delete(folder, true);
             }
+        }
+
+        /// <summary>
+        /// A second release of one day has the version of the first and another commit. It is
+        /// newer only for a copy built from a commit the manifest lists as one it took the
+        /// place of, and its files are the ones the manifest names for it.
+        /// </summary>
+        private static void VerifySecondReleaseOfDay(TestChecker checker, CommandLineUpdate update, string folder)
+        {
+            string checkArgument = OspreyCommandArgs.ARG_CHECK_FOR_UPDATE.ArgumentText;
+            string updateArgument = OspreyCommandArgs.ARG_UPDATE.ArgumentText;
+            string firstShort = FIRST_COMMIT.Substring(0, PublishedRelease.SHORT_COMMIT_LENGTH);
+            string secondShort = SECOND_COMMIT.Substring(0, PublishedRelease.SHORT_COMMIT_LENGTH);
+            string firstInstaller = checker.GetInstallerFileName(new PublishedRelease(NEWER_VERSION));
+            string secondInstaller = OspreyUpdate.PRODUCT_NAME + @"-Setup-" + NEWER_VERSION + @"-" + secondShort + @".exe";
+            string secondZip = OspreyUpdate.PRODUCT_NAME + @"-" + NEWER_VERSION + @"-" + secondShort + @"-" + PLATFORM_LINUX + @".zip";
+            checker.ManifestText = string.Format(
+                @"{{ ""format"": 1, ""product"": ""{0}"", ""version"": ""{1}"", ""commit"": ""{2}"", ""releases"": [ " +
+                @"{{ ""version"": ""{1}"", ""commit"": ""{2}"", ""files"": [ " +
+                @"{{ ""name"": ""{4}"", ""kind"": ""installer"", ""platform"": ""win-x64"", ""sha256"": ""{7}"" }}, " +
+                @"{{ ""name"": ""{5}"", ""kind"": ""zip"", ""platform"": ""{8}"" }} ] }}, " +
+                @"{{ ""version"": ""{1}"", ""commit"": ""{3}"", ""files"": [ " +
+                @"{{ ""name"": ""{6}"", ""kind"": ""installer"", ""platform"": ""win-x64"" }} ] }} ] }}",
+                OspreyUpdate.PRODUCT_NAME, NEWER_VERSION, SECOND_COMMIT, FIRST_COMMIT, secondInstaller, secondZip,
+                firstInstaller, checker.InstallerSha256, PLATFORM_LINUX);
+            checker.CurrentVersion = NEWER_VERSION;
+            string latest = string.Format(MessageResources.CommandLineUpdate_TryGetNewerVersion__0___1__is_the_latest_version_,
+                OspreyUpdate.PRODUCT_NAME, NEWER_VERSION);
+
+            // Not for the second release itself, a copy that does not know its commit, or one
+            // the manifest does not list, such as a build of a developer
+            foreach (string commit in new[] { SECOND_COMMIT, secondShort, null, string.Empty, UNLISTED_COMMIT })
+            {
+                checker.CurrentCommit = commit;
+                StringAssert.Contains(Run(Program.EXIT_CODE_SUCCESS, checkArgument), latest);
+                Assert.AreEqual(string.Empty, GetNotice(update));
+            }
+
+            // The first release is told of the second, with the commits to tell them apart
+            checker.CurrentCommit = firstShort;
+            string available = string.Format(MessageResources.CommandLineUpdate_WriteAvailable__0___1__is_available_,
+                OspreyUpdate.PRODUCT_NAME, NEWER_VERSION + @"-" + secondShort);
+            string output = Run(Program.EXIT_CODE_SUCCESS, checkArgument);
+            StringAssert.Contains(output, available);
+            StringAssert.Contains(output, string.Format(MessageResources.CommandLineUpdate_WriteAvailable_To_upgrade_from__0____1_,
+                NEWER_VERSION + @"-" + firstShort, OspreyUpdate.PRODUCT_NAME + @" " + updateArgument));
+
+            // A copy unpacked from a zip file is sent to the second release's zip file, also
+            // by a later run that has only the record to go by
+            update.CanRunInstaller = false;
+            update.DownloadPlatform = PLATFORM_LINUX;
+            checker.ManifestText = null;
+            checker.Published = null;
+            StringAssert.Contains(GetNotice(update), INSTALL_URL + secondZip);
+            update.CanRunInstaller = true;
+
+            // The installer that is run is the second release's, though a copy of this
+            // version is what is installed
+            checker.Published = NEWER_VERSION;
+            checker.ManifestText = checker.LastManifestText;
+            update.FindInstalledVersion = published => folder;
+            output = Run(Program.EXIT_CODE_SUCCESS, updateArgument);
+            StringAssert.Contains(output, string.Format(MessageResources.CommandLineUpdate_Update_Downloading__0_, secondInstaller));
+            Assert.AreEqual(Path.Combine(folder, secondInstaller), checker.InstallerRun);
+            update.FindInstalledVersion = null;
+
+            // An older version is told of the current release as of any newer version
+            checker.CurrentVersion = CURRENT_VERSION;
+            StringAssert.Contains(Run(Program.EXIT_CODE_SUCCESS, checkArgument), string.Format(
+                MessageResources.CommandLineUpdate_WriteAvailable__0___1__is_available_, OspreyUpdate.PRODUCT_NAME, NEWER_VERSION) + Environment.NewLine);
         }
 
         private static OspreyUpdateCommand? ParseCommand(string argument)
@@ -278,6 +354,11 @@ namespace pwiz.Osprey.Test
             /// The hash the manifest lists for the newer installer, or null for none.
             /// </summary>
             public string PublishedSha256 { get; set; }
+            /// <summary>
+            /// The whole manifest, for a test that says more than a version in it.
+            /// </summary>
+            public string ManifestText { get; set; }
+            public string LastManifestText { get; private set; }
             public bool Trusted { get; set; }
             public List<string> RunningPrograms { get; }
             public Version InstallerDownloaded { get; private set; }
@@ -290,6 +371,8 @@ namespace pwiz.Osprey.Test
 
             protected override string DownloadManifestText()
             {
+                if (ManifestText != null)
+                    return LastManifestText = ManifestText;
                 if (Published == null)
                     throw new IOException(string.Empty);
                 string files = PublishedSha256 == null
