@@ -934,9 +934,15 @@ namespace pwiz.Skyline
             }
         }
 
-        private static IEnumerable<Form> IncompleteForms
+        private IEnumerable<Form> IncompleteForms
         {
-            get { return FormUtil.OpenForms.Where(form => !form.IsDisposed && form is IUpdatesAsynchronously { IsComplete: false }); }
+            get
+            {
+                // The spectrum graph updates the chromatogram graphs even while it is hidden, and hidden forms
+                // are not in OpenForms.
+                return FormUtil.OpenForms.Append(_graphSpectrum).Distinct()
+                    .Where(form => form is IUpdatesAsynchronously { IsComplete: false } && !form.IsDisposed);
+            }
         }
 
         /// <summary>

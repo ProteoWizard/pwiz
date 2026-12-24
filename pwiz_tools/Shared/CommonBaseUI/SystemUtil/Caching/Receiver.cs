@@ -74,13 +74,16 @@ namespace pwiz.Common.SystemUtil.Caching
                     _notificationPending = true;
                     BeginInvoke(()=> {
                         _notificationPending = false;
+                        var workOrder = _workOrder;
+                        bool wasProcessing = IsProcessing();
                         try
                         {
                             productAvailable();
                         }
                         finally
                         {
-                            if (!IsProcessing())
+                            // A product which arrived while the event was being handled has its own notification
+                            if (!wasProcessing && ReferenceEquals(workOrder, _workOrder))
                                 _isWaiting = false;
                         }
                     });
@@ -227,7 +230,7 @@ namespace pwiz.Common.SystemUtil.Caching
         /// </summary>
         public bool IsWaiting
         {
-            get { return _isWaiting; }
+            get { return OwnerControl != null && (_isWaiting || _notificationPending); }
         }
 
         public WorkOrder CurrentWorkOrder
