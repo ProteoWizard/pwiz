@@ -1222,9 +1222,6 @@
   <data name="DemuxCacheBuilder_Resolve_Isolation_windows_of__0__do_not_overlap__searching_as_acquired_" xml:space="preserve">
     <value>Isolation windows of {0} do not overlap; searching as acquired.</value>
   </data>
-  <data name="DemuxCacheBuilder_AcquisitionsOf_No_fill_times_for__0____1__is_missing_and_so_is_its_source__Counting_ions_at__2__per_ion_" xml:space="preserve">
-    <value>No fill times for {0}: {1} is missing and so is its source. Counting ions at {2} per ion.</value>
-  </data>
   <data name="DemuxCacheBuilder_AcquisitionsOf_Reading_the_fill_times_of__0__" xml:space="preserve">
     <value>Reading the fill times of {0}.</value>
   </data>
@@ -1293,5 +1290,20 @@
   </data>
   <data name="FirstPassFdrTask_RunFirstPassProjection__0__of__1__runs_have_no_first_pass_scores_from_their_own_model___2____Run__3__with_the_same_settings_first_" xml:space="preserve">
     <value>{0} of {1} runs have no first-pass scores from their own model ({2}). Run {3} with the same settings first.</value>
+  </data>
+  <data name="DemuxCacheBuilder_AcquisitionsOf_Cannot_demultiplex__0___its_fill_times___1___are_missing_and_so_is_its_source_" xml:space="preserve">
+    <value>Cannot demultiplex {0}: its fill times ({1}) are missing and so is its source. Restore either of them, or set {2} to count ions at a fixed intensity per ion, for example {3}.</value>
+  </data>
+  <data name="DemuxCacheBuilder_Resolve___0___is_a_multiplexed__MSX__run__which_Osprey_s_demultiplexer_cannot_separate_" xml:space="preserve">
+    <value>'{0}' is a multiplexed (MSX) run: each MS/MS spectrum isolates several windows, which Osprey's demultiplexer cannot separate. Set {1} to have ProteoWizard demultiplex it, or convert it with {3} and search the result with {2} off.</value>
+  </data>
+  <data name="DemuxCacheBuilder_Resolve___0___is_a_multiplexed__MSX__run_searched_as_acquired_" xml:space="preserve">
+    <value>'{0}' is a multiplexed (MSX) run: each MS/MS spectrum isolates several windows. Searched as acquired, a precursor is scored in the first window of a spectrum only. To demultiplex it, set {1} and use {2} auto, or convert it with {3}.</value>
+  </data>
+  <data name="ProfileCentroiding_LogCentroiding_Centroided_the_MS_0__profile_spectra_with_Centrix__peak_sigma__1_F3__Th" xml:space="preserve">
+    <value>Centroided the MS{0} profile spectra with Centrix: peak sigma {1:F3} Th</value>
+  </data>
+  <data name="ProfileCentroiding_LogCentroiding_Kept_the_vendor_s_centroids_of_the_MS_0__spectra__Centrix_fits_linear_ion_trap_profiles_only" xml:space="preserve">
+    <value>Kept the vendor's centroids of the MS{0} spectra: Centrix fits linear ion trap profiles, not an Orbitrap's or Astral's</value>
   </data>
 </root>

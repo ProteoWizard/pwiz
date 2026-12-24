@@ -149,9 +149,15 @@ namespace pwiz.Osprey.IO
 
         /// <summary>
         /// The cache file this index reads: the <c>.spectra.bin</c>, or the
-        /// <c>.demux.spectra.bin</c> when the run was demultiplexed.
+        /// <c>.demux-spectra.bin</c> when the run was demultiplexed.
         /// </summary>
         public string CachePath { get { return _cachePath; } }
+
+        /// <summary>
+        /// Whether the run is MSX (<see cref="AcquisitionInfo.IsMultiplexed"/>), set for an index over spectra just
+        /// read. Null for one over a cache, whose acquisition sidecar records it, and when it is not known.
+        /// </summary>
+        public bool? IsMultiplexed { get; set; }
 
         /// <summary>
         /// Build the index from a <c>.spectra.bin</c> cache. Returns null when the

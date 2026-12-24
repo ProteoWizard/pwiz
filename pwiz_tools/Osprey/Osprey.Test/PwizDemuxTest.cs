@@ -121,7 +121,7 @@ namespace pwiz.Osprey.Test
         /// <summary>
         /// The demultiplexed cache through the entry point Stages 1-4 and <c>--task SpectraCache</c>
         /// use: demux off writes the <c>.spectra.bin</c> and refuses the run; demux auto then ignores
-        /// that cache, writes <c>.demux.spectra.bin</c> with every demux window, reuses it, rescores
+        /// that cache, writes <c>.demux-spectra.bin</c> with every demux window, reuses it, rescores
         /// from it, refuses to rescore from the <c>.spectra.bin</c> alone, and rebuilds it when its
         /// settings descriptor changes, including when the engine changes. Also the task
         /// validity-key suffix.

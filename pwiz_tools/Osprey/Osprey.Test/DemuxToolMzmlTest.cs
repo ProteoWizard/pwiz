@@ -46,6 +46,8 @@ namespace pwiz.Osprey.Test
 
         private const string CENTROID_OPTION = @"--centroid"; // Arg literal OK: DemuxTool's own option vocabulary
 
+        private const string MINUTE_UNIT = @"unitAccession=""UO:0000031"" unitName=""minute""";
+        private const string SECOND_UNIT = @"unitAccession=""UO:0000010"" unitName=""second""";
         private const string CUSTOM_SOFTWARE = @"MS:1000799";
         private const string CONVERSION_TO_MZML = @"MS:1000544";
         private const string COMMAND_LINE = @"MS:1001885";
@@ -85,6 +87,17 @@ namespace pwiz.Osprey.Test
                 double ions = TotalMs2Ions(FixturePath(STELLAR_NARROW_SLICE));
                 Assert.AreEqual(ions, TotalMs2Ions(remultiplexed), 1e-5 * ions);
                 int stepsOnce = steps.Count;
+
+                // Start times in seconds are read as seconds: the same numbers in seconds come out sixty times earlier.
+                string inSeconds = Path.Combine(dir, @"seconds.mzML");
+                File.WriteAllText(inSeconds, File.ReadAllText(FixturePath(STELLAR_NARROW_SLICE)).Replace(MINUTE_UNIT, SECOND_UNIT));
+                string secondsRemultiplexed = Path.Combine(dir, @"seconds-remultiplexed.mzML");
+                RunTool(secondsRemultiplexed, @"--in", inSeconds, @"--out", secondsRemultiplexed, @"--remultiplex", @"2");
+                var minutes = Ms2StartMinutes(remultiplexed);
+                var fromSeconds = Ms2StartMinutes(secondsRemultiplexed);
+                Assert.AreEqual(minutes.Count, fromSeconds.Count);
+                for (int i = 0; i < minutes.Count; i++)
+                    Assert.AreEqual(minutes[i] / 60, fromSeconds[i], 1e-9);
                 string again = Path.Combine(dir, @"again.mzML");
                 steps = RunTool(again, @"--in", remultiplexed, @"--out", again, @"--scheme", @"none", CENTROID_OPTION, @"centrix");
                 Assert.IsTrue(steps.Count > stepsOnce);
@@ -209,6 +222,27 @@ namespace pwiz.Osprey.Test
                     ions += intensity.Data.Sum() * spectrum.ScanList.Scans[0].CvParamValueOrDefault(CVID.MS_ion_injection_time, 0.0);
             }
             return ions;
+        }
+
+        /// <summary>Each MS2 spectrum's start time, which the tool writes in minutes.</summary>
+        private static List<double> Ms2StartMinutes(string path)
+        {
+            using var msd = new MSData();
+            ReaderList.Default.Read(path, msd);
+            var spectra = msd.Run.SpectrumList;
+            Assert.IsNotNull(spectra);
+            var times = new List<double>();
+            for (int i = 0; i < spectra.Count; i++)
+            {
+                var spectrum = spectra.GetSpectrum(i);
+                if (spectrum.Params.CvParamValueOrDefault(CVID.MS_ms_level, 0) != 2)
+                    continue;
+                var time = spectrum.ScanList.Scans[0].CvParam(CVID.MS_scan_start_time);
+                Assert.AreEqual(CVID.UO_minute, time.Units);
+                times.Add(spectrum.ScanList.Scans[0].CvParamValueOrDefault(CVID.MS_scan_start_time, 0.0));
+            }
+            Assert.AreNotEqual(0, times.Count);
+            return times;
         }
 
         private static XElement Child(XElement element, string name)

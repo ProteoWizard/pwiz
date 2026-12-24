@@ -276,7 +276,7 @@ namespace pwiz.Osprey.IO
         /// <summary>The measurement of <see cref="InputFile"/>'s spectra, or null when it was read from a scores file.</summary>
         public ResolutionMeasurement Measurement { get; }
 
-        /// <summary>The scores file the resolution was read from, when no spectra were measured.</summary>
+        /// <summary>The scores file, or demultiplexed spectra cache, the resolution was read from, when no spectra were measured.</summary>
         public string ScoresPath { get; init; }
 
         /// <summary>Other inputs whose spectra measure as the other resolution.</summary>

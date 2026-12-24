@@ -30,7 +30,7 @@ Osprey spectra; everything from [Using it](#using-it) to [Files](#files) applies
 For comparison, `OSPREY_DEMUX_ENGINE=pwiz` hands the run to **ProteoWizard's own demultiplexer**
 (`SpectrumListDemux`, what msconvert's `demultiplex` filter runs, with makima interpolation and the
 Poisson-weighted refit) instead: `PwizDemuxCache` applies it while the source is read, as master's
-`--demux auto` does, and writes the same `<stem>.demux.spectra.bin` with its own `pwiz-demux/`
+`--demux auto` does, and writes the same `<stem>.demux-spectra.bin` with its own `pwiz-demux/`
 descriptor. That cache is rebuilt only from the source, not from the `.spectra.bin`, and the engine
 takes the vendor's centroids only (not `--centroid centrix`). Switching engines rebuilds the
 demultiplexed cache and every task after it, since the descriptor is in the validity key.
@@ -72,7 +72,7 @@ Demultiplexing happens where the spectra cache is built: in `PerFileScoring` (St
 `--task SpectraCache`, both through `ScoringTaskShared.EnsureSpectraCache`. With `--demux auto`
 it looks for, in order:
 
-1. **A valid `<stem>.demux.spectra.bin`.** If present, it is searched and nothing else is read.
+1. **A valid `<stem>.demux-spectra.bin`.** If present, it is searched and nothing else is read.
    It is enough on its own, but only while its descriptor (see [Files](#files)) matches the
    running Osprey:
    - A cohort staged with demultiplexing can be searched after its sources are gone.
@@ -83,13 +83,20 @@ it looks for, in order:
      longer matches, is refused at start-up with the reason.
 2. **A valid `<stem>.spectra.bin`.** The isolation scheme is detected from its window index. A
    non-overlapping run is searched from it as before. An overlapping run is read back in full,
-   demultiplexed, and written to `<stem>.demux.spectra.bin`, which is then searched.
+   demultiplexed, and written to `<stem>.demux-spectra.bin`, which is then searched.
 3. **Neither.** The source is parsed, `<stem>.spectra.bin` is written exactly as without demux,
    and the spectra still in memory are demultiplexed without being read back.
 
-`PerFileRescoring` (Stage 6) reads the same `<stem>.demux.spectra.bin`. If only `.spectra.bin` is
+`PerFileRescoring` (Stage 6) reads the same `<stem>.demux-spectra.bin`. If only `.spectra.bin` is
 available and its windows overlap, rescoring stops with an error, because the earlier stages
 searched the demultiplexed spectra.
+
+Two kinds of run are told apart from a stagger before any of this:
+- **A full-range MS2 scan beside ordinary DIA windows** covers all of them, but is no stagger. A
+  window that covers at least 80% of the range the narrower ones span is set aside; when the rest do
+  not overlap, the run is searched as acquired, with `--demux` on or off.
+- **An MSX run**, whose MS2 spectra isolate several windows each, is refused with `--demux auto` and
+  searched with a warning without it ([Status and limitations](#status-and-limitations)).
 
 The log records the scheme found, the solver's work and the timing. With the msconvert engine:
 
@@ -111,7 +118,7 @@ engine, with scalar code.
 | File | Written | Contents |
 |---|---|---|
 | `<stem>.spectra.bin` | always | The acquired spectra, **never altered by demultiplexing**. It stays a pure function of the raw file, so it is shareable across analyses, and demultiplexing can be redone from it without re-reading the source. |
-| `<stem>.demux.spectra.bin` | `--demux auto` on an overlapping run | The demultiplexed spectra: one record per narrow bin per acquired spectrum. Each keeps its parent's scan number and retention time; its isolation window is the bin. |
+| `<stem>.demux-spectra.bin` | `--demux auto` on an overlapping run | The demultiplexed spectra: one record per narrow bin per acquired spectrum. Each keeps its parent's scan number and retention time; its isolation window is the bin. |
 | `<stem>.acquisition.bin` | with every `<stem>.spectra.bin` | Each MS2 spectrum's fill time and analyzer, which the weighted engine counts ions from ([Ions from the fill time](#ions-from-the-fill-time)); kept apart so the `.spectra.bin` format is unchanged ([14](14-intermediate-files.md#acquisition-sidecar-stemacquisitionbin)). |
 
 Both live in the cache directory (`--cache-dir`, else beside the source; see
@@ -119,17 +126,20 @@ Both live in the cache directory (`--cache-dir`, else beside the source; see
 plain one (0.85 GB to 1.43 GB for one of the Eclipse runs below): twice the records, each with
 fewer peaks.
 
-Its format ([14](14-intermediate-files.md#demultiplexed-cache-stemdemuxspectrabin)) is the plain
+Its format ([14](14-intermediate-files.md#demultiplexed-cache-stemdemux-spectrabin)) is the plain
 cache's VERSION 4 layout with a different magic and a **descriptor** after the header, for
 example:
 
 ```
-osprey-demux/4;engine=weighted;channel_tolerance=10ppm;min_bin_width=0.2;counts_per_ion=100;block_cycles=12;cycle_pad=4;group_bins=16;min_channel_ions=0;min_channel_cells=1;poisson_weights=True;weight_floor_ions=0.5;ions_from_fill_time=True;peak_centered=True
-osprey-demux/4;engine=msconvert;channel_tolerance=10ppm;min_bin_width=0.2;block=covered_bins;interpolation=makima;output=apportioned;block_bins=7
+osprey-demux/5;engine=weighted;channel_tolerance=10ppm;min_bin_width=0.2;counts_per_ion=100;block_cycles=12;cycle_pad=4;group_bins=16;min_channel_ions=0;min_channel_cells=1;poisson_weights=True;weight_floor_ions=0.5;ions_from_fill_time=True;peak_centered=True
+osprey-demux/5;engine=msconvert;channel_tolerance=10ppm;min_bin_width=0.2;block=covered_bins;interpolation=makima;output=apportioned;block_bins=7
 ```
 
 The descriptor names the algorithm version, the engine, and every setting of that engine that
-changes the output. Version 4 added the engine, so caches written before it are rebuilt. A cache
+changes the output. Version 4 added the engine. Version 5 keeps every centroid of a
+spectrum apart, however close, and gives unit-resolution runs their own channel tolerance. Caches
+of an earlier version are rebuilt, as is one named `<stem>.demux.spectra.bin`, the name before version
+5, which was also the plain cache of `<stem>.demux.mzML`; nothing reads that file any more. A cache
 whose descriptor differs from the current one is rejected and rebuilt from `.spectra.bin`, in
 seconds, as it is when its source file changes. The thread count is not part of it, because it
 never changes the output.
@@ -511,7 +521,8 @@ center of its bin. `DemuxToolMzmlTest` checks all of this on files the tool writ
 As in the overlap demultiplexer and msconvert, each acquired spectrum becomes one spectrum per
 narrow bin its window covers. Each output spectrum gets its own scan number, as msconvert writes
 them: the id `... scan=N` becomes `... originalScan=N demux=k scan=M`, M the output spectrum's
-index + 1 (an MS1 spectrum is `demux=0`). Readers that key spectra by scan number, DIA-NN among
+index + 1 (an MS1 spectrum is `demux=0`). An id without a `scan=` (SCIEX, Agilent) gets `demux=k scan=M`
+appended. Spectra other than MS1 and MS2 (MS3, UV) pass through as read. Readers that key spectra by scan number, DIA-NN among
 them, would otherwise keep only one bin of each acquired spectrum. Each **observed peak is
 apportioned**:
 - Each peak is split among its window's bins by the solution's shares at that spectrum's time.
@@ -867,8 +878,9 @@ default (`DemuxParams.IonsFromFillTime`, `ions_from_fill_time` in the descriptor
 fill time and analyzer are taken from the parse, or on a cache hit from `<stem>.acquisition.bin`
 beside the `.spectra.bin`. A cache written before the sidecar existed has its fill times read once
 from the source's metadata, without its peaks, and the sidecar written. A spectrum the file gives
-no fill time keeps the constant 100 per ion, as do all of a run's spectra when the sidecar and the
-source are both gone (with a warning). An analyzer the table does not know takes alpha 1.
+no fill time keeps the constant 100 per ion. When the sidecar and the source are both gone, the run is
+refused: its ions would be counted another way, and the descriptor would not say so. Restore either
+one, or set `OSPREY_DEMUX_COUNTS_PER_ION` (100, for example), which the descriptor records. An analyzer the table does not know takes alpha 1.
 
 ### Determinism
 
@@ -1091,16 +1103,19 @@ The scripts behind these ZT Scan tables are in pwiz-ai, under `ai/scripts/Osprey
     carries 8.3 Th of positions, and a narrower layout has not been tried with the joint solve;
   - how to recover the early-gradient losses, for instance by scoring a precursor against both the
     acquired and the demultiplexed spectra.
-- **MSX is not supported, and is misread today.** The reader keeps only a spectrum's first
-  precursor, so each multiplexed spectrum is treated as a single window, and nothing refuses such
-  a file yet. Support needs every precursor and its own fill time, which the ProteoWizard Thermo
+- **MSX is not supported.** The reader keeps only a spectrum's first precursor, so each multiplexed
+  spectrum would be treated as a single window. `--demux auto` refuses such a run, and a search
+  without it warns; `OSPREY_DEMUX_ENGINE=pwiz` has ProteoWizard demultiplex it. The spectra cache does
+  not record it, so it is read from the `.acquisition.bin`, or from the source's first spectra. Support needs every precursor and its own fill time, which the ProteoWizard Thermo
   reader does not yet report.
 - **Scanning quadrupole in `--demux auto`: not supported.** Their bins are reported at their
   nominal width, while the quadrupole transmits about ten times that, so they need the measured
   transmission of the per-channel demultiplexer rather than 0/1 windows. Waters SONAR has not been
   tried.
-- **Unit-resolution data** (Stellar centroids) is demultiplexed by `--demux auto` with the same
-  fixed 10 ppm channel tolerance, which is not right for it and has not been validated.
+- **Unit-resolution data** (Stellar centroids; `--resolution unit`, given or detected) is
+  demultiplexed by `--demux auto` with a channel tolerance of 0.4 Th instead of 10 ppm: a vendor
+  centroid of one fragment scatters by 0.22 Th (standard deviation), and two of one spectrum are
+  never closer than 0.62 Th. Searches have not validated it.
   `Osprey.DemuxTool` matches channels in Th (`--channel-th`) and demultiplexes the Stellar's profile
   with the joint solve ([Stellar profile data](#stellar-profile-data-linear-ion-trap)); neither is in
   `--demux auto` yet.

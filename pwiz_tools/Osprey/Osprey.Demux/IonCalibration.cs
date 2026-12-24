@@ -50,11 +50,17 @@ namespace pwiz.Osprey.Demux
         public const double MIN_FIT = 0.9;
 
         /// <summary>
+        /// The different whole numbers of ions the lowest levels must span for an estimate to be trusted. Levels that
+        /// lie close together (a noise floor) all round to one times any estimate near them, and so fit it perfectly.
+        /// </summary>
+        public const int MIN_MULTIPLES = 3;
+
+        /// <summary>
         /// Counts per ion of TOF profile intensities: q fitted by least squares to the lowest
         /// <paramref name="levels"/> distinct nonzero values as multiples n q, n = round(v / q), iterated from
         /// the smallest value. <paramref name="fit"/> receives the share of the points at or below those levels
-        /// that lie on multiples of q. NaN, with a fit of 0, when there are fewer than
-        /// <paramref name="minPoints"/> nonzero values.
+        /// that lie on multiples of q, or 0 when those levels span fewer than <see cref="MIN_MULTIPLES"/> multiples.
+        /// NaN, with a fit of 0, when there are fewer than <paramref name="minPoints"/> nonzero values.
         /// </summary>
         public static double CountsPerIon(IEnumerable<double> intensities, out double fit, int levels = 12, int minPoints = 50)
         {
@@ -90,6 +96,11 @@ namespace pwiz.Osprey.Demux
                 }
                 q = numerator / denominator;
             }
+            var multiples = new HashSet<double>();
+            foreach (double v in distinct)
+                multiples.Add(Math.Round(v / q));
+            if (multiples.Count < MIN_MULTIPLES)
+                return q;
             double top = distinct[distinct.Count - 1];
             int low = 0, onMultiple = 0;
             foreach (double v in values)

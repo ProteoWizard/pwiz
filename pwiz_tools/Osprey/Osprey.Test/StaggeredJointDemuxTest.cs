@@ -185,6 +185,18 @@ namespace pwiz.Osprey.Test
             for (int output = 1; output < pipeline.OutputCount; output++)
                 Assert.IsTrue(pipeline.BaseIndex(output) >= pipeline.BaseIndex(output - 1), string.Format(@"output {0}", output));
             AssertOutputIds(pipeline);
+
+            // An MS3 scan and a UV spectrum have no place in the scheme: they pass through, and the rest is as without them.
+            var passedThrough = Demultiplex(new EditedRun(source, 0, true), many);
+            Assert.AreEqual(one.Count + 2, passedThrough.Count);
+            Assert.IsTrue(passedThrough.Skip(one.Count).All(o => o.Bin == -1));
+            AssertSameOutput(Demultiplex(source, many), passedThrough.Take(one.Count).ToList());
+
+            // A run whose first batches hold nothing takes its grid from later spectra.
+            int quiet = StaggeredProfileRun.SpectrumIndex(CYCLES - 4, 0, 0);
+            var quietStart = Demultiplex(new EditedRun(source, quiet, false), many);
+            Assert.AreEqual(one.Count, quietStart.Count);
+            Assert.IsTrue(quietStart.Any(o => o.Mz.Length > 0));
         }
 
         /// <summary>
@@ -196,6 +208,9 @@ namespace pwiz.Osprey.Test
         {
             Assert.AreEqual(@"controllerType=0 controllerNumber=1 originalScan=7 demux=1 scan=12",
                 StaggeredDemuxPipeline.InjectScanId(@"controllerType=0 controllerNumber=1 scan=7", 12, 1));
+            Assert.AreEqual(@"sample=1 period=1 cycle=4 experiment=9 demux=1 scan=12",
+                StaggeredDemuxPipeline.InjectScanId(@"sample=1 period=1 cycle=4 experiment=9", 12, 1));
+            Assert.AreEqual(@"scanId=5012 demux=0 scan=13", StaggeredDemuxPipeline.InjectScanId(@"scanId=5012", 13, 0));
             var scans = new HashSet<string>();
             for (int output = 0; output < pipeline.OutputCount; output++)
             {
@@ -552,6 +567,53 @@ namespace pwiz.Osprey.Test
             private static double Fraction(double value)
             {
                 return value - Math.Floor(value);
+            }
+        }
+
+        /// <summary>A run whose spectra before an index are empty, or that ends in an MS3 scan and a UV spectrum.</summary>
+        private sealed class EditedRun : IDemuxSource
+        {
+            private readonly IDemuxSource _source;
+            private readonly int _emptyBefore;
+            private readonly bool _others;
+
+            public EditedRun(IDemuxSource source, int emptyBefore, bool others)
+            {
+                _source = source;
+                _emptyBefore = emptyBefore;
+                _others = others;
+            }
+
+            public int Count => _source.Count + (_others ? 2 : 0);
+
+            public string NativeId(int index)
+            {
+                return string.Format(@"scan={0}", index + 1);
+            }
+
+            public DemuxSpectrumInfo Describe(int index)
+            {
+                if (index < _source.Count)
+                    return _source.Describe(index);
+                return index == _source.Count
+                    ? new DemuxSpectrumInfo(3, true, IsolationWindow.Symmetric(FIRST_EDGE, 0.05), index)
+                    : new DemuxSpectrumInfo(0, false, default, index);
+            }
+
+            public void Read(int index, out IReadOnlyList<double> mz, out IReadOnlyList<double> intensity)
+            {
+                mz = new double[0];
+                intensity = new double[0];
+                if (index >= _emptyBefore && index < _source.Count)
+                    _source.Read(index, out mz, out intensity);
+            }
+
+            public void Release(int index)
+            {
+            }
+
+            public void Forget(int index)
+            {
             }
         }
 

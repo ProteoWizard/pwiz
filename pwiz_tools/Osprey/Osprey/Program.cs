@@ -574,6 +574,9 @@ namespace pwiz.Osprey
                 if (resolutionDetected)
                 {
                     resolutionDetection = ResolutionDetector.Detect(config);
+                    // Nothing measured: a demultiplexed cache that stands in for its run records what it was built at.
+                    if (resolutionDetection?.Mode == null)
+                        resolutionDetection = DemuxCacheBuilder.RecordedResolution(config) ?? resolutionDetection;
                     config.ApplyResolutionMode(resolutionDetection?.Mode ?? ResolutionMode.HRAM);
                 }
 

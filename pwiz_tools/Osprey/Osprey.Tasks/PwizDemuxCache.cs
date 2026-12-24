@@ -112,19 +112,22 @@ namespace pwiz.Osprey.Tasks
         /// its demultiplexed cache instead: the reason a valid <c>.spectra.bin</c> cannot be searched in
         /// its place. Decided from the isolation windows the cache recorded, by the same ProteoWizard
         /// detection the read uses over the same spectra, so it needs neither the source file nor a
-        /// vendor reader. An MSX run is the exception: the cache keeps one window per spectrum, so it is
-        /// not recognized here. False unless this engine is selected.
+        /// vendor reader. The cache keeps one window per spectrum, so an MSX run is recognized from the
+        /// acquisition sidecar beside it instead, when that records it (one written by an earlier version
+        /// does not). False unless this engine is selected.
         /// </summary>
-        internal static bool IsDemultiplexedRun(SpectraWindowIndex plainIndex, OspreyConfig config)
+        internal static bool IsDemultiplexedRun(string inputFile, SpectraWindowIndex plainIndex, OspreyConfig config)
         {
             if (!DemuxCacheBuilder.UsesPwizEngine(config))
                 return false;
+            if (DemuxCacheBuilder.RecordedMultiplexed(inputFile, plainIndex) == true)
+                return true;
             plainIndex.ReadRecordedIsolationWindows(out var centers, out var lowerOffsets, out var upperOffsets);
             return SpectrumFileReader.DetectDemultiplexScheme(centers, lowerOffsets, upperOffsets) != null;
         }
 
         /// <summary>
-        /// <see cref="IsDemultiplexedRun(SpectraWindowIndex,OspreyConfig)"/> for the input's
+        /// <see cref="IsDemultiplexedRun(string,SpectraWindowIndex,OspreyConfig)"/> for the input's
         /// <c>.spectra.bin</c>, false when there is no usable one: a damaged cache is then
         /// reported where it is read. For the start-up check.
         /// </summary>
@@ -136,7 +139,7 @@ namespace pwiz.Osprey.Tasks
             {
                 var plainIndex = SpectraWindowIndex.BuildFromCache(SpectraCache.GetCachePath(inputFile), inputFile,
                     false, out _);
-                return plainIndex != null && IsDemultiplexedRun(plainIndex, config);
+                return plainIndex != null && IsDemultiplexedRun(inputFile, plainIndex, config);
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException)
             {

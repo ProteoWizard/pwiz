@@ -28,7 +28,7 @@ experiment-wide. There is no third scope: experiment-wide content is written onc
 | `<stem>.calibration.json` | run | JSON (Newtonsoft) | `Osprey.Chromatography/CalibrationIO.cs` | RT + MS1/MS2 mass calibration parameters, and `model_diagnostics`: the run's row of the report's calibration view (`CalFileRow`) and mass unit, written by `ModelDiagnosticsReport.CalibrationDiagnosticsToJson` on every calibrated run, with or without `--model-diagnostics`, because only Stage 3 holds the calibration matches it is binned from (00, P16). Opaque to `Osprey.Chromatography`, which cannot see the row type |
 | `<stem>.spectra.bin` | run | Custom binary v4 | `Osprey.IO/SpectraCache.cs` | Decoded MS1/MS2 spectra for fast reload - and the only copy once the source is deleted. Not written with `--spectra-cache off` |
 | `<stem>.acquisition.bin` | run | Custom binary v1 | `Osprey.IO/AcquisitionSidecar.cs` | Each MS2 spectrum's fill time and analyzer, beside the `.spectra.bin`: what `--demux auto` counts ions from. Not written with `--spectra-cache off` |
-| `<stem>.demux.spectra.bin` | run | Custom binary v4, own magic + descriptor | `Osprey.IO/SpectraCache.cs`, `Osprey.Tasks/DemuxCacheBuilder.cs` | `--demux auto` on an overlapping-window run only: the demultiplexed spectra the search reads in place of `.spectra.bin`, derived from the `.spectra.bin`, or with `--spectra-cache off` from the spectra read from the source, and written either way (section 2, [23-demultiplexing](23-demultiplexing.md)) |
+| `<stem>.demux-spectra.bin` | run | Custom binary v4, own magic + descriptor | `Osprey.IO/SpectraCache.cs`, `Osprey.Tasks/DemuxCacheBuilder.cs` | `--demux auto` on an overlapping-window run only: the demultiplexed spectra the search reads in place of `.spectra.bin`, derived from the `.spectra.bin`, or with `--spectra-cache off` from the spectra read from the source, and written either way (section 2, [23-demultiplexing](23-demultiplexing.md)) |
 | `<stem>.scores.parquet`, stub | run | Apache Parquet (ZSTD), footer `osprey.feature_columns=stub` | `Osprey.IO/ParquetScoreCache.cs` | The run's only first-pass scores file, written by `PerFileScoring` after the run's own model is trained: boundary scalars, `fragment_coelution_sum` and the run's own first-pass scores, no identity or other feature columns. It holds the run's first-pass records; no `.1st-pass.fdr_scores.bin` is written beside it (section 3, "The stub scores parquet") |
 | `<stem>.features.parquet` | run | Apache Parquet (ZSTD) | `Osprey.IO/ParquetScoreCache.cs` | `--keep-scores-parquet` (or `--training-export`, which implies it) only: the features checkpoint, the full scores layout taken before the run's own model is trained (section 3) |
 | `<stem>.scores-reconciled.parquet`, stub | run | Apache Parquet (ZSTD) | `Osprey.Tasks/ReconciledParquetWriter.cs` | Stage 6 reconciled rewrite (separate file, not in-place), in the stub layout: the run's second-pass records; no `.2nd-pass.fdr_scores.bin` is written beside it. With feature writing on, `<stem>.features-reconciled.parquet` holds the full layout of the same rows |
@@ -72,7 +72,7 @@ durable artifact writer in the tree, as of this document's last verification:
 | Writer | Artifact |
 |---|---|
 | `CalibrationIO` | `<stem>.calibration.json` |
-| `SpectraCache` | `<stem>.spectra.bin`, `<stem>.demux.spectra.bin` |
+| `SpectraCache` | `<stem>.spectra.bin`, `<stem>.demux-spectra.bin` |
 | `LibraryBlibWriter` over `OspreyBlibWriter` (the writer's own temp-then-move) | `<library-leaf>.blib` (the derived library) |
 | `ParquetScoreCache` (2 sites) | `<stem>.scores.parquet`, `<stem>.scores-reconciled.parquet` |
 | `FdrScoresSidecar` | `<stem>.{1st,2nd}-pass.fdr_scores.bin` |
@@ -239,7 +239,7 @@ skipped precisely because there is nothing left to compare against. So validate 
 against their sources — magic, version, fingerprint, and that the index offset agrees with
 `n_ms2` — **before** deleting either, and treat the caches as data from then on.
 
-### Demultiplexed cache (`<stem>.demux.spectra.bin`)
+### Demultiplexed cache (`<stem>.demux-spectra.bin`)
 
 **C# source**: `Osprey.Tasks/DemuxCacheBuilder.cs` (build and open), `Osprey.IO/SpectraCache.cs`
 (format). Path: `SpectraCache.GetDemuxCachePath`, beside the `.spectra.bin` it is derived from.
@@ -306,22 +306,24 @@ so the `.spectra.bin` format, and every cache already written, is unchanged.
 [n_records:    uint32]
 [records:      n_records x { scan_number: uint32, fill_time_ms: float32 (NaN when not reported),
                              analyzer: uint8 (index into analyzers) }]
+[multiplexed:  uint8]    1: one isolation window per MS2 spectrum; 2: MSX. Absent when not known, as in
+                         sidecars written before it was added, whose readers ignore it
 ```
 
 It is refused, as the cache is, when it is missing, of another version, or written for a
 different version of the source. A `--demux auto` run that finds a `.spectra.bin` without a valid
 sidecar (one written before the sidecar existed) reads the fill times from the source's metadata
-alone, without its peaks, and writes the sidecar; with the source gone too, it counts ions at a
-constant 100 per ion and says so in the log. About 9 bytes per MS2 spectrum: 1-4 MB per run.
+alone, without its peaks, and writes the sidecar; with the source gone too, it stops, unless
+`OSPREY_DEMUX_COUNTS_PER_ION` gives a fixed intensity per ion. About 9 bytes per MS2 spectrum: 1-4 MB per run.
 
 ### Centrix-centroided cache (`<stem>.centrix-<hash>.spectra.bin`)
 
 With `--centroid centrix` the spectra are Osprey's own centroids of the profile, not the vendor's
 ([26-profile-centroiding.md](26-profile-centroiding.md)), so they are cached under their own name,
 in the plain VERSION 4 format: `<stem>.centrix-<hash>.spectra.bin`, and with `--demux auto`
-`<stem>.centrix-<hash>.demux.spectra.bin`. The hash is the first 8 hex digits of the SHA-256 of
-the centroiding descriptor (`ProfileCentroiding.Descriptor`: `CentrixCentroider.ALGORITHM_VERSION`
-and every setting), so different settings or a new algorithm version give a different file and
+`<stem>.centrix-<hash>.demux-spectra.bin`. The hash is the first 8 hex digits of the SHA-256 of
+the centroiding descriptor (`ProfileCentroiding.Descriptor`: `CentrixCentroider.ALGORITHM_VERSION`,
+the reader's version and every setting), so different settings or a new algorithm version give a different file and
 never reuse an old one. `Program` sets the tag once on `ArtifactPaths.SpectraCacheTag`, and
 `SpectraCache.GetCachePath` / `GetDemuxCachePath` insert it, so every reader (Stage 6's rescore,
 the training export) finds the same file. Each cache stays a function of its source file and its
@@ -980,7 +982,7 @@ run:
   whose sources were deleted after staging (the supported way to halve a large cohort's disk),
   this file is not an intermediate at all — it is the data, and deleting it loses the run.
   Prune caches only where the source is still on disk.
-- `<stem>.demux.spectra.bin` — recreated from the `.spectra.bin` by a `--demux auto` run, or from
+- `<stem>.demux-spectra.bin` — recreated from the `.spectra.bin` by a `--demux auto` run, or from
   the source when that is gone too. With neither, it is the data, as the `.spectra.bin` is.
 - `<stem>.scores.parquet` / `<stem>.scores-reconciled.parquet` — recreated by re-scoring.
 - `<stem>.1st-pass.model.json` - the run's own model, required by the Stage 6 worker;

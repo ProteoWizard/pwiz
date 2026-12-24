@@ -19,6 +19,7 @@
  */
 
 using System.Globalization;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using pwiz.Osprey.Centroid;
@@ -35,7 +36,7 @@ namespace pwiz.Osprey.Tasks
     /// <item><see cref="CreateOptions"/>: the reader's settings (<see cref="SpectrumFileReader.LoadAllSpectra(string, CentroidingOptions, Pwiz.Analysis.SpectrumListDemux.Params)"/>).</item>
     /// <item><see cref="CacheTag"/>: inserted into the spectra cache's name by <c>Program</c> through
     /// <see cref="ArtifactPaths.SpectraCacheTag"/>, so the Centrix spectra live in
-    /// <c>{stem}.centrix-{hash}.spectra.bin</c> (and <c>{stem}.centrix-{hash}.demux.spectra.bin</c>) beside, never in
+    /// <c>{stem}.centrix-{hash}.spectra.bin</c> (and <c>{stem}.centrix-{hash}.demux-spectra.bin</c>) beside, never in
     /// place of, the vendor-centroided <c>{stem}.spectra.bin</c>. Every reader of the cache, Stage 6's rescore and the
     /// training export included, goes through <see cref="SpectraCache.GetCachePath"/> and so finds the same file. The cache
     /// stays a function of its source file: different settings, a different name.</item>
@@ -46,6 +47,12 @@ namespace pwiz.Osprey.Tasks
     /// </summary>
     public static class ProfileCentroiding
     {
+        /// <summary>
+        /// Raised when the reader changes which spectra Centrix centroids. 2: those of an Orbitrap or Astral keep the
+        /// vendor's centroids.
+        /// </summary>
+        private const int READER_VERSION = 2;
+
         /// <summary>
         /// The reader's Centrix settings, or null for vendor centroiding. A sigma of 0 (the default) is measured from
         /// the run by the reader; the solver applies to both MS levels; Centrix's other settings keep their defaults.
@@ -67,8 +74,8 @@ namespace pwiz.Osprey.Tasks
         {
             if (config.CentroidMode == CentroidMode.vendor)
                 return null;
-            return string.Format(CultureInfo.InvariantCulture, @"centrix v{0} sigma_ms1={1} sigma_ms2={2} solver={3}",
-                CentrixCentroider.ALGORITHM_VERSION, config.CentrixSigmaMs1, config.CentrixSigmaMs2,
+            return string.Format(CultureInfo.InvariantCulture, @"centrix v{0}.{1} sigma_ms1={2} sigma_ms2={3} solver={4}",
+                CentrixCentroider.ALGORITHM_VERSION, READER_VERSION, config.CentrixSigmaMs1, config.CentrixSigmaMs2,
                 config.CentrixActiveSet ? CentrixSolver.active_set : CentrixSolver.coordinate_descent);
         }
 
@@ -100,6 +107,31 @@ namespace pwiz.Osprey.Tasks
         {
             string descriptor = Descriptor(config);
             return descriptor == null ? string.Empty : @";centroid=" + descriptor;
+        }
+
+        /// <summary>Logs what Centrix centroided in a run just read, and the MS levels it left to the vendor.</summary>
+        internal static void LogCentroiding(SpectrumFileResult result, PipelineContext ctx)
+        {
+            if (!double.IsNaN(result.CentroidSigmaMs1) && !double.IsNaN(result.CentroidSigmaMs2))
+            {
+                ctx.LogInfo(string.Format(
+                    OspreyTasksResources.ScoringTaskShared_EnsureSpectraCache_Centroided_the_profile_spectra_with_Centrix__peak_sigma__0_F3__Th_for_MS1__1_F3__Th_for_MS2,
+                    result.CentroidSigmaMs1, result.CentroidSigmaMs2));
+                return;
+            }
+            foreach (var (level, sigma) in new[] { (1, result.CentroidSigmaMs1), (2, result.CentroidSigmaMs2) })
+            {
+                if (!double.IsNaN(sigma))
+                {
+                    ctx.LogInfo(string.Format(
+                        OspreyTasksResources.ProfileCentroiding_LogCentroiding_Centroided_the_MS_0__profile_spectra_with_Centrix__peak_sigma__1_F3__Th, level, sigma));
+                }
+                else if (result.VendorCentroidedLevels.Contains(level))
+                {
+                    ctx.LogInfo(string.Format(
+                        OspreyTasksResources.ProfileCentroiding_LogCentroiding_Kept_the_vendor_s_centroids_of_the_MS_0__spectra__Centrix_fits_linear_ion_trap_profiles_only, level));
+                }
+            }
         }
     }
 }

@@ -37,6 +37,9 @@ namespace pwiz.Osprey.IO
             new Dictionary<uint, (float, byte)>();
         private readonly List<string> _analyzers = new List<string>();
         private readonly Dictionary<string, byte> _analyzerIndex = new Dictionary<string, byte>();
+        private int _spectraAdded;
+        private int _multiplexedSpectra;
+        private bool? _recordedMultiplexed;
 
         /// <summary>The MS2 spectra recorded.</summary>
         public int Count
@@ -51,11 +54,24 @@ namespace pwiz.Osprey.IO
         }
 
         /// <summary>
-        /// Records an MS2 spectrum: its fill time in ms (NaN when the file does not report it) and its analyzer, the
-        /// PSI-MS analyzer term names of its instrument configuration (null or empty when not known).
+        /// Whether the run is MSX: most of its MS2 spectra isolate several windows each. The spectra cache keeps one
+        /// window per spectrum and cannot tell. Null when not known: from a sidecar written before this was recorded.
         /// </summary>
-        public void Add(uint scanNumber, double fillTimeMs, string analyzer)
+        public bool? IsMultiplexed
         {
+            get { return _spectraAdded > 0 ? 2 * _multiplexedSpectra > _spectraAdded : _recordedMultiplexed; }
+        }
+
+        /// <summary>
+        /// Records an MS2 spectrum: its fill time in ms (NaN when the file does not report it) and its analyzer, the
+        /// PSI-MS analyzer term names of its instrument configuration (null or empty when not known), and how many
+        /// windows it isolates.
+        /// </summary>
+        public void Add(uint scanNumber, double fillTimeMs, string analyzer, int isolationWindows = 1)
+        {
+            _spectraAdded++;
+            if (isolationWindows > 1)
+                _multiplexedSpectra++;
             analyzer = analyzer ?? string.Empty;
             if (!_analyzerIndex.TryGetValue(analyzer, out byte index))
             {
@@ -97,6 +113,11 @@ namespace pwiz.Osprey.IO
             _analyzerIndex[analyzer] = (byte)_analyzers.Count;
             _analyzers.Add(analyzer);
         }
+
+        internal void SetRecordedMultiplexed(bool multiplexed)
+        {
+            _recordedMultiplexed = multiplexed;
+        }
     }
 
     /// <summary>
@@ -105,7 +126,9 @@ namespace pwiz.Osprey.IO
     /// together. A separate file, so the spectra cache's format, and every cache already written, stays as it is.
     /// <para>Format (little-endian): [magic "OSPRACQ\0"] [version: uint32] [source_size: uint64] [source_mtime:
     /// int64] [n_analyzers: uint8] [analyzers: length-prefixed UTF-8 strings] [n_records: uint32] [records:
-    /// [scan_number: uint32] [fill_time_ms: float32, NaN when not reported] [analyzer: uint8]].</para>
+    /// [scan_number: uint32] [fill_time_ms: float32, NaN when not reported] [analyzer: uint8]]
+    /// [multiplexed: uint8, 1 for one isolation window per spectrum, 2 for MSX; absent when not known, as in files
+    /// written before it was added, whose readers ignore it].</para>
     /// </summary>
     public static class AcquisitionSidecar
     {
@@ -113,6 +136,8 @@ namespace pwiz.Osprey.IO
 
         private static readonly byte[] MAGIC = { (byte)'O', (byte)'S', (byte)'P', (byte)'R', (byte)'A', (byte)'C', (byte)'Q', 0 };
         private const uint VERSION = 1;
+        private const byte SINGLE_WINDOW = 1;
+        private const byte MULTIPLEXED = 2;
 
         /// <summary>The sidecar of a spectra cache: its path with the cache's extension replaced.</summary>
         public static string PathFor(string spectraCachePath)
@@ -149,6 +174,8 @@ namespace pwiz.Osprey.IO
                         w.Write(record.Value.FillTimeMs);
                         w.Write(record.Value.Analyzer);
                     }
+                    if (info.IsMultiplexed.HasValue)
+                        w.Write(info.IsMultiplexed.Value ? MULTIPLEXED : SINGLE_WINDOW);
                 }
                 saver.Commit();
             }
@@ -195,6 +222,9 @@ namespace pwiz.Osprey.IO
                             return null;
                         info.AddRecord(scan, fill, analyzer);
                     }
+                    byte[] multiplexed = r.ReadBytes(1);
+                    if (multiplexed.Length > 0 && (multiplexed[0] == SINGLE_WINDOW || multiplexed[0] == MULTIPLEXED))
+                        info.SetRecordedMultiplexed(multiplexed[0] == MULTIPLEXED);
                     return info;
                 }
             }

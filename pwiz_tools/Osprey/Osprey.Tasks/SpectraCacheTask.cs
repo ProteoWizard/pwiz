@@ -180,7 +180,7 @@ namespace pwiz.Osprey.Tasks
                 // A vendor decode runs on one thread, so lanes run it ungated. An mzML parse
                 // decodes on OSPREY_MZML_DECODE_THREADS of its own and streams the file at disk
                 // speed - sized for one file at a time - so on lanes it still takes the read gate.
-                // Ungated reads on lanes share --threads among their demultiplexers.
+                // Lanes share --threads among their demultiplexers.
                 bool gateRead = lanes > 1 && !SpectrumFileReader.IsVendorFormat(inputFile);
                 index = ScoringTaskShared.EnsureSpectraCache(
                     inputFile, gateRead, out int unsortedCount, ctx, lanes, true);

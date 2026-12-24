@@ -94,11 +94,19 @@ namespace pwiz.Osprey.Demux
         /// <summary>
         /// Version of the demultiplexing algorithm. Bump it whenever a change alters the output
         /// for unchanged settings, so demultiplexed caches written before the change are rebuilt.
+        /// 5: close centroids of one spectrum are no longer merged, and unit-resolution runs have their own tolerance.
         /// </summary>
-        public const int ALGORITHM_VERSION = 4;
+        public const int ALGORITHM_VERSION = 5;
 
         /// <summary>Default fragment-channel tolerance, the pwiz massError default.</summary>
         public const double DEFAULT_CHANNEL_TOLERANCE_PPM = 10;
+
+        /// <summary>
+        /// Fragment-channel tolerance (Th) for unit-resolution centroids: an ion trap's centroids of one fragment
+        /// scatter by about 0.2 Th (one standard deviation, on the Stellar) and lie at least 0.6 Th from the next, so a
+        /// channel is a nominal mass.
+        /// </summary>
+        public const double UNIT_RESOLUTION_CHANNEL_TOLERANCE_TH = 0.4;
 
         /// <summary>Bins in the core of each local block (pwiz's OverlapRegionsInApprox).</summary>
         public const int DEFAULT_BLOCK_BINS = 7;

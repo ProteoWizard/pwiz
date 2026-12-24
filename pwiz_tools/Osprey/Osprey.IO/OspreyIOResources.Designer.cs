@@ -1077,6 +1077,16 @@ namespace pwiz.Osprey.IO {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Cannot centroid the MS{0} profile spectra of '{1}' with Centrix, which fits linear ion trap profiles, not an Orbitrap's or Astral's. Convert the raw file again with {2}, or read the raw file itself..
+        /// </summary>
+        public static string SpectrumFileReader_LoadAllSpectra_Cannot_centroid_the_MS_0__profile_spectra_of___1___with_Centrix_ {
+            get {
+                return ResourceManager.GetString("SpectrumFileReader_LoadAllSpectra_Cannot_centroid_the_MS_0__profile_spectra_of__" +
+                        "_1___with_Centrix_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Cannot read &apos;{0}&apos;: ProteoWizard has no vendor peak picking for this format, and Osprey scores centroided peaks. Convert the file to mzML with {1} and read that instead..
         /// </summary>
         public static string SpectrumFileReader_LoadAllSpectra_Cannot_read___0____ProteoWizard_has_no_vendor_peak_picking_for_this_format__and_Osprey_ {

@@ -31,6 +31,20 @@ namespace pwiz.Osprey.DemuxTool
     /// </summary>
     internal static class SpectrumSummary
     {
+        private const double SECONDS_PER_MINUTE = 60;
+
+        /// <summary>
+        /// A scan's start time in minutes, whatever unit the file gives it in; one without a unit is taken as minutes,
+        /// and a scan without a start time as 0.
+        /// </summary>
+        public static double StartTimeMinutes(Scan scan)
+        {
+            var time = scan.CvParam(CVID.MS_scan_start_time);
+            if (time.Cvid == CVID.CVID_Unknown || time.Units == CVID.UO_minute || time.Units == CVID.CVID_Unknown)
+                return scan.CvParamValueOrDefault(CVID.MS_scan_start_time, 0.0);
+            return time.TimeInSeconds() / SECONDS_PER_MINUTE;
+        }
+
         /// <summary>Replaces the spectrum's peaks and the terms that summarize them.</summary>
         public static void SetPeaks(Spectrum spectrum, IReadOnlyList<double> mz, IReadOnlyList<double> intensity, CVID intensityUnits)
         {

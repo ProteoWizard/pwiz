@@ -24,6 +24,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.Demux;
 using pwiz.Osprey.IO;
@@ -33,7 +34,7 @@ namespace pwiz.Osprey.Tasks
     /// <summary>
     /// Turns a run's <c>.spectra.bin</c> into the spectra cache it is searched from: itself
     /// when its isolation windows do not overlap, or a demultiplexed
-    /// <c>.demux.spectra.bin</c> derived from it when they do and <c>--demux</c> is on.
+    /// <c>.demux-spectra.bin</c> derived from it when they do and <c>--demux</c> is on.
     /// </summary>
     /// <remarks>
     /// The <c>.spectra.bin</c> is never altered, so it stays a pure function of the raw file
@@ -50,6 +51,10 @@ namespace pwiz.Osprey.Tasks
     {
         /// <summary>The <c>OSPREY_DEMUX_ENGINE</c> value that selects ProteoWizard's demultiplexer.</summary>
         internal const string PWIZ_ENGINE = @"pwiz";
+
+        private const string ENV_ENGINE = @"OSPREY_DEMUX_ENGINE";
+        private const string ENV_COUNTS_PER_ION = @"OSPREY_DEMUX_COUNTS_PER_ION";
+        private const string CMD_MSCONVERT_DEMULTIPLEX = @"msconvert --filter ""demultiplex""";
 
         /// <summary>
         /// Whether <c>--demux</c> is on with ProteoWizard's demultiplexer selected
@@ -72,8 +77,10 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
-        /// The demux settings a run uses. Library defaults throughout; <c>--demux</c> is the
-        /// only switch, so the demultiplexed cache stays independent of search settings. The
+        /// The demux settings a run uses. Library defaults throughout, but for the fragment-channel
+        /// tolerance, which follows the resolution of the spectra (<c>--resolution</c>): ion trap centroids
+        /// scatter by far more than the ppm tolerance of a high-resolution analyzer. <c>--demux</c> is
+        /// otherwise the only switch, so the demultiplexed cache stays independent of search settings. The
         /// developer overrides in <see cref="OspreyEnvironment.DemuxEngine"/> and
         /// <see cref="OspreyEnvironment.DemuxBlockMode"/> exist to attribute differences from
         /// msconvert.
@@ -81,9 +88,14 @@ namespace pwiz.Osprey.Tasks
         internal static DemuxParams CreateParams(OspreyConfig config)
         {
             var parameters = new DemuxParams { Threads = Math.Max(1, config.NThreads) };
+            if (config.ResolutionMode == ResolutionMode.UnitResolution)
+            {
+                parameters.ChannelToleranceIsPpm = false;
+                parameters.ChannelTolerance = DemuxParams.UNIT_RESOLUTION_CHANNEL_TOLERANCE_TH;
+            }
             string engine = OspreyEnvironment.DemuxEngine;
             if (!IsPwizEngine(engine))
-                parameters.Engine = ParseOverride(engine, @"OSPREY_DEMUX_ENGINE", parameters.Engine);
+                parameters.Engine = ParseOverride(engine, ENV_ENGINE, parameters.Engine);
             parameters.BlockMode = ParseOverride(OspreyEnvironment.DemuxBlockMode,
                 @"OSPREY_DEMUX_BLOCK", parameters.BlockMode);
             parameters.Interpolation = ParseOverride(OspreyEnvironment.DemuxInterpolation,
@@ -98,7 +110,7 @@ namespace pwiz.Osprey.Tasks
             parameters.L1Z = ParseOverride(OspreyEnvironment.DemuxL1Z, @"OSPREY_DEMUX_L1_Z", parameters.L1Z);
             parameters.L1Refit = OspreyEnvironment.DemuxL1Refit == @"1";
             double countsPerIon = ParseOverride(OspreyEnvironment.DemuxCountsPerIon,
-                @"OSPREY_DEMUX_COUNTS_PER_ION", double.NaN);
+                ENV_COUNTS_PER_ION, double.NaN);
             if (!double.IsNaN(countsPerIon))
             {
                 parameters.CountsPerIon = countsPerIon;
@@ -167,9 +179,49 @@ namespace pwiz.Osprey.Tasks
         /// <summary>
         /// Why the run's demultiplexed cache would be refused under the current settings, or
         /// <see cref="SpectraCacheRejection.None"/> when it would be searched. Reads the header
-        /// only, for the start-up check of an input whose source is gone.
+        /// only, for the start-up check of an input whose source is gone. That check comes before
+        /// <c>--resolution auto</c> is measured, so a cache of either resolution's settings passes it.
         /// </summary>
         internal static SpectraCacheRejection CheckDemuxCache(string inputFile, OspreyConfig config)
+        {
+            var rejection = CheckDemuxHeader(inputFile, config);
+            if (rejection != SpectraCacheRejection.DemuxSettingsChanged || !config.DetectResolution)
+                return rejection;
+            return MatchesResolution(inputFile, config, ResolutionMode.HRAM) ||
+                   MatchesResolution(inputFile, config, ResolutionMode.UnitResolution)
+                ? SpectraCacheRejection.None
+                : rejection;
+        }
+
+        /// <summary>
+        /// The resolution an input's demultiplexed cache was written at, for <c>--resolution auto</c> when the run has
+        /// nothing else to measure it from; null when no input's cache tells.
+        /// </summary>
+        internal static ResolutionDetection RecordedResolution(OspreyConfig config)
+        {
+            if (config.DemuxMode == DemuxMode.off || config.InputFiles == null)
+                return null;
+            foreach (string inputFile in config.InputFiles)
+            {
+                bool hram = MatchesResolution(inputFile, config, ResolutionMode.HRAM);
+                // ProteoWizard's demultiplexer takes no tolerance from the resolution, so both match its cache.
+                if (hram != MatchesResolution(inputFile, config, ResolutionMode.UnitResolution))
+                {
+                    return new ResolutionDetection(hram ? ResolutionMode.HRAM : ResolutionMode.UnitResolution, inputFile, null)
+                        { ScoresPath = SpectraCache.GetDemuxCachePath(inputFile) };
+                }
+            }
+            return null;
+        }
+
+        private static bool MatchesResolution(string inputFile, OspreyConfig config, ResolutionMode mode)
+        {
+            var candidate = config.ShallowClone();
+            candidate.ApplyResolutionMode(mode);
+            return CheckDemuxHeader(inputFile, candidate) == SpectraCacheRejection.None;
+        }
+
+        private static SpectraCacheRejection CheckDemuxHeader(string inputFile, OspreyConfig config)
         {
             return SpectraCache.CheckHeader(SpectraCache.GetDemuxCachePath(inputFile), inputFile,
                 ExpectedDescriptor(config));
@@ -186,13 +238,25 @@ namespace pwiz.Osprey.Tasks
         /// </param>
         /// <param name="parseSeconds">Wall time of that parse, or NaN on a cache hit.</param>
         /// <param name="ctx">Pipeline context for the settings and the log.</param>
-        /// <param name="concurrentReads">Files being read at once on other lanes (<c>--task SpectraCache</c>),
-        /// which share the search's threads; the output does not depend on it.</param>
+        /// <param name="concurrentReads">Files on lanes at once (<c>--task SpectraCache</c>, or scoring with
+        /// <c>--parallel-files</c>), which share the search's threads; the output does not depend on it.</param>
         internal static SpectraWindowIndex Resolve(string inputFile, SpectraWindowIndex rawIndex,
             SpectrumFileResult parsed, double parseSeconds, PipelineContext ctx, int concurrentReads = 1)
         {
             var scheme = DetectScheme(rawIndex);
-            if (ctx.Config.DemuxMode == DemuxMode.off)
+            bool demux = ctx.Config.DemuxMode != DemuxMode.off;
+            if (IsMultiplexed(inputFile, rawIndex, parsed, demux) == true)
+            {
+                string message = string.Format(demux
+                        ? OspreyTasksResources.DemuxCacheBuilder_Resolve___0___is_a_multiplexed__MSX__run__which_Osprey_s_demultiplexer_cannot_separate_
+                        : OspreyTasksResources.DemuxCacheBuilder_Resolve___0___is_a_multiplexed__MSX__run_searched_as_acquired_,
+                    Path.GetFileName(inputFile), ENV_ENGINE + @"=" + PWIZ_ENGINE, OspreyArgNames.Text(OspreyArgNames.DEMUX),
+                    CMD_MSCONVERT_DEMULTIPLEX);
+                if (demux)
+                    throw new UserMessageException(message);
+                ctx.LogWarning(message);
+            }
+            if (!demux)
             {
                 ThrowIfOverlapping(inputFile, scheme);
                 return rawIndex;
@@ -274,7 +338,7 @@ namespace pwiz.Osprey.Tasks
                 return;
             }
             bool demultiplexed = UsesPwizEngine(ctx.Config)
-                ? PwizDemuxCache.IsDemultiplexedRun(rawIndex, ctx.Config)
+                ? PwizDemuxCache.IsDemultiplexedRun(inputFile, rawIndex, ctx.Config)
                 : DetectScheme(rawIndex).Kind == DemuxSchemeKind.overlapping;
             if (demultiplexed)
             {
@@ -289,8 +353,9 @@ namespace pwiz.Osprey.Tasks
         /// <summary>
         /// Each MS2 spectrum's fill time and ion response, for counting its ions: from the parse just done, else from
         /// the acquisition sidecar beside the <c>.spectra.bin</c>, else read from the source's metadata (a cache
-        /// written before the sidecar existed) and saved beside it. Null when the source is gone too: the spectra are
-        /// then counted at <see cref="DemuxParams.CountsPerIon"/>.
+        /// written before the sidecar existed) and saved beside it. Refused when the source is gone too: ions counted
+        /// any other way demultiplex differently, and the cache's descriptor would not say so. The fixed count of
+        /// <see cref="OspreyEnvironment.DemuxCountsPerIon"/> is the way on, since the descriptor records it.
         /// </summary>
         private static IReadOnlyList<SpectrumAcquisition> AcquisitionsOf(string inputFile,
             SpectraWindowIndex rawIndex, SpectrumFileResult parsed, List<Spectrum> ms2, PipelineContext ctx)
@@ -304,10 +369,9 @@ namespace pwiz.Osprey.Tasks
                 {
                     if (!File.Exists(inputFile) && !Directory.Exists(inputFile))
                     {
-                        ctx.LogWarning(string.Format(
-                            OspreyTasksResources.DemuxCacheBuilder_AcquisitionsOf_No_fill_times_for__0____1__is_missing_and_so_is_its_source__Counting_ions_at__2__per_ion_,
-                            Path.GetFileName(inputFile), sidecarPath, DemuxParams.DEFAULT_COUNTS_PER_ION));
-                        return null;
+                        throw new UserMessageException(string.Format(
+                            OspreyTasksResources.DemuxCacheBuilder_AcquisitionsOf_Cannot_demultiplex__0___its_fill_times___1___are_missing_and_so_is_its_source_,
+                            Path.GetFileName(inputFile), sidecarPath, ENV_COUNTS_PER_ION, DemuxParams.DEFAULT_COUNTS_PER_ION));
                     }
                     ctx.LogInfo(string.Format(OspreyTasksResources.DemuxCacheBuilder_AcquisitionsOf_Reading_the_fill_times_of__0__, Path.GetFileName(inputFile)));
                     info = SpectrumFileReader.ReadAcquisition(inputFile);
@@ -355,7 +419,36 @@ namespace pwiz.Osprey.Tasks
         {
             // Every distinct window the run recorded, not just the first cycle: a staggered
             // run's offset set only appears after the first set has been acquired.
-            return DemuxSchemeDetector.Detect(index.IsolationWindows);
+            var scheme = DemuxSchemeDetector.Detect(index.IsolationWindows);
+            if (scheme.Kind != DemuxSchemeKind.overlapping)
+                return scheme;
+            // A full-range MS2 scan beside ordinary DIA windows covers them all, and is no stagger.
+            var partial = DemuxSchemeDetector.WithoutFullRangeWindows(index.IsolationWindows);
+            if (partial.Count == index.IsolationWindows.Count)
+                return scheme;
+            var partialScheme = DemuxSchemeDetector.Detect(partial);
+            return partialScheme.Kind == DemuxSchemeKind.non_overlapping ? partialScheme : scheme;
+        }
+
+        /// <summary>
+        /// Whether a run is MSX, its MS2 spectra isolating several windows each, which the spectra cache does not
+        /// record: from the parse just done, else the spectra read ahead, else the acquisition sidecar beside the
+        /// <c>.spectra.bin</c>, else, with <paramref name="probeSource"/>, the first spectra of the source. Null when
+        /// none of them tells.
+        /// </summary>
+        private static bool? IsMultiplexed(string inputFile, SpectraWindowIndex rawIndex, SpectrumFileResult parsed,
+            bool probeSource)
+        {
+            var multiplexed = parsed?.Acquisition?.IsMultiplexed ?? RecordedMultiplexed(inputFile, rawIndex);
+            return multiplexed == null && probeSource ? SpectrumFileReader.TryDetectMultiplexed(inputFile) : multiplexed;
+        }
+
+        /// <summary>Whether a run is MSX as its index or the acquisition sidecar beside its cache records it, or null.</summary>
+        internal static bool? RecordedMultiplexed(string inputFile, SpectraWindowIndex rawIndex)
+        {
+            if (rawIndex.IsMultiplexed != null || rawIndex.CachePath == null)
+                return rawIndex.IsMultiplexed;
+            return AcquisitionSidecar.Load(AcquisitionSidecar.PathFor(rawIndex.CachePath), inputFile)?.IsMultiplexed;
         }
 
         private static void ThrowIfOverlapping(string inputFile, DemuxScheme scheme)

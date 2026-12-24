@@ -231,7 +231,7 @@ namespace pwiz.Osprey.Tasks
         // (Stage 6's compaction reads its q-values), the retained base_id summary (fatal when
         // absent) and the cross-run consensus. There is no analysis-wide model.
         //
-        // Under --demux a multiplexed run streams <stem>.demux.spectra.bin instead of the plain
+        // Under --demux a multiplexed run streams <stem>.demux-spectra.bin instead of the plain
         // cache, which the configuration alone cannot tell; the plain cache is what is declared.
         public override IEnumerable<string> Inputs(PipelineContext ctx)
         {

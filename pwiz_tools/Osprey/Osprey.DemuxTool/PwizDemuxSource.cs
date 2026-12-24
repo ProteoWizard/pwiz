@@ -75,7 +75,7 @@ namespace pwiz.Osprey.DemuxTool
             }
             int level = spectrum.Params.CvParamValueOrDefault(CVID.MS_ms_level, 0);
             double time = spectrum.ScanList.Scans.Count > 0
-                ? spectrum.ScanList.Scans[0].CvParamValueOrDefault(CVID.MS_scan_start_time, 0.0)
+                ? SpectrumSummary.StartTimeMinutes(spectrum.ScanList.Scans[0])
                 : 0.0;
             double injectionTime = spectrum.ScanList.Scans.Count > 0
                 ? spectrum.ScanList.Scans[0].CvParamValueOrDefault(CVID.MS_ion_injection_time, double.NaN)

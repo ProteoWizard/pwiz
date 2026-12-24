@@ -153,13 +153,9 @@ namespace pwiz.Osprey.Tasks
             unsortedCount = result.UnsortedSpectrumCount;
             // The line the stage's own read logs for the same file. A run acquired with overlapping
             // windows is refused by the caller, as the stage's own read refuses it.
-            if (!double.IsNaN(result.CentroidSigmaMs2))
-            {
-                _ctx.LogInfo(string.Format(
-                    OspreyTasksResources.ScoringTaskShared_EnsureSpectraCache_Centroided_the_profile_spectra_with_Centrix__peak_sigma__0_F3__Th_for_MS1__1_F3__Th_for_MS2,
-                    result.CentroidSigmaMs1, result.CentroidSigmaMs2));
-            }
+            ProfileCentroiding.LogCentroiding(result, _ctx);
             var index = SpectraWindowIndex.FromSpectra(result.Ms2Spectra, result.Ms1Spectra, loadMs1);
+            index.IsMultiplexed = result.Acquisition.IsMultiplexed;
             if (!loadMs1)
             {
                 // The index keeps no MS1, so its bytes are free as of now.

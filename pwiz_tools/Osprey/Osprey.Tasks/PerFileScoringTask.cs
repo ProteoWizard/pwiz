@@ -2135,7 +2135,8 @@ namespace pwiz.Osprey.Tasks
             MultiProgressReporter.Current?.BeginSegment();
             var swParse = Stopwatch.StartNew();
             SpectraWindowIndex windowIndex = ScoringTaskShared.EnsureSpectraCache(
-                inputFile, ctx.RunPlan.ScoringFileParallelism > 1, out int unsortedCount, ctx);
+                inputFile, ctx.RunPlan.ScoringFileParallelism > 1, out int unsortedCount, ctx,
+                ctx.RunPlan.ScoringFileParallelism);
             swParse.Stop();
 
             long inputBytes = 0;

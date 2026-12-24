@@ -189,21 +189,22 @@ namespace pwiz.Osprey.Tasks
             unsortedCount = 0;
             // With --demux, a valid demultiplexed cache is all the search needs, so a run
             // staged with demux can be searched after its .spectra.bin is gone.
-            // concurrentReads: files read at once on other lanes, which share the solve threads.
-            int demuxReads = serializeMzmlRead ? 1 : concurrentReads;
+            // concurrentReads: files on lanes at once, which share the threads Osprey's demultiplexer
+            // solves on. ProteoWizard's solves inside the read, so under the read gate it has them all.
+            int gatedReads = serializeMzmlRead ? 1 : concurrentReads;
             var demuxHit = DemuxCacheBuilder.TryOpenDemuxCache(inputFile, ctx);
             if (demuxHit != null)
                 return demuxHit;
             // With OSPREY_DEMUX_ENGINE=pwiz, ProteoWizard demultiplexes a multiplexed run as it is
             // read; null otherwise, and Osprey demultiplexes the .spectra.bin (DemuxCacheBuilder).
-            var demultiplex = PwizDemuxCache.CreateParams(ctx.Config, demuxReads);
+            var demultiplex = PwizDemuxCache.CreateParams(ctx.Config, gatedReads);
 
             // --spectra-cache off: the spectra the stage's reader read ahead, when it read this file.
             // The reader runs only without --demux (StartPrefetch), so Resolve only refuses a run
             // acquired with overlapping windows, as it does for a cache below.
             var prefetched = ctx.RunPlan.Prefetcher?.Take(inputFile, true, out unsortedCount);
             if (prefetched != null)
-                return DemuxCacheBuilder.Resolve(inputFile, prefetched, null, double.NaN, ctx, demuxReads);
+                return DemuxCacheBuilder.Resolve(inputFile, prefetched, null, double.NaN, ctx, concurrentReads);
 
             // Shared GetCachePath so the write and the rescore read (PerFileRescoreTask)
             // derive an identical filename + directory (ArtifactPaths redirects the dir).
@@ -236,10 +237,10 @@ namespace pwiz.Osprey.Tasks
             // run and any real demultiplexing error. With ProteoWizard's demultiplexer, the
             // .spectra.bin of a multiplexed run (written by an earlier run without it) is not what
             // this search reads: fall through and read the run demultiplexed.
-            if (hit != null && (demultiplex == null || !PwizDemuxCache.IsDemultiplexedRun(hit, ctx.Config)))
+            if (hit != null && (demultiplex == null || !PwizDemuxCache.IsDemultiplexedRun(inputFile, hit, ctx.Config)))
             {
                 ctx.LogInfo(string.Format(OspreyTasksResources.ScoringTaskShared_EnsureSpectraCache_Streaming_spectra_from_cache___0_, cachePath));
-                return demultiplex == null ? DemuxCacheBuilder.Resolve(inputFile, hit, null, double.NaN, ctx, demuxReads) : hit;
+                return demultiplex == null ? DemuxCacheBuilder.Resolve(inputFile, hit, null, double.NaN, ctx, concurrentReads) : hit;
             }
 
             // Miss/stale/absent: parse the input once (materialized only transiently here),
@@ -275,12 +276,7 @@ namespace pwiz.Osprey.Tasks
                     s_mzmlReadGate.Release();
             }
             double parseSeconds = parseStopwatch.Elapsed.TotalSeconds;
-            if (!double.IsNaN(mzmlResult.CentroidSigmaMs2))
-            {
-                ctx.LogInfo(string.Format(
-                    OspreyTasksResources.ScoringTaskShared_EnsureSpectraCache_Centroided_the_profile_spectra_with_Centrix__peak_sigma__0_F3__Th_for_MS1__1_F3__Th_for_MS2,
-                    mzmlResult.CentroidSigmaMs1, mzmlResult.CentroidSigmaMs2));
-            }
+            ProfileCentroiding.LogCentroiding(mzmlResult, ctx);
             unsortedCount = mzmlResult.UnsortedSpectrumCount;
 
             // A run ProteoWizard demultiplexed is written to the demultiplexed cache, carrying the
@@ -304,7 +300,7 @@ namespace pwiz.Osprey.Tasks
             if (!ctx.Config.SpectraCache && !alwaysWriteCache && scheme == null)
             {
                 var read = SpectraWindowIndex.FromSpectra(mzmlResult.Ms2Spectra, mzmlResult.Ms1Spectra);
-                return demultiplex == null ? DemuxCacheBuilder.Resolve(inputFile, read, mzmlResult, parseSeconds, ctx, demuxReads) : read;
+                return demultiplex == null ? DemuxCacheBuilder.Resolve(inputFile, read, mzmlResult, parseSeconds, ctx, concurrentReads) : read;
             }
 
             try
@@ -364,7 +360,7 @@ namespace pwiz.Osprey.Tasks
             if (demultiplex != null)
                 return index;
             // The spectra just parsed are still resident, so demultiplexing needs no re-read.
-            return DemuxCacheBuilder.Resolve(inputFile, index, mzmlResult, parseSeconds, ctx, demuxReads);
+            return DemuxCacheBuilder.Resolve(inputFile, index, mzmlResult, parseSeconds, ctx, concurrentReads);
         }
 
         /// <summary>
@@ -420,6 +416,7 @@ namespace pwiz.Osprey.Tasks
                 {
                     var spectra = SpectrumFileReader.LoadAllSpectra(inputFile, ProfileCentroiding.CreateOptions(ctx.Config));
                     cached = SpectraWindowIndex.FromSpectra(spectra.Ms2Spectra, spectra.Ms1Spectra, loadMs1);
+                    cached.IsMultiplexed = spectra.Acquisition.IsMultiplexed;
                 }
                 DemuxCacheBuilder.ThrowIfDemuxCacheMissing(inputFile, cached, ctx);
                 return cached;

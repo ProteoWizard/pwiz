@@ -86,7 +86,8 @@ namespace pwiz.Osprey.Demux
 
         /// <summary>
         /// Interpolates at <paramref name="t"/> from the first <paramref name="count"/> samples,
-        /// whose times must be strictly increasing. Outside the sampled range the nearest end
+        /// whose times must not decrease. Samples at one time (an mzML whose retention times were rounded) are taken
+        /// as one, at their mean: a slope between them would be infinite. Outside the sampled range the nearest end
         /// value is held rather than extrapolated.
         /// </summary>
         public static double Interpolate(RtInterpolation method, double[] times, double[] values,
@@ -94,6 +95,11 @@ namespace pwiz.Osprey.Demux
         {
             if (count <= 0)
                 return 0;
+            for (int k = 1; k < count; k++)
+            {
+                if (!(times[k] > times[k - 1]))
+                    return InterpolateMerged(method, times, values, count, t);
+            }
             if (count == 1 || t <= times[0])
                 return values[0];
             if (t >= times[count - 1])
@@ -120,6 +126,26 @@ namespace pwiz.Osprey.Demux
                 slopeRight = MakimaSlope(times, values, count, i + 1);
             }
             return Hermite(times[i], values[i], slopeLeft, times[i + 1], values[i + 1], slopeRight, t);
+        }
+
+        /// <summary>Interpolates with each run of samples at one time replaced by their mean.</summary>
+        private static double InterpolateMerged(RtInterpolation method, double[] times, double[] values, int count,
+            double t)
+        {
+            var mergedTimes = new double[count];
+            var mergedValues = new double[count];
+            int merged = 0;
+            for (int k = 0; k < count;)
+            {
+                double sum = 0;
+                int next = k;
+                for (; next < count && !(times[next] > times[k]); next++)
+                    sum += values[next];
+                mergedTimes[merged] = times[k];
+                mergedValues[merged++] = sum / (next - k);
+                k = next;
+            }
+            return Interpolate(method, mergedTimes, mergedValues, merged, t);
         }
 
         private static double InterpolateNaturalThreePoint(double[] times, double[] values, int count,

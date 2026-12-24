@@ -120,7 +120,7 @@ namespace pwiz.Osprey.DemuxTool
                 lower = Math.Min(lower, target - window.CvParamValueOrDefault(CVID.MS_isolation_window_lower_offset, 0.0));
                 upper = Math.Max(upper, target + window.CvParamValueOrDefault(CVID.MS_isolation_window_upper_offset, 0.0));
                 var scan = spectrum.ScanList.Scans[0];
-                timeSum += scan.CvParamValueOrDefault(CVID.MS_scan_start_time, 0.0);
+                timeSum += SpectrumSummary.StartTimeMinutes(scan);
                 double fill = scan.CvParamValueOrDefault(CVID.MS_ion_injection_time, double.NaN);
                 if (!(fill > 0))
                     throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, @"Remultiplexing sums spectra through their fill times; {0} has none.", spectrum.Id));

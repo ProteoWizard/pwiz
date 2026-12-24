@@ -207,6 +207,78 @@ namespace pwiz.Osprey.Test
                 lines.Add(Line(o, scan, low, high, mz, ions));
             }
             CheckGolden(ZTSCAN_GOLDEN, lines);
+
+            // The same run stopped part-way through a sweep, or after a survey scan: that cycle is left out. Its bins in
+            // groups that leave the last one alone are all solved.
+            int perCycle = source.Count / 6;
+            options.MinMz = 0;
+            options.MaxMz = double.MaxValue;
+            options.GroupBins = 34;
+            options.LastCycle = 0;
+            options.CyclePad = 0;
+            foreach (int missing in new[] { 10, perCycle - 1 })
+            {
+                pipeline = new ScanningDemuxPipeline(new EditedRun(source, source.Count - missing, 0), kernel, options, TextWriter.Null);
+                Assert.AreEqual(5, pipeline.CycleCount);
+                Assert.IsTrue(Enumerable.Range(0, pipeline.OutputCount).Any(o => !pipeline.IsSurvey(o) && pipeline.Peaks(o).Mz.Length > 0));
+            }
+
+            // A run that starts empty takes both TOF grids from later cycles.
+            options.LastCycle = int.MaxValue;
+            options.BlockCycles = 1;
+            var quiet = new EditedRun(source, source.Count, 2 * perCycle);
+            pipeline = new ScanningDemuxPipeline(quiet, kernel, options, TextWriter.Null);
+            quiet.Read(pipeline.BaseIndex(0), out var emptyMz, out var emptyCounts);
+            pipeline.CentroidSurvey(emptyMz, emptyCounts);
+            source.Read(3 * perCycle, out var laterMz, out var laterCounts);
+            Assert.IsTrue(pipeline.CentroidSurvey(laterMz, laterCounts)?.Mz.Length > 0);
+            var filled = Enumerable.Range(0, pipeline.OutputCount).Where(o => !pipeline.IsSurvey(o) && pipeline.Peaks(o).Mz.Length > 0).ToList();
+            Assert.AreNotEqual(0, filled.Count);
+            Assert.IsTrue(filled.All(o => pipeline.BaseIndex(o) >= 2 * perCycle));
+        }
+
+        /// <summary>A run cut to its first spectra, or whose first spectra are empty.</summary>
+        private sealed class EditedRun : IDemuxSource
+        {
+            private readonly IDemuxSource _source;
+            private readonly int _emptyBefore;
+
+            public EditedRun(IDemuxSource source, int count, int emptyBefore)
+            {
+                _source = source;
+                Count = count;
+                _emptyBefore = emptyBefore;
+            }
+
+            public int Count { get; }
+
+            public string NativeId(int index)
+            {
+                return _source.NativeId(index);
+            }
+
+            public DemuxSpectrumInfo Describe(int index)
+            {
+                return _source.Describe(index);
+            }
+
+            public void Read(int index, out IReadOnlyList<double> mz, out IReadOnlyList<double> intensity)
+            {
+                mz = new double[0];
+                intensity = new double[0];
+                if (index >= _emptyBefore)
+                    _source.Read(index, out mz, out intensity);
+            }
+
+            public void Release(int index)
+            {
+                _source.Release(index);
+            }
+
+            public void Forget(int index)
+            {
+                _source.Forget(index);
+            }
         }
 
         /// <summary>

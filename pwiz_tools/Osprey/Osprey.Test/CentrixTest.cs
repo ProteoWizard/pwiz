@@ -24,6 +24,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Centroid;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.IO;
@@ -57,6 +58,8 @@ namespace pwiz.Osprey.Test
         private const string GOLDEN_FOLDER = @"pwiz_tools/Osprey/Osprey.Test/Data/Centrix";
         private const string GOLDEN_FILE = @"stellar-centrix-rust.golden.tsv";
         private static readonly string[] GOLDEN_INPUTS = { @"stellar-2th-profile-slice.mzML", @"stellar-joint-split-slice.mzML" };
+        private const string LINEAR_ION_TRAP_TERM = @"MS:1000083";
+        private const string ORBITRAP_TERM = @"MS:1000484";
         private const double GOLDEN_SIGMA_MS1 = 0.2;
         private const double GOLDEN_SIGMA_MS2 = 0.33;
         // On these spectra the port agrees with Rust to 1e-11 Th and to float precision in intensity. Rust sums A'y with
@@ -467,7 +470,7 @@ namespace pwiz.Osprey.Test
                 string centrixCache = SpectraCache.GetCachePath(source);
                 Assert.AreEqual(Path.GetDirectoryName(vendorCache), Path.GetDirectoryName(centrixCache));
                 Assert.AreEqual(@"run." + centrixTag + SpectraCache.EXT, Path.GetFileName(centrixCache));
-                StringAssert.EndsWith(SpectraCache.GetDemuxCachePath(source), @"run." + centrixTag + @".demux" + SpectraCache.EXT);
+                StringAssert.EndsWith(SpectraCache.GetDemuxCachePath(source), @"run." + centrixTag + SpectraCache.EXT_DEMUX);
             }
             finally
             {
@@ -495,6 +498,28 @@ namespace pwiz.Osprey.Test
                     Assert.AreEqual(expected[k].Mz, spectrum.Mzs[k], GOLDEN_MZ_TOLERANCE);
                     Assert.AreEqual(expected[k].Intensity, spectrum.Intensities[k], GOLDEN_INTENSITY_TOLERANCE * expected[k].Intensity);
                 }
+            }
+
+            // Orbitrap and Astral profiles are not Centrix's. A vendor file's keep the vendor's centroids; an mzML has no
+            // vendor to ask, so the same spectra said to be an Orbitrap's are refused.
+            Assert.IsTrue(SpectrumFileReader.CentrixFits(@"radial ejection linear ion trap"));
+            Assert.IsTrue(SpectrumFileReader.CentrixFits(null));
+            Assert.IsFalse(SpectrumFileReader.CentrixFits(@"orbitrap"));
+            Assert.IsFalse(SpectrumFileReader.CentrixFits(@"asymmetric track lossless time-of-flight analyzer"));
+            Assert.AreEqual(0, read.VendorCentroidedLevels.Count);
+            string orbitrap = Path.Combine(Path.GetTempPath(), @"OspreyCentrixOrbitrap" + Guid.NewGuid().ToString(@"N") + @".mzML");
+            try
+            {
+                string text = File.ReadAllText(Path.Combine(folder, input));
+                Assert.IsTrue(text.Contains(LINEAR_ION_TRAP_TERM));
+                File.WriteAllText(orbitrap, text.Replace(LINEAR_ION_TRAP_TERM, ORBITRAP_TERM));
+                Assert.ThrowsException<UserMessageException>(() => SpectrumFileReader.LoadAllSpectra(orbitrap, options));
+                Assert.AreEqual(spectra.Count, SpectrumFileReader.LoadAllSpectra(orbitrap).Ms2Spectra.Count +
+                                               SpectrumFileReader.LoadAllSpectra(orbitrap).Ms1Spectra.Count);
+            }
+            finally
+            {
+                File.Delete(orbitrap);
             }
 
             // Read as the --spectra-cache off reader reads it, silently and told each spectrum's bytes as it is kept:

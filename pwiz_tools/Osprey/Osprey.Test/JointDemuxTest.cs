@@ -121,6 +121,10 @@ namespace pwiz.Osprey.Test
             IonCalibration.CountsPerIon(continuous, out double continuousFit);
             Assert.IsTrue(continuousFit < IonCalibration.MIN_FIT, @"continuous intensities fit");
             Assert.IsTrue(double.IsNaN(IonCalibration.CountsPerIon(new[] { 100.0, 200.0 }, out _)));
+            // Closely spaced levels far above zero all round to one times their own value, which shows no ion.
+            var floor = Enumerable.Range(0, 5000).Select(i => 500 + i * 19.9).ToList();
+            IonCalibration.CountsPerIon(floor, out double floorFit);
+            Assert.IsTrue(floorFit < IonCalibration.MIN_FIT, @"levels of one multiple fit");
         }
 
         /// <summary>

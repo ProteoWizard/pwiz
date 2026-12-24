@@ -56,6 +56,9 @@ namespace pwiz.Osprey.Demux
         private readonly Dictionary<(int, int), int> _outputOf = new Dictionary<(int, int), int>();
         private readonly int _cycles;
 
+        // Spectra sampled across the run for its profile grid, when the first batch shows none.
+        private const int GRID_SEARCH_SPECTRA = 100;
+
         public StaggeredDemuxPlan(IDemuxSource source, ScanningDemuxOptions options, TextWriter log, double minimumBinWidth)
         {
             _source = source;
@@ -77,7 +80,8 @@ namespace pwiz.Osprey.Demux
                 double alpha = info.IonResponse > 0 ? info.IonResponse : options.DefaultIonResponse;
                 double perIon = options.IonsFromFillTime ? IonResponse.IntensityPerIon(alpha, info.InjectionTime) : double.NaN;
                 _intensityPerIon[k] = perIon > 0 ? perIon : options.CountsPerIon;
-                if (info.MsLevel == 1)
+                // Only MS2 spectra have a place in the scheme. The others pass through: MS1, an MS3 scan, a UV spectrum.
+                if (info.MsLevel != 2)
                     continue;
                 windows.Add(info.Window);
                 ms2.Add(k);
@@ -170,7 +174,7 @@ namespace pwiz.Osprey.Demux
             return _output[output].Spectrum;
         }
 
-        /// <summary>Whether an output spectrum is passed through as read (an MS1 spectrum).</summary>
+        /// <summary>Whether an output spectrum is passed through as read (any but an MS2 spectrum).</summary>
         public bool IsPassThrough(int output)
         {
             return _output[output].Bin < 0;
@@ -316,8 +320,10 @@ namespace pwiz.Osprey.Demux
                     .Select(p => new ScanningPeak(p.Bin, p.Cycle, p.Mz, p.Ions / w.BinCount)).ToList();
                 for (int b = w.FirstBin; b <= w.LastBin; b++)
                 {
+                    // One bin's peaks come from one acquired spectrum, so close ones are its own neighboring centroids
+                    // or profile points, never one channel seen twice: only equal m/z are summed.
                     ScanningLayout.Assemble(shared, demuxed.TryGetValue((k, b), out var dem) ? dem : none,
-                        out double[] mz, out double[] ions);
+                        out double[] mz, out double[] ions, 0);
                     if (!double.IsNaN(_referencePerIon))
                     {
                         // From the run's ion scale to this spectrum's own.
@@ -590,7 +596,7 @@ namespace pwiz.Osprey.Demux
         }
 
         /// <summary>
-        /// The joint solve's profile grid, taken once, from the first batch's densest spectrum, and the peak sigma
+        /// The joint solve's profile grid, taken once, from the first batch's densest spectrum or the run's, and the peak sigma
         /// that both the joint solve's Gaussian and Centrix use: <see cref="ScanningDemuxOptions.LinearPeakSigmaTh"/>
         /// when given, else from the run (<see cref="MeasurePeakSigma"/>). Also makes the Centrix centroider of
         /// each bin's share, on this grid's spacing.
@@ -599,15 +605,10 @@ namespace pwiz.Osprey.Demux
         {
             if (_grid != null)
                 return _grid;
-            // The grid of the batch's densest spectrum (the first of the densest), whose most common gap is the grid
-            // step itself: a sparse spectrum, its zero points dropped, can show a multiple of it.
-            double[] densest = null;
-            foreach (var (mz, _) in peaks.OrderBy(e => e.Key).Select(e => e.Value))
-            {
-                if (densest == null || mz.Length > densest.Length)
-                    densest = mz;
-            }
-            _grid = densest != null ? LinearGrid.Detect(densest) : null;
+            // A run whose first batch is too empty to show a grid takes it from spectra across the run.
+            _grid = GridOfDensest(peaks.OrderBy(e => e.Key).Select(e => e.Value.Mz)) ??
+                    GridOfDensest(FromMiddle(_ms2Spectra.Length, GRID_SEARCH_SPECTRA)
+                        .Select(i => ReadPeaks(_ms2Spectra[i]).Mz));
             if (_grid == null)
                 throw new InvalidOperationException(@"The joint solve needs profile spectra on one linear grid.");
             double sigmaTh = _options.LinearPeakSigmaTh > 0 ? _options.LinearPeakSigmaTh : MeasurePeakSigma();
@@ -621,6 +622,21 @@ namespace pwiz.Osprey.Demux
             _log.WriteLine(@"Profile grid: step {0:F4} Th; peak sigma {1:F3} Th = {2:F2} samples", _grid.Step,
                 sigmaTh, sigma);
             return _grid;
+        }
+
+        /// <summary>
+        /// The linear grid of the densest of these spectra (the first of the densest), whose most common gap is the grid
+        /// step itself: a sparse spectrum, its zero points dropped, can show a multiple of it. Null when it shows none.
+        /// </summary>
+        private static LinearGrid GridOfDensest(IEnumerable<double[]> spectra)
+        {
+            double[] densest = null;
+            foreach (var mz in spectra)
+            {
+                if (densest == null || mz.Length > densest.Length)
+                    densest = mz;
+            }
+            return densest != null ? LinearGrid.Detect(densest) : null;
         }
 
         /// <summary>
@@ -865,23 +881,34 @@ namespace pwiz.Osprey.Demux
     {
         /// <summary>
         /// A nativeID rewritten as msconvert's demultiplex filter writes it (SpectrumListDemux.InjectScanId): its
-        /// scan=N becomes originalScan=N demux=part scan=scanNumber, and its other tokens are kept.
+        /// scan=N becomes originalScan=N demux=part scan=scanNumber, and its other tokens are kept. An id without a
+        /// scan= token (SCIEX's sample= period= cycle= experiment=, Agilent's scanId=) gets demux= and scan= appended,
+        /// so the parts of one acquired spectrum never share an id.
         /// </summary>
         public static string InjectScanId(string id, int scanNumber, int part)
         {
             var tokens = new List<string>();
+            string demux = @"demux=" + part.ToString(CultureInfo.InvariantCulture);
+            string scan = @"scan=" + scanNumber.ToString(CultureInfo.InvariantCulture);
+            bool injected = false;
             foreach (var token in id.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
                 if (token.StartsWith(@"scan=", StringComparison.Ordinal))
                 {
                     tokens.Add(@"originalScan=" + token.Substring(5));
-                    tokens.Add(@"demux=" + part.ToString(CultureInfo.InvariantCulture));
-                    tokens.Add(@"scan=" + scanNumber.ToString(CultureInfo.InvariantCulture));
+                    tokens.Add(demux);
+                    tokens.Add(scan);
+                    injected = true;
                 }
                 else
                 {
                     tokens.Add(token);
                 }
+            }
+            if (!injected)
+            {
+                tokens.Add(demux);
+                tokens.Add(scan);
             }
             return string.Join(@" ", tokens);
         }
@@ -915,7 +942,7 @@ namespace pwiz.Osprey.Demux
             return _staggered.BaseIndex(index);
         }
 
-        /// <summary>Whether an output spectrum is passed through as read (an MS1 spectrum).</summary>
+        /// <summary>Whether an output spectrum is passed through as read (any but an MS2 spectrum).</summary>
         public bool IsPassThrough(int index)
         {
             return _staggered.IsPassThrough(index);

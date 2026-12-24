@@ -24,6 +24,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.Demux;
 using pwiz.Osprey.IO;
@@ -188,6 +189,14 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(linearValues[2], RtInterpolator.Interpolate(method, times, linearValues, times.Length, times[2]), 1e-12);
                 Assert.AreEqual(linearValues[0], RtInterpolator.Interpolate(method, times, linearValues, times.Length, 0.0));
                 Assert.AreEqual(linearValues[5], RtInterpolator.Interpolate(method, times, linearValues, times.Length, 9.0));
+
+                // Samples at one time count as one, at their mean, wherever they are.
+                var repeated = new[] { 1.0, 1.0, 2.0, 3.5, 3.5, 3.5, 4.0, 5.0, 6.5, 6.5 };
+                var repeatedValues = repeated.Select(t => 3 * t + 2).ToArray();
+                foreach (double t in new[] { 1.0, 1.5, 2.7, 3.5, 3.9, 4.4, 6.0, 6.5 })
+                    Assert.AreEqual(3 * t + 2, RtInterpolator.Interpolate(method, repeated, repeatedValues, repeated.Length, t), 1e-9);
+                Assert.AreEqual(4.0, RtInterpolator.Interpolate(method, new[] { 1.0, 2.0, 2.0, 3.0 }, new[] { 4.0, 1.0, 7.0, 4.0 }, 4, 2.0), 1e-9);
+                Assert.AreEqual(4.0, RtInterpolator.Interpolate(method, new[] { 2.0, 2.0 }, new[] { 1.0, 7.0 }, 2, 2.0), 1e-9);
             }
 
             // PCHIP never overshoots a step.
@@ -230,6 +239,20 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(BIN_WIDTH, bin.Width, 1e-9);
             foreach (var window in scheme.Windows)
                 Assert.AreEqual(2, window.BinCount);
+            // A full-range scan beside a stagger leaves it a stagger; beside ordinary windows it is set aside, and with it
+            // the overlap. Two half-overlapping windows are a stagger, not a full-range scan beside one window.
+            var fullRange = Window(RANGE_LOW - 1, RANGE_HIGH);
+            Assert.AreEqual(DemuxSchemeKind.overlapping, DemuxSchemeDetector.Detect(
+                DemuxSchemeDetector.WithoutFullRangeWindows(scheme.Windows.Select(w => Window(w.LowerBound, w.UpperBound))
+                    .Append(fullRange).ToList())).Kind);
+            var ordinary = Enumerable.Range(0, 5).Select(i => Window(RANGE_LOW + i * WINDOW_WIDTH, RANGE_LOW + (i + 1) * WINDOW_WIDTH))
+                .Append(fullRange).ToList();
+            Assert.AreEqual(DemuxSchemeKind.overlapping, DemuxSchemeDetector.Detect(ordinary).Kind);
+            var partial = DemuxSchemeDetector.WithoutFullRangeWindows(ordinary);
+            Assert.AreEqual(5, partial.Count);
+            Assert.AreEqual(DemuxSchemeKind.non_overlapping, DemuxSchemeDetector.Detect(partial).Kind);
+            Assert.AreEqual(2, DemuxSchemeDetector.WithoutFullRangeWindows(new[] { Window(500, 520), Window(510, 530) }).Count);
+
             // Window indices follow m/z, whatever the acquisition order.
             Assert.AreEqual(3 * staggered.Count, scheme.WindowOfSpectrum.Length);
             Assert.AreEqual(496.0, scheme.Windows[scheme.WindowOfSpectrum[5]].LowerBound, 1e-9);
@@ -525,6 +548,13 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(0, result.Statistics.IonsPassedThrough);
             AssertIdentical(result, Demultiplexer.Demultiplex(run.Spectra, new DemuxParams { Threads = 1 }));
 
+            // Two centroids of one spectrum 3 ppm apart stay two, each at its own m/z, however close.
+            var close = run.Spectra.Select(s => MakeSpectrum(s.ScanNumber, s.RetentionTime, s.IsolationWindow,
+                new[] { 500.0, 500.0015 }, new[] { 1000f, 600f })).ToList();
+            var closeSpectra = Demultiplexer.Demultiplex(close, new DemuxParams { Threads = 4 }).Spectra;
+            Assert.IsTrue(closeSpectra.SelectMany(s => s.Mzs).All(mz => mz == 500.0 || mz == 500.0015));
+            Assert.IsTrue(closeSpectra.Count(s => s.Mzs.Length == 2) >= run.Spectra.Count);
+
             string folder = Path.Combine(IOTest.FindPwizRoot(), FIXTURE_FOLDER);
             var staggered = SpectrumFileReader.LoadAllSpectra(Path.Combine(folder, FIXTURE_STAGGERED)).Ms2Spectra;
             var msconvert = SpectrumFileReader.LoadAllSpectra(Path.Combine(folder, FIXTURE_MSCONVERT)).Ms2Spectra;
@@ -715,6 +745,47 @@ namespace pwiz.Osprey.Test
                 Assert.IsFalse(File.Exists(SpectraCache.GetDemuxCachePath(plainSource)));
                 DemuxCacheBuilder.ThrowIfDemuxCacheMissing(plainSource, index, auto);
                 ScoringTaskShared.EnsureSpectraCache(plainSource, false, out _, off);
+
+                // Nor is one with a full-range MS2 scan each cycle, with demux on or off.
+                string fullRangeSource = Path.Combine(dir, @"full-range.raw");
+                File.WriteAllBytes(fullRangeSource, new byte[] { 5, 6, 7 });
+                var withFullRange = new List<Spectrum>();
+                foreach (var spectrum in plain)
+                {
+                    if (withFullRange.Count % 6 == 0)
+                    {
+                        withFullRange.Add(MakeSpectrum((uint)withFullRange.Count, withFullRange.Count * SCAN_MINUTES,
+                            Window(RANGE_LOW - 1, RANGE_HIGH), new[] { 300.0 }, new[] { 10.0f }));
+                    }
+                    withFullRange.Add(MakeSpectrum((uint)withFullRange.Count, withFullRange.Count * SCAN_MINUTES,
+                        spectrum.IsolationWindow, spectrum.Mzs, spectrum.Intensities));
+                }
+                SpectraCache.SaveSpectraCache(SpectraCache.GetCachePath(fullRangeSource), withFullRange,
+                    new List<MS1Spectrum>(), fullRangeSource);
+                foreach (var context in new[] { auto, off })
+                {
+                    Assert.AreEqual(SpectraCache.GetCachePath(fullRangeSource),
+                        ScoringTaskShared.EnsureSpectraCache(fullRangeSource, false, out _, context).CachePath);
+                }
+
+                // An MSX run, which the acquisition sidecar records, is refused with demux on and searched with it off.
+                var msx = new AcquisitionInfo();
+                foreach (var spectrum in plain)
+                    msx.Add(spectrum.ScanNumber, 10, ASTRAL_ANALYZER, 5);
+                AcquisitionSidecar.Save(AcquisitionSidecar.PathFor(SpectraCache.GetCachePath(plainSource)), msx, plainSource);
+                Assert.ThrowsException<UserMessageException>(() =>
+                    ScoringTaskShared.EnsureSpectraCache(plainSource, false, out _, auto));
+                Assert.AreEqual(SpectraCache.GetCachePath(plainSource),
+                    ScoringTaskShared.EnsureSpectraCache(plainSource, false, out _, off).CachePath);
+
+                // With neither the fill times nor the source to read them from, an overlapping run is refused rather
+                // than demultiplexed from ions counted another way.
+                File.Delete(demuxCache);
+                File.Delete(AcquisitionSidecar.PathFor(rawCache));
+                File.Delete(staggeredSource);
+                Assert.ThrowsException<UserMessageException>(() =>
+                    ScoringTaskShared.EnsureSpectraCache(staggeredSource, false, out _, auto));
+                Assert.IsFalse(File.Exists(demuxCache));
             }
             finally
             {
@@ -765,6 +836,20 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(MassAnalyzerKind.orbitrap, IonResponse.KindOf(analyzer));
                 Assert.IsFalse(loaded.TryGet(4, out _, out _));
 
+                // One window per spectrum, or MSX, is recorded after the records; a sidecar without it does not say.
+                Assert.AreEqual(false, loaded.IsMultiplexed);
+                byte[] recorded = File.ReadAllBytes(path);
+                File.WriteAllBytes(path, recorded.Take(recorded.Length - 1).ToArray());
+                loaded = AcquisitionSidecar.Load(path, source);
+                Assert.AreEqual(3, loaded.Count);
+                Assert.IsNull(loaded.IsMultiplexed);
+                info.Add(11, 4, ASTRAL_ANALYZER, 5);
+                Assert.AreEqual(false, info.IsMultiplexed);
+                for (uint scan = 12; scan < 16; scan++)
+                    info.Add(scan, 4, ASTRAL_ANALYZER, 5);
+                AcquisitionSidecar.Save(path, info, source);
+                Assert.AreEqual(true, AcquisitionSidecar.Load(path, source).IsMultiplexed);
+
                 // A source rewritten since is another run: its sidecar is refused.
                 File.WriteAllBytes(source, new byte[] { 1, 2, 3, 4, 5 });
                 Assert.IsNull(AcquisitionSidecar.Load(path, source));
@@ -785,7 +870,7 @@ namespace pwiz.Osprey.Test
                 var run = BuildStaggeredRun(6);
                 var ms1 = new List<MS1Spectrum>();
                 string rawPath = Path.Combine(dir, @"run.spectra.bin");
-                string demuxPath = Path.Combine(dir, @"run.demux.spectra.bin");
+                string demuxPath = Path.Combine(dir, @"run" + SpectraCache.EXT_DEMUX);
                 var parameters = new DemuxParams();
                 string descriptor = parameters.Descriptor;
                 var result = Demultiplexer.Demultiplex(run.Spectra, parameters);
@@ -832,12 +917,12 @@ namespace pwiz.Osprey.Test
                     SpectraCache.CheckHeader(demuxPath, null, otherDescriptor));
                 Assert.AreEqual(SpectraCacheRejection.DemuxSettingsChanged, SpectraCache.CheckHeader(demuxPath, null, null));
                 Assert.AreEqual(SpectraCacheRejection.Absent,
-                    SpectraCache.CheckHeader(Path.Combine(dir, @"missing.demux.spectra.bin"), null, descriptor));
+                    SpectraCache.CheckHeader(Path.Combine(dir, @"missing" + SpectraCache.EXT_DEMUX), null, descriptor));
 
                 // A corrupt descriptor length, or a header that ends inside the descriptor, is a
                 // truncated header: neither a descriptor to compare nor a crash.
                 byte[] bytes = File.ReadAllBytes(demuxPath);
-                string corruptPath = Path.Combine(dir, @"corrupt.demux.spectra.bin");
+                string corruptPath = Path.Combine(dir, @"corrupt" + SpectraCache.EXT_DEMUX);
                 var corrupt = (byte[])bytes.Clone();
                 BitConverter.GetBytes(uint.MaxValue).CopyTo(corrupt, DESCRIPTOR_LENGTH_OFFSET);
                 File.WriteAllBytes(corruptPath, corrupt);
@@ -854,6 +939,26 @@ namespace pwiz.Osprey.Test
                 string goneSource = Path.Combine(dir, @"run.raw");
                 Assert.AreEqual(demuxPath, SpectraCache.GetDemuxCachePath(goneSource));
                 Assert.AreEqual(SpectraCacheRejection.None, DemuxCacheBuilder.CheckDemuxCache(goneSource, auto));
+                // It is not the cache of the run demultiplexed to a file beside it.
+                Assert.AreNotEqual(demuxPath, SpectraCache.GetCachePath(Path.Combine(dir, @"run.demux.mzML")));
+
+                // Ion trap centroids get a channel tolerance of their own. A cache built with it stands in for its run
+                // before --resolution auto is measured, and is then what the resolution is read from.
+                var unit = new OspreyConfig { DemuxMode = DemuxMode.auto };
+                unit.ApplyResolutionMode(ResolutionMode.UnitResolution);
+                var unitParameters = DemuxCacheBuilder.CreateParams(unit);
+                Assert.IsFalse(unitParameters.ChannelToleranceIsPpm);
+                Assert.AreEqual(DemuxParams.UNIT_RESOLUTION_CHANNEL_TOLERANCE_TH, unitParameters.ChannelTolerance);
+                Assert.IsTrue(DemuxCacheBuilder.CreateParams(auto).ChannelToleranceIsPpm);
+                Assert.AreNotEqual(descriptor, unitParameters.Descriptor);
+                SpectraCache.SaveSpectraCache(demuxPath, result.Spectra, ms1, null, unitParameters.Descriptor);
+                Assert.AreEqual(SpectraCacheRejection.DemuxSettingsChanged, DemuxCacheBuilder.CheckDemuxCache(goneSource, auto));
+                var detect = new OspreyConfig
+                {
+                    DemuxMode = DemuxMode.auto, DetectResolution = true, InputFiles = new List<string> { goneSource },
+                };
+                Assert.AreEqual(SpectraCacheRejection.None, DemuxCacheBuilder.CheckDemuxCache(goneSource, detect));
+                Assert.AreEqual(ResolutionMode.UnitResolution, DemuxCacheBuilder.RecordedResolution(detect).Mode);
                 SpectraCache.SaveSpectraCache(demuxPath, result.Spectra, ms1, null, otherDescriptor);
                 Assert.AreEqual(SpectraCacheRejection.DemuxSettingsChanged,
                     DemuxCacheBuilder.CheckDemuxCache(goneSource, auto));

@@ -25,12 +25,14 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Pwiz.Analysis;
 using Pwiz.Data.Common.Cv;
 using PwizSpectra = Pwiz.Data.MsData.Spectra;
 using Pwiz.Data.MsData.Readers;
+using pwiz.Common.Spectra;
 using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Centroid;
 using pwiz.Osprey.Core;
@@ -75,6 +77,11 @@ namespace pwiz.Osprey.IO
 
         // Commands and file names the vendor-file errors tell the user to run or open. They go
         // into the messages as arguments, never inside translated text.
+        // MS2 spectra read to tell an MSX run, and spectra read to name each MS level's analyzer.
+        private const int MULTIPLEX_PROBE_SPECTRA = 50;
+        private const int ANALYZER_PROBE_SPECTRA = 2000;
+        private const string ANALYZER_ORBITRAP = @"orbitrap";
+        private const string ANALYZER_ASTRAL = @"asymmetric track";
         private const string CMD_MSCONVERT = @"msconvert";
         private const string CMD_MSCONVERT_PEAK_PICKING = CMD_MSCONVERT + @" --filter ""peakPicking vendor msLevel=1-""";
 
@@ -102,6 +109,9 @@ namespace pwiz.Osprey.IO
         /// <item>Spectra are read in file order and centroided by Centrix in parallel, <see cref="CENTROID_BATCH"/> at a
         /// time, each on its own, so the result does not depend on the thread count.</item>
         /// <item>Spectra the file holds centroided pass through unchanged.</item>
+        /// <item>An MS level acquired in an Orbitrap or Astral, as the MS1 of a tribrid with ion trap MS2, keeps the
+        /// vendor's centroids: Centrix fits one peak width on a uniform m/z grid, a linear ion trap's. An mzML file has
+        /// no vendor to ask, so its profile spectra of such a level are refused.</item>
         /// </list>
         /// The sigmas used are returned on the result, for the log. The caller (<c>ScoringTaskShared</c>) caches the
         /// spectra under a name tagged with the settings (<see cref="ArtifactPaths.SpectraCacheTag"/>), never in place of
@@ -135,13 +145,18 @@ namespace pwiz.Osprey.IO
             int unsortedCount = 0;
             double sigmaMs1 = double.NaN, sigmaMs2 = double.NaN;
             SpectrumListDemux.Scheme demultiplexed = null;
+            bool vendorFormat = IsVendorFormat(path);
+            var vendorLevels = Array.Empty<int>();
 
             ReportVendorRegistrationFailures();
 
-            // Centroiding the profile ourselves means asking the vendor library for none.
-            bool vendorFormat = IsVendorFormat(path) && centroiding == null;
             try
             {
+                // Centroiding the profile ourselves means asking the vendor library for none, but for the MS levels
+                // whose profile Centrix does not fit.
+                if (centroiding != null)
+                    vendorLevels = LevelsCentrixDoesNotFit(path);
+
                 // Every argument that differs from the wrapper's default is Osprey's read
                 // of what a search needs, and each matches the msconvert command line the
                 // reference mzML was produced with
@@ -181,8 +196,8 @@ namespace pwiz.Osprey.IO
                 // overlap_only" without the mzML in between.
                 using (var msData = new MsDataFileImpl(path,
                            simAsSpectra: true,
-                           requireVendorCentroidedMS1: vendorFormat,
-                           requireVendorCentroidedMS2: vendorFormat,
+                           requireVendorCentroidedMS1: vendorFormat && (centroiding == null || vendorLevels.Contains(1)),
+                           requireVendorCentroidedMS2: vendorFormat && (centroiding == null || vendorLevels.Contains(2)),
                            combineIonMobilitySpectra: false,
                            mzmlDecodeThreads: OspreyEnvironment.MzmlDecodeThreads,
                            demultiplex: demultiplex))
@@ -218,7 +233,7 @@ namespace pwiz.Osprey.IO
                             }
                             return;
                         }
-                        var centroiders = CreateCentroiders(msData, centroiding, out sigmaMs1, out sigmaMs2);
+                        var centroiders = CreateCentroiders(msData, centroiding, vendorLevels, out sigmaMs1, out sigmaMs2);
                         // Read in order, centroided in parallel a batch at a time: Centrix costs several
                         // times the read, and each spectrum is centroided on its own.
                         var batch = new MsDataSpectrum[CENTROID_BATCH];
@@ -227,7 +242,16 @@ namespace pwiz.Osprey.IO
                         {
                             int size = Math.Min(CENTROID_BATCH, count - start);
                             for (int k = 0; k < size; k++)
+                            {
                                 batch[k] = msData.GetSpectrum(start + k);
+                                if (batch[k] != null && !batch[k].Centroided && batch[k].Mzs?.Length > 0 &&
+                                    vendorLevels.Contains(batch[k].Level))
+                                {
+                                    throw new UserMessageException(string.Format(
+                                        OspreyIOResources.SpectrumFileReader_LoadAllSpectra_Cannot_centroid_the_MS_0__profile_spectra_of___1___with_Centrix_,
+                                        batch[k].Level, path, CMD_MSCONVERT_PEAK_PICKING));
+                                }
+                            }
                             Parallel.For(0, size, parallel, k => CentroidProfile(batch[k], centroiders));
                             for (int k = 0; k < size; k++)
                             {
@@ -264,6 +288,7 @@ namespace pwiz.Osprey.IO
             {
                 CentroidSigmaMs1 = sigmaMs1,
                 CentroidSigmaMs2 = sigmaMs2,
+                VendorCentroidedLevels = vendorLevels,
                 Acquisition = acquisition,
                 DemultiplexScheme = demultiplexed,
             };
@@ -432,10 +457,75 @@ namespace pwiz.Osprey.IO
                 {
                     var metadata = msData.GetSpectrumMetadata(i);
                     if (metadata.MsLevel == 2)
-                        acquisition.Add((uint)i, metadata.InjectionTime ?? double.NaN, metadata.Analyzer);
+                        AddMetadata(acquisition, i, metadata);
                 }
             }
             return acquisition;
+        }
+
+        /// <summary>
+        /// Whether a run is MSX (<see cref="AcquisitionInfo.IsMultiplexed"/>), from the metadata of its first
+        /// <see cref="MULTIPLEX_PROBE_SPECTRA"/> MS2 spectra: for a spectra cache beside which it is not recorded.
+        /// Null when the source is not there, cannot be read, or has no MS2 spectra.
+        /// </summary>
+        public static bool? TryDetectMultiplexed(string path)
+        {
+            if (!File.Exists(path) && !Directory.Exists(path))
+                return null;
+            try
+            {
+                var acquisition = new AcquisitionInfo();
+                using (var msData = new MsDataFileImpl(path, simAsSpectra: true, combineIonMobilitySpectra: false))
+                {
+                    int count = msData.SpectrumCount;
+                    for (int i = 0; i < count && acquisition.Count < MULTIPLEX_PROBE_SPECTRA; i++)
+                    {
+                        var metadata = msData.GetSpectrumMetadata(i);
+                        if (metadata?.MsLevel == 2)
+                            AddMetadata(acquisition, i, metadata);
+                    }
+                }
+                return acquisition.IsMultiplexed;
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                return null;
+            }
+        }
+
+        private static void AddMetadata(AcquisitionInfo acquisition, int index, SpectrumMetadata metadata)
+        {
+            acquisition.Add((uint)index, metadata.InjectionTime ?? double.NaN, metadata.Analyzer,
+                metadata.GetPrecursors(1).Select(p => p.PrecursorMz.Value).Distinct().Count());
+        }
+
+        /// <summary>
+        /// The MS levels, of 1 and 2, whose profile Centrix does not fit, from the analyzer of the first spectrum of
+        /// each: an Orbitrap's peaks widen with m/z, and an Astral's points are not uniform in it. An analyzer the file
+        /// does not name counts as fitting.
+        /// </summary>
+        private static int[] LevelsCentrixDoesNotFit(string path)
+        {
+            var analyzers = new string[3];
+            using (var msData = new MsDataFileImpl(path, simAsSpectra: true, combineIonMobilitySpectra: false))
+            {
+                int count = Math.Min(msData.SpectrumCount, ANALYZER_PROBE_SPECTRA);
+                for (int i = 0; i < count && (analyzers[1] == null || analyzers[2] == null); i++)
+                {
+                    var metadata = msData.GetSpectrumMetadata(i);
+                    if (metadata != null && metadata.MsLevel <= 2 && analyzers[metadata.MsLevel] == null)
+                        analyzers[metadata.MsLevel] = metadata.Analyzer ?? string.Empty;
+                }
+            }
+            return new[] { 1, 2 }.Where(level => !CentrixFits(analyzers[level])).ToArray();
+        }
+
+        /// <summary>Whether Centrix fits the profile of an analyzer, given its PSI-MS term names (null when not known).</summary>
+        public static bool CentrixFits(string analyzerNames)
+        {
+            return analyzerNames == null ||
+                   analyzerNames.IndexOf(ANALYZER_ORBITRAP, StringComparison.OrdinalIgnoreCase) < 0 &&
+                   analyzerNames.IndexOf(ANALYZER_ASTRAL, StringComparison.OrdinalIgnoreCase) < 0;
         }
 
         /// <summary>
@@ -485,16 +575,19 @@ namespace pwiz.Osprey.IO
         /// scans the two at their own rates, so each has its own peak sigma. A sigma not given (0) is measured from
         /// profile spectra sampled evenly across the run, up to <see cref="CentrixSigmaCalibrator.SAMPLE_SPECTRA"/> of
         /// them read before the main pass (<see cref="CentrixSigmaCalibrator"/>, <see cref="CentrixCalibration"/>).
+        /// A level of <paramref name="vendorLevels"/> is not Centrix's to centroid: nothing is measured for it, and its
+        /// sigma is reported as NaN.
         /// </summary>
         private static CentrixCentroider[] CreateCentroiders(MsDataFileImpl msData, CentroidingOptions centroiding,
-            out double sigmaMs1, out double sigmaMs2)
+            int[] vendorLevels, out double sigmaMs1, out double sigmaMs2)
         {
             var ms1 = centroiding.Ms1.Copy();
             var ms2 = centroiding.Ms2.Copy();
             if (!(ms1.SigmaTh > 0) || !(ms2.SigmaTh > 0))
             {
                 var calibrator = new CentrixSigmaCalibrator();
-                calibrator.Sample(msData.SpectrumCount, !(ms1.SigmaTh > 0), !(ms2.SigmaTh > 0), i =>
+                calibrator.Sample(msData.SpectrumCount, !(ms1.SigmaTh > 0) && !vendorLevels.Contains(1),
+                    !(ms2.SigmaTh > 0) && !vendorLevels.Contains(2), i =>
                 {
                     var spectrum = msData.GetSpectrum(i);
                     if (spectrum != null && !spectrum.Centroided && spectrum.Level >= 1 && spectrum.Mzs != null &&
@@ -508,8 +601,8 @@ namespace pwiz.Osprey.IO
                 if (!(ms2.SigmaTh > 0))
                     ms2.SigmaTh = calibrator.Sigma(2);
             }
-            sigmaMs1 = ms1.SigmaTh;
-            sigmaMs2 = ms2.SigmaTh;
+            sigmaMs1 = vendorLevels.Contains(1) ? double.NaN : ms1.SigmaTh;
+            sigmaMs2 = vendorLevels.Contains(2) ? double.NaN : ms2.SigmaTh;
             return new[] { null, new CentrixCentroider(ms1), new CentrixCentroider(ms2) };
         }
 
@@ -600,7 +693,8 @@ namespace pwiz.Osprey.IO
             if (ms2 != null)
             {
                 ms2Spectra.Add(ms2);
-                acquisition.Add(index, spectrum.Metadata?.InjectionTime ?? double.NaN, spectrum.Metadata?.Analyzer);
+                acquisition.Add(index, spectrum.Metadata?.InjectionTime ?? double.NaN, spectrum.Metadata?.Analyzer,
+                    precursors.Select(p => p.IsolationMz?.Value).Distinct().Count());
             }
         }
 
@@ -679,6 +773,12 @@ namespace pwiz.Osprey.IO
 
         /// <summary>The peak sigma, Th, Centrix centroided MS2 with; NaN when it did not centroid.</summary>
         public double CentroidSigmaMs2 { get; set; } = double.NaN;
+
+        /// <summary>
+        /// With <c>--centroid centrix</c>, the MS levels whose profile Centrix does not fit, which keep the vendor's
+        /// centroids. Empty otherwise.
+        /// </summary>
+        public IReadOnlyList<int> VendorCentroidedLevels { get; set; } = Array.Empty<int>();
 
         /// <summary>Each MS2 spectrum's fill time and analyzer, as the file reports them.</summary>
         public AcquisitionInfo Acquisition { get; set; }

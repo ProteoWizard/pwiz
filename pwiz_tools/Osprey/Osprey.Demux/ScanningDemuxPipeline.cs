@@ -217,6 +217,11 @@ namespace pwiz.Osprey.Demux
         private TofGrid _grid;
         private GridCentroider _centrix;                      // with JointApportion: centroids each position's share
 
+        // A spectrum of fewer points does not show its grid; how many spectra and cycles are searched for one.
+        private const int MIN_GRID_POINTS = 1000;
+        private const int GRID_SEARCH_SPECTRA = 50;
+        private const int GRID_SEARCH_CYCLES = 20;
+
         public ScanningDemuxPlan(IDemuxSource source, ScanningKernel kernel, ScanningDemuxOptions options,
             TextWriter log)
         {
@@ -229,11 +234,14 @@ namespace pwiz.Osprey.Demux
 
             // A cycle is a survey scan and the sweep after it.
             DemuxSchemeDetector.FindCycles(source, _ms1OfCycle, _ms2OfCycle);
+            DropPartialSweeps();
             CycleCount = _ms1OfCycle.Count;
 
             // Encoded bins are the sweep positions; their centers are the same in every sweep.
             var first = _ms2OfCycle[0];
             _centers = first.Select(k => source.Describe(k).Target).ToArray();
+            if (_centers.Length < 2)
+                throw new ArgumentException(@"A scanning acquisition needs at least two encoded bins a sweep.");
             _firstOutBin = Array.FindIndex(_centers, c => c >= options.MinMz);
             _lastOutBin = Array.FindLastIndex(_centers, c => c < options.MaxMz);
             if (_firstOutBin < 0 || _lastOutBin < _firstOutBin)
@@ -359,13 +367,32 @@ namespace pwiz.Osprey.Demux
         }
 
         /// <summary>
-        /// MS1's grid, from the first MS1 spectrum centroided, and its peak shape, from the strong isolated peaks of
+        /// MS1's grid from the first MS1 spectrum sampled across the run that shows one, its middle first: for a run
+        /// whose first MS1 spectrum is too empty to show it. Null when none does.
+        /// </summary>
+        private TofGrid SurveyGridInRun()
+        {
+            foreach (int c in FromMiddle(CycleCount, GRID_SEARCH_CYCLES))
+            {
+                int index = _ms1OfCycle[c];
+                _source.Read(index, out var mz, out _);
+                var grid = mz == null ? null : TofGrid.Detect(mz);
+                _source.Release(index);
+                if (grid != null)
+                    return grid;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// MS1's grid, from the first MS1 spectrum centroided (<see cref="SurveyGridInRun"/> when it shows none), and
+        /// its peak shape, from the strong isolated peaks of
         /// 30 MS1 spectra from the middle of the run (MS1 peaks are wider in samples than MS2's).
         /// </summary>
         private void CalibrateSurvey(IReadOnlyList<double> mz, IReadOnlyList<double> counts, double countsPerIon)
         {
             _surveyCalibrated = true;
-            _surveyGrid = TofGrid.Detect(mz.ToList());
+            _surveyGrid = TofGrid.Detect(mz.ToList()) ?? SurveyGridInRun();
             if (_surveyGrid == null)
             {
                 _log.WriteLine(@"MS1: not on one TOF grid; passed through as read");
@@ -409,6 +436,35 @@ namespace pwiz.Osprey.Demux
                 return _ms1OfCycle[cycle];
             var planned = _plan[slot];
             return _ms2OfCycle[cycle][(planned.FirstBin + planned.LastBin) / 2];
+        }
+
+        /// <summary>
+        /// Leaves out the cycles whose sweep is not of the run's full length, its most common: an acquisition that stops,
+        /// or a file that is cut, after a survey scan or part-way through a sweep ends in a shorter one.
+        /// </summary>
+        private void DropPartialSweeps()
+        {
+            var lengths = _ms2OfCycle.Select(sweep => sweep.Length).Where(n => n > 0).GroupBy(n => n).ToArray();
+            if (lengths.Length == 0)
+                throw new ArgumentException(@"A scanning acquisition needs survey scans, each followed by a sweep of MS2 spectra.");
+            int full = lengths.OrderByDescending(g => g.Count()).ThenByDescending(g => g.Key).First().Key;
+            int partial = 0;
+            for (int c = _ms2OfCycle.Count - 1; c >= 0; c--)
+            {
+                if (_ms2OfCycle[c].Length == full)
+                    continue;
+                _ms1OfCycle.RemoveAt(c);
+                _ms2OfCycle.RemoveAt(c);
+                partial++;
+            }
+            if (partial > 0)
+                _log.WriteLine(@"Left out {0} sweeps that are not of {1} MS2 spectra", partial, full);
+        }
+
+        /// <summary>The distance from an encoded bin's center to the next one's; the last bin's, to the one before.</summary>
+        private double StepAt(int bin)
+        {
+            return bin + 1 < _centers.Length ? _centers[bin + 1] - _centers[bin] : _centers[bin] - _centers[bin - 1];
         }
 
         private double HalfWidth(int bin)
@@ -496,7 +552,7 @@ namespace pwiz.Osprey.Demux
                     if (!_transmission.TryGetValue(g0, out var a))
                     {
                         a = ScanningDemultiplexer.TransmissionMatrix(_kernel, rowBins.Select(b => _centers[b]).ToArray(),
-                            columnBins.Select(b => _centers[b]).ToArray(), _centers[g0 + 1] - _centers[g0]);
+                            columnBins.Select(b => _centers[b]).ToArray(), StepAt(g0));
                         _transmission[g0] = a;
                     }
                     // The loop variables change before the solves run, so the block is copied.
@@ -616,36 +672,66 @@ namespace pwiz.Osprey.Demux
         }
 
         /// <summary>
-        /// The TOF grid of the profile spectra, taken once from the first spectrum with enough points: every
-        /// spectrum of a ZenoTOF 8600 run lies on the same grid.
+        /// The TOF grid of the profile spectra, taken once from the first spectrum that shows it: every spectrum of a
+        /// ZenoTOF 8600 run lies on the same grid. A run whose first sweeps are too empty takes it, and the peak
+        /// shape, from sweeps across the run, its middle first.
         /// </summary>
         private TofGrid TofGridOf(Dictionary<int, List<(double[] Mz, double[] Ions)>> sweeps)
         {
             if (_grid != null)
                 return _grid;
-            foreach (var sweep in sweeps.Values)
+            bool anyProfile = false;
+            _grid = GridOfSweeps(sweeps.Values, ref anyProfile);
+            var shapeSweeps = sweeps;
+            foreach (int c in FromMiddle(CycleCount, GRID_SEARCH_CYCLES))
             {
-                foreach (var (mz, _) in sweep)
-                {
-                    if (mz.Length < 1000)
-                        continue;
-                    _grid = TofGrid.Detect(mz);
-                    if (_grid == null)
-                        throw new InvalidOperationException(@"The joint solve needs profile spectra on one TOF grid.");
-                    _log.WriteLine(@"TOF grid: step {0:E6} in sqrt(m/z)", _grid.Step);
-                    if (_options.MeasuredPeakShape)
-                        MeasurePeakShape(sweeps);
-                    if (_options.JointApportion && _options.JointCentroid)
-                    {
-                        var joint = _options.JointParameters;
-                        _centrix = new GridCentroider(_grid, _options.Centrix, joint.SigmaAt, CENTRIX_REFERENCE_MZ);
-                        _log.WriteLine(@"Centrix on the TOF grid: peak sigma {0:F2} samples at 300 m/z, {1:F2} at 1200",
-                            joint.SigmaAt(300), joint.SigmaAt(1200));
-                    }
-                    return _grid;
-                }
+                if (_grid != null)
+                    break;
+                bool held = _peaks.ContainsKey(c);
+                var sweep = SweepPeaks(c);
+                _grid = GridOfSweeps(new[] { sweep }, ref anyProfile);
+                shapeSweeps = new Dictionary<int, List<(double[] Mz, double[] Ions)>> { { c, sweep } };
+                if (!held)
+                    _peaks.Remove(c);
             }
-            throw new InvalidOperationException(@"The joint solve found no profile spectrum to take the TOF grid from.");
+            if (_grid == null)
+            {
+                throw new InvalidOperationException(anyProfile
+                    ? @"The joint solve needs profile spectra on one TOF grid."
+                    : @"The joint solve found no profile spectrum to take the TOF grid from.");
+            }
+            _log.WriteLine(@"TOF grid: step {0:E6} in sqrt(m/z)", _grid.Step);
+            if (_options.MeasuredPeakShape)
+                MeasurePeakShape(shapeSweeps);
+            if (_options.JointApportion && _options.JointCentroid)
+            {
+                var joint = _options.JointParameters;
+                _centrix = new GridCentroider(_grid, _options.Centrix, joint.SigmaAt, CENTRIX_REFERENCE_MZ);
+                _log.WriteLine(@"Centrix on the TOF grid: peak sigma {0:F2} samples at 300 m/z, {1:F2} at 1200",
+                    joint.SigmaAt(300), joint.SigmaAt(1200));
+            }
+            return _grid;
+        }
+
+        /// <summary>
+        /// The TOF grid of the first of these sweeps' spectra that shows one, of up to <see cref="GRID_SEARCH_SPECTRA"/>
+        /// with enough points, or null. <paramref name="anyProfile"/> is set when any had enough points.
+        /// </summary>
+        private static TofGrid GridOfSweeps(IEnumerable<List<(double[] Mz, double[] Ions)>> sweeps, ref bool anyProfile)
+        {
+            int tried = 0;
+            foreach (var (mz, _) in sweeps.SelectMany(sweep => sweep))
+            {
+                if (mz.Length < MIN_GRID_POINTS)
+                    continue;
+                anyProfile = true;
+                var grid = TofGrid.Detect(mz);
+                if (grid != null)
+                    return grid;
+                if (++tried == GRID_SEARCH_SPECTRA)
+                    break;
+            }
+            return null;
         }
 
         /// <summary>

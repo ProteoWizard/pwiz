@@ -64,7 +64,7 @@ namespace pwiz.Osprey.IO
     /// record walk), and restores acquisition order for the full LoadSpectraCache
     /// read even though the body is physically window-grouped.
     ///
-    /// A DEMULTIPLEXED cache (<c>{stem}.demux.spectra.bin</c>) has the same layout with
+    /// A DEMULTIPLEXED cache (<c>{stem}.demux-spectra.bin</c>) has the same layout with
     /// two differences: the magic is <c>"OSPRDMX\0"</c>, and the header is followed by
     /// [descriptor_length: uint32][descriptor: UTF-8] naming the demux algorithm and every
     /// setting that changes its output. Everything after the header is addressed by the
@@ -77,8 +77,12 @@ namespace pwiz.Osprey.IO
     {
         public const string EXT = @".spectra.bin";
 
-        /// <summary>Extension of the demultiplexed spectra cache (<see cref="GetDemuxCachePath"/>).</summary>
-        public const string EXT_DEMUX = @".demux.spectra.bin";
+        /// <summary>
+        /// Extension of the demultiplexed spectra cache (<see cref="GetDemuxCachePath"/>). It does not end in
+        /// <see cref="EXT"/>, so it is no other input's plain cache: <c>.demux.spectra.bin</c> would be that of
+        /// <c>{stem}.demux.mzML</c>, the run demultiplexed to a file.
+        /// </summary>
+        public const string EXT_DEMUX = @".demux-spectra.bin";
 
         private static readonly byte[] MAGIC = new byte[] {
             (byte)'O', (byte)'S', (byte)'P', (byte)'R',

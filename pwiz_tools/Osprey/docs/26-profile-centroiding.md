@@ -36,7 +36,11 @@ Osprey.exe -i run_profile.raw -l library.tsv -o out.blib --resolution unit --cen
 ```
 
 What happens in a run (`SpectrumFileReader.LoadAllSpectra`):
-1. The file is opened without vendor peak picking.
+1. The file is opened without vendor peak picking, except for an MS level acquired in an Orbitrap or
+   Astral, as the MS1 of a Fusion or Eclipse with ion trap MS2 often is. Those profiles do not fit
+   Centrix ([Other grids](#status-and-open-items)), so the level keeps the vendor's centroids, and the
+   log says so. An mzML file has no vendor to ask: its profile spectra of such a level are refused, with
+   the msconvert command that centroids them. The analyzer is that of the level's first spectrum.
 2. Unless both sigmas are given, spectra spread evenly over the file are read first until each
    MS level's sigma is settled: its first profile spectrum on a linear ion trap, otherwise up to
    3,000 spectra whose peaks it is measured from.
@@ -374,9 +378,10 @@ Spectra Osprey centroided itself are not the vendor's, so they never share a cac
 `ProfileCentroiding` (`Osprey.Tasks`) gives three things, all empty for `--centroid vendor`, so a
 default run is unchanged:
 - **A cache tag**, `centrix-` and the first 8 hex digits of the SHA-256 of a descriptor holding
-  `CentrixCentroider.ALGORITHM_VERSION` and every setting. `Program` sets it on
+  `CentrixCentroider.ALGORITHM_VERSION`, `ProfileCentroiding`'s own version (which spectra are
+  centroided) and every setting. `Program` sets it on
   `ArtifactPaths.SpectraCacheTag`, and `SpectraCache.GetCachePath` and `GetDemuxCachePath` insert
-  it: `<stem>.centrix-1a2b3c4d.spectra.bin`, `<stem>.centrix-1a2b3c4d.demux.spectra.bin`. Every
+  it: `<stem>.centrix-1a2b3c4d.spectra.bin`, `<stem>.centrix-1a2b3c4d.demux-spectra.bin`. Every
   reader of the cache, Stage 6's rescore and the training export included, finds the same file;
   the vendor-centroided `<stem>.spectra.bin` beside it is untouched.
 - **A validity-key term**, `;centroid=<descriptor>`, in every task's key, so scores from one

@@ -530,12 +530,12 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to No fill times for {0}: {1} is missing and so is its source. Counting ions at {2} per ion..
+        ///   Looks up a localized string similar to Cannot demultiplex {0}: its fill times ({1}) are missing and so is its source. Restore either of them, or set {2} to count ions at a fixed intensity per ion, for example {3}..
         /// </summary>
-        public static string DemuxCacheBuilder_AcquisitionsOf_No_fill_times_for__0____1__is_missing_and_so_is_its_source__Counting_ions_at__2__per_ion_ {
+        public static string DemuxCacheBuilder_AcquisitionsOf_Cannot_demultiplex__0___its_fill_times___1___are_missing_and_so_is_its_source_ {
             get {
-                return ResourceManager.GetString("DemuxCacheBuilder_AcquisitionsOf_No_fill_times_for__0____1__is_missing_and_so_is_" +
-                        "its_source__Counting_ions_at__2__per_ion_", resourceCulture);
+                return ResourceManager.GetString("DemuxCacheBuilder_AcquisitionsOf_Cannot_demultiplex__0___its_fill_times___1___ar" +
+                        "e_missing_and_so_is_its_source_", resourceCulture);
             }
         }
         
@@ -585,6 +585,25 @@ namespace pwiz.Osprey.Tasks {
             get {
                 return ResourceManager.GetString("DemuxCacheBuilder_LogSummary_Demultiplexing__0____1__fold_overlap___2__windows_in" +
                         "to__3__bins_of__4_F3___5_F3__Th", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' is a multiplexed (MSX) run: each MS/MS spectrum isolates several windows, which Osprey's demultiplexer cannot separate. Set {1} to have ProteoWizard demultiplex it, or convert it with {3} and search the result with {2} off..
+        /// </summary>
+        public static string DemuxCacheBuilder_Resolve___0___is_a_multiplexed__MSX__run__which_Osprey_s_demultiplexer_cannot_separate_ {
+            get {
+                return ResourceManager.GetString("DemuxCacheBuilder_Resolve___0___is_a_multiplexed__MSX__run__which_Osprey_s_demul" +
+                        "tiplexer_cannot_separate_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' is a multiplexed (MSX) run: each MS/MS spectrum isolates several windows. Searched as acquired, a precursor is scored in the first window of a spectrum only. To demultiplex it, set {1} and use {2} auto, or convert it with {3}..
+        /// </summary>
+        public static string DemuxCacheBuilder_Resolve___0___is_a_multiplexed__MSX__run_searched_as_acquired_ {
+            get {
+                return ResourceManager.GetString("DemuxCacheBuilder_Resolve___0___is_a_multiplexed__MSX__run_searched_as_acquired_", resourceCulture);
             }
         }
         
@@ -2830,6 +2849,26 @@ namespace pwiz.Osprey.Tasks {
             get {
                 return ResourceManager.GetString("PerFileScoringTask_TryLoadStubsAndCalibration___Resuming__failed_to_load__0____1_" +
                         "__scoring_it_again_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Centroided the MS{0} profile spectra with Centrix: peak sigma {1:F3} Th.
+        /// </summary>
+        public static string ProfileCentroiding_LogCentroiding_Centroided_the_MS_0__profile_spectra_with_Centrix__peak_sigma__1_F3__Th {
+            get {
+                return ResourceManager.GetString("ProfileCentroiding_LogCentroiding_Centroided_the_MS_0__profile_spectra_with_Cent" +
+                        "rix__peak_sigma__1_F3__Th", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Kept the vendor's centroids of the MS{0} spectra: Centrix fits linear ion trap profiles, not an Orbitrap's or Astral's.
+        /// </summary>
+        public static string ProfileCentroiding_LogCentroiding_Kept_the_vendor_s_centroids_of_the_MS_0__spectra__Centrix_fits_linear_ion_trap_profiles_only {
+            get {
+                return ResourceManager.GetString("ProfileCentroiding_LogCentroiding_Kept_the_vendor_s_centroids_of_the_MS_0__spect" +
+                        "ra__Centrix_fits_linear_ion_trap_profiles_only", resourceCulture);
             }
         }
         

@@ -146,6 +146,16 @@ namespace pwiz.Osprey.Demux
         /// <summary>A solved batch's output peaks, in ions, by output index; the results in the order of the solves.</summary>
         public abstract void LayOut(int firstCycle, int lastCycle, ScanningUnitResult[] results,
             IDictionary<int, (double[] Mz, double[] Ions)> peaks);
+
+        /// <summary>
+        /// Up to <paramref name="samples"/> of the indices below <paramref name="count"/>, evenly spread and the middle
+        /// ones first: where to look for what a run's quiet start does not show.
+        /// </summary>
+        internal static IEnumerable<int> FromMiddle(int count, int samples)
+        {
+            int n = Math.Min(count, samples);
+            return Enumerable.Range(0, n).Select(i => (int)((i + 0.5) * count / n)).OrderBy(i => Math.Abs(i - count / 2));
+        }
     }
 
     /// <summary>
