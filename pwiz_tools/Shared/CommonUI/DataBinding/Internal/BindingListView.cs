@@ -452,7 +452,7 @@ namespace pwiz.Common.DataBinding.Internal
 
         public bool IsRequerying
         {
-            get { return null == _queryRequestor.QueryResults; }
+            get { return _queryRequestor.IsRequerying; }
         }
 
         /// <summary>
