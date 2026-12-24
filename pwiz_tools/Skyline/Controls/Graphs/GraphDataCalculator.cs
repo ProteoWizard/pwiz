@@ -96,18 +96,31 @@ namespace pwiz.Skyline.Controls.Graphs
             var cancellationToken = cancellationTokenSource.Token;
             ActionUtil.RunAsync(() =>
             {
-                var results = CalculateResults(input, cancellationToken);
-                    if (Equals(results, default(TResults)))
+                var results = default(TResults);
+                try
+                {
+                    results = CalculateResults(input, cancellationToken);
+                }
+                finally
+                {
+                    // A calculation which failed is also complete. This is queued before the error gets reported,
+                    // so that the graph is already complete when the user sees the error.
+                    BeginInvoke(cancellationToken, () =>
                     {
-                        return;
-                    }
-                BeginInvoke(cancellationToken, ()=> {
-                    Assume.IsTrue(ReferenceEquals(_progressTuple.Item1, cancellationTokenSource));
-                    _progressTuple.Item2.Dispose();
-                    _progressTuple = null;
+                        Assume.IsTrue(ReferenceEquals(_progressTuple.Item1, cancellationTokenSource));
+                        _progressTuple.Item2.Dispose();
+                        _progressTuple = null;
                         Results = results;
-                        ResultsAvailable();
-                });
+                        if (Equals(results, default(TResults)))
+                        {
+                            ResultsUnavailable();
+                        }
+                        else
+                        {
+                            ResultsAvailable();
+                        }
+                    });
+                }
             });
         }
 
@@ -137,6 +150,16 @@ namespace pwiz.Skyline.Controls.Graphs
         protected abstract TResults CalculateResults(TInput input, CancellationToken cancellationToken);
 
         protected abstract void ResultsAvailable();
+
+        /// <summary>
+        /// Called on the event thread when the calculation has ended without any results, either because
+        /// it failed or because there was nothing to calculate. Removes what was drawn for the previous input.
+        /// </summary>
+        protected virtual void ResultsUnavailable()
+        {
+            GraphPane.CurveList.Clear();
+            ZedGraphControl.Invalidate();
+        }
 
         protected void BeginInvoke(CancellationToken cancellationToken, Action action)
         {

@@ -825,9 +825,9 @@ namespace pwiz.Skyline.Controls.Databinding
                 SkylineWindow = DataSchemaSkylineWindow,
                 OwnerGridForm = DataboundGridForm,
             };
-            heatMap.RefreshData();
-
             formGroup.ShowSibling(heatMap);
+            // The results of a calculation which finishes before the form has a window handle are lost
+            heatMap.RefreshData();
             return true;
         }
 
