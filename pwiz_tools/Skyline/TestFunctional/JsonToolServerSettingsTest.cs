@@ -239,8 +239,9 @@ namespace pwiz.SkylineTestFunctional
         /// the audit log reset behavior.
         /// </summary>
         /// <remarks>
-        /// Scenario 1: --new (non-default settings) then --settings-name=Default + Reset = empty audit log
-        /// Scenario 2: --new (non-default settings) then Reset = one audit entry (diff from defaults)
+        /// --new ignores the user's saved settings, so its document has no initial audit entry.
+        /// Scenario 1: File > New (non-default settings) then --settings-name=Default + Reset = empty audit log
+        /// Scenario 2: File > New (non-default settings) then Reset = one audit entry (diff from defaults)
         /// </remarks>
         private void TestAuditLogResetOnSettingsChange(JsonToolServer server)
         {
@@ -265,8 +266,17 @@ namespace pwiz.SkylineTestFunctional
                     true); // store=true writes to list[0]
             });
 
-            // --new via RunCommand: picks up non-default settings from list[0]
+            // --new via RunCommand starts from the factory defaults, not from list[0]
             server.RunCommand(CommandArgs.ARG_NEW, CommandArgs.ARG_DISCARD_CHANGES);
+            WaitForDocumentLoaded();
+            Assert.AreEqual(defaultSettings.PeptideSettings.Filter.ExcludeNTermAAs,
+                SkylineWindow.Document.Settings.PeptideSettings.Filter.ExcludeNTermAAs,
+                @"--new should ignore the user's saved settings");
+            Assert.AreEqual(0, SkylineWindow.Document.AuditLog.AuditLogEntries.Count,
+                @"New document with default settings should have no initial audit entry");
+
+            // File > New still starts from list[0]
+            RunUI(() => SkylineWindow.NewDocument(true));
             WaitForDocumentLoaded();
             Assert.IsTrue(SkylineWindow.Document.Settings.DataSettings.AuditLogging,
                 @"New document should have audit logging enabled (DataSettings.DEFAULT)");
@@ -284,8 +294,8 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(0, SkylineWindow.Document.AuditLog.AuditLogEntries.Count,
                 @"After --settings-name=Default on empty document, audit log should be empty");
 
-            // --new again (list[0] still has non-default settings)
-            server.RunCommand(CommandArgs.ARG_NEW, CommandArgs.ARG_DISCARD_CHANGES);
+            // File > New again (list[0] still has non-default settings)
+            RunUI(() => SkylineWindow.NewDocument(true));
             WaitForDocumentLoaded();
             Assert.IsTrue(SkylineWindow.Document.AuditLog.AuditLogEntries.Count > 0,
                 @"New document should have initial audit entry again");
