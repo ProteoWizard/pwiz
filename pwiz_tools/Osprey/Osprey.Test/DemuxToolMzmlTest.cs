@@ -81,6 +81,9 @@ namespace pwiz.Osprey.Test
                 string remultiplexed = Path.Combine(dir, @"remultiplexed.mzML");
                 steps = RunTool(remultiplexed, @"--in", FixturePath(STELLAR_NARROW_SLICE), @"--out", remultiplexed,
                     @"--remultiplex", @"2");
+                // The summed windows hold their members' ions, each member at its own fill time.
+                double ions = TotalMs2Ions(FixturePath(STELLAR_NARROW_SLICE));
+                Assert.AreEqual(ions, TotalMs2Ions(remultiplexed), 1e-5 * ions);
                 int stepsOnce = steps.Count;
                 string again = Path.Combine(dir, @"again.mzML");
                 steps = RunTool(again, @"--in", remultiplexed, @"--out", again, @"--scheme", @"none", CENTROID_OPTION, @"centrix");
@@ -184,6 +187,28 @@ namespace pwiz.Osprey.Test
                 }
             }
             return spectra.Count;
+        }
+
+        /// <summary>
+        /// The ions (intensity x fill time) of a file's MS2 spectra, summed.
+        /// </summary>
+        private static double TotalMs2Ions(string path)
+        {
+            using var msd = new MSData();
+            ReaderList.Default.Read(path, msd);
+            var spectra = msd.Run.SpectrumList;
+            Assert.IsNotNull(spectra);
+            double ions = 0;
+            for (int i = 0; i < spectra.Count; i++)
+            {
+                var spectrum = spectra.GetSpectrum(i, true);
+                if (spectrum.Params.CvParamValueOrDefault(CVID.MS_ms_level, 0) != 2)
+                    continue;
+                var intensity = spectrum.GetIntensityArray();
+                if (intensity != null)
+                    ions += intensity.Data.Sum() * spectrum.ScanList.Scans[0].CvParamValueOrDefault(CVID.MS_ion_injection_time, 0.0);
+            }
+            return ions;
         }
 
         private static XElement Child(XElement element, string name)

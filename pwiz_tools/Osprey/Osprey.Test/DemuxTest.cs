@@ -542,6 +542,37 @@ namespace pwiz.Osprey.Test
             double input = staggered.Sum(s => s.Intensities.Sum(v => (double)v));
             double output = eclipse.Spectra.Sum(s => s.Intensities.Sum(v => (double)v));
             Assert.AreEqual(1.0, output / input, 0.01);
+
+            // Every channel is solved by default; a threshold leaves the weakest split evenly among their bins, and is
+            // in the descriptor, so a cache written under one is rebuilt.
+            Assert.AreEqual(eclipse.Statistics.Channels, eclipse.Statistics.ChannelsSolved);
+            Assert.AreEqual(0, eclipse.Statistics.IonsPassedThrough);
+            var raised = new DemuxParams { Threads = 4, MinChannelIons = 8, MinChannelCells = 3 };
+            var some = Demultiplexer.Demultiplex(staggered, raised);
+            Assert.IsTrue(some.Statistics.ChannelsSolved < eclipse.Statistics.ChannelsSolved,
+                string.Format(@"channels solved {0} with the thresholds, {1} without",
+                    some.Statistics.ChannelsSolved, eclipse.Statistics.ChannelsSolved));
+            Assert.IsTrue(some.Statistics.IonsPassedThrough > 0);
+            Assert.IsTrue(raised.Descriptor.Contains(@"min_channel_ions=8") &&
+                          raised.Descriptor.Contains(@"min_channel_cells=3"), raised.Descriptor);
+            Assert.AreNotEqual(new DemuxParams().Descriptor, raised.Descriptor);
+
+            // Block-wide channels and the lasso each divide the same peaks, whatever the thread count, and are in the
+            // descriptor when they are used.
+            foreach (var setting in new Func<int, DemuxParams>[]
+                     {
+                         threads => new DemuxParams { Threads = threads, PeakCentered = false },
+                         threads => new DemuxParams { Threads = threads, L1Z = 2, L1Refit = true },
+                     })
+            {
+                var varied = Demultiplexer.Demultiplex(staggered, setting(4));
+                AssertIdentical(varied, Demultiplexer.Demultiplex(staggered, setting(1)));
+                Assert.AreEqual(eclipse.Statistics.ChannelsSolved, varied.Statistics.ChannelsSolved);
+                Assert.AreNotEqual(new DemuxParams().Descriptor, setting(1).Descriptor);
+            }
+            Assert.IsTrue(new DemuxParams().Descriptor.Contains(@";peak_centered=True"));
+            Assert.IsFalse(new DemuxParams().Descriptor.Contains(@"l1_z"));
+            Assert.IsTrue(new DemuxParams { L1Z = 2 }.Descriptor.Contains(@";l1_z=2;l1_refit=False"));
         }
 
         /// <summary>

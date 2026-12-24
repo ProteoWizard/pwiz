@@ -17,7 +17,7 @@ every precursor in two windows.
   and counting-statistics weights. For staggered windows it is what `--demux auto` runs (the
   *weighted* engine, the default); ZT Scan still runs only in `Osprey.DemuxTool`, which writes a
   demultiplexed mzML that Osprey or DIA-NN can search. See
-  [The per-channel demultiplexer](#the-per-channel-demultiplexer-staggered-and-zt-scan).
+  [The per-channel demultiplexer](#the-per-channel-demultiplexer-staggered-and-the-joint-solve-zt-scan).
 - **The overlap demultiplexer** (the *msconvert* engine, `OSPREY_DEMUX_ENGINE=msconvert`). It
   reproduces, inside Osprey, the overlap demultiplexing msconvert does
   (`--filter "demultiplex optimization=overlap_only"`). It is kept to compare against msconvert,
@@ -124,7 +124,7 @@ cache's VERSION 4 layout with a different magic and a **descriptor** after the h
 example:
 
 ```
-osprey-demux/4;engine=weighted;channel_tolerance=10ppm;min_bin_width=0.2;counts_per_ion=100;block_cycles=12;cycle_pad=4;group_bins=16;min_channel_ions=8;min_channel_cells=3;poisson_weights=True;weight_floor_ions=0.5;ions_from_fill_time=True
+osprey-demux/4;engine=weighted;channel_tolerance=10ppm;min_bin_width=0.2;counts_per_ion=100;block_cycles=12;cycle_pad=4;group_bins=16;min_channel_ions=0;min_channel_cells=1;poisson_weights=True;weight_floor_ions=0.5;ions_from_fill_time=True;peak_centered=True
 osprey-demux/4;engine=msconvert;channel_tolerance=10ppm;min_bin_width=0.2;block=covered_bins;interpolation=makima;output=apportioned;block_bins=7
 ```
 
@@ -204,9 +204,13 @@ nothing else, environment variables override the defaults:
 - `OSPREY_DEMUX_BLOCK` = `covered_bins` | `truncated_slice`;
 - `OSPREY_DEMUX_INTERPOLATION` = `makima` | `pchip` | `natural_three_point` | `linear`;
 - `OSPREY_DEMUX_OUTPUT` = `apportioned` | `solution`.
-- `OSPREY_DEMUX_MIN_CHANNEL_IONS` = a positive number: the weighted engine's channel threshold,
-  the ions a fragment channel needs over its block to be solved rather than split evenly among
-  its bins (8 by default).
+- `OSPREY_DEMUX_MIN_CHANNEL_IONS` = a positive number, and `OSPREY_DEMUX_MIN_CHANNEL_CELLS` = a positive
+  whole number: the ions a fragment channel needs over its block, and the (spectrum, cycle) cells it must
+  be seen in, to be solved rather than split evenly among its bins. Every channel is solved by default.
+- `OSPREY_DEMUX_PEAK_CENTERED` = `0`: the weighted engine takes every window's signal from a block-wide
+  channel, not from around the peak being divided (see [Fragment channels](#fragment-channels)).
+- `OSPREY_DEMUX_L1_Z` = a positive number, and `OSPREY_DEMUX_L1_REFIT` = `1`: the lasso and its refit (see
+  [Sparsity](#sparsity-the-lasso)). Off when unset.
 - `OSPREY_DEMUX_COUNTS_PER_ION` = a positive number: the weighted engine counts every spectrum's
   ions at this intensity per ion instead of from its fill time.
 
@@ -275,21 +279,27 @@ The comparison tools are in pwiz-ai, under `ai/scripts/Osprey/Compare`:
 - `Measure-StaggerConsistency.py`: the zig-zag measure;
 - `Compare-DemuxSearches.py`: detections, entrapment FDP and overlap.
 
-## The per-channel demultiplexer (staggered and ZT Scan)
+## The per-channel demultiplexer (staggered), and the joint solve (ZT Scan)
 
-`ScanningDemultiplexer` is the second demultiplexer: one algorithm for a scanning quadrupole (SCIEX
-ZT Scan) and for stepped staggered windows. Like the overlap demultiplexer it solves one fragment
+`ScanningDemultiplexer` is the second demultiplexer, for stepped staggered windows (Orbitrap and
+Astral centroids). ZT Scan (SCIEX, a scanning quadrupole) is demultiplexed only by [the joint
+solve](#the-joint-solve-zt-scan---joint), on its profile. An earlier per-channel ZT Scan solve, one
+sweep at a time on the vendor's centroids, was removed; the ZT Scan tables under
+[Validation](#validation-of-the-per-channel-demultiplexer) that name `--position-mz` or
+`--source-positions` record what it found.
+
+Like the overlap demultiplexer, the per-channel demultiplexer solves one fragment
 m/z channel at a time, y = A x with x >= 0. It never couples a fragment to other fragments or to
 the MS1: everything happens at the product-ion level, where MS2 is most sensitive.
 
-It differs from the overlap demultiplexer in four ways, each explained below:
+It differs from the overlap demultiplexer as follows, each explained below:
 
 | | Overlap demultiplexer | Per-channel demultiplexer |
 |---|---|---|
-| Entries of A | 0/1 window coverage | the quadrupole's measured transmission (ZT Scan); 0/1 for staggered windows |
-| Fragment channels | each centroid of the target spectrum, ±10 ppm | maxima of the whole block's m/z histogram |
+| Entries of A | 0/1 window coverage | the same |
+| Fragment channels | each centroid of the target spectrum, ±10 ppm | the same window, around the peaks of one channel of the whole block's m/z histogram |
 | Solve | NNLS | NNLS, then a refit with Poisson row weights from that fit |
-| Output | the target's observed peaks, apportioned | staggered: the same; ZT Scan: solved intensities, several positions per spectrum (a *layout*) |
+| Output | the target's observed peaks, apportioned | the same |
 
 ### Running it
 
@@ -306,20 +316,13 @@ Osprey.DemuxTool --in run.raw --out run.demux.mzML --scheme staggered
 | `--scheme` | `scanning` | `scanning` (ZT Scan; needs `--kernel`), `staggered`, or `none` (no demultiplexing: the input as read, centroided with `--centroid centrix`) |
 | `--kernel` | - | the measured transmission profile (see [below](#the-transmission-zt-scan)) |
 | `--layout` | `centered:5` | ZT Scan output layout: `centered:k`, `tiled:k` or `framed:k:m` |
-| `--min-out` | none | ZT Scan solved intensities and joint-solve centroids (staggered `--joint-fitted` included) below this many ions are not written; the staggered solves that split the measured spectra (per-channel, elution fit, the joint solve's default) write each measurement's shares and take no floor. No floor until one is shown to help (the former default, 0.2, was never compared with none) |
-| `--position-mz` | off | ZT Scan: write each solved value at the m/z of the peaks it was solved from, in its own sweep (see [Output](#output-zt-scan-and-layouts)) |
-| `--source-positions` | off | ZT Scan: place each channel's sources once per block, then solve each sweep over them (see [Source positions](#source-positions)) |
-| `--source-l1 L` | 0 | ZT Scan, with `--source-positions`: a non-negative lasso weight on the fit that finds the sources |
-| `--min-source-fraction F` | 0.05 | ZT Scan, with `--source-positions`: sources under this fraction of their channel's total are dropped |
-| `--sweep-l1 L` | 0 | ZT Scan: a non-negative lasso weight on every per-sweep solve (see [Sparsity](#sparsity-the-lasso)) |
-| `--sweep-l1-z Z` | 0 | ZT Scan: a per-position lasso weight of Z standard deviations of the position's score under Poisson noise |
-| `--sweep-l1-refit` | off | with a lasso: refit each sweep without the penalty on the positions the lasso kept |
-| `--block-support-z Z` | 0 | ZT Scan: choose each channel's positions once per block (z-scaled lasso on its summed counts), then solve each sweep over them unpenalized |
-| `--centroid events` | vendor | ZT Scan: centroid the MS2 profile ourselves, one centroid per run of adjacent digitizer samples, single ion events kept (MS1 keeps the vendor's centroids) |
+| `--min-out` | none | joint-solve centroids (staggered `--joint-fitted` included) below this many ions are not written; the staggered solves that split the measured spectra (per-channel, elution fit, the joint solve's default) write each measurement's shares and take no floor. |
+| `--l1-z Z` | 0 | staggered: a lasso penalty on each bin of Z standard deviations of its evidence under Poisson noise (see [Sparsity](#sparsity-the-lasso)) |
+| `--l1-refit` | off | with `--l1-z`: solve again without the penalty over the bins it kept |
+| `--centroid events` | vendor | with `--raw` or `--scheme none`: centroid the MS2 profile ourselves, one centroid per run of adjacent digitizer samples, single ion events kept (MS1 keeps the vendor's centroids) |
 | `--profile` | off | read a vendor file without centroiding (with `--raw`, a profile dump for inspection) |
-| `--apportion H` | off | ZT Scan: apportion observed peaks instead of writing solved values |
 | `--counts-per-ion` | from the data | the detector counts of one ion, for the weights and the ion thresholds; estimated from each file's lowest intensity levels (see [The joint solve](#the-joint-solve-zt-scan---joint)) |
-| `--joint` | off | ZT Scan: demultiplex and centroid the profile in one solve (see [The joint solve](#the-joint-solve-zt-scan---joint)) |
+| `--joint` | on for ZT Scan, off for staggered | demultiplex and centroid the profile in one solve, the only solve for ZT Scan (see [The joint solve](#the-joint-solve-zt-scan---joint)) |
 | `--merge-sigmas F` | 2 | with `--joint`: neighbouring positions' centroids closer than F TOF peak sigmas are summed |
 | `--ms1 vendor\|joint` | joint with `--joint` on ZT Scan, else vendor | MS1 as the vendor's centroids, or (ZT Scan only) centroided by the joint solve on its own grid; staggered MS1 is centroided by `--centroid centrix` |
 | `--peak-shape gaussian\|measured` | gaussian | with `--joint`: the TOF peak as the Gaussian of the sigma table, or as kernels measured from the file |
@@ -333,7 +336,10 @@ Osprey.DemuxTool --in run.raw --out run.demux.mzML --scheme staggered
 | `--centroid centrix` | vendor | read the profile and centroid the output with Centrix, MS1 and MS2 (with `--joint`, MS2 is centroided inside the joint solve) ([26](26-profile-centroiding.md)) |
 | `--centrix-sigma S`, `--centrix-sigma-ms1 S` | from the input | with `--centroid centrix`: the MS2 and MS1 peak sigmas, Th; absent, three point spacings (MS2) and 1.1 (MS1) on a linear ion trap, else measured from the input |
 | `--centrix-param Name=Value` | - | any `CentrixParams` setting (`Solver=active_set` among them); also the joint solve's Centrix |
+| `--block-channels` | off | staggered: take each solve's signal from a block-wide channel, not from around the peak being divided |
 | `--channel-th T` | ppm | staggered: fragment channels matched within T Th on a linear axis (unit resolution) |
+| `--min-channel-ions I` | 0 | the ions a fragment channel needs over its block to be solved rather than split evenly among its bins (see [Fragment channels](#fragment-channels)) |
+| `--min-channel-cells N` | 1 | the (spectrum, cycle) cells a fragment channel must be seen in to be solved rather than split evenly among its bins |
 | `--ions` | off | ions from each spectrum's fill time and its analyzer's ion response (see [Ions from the fill time](#ions-from-the-fill-time)): spectra combined as rates and written in their own units; each observation's own ions set the Poisson weights and channel thresholds |
 | `--ion-response A` | 1 | with `--ions`: the ion response of spectra whose file names no analyzer the table knows |
 | `--peak-sigma-th S` | from the input | staggered `--joint` on a linear grid: the profile peak sigma, Th; absent, as `--centrix-sigma` |
@@ -405,7 +411,7 @@ Each run is cut into independent blocks, which are solved in parallel:
 
 | | ZT Scan | Staggered |
 |---|---|---|
-| Output a block owns | 16 encoded bins x 12 sweeps | 16 narrow bins x 12 cycles |
+| Output a block owns | 48 encoded bins x 12 sweeps | 16 narrow bins x 12 cycles |
 | Source positions (columns) | the owned bins, ±10 | the owned bins, ±max(2, 2k) |
 | Spectra (rows) | the encoded bins within the kernel's reach of any column (9 more on each side) | every window that covers any column |
 | Time context | ±4 sweeps | ±4 cycles |
@@ -421,37 +427,39 @@ Each run is cut into independent blocks, which are solved in parallel:
 1. Every peak in the block goes onto 1 ppm bins of log m/z, weighted by its ions, and the
    histogram is smoothed over ±4 ppm.
 2. Maxima are taken largest first. Each claims ±10 ppm around it, so smaller maxima inside that
-   range are dropped. A center needs at least 8 ions within its smoothing width.
+   range are dropped.
 3. Each peak joins the nearest center within 10 ppm, the lower m/z on a tie.
 
 **Why a histogram.**
-- A real fragment recurs at nearly the same m/z in the ~16 spectra of each sweep that transmit
-  its precursor, and in every sweep of its elution. It therefore stands out as a sharp maximum,
-  even where unrelated peaks fall about every ppm (a ZT Scan spectrum has about 5,000).
-- Linking neighboring peaks by their m/z gap does not work at that density: the whole spectrum
+- A real fragment recurs at nearly the same m/z in every window that covers its precursor, and in
+  every cycle of its elution, so it stands out as a sharp maximum.
+- Linking neighboring peaks by their m/z gap does not work in dense spectra: the whole spectrum
   chains into one channel.
-- The overlap demultiplexer's choice, each target centroid as its own channel, suits Orbitrap
-  spectra but not ZT Scan's density.
 
-**Weak channels are not solved.** A channel with fewer than 8 ions in the block, or seen in fewer
-than 3 (spectrum, sweep) cells, has too few counts to place. Its peaks pass through as acquired,
-as do peaks near no center. On A1 that was 0.46% of the ions.
+**Every channel is solved.** `Osprey.DemuxTool --min-channel-ions` and `--min-channel-cells` (and the
+[developer overrides](#developer-overrides) of `--demux auto`) set thresholds under which a channel's peaks
+are split evenly among their window's bins instead. They were 8 ions and 3 cells. On a whole 12 Th
+staggered Orbitrap Eclipse run they left 30% of the channels, 0.18% of the ions, unsolved; on an Astral
+filling for 4-10 ms, 2.2% of the ions.
+
+**Signal is gathered around each peak.** A channel decides which peaks are solved together, but its
+boundaries are fixed for the block, and one that falls inside an ion's m/z scatter hides part of that ion
+from the solve. The neighboring window then looks empty and the peak goes whole to the wrong bin, which
+distorts product-ion isotope patterns. So each solve sums every window's signal within the channel
+tolerance of the peak being divided (`PeakGatherer`), whatever channel it was assigned to.
 
 ### The solve
 
-For each channel, the solve runs once per sweep (ZT Scan) or at each acquired spectrum's time
-(staggered):
+For each channel, the solve runs at each acquired spectrum's time:
 1. **Observations.** y is the channel's ions in each row.
-   - A ZT Scan sweep takes 0.86 s, so a sweep is treated as one moment and needs no interpolation.
-   - For staggered data, each window's channel is interpolated by makima to the output spectrum's
+   - Each window's channel is interpolated by makima to the output spectrum's
      time, from that window's own acquisitions, and clamped at zero. The output spectrum's own
      window uses its measured value.
    - Only spectra in which the channel was observed are solved.
 2. **Rows and columns.**
    - The columns are the positions that any row with signal can see.
    - The rows are every row that sees those columns, including rows where the channel is zero.
-   - A zero is evidence that no source in the positions that row sees is present. On ZT Scan the
-     zeros just before and after the signal are what fix a precursor's position.
+   - A zero is evidence that no source in the positions that row sees is present.
 3. **Unweighted fit.** min ||y - A x||² with x >= 0 (`NnlsSolver.SolveNormal`: Lawson-Hanson on
    AᵀA and Aᵀy).
 4. **Poisson refit.**
@@ -537,11 +545,8 @@ cannot reveal a biased solve.
 
 ### Output: ZT Scan, and layouts
 
-Every positive solved intensity of a source position is written, or with `--min-out`, those reaching
-that many ions. By default it is written at the channel's intensity-weighted mean m/z over the whole block. With `--position-mz`,
-each value is written at the m/z of the observed peaks it was solved from, in its own sweep: each
-row's peaks count by the share of the row's modeled signal that position explains. That added about
-4% identifications on the slice (below). The *layout* decides which positions each output spectrum
+Every centroid the joint solve finds at a source position is written, or with `--min-out`, those reaching
+that many ions. The measurements in this section were made with the removed per-channel ZT Scan solve. The *layout* decides which positions each output spectrum
 carries, and what isolation window it reports:
 
 | Layout | Spectra per sweep | Isolation window written | Positions carried |
@@ -584,78 +589,18 @@ carries, and what isolation window it reports:
 - One way to get both is to search a file written with the floor and quantify from one written
   without it.
 
-**Apportioning on ZT Scan** (`--apportion H`) scales each observed peak of a bin's spectrum by the
-share of that spectrum's modeled signal from positions within ±H. It does worse on both counts
-(below). An observed ZT Scan peak mixes about 16 positions and is often a few ions, so one peak
-times a small share is a noisy estimate. The solved value pools every spectrum that saw the
-source.
-
-### Source positions
-
-`--source-positions` changes what the columns of A are for each channel. By default every 1.18 Th
-position within reach is a column, about 40 of them, and each sweep is solved separately. Counting
-noise then spreads one precursor's signal over its neighboring positions. With source positions:
-1. **The block's summed profile finds the sources.** The channel's counts summed over the block's
-   sweeps are fitted on the bin columns, with the same Poisson-weighted refit. Each run of adjacent
-   solved columns is one source, at its intensity-weighted center.
-   - Sources closer than 0.8 Th merge.
-   - Sources under 2 ions, or under 5% of the channel's total, are dropped.
-   - At most 12 are kept, the largest.
-   - `--source-l1 L` adds a non-negative lasso weight to this fit. With x >= 0 the L1 norm is
-     linear, so it enters the normal equations as Aᵀy - L/2. As in the spec's §5.4d, its scale
-     comes from the Poisson weights, so it is in the weighted fit's units.
-2. **Each position is refined.** A 1-D search per source, ±0.6 Th in 0.1 Th steps and two passes,
-   picks the position whose weighted fit of the summed profile has the smallest residual, with the
-   kernel evaluated at the exact positions (in the matrix's scale, `KernelScale`).
-3. **Each sweep is solved over just those sources**, typically two or three columns, then refitted
-   with Poisson weights. The quantities carry no penalty.
-4. **Each source is written to the encoded bin nearest its position**, at its own m/z with
-   `--position-mz`.
-
-The placement it gives was measured with the Python prototypes (`kernelpos.py`, `kernelpos2.py` in
-pwiz-ai). For precursors DIA-NN identified in a sub-slice, the share of their top fragments' signal
-near the apex that lands in their own bin went from 0.52 (the per-sweep solve) to 0.69. Within ±1
-bin it was 0.85 and 0.86. Grouping fragments across a precursor, to place weak fragments by their
-group, over-merged co-eluting precursors and is not implemented.
-
-On the slice with DIA-NN's settings pinned, `--source-positions` with `--min-source-fraction 0` found
-2,593 / 2,818 / 2,543 targets against the per-sweep solve's 2,909 / 3,067 / 3,094, with a worse CV: the
-drop rule is not what costs it.
-
 ### Sparsity: the lasso
 
-Each form below was tested on the slice (centered:7, `--position-mz`, DIA-NN pinned at `--window 6
---mass-acc 14 --mass-acc-ms1 17`), CV compared precursor by precursor on those every arm finds in all
-three runs:
+`--l1-z Z` makes the weighted refit a non-negative lasso. With x >= 0 the L1 norm is linear, so it enters
+the normal equations as AᵀWy - λ, with λ of each bin Z times the noise of its own evidence, sqrt((AᵀWA)_jj):
+a bin stays at zero unless the evidence for it exceeds Z standard deviations, wherever the background is.
+`--l1-refit` then solves again without the penalty over the bins it kept, so it chooses the bins and the
+shares are not shrunk. A penalty that leaves a peak's own window empty would drop a peak that was acquired,
+so that spectrum is solved without it.
 
-| Arm | Targets (A1 / D1 / G1) | Median paired change in CV | Precursors improved |
-|---|---|---|---|
-| no lasso (the per-sweep solve) | 2,909 / 3,067 / 3,094 | - | - |
-| `--sweep-l1 2 --sweep-l1-refit` | 2,900 / 3,012 / 3,130 | +0.0060 | 33% |
-| `--sweep-l1 6 --sweep-l1-refit` | 2,923 / 3,150 / 3,026 | +0.0040 | 40% |
-| `--sweep-l1-z 2 --sweep-l1-refit` | 2,931 / 2,991 / 3,029 | +0.0003 | 49% |
-| `--sweep-l1-z 3 --sweep-l1-refit` | 2,941 / 3,082 / 3,036 | +0.0099 | 36% |
-| `--block-support-z 2` | 2,616 / 2,749 / 2,798 | +0.0113 | 38% |
-| `--block-support-z 3` | 2,441 / 2,908 / 2,864 | +0.0011 | 49% |
-
-None improves on the unpenalized solve. Changing DIA-NN's settings alone, on the same files, moves the
-median paired CV by +0.0015 with 46.5% improved, so the losses above are the lasso's, not DIA-NN's.
-- **A fixed weight is the wrong scale.** In the Poisson-weighted fit a position stays at zero while
-  its score is within L/2; the score's noise is about sqrt(sum t^2 / mu), so a fixed L is a z threshold
-  that loosens where the background is low (about 0.8 sigma at the weight floor for L = 6) and tightens
-  where it is high. At L = 2 and 6 the output barely changes (5,839 peaks per spectrum against 5,860 and
-  6,012). The z-scaled form, `--sweep-l1-z`, penalizes each position by its own noise: at z = 2 it
-  writes 30% fewer peaks, at z = 3 66% fewer, removing nearly every sub-ion value.
-- **Selecting per sweep makes chromatograms flicker.** A weak position passes in one sweep and fails in
-  the next, which jitters its fragment's chromatogram: with the z-scaled weight, CV is unchanged at
-  z = 2 and rises at z = 3. A fixed weight also acts in the unweighted fit, in ions, so it lowers the
-  expected counts that set the Poisson weights, and the refit inherits the distorted weights.
-- **Selecting per block removes the flicker but smears.** `--block-support-z 3` is CV-neutral, but
-  constraining every sweep to the block's positions pushes the signal of the positions left out onto
-  their neighbors (the files gain peaks and ions), and about 10% of identifications are lost.
-
-`--counts-per-ion 50`, closer to the vendor centroids' scale (below), was neutral: 2,988 / 3,103 /
-3,031 targets, paired CV +0.0022.
+It is off by default, because no setting helped every data set: against no penalty, `--l1-z 1` gave +0.5% and
++0.4% precursors on two Orbitrap data sets and +1.1% on an Astral one, but -1.3% on the Astral run whose true
+2 Th spectra are known ([Orbitrap and Astral, December 2026](#orbitrap-and-astral-december-2026)).
 
 ### Centroiding and the TOF grid
 
@@ -703,7 +648,7 @@ per-precursor own share):
 | per-sweep channel solve, vendor centroids | 0.51 | 0.87 | 0.34 |
 | per-sample profile demultiplexing (§5.4c) | 0.43 | 0.81 | 0.28 |
 | joint, no L1 | 0.48 | 0.84 | 0.33 |
-| joint, per-column L1 of 2 sigma (as `--sweep-l1-z 2`) | 0.49 | 0.85 | 0.35 |
+| joint, per-column L1 of 2 sigma | 0.49 | 0.85 | 0.35 |
 
 The per-sample solve is clearly worst, as §5.4d argues. The Poisson-scaled L1 helps the joint solve, which
 is then comparable to the channel solve on placement while carrying the full profile area, about four
@@ -960,16 +905,10 @@ source are both gone (with a warning). An analyzer the table does not know takes
 **Unit tests** (`Osprey.Test/ScanningDemuxTest.cs`, and `DemuxTest` for the solver):
 - **Channels:** a jittered fragment is one channel; fragments 30 ppm apart are two, and 6 ppm
   apart one; a weak lone peak is in none; and the peak order does not matter.
-- **ZT Scan recovery, simulated through a trapezoid kernel:**
-  - noiseless, every fragment returns exactly to its precursor's position, including one fragment
-    two precursors share;
-  - under Poisson noise, the three positions centered on each precursor hold its intensity within
-    15%;
-  - apportioning keeps an isolated source's peaks whole;
-  - a lone weak peak passes through;
-  - the result repeats exactly.
 - **Staggered recovery:** two offset window sets acquired half a cycle apart. Each spectrum's
-  peaks are apportioned exactly to their sources' bins, and only to its own window's bins.
+  peaks are apportioned exactly to their sources' bins, and only to its own window's bins, down to a
+  2-ion fragment; the same from block-wide channels and with the lasso refitted. Under Poisson noise the
+  lasso writes fewer pieces and drops no peak.
 - **Layouts:** the spectra each layout plans, the merging of neighboring positions, and parsing.
 - **NNLS** on the normal equations, cold and warm-started, against the brute-force optimum.
 
@@ -991,6 +930,43 @@ counted together in one pass, below 1000.70 m/z):
   precursor m/z is the bin center), and the counts differ by run-to-run noise, with the same 52
   entrapment hits.
 - It shares 31,327 peptides with msconvert, adds 3,174 of its own, and misses 1,818.
+
+#### Orbitrap and Astral, December 2026
+
+These compare the solve as it is now (every channel solved, signal gathered around each peak) with ProteoWizard's
+demultiplexing. "msconvert" is its defaults: spline interpolation, unweighted NNLS. ProteoWizard + makima + Poisson turns
+on both of the options adopted from this work. Experiment precursors at 1% FDR, searched with Osprey:
+
+| Demultiplexing | Orbitrap Eclipse, HCD | Orbitrap Eclipse, reCID | Astral, 4 Th staggered (2 runs) |
+|---|---|---|---|
+| msconvert | 13,907 | 11,115 | 125,752 |
+| ProteoWizard + makima + Poisson | 14,455 | 11,407 | 125,120 |
+| **per-channel** | **14,314** | **11,289** | **124,590** |
+| per-channel, `--l1-z 1` | 14,386 | 11,335 | 125,993 |
+| per-channel, `--l1-z 2` | 14,310 | 11,203 | 125,498 |
+
+The per-channel solve is ahead of msconvert on the Orbitrap (+2.9%, +1.6%) and 0.9% behind it on the Astral. ProteoWizard
+with both options is 0.4-1.0% ahead of the per-channel solve on all three.
+
+**A run with a known answer.** An Astral run acquired with 2 Th windows was summed into staggered 4 Th windows
+(`--remultiplex`), demultiplexed, and searched alone with DIA-NN 2.6.1. The acquired run gives 148,158 precursors:
+
+| Demultiplexing | Precursors | With ProteoWizard's two edge windows |
+|---|---|---|
+| per-channel | 131,111 | 134,374 |
+| per-channel, `--l1-z 1` | 129,471 | - |
+| ProteoWizard + makima + Poisson | 131,725 (edge windows removed) | 134,763 |
+| msconvert | - | 134,264 |
+
+- **Compare files with the same windows.** ProteoWizard also writes the half-covered bins at the two ends of the range,
+  here in every other cycle. With them DIA-NN reports about 2.5% more precursors from either demultiplexer, part of them
+  not in the acquired run's results. With the same windows the two differ by 0.3-0.5%.
+- **Weak peaks are what is lost.** Giving only the peaks under 8 of the smallest recorded signals their true split
+  recovers 140,294 precursors, and those under 20, 144,691. The staggered run seldom says where they belong: 60% of
+  isolated weak peaks have no signal in the nearest offset windows. Copying weak peaks into both bins (130,605), or
+  splitting them by the nearest offset windows (130,155), did not help.
+
+#### ZT Scan
 
 **ZT Scan, a slice** (A1, D1 and G1 at 4.1-5.9 min, 500-700 m/z; searched with DIA-NN 2.3.2
 against a Carafe library with entrapment; CV of `Precursor.Quantity` over the 1,386 precursors
@@ -1085,8 +1061,8 @@ found in all three runs):
   centroids, inherits.
 - On the slice the demultiplexed CV matched the acquired data's, so the slice does not show either.
 - `--source-positions` was built for the quantitation gap (two or three columns per sweep instead of
-  about 40). On the slice it loses both identifications and precision, with its drop rule removed and
-  DIA-NN pinned too ([Source positions](#source-positions)). It stays off by default.
+  about 40). On the slice it lost both identifications and precision, with its drop rule removed and
+  DIA-NN pinned too, and was removed.
 
 The scripts behind these ZT Scan tables are in pwiz-ai, under `ai/scripts/Osprey/Demux`.
 
@@ -1095,8 +1071,7 @@ The scripts behind these ZT Scan tables are in pwiz-ai, under `ai/scripts/Osprey
 - **Supported (`--demux auto`):** stepped overlapping windows (staggered DIA) at any overlap factor, including
   variable widths, from centroided data (vendor centroiding, or a centroided mzML), by the
   per-channel demultiplexer (or the overlap demultiplexer, with `OSPREY_DEMUX_ENGINE=msconvert`).
-- **Supported in `Osprey.DemuxTool` only:** the per-channel demultiplexer for SCIEX ZT Scan, and
-  the joint solve for ZT Scan. In `--demux` the joint solve will run as the run is read (`.wiff2`,
+- **Supported in `Osprey.DemuxTool` only:** the joint solve for SCIEX ZT Scan. In `--demux` the joint solve will run as the run is read (`.wiff2`,
   `.wiff` or mzML), and the spectra cache will hold only what it writes, demultiplexed and
   centroided: the profile is read once and never cached. That still needs:
   - the reading and solving wired into the cache build, with the joint solve's settings and the

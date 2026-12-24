@@ -89,114 +89,7 @@ namespace pwiz.Osprey.Test
         }
 
         /// <summary>
-        /// Demultiplexing sweeps simulated through the solve's own transmission: noiseless, every
-        /// fragment returns exactly to its precursor's bin, including a fragment two precursors
-        /// share; with position m/z, a drifting fragment keeps each sweep's own m/z; with counting
-        /// noise, the three bins centered on each precursor hold its intensity; a lone weak peak
-        /// passes through; the result is the same twice; and the per-sweep lasso, relaxed or not,
-        /// behaves as <see cref="AssertSweepLasso"/> describes.
-        /// </summary>
-        [TestMethod]
-        public void TestScanningDemuxRecovers()
-        {
-            var centers = Enumerable.Range(0, BINS).Select(b => FIRST_CENTER + b * STEP).ToArray();
-            var a = ScanningDemultiplexer.TransmissionMatrix(TrapezoidKernel(), centers, centers, STEP);
-            // A precursor at the center of its own bin is transmitted at 1 there.
-            Assert.AreEqual(1.0, a[30, 30], 1e-9);
-
-            var sources = new[]
-            {
-                (Bin: 20, Mz: 300.1234, Amount: 1000.0),
-                (Bin: 20, Mz: 450.2345, Amount: 400.0),
-                (Bin: 34, Mz: 520.3456, Amount: 800.0),
-                (Bin: 34, Mz: 701.5678, Amount: 500.0),
-                (Bin: 40, Mz: 701.5678, Amount: 250.0),  // shared with bin 34
-            };
-            var parameters = new ScanningDemuxParams();
-
-            var exact = ScanningDemultiplexer.DemuxUnit(Simulate(a, sources, null), parameters);
-            foreach (var s in sources.GroupBy(s => s.Mz))
-            {
-                for (int bin = 10; bin < 50; bin++)
-                {
-                    double expected = s.Where(t => t.Bin == bin).Sum(t => t.Amount) * TotalElution();
-                    Assert.AreEqual(expected, Sum(exact.Demultiplexed, bin, s.Key), 1e-6 * s.Max(t => t.Amount),
-                        string.Format(@"m/z {0}, bin {1}", s.Key, bin));
-                }
-            }
-            Assert.AreEqual(1, exact.PassedThrough.Count);  // the lone weak peak only
-
-            // Apportioned: an isolated source's own bin keeps its observed peaks whole; a neighbor
-            // that only transmits it keeps nothing.
-            var apportioned = ScanningDemultiplexer.DemuxUnit(Simulate(a, sources, null),
-                new ScanningDemuxParams { ApportionHalfWidth = 0 });
-            Assert.AreEqual(1000 * TotalElution(), Sum(apportioned.Demultiplexed, 20, 300.1234), 1e-6 * 1000);
-            Assert.AreEqual(0, Sum(apportioned.Demultiplexed, 21, 300.1234), 1e-6 * 1000);
-
-            // Position m/z: a fragment whose m/z drifts 2 ppm per sweep is written at each sweep's
-            // own m/z rather than the block mean, with the same intensities.
-            var drifting = Simulate(a, new[] { (Bin: 20, Mz: 500.0, Amount: 1000.0) }, null);
-            for (int i = 0; i < drifting.Mz.Length; i++)
-            {
-                if (drifting.Mz[i] < 900)  // not the lone peak
-                    drifting.Mz[i] += 0.001 * (drifting.Cycles[drifting.Cycle[i]] - 4);
-            }
-            var byBlock = ScanningDemultiplexer.DemuxUnit(drifting, parameters);
-            var byPosition = ScanningDemultiplexer.DemuxUnit(drifting, new ScanningDemuxParams { PositionMz = true });
-            Assert.AreEqual(byBlock.Demultiplexed.Count, byPosition.Demultiplexed.Count);
-            for (int p = 0; p < byPosition.Demultiplexed.Count; p++)
-            {
-                var peak = byPosition.Demultiplexed[p];
-                Assert.AreEqual(byBlock.Demultiplexed[p].Ions, peak.Ions, 1e-9);
-                Assert.AreEqual(500.0 + 0.001 * (peak.Cycle - 4), peak.Mz, 1e-9);
-            }
-            Assert.IsTrue(byBlock.Demultiplexed.Any(p => Math.Abs(p.Mz - (500.0 + 0.001 * (p.Cycle - 4))) > 1e-4));
-
-            // Source positions: precursors off their bin centers, simulated through the kernel at
-            // their exact positions, one fragment shared by two; each source returns to the bin
-            // nearest its position with its intensity, and the placement repeats exactly.
-            var kernel = TrapezoidKernel();
-            double scale = ScanningDemultiplexer.KernelScale(kernel, STEP);
-            var offCenter = new[]
-            {
-                (Position: centers[20] + 0.3, Mz: 300.1234, Amount: 1000.0),
-                (Position: centers[34] - 0.45, Mz: 520.3456, Amount: 800.0),
-                (Position: centers[34] - 0.45, Mz: 701.5678, Amount: 500.0),
-                (Position: centers[40] + 0.2, Mz: 701.5678, Amount: 250.0),  // shared with bin 34
-            };
-            var byPositionParams = new ScanningDemuxParams { SourcePositions = true };
-            var placed = ScanningDemultiplexer.DemuxUnit(SimulateAt(a, centers, kernel, scale, offCenter), byPositionParams);
-            Assert.AreEqual(offCenter.Length, placed.Sources);
-            foreach (var s in offCenter)
-            {
-                int bin = (int)Math.Round((s.Position - FIRST_CENTER) / STEP);
-                double expected = s.Amount * TotalElution();
-                Assert.AreEqual(expected, Sum(placed.Demultiplexed, bin, s.Mz), 0.02 * expected,
-                    string.Format(@"m/z {0}, bin {1}", s.Mz, bin));
-            }
-            var again = ScanningDemultiplexer.DemuxUnit(SimulateAt(a, centers, kernel, scale, offCenter), byPositionParams);
-            CollectionAssert.AreEqual(placed.Demultiplexed, again.Demultiplexed);
-
-            var noisy = Simulate(a, sources, new Random(11));
-            var first = ScanningDemultiplexer.DemuxUnit(noisy, parameters);
-            foreach (var s in sources.Where(t => t.Mz != 701.5678))
-            {
-                double expected = s.Amount * TotalElution();
-                double found = Enumerable.Range(s.Bin - 1, 3).Sum(bin => Sum(first.Demultiplexed, bin, s.Mz));
-                Assert.AreEqual(expected, found, 0.15 * expected, string.Format(@"m/z {0}, 3 bins", s.Mz));
-            }
-            // The lone peak is too weak for a channel and passes through as acquired.
-            Assert.IsTrue(first.PassedThrough.Any(p => Math.Abs(p.Mz - 999.999) < 1e-9 && p.Ions == 3));
-
-            var second = ScanningDemultiplexer.DemuxUnit(Simulate(a, sources, new Random(11)), parameters);
-            CollectionAssert.AreEqual(first.Demultiplexed, second.Demultiplexed);
-            CollectionAssert.AreEqual(first.PassedThrough, second.PassedThrough);
-
-            AssertSweepLasso(a, sources, exact, first);
-        }
-
-        /// <summary>
-        /// The same channels and weighted solve on a stepped staggered acquisition: twelve bins,
+        /// The channels and weighted solve on a stepped staggered acquisition: twelve bins,
         /// windows of two bins in one set and offset by one bin in the other, the sets acquired
         /// half a cycle apart. With a constant elution the interpolation is exact, so each
         /// spectrum's observed peaks are apportioned exactly to their sources' bins, including a
@@ -217,8 +110,68 @@ namespace pwiz.Osprey.Test
                 for (int j = windows[r].First; j <= windows[r].Last; j++)
                     a[r, j] = 1;
             }
-            var sources = new[] { (Bin: 3, Mz: 500.1, Amount: 100.0), (Bin: 6, Mz: 500.1, Amount: 60.0), (Bin: 5, Mz: 610.2, Amount: 80.0) };
+            // The last is 2 ions in one bin: every fragment is solved, however weak.
+            var sources = new[]
+            {
+                (Bin: 3, Mz: 500.1, Amount: 100.0), (Bin: 6, Mz: 500.1, Amount: 60.0), (Bin: 5, Mz: 610.2, Amount: 80.0),
+                (Bin: 8, Mz: 720.3, Amount: 2.0),
+            };
 
+            // The default solve, the solve from block-wide channels, and the lasso with its refit are all exact here.
+            foreach (var parameters in new[]
+                     {
+                         new ScanningDemuxParams(), new ScanningDemuxParams { PeakCentered = false },
+                         new ScanningDemuxParams { L1Z = 1, L1Refit = true },
+                     })
+            {
+                var unit = SimulateStaggered(a, windows, cycles, sources, null);
+                var result = ScanningDemultiplexer.DemuxInterpolatedUnit(unit, parameters);
+                Assert.AreEqual(0, result.PassedThrough.Count);
+                Assert.AreEqual(result.Channels, result.ChannelsSolved);
+                for (int s = 0; s < unit.OutputSpectrum.Length; s++)
+                {
+                    var w = windows[unit.OutputRow[s]];
+                    for (int bin = w.First; bin <= w.Last; bin++)
+                    {
+                        foreach (var fragment in sources.GroupBy(t => t.Mz))
+                        {
+                            double expected = fragment.Where(t => t.Bin == bin).Sum(t => t.Amount);
+                            double found = result.Demultiplexed
+                                .Where(p => p.Cycle == unit.OutputSpectrum[s] && p.Bin == bin && Math.Abs(p.Mz - fragment.Key) < 1e-6)
+                                .Sum(p => p.Ions);
+                            Assert.AreEqual(expected, found, 1e-6 * 100, string.Format(@"L1 z {0}, spectrum {1}, bin {2}, m/z {3}",
+                                parameters.L1Z, unit.OutputSpectrum[s], bin, fragment.Key));
+                        }
+                    }
+                }
+                // Each spectrum keeps only its own window's bins.
+                Assert.IsTrue(result.Demultiplexed.All(p =>
+                {
+                    var w = windows[unit.OutputRow[Array.IndexOf(unit.OutputSpectrum, p.Cycle)]];
+                    return w.First <= p.Bin && p.Bin <= w.Last;
+                }));
+            }
+
+            // Under counting noise, on weak fragments, the lasso writes fewer pieces, and like the solve without it
+            // divides every ion acquired: it never drops a peak.
+            var weak = Enumerable.Range(1, 10).Select(b => (Bin: b, Mz: 400.0 + b, Amount: 6.0)).ToArray();
+            var plain = ScanningDemultiplexer.DemuxInterpolatedUnit(
+                SimulateStaggered(a, windows, cycles, weak, new Random(5)), new ScanningDemuxParams());
+            var lasso = ScanningDemultiplexer.DemuxInterpolatedUnit(
+                SimulateStaggered(a, windows, cycles, weak, new Random(5)), new ScanningDemuxParams { L1Z = 1 });
+            Assert.IsTrue(lasso.Demultiplexed.Count < plain.Demultiplexed.Count,
+                string.Format(@"{0} pieces written with the lasso, {1} without", lasso.Demultiplexed.Count, plain.Demultiplexed.Count));
+            Assert.AreEqual(plain.Demultiplexed.Sum(p => p.Ions), lasso.Demultiplexed.Sum(p => p.Ions), 1e-3);
+        }
+
+        /// <summary>
+        /// A staggered run of constant elution whose windows are acquired at their own offsets within the cycle, cycles
+        /// 2 to 7 written; with Poisson counts when <paramref name="noise"/> is given.
+        /// </summary>
+        private static InterpolatedUnit SimulateStaggered(double[,] a, List<(int First, int Last, double Offset)> windows, int cycles,
+            (int Bin, double Mz, double Amount)[] sources, Random noise)
+        {
+            int bins = a.GetLength(1);
             var rowTimes = new double[windows.Count][];
             var rowSpectra = new int[windows.Count][];
             var outputRow = new List<int>();
@@ -247,6 +200,8 @@ namespace pwiz.Osprey.Test
                     foreach (var fragment in sources.GroupBy(s => s.Mz))
                     {
                         double value = fragment.Where(s => a[r, s.Bin] > 0).Sum(s => s.Amount);
+                        if (noise != null)
+                            value = Poisson(noise, value);
                         if (value <= 0)
                             continue;
                         mz.Add(fragment.Key);
@@ -256,7 +211,7 @@ namespace pwiz.Osprey.Test
                     }
                 }
             }
-            var unit = new InterpolatedUnit(a, Enumerable.Range(0, bins).ToArray(), rowTimes, rowSpectra,
+            return new InterpolatedUnit(a, Enumerable.Range(0, bins).ToArray(), rowTimes, rowSpectra,
                 outputRow.ToArray(), outputAcquisition.ToArray(), outputTime.ToArray(), outputSpectrum.ToArray(), 0, bins - 1)
             {
                 Mz = mz.ToArray(),
@@ -264,29 +219,6 @@ namespace pwiz.Osprey.Test
                 Row = row.ToArray(),
                 Acquisition = acquisition.ToArray(),
             };
-
-            var result = ScanningDemultiplexer.DemuxInterpolatedUnit(unit, new ScanningDemuxParams());
-            Assert.AreEqual(0, result.PassedThrough.Count);
-            for (int s = 0; s < outputRow.Count; s++)
-            {
-                var w = windows[outputRow[s]];
-                for (int bin = w.First; bin <= w.Last; bin++)
-                {
-                    foreach (var fragment in sources.GroupBy(t => t.Mz))
-                    {
-                        double expected = fragment.Where(t => t.Bin == bin).Sum(t => t.Amount);
-                        double found = result.Demultiplexed
-                            .Where(p => p.Cycle == outputSpectrum[s] && p.Bin == bin && Math.Abs(p.Mz - fragment.Key) < 1e-6)
-                            .Sum(p => p.Ions);
-                        Assert.AreEqual(expected, found, 1e-6 * 100,
-                            string.Format(@"spectrum {0}, bin {1}, m/z {2}", outputSpectrum[s], bin, fragment.Key));
-                    }
-                }
-            }
-            // Each spectrum keeps only its own window's bins.
-            Assert.IsTrue(result.Demultiplexed.All(p =>
-                windows[outputRow[outputSpectrum.IndexOf(p.Cycle)]].First <= p.Bin &&
-                p.Bin <= windows[outputRow[outputSpectrum.IndexOf(p.Cycle)]].Last));
         }
 
         /// <summary>
@@ -385,182 +317,6 @@ namespace pwiz.Osprey.Test
             Assert.IsTrue(sweeps.All(s => s.Length == 128));
         }
 
-        /// <summary>
-        /// The per-sweep lasso: noiseless, the penalty keeps each source's own bin but shrinks it,
-        /// and the relaxed refit returns every source exactly. Under counting noise the lasso writes
-        /// fewer positions than the plain solve, and with the refit the three bins centered on each
-        /// precursor still hold its intensity. The z-scaled lasso does the same, and so does choosing
-        /// the positions once per block.
-        /// </summary>
-        private static void AssertSweepLasso(double[,] a, (int Bin, double Mz, double Amount)[] sources,
-            ScanningUnitResult exact, ScanningUnitResult noisy)
-        {
-            var lassoParams = new ScanningDemuxParams { SweepL1 = 2 };
-            var relaxedParams = new ScanningDemuxParams { SweepL1 = 2, SweepL1Refit = true };
-            var relaxed = ScanningDemultiplexer.DemuxUnit(Simulate(a, sources, null), relaxedParams);
-            foreach (var s in sources.GroupBy(s => s.Mz))
-            {
-                for (int bin = 10; bin < 50; bin++)
-                {
-                    double expected = s.Where(t => t.Bin == bin).Sum(t => t.Amount) * TotalElution();
-                    Assert.AreEqual(expected, Sum(relaxed.Demultiplexed, bin, s.Key), 1e-6 * s.Max(t => t.Amount),
-                        string.Format(@"relaxed lasso, m/z {0}, bin {1}", s.Key, bin));
-                }
-            }
-            var lasso = ScanningDemultiplexer.DemuxUnit(Simulate(a, sources, null), lassoParams);
-            double plain = Sum(exact.Demultiplexed, 20, 300.1234);
-            double shrunk = Sum(lasso.Demultiplexed, 20, 300.1234);
-            Assert.IsTrue(shrunk > 0 && shrunk < plain - 1, string.Format(@"lasso {0} against {1}", shrunk, plain));
-
-            var noisyRelaxed = ScanningDemultiplexer.DemuxUnit(Simulate(a, sources, new Random(11)), relaxedParams);
-            Assert.IsTrue(noisyRelaxed.Demultiplexed.Count < noisy.Demultiplexed.Count,
-                string.Format(@"{0} positions written with the lasso, {1} without", noisyRelaxed.Demultiplexed.Count,
-                    noisy.Demultiplexed.Count));
-            foreach (var s in sources.Where(t => t.Mz != 701.5678))
-            {
-                double expected = s.Amount * TotalElution();
-                double found = Enumerable.Range(s.Bin - 1, 3).Sum(bin => Sum(noisyRelaxed.Demultiplexed, bin, s.Mz));
-                Assert.AreEqual(expected, found, 0.15 * expected, string.Format(@"relaxed lasso, m/z {0}, 3 bins", s.Mz));
-            }
-
-            // The z-scaled lasso, relaxed: the same exact recovery without noise, and fewer positions
-            // than the plain solve with it, at the same three-bin intensities.
-            var zParams = new ScanningDemuxParams { SweepL1Z = 2, SweepL1Refit = true };
-            var zExact = ScanningDemultiplexer.DemuxUnit(Simulate(a, sources, null), zParams);
-            foreach (var s in sources.GroupBy(s => s.Mz))
-            {
-                for (int bin = 10; bin < 50; bin++)
-                {
-                    double expected = s.Where(t => t.Bin == bin).Sum(t => t.Amount) * TotalElution();
-                    Assert.AreEqual(expected, Sum(zExact.Demultiplexed, bin, s.Key), 1e-6 * s.Max(t => t.Amount),
-                        string.Format(@"z lasso, m/z {0}, bin {1}", s.Key, bin));
-                }
-            }
-            var zNoisy = ScanningDemultiplexer.DemuxUnit(Simulate(a, sources, new Random(11)), zParams);
-            Assert.IsTrue(zNoisy.Demultiplexed.Count < noisy.Demultiplexed.Count,
-                string.Format(@"{0} positions written with the z lasso, {1} without", zNoisy.Demultiplexed.Count,
-                    noisy.Demultiplexed.Count));
-            foreach (var s in sources.Where(t => t.Mz != 701.5678))
-            {
-                double expected = s.Amount * TotalElution();
-                double found = Enumerable.Range(s.Bin - 1, 3).Sum(bin => Sum(zNoisy.Demultiplexed, bin, s.Mz));
-                Assert.AreEqual(expected, found, 0.15 * expected, string.Format(@"z lasso, m/z {0}, 3 bins", s.Mz));
-            }
-
-            // Positions chosen once per block: the same exact recovery without noise, and with it
-            // fewer positions than the plain solve, at the same three-bin intensities.
-            var blockParams = new ScanningDemuxParams { BlockSupportZ = 3 };
-            var blockExact = ScanningDemultiplexer.DemuxUnit(Simulate(a, sources, null), blockParams);
-            foreach (var s in sources.GroupBy(s => s.Mz))
-            {
-                for (int bin = 10; bin < 50; bin++)
-                {
-                    double expected = s.Where(t => t.Bin == bin).Sum(t => t.Amount) * TotalElution();
-                    Assert.AreEqual(expected, Sum(blockExact.Demultiplexed, bin, s.Key), 1e-6 * s.Max(t => t.Amount),
-                        string.Format(@"block support, m/z {0}, bin {1}", s.Key, bin));
-                }
-            }
-            var blockNoisy = ScanningDemultiplexer.DemuxUnit(Simulate(a, sources, new Random(11)), blockParams);
-            Assert.IsTrue(blockNoisy.Demultiplexed.Count < noisy.Demultiplexed.Count,
-                string.Format(@"{0} positions written with block support, {1} without", blockNoisy.Demultiplexed.Count,
-                    noisy.Demultiplexed.Count));
-            foreach (var s in sources.Where(t => t.Mz != 701.5678))
-            {
-                double expected = s.Amount * TotalElution();
-                double found = Enumerable.Range(s.Bin - 1, 3).Sum(bin => Sum(blockNoisy.Demultiplexed, bin, s.Mz));
-                Assert.AreEqual(expected, found, 0.15 * expected, string.Format(@"block support, m/z {0}, 3 bins", s.Mz));
-            }
-        }
-
-        /// <summary>
-        /// One block of <see cref="BINS"/> bins by <see cref="CYCLES"/> sweeps, the core the middle
-        /// 40 bins and sweeps 2 to 6. Each source's fragment is transmitted through its bin's
-        /// column of <paramref name="a"/>, with a Gaussian elution over the sweeps, and Poisson
-        /// counts when <paramref name="noise"/> is given. A lone 3-ion peak is added in the core.
-        /// </summary>
-        private static ScanningUnit Simulate(double[,] a, (int Bin, double Mz, double Amount)[] sources, Random noise)
-        {
-            var bins = Enumerable.Range(0, BINS).ToArray();
-            var cycles = Enumerable.Range(0, CYCLES).ToArray();
-            var mz = new List<double>();
-            var ions = new List<double>();
-            var row = new List<int>();
-            var cycle = new List<int>();
-            for (int c = 0; c < CYCLES; c++)
-            {
-                for (int r = 0; r < BINS; r++)
-                {
-                    foreach (var fragment in sources.GroupBy(s => s.Mz))
-                    {
-                        double expected = fragment.Sum(s => s.Amount * a[r, s.Bin]) * Elution(c);
-                        double value = noise == null ? expected : Poisson(noise, expected);
-                        if (value <= 0)
-                            continue;
-                        mz.Add(fragment.Key);
-                        ions.Add(value);
-                        row.Add(r);
-                        cycle.Add(c);
-                    }
-                }
-            }
-            mz.Add(999.999);
-            ions.Add(3);
-            row.Add(30);
-            cycle.Add(4);
-            return new ScanningUnit(a, bins, bins, cycles, 10, 49, 2, 6)
-            {
-                Mz = mz.ToArray(),
-                Ions = ions.ToArray(),
-                Row = row.ToArray(),
-                Cycle = cycle.ToArray(),
-            };
-        }
-
-        /// <summary>
-        /// Like <see cref="Simulate"/> without noise, but each source at its own exact position,
-        /// transmitted through <paramref name="kernel"/> at that position (in the matrix's scale),
-        /// and the unit carrying the centers and kernel that source positions need.
-        /// </summary>
-        private static ScanningUnit SimulateAt(double[,] a, double[] centers, ScanningKernel kernel, double scale,
-            (double Position, double Mz, double Amount)[] sources)
-        {
-            var bins = Enumerable.Range(0, BINS).ToArray();
-            var cycles = Enumerable.Range(0, CYCLES).ToArray();
-            var mz = new List<double>();
-            var ions = new List<double>();
-            var row = new List<int>();
-            var cycle = new List<int>();
-            for (int c = 0; c < CYCLES; c++)
-            {
-                for (int r = 0; r < BINS; r++)
-                {
-                    foreach (var fragment in sources.GroupBy(s => s.Mz))
-                    {
-                        int bin = r;
-                        double value = fragment.Sum(s => s.Amount * kernel.Evaluate(centers[bin] - s.Position) / scale) *
-                            Elution(c);
-                        if (value <= 0)
-                            continue;
-                        mz.Add(fragment.Key);
-                        ions.Add(value);
-                        row.Add(r);
-                        cycle.Add(c);
-                    }
-                }
-            }
-            return new ScanningUnit(a, bins, bins, cycles, 10, 49, 2, 6)
-            {
-                Mz = mz.ToArray(),
-                Ions = ions.ToArray(),
-                Row = row.ToArray(),
-                Cycle = cycle.ToArray(),
-                RowCenters = centers,
-                ColumnCenters = centers,
-                Kernel = kernel,
-                KernelScale = scale,
-            };
-        }
-
         internal static double Elution(int cycle)
         {
             return Math.Exp(-0.5 * Math.Pow((cycle - 4) / 1.2, 2));
@@ -583,11 +339,6 @@ namespace pwiz.Osprey.Test
                 values.Add(abs <= 2 ? 1 : abs >= 9.5 ? 0 : (9.5 - abs) / 7.5);
             }
             return ScanningKernel.FromSamples(offsets, values);
-        }
-
-        private static double Sum(IEnumerable<ScanningPeak> peaks, int bin, double mz)
-        {
-            return peaks.Where(p => p.Bin == bin && Math.Abs(p.Mz - mz) < 1e-6).Sum(p => p.Ions);
         }
 
         /// <summary>

@@ -111,8 +111,10 @@ namespace pwiz.Osprey.DemuxTool
 
             double lower = double.MaxValue, upper = double.MinValue, timeSum = 0, fillSum = 0;
             var spectra = members.Select(m => m == members[0] ? first : Inner.GetSpectrum(m, getBinaryData)).ToArray();
-            foreach (var spectrum in spectra)
+            var fills = new double[spectra.Length]; // read before the first member's is replaced by their sum
+            for (int s = 0; s < spectra.Length; s++)
             {
+                var spectrum = spectra[s];
                 var window = spectrum.Precursors[0].IsolationWindow;
                 double target = window.CvParamValueOrDefault(CVID.MS_isolation_window_target_m_z, 0.0);
                 lower = Math.Min(lower, target - window.CvParamValueOrDefault(CVID.MS_isolation_window_lower_offset, 0.0));
@@ -122,6 +124,7 @@ namespace pwiz.Osprey.DemuxTool
                 double fill = scan.CvParamValueOrDefault(CVID.MS_ion_injection_time, double.NaN);
                 if (!(fill > 0))
                     throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, @"Remultiplexing sums spectra through their fill times; {0} has none.", spectrum.Id));
+                fills[s] = fill;
                 fillSum += fill;
             }
             // The summed window's precursor is its center; the first member's selected-ion intensity and its peaks'
@@ -139,11 +142,11 @@ namespace pwiz.Osprey.DemuxTool
 
             // Every member's points as ions (intensity x fill time), merged by m/z, back to a rate over the summed fill.
             var points = new List<(double Mz, double Ions)>();
-            foreach (var spectrum in spectra)
+            for (int s = 0; s < spectra.Length; s++)
             {
-                double fill = spectrum.ScanList.Scans[0].CvParamValueOrDefault(CVID.MS_ion_injection_time, 0.0);
-                var mz = spectrum.GetMZArray()?.Data;
-                var intensity = spectrum.GetIntensityArray()?.Data;
+                double fill = fills[s];
+                var mz = spectra[s].GetMZArray()?.Data;
+                var intensity = spectra[s].GetIntensityArray()?.Data;
                 if (mz == null || intensity == null)
                     continue;
                 for (int i = 0; i < Math.Min(mz.Count, intensity.Count); i++)

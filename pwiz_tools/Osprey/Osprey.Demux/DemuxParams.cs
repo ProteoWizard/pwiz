@@ -158,6 +158,28 @@ namespace pwiz.Osprey.Demux
         public double MinChannelIons { get; set; } = double.NaN;
 
         /// <summary>
+        /// Weighted engine: the (spectrum, cycle) cells a fragment channel must be seen in over its
+        /// block to be demultiplexed rather than split evenly among its bins. Zero, the default,
+        /// keeps the engine's own.
+        /// </summary>
+        public int MinChannelCells { get; set; }
+
+        /// <summary>
+        /// Weighted engine: see <see cref="ScanningDemuxParams.PeakCentered"/>.
+        /// </summary>
+        public bool PeakCentered { get; set; } = true;
+
+        /// <summary>
+        /// Weighted engine: see <see cref="ScanningDemuxParams.L1Z"/>. Zero, the default, is off.
+        /// </summary>
+        public double L1Z { get; set; }
+
+        /// <summary>
+        /// Weighted engine: see <see cref="ScanningDemuxParams.L1Refit"/>.
+        /// </summary>
+        public bool L1Refit { get; set; }
+
+        /// <summary>
         /// Degree of parallelism across spectra. The output does not depend on it.
         /// </summary>
         public int Threads { get; set; } = 1;

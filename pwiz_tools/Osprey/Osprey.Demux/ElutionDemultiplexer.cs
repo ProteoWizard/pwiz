@@ -46,6 +46,12 @@ namespace pwiz.Osprey.Demux
         /// <summary>The most peaks one channel's fit holds in one block.</summary>
         public int MaxPeaks { get; set; } = 64;
 
+        /// <summary>A channel with fewer ions over its block is not fitted: its peaks are shared equally among their bins.</summary>
+        public double MinChannelIons { get; set; } = 8;
+
+        /// <summary>A channel seen in fewer (spectrum, cycle) cells is not fitted either.</summary>
+        public int MinChannelCells { get; set; } = 3;
+
         /// <summary>The weight floor, in ions, before any peak is fitted (the observations' own counts weight them).</summary>
         public double InitialFloorIons { get; set; } = 1;
 
@@ -107,7 +113,7 @@ namespace pwiz.Osprey.Demux
             ScanningDemultiplexer.OutputOwnership(unit, out var keep, out var ownOutput);
 
             var channel = new int[peaks];
-            result.Channels = ScanningDemultiplexer.FindChannels(unit.Mz, unit.Ions, parameters, channel);
+            result.Channels = ScanningDemultiplexer.FindChannels(unit.Mz, unit.Ions, parameters, elution.MinChannelIons, channel);
             var order = new long[peaks];
             for (int i = 0; i < peaks; i++)
                 order[i] = (long)(channel[i] + 1) * peaks + i;
@@ -155,7 +161,7 @@ namespace pwiz.Osprey.Demux
                         result.IonsIn += unit.Ions[i];
                 }
 
-                bool strong = ch >= 0 && ions >= parameters.MinChannelIons && cells >= parameters.MinChannelCells;
+                bool strong = ch >= 0 && ions >= elution.MinChannelIons && cells >= elution.MinChannelCells;
                 if (!strong)
                 {
                     for (int m = k; m < end; m++)

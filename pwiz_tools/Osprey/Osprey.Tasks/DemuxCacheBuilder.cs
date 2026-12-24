@@ -92,6 +92,11 @@ namespace pwiz.Osprey.Tasks
                 @"OSPREY_DEMUX_OUTPUT", parameters.OutputMode);
             parameters.MinChannelIons = ParseOverride(OspreyEnvironment.DemuxMinChannelIons,
                 @"OSPREY_DEMUX_MIN_CHANNEL_IONS", parameters.MinChannelIons);
+            parameters.MinChannelCells = (int)ParseOverride(OspreyEnvironment.DemuxMinChannelCells,
+                @"OSPREY_DEMUX_MIN_CHANNEL_CELLS", parameters.MinChannelCells);
+            parameters.PeakCentered = OspreyEnvironment.DemuxPeakCentered != @"0";
+            parameters.L1Z = ParseOverride(OspreyEnvironment.DemuxL1Z, @"OSPREY_DEMUX_L1_Z", parameters.L1Z);
+            parameters.L1Refit = OspreyEnvironment.DemuxL1Refit == @"1";
             double countsPerIon = ParseOverride(OspreyEnvironment.DemuxCountsPerIon,
                 @"OSPREY_DEMUX_COUNTS_PER_ION", double.NaN);
             if (!double.IsNaN(countsPerIon))

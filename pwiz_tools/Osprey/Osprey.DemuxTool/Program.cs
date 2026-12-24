@@ -46,10 +46,10 @@ namespace pwiz.Osprey.DemuxTool
         private const string USAGE =
             @"Usage: Osprey.DemuxTool --in <run.wiff2|.raw|.mzML> --out <demux.mzML> [--scheme scanning|staggered|none]" +
             @" [--kernel <profile.tsv>] [--layout centered:k|tiled:k|framed:k:m] [--threads N] [--cycles first:last]" + // Arg literal OK: DemuxTool's own option vocabulary
-            @" [--mz low:high] [--ppm P] [--counts-per-ion C] [--min-out I] [--apportion H] [--position-mz] [--unweighted]" +
-            @" [--sweep-l1 L] [--sweep-l1-z Z] [--sweep-l1-refit] [--block-support-z Z] [--source-positions] [--source-l1 L] [--min-source-fraction F] [--raw] [--profile] [--centroid vendor|events|centrix]" + // Arg literal OK: DemuxTool's own option vocabulary
+            @" [--mz low:high] [--ppm P] [--counts-per-ion C] [--min-out I] [--unweighted]" +
+            @" [--l1-z Z] [--l1-refit] [--raw] [--profile] [--centroid vendor|events|centrix]" + // Arg literal OK: DemuxTool's own option vocabulary
             @" [--joint] [--joint-z Z] [--joint-relaxed] [--joint-keep-active] [--joint-param Name=Value] [--group-bins N] [--read-threads N] [--merge-ppm P] [--merge-sigmas F] [--ms1 vendor|joint] [--peak-shape gaussian|measured] [--solve-profile]" +
-            @" [--channel-th T] [--ions] [--ion-response A] [--elution-fwhm S] [--elution-param Name=Value] [--thin N] [--peak-sigma-th S] [--joint-fitted] [--joint-profile] [--joint-centrix] [--joint-centrix-fit] [--filter F]" +
+            @" [--channel-th T] [--min-channel-ions I] [--min-channel-cells N] [--block-channels] [--ions] [--ion-response A] [--elution-fwhm S] [--elution-param Name=Value] [--thin N] [--peak-sigma-th S] [--joint-fitted] [--joint-profile] [--joint-centrix] [--joint-centrix-fit] [--filter F]" +
             @" [--remultiplex K] [--centrix-sigma S] [--centrix-sigma-ms1 S] [--centrix-param Name=Value]"; // Arg literal OK: DemuxTool's own option vocabulary
 
         internal static int Main(string[] args)
@@ -70,8 +70,8 @@ namespace pwiz.Osprey.DemuxTool
             {
                 // Every option but the switches takes a value.
                 string option = args[i];
-                bool isSwitch = option == @"--raw" || option == @"--unweighted" || option == @"--position-mz" ||
-                    option == @"--source-positions" || option == @"--sweep-l1-refit" || option == @"--profile" ||
+                bool isSwitch = option == @"--raw" || option == @"--unweighted" || option == @"--block-channels" ||
+                    option == @"--l1-refit" || option == @"--profile" ||
                     option == @"--joint" || option == @"--joint-relaxed" || option == @"--solve-profile" ||
                     option == @"--joint-keep-active" || option == @"--joint-fitted" || option == @"--joint-profile" ||
                     option == @"--joint-centrix" || option == @"--joint-centrix-fit" || option == @"--ions";
@@ -115,14 +115,7 @@ namespace pwiz.Osprey.DemuxTool
                         countsPerIonSet = true;
                         break;
                     case @"--min-out":
-                        options.Parameters.MinOutputIons = double.Parse(value, CultureInfo.InvariantCulture);
-                        options.JointParameters.MinOutputIons = options.Parameters.MinOutputIons;
-                        break;
-                    case @"--apportion":
-                        // Each observed peak scaled by the share of its signal within this many
-                        // positions of its own bin; one spectrum per bin, so the layout is centered:1.
-                        options.Parameters.ApportionHalfWidth = int.Parse(value, CultureInfo.InvariantCulture);
-                        options.Layout = new ScanningLayout(ScanningLayoutKind.centered, 1);
+                        options.JointParameters.MinOutputIons = double.Parse(value, CultureInfo.InvariantCulture);
                         break;
                     case @"--cycles":
                         string[] cycles = value.Split(':');
@@ -134,39 +127,20 @@ namespace pwiz.Osprey.DemuxTool
                         options.MinMz = double.Parse(range[0], CultureInfo.InvariantCulture);
                         options.MaxMz = double.Parse(range[1], CultureInfo.InvariantCulture);
                         break;
+                    case @"--block-channels":
+                        // Each solve takes its signal from a block-wide channel rather than around the peak being divided.
+                        options.Parameters.PeakCentered = false;
+                        break;
                     case @"--unweighted":
                         options.Parameters.PoissonWeights = false;
                         break;
-                    case @"--position-mz":
-                        // Each solved value at the m/z of the peaks it was solved from, in its sweep.
-                        options.Parameters.PositionMz = true;
+                    case @"--l1-z":
+                        // A lasso on each weighted solve of this many noise standard deviations per bin.
+                        options.Parameters.L1Z = double.Parse(value, CultureInfo.InvariantCulture);
                         break;
-                    case @"--sweep-l1":
-                        // A lasso weight on each per-sweep solve.
-                        options.Parameters.SweepL1 = double.Parse(value, CultureInfo.InvariantCulture);
-                        break;
-                    case @"--sweep-l1-z":
-                        // A lasso on each per-sweep weighted solve of this many noise standard deviations per position.
-                        options.Parameters.SweepL1Z = double.Parse(value, CultureInfo.InvariantCulture);
-                        break;
-                    case @"--block-support-z":
-                        // Each channel's positions chosen once per block by a z-scaled lasso on its summed counts.
-                        options.Parameters.BlockSupportZ = double.Parse(value, CultureInfo.InvariantCulture);
-                        break;
-                    case @"--sweep-l1-refit":
+                    case @"--l1-refit":
                         // Each lasso solve refitted without the penalty on the positions it kept.
-                        options.Parameters.SweepL1Refit = true;
-                        break;
-                    case @"--source-positions":
-                        // Each channel's sources placed once per block, then solved per sweep.
-                        options.Parameters.SourcePositions = true;
-                        break;
-                    case @"--source-l1":
-                        options.Parameters.SourceL1 = double.Parse(value, CultureInfo.InvariantCulture);
-                        break;
-                    case @"--min-source-fraction":
-                        // Sources under this fraction of their channel's total are dropped.
-                        options.Parameters.MinSourceFraction = double.Parse(value, CultureInfo.InvariantCulture);
+                        options.Parameters.L1Refit = true;
                         break;
                     case @"--raw":
                         // The selected spectra as acquired, zeros dropped: the control arm.
@@ -223,6 +197,16 @@ namespace pwiz.Osprey.DemuxTool
                     case @"--channel-th":
                         // Staggered: fragment channels matched within this many Th on a linear axis (unit resolution).
                         options.Parameters.ChannelToleranceTh = double.Parse(value, CultureInfo.InvariantCulture);
+                        break;
+                    case @"--min-channel-ions":
+                        // The ions a fragment channel needs over its block to be solved rather than split evenly
+                        // among its bins.
+                        options.Parameters.MinChannelIons = double.Parse(value, CultureInfo.InvariantCulture);
+                        break;
+                    case @"--min-channel-cells":
+                        // The (spectrum, cycle) cells a fragment channel must be seen in to be solved rather than
+                        // split evenly among its bins.
+                        options.Parameters.MinChannelCells = int.Parse(value, CultureInfo.InvariantCulture);
                         break;
                     case @"--ions":
                         // Ions from each spectrum's fill time and its analyzer's ion response (IonResponse; Thermo ion trap,
@@ -342,6 +326,17 @@ namespace pwiz.Osprey.DemuxTool
                         return 1;
                 }
             }
+            // A scanning acquisition (ZT Scan) is always demultiplexed and centroided in one solve on its profile.
+            if (!staggered && !noDemux && !options.Raw)
+            {
+                if (eventCentroids)
+                {
+                    Console.Error.WriteLine(@"--centroid events needs --raw or --scheme none: a scanning acquisition is demultiplexed on its profile."); // Arg literal OK: DemuxTool's own option vocabulary
+                    return 1;
+                }
+                options.Joint = true;
+                profile = true;
+            }
             // The joint solve's cost grows with the positions it solves, context included, and each position
             // is local: larger blocks solve less context per bin kept (48 bins keep 48 of 68 positions, 16
             // keep 16 of 36) and leave fewer block edges.
@@ -454,7 +449,7 @@ namespace pwiz.Osprey.DemuxTool
             else if (options.Joint && SpectrumList_PeakPicker.SupportsVendorPeakPicking(input))
             {
                 // The joint solve centroids MS2 itself, from the profile; MS1 passes through, so it takes the
-                // vendor's centroids, as the channel solve's input has them.
+                // vendor's centroids.
                 spectra = new SpectrumList_PeakPicker(spectra, null, true, @"1");
                 Console.WriteLine(@"Vendor centroiding (MS1; MS2 profile for the joint solve): {0}", input);
             }
@@ -464,7 +459,7 @@ namespace pwiz.Osprey.DemuxTool
             }
             else if (!profile && options.JointMs1 && SpectrumList_PeakPicker.SupportsVendorPeakPicking(input))
             {
-                // The channel solve on the vendor's MS2 centroids, MS1 centroided by the joint solve.
+                // As acquired (--raw), on the vendor's MS2 centroids, MS1 centroided by the joint solve.
                 spectra = new SpectrumList_PeakPicker(spectra, null, true, @"2-");
                 Console.WriteLine(@"Vendor centroiding (MS2; MS1 profile for the joint solve): {0}", input);
             }
@@ -693,20 +688,12 @@ namespace pwiz.Osprey.DemuxTool
         /// <summary>The solve's settings, so each run's log records what produced its file.</summary>
         private static string SolveSettings(ScanningDemuxParams parameters)
         {
-            var settings = string.Format(CultureInfo.InvariantCulture, @"min-out {0}{1}", parameters.MinOutputIons,
-                parameters.PositionMz ? @", position m/z" : string.Empty);
-            if (parameters.SourcePositions)
+            var settings = parameters.PeakCentered ? @"per peak" : @"per channel";
+            if (parameters.L1Z > 0)
             {
-                settings += string.Format(CultureInfo.InvariantCulture, @", source positions (L1 {0}, min fraction {1})",
-                    parameters.SourceL1, parameters.MinSourceFraction);
+                settings += string.Format(CultureInfo.InvariantCulture, @", L1 z {0}{1}", parameters.L1Z,
+                    parameters.L1Refit ? @", refit" : string.Empty);
             }
-            else if (parameters.SweepL1 > 0 || parameters.SweepL1Z > 0)
-            {
-                settings += string.Format(CultureInfo.InvariantCulture, @", sweep L1 {0}, L1 z {1}{2}", parameters.SweepL1,
-                    parameters.SweepL1Z, parameters.SweepL1Refit ? @", refit" : string.Empty);
-            }
-            if (parameters.BlockSupportZ > 0 && !parameters.SourcePositions)
-                settings += string.Format(CultureInfo.InvariantCulture, @", block support z {0}", parameters.BlockSupportZ);
             return settings;
         }
 

@@ -100,7 +100,7 @@ namespace pwiz.Osprey.Demux
 
         /// <summary>
         /// Centroids below this many ions are not written; 0, the default, writes every positive one (no floor until
-        /// one is shown to help; see <see cref="ScanningDemuxParams.MinOutputIons"/>).
+        /// one is shown to help).
         /// </summary>
         public double MinOutputIons { get; set; }
 

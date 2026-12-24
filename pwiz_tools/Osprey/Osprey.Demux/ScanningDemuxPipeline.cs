@@ -112,7 +112,8 @@ namespace pwiz.Osprey.Demux
 
         /// <summary>
         /// Demultiplex and centroid profile spectra in one solve (<see cref="JointDemultiplexer"/>) instead of
-        /// demultiplexing centroids channel by channel. Needs profile input on one TOF grid.
+        /// demultiplexing centroids channel by channel. Needs profile input on one TOF grid. The only solve for a
+        /// scanning acquisition.
         /// </summary>
         public bool Joint { get; set; }
 
@@ -219,6 +220,8 @@ namespace pwiz.Osprey.Demux
         public ScanningDemuxPlan(IDemuxSource source, ScanningKernel kernel, ScanningDemuxOptions options,
             TextWriter log)
         {
+            if (!options.Raw && !options.Joint)
+                throw new ArgumentException(@"A scanning acquisition is demultiplexed by the joint solve on its profile.");
             _source = source;
             _kernel = kernel;
             _options = options;
@@ -455,16 +458,16 @@ namespace pwiz.Osprey.Demux
             for (int c = padLo; c <= padHi; c++)
                 sweeps[c] = SweepPeaks(c);
             readSeconds = clock.Elapsed.TotalSeconds;
-            var grid = _options.Joint ? TofGridOf(sweeps) : null;
+            var grid = TofGridOf(sweeps);
 
             // One unit per block of sweeps and group of encoded bins, each made on its solve's thread just before its
             // solve: a unit copies its rows of every sweep it reads, several times the read, so made here a batch's
             // units were held until its last solve, two batches at a time. The sweeps are never changed once read.
             // The joint solve reads only the block's own sweeps (DemuxUnit skips the others), so its units copy no pad;
-            // apportioning and the channel solve read the pad too.
-            bool corePeaksOnly = _options.Joint && !_options.JointApportion;
+            // apportioning reads the pad too.
+            bool corePeaksOnly = !_options.JointApportion;
             Func<ScanningUnit, ScanningUnitResult> solve;
-            if (_options.Joint && _options.JointApportion)
+            if (_options.JointApportion)
             {
                 var parameters = _options.JointParameters;
                 var centrix = _options.JointCentroid ? _centrix : null;
@@ -472,15 +475,10 @@ namespace pwiz.Osprey.Demux
                 bool fitted = _options.JointCentrixFitted;
                 solve = unit => SolveJointApportioned(unit, parameters, grid, centrix, countsPerIon, fitted);
             }
-            else if (_options.Joint)
+            else
             {
                 var parameters = _options.JointParameters;
                 solve = unit => JointDemultiplexer.DemuxUnit(unit, parameters, grid);
-            }
-            else
-            {
-                var parameters = _options.Parameters;
-                solve = unit => ScanningDemultiplexer.DemuxUnit(unit, parameters);
             }
             for (int k0 = firstCycle; k0 <= lastCycle; k0 += _options.BlockCycles)
             {
@@ -503,19 +501,10 @@ namespace pwiz.Osprey.Demux
                     }
                     // The loop variables change before the solves run, so the block is copied.
                     var block = (K0: k0, K1: k1, G0: g0, G1: g1);
-                    // Source positions evaluate the kernel at exact positions, in the matrix's scale.
-                    var rowCenters = rowBins.Select(b => _centers[b]).ToArray();
-                    var columnCenters = columnBins.Select(b => _centers[b]).ToArray();
-                    var kernel = _kernel;
-                    double kernelScale = ScanningDemultiplexer.KernelScale(_kernel, _centers[g0 + 1] - _centers[g0]);
                     work.Add(new DemuxWork(() =>
                     {
                         var making = Stopwatch.StartNew();
                         var unit = MakeUnit(a, rowBins, columnBins, cycles, block.G0, block.G1, block.K0, block.K1, sweeps);
-                        unit.RowCenters = rowCenters;
-                        unit.ColumnCenters = columnCenters;
-                        unit.Kernel = kernel;
-                        unit.KernelScale = kernelScale;
                         double unitSeconds = making.Elapsed.TotalSeconds;
                         var result = solve(unit);
                         result.UnitSeconds = unitSeconds;
@@ -540,7 +529,7 @@ namespace pwiz.Osprey.Demux
                 }
                 return;
             }
-            var grid = _options.Joint ? _grid : null;
+            var grid = _grid;
             var through = new Dictionary<(int, int), List<ScanningPeak>>();
             var demuxed = new Dictionary<(int, int), List<ScanningPeak>>();
             foreach (var result in results)

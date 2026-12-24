@@ -445,7 +445,12 @@ namespace pwiz.Osprey.Core
         private static readonly EnvVar ENV_DEMUX_MIN_CHANNEL_IONS = new EnvVar(@"OSPREY_DEMUX_MIN_CHANNEL_IONS", EnvVarGroup.behavior,
             @"The ions a fragment channel of the weighted demux engine needs over its block to be " +
             @"demultiplexed rather than split evenly among its bins.")
-            { ValueExample = @"<x>", DefaultValue = @"8" };
+            { ValueExample = @"<x>", DefaultValue = @"0" };
+
+        private static readonly EnvVar ENV_DEMUX_MIN_CHANNEL_CELLS = new EnvVar(@"OSPREY_DEMUX_MIN_CHANNEL_CELLS", EnvVarGroup.behavior,
+            @"The (spectrum, cycle) cells a fragment channel of the weighted demux engine must be seen " +
+            @"in to be demultiplexed rather than split evenly among its bins.")
+            { ValueExample = @"<n>", DefaultValue = @"1" };
 
         private static readonly EnvVar ENV_DEMUX_COUNTS_PER_ION = new EnvVar(@"OSPREY_DEMUX_COUNTS_PER_ION", EnvVarGroup.behavior,
             @"A fixed intensity per ion for the weighted demux engine's ion counts, in place of each " +
@@ -453,13 +458,50 @@ namespace pwiz.Osprey.Core
             { ValueExample = @"<x>" };
 
         /// <summary>
-        /// OSPREY_DEMUX_MIN_CHANNEL_IONS / OSPREY_DEMUX_COUNTS_PER_ION: developer overrides of the
-        /// weighted engine's channel threshold (the ions a fragment channel needs over its block to
-        /// be demultiplexed rather than split evenly among its bins; 8 by default) and of how it
-        /// counts ions (a fixed intensity per ion instead of each spectrum's fill time and analyzer).
-        /// For measuring their effect on a search; each is part of the demux cache descriptor.
+        /// OSPREY_DEMUX_MIN_CHANNEL_IONS / OSPREY_DEMUX_MIN_CHANNEL_CELLS / OSPREY_DEMUX_COUNTS_PER_ION:
+        /// developer overrides of the weighted engine's two channel thresholds (the ions a fragment
+        /// channel needs over its block and the cells it must be seen in, to be demultiplexed rather than
+        /// split evenly among its bins; every channel is demultiplexed by default) and of how it counts ions (a
+        /// fixed intensity per ion instead of each spectrum's fill time and analyzer). For measuring
+        /// their effect on a search; each is part of the demux cache descriptor.
         /// </summary>
         public static readonly string DemuxMinChannelIons = ENV_DEMUX_MIN_CHANNEL_IONS.Value;
+
+        /// <summary>
+        /// See <see cref="DemuxMinChannelIons"/>. Read each time, so a test can set it
+        /// (<see cref="OverrideVariables"/>).
+        /// </summary>
+        public static string DemuxMinChannelCells => ENV_DEMUX_MIN_CHANNEL_CELLS.Value;
+
+        private static readonly EnvVar ENV_DEMUX_L1_Z = new EnvVar(@"OSPREY_DEMUX_L1_Z", EnvVarGroup.behavior,
+            @"The L1 penalty (a non-negative lasso) on each bin in the weighted demux engine's solve, in standard " +
+            @"deviations of the bin's evidence under counting noise. Off when unset.")
+            { ValueExample = @"<x>" };
+
+        private static readonly EnvVar ENV_DEMUX_L1_REFIT = new EnvVar(@"OSPREY_DEMUX_L1_REFIT", EnvVarGroup.behavior,
+            @"1: with OSPREY_DEMUX_L1_Z, solve again without the penalty over the bins it kept.")
+            { Values = new[] { @"0", @"1" }, DefaultValue = @"0" };
+
+        /// <summary>
+        /// OSPREY_DEMUX_L1_Z / OSPREY_DEMUX_L1_REFIT: for measuring what a sparser split of a window's fragments
+        /// does to a search. Part of the demux cache descriptor when the penalty is above 0. Read each time, so a
+        /// test can set them (<see cref="OverrideVariables"/>).
+        /// </summary>
+        public static string DemuxL1Z => ENV_DEMUX_L1_Z.Value;
+
+        /// <summary>See <see cref="DemuxL1Z"/>.</summary>
+        public static string DemuxL1Refit => ENV_DEMUX_L1_REFIT.Value;
+
+        private static readonly EnvVar ENV_DEMUX_PEAK_CENTERED = new EnvVar(@"OSPREY_DEMUX_PEAK_CENTERED", EnvVarGroup.behavior,
+            @"0: the weighted demux engine takes each window's signal from a fragment channel with fixed " +
+            @"boundaries, not from around the peak being divided.")
+            { Values = new[] { @"0", @"1" }, DefaultValue = @"1" };
+
+        /// <summary>
+        /// OSPREY_DEMUX_PEAK_CENTERED: for measuring what channel boundaries that cut through an ion cost. Part of the
+        /// demux cache descriptor. Read each time, so a test can set it (<see cref="OverrideVariables"/>).
+        /// </summary>
+        public static string DemuxPeakCentered => ENV_DEMUX_PEAK_CENTERED.Value;
 
         /// <summary>See <see cref="DemuxMinChannelIons"/>.</summary>
         public static readonly string DemuxCountsPerIon = ENV_DEMUX_COUNTS_PER_ION.Value;

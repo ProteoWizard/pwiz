@@ -35,18 +35,14 @@ namespace pwiz.Osprey.Demux
         /// </summary>
         public double ChannelToleranceTh { get; set; }
 
-        /// <summary>A channel with fewer ions over its block passes through undemultiplexed.</summary>
-        public double MinChannelIons { get; set; } = 8;
-
-        /// <summary>A channel seen in fewer (encoded bin, sweep) cells passes through.</summary>
-        public int MinChannelCells { get; set; } = 3;
-
         /// <summary>
-        /// Demultiplexed intensities below this many ions are not written; 0, the default, writes every positive one.
-        /// No floor until one is shown to help: on ZT Scan a 1 ion floor gave 3-7% more identifications but a worse
-        /// replicate CV (0.099 to 0.119), and the former 0.2 was never compared with none.
+        /// A channel with fewer ions over its block is not solved: its peaks are split evenly among their window's bins.
+        /// 0, the default, solves every channel.
         /// </summary>
-        public double MinOutputIons { get; set; }
+        public double MinChannelIons { get; set; }
+
+        /// <summary>A channel seen in fewer (spectrum, cycle) cells is not solved either; 1, the default, solves every channel.</summary>
+        public int MinChannelCells { get; set; } = 1;
 
         /// <summary>
         /// Refit each solve with Poisson row weights 1 / max(mu, <see cref="WeightFloorIons"/>),
@@ -55,96 +51,28 @@ namespace pwiz.Osprey.Demux
         /// </summary>
         public bool PoissonWeights { get; set; } = true;
 
+        /// <summary>
+        /// The non-negative lasso: each bin's L1 penalty in the weighted refit, as this many standard deviations of the
+        /// bin's score under Poisson noise, sqrt((A^T W A)_jj) (0: off). A bin stays at zero unless the evidence for it,
+        /// given the others, exceeds that, wherever the background is. Needs <see cref="PoissonWeights"/>.
+        /// </summary>
+        public double L1Z { get; set; }
+
+        /// <summary>
+        /// With <see cref="L1Z"/>: solve again without the penalty over the bins the lasso kept (a relaxed lasso), so
+        /// it chooses the bins and the shares are not shrunk.
+        /// </summary>
+        public bool L1Refit { get; set; }
+
         /// <summary>The expected count below which a row's weight stops growing, in ions.</summary>
         public double WeightFloorIons { get; set; } = 0.5;
 
         /// <summary>
-        /// Scanning data: -1 writes the solved intensities by source position. Zero or more
-        /// apportions instead: each observed peak of an encoded bin's spectrum is scaled by the
-        /// share of its signal the solution places within this many positions of that bin, at its
-        /// own m/z, and written to that bin. Nothing is invented and no m/z moves.
+        /// Staggered data: each solve takes every window's signal within the channel tolerance of the m/z of the peak
+        /// being divided, instead of the signal assigned to its channel. A block's channels meet at fixed boundaries,
+        /// and one that falls inside an ion's m/z scatter hides part of the ion from the solve.
         /// </summary>
-        public int ApportionHalfWidth { get; set; } = -1;
-
-        /// <summary>
-        /// Scanning data: write each solved intensity at the m/z of the observed peaks it was
-        /// solved from, in its own sweep. Each row's peaks count by the share of the row's modeled
-        /// signal the position explains. False writes every value of a channel at the channel's
-        /// mean m/z over the whole block.
-        /// </summary>
-        public bool PositionMz { get; set; }
-
-        /// <summary>
-        /// Scanning data: a non-negative L1 (lasso) weight on every per-sweep solve, in the weighted
-        /// fit's units (0: off). With x &gt;= 0 the penalty is linear, so each solve is NNLS on
-        /// A^T y - SweepL1 / 2: a position stays at zero unless it lowers the fit's residual faster
-        /// than SweepL1 per ion, and the positions kept are shrunk by it. Not used with
-        /// <see cref="SourcePositions"/>, whose source-finding fit has <see cref="SourceL1"/>.
-        /// </summary>
-        public double SweepL1 { get; set; }
-
-        /// <summary>
-        /// Scanning data: a lasso on every per-sweep weighted solve whose weight differs per position:
-        /// SweepL1Z standard deviations of the position's score under Poisson noise, sqrt((A^T W A)_jj)
-        /// (0: off). A position then stays at zero unless the evidence for it, given the others,
-        /// exceeds that many standard deviations, wherever the background is. A fixed
-        /// <see cref="SweepL1"/> is instead a threshold that tightens as the background grows. Needs
-        /// <see cref="PoissonWeights"/>; the unweighted fit that sets the weights is not penalized.
-        /// </summary>
-        public double SweepL1Z { get; set; }
-
-        /// <summary>
-        /// With <see cref="SweepL1"/> or <see cref="SweepL1Z"/>: refit each sweep without the penalty
-        /// over the positions the lasso kept (a relaxed lasso), so the lasso chooses the support and
-        /// the quantities are not shrunk.
-        /// </summary>
-        public bool SweepL1Refit { get; set; }
-
-        /// <summary>
-        /// Scanning data: choose each channel's positions once per block instead of per sweep (0: off).
-        /// The channel's counts summed over the block's sweeps are fitted with the z-scaled lasso of
-        /// <see cref="SweepL1Z"/> at this many standard deviations; each sweep is then solved without
-        /// a penalty over only the positions that fit kept. Per-sweep selection lets a weak position
-        /// pass in one sweep and fail in the next, which jitters the fragment's chromatogram; one
-        /// selection per block does not, and it is made on the block's summed evidence.
-        /// </summary>
-        public double BlockSupportZ { get; set; }
-
-        /// <summary>
-        /// Scanning data: place each channel's sources once from the whole block instead of per
-        /// sweep on fixed positions. The channel's profile summed over the block's sweeps is fitted
-        /// on the bin columns; runs of adjacent solved columns are sources, merged when closer than
-        /// <see cref="SourceMergeTh"/> and dropped when small; each source's position is refined
-        /// against the kernel at exact positions; then each sweep is solved over just those sources
-        /// and each source is written to the bin nearest its position. Needs the unit's centers and
-        /// kernel (<see cref="ScanningUnit.Kernel"/>).
-        /// </summary>
-        public bool SourcePositions { get; set; }
-
-        /// <summary>Sources of one channel closer than this (Th) are one source.</summary>
-        public double SourceMergeTh { get; set; } = 0.8;
-
-        /// <summary>Sources smaller than this many ions over the block are dropped.</summary>
-        public double MinSourceIons { get; set; } = 2.0;
-
-        /// <summary>Sources smaller than this fraction of the channel's solved total are dropped.</summary>
-        public double MinSourceFraction { get; set; } = 0.05;
-
-        /// <summary>
-        /// A non-negative L1 (lasso) weight for the summed-profile fit that finds the sources, in the
-        /// weighted fit's units (0: off). With x &gt;= 0 the penalty is linear, so the fit is NNLS on
-        /// A^T y - L1 / 2. The per-sweep quantities are refitted without it.
-        /// </summary>
-        public double SourceL1 { get; set; }
-
-        /// <summary>How far (Th) each source's position is searched either side of its start.</summary>
-        public double RefineHalfWidthTh { get; set; } = 0.6;
-
-        /// <summary>The position search's step, Th.</summary>
-        public double RefineStepTh { get; set; } = 0.1;
-
-        /// <summary>Most sources kept per channel; the largest are kept.</summary>
-        public int MaxSources { get; set; } = 12;
+        public bool PeakCentered { get; set; } = true;
     }
 
     /// <summary>
@@ -216,17 +144,6 @@ namespace pwiz.Osprey.Demux
         /// </summary>
         public double[] SweepScale { get; set; }
 
-        /// <summary>Center m/z of each row's encoded bin; needed by <see cref="ScanningDemuxParams.SourcePositions"/>.</summary>
-        public double[] RowCenters { get; set; }
-
-        /// <summary>Center m/z of each column's source bin; needed by <see cref="ScanningDemuxParams.SourcePositions"/>.</summary>
-        public double[] ColumnCenters { get; set; }
-
-        /// <summary>The kernel the transmission was built from; needed by <see cref="ScanningDemuxParams.SourcePositions"/>.</summary>
-        public ScanningKernel Kernel { get; set; }
-
-        /// <summary>The kernel's scale in <see cref="Transmission"/> (see <see cref="ScanningDemultiplexer.KernelScale"/>).</summary>
-        public double KernelScale { get; set; } = 1;
     }
 
     /// <summary>
@@ -328,8 +245,6 @@ namespace pwiz.Osprey.Demux
         public int Channels { get; set; }
         public int ChannelsSolved { get; set; }
 
-        /// <summary>Sources placed, with <see cref="ScanningDemuxParams.SourcePositions"/>.</summary>
-        public int Sources { get; set; }
         public double IonsIn { get; set; }
         public double IonsPassedThrough { get; set; }
 
@@ -344,22 +259,18 @@ namespace pwiz.Osprey.Demux
     }
 
     /// <summary>
-    /// Demultiplexes a scanning-quadrupole acquisition (SCIEX ZT Scan) one fragment m/z channel at
-    /// a time: in each sweep, the channel's intensities over the encoded bins are y = A x, x &gt;= 0,
-    /// with A the measured transmission of each source position into each bin's spectrum.
+    /// Demultiplexes a stepped staggered acquisition's centroids one product ion at a time
+    /// (<see cref="DemuxInterpolatedUnit"/>): at each acquired spectrum's time, the ion's intensities in the
+    /// overlapping windows are y = A x, x &gt;= 0, with A which windows cover which narrow bins. Also builds the
+    /// transmission matrix of a scanning quadrupole (SCIEX ZT Scan), whose profile <see cref="JointDemultiplexer"/>
+    /// demultiplexes and centroids in one solve.
     /// </summary>
     /// <remarks>
-    /// <para>This is the same equation as stepped staggered demultiplexing, one product-ion
-    /// channel at a time. Only the rows of A differ: a sloped transmission about 11 Th wide at
-    /// half height, stepped 1.18 Th, rather than sharp window bounds. A sweep's spectra are 2 ms
-    /// apart, so no retention-time interpolation is needed.</para>
-    /// <para>Per sweep, a channel gets one NNLS on the rows and columns its signal reaches, then
-    /// a refit with Poisson row weights from that first fit. Placement into a single 1.18 Th bin is
-    /// not reliable from one sweep's counts; the output layout (<see cref="ScanningLayout"/>)
-    /// carries several neighboring positions per spectrum.</para>
-    /// <para>Deterministic: channels, rows, columns and sweeps are processed in index order, and
-    /// the solver breaks ties to the lowest index. A block's result depends only on its own
-    /// input, so the result does not depend on the thread count.</para>
+    /// <para>Each solve is an NNLS on the rows and columns the signal reaches, then a refit with Poisson row weights
+    /// from that first fit, with an optional lasso (<see cref="ScanningDemuxParams.L1Z"/>).</para>
+    /// <para>Deterministic: channels, rows, columns and spectra are processed in index order, and the solver breaks
+    /// ties to the lowest index. A block's result depends only on its own input, so the result does not depend on the
+    /// thread count.</para>
     /// </remarks>
     public static class ScanningDemultiplexer
     {
@@ -368,9 +279,6 @@ namespace pwiz.Osprey.Demux
         /// the solve, not signal (as in <see cref="DemuxParams"/>'s share floor).
         /// </summary>
         public const double SHARE_FLOOR = 1e-6;
-
-        /// <summary>The one time of a solve over counts summed across a block's sweeps.</summary>
-        private static readonly bool[] ONE_TIME = { true };
 
         /// <summary>
         /// The transmission matrix for a block: A[i, j] is the transmission of a precursor spread
@@ -404,7 +312,7 @@ namespace pwiz.Osprey.Demux
         /// The kernel's average over a source bin centered on its encoded bin: the scale that makes
         /// <see cref="TransmissionMatrix"/> 1 for a precursor at its own bin's center.
         /// </summary>
-        public static double KernelScale(ScanningKernel kernel, double binWidth)
+        private static double KernelScale(ScanningKernel kernel, double binWidth)
         {
             const int points = 21;
             double center = 0;
@@ -414,151 +322,6 @@ namespace pwiz.Osprey.Demux
             if (center <= 0)
                 throw new ArgumentException(@"The kernel does not transmit at zero offset.");
             return center;
-        }
-
-        /// <summary>Demultiplexes one block.</summary>
-        public static ScanningUnitResult DemuxUnit(ScanningUnit unit, ScanningDemuxParams parameters)
-        {
-            var result = new ScanningUnitResult();
-            int peaks = unit.Mz.Length;
-            int rows = unit.RowBins.Length, cycles = unit.Cycles.Length, columns = unit.ColumnBins.Length;
-            var coreRow = new bool[rows];
-            for (int r = 0; r < rows; r++)
-                coreRow[r] = unit.RowBins[r] >= unit.FirstCoreBin && unit.RowBins[r] <= unit.LastCoreBin;
-            var coreCycle = new bool[cycles];
-            for (int c = 0; c < cycles; c++)
-                coreCycle[c] = unit.Cycles[c] >= unit.FirstCoreCycle && unit.Cycles[c] <= unit.LastCoreCycle;
-            var coreColumn = new bool[columns];
-            for (int j = 0; j < columns; j++)
-                coreColumn[j] = unit.ColumnBins[j] >= unit.FirstCoreBin && unit.ColumnBins[j] <= unit.LastCoreBin;
-
-            var channel = new int[peaks];
-            int channels = FragmentChannelFinder.Find(unit.Mz, unit.Ions, parameters.ChannelTolerancePpm,
-                parameters.MinChannelIons, channel);
-            result.Channels = channels;
-
-            // Peaks grouped by channel, in peak order within each; unassigned peaks first.
-            var order = new long[peaks];
-            for (int i = 0; i < peaks; i++)
-                order[i] = (long)(channel[i] + 1) * peaks + i;
-            Array.Sort(order); // Array.Sort OK: keys are unique ((channel + 1) * count + index)
-
-            var y = new double[rows * cycles];
-            var mzSum = new double[rows * cycles];  // ions x m/z of the channel's peaks in each cell
-            var touched = new List<int>();
-            var observedCells = new Dictionary<int, List<int>>();
-            var solver = new ChannelSolver(unit.Transmission, parameters);
-            var positionMz = parameters.PositionMz ? new double[columns] : null;
-            var mzNumerator = parameters.PositionMz ? new double[columns] : null;
-            var mzDenominator = parameters.PositionMz ? new double[columns] : null;
-            var sourceFitter = parameters.SourcePositions ? new SourceFitter(unit, parameters, solver) : null;
-            if (sourceFitter == null)
-            {
-                // Source positions set the solver's penalty themselves, for their summed fit only.
-                solver.L1 = parameters.SweepL1;
-                solver.L1Z = parameters.SweepL1Z;
-                solver.RefitSupport = (parameters.SweepL1 > 0 || parameters.SweepL1Z > 0) && parameters.SweepL1Refit;
-            }
-            var blockTotal = parameters.BlockSupportZ > 0 && sourceFitter == null ? new double[rows] : null;
-            var blockSupport = blockTotal != null ? new bool[columns] : null;
-            int k = 0;
-            while (k < peaks)
-            {
-                int ch = (int)(order[k] / peaks) - 1;
-                int end = k;
-                while (end < peaks && (int)(order[end] / peaks) - 1 == ch)
-                    end++;
-
-                double ions = 0, weightedMz = 0;
-                touched.Clear();
-                for (int m = k; m < end; m++)
-                {
-                    int i = (int)(order[m] % peaks);
-                    int cell = unit.Row[i] * cycles + unit.Cycle[i];
-                    if (y[cell] == 0)
-                        touched.Add(cell);
-                    y[cell] += unit.Ions[i];
-                    mzSum[cell] += unit.Ions[i] * unit.Mz[i];
-                    ions += unit.Ions[i];
-                    weightedMz += unit.Ions[i] * unit.Mz[i];
-                    if (coreRow[unit.Row[i]] && coreCycle[unit.Cycle[i]])
-                        result.IonsIn += unit.Ions[i];
-                }
-
-                bool strong = ch >= 0 && ions >= parameters.MinChannelIons && touched.Count >= parameters.MinChannelCells;
-                if (!strong)
-                {
-                    for (int m = k; m < end; m++)
-                    {
-                        int i = (int)(order[m] % peaks);
-                        if (!coreRow[unit.Row[i]] || !coreCycle[unit.Cycle[i]])
-                            continue;
-                        result.PassedThrough.Add(new ScanningPeak(unit.RowBins[unit.Row[i]], unit.Cycles[unit.Cycle[i]],
-                            unit.Mz[i], unit.Ions[i]));
-                        result.IonsPassedThrough += unit.Ions[i];
-                    }
-                }
-                else if (parameters.ApportionHalfWidth >= 0)
-                {
-                    // The channel's observed peaks in the block's own bins and sweeps, by cell.
-                    observedCells.Clear();
-                    for (int m = k; m < end; m++)
-                    {
-                        int i = (int)(order[m] % peaks);
-                        if (!coreRow[unit.Row[i]] || !coreCycle[unit.Cycle[i]])
-                            continue;
-                        int cell = unit.Row[i] * cycles + unit.Cycle[i];
-                        if (!observedCells.TryGetValue(cell, out var list))
-                        {
-                            list = new List<int>();
-                            observedCells[cell] = list;
-                        }
-                        list.Add(i);
-                    }
-                    solver.Solve(y, cycles, coreCycle, (c, nc, x, cols) =>
-                        ApportionScanning(unit, observedCells, cycles, c, nc, x, cols, parameters.ApportionHalfWidth,
-                            result.Demultiplexed));
-                    result.ChannelsSolved++;
-                }
-                else if (sourceFitter != null)
-                {
-                    result.Sources += sourceFitter.Solve(y, mzSum, cycles, coreCycle, coreColumn, weightedMz / ions,
-                        result.Demultiplexed);
-                    result.ChannelsSolved++;
-                }
-                else
-                {
-                    double mz = weightedMz / ions;
-                    if (blockTotal != null)
-                        SelectBlockSupport(solver, y, cycles, blockTotal, blockSupport, parameters.BlockSupportZ);
-                    solver.Solve(y, cycles, coreCycle, (c, nc, x, cols) =>
-                    {
-                        if (positionMz != null)
-                        {
-                            AttributedMz(unit.Transmission, y, mzSum, cycles, c, nc, x, cols, mz, mzNumerator,
-                                mzDenominator, positionMz);
-                        }
-                        for (int jj = 0; jj < nc; jj++)
-                        {
-                            int j = cols[jj];
-                            if (coreColumn[j] && x[jj] > 0 && x[jj] >= parameters.MinOutputIons)
-                            {
-                                result.Demultiplexed.Add(new ScanningPeak(unit.ColumnBins[j], unit.Cycles[c],
-                                    positionMz != null ? positionMz[jj] : mz, x[jj]));
-                            }
-                        }
-                    });
-                    solver.ColumnMask = null;
-                    result.ChannelsSolved++;
-                }
-                foreach (int cell in touched)
-                {
-                    y[cell] = 0;
-                    mzSum[cell] = 0;
-                }
-                k = end;
-            }
-            return result;
         }
 
         /// <summary>
@@ -591,7 +354,7 @@ namespace pwiz.Osprey.Demux
                     counted[i] = unit.CountedIons(i);
             }
             var channel = new int[peaks];
-            result.Channels = FindChannels(unit.Mz, counted, parameters, channel);
+            result.Channels = FindChannels(unit.Mz, counted, parameters, parameters.MinChannelIons, channel);
             var order = new long[peaks];
             for (int i = 0; i < peaks; i++)
                 order[i] = (long)(channel[i] + 1) * peaks + i;
@@ -614,7 +377,14 @@ namespace pwiz.Osprey.Demux
             for (int s = 0; s < outputs; s++)
                 observed[s] = new List<int>();
             var solveObserved = new bool[outputs];
-            var solver = new ChannelSolver(a, parameters) { CellExposure = ExposureByCell(unit) };
+            var solver = new ChannelSolver(a, parameters)
+            {
+                CellExposure = ExposureByCell(unit),
+                L1Z = parameters.L1Z,
+                RefitSupport = parameters.L1Z > 0 && parameters.L1Refit,
+                MeasuredRow = unit.OutputRow,
+            };
+            var gatherer = parameters.PeakCentered ? new PeakGatherer(unit, parameters) : null;
             int k = 0;
             while (k < peaks)
             {
@@ -665,7 +435,12 @@ namespace pwiz.Osprey.Demux
                         observed[s].Add(i);
                         solveObserved[s] = true;
                     }
-                    for (int r = 0; r < rows; r++)
+                    for (int s = 0; gatherer != null && s < outputs; s++)
+                    {
+                        if (solveObserved[s])
+                            gatherer.Fill(observed[s], s, interpolation, y);
+                    }
+                    for (int r = 0; gatherer == null && r < rows; r++)
                     {
                         if (!rowHasSignal[r])
                             continue;
@@ -683,7 +458,7 @@ namespace pwiz.Osprey.Demux
                     result.ChannelsSolved++;
                     for (int r = 0; r < rows; r++)
                     {
-                        if (rowHasSignal[r])
+                        if (rowHasSignal[r] || gatherer != null)
                             Array.Clear(y, r * outputs, outputs);
                     }
                     for (int s = 0; s < outputs; s++)
@@ -704,74 +479,6 @@ namespace pwiz.Osprey.Demux
                 k = end;
             }
             return result;
-        }
-
-        /// <summary>
-        /// The positions a channel may use in every sweep of its block: those the z-scaled lasso keeps
-        /// in a fit of the channel's counts summed over the block's sweeps. Leaves them as the
-        /// solver's column mask for the per-sweep solves, which carry no penalty.
-        /// </summary>
-        private static void SelectBlockSupport(ChannelSolver solver, double[] y, int cycles, double[] total,
-            bool[] support, double z)
-        {
-            for (int r = 0; r < total.Length; r++)
-            {
-                double sum = 0;
-                for (int c = 0; c < cycles; c++)
-                    sum += y[r * cycles + c];
-                total[r] = sum;
-            }
-            Array.Clear(support, 0, support.Length);
-            solver.ColumnMask = null;
-            double l1 = solver.L1, l1Z = solver.L1Z;
-            bool refit = solver.RefitSupport;
-            solver.L1 = 0;
-            solver.L1Z = z;
-            solver.RefitSupport = false;
-            solver.Solve(total, 1, ONE_TIME, (c, nc, x, cols) =>
-            {
-                for (int jj = 0; jj < nc; jj++)
-                {
-                    if (x[jj] > 0)
-                        support[cols[jj]] = true;
-                }
-            });
-            solver.L1 = l1;
-            solver.L1Z = l1Z;
-            solver.RefitSupport = refit;
-            solver.ColumnMask = support;
-        }
-
-        /// <summary>
-        /// Scales each observed peak of sweep <paramref name="c"/> in each of the block's own rows by
-        /// the share of that row's modeled signal, (transmission x solved intensity), that comes
-        /// from source positions within <paramref name="halfWidth"/> of the row's own bin, and
-        /// writes it to that bin at the peak's own m/z. A solution of zero in the row drops the peak.
-        /// </summary>
-        private static void ApportionScanning(ScanningUnit unit, Dictionary<int, List<int>> observedCells, int cycles,
-            int c, int nc, double[] x, int[] cols, int halfWidth, List<ScanningPeak> output)
-        {
-            var a = unit.Transmission;
-            for (int r = 0; r < unit.RowBins.Length; r++)
-            {
-                if (!observedCells.TryGetValue(r * cycles + c, out var observed))
-                    continue;
-                double total = 0, near = 0;
-                for (int jj = 0; jj < nc; jj++)
-                {
-                    double part = a[r, cols[jj]] * x[jj];
-                    total += part;
-                    if (Math.Abs(unit.ColumnBins[cols[jj]] - unit.RowBins[r]) <= halfWidth)
-                        near += part;
-                }
-                if (total <= 0 || near <= 0)
-                    continue;
-                double share = near / total;
-                if (share < SHARE_FLOOR)
-                    continue;
-                foreach (int i in observed)
-                    output.Add(new ScanningPeak(unit.RowBins[r], unit.Cycles[c], unit.Mz[i], unit.Ions[i] * share));
-            }
         }
 
         /// <summary>
@@ -801,11 +508,11 @@ namespace pwiz.Osprey.Demux
         }
 
         /// <summary>A staggered unit's fragment channels, in Th when the settings give a Th tolerance, else in ppm.</summary>
-        internal static int FindChannels(double[] mz, double[] ions, ScanningDemuxParams parameters, int[] channel)
+        internal static int FindChannels(double[] mz, double[] ions, ScanningDemuxParams parameters, double minIons, int[] channel)
         {
             return parameters.ChannelToleranceTh > 0
-                ? FragmentChannelFinder.FindLinear(mz, ions, parameters.ChannelToleranceTh, parameters.MinChannelIons, channel)
-                : FragmentChannelFinder.Find(mz, ions, parameters.ChannelTolerancePpm, parameters.MinChannelIons, channel);
+                ? FragmentChannelFinder.FindLinear(mz, ions, parameters.ChannelToleranceTh, minIons, channel)
+                : FragmentChannelFinder.Find(mz, ions, parameters.ChannelTolerancePpm, minIons, channel);
         }
 
         /// <summary>
@@ -844,357 +551,9 @@ namespace pwiz.Osprey.Demux
             return ownOutput.TryGetValue(spectrum, out bool own) && own;
         }
 
-        /// <summary>
-        /// The m/z of each solved position in sweep <paramref name="c"/>: the intensity-weighted m/z
-        /// of the channel's observed peaks in each row, counted by the share of that row's modeled
-        /// signal, (transmission x solved intensity) over the row's sum, the position explains. A
-        /// position no row attributes signal to keeps the channel's block mean.
-        /// </summary>
-        private static void AttributedMz(double[,] a, double[] y, double[] mzSum, int cycles, int c, int nc, double[] x,
-            int[] cols, double blockMz, double[] numerator, double[] denominator, double[] result)
-        {
-            Array.Clear(numerator, 0, nc);
-            Array.Clear(denominator, 0, nc);
-            int rows = a.GetLength(0);
-            for (int r = 0; r < rows; r++)
-            {
-                int cell = r * cycles + c;
-                if (y[cell] <= 0)
-                    continue;
-                double modeled = 0;
-                for (int jj = 0; jj < nc; jj++)
-                    modeled += a[r, cols[jj]] * x[jj];
-                if (modeled <= 0)
-                    continue;
-                for (int jj = 0; jj < nc; jj++)
-                {
-                    double share = a[r, cols[jj]] * x[jj] / modeled;
-                    if (share <= 0)
-                        continue;
-                    numerator[jj] += share * mzSum[cell];
-                    denominator[jj] += share * y[cell];
-                }
-            }
-            for (int jj = 0; jj < nc; jj++)
-                result[jj] = denominator[jj] > 0 ? numerator[jj] / denominator[jj] : blockMz;
-        }
-
         private static double Offset(int point, int points, double binWidth)
         {
             return ((point + 0.5) / points - 0.5) * binWidth;
-        }
-
-        /// <summary>
-        /// Places a channel's sources once per block (<see cref="ScanningDemuxParams.SourcePositions"/>):
-        /// the summed profile's bin-level fit gives the sources, a 1-D search refines each position
-        /// against the kernel at exact positions, and each sweep is solved over just those sources.
-        /// One per block, reusing its buffers from channel to channel.
-        /// </summary>
-        private sealed class SourceFitter
-        {
-            private readonly ScanningUnit _unit;
-            private readonly ScanningDemuxParams _parameters;
-            private readonly ChannelSolver _solver;
-            private readonly double[] _total;
-            private readonly bool[] _one = { true };
-            private readonly double[] _binX;
-            private readonly int[] _binCols;
-            private int _binCount;
-            private readonly List<(double Position, double Amount)> _sources = new List<(double, double)>();
-            private readonly double[] _position;
-            private readonly int[] _column;       // the column nearest each source
-            private readonly double[] _s;         // rows x sources, the kernel at the sources' positions
-            private readonly double[] _weight;    // per row, from the summed fit
-            private readonly double[] _gram;
-            private readonly double[] _rhs;
-            private readonly double[] _amount;
-            private readonly double[] _start;
-            private readonly double[] _counts;    // one sweep's counts, by row
-            private readonly NnlsSolver.Workspace _workspace;
-
-            public SourceFitter(ScanningUnit unit, ScanningDemuxParams parameters, ChannelSolver solver)
-            {
-                if (unit.Kernel == null || unit.RowCenters == null || unit.ColumnCenters == null)
-                    throw new ArgumentException(@"Source positions need the unit's kernel and bin centers.");
-                _unit = unit;
-                _parameters = parameters;
-                _solver = solver;
-                int rows = unit.RowBins.Length, columns = unit.ColumnBins.Length, k = parameters.MaxSources;
-                _total = new double[rows];
-                _binX = new double[columns];
-                _binCols = new int[columns];
-                _position = new double[k];
-                _column = new int[k];
-                _s = new double[rows * k];
-                _weight = new double[rows];
-                _gram = new double[k * k];
-                _rhs = new double[k];
-                _amount = new double[k];
-                _start = new double[k];
-                _counts = new double[rows];
-                _workspace = new NnlsSolver.Workspace(k);
-            }
-
-            /// <summary>
-            /// Solves one channel and adds its peaks for the block's own bins and sweeps to
-            /// <paramref name="output"/>; returns the number of sources placed.
-            /// </summary>
-            public int Solve(double[] y, double[] mzSum, int cycles, bool[] coreCycle, bool[] coreColumn, double blockMz,
-                List<ScanningPeak> output)
-            {
-                int rows = _unit.RowBins.Length;
-                for (int r = 0; r < rows; r++)
-                {
-                    double sum = 0;
-                    for (int c = 0; c < cycles; c++)
-                        sum += y[r * cycles + c];
-                    _total[r] = sum;
-                }
-                _binCount = 0;
-                _solver.L1 = _parameters.SourceL1;
-                _solver.Solve(_total, 1, _one, (c, nc, x, cols) =>
-                {
-                    Array.Copy(x, _binX, nc);
-                    Array.Copy(cols, _binCols, nc);
-                    _binCount = nc;
-                });
-                _solver.L1 = 0;
-                int k = FindSources();
-                if (k == 0)
-                    return 0;
-
-                // Weights for the position search, from the bin-level fit: 1 / max(mu, floor).
-                var a = _unit.Transmission;
-                for (int r = 0; r < rows; r++)
-                {
-                    double mu = 0;
-                    for (int jj = 0; jj < _binCount; jj++)
-                        mu += a[r, _binCols[jj]] * _binX[jj];
-                    _weight[r] = 1 / Math.Max(mu, _parameters.WeightFloorIons);
-                }
-                Refine(k);
-
-                // The column nearest each source; only the block's own columns are written.
-                var centers = _unit.ColumnCenters;
-                for (int s = 0; s < k; s++)
-                {
-                    int best = 0;
-                    for (int j = 1; j < centers.Length; j++)
-                    {
-                        if (Math.Abs(centers[j] - _position[s]) < Math.Abs(centers[best] - _position[s]))
-                            best = j;
-                    }
-                    _column[s] = best;
-                }
-                FillColumns(k);
-                for (int c = 0; c < cycles; c++)
-                {
-                    if (!coreCycle[c])
-                        continue;
-                    bool signal = false;
-                    for (int r = 0; r < rows && !signal; r++)
-                        signal = y[r * cycles + c] > 0;
-                    if (!signal)
-                        continue;
-                    SolveSweep(y, c, cycles, k);
-                    for (int s = 0; s < k; s++)
-                    {
-                        if (!coreColumn[_column[s]] || !(_amount[s] > 0) || _amount[s] < _parameters.MinOutputIons)
-                            continue;
-                        double mz = _parameters.PositionMz ? SourceMz(y, mzSum, c, cycles, k, s, blockMz) : blockMz;
-                        output.Add(new ScanningPeak(_unit.ColumnBins[_column[s]], _unit.Cycles[c], mz, _amount[s]));
-                    }
-                }
-                return k;
-            }
-
-            /// <summary>
-            /// Sources from the bin-level fit: each run of adjacent solved columns, at its
-            /// intensity-weighted center; merged when closer than the merge distance; small ones
-            /// dropped; at most MaxSources kept, the largest. Positions ascending in _position.
-            /// </summary>
-            private int FindSources()
-            {
-                _sources.Clear();
-                int jj = 0;
-                while (jj < _binCount)
-                {
-                    if (_binX[jj] <= 0)
-                    {
-                        jj++;
-                        continue;
-                    }
-                    double sum = 0, weighted = 0;
-                    int start = jj;
-                    while (jj < _binCount && _binX[jj] > 0 && (jj == start || _binCols[jj] == _binCols[jj - 1] + 1))
-                    {
-                        sum += _binX[jj];
-                        weighted += _binX[jj] * _unit.ColumnCenters[_binCols[jj]];
-                        jj++;
-                    }
-                    var run = (Position: weighted / sum, Amount: sum);
-                    int last = _sources.Count - 1;
-                    if (last >= 0 && run.Position - _sources[last].Position <= _parameters.SourceMergeTh)
-                    {
-                        double amount = _sources[last].Amount + run.Amount;
-                        _sources[last] = ((_sources[last].Position * _sources[last].Amount + run.Position * run.Amount) / amount,
-                            amount);
-                    }
-                    else
-                    {
-                        _sources.Add(run);
-                    }
-                }
-                double total = 0;
-                foreach (var source in _sources)
-                    total += source.Amount;
-                double floor = Math.Max(_parameters.MinSourceIons, _parameters.MinSourceFraction * total);
-                _sources.RemoveAll(source => source.Amount < floor);
-                if (_sources.Count > _parameters.MaxSources)
-                {
-                    // The largest, ties to the lower position; then back in position order.
-                    var kept = new List<(double Position, double Amount)>(_sources);
-                    kept.Sort((p, q) => p.Amount != q.Amount ? q.Amount.CompareTo(p.Amount) : p.Position.CompareTo(q.Position)); // Array.Sort OK: ties broken by position
-                    kept.RemoveRange(_parameters.MaxSources, kept.Count - _parameters.MaxSources);
-                    kept.Sort((p, q) => p.Position.CompareTo(q.Position)); // Array.Sort OK: positions of one channel's sources are distinct
-                    _sources.Clear();
-                    _sources.AddRange(kept);
-                }
-                for (int s = 0; s < _sources.Count; s++)
-                    _position[s] = _sources[s].Position;
-                return _sources.Count;
-            }
-
-            /// <summary>
-            /// Two passes of a 1-D search per source over +/- RefineHalfWidthTh in RefineStepTh
-            /// steps: the position whose weighted fit of the summed profile, over all sources, has
-            /// the smallest residual. Only a strictly smaller residual moves a source.
-            /// </summary>
-            private void Refine(int k)
-            {
-                double step = _parameters.RefineStepTh, half = _parameters.RefineHalfWidthTh;
-                if (step <= 0 || half <= 0)
-                    return;
-                int steps = (int)Math.Round(half / step);
-                for (int pass = 0; pass < 2; pass++)
-                {
-                    for (int s = 0; s < k; s++)
-                    {
-                        double start = _position[s], best = start;
-                        double bestResidual = double.MaxValue;
-                        for (int d = -steps; d <= steps; d++)
-                        {
-                            _position[s] = start + d * step;
-                            FillColumns(k);
-                            double residual = FitTotal(k);
-                            if (residual < bestResidual)
-                            {
-                                bestResidual = residual;
-                                best = _position[s];
-                            }
-                        }
-                        _position[s] = best;
-                    }
-                }
-            }
-
-            /// <summary>The kernel at each source's exact position, for every row, in the transmission's scale.</summary>
-            private void FillColumns(int k)
-            {
-                int rows = _unit.RowBins.Length;
-                var kernel = _unit.Kernel;
-                for (int r = 0; r < rows; r++)
-                {
-                    for (int s = 0; s < k; s++)
-                        _s[r * k + s] = kernel.Evaluate(_unit.RowCenters[r] - _position[s]) / _unit.KernelScale;
-                }
-            }
-
-            /// <summary>The weighted NNLS of the summed profile over the sources; returns its weighted residual.</summary>
-            private double FitTotal(int k)
-            {
-                int rows = _unit.RowBins.Length;
-                Normal(k, _total, _weight);
-                NnlsSolver.SolveNormal(_gram, _rhs, k, _amount, _workspace);
-                double residual = 0;
-                for (int r = 0; r < rows; r++)
-                {
-                    double model = 0;
-                    for (int s = 0; s < k; s++)
-                        model += _s[r * k + s] * _amount[s];
-                    double d = _total[r] - model;
-                    residual += _weight[r] * d * d;
-                }
-                return residual;
-            }
-
-            /// <summary>One sweep over the sources: NNLS, then the Poisson-weighted refit, into _amount.</summary>
-            private void SolveSweep(double[] y, int c, int cycles, int k)
-            {
-                int rows = _unit.RowBins.Length;
-                for (int r = 0; r < rows; r++)
-                    _counts[r] = y[r * cycles + c];
-                Normal(k, _counts, null);
-                NnlsSolver.SolveNormal(_gram, _rhs, k, _amount, _workspace);
-                if (!_parameters.PoissonWeights)
-                    return;
-                for (int r = 0; r < rows; r++)
-                {
-                    double model = 0;
-                    for (int s = 0; s < k; s++)
-                        model += _s[r * k + s] * _amount[s];
-                    _weight[r] = 1 / Math.Max(model, _parameters.WeightFloorIons);
-                }
-                Normal(k, _counts, _weight);
-                Array.Copy(_amount, _start, k);
-                NnlsSolver.SolveNormal(_gram, _rhs, k, _amount, _workspace, 0, _start);
-            }
-
-            /// <summary>S^T W S and S^T W b over the rows, W the given weights or 1.</summary>
-            private void Normal(int k, double[] b, double[] weight)
-            {
-                int rows = _unit.RowBins.Length;
-                Array.Clear(_gram, 0, k * k);
-                Array.Clear(_rhs, 0, k);
-                for (int r = 0; r < rows; r++)
-                {
-                    double w = weight == null ? 1 : weight[r];
-                    for (int s = 0; s < k; s++)
-                    {
-                        double ws = w * _s[r * k + s];
-                        if (ws == 0)
-                            continue;
-                        _rhs[s] += ws * b[r];
-                        for (int t = 0; t < k; t++)
-                            _gram[s * k + t] += ws * _s[r * k + t];
-                    }
-                }
-            }
-
-            /// <summary>
-            /// The m/z of source s in sweep c: the channel's observed peaks in each row, counted by
-            /// the share of the row's modeled signal the source explains.
-            /// </summary>
-            private double SourceMz(double[] y, double[] mzSum, int c, int cycles, int k, int s, double blockMz)
-            {
-                int rows = _unit.RowBins.Length;
-                double numerator = 0, denominator = 0;
-                for (int r = 0; r < rows; r++)
-                {
-                    int cell = r * cycles + c;
-                    if (y[cell] <= 0)
-                        continue;
-                    double model = 0;
-                    for (int t = 0; t < k; t++)
-                        model += _s[r * k + t] * _amount[t];
-                    if (model <= 0)
-                        continue;
-                    double share = _s[r * k + s] * _amount[s] / model;
-                    numerator += share * mzSum[cell];
-                    denominator += share * y[cell];
-                }
-                return denominator > 0 ? numerator / denominator : blockMz;
-            }
         }
 
         /// <summary>
@@ -1308,8 +667,6 @@ namespace pwiz.Osprey.Demux
                 int nc = 0;
                 for (int j = 0; j < _columns; j++)
                 {
-                    if (ColumnMask != null && !ColumnMask[j])
-                        continue;
                     for (int r = 0; r < _rows; r++)
                     {
                         if (_rowSignal[r] && _a[r, j] > 0)
@@ -1352,11 +709,12 @@ namespace pwiz.Osprey.Demux
                     if (!solveTime[c] || !CycleHasSignal(y, c, cycles))
                         continue;
                     ComputeAtb(y, c, cycles, nr, nc, null);
-                    Penalize(nc);
                     NnlsSolver.SolveNormal(_gram, _atb, nc, _x, _workspace);
                     if (_parameters.PoissonWeights)
                         SolveWeighted(y, c, cycles, nr, nc);
-                    if (RefitSupport)
+                    if (MeasuredRow != null && L1Z > 0 && !Explains(MeasuredRow[c], nc))
+                        SolveUnpenalized(y, c, cycles, nr, nc);
+                    else if (RefitSupport)
                         Refit(y, c, cycles, nr, nc);
                     solved(c, nc, _x, _columnIndex);
                 }
@@ -1400,18 +758,11 @@ namespace pwiz.Osprey.Demux
                     }
                 }
                 ComputeAtb(y, c, cycles, nr, nc, _mu);
-                Penalize(nc);
                 PenalizeZ(nc);
                 // The weighted solution usually has the unweighted one's support: start there.
                 Array.Copy(_x, _start, nc);
                 NnlsSolver.SolveNormal(_weighted, _atb, nc, _x, _workspace, 0, _start);
             }
-
-            /// <summary>
-            /// A non-negative L1 (lasso) weight for the next solves (0: none). With x &gt;= 0 the
-            /// penalty is linear, so it enters the normal equations as A^T y - L1 / 2.
-            /// </summary>
-            public double L1 { get; set; }
 
             /// <summary>
             /// A lasso on the weighted solve only, per column: this many standard deviations of the
@@ -1425,22 +776,38 @@ namespace pwiz.Osprey.Demux
             /// </summary>
             public bool RefitSupport { get; set; }
 
-            /// <summary>The columns the next solves may use (null: every column).</summary>
-            public bool[] ColumnMask { get; set; }
+            /// <summary>
+            /// The row each time's measured peaks came from (null: none). A penalty that leaves that row unexplained
+            /// would drop peaks that were acquired, so such a time is solved again without it.
+            /// </summary>
+            public int[] MeasuredRow { get; set; }
+
+            private bool Explains(int row, int nc)
+            {
+                for (int jj = 0; jj < nc; jj++)
+                {
+                    if (_x[jj] > 0 && _a[row, _columnIndex[jj]] > 0)
+                        return true;
+                }
+                return false;
+            }
+
+            private void SolveUnpenalized(double[] y, int c, int cycles, int nr, int nc)
+            {
+                double l1Z = L1Z;
+                L1Z = 0;
+                ComputeAtb(y, c, cycles, nr, nc, null);
+                NnlsSolver.SolveNormal(_gram, _atb, nc, _x, _workspace);
+                if (_parameters.PoissonWeights)
+                    SolveWeighted(y, c, cycles, nr, nc);
+                L1Z = l1Z;
+            }
 
             /// <summary>
             /// Each (row, time) count's exposure, row-major as the counts: the ions its spectrum counted per unit of it
             /// (null: every count is its own ions). Sets each row's Poisson weight.
             /// </summary>
             public double[] CellExposure { get; set; }
-
-            private void Penalize(int nc)
-            {
-                if (L1 <= 0)
-                    return;
-                for (int jj = 0; jj < nc; jj++)
-                    _atb[jj] -= 0.5 * L1;
-            }
 
             /// <summary>
             /// The weighted normal equations become A^T W A x = A^T W y - L1Z sqrt((A^T W A)_jj): a zero
