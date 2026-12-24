@@ -2566,7 +2566,8 @@ namespace pwiz.SkylineTestFunctional
             ToolServiceCommandLine RunMissedCleavages()
             {
                 ToolServiceCommandLine commandLine = null;
-                RunUI(() => commandLine = new ToolServiceCommandLine(SkylineWindow, new CommandStatusWriter(new StringWriter())));
+                RunUI(() => commandLine = new ToolServiceCommandLine(SkylineWindow,
+                    new CommandStatusWriter(new StringWriter()), CancellationToken.None));
                 Assert.AreEqual(0, commandLine.Run(new[] { CommandArgs.ARG_PEPTIDE_MAX_MISSED_CLEAVAGES + missedCleavages.ToString() }));
                 Assert.IsTrue(commandLine.IsDocumentModified);
                 return commandLine;
@@ -2579,7 +2580,7 @@ namespace pwiz.SkylineTestFunctional
                     doc.Settings.ChangeTransitionFilter(filter => filter.ChangePeptideProductCharges(new[] { Adduct.SINGLY_PROTONATED, Adduct.DOUBLY_PROTONATED })))));
                 var changedDocument = SkylineWindow.Document;
                 Assert.AreNotSame(document, changedDocument);
-                RunUI(() => AssertEx.ThrowsException<InvalidOperationException>(() => commandLine.UpdateWindow()));
+                RunUI(() => AssertEx.ThrowsException<InvalidOperationException>(() => commandLine.UpdateSkylineWindowDocument(null)));
                 Assert.AreSame(changedDocument, SkylineWindow.Document);
             }
 
@@ -2589,7 +2590,7 @@ namespace pwiz.SkylineTestFunctional
                 // As a loader does, without counting it as a change by the user
                 Assert.IsTrue(SkylineWindow.SetDocument(document.ChangeSettings(document.Settings.ChangePeptideIntegration(
                     integration => integration.ChangeAutoTrain(PeptideIntegration.AutoTrainType.default_model))), document));
-                RunUI(() => commandLine.UpdateWindow());
+                RunUI(() => commandLine.UpdateSkylineWindowDocument(null));
                 Assert.AreEqual(missedCleavages,
                     SkylineWindow.Document.Settings.PeptideSettings.DigestSettings.MaxMissedCleavages);
             }

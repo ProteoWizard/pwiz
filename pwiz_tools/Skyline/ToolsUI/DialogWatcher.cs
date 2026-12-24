@@ -37,7 +37,7 @@ namespace pwiz.Skyline.ToolsUI
     /// <list type="bullet">
     /// <item><c>PerformAction</c> -- post an action (a click, a set-value) and return when it finishes or
     /// leaves open a modal that will not go away by itself.</item>
-    /// <item><see cref="PerformActionUntil"/> -- the same, but also wait for a condition to hold.</item>
+    /// <item><see cref="WaitUntil"/> -- wait for a condition to hold.</item>
     /// <item><see cref="OkDialog"/> -- accept/cancel a dialog: post its dismiss gesture, then wait until that
     /// window has closed AND the nesting count has drained back to the level its opener left.</item>
     /// <item><see cref="CallFunction{T}"/> -- run a value-producing read and return its result, throwing if a modal
@@ -90,18 +90,11 @@ namespace pwiz.Skyline.ToolsUI
             return PerformActionAndWait(control, IntPtr.Zero, action, null, cancellationToken);
         }
 
-        /// <summary>Posts <paramref name="action"/> onto <paramref name="control"/>'s UI thread and waits until
-        /// <paramref name="waitCondition"/>, judged on that thread once the action has run, holds -- or until a modal
-        /// that must be dismissed opens.</summary>
-        public static ActionResult PerformActionUntil(Control control, Action action, Func<bool> waitCondition,
-            CancellationToken cancellationToken)
+        /// <summary>Waits until <paramref name="waitCondition"/>, judged on <paramref name="control"/>'s UI thread, holds
+        /// -- or until a modal that must be dismissed opens.</summary>
+        public static ActionResult WaitUntil(Control control, Func<bool> waitCondition, CancellationToken cancellationToken)
         {
-            bool actionRan = false;
-            return PerformActionAndWait(control, IntPtr.Zero, () =>
-            {
-                action?.Invoke();
-                actionRan = true;
-            }, () => actionRan && waitCondition(), cancellationToken);
+            return PerformActionAndWait(control, IntPtr.Zero, null, waitCondition, cancellationToken);
         }
 
         /// <summary>Accepts or cancels the dialog at <paramref name="hwndDlg"/>: posts <paramref name="dismissAction"/>

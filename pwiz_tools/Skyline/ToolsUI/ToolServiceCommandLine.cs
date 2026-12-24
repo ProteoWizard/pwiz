@@ -34,60 +34,58 @@ namespace pwiz.Skyline.ToolsUI
 {
     /// <summary>
     /// Runs a command line from a tool on the document of a <see cref="SkylineWindow"/>. It opens, creates and saves the
-    /// document through the window, which shows progress and keeps track of its path and unsaved changes.
+    /// document through the SkylineWindow, which shows progress and keeps track of its path and unsaved changes.
     /// Create it on the UI thread, but run it on another: the command waits for the background loaders, and a loader
     /// reports progress with a blocking Invoke to the UI thread.
     /// </summary>
     public class ToolServiceCommandLine : CommandLine
     {
         private readonly SkylineWindow _skylineWindow;
-        // The document in the window which the command started from, or null if it opened or created its own.
-        private SrmDocument _windowDocument;
-        // The arguments of the commands which made the changes that are not in the window yet.
-        private readonly List<string> _pendingArguments = new List<string>();
+        // Cancels waiting for the SkylineWindow
+        private readonly CancellationToken _cancellationToken;
+        // SkylineWindow.Document when the command started, which tells whether the user has changed it since. Null if the
+        // command opened or created its own document.
+        private SrmDocument _originalSkylineWindowDocument;
+        // The commands which made the changes that are not in the SkylineWindow yet.
+        private readonly List<CommandArgs> _pendingArgs = new List<CommandArgs>();
 
-        public ToolServiceCommandLine(SkylineWindow skylineWindow, CommandStatusWriter output)
-            : base(output, skylineWindow.Document, skylineWindow.DocumentFilePath)
+        public ToolServiceCommandLine(SkylineWindow skylineWindow, CommandStatusWriter output,
+            CancellationToken cancellationToken) : base(output, skylineWindow.Document, skylineWindow.DocumentFilePath)
         {
             _skylineWindow = skylineWindow;
-            _windowDocument = Document;
+            _cancellationToken = cancellationToken;
+            _originalSkylineWindowDocument = Document;
         }
-
-        /// <summary>
-        /// Cancels waiting for the window.
-        /// </summary>
-        public CancellationToken CancellationToken { get; set; }
 
         protected override int ExecuteCommand(CommandArgs commandArgs)
         {
             int exitCode = base.ExecuteCommand(commandArgs);
             // The commands in a --batch-commands file each come through here themselves.
             if (IsDocumentModified && commandArgs.RequiresSkylineDocument)
-                _pendingArguments.AddRange(commandArgs.ArgumentsForLog);
+                _pendingArgs.Add(commandArgs);
             return exitCode;
         }
 
         /// <summary>
-        /// Puts the changes which are not in the window yet there, as a single undo record. Call this on the UI thread
-        /// after the command has finished. Throws if the command started from a document which was already in the
-        /// window, and the user has changed that document since. What background loaders have changed is replaced,
-        /// and they do it again.
+        /// Changes the document in the SkylineWindow to the one which the command has modified, as a single undo record.
+        /// Does nothing if there are no changes. Call this on the UI thread. Throws if the command started from a
+        /// document which was already in the SkylineWindow, and the user has changed that document since. What background
+        /// loaders have changed is replaced, and they do it again.
         /// </summary>
-        public void UpdateWindow()
-        {
-            UpdateWindow(_pendingArguments);
-        }
-
-        private void UpdateWindow(IEnumerable<string> arguments)
+        /// <param name="commandArgs">A command which is still running, to include in the audit log with the ones which
+        /// have finished, or null</param>
+        public void UpdateSkylineWindowDocument(CommandArgs commandArgs)
         {
             if (!IsDocumentModified)
                 return;
-            string argumentsText = JoinArgs(arguments.ToArray());
+            var allArgs = commandArgs == null ? _pendingArgs : _pendingArgs.Append(commandArgs);
+            string argumentsText = JoinArgs(allArgs.SelectMany(args => args.ArgumentsForLog).ToArray());
             _skylineWindow.ModifyDocument(ToolsUIResources.ToolService_RunCommand_Run_command,
                 doc =>
                 {
-                    if (_windowDocument != null && (!ReferenceEquals(doc.Id, _windowDocument.Id) ||
-                                                    doc.UserRevisionIndex != _windowDocument.UserRevisionIndex))
+                    if (_originalSkylineWindowDocument != null &&
+                        (!ReferenceEquals(doc.Id, _originalSkylineWindowDocument.Id) ||
+                         doc.UserRevisionIndex != _originalSkylineWindowDocument.UserRevisionIndex))
                     {
                         throw new InvalidOperationException(Resources
                             .SkylineDataSchema_VerifyDocumentCurrent_The_document_was_modified_in_the_middle_of_the_operation_);
@@ -97,14 +95,12 @@ namespace pwiz.Skyline.ToolsUI
                 docPair => AuditLogEntry.CreateSimpleEntry(MessageType.ran_command_line, docPair.NewDocumentType,
                     argumentsText));
             _skylineWindow.Document.Settings.UpdateLists(_skylineWindow.DocumentFilePath);
-            if (_windowDocument != null)
-                _windowDocument = _skylineWindow.Document;
             ResetBaselineDocument();
-            _pendingArguments.Clear();
+            _pendingArgs.Clear();
         }
 
         /// <summary>
-        /// Runs <paramref name="action"/> on the main window. If it shows a dialog, such as the MissingFileDlg for
+        /// Runs <paramref name="action"/> on the SkylineWindow. If it shows a dialog, such as the MissingFileDlg for
         /// raw files which have moved, this throws an error describing the dialog instead of waiting for an answer.
         /// </summary>
         private void InvokeOnMainWindow(Action<SkylineWindow> action)
@@ -114,12 +110,12 @@ namespace pwiz.Skyline.ToolsUI
                 {
                     UseSkylineCulture();
                     action(standaloneWindow.SkylineWindow);
-                }, CancellationToken));
+                }, _cancellationToken));
         }
 
         /// <summary>
         /// The culture of the command's thread, which --culture may have set, comes along with a call to the
-        /// main thread. What the main window shows has to be in the language of Skyline.
+        /// main thread. What the SkylineWindow shows has to be in the language of Skyline.
         /// </summary>
         private static void UseSkylineCulture()
         {
@@ -129,13 +125,13 @@ namespace pwiz.Skyline.ToolsUI
         protected override bool IsDirty => _skylineWindow.HasUnsavedChanges(_skylineWindow.Document);
 
         /// <summary>
-        /// Waits for the document in the window to be loaded, however long that takes. The user can cancel the command
+        /// Waits for the document in the SkylineWindow to be loaded, however long that takes. The user can cancel the command
         /// if the document is never going to be loaded.
         /// </summary>
         protected override SrmDocument GetCurrentDocument(CommandArgs commandArgs)
         {
             // After opening a document, or changing it, the command goes on with its own copy
-            if (_windowDocument == null || IsDocumentModified)
+            if (_originalSkylineWindowDocument == null || IsDocumentModified)
                 return base.GetCurrentDocument(commandArgs);
             if (!IsLoaded(_skylineWindow.Document))
             {
@@ -143,7 +139,7 @@ namespace pwiz.Skyline.ToolsUI
                 WaitForLoaded();
                 ShowMessage(JoinArgs(commandArgs.ArgumentsForLog.ToArray()));
             }
-            return _windowDocument = _skylineWindow.Document;
+            return _originalSkylineWindowDocument = _skylineWindow.Document;
         }
 
         private void ShowMessage(string message)
@@ -189,22 +185,22 @@ namespace pwiz.Skyline.ToolsUI
         }
 
         /// <summary>
-        /// Waits for the background loaders to finish with the document which the command has put in the window, so that
-        /// the document returned is fully loaded, as it is in <see cref="CommandLine"/>. The user can cancel the command if
-        /// the document is never going to be loaded.
+        /// Waits for the background loaders to finish with the document which the command has put in the SkylineWindow,
+        /// so that the document returned is fully loaded, as it is in <see cref="CommandLine"/>. The user can cancel the
+        /// command if the document is never going to be loaded.
         /// </summary>
         private SrmDocument WaitForOpenedDocument()
         {
-            _windowDocument = null;
-            _pendingArguments.Clear();
+            _originalSkylineWindowDocument = null;
+            _pendingArgs.Clear();
             WaitForLoaded();
             return _skylineWindow.Document;
         }
 
         private void WaitForLoaded()
         {
-            DialogWatcher.EnsureCompleted(DialogWatcher.PerformActionUntil(_skylineWindow, null,
-                () => IsLoaded(_skylineWindow.Document), CancellationToken));
+            DialogWatcher.EnsureCompleted(DialogWatcher.WaitUntil(_skylineWindow,
+                () => IsLoaded(_skylineWindow.Document), _cancellationToken));
         }
 
         protected override bool SaveDocument(CommandArgs commandArgs, string saveFile)
@@ -212,14 +208,12 @@ namespace pwiz.Skyline.ToolsUI
             bool success = false;
             InvokeOnMainWindow(mainWindow =>
             {
-                UpdateWindow(_pendingArguments.Concat(commandArgs.ArgumentsForLog));
+                UpdateSkylineWindowDocument(commandArgs);
                 // There is no path when --save is used without --in
                 if (string.IsNullOrEmpty(saveFile))
                     success = mainWindow.SaveDocument();
                 else
                     success = mainWindow.SaveDocument(saveFile);
-                if (_windowDocument != null)
-                    _windowDocument = mainWindow.Document;
             });
             return success;
         }

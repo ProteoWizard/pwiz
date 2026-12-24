@@ -1258,7 +1258,7 @@ namespace pwiz.Skyline.ToolsUI
             if (form == null)
                 return;
             var mainWindow = JsonUiService.RequireMainWindow();
-            EnsureCompleted(DialogWatcher.PerformActionUntil(mainWindow, null,
+            EnsureCompleted(DialogWatcher.WaitUntil(mainWindow,
                 () => IsUpToDate(mainWindow, form), RequestCancellation));
         }
 
@@ -1295,17 +1295,25 @@ namespace pwiz.Skyline.ToolsUI
         {
             JsonUiService.PrepareFullScan(replicateName, transitionLocator);
             var mainWindow = JsonUiService.RequireMainWindow();
-            var result = DialogWatcher.PerformActionUntil(mainWindow, null,
+            var result = DialogWatcher.WaitUntil(mainWindow,
                 () => !IsChromatogramUpdatePending(mainWindow), RequestCancellation);
             if (!result.Completed)
                 return result;
+            result = DialogWatcher.PerformAction(mainWindow,
+                () => JsonUiService.ShowFullScan(mainWindow, retentionTime, transitionLocator), RequestCancellation);
+            if (!result.Completed)
+                return result;
             // The chromatogram gets its selection circle only after the spectrum has loaded
-            result = DialogWatcher.PerformActionUntil(mainWindow,
-                () => JsonUiService.ShowFullScan(mainWindow, retentionTime, transitionLocator),
+            result = DialogWatcher.WaitUntil(mainWindow,
                 () => mainWindow.GraphFullScan?.IsComplete != false && !IsChromatogramUpdatePending(mainWindow),
                 RequestCancellation);
             if (!result.Completed)
                 return result;
+            // WaitUntil does not report a message about the spectrum which was shown before the wait began
+            var messageDlg = DialogWatcher.GetOpenModals(RequestCancellation)
+                .FirstOrDefault(modal => modal.IsModal && !modal.IsTransient);
+            if (messageDlg != null)
+                return new ActionResult { Completed = false, Message = messageDlg.DetailedMessage, FormId = messageDlg.FormId };
             result.Message = JsonUiService.InvokeOnUiThread(() =>
                 JsonUiService.DescribeFullScan(mainWindow, retentionTime));
             return result;
@@ -2361,11 +2369,9 @@ namespace pwiz.Skyline.ToolsUI
                     longWaitDlg.Text = ToolsUIResources.ToolService_RunCommand_Run_command;
                     longWaitDlg.Message = argsDisplay;
                     var skylineWindow = Program.MainWindow;
-                    using var commandLine = new ToolServiceCommandLine(skylineWindow, new CommandStatusWriter(output))
-                    {
-                        // The user can cancel the command, but it goes on if the client disconnects
-                        CancellationToken = longWaitDlg.CancellationToken
-                    };
+                    // The user can cancel the command, but it goes on if the client disconnects
+                    using var commandLine = new ToolServiceCommandLine(skylineWindow, new CommandStatusWriter(output),
+                        longWaitDlg.CancellationToken);
                     var commandArgs = commandLine.ParseCommandArgs(args);
 
                     // The document change lock cannot be held while this runs, because the threads which load and save the
@@ -2379,7 +2385,7 @@ namespace pwiz.Skyline.ToolsUI
                     });
                     if (finished)
                     {
-                        commandLine.UpdateWindow();
+                        commandLine.UpdateSkylineWindowDocument(null);
                     }
                     else
                     {

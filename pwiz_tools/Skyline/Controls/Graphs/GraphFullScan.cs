@@ -905,14 +905,8 @@ namespace pwiz.Skyline.Controls.Graphs
         {
             PostToUiThread(() =>
             {
-                try
-                {
-                    SetSpectraUI(spectra);
-                }
-                finally
-                {
-                    IsComplete = true;
-                }
+                IsComplete = true;
+                SetSpectraUI(spectra);
             });
         }
 
@@ -976,8 +970,6 @@ namespace pwiz.Skyline.Controls.Graphs
             FireZoomEvent();
             if (peakTypeMessage != null)
             {
-                // Set this first, because the message is modal
-                IsComplete = true;
                 MessageDlg.Show(this, peakTypeMessage);
             }
         }
@@ -989,9 +981,8 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private void HandleLoadScanExceptionUI(Exception ex)
         {
-            SetScanTitle(GraphsResources.GraphFullScan_LoadScan_Spectrum_unavailable);
-            // Set this first, because the message is modal
             IsComplete = true;
+            SetScanTitle(GraphsResources.GraphFullScan_LoadScan_Spectrum_unavailable);
             MessageDlg.ShowException(this, ex);
         }
 
@@ -1095,6 +1086,7 @@ namespace pwiz.Skyline.Controls.Graphs
             int scanId = _msDataFileScanHelper.GetScanIndex();
             if (scanId < 0)
             {
+                IsComplete = true;
                 GraphPane.CurveList.Clear();
                 GraphPane.GraphObjList.Clear();
                 ClearGraph();
@@ -2303,7 +2295,6 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public void FireSelectedScanChanged(double retentionTime)
         {
-            IsComplete = true;
             var transitionId = _msDataFileScanHelper.CurrentTransition?.Id;
             SelectedScanChanged?.Invoke(this,
                 _msDataFileScanHelper.MsDataSpectra != null && transitionId != null

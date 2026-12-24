@@ -4281,29 +4281,24 @@ namespace pwiz.Skyline
                 _out.WriteLine(SkylineResources.CommandLine_RunBatchCommands_Error___0__does_not_exist____batch_commands_failed_, path);
                 return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
             }
-            else
+
+            string[] lines;
+            try
             {
-                try
-                {
-                    using (StreamReader sr = File.OpenText(path))
-                    {
-                        string input;
-                        // Run each line like its own command.
-                        while ((input = sr.ReadLine()) != null)
-                        {
-                            // Parse the line and run it.
-                            string[] args = ParseArgs(input);
-                            int exitCode = Run(args);
-                            if (exitCode != ProgramContext.EXIT_CODE_SUCCESS)
-                                return exitCode;
-                        }
-                    }
-                }
-                catch (Exception)
-                {
-                    _out.WriteLine(SkylineResources.CommandLine_RunBatchCommands_Error__failed_to_open_file__0____batch_commands_command_failed_, path);
-                }
-            }            
+                lines = File.ReadAllLines(path);
+            }
+            catch (Exception)
+            {
+                _out.WriteLine(SkylineResources.CommandLine_RunBatchCommands_Error__failed_to_open_file__0____batch_commands_command_failed_, path);
+                return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
+            }
+
+            foreach (var line in lines)
+            {
+                int exitCode = Run(ParseArgs(line));
+                if (exitCode != ProgramContext.EXIT_CODE_SUCCESS)
+                    return exitCode;
+            }
             return ProgramContext.EXIT_CODE_SUCCESS;
         }
         
