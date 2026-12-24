@@ -1650,7 +1650,7 @@ namespace pwiz.Skyline
                     }
                 }
 
-                SetDocument(new SrmDocument(Settings.Default.SrmSettingsList[0]));
+                SetDocument(new SrmDocument(SrmSettingsList.GetDefault()));
                 if (_doc == null)
                     return false;
 

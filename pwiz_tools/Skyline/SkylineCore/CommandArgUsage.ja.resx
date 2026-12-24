@@ -844,7 +844,7 @@ Waters</value>
     <value>ライブラリの構築に使用した結果ファイルをクロマトグラム抽出の考慮から除外します。これは、ペプチドスペクトル一致に使用したファイルに変換や前処理が使用され、クロマトグラム抽出に適切ではない可能性があるときに有用となることがあります。</value>
   </data>
   <data name="_new" xml:space="preserve">
-    <value>現在のSkyline設定を使用して新規ドキュメントを作成します。</value>
+    <value>デフォルトのSkyline設定を使用して新規ドキュメントを作成します。</value>
   </data>
   <data name="_overwrite" xml:space="preserve">
     <value>--newで指定されたファイルパスが既に存在する場合に、エラーとなる代わりにファイルパスを上書きします。</value>

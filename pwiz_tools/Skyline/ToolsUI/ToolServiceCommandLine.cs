@@ -146,7 +146,7 @@ namespace pwiz.Skyline.ToolsUI
             {
                 // Forced — dirty check is handled by the CLI layer
                 // before reaching this point via --discard-changes.
-                mainWindow.NewDocument(true);
+                mainWindow.NewDocument(true, SrmSettingsList.GetDefault());
                 if (skylineFile != null)
                 {
                     // Save empty document to set DocumentFilePath so subsequent

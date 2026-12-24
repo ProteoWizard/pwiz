@@ -861,7 +861,7 @@ Red &lt; 0.5</value>
     <value>Exclude the result files used to build a library from consideration for chromatogram extraction. This can be useful when conversion and pre-processing were used on the files used for peptide spectrum matching which may not be appropriate for chromatogram extraction.</value>
   </data>
   <data name="_new" xml:space="preserve">
-    <value>Create a new document using the current Skyline settings.</value>
+    <value>Create a new document using the default Skyline settings.</value>
   </data>
   <data name="_overwrite" xml:space="preserve">
     <value>Overwrite the filepath specified by --new if it already exists, instead of producing an error.</value>

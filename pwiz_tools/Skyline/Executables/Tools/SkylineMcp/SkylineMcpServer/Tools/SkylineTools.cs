@@ -1319,7 +1319,7 @@ public static class SkylineTools
         [Description("UI mode for the new document: 'proteomic', 'small_molecules', or 'mixed'. " +
             "If omitted, keeps the current UI mode.")] string uiMode = null,
         [Description("Name of a saved settings preset from the Settings menu (e.g. 'Default'). " +
-            "If omitted, uses the current default settings.")] string startSettings = null,
+            "If omitted, uses Skyline's original default settings, not the user's current settings.")] string startSettings = null,
         [Description("Set to true to discard unsaved changes. If false (default) and the " +
             "document has unsaved changes, the operation will fail with an error.")] bool discardChanges = false)
     {
