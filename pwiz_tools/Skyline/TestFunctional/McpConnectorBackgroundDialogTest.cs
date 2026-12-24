@@ -65,7 +65,8 @@ namespace pwiz.SkylineTestFunctional
             var documentGrid = WaitForOpenForm<DocumentGridForm>();
             RunUI(() => documentGrid.ChooseView(Resources.SkylineViewContext_GetDocumentGridRowSources_Peptides));
             WaitForConditionUI(() => documentGrid.IsComplete && documentGrid.RowCount > 0);
-            var document = SkylineWindow.Document;
+            // The protein metadata loader replaces the document soon after the paste
+            var document = WaitForDocumentLoaded();
 
             // The operation waits to be cancelled, where a real paste would have to be long enough to be caught running
             string description = UtilResources.DataGridViewPasteHandler_DataGridViewOnKeyDown_Paste;
