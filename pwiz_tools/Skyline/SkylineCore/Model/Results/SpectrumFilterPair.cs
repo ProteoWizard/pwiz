@@ -85,9 +85,9 @@ namespace pwiz.Skyline.Model.Results
         public int Id { get; private set; }
         public ChromExtractor Extractor { get; private set; }
         /// <summary>How to extract from MS1 spectra. Null for a chromatogram of whole spectra, or when they are skipped.</summary>
-        private ExtractionSettings Ms1Extraction { get; }
+        public ExtractionSettings Ms1Extraction { get; }
         /// <summary>How to extract from MS/MS spectra, or null when they are skipped.</summary>
-        private ExtractionSettings Ms2Extraction { get; }
+        public ExtractionSettings Ms2Extraction { get; }
         public ChromatogramGroupId ChromatogramGroupId { get; }
         public Predicate<SpectrumMetadata> SpectrumMetadataPredicate { get; }
 

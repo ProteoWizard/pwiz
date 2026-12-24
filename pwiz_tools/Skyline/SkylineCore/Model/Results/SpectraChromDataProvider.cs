@@ -86,6 +86,8 @@ namespace pwiz.Skyline.Model.Results
 
         private ExtractionSettings _ms1Extraction;
         private ExtractionSettings _ms2Extraction;
+        /// <summary>By chromatogram id, for the precursors that have their own extraction settings.</summary>
+        private readonly Dictionary<int, ExtractionInfo> _precursorExtractionInfos = new Dictionary<int, ExtractionInfo>();
 
         public SpectraChromDataProvider(MsDataFileImpl dataFile,
             ChromFileInfo fileInfo,
@@ -302,7 +304,28 @@ namespace pwiz.Skyline.Model.Results
                 var keys = _filter.ProductChromKeys;
                 bool runAsync = _retentionTimePredictor != null || keys.Any(k => k.OptionalMaxTime.HasValue);
                 _collectors = new Collectors(_filter.ProductChromKeys, runAsync);
+                InitPrecursorExtractionInfos();
             }
+        }
+
+        private void InitPrecursorExtractionInfos()
+        {
+            _precursorExtractionInfos.Clear();
+            foreach (var filterPair in _filter.FilterPairs)
+            {
+                var extractionInfo = ExtractionInfo.Create(
+                    ReferenceEquals(filterPair.Ms1Extraction, _ms1Extraction?.FileSettings) ? null : filterPair.Ms1Extraction,
+                    ReferenceEquals(filterPair.Ms2Extraction, _ms2Extraction?.FileSettings) ? null : filterPair.Ms2Extraction);
+                if (extractionInfo == null)
+                    continue;
+                foreach (int productFilterId in filterPair.ProductFilterIds)
+                    _precursorExtractionInfos.Add(_collectors.ProductFilterIdToId(productFilterId), extractionInfo);
+            }
+        }
+
+        public override ExtractionInfo GetPrecursorExtractionInfo(int id)
+        {
+            return _precursorExtractionInfos.TryGetValue(id, out var extractionInfo) ? extractionInfo : null;
         }
 
         public override bool CompleteFirstPass()
@@ -717,7 +740,11 @@ namespace pwiz.Skyline.Model.Results
 
         public override IResultFileMetadata ResultFileData
         {
-            get { return new ResultFileMetaData(_spectrumMetadatas); }
+            get
+            {
+                return new ResultFileMetaData(_spectrumMetadatas)
+                    .ChangeExtractionInfo(ExtractionInfo.Create(_ms1Extraction?.FileSettings, _ms2Extraction?.FileSettings));
+            }
         }
 
         public override void SetRequestOrder(IList<IList<int>> chromatogramRequestOrder)

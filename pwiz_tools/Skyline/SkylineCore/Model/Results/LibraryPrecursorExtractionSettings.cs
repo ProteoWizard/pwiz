@@ -44,10 +44,14 @@ namespace pwiz.Skyline.Model.Results
             _library = library;
             _fileParameters = fileParameters;
             _msLevel = msLevel;
+            var parameters = fileParameters.FindExtractionParameters(msLevel);
+            if (parameters != null)
+                FileSettings = new LibraryExtractionSettings(filePath, parameters, msLevel);
             IsHighAccuracy = new LibraryExtractionSettings(filePath, fileParameters.FindFirstExtractionParameters(msLevel), msLevel).IsHighAccuracy;
         }
 
         public override bool IsHighAccuracy { get; }
+        public override ExtractionSettings FileSettings { get; }
 
         public override bool DependsOnRetentionTime
         {
@@ -71,18 +75,17 @@ namespace pwiz.Skyline.Model.Results
 
         /// <summary>
         /// The precursor's own settings, or those of the same precursor with another label type, or
-        /// those for every precursor. Throws <see cref="MissingDataException"/> when there are none.
+        /// <see cref="FileSettings"/>. Throws <see cref="MissingDataException"/> when there are none.
         /// </summary>
         public override ExtractionSettings ForPrecursor(SrmSettings settings, PeptideDocNode nodePep, TransitionGroupDocNode nodeGroup)
         {
-            // Without an id, this finds the parameters for every precursor
             var parameters = settings.GetLibKeys(nodePep, nodeGroup).Select(_library.FindSpectrumId)
-                .Where(id => id.HasValue).Append(null)
-                .Select(id => _fileParameters.FindExtractionParameters(_msLevel, id))
+                .Where(id => id.HasValue)
+                .Select(id => _fileParameters.FindPrecursorExtractionParameters(_msLevel, id.Value))
                 .FirstOrDefault(found => found != null);
-            if (parameters == null)
-                throw new NoLibraryExtractionException(_filePath, _msLevel, nodeGroup.GetLibKey(settings, nodePep));
-            return new LibraryExtractionSettings(_filePath, parameters, _msLevel);
+            if (parameters != null)
+                return new LibraryExtractionSettings(_filePath, parameters, _msLevel);
+            return FileSettings ?? throw new NoLibraryExtractionException(_filePath, _msLevel, nodeGroup.GetLibKey(settings, nodePep));
         }
     }
 }

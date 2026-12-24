@@ -29,6 +29,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.BiblioSpec.IO;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
+using pwiz.Common.Spectra;
 using pwiz.CommonMsData;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model;
@@ -36,6 +37,7 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Results.Spectra;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestData.Results
@@ -199,6 +201,68 @@ namespace pwiz.SkylineTestData.Results
                     .Where(spectrum => spectrum.PrecursorMz != SignedMz.ZERO) // Not the TIC
                     .SelectMany(spectrum => spectrum.Intensities).ToArray();
                 CollectionAssert.AreEqual(hasMs1 ? new[] { 40f } : Array.Empty<float>(), precursorIntensities);
+            }
+        }
+
+        /// <summary>
+        /// Tests that the windows are the same after being written to a .skyd file, for a whole
+        /// file and for a precursor, with different settings for each MS level.
+        /// </summary>
+        [TestMethod]
+        public void TestLibraryExtractionInfo()
+        {
+            var ms1Settings = CreateExtraction(new ExtractionParameters
+            {
+                Windows = new[] { new ExtractionParameters.ExtractionWindow { MzOffset = 0.01, MzTolerance = 0.2 } },
+                Extractor = ExtractionParameters.EXTRACTOR_BASE_PEAK
+            }, 1);
+            var ms2Settings = CreateExtraction(new ExtractionParameters
+            {
+                Mzs = new[] { 300.0, 500 }, RetentionTimes = new[] { 10.0, 20, 30 },
+                Windows = new[] { 0.0, 1, -2, 3, 4, 5 }.Select(offset =>
+                    new ExtractionParameters.ExtractionWindow { MzOffsetPpm = offset, MzTolerancePpm = 10 + offset }).ToArray(),
+                Extractor = ExtractionParameters.EXTRACTOR_CLOSEST_CENTROID
+            }, 2);
+            VerifyExtractionInfo(ms1Settings, ms2Settings);
+            VerifyExtractionInfo(null, ms2Settings);
+            VerifyExtractionInfo(ms1Settings, null);
+            // The mass analyzer settings are not stored
+            VerifyExtractionInfo(new CenteredExtractionSettings(mz => 1, true), null);
+
+            void VerifyExtractionInfo(ExtractionSettings ms1, ExtractionSettings ms2)
+            {
+                var extractionInfo = ExtractionInfo.Create(ms1, ms2);
+                var fileMetaData = ResultFileMetaData.FromByteArray(new ResultFileMetaData(Array.Empty<SpectrumMetadata>())
+                    .ChangeExtractionInfo(extractionInfo).ToByteArray());
+                VerifySettings(fileMetaData.ExtractionInfo);
+
+                var stream = new MemoryStream();
+                new RawTimeIntensities(new[] { new TimeIntensities(new[] { 1f, 2 }, new[] { 3f, 4 }, null, null) }, null)
+                    .ChangeExtractionInfo(extractionInfo).WriteToStream(stream);
+                stream.Position = 0;
+                VerifySettings(RawTimeIntensities.ReadFromStream(stream).ExtractionInfo);
+
+                void VerifySettings(ExtractionInfo actual)
+                {
+                    VerifySameWindows(ms1 as LibraryExtractionSettings, actual?.GetSettings(ChromSource.ms1));
+                    VerifySameWindows(ms1 as LibraryExtractionSettings, actual?.GetSettings(ChromSource.sim));
+                    VerifySameWindows(ms2, actual?.GetSettings(ChromSource.fragment));
+                }
+            }
+
+            void VerifySameWindows(ExtractionSettings expected, ExtractionSettings actual)
+            {
+                Assert.AreEqual(expected == null, actual == null);
+                if (expected == null)
+                    return;
+                Assert.AreEqual(expected.Extractor, actual.Extractor);
+                Assert.AreEqual(expected.IsHighAccuracy, actual.IsHighAccuracy);
+                Assert.AreEqual(expected.DependsOnRetentionTime, actual.DependsOnRetentionTime);
+                foreach (double mz in new[] { 200.0, 300, 410, 600 })
+                {
+                    foreach (double retentionTime in new[] { 0.0, 10, 17, 25, 40 })
+                        Assert.AreEqual(expected.GetWindow(mz, retentionTime), actual.GetWindow(mz, retentionTime));
+                }
             }
         }
 

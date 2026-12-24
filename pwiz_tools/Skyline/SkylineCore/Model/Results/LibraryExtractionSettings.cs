@@ -20,9 +20,11 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using pwiz.BiblioSpec.IO;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Results.ProtoBuf;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -65,6 +67,13 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
+        private LibraryExtractionSettings(ExtractionParameters parameters, ChromExtractor extractor)
+        {
+            _parameters = parameters;
+            Extractor = extractor;
+            IsHighAccuracy = parameters.Windows[0].MzTolerancePpm.HasValue;
+        }
+
         public override ChromExtractor Extractor { get; }
         public override bool IsHighAccuracy { get; }
 
@@ -78,6 +87,67 @@ namespace pwiz.Skyline.Model.Results
             return Interpolate(_parameters.RetentionTimes, retentionTime,
                 timeIndex => Interpolate(_parameters.Mzs, mz,
                     mzIndex => ToExtractionWindow(_parameters.GetWindow(timeIndex, mzIndex), mz)));
+        }
+
+        public ExtractionInfoProto.Types.Settings ToProto()
+        {
+            var proto = new ExtractionInfoProto.Types.Settings { Extractor = ToProto(Extractor) };
+            proto.Mzs.AddRange(_parameters.Mzs ?? Array.Empty<double>());
+            proto.RetentionTimes.AddRange(_parameters.RetentionTimes ?? Array.Empty<double>());
+            proto.Windows.AddRange(_parameters.Windows.Select(window => new ExtractionInfoProto.Types.Window
+            {
+                MzOffset = window.MzOffset,
+                MzOffsetPpm = window.MzOffsetPpm,
+                MzTolerance = window.MzTolerance,
+                MzTolerancePpm = window.MzTolerancePpm
+            }));
+            return proto;
+        }
+
+        /// <summary>Returns null when <paramref name="proto"/> is null.</summary>
+        public static LibraryExtractionSettings FromProto(ExtractionInfoProto.Types.Settings proto)
+        {
+            if (proto == null)
+                return null;
+            var parameters = new ExtractionParameters
+            {
+                Mzs = proto.Mzs,
+                RetentionTimes = proto.RetentionTimes,
+                Windows = proto.Windows.Select(window => new ExtractionParameters.ExtractionWindow
+                {
+                    MzOffset = window.MzOffset,
+                    MzOffsetPpm = window.MzOffsetPpm,
+                    MzTolerance = window.MzTolerance,
+                    MzTolerancePpm = window.MzTolerancePpm
+                }).ToArray()
+            };
+            return new LibraryExtractionSettings(parameters, FromProto(proto.Extractor));
+        }
+
+        private static ExtractionInfoProto.Types.Extractor ToProto(ChromExtractor extractor)
+        {
+            switch (extractor)
+            {
+                case ChromExtractor.base_peak:
+                    return ExtractionInfoProto.Types.Extractor.BasePeak;
+                case ChromExtractor.closest_centroid:
+                    return ExtractionInfoProto.Types.Extractor.ClosestCentroid;
+                default:
+                    return ExtractionInfoProto.Types.Extractor.Summed;
+            }
+        }
+
+        private static ChromExtractor FromProto(ExtractionInfoProto.Types.Extractor extractor)
+        {
+            switch (extractor)
+            {
+                case ExtractionInfoProto.Types.Extractor.BasePeak:
+                    return ChromExtractor.base_peak;
+                case ExtractionInfoProto.Types.Extractor.ClosestCentroid:
+                    return ChromExtractor.closest_centroid;
+                default:
+                    return ChromExtractor.summed;
+            }
         }
 
         private static ExtractionWindow ToExtractionWindow(ExtractionParameters.ExtractionWindow window, double mz)

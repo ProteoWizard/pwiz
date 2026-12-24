@@ -46,6 +46,12 @@ namespace pwiz.Skyline.Model.Results
             return this;
         }
 
+        /// <summary>The settings for the precursors which do not have their own, or null when every precursor must.</summary>
+        public virtual ExtractionSettings FileSettings
+        {
+            get { return this; }
+        }
+
         /// <summary>Where to look for an ion of <paramref name="mz"/> in a spectrum at <paramref name="retentionTime"/> minutes.</summary>
         public abstract ExtractionWindow GetWindow(double mz, double retentionTime);
     }
@@ -53,6 +59,18 @@ namespace pwiz.Skyline.Model.Results
     /// <param name="MzOffset">The distance from the ion's m/z to the center of the window</param>
     /// <param name="Width">The full width of the window</param>
     public readonly record struct ExtractionWindow(double MzOffset, double Width);
+
+    /// <summary>Where an <see cref="ExtractionWindow"/> is for a particular ion.</summary>
+    public readonly record struct ExtractionRange(double Center, double Width)
+    {
+        public double Min { get { return Center - Width / 2; } }
+        public double Max { get { return Min + Width; } }
+
+        public bool Contains(double mz)
+        {
+            return mz >= Min && mz < Max;
+        }
+    }
 
     /// <summary>
     /// Sums the intensities in a window centered on the ion's m/z, as the mass analyzer settings of

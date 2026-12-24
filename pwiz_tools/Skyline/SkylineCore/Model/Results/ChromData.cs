@@ -86,6 +86,7 @@ namespace pwiz.Skyline.Model.Results
                 out extra, out timeIntensities);
             Extra = extra;
             TimeIntensities = RawTimeIntensities = timeIntensities;
+            ExtractionInfo = provider.GetPrecursorExtractionInfo(ProviderId);
             if (result && RawTimes.Any())
             {
                 Key = Key.ChangeOptionalTimes(RawTimes.First(), RawTimes.Last());
@@ -130,6 +131,7 @@ namespace pwiz.Skyline.Model.Results
             var newChromData = new ChromData(Key, ProviderId)
             {
                 Extra = Extra,
+                ExtractionInfo = ExtractionInfo,
             };
             newChromData.TimeIntensities = newChromData.RawTimeIntensities =
                     RawTimeIntensities.Truncate(Times[firstIndex], Times[lastIndex]);
@@ -253,6 +255,8 @@ namespace pwiz.Skyline.Model.Results
         public TransitionDocNode DocNode { get; set; }
         public int ProviderId { get; private set; }
         public TimeIntensities RawTimeIntensities { get; private set; }
+        /// <summary>How the precursor's chromatograms were extracted, if not the same way as the others in the file.</summary>
+        public ExtractionInfo ExtractionInfo { get; private set; }
         public TimeIntensities TimeIntensities { get; private set; }
         public IList<float> RawTimes { get{return RawTimeIntensities == null ? null : RawTimeIntensities.Times;} }
         public IList<float> RawIntensities { get { return RawTimeIntensities == null ? null : RawTimeIntensities.Intensities; } }

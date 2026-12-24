@@ -445,6 +445,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 PrecursorMz = fullScanInfo.ChromInfo.PrecursorMz,
                 ProductMz = fullScanInfo.ChromInfo.ProductMz,
                 ExtractionWidth = fullScanInfo.ChromInfo.ExtractionWidth,
+                Extraction = fullScanInfo.ChromInfo.ExtractionSettings,
                 IonMobilityInfo = fullScanInfo.ChromInfo.GetIonMobilityFilter(),
                 Id = transitionId
             };

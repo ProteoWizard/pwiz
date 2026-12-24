@@ -89,18 +89,30 @@ namespace pwiz.BiblioSpec.IO
         /// </summary>
         public ExtractionParameters FindExtractionParameters(int msLevel, long? refSpectraId = null)
         {
-            foreach (long? id in refSpectraId.HasValue ? new[] { refSpectraId, null } : new long?[] { null })
+            return (refSpectraId.HasValue ? FindPrecursorExtractionParameters(msLevel, refSpectraId.Value) : null)
+                   ?? FindExactExtractionParameters(msLevel, null);
+        }
+
+        /// <summary>
+        /// Like <see cref="FindExtractionParameters"/>, but null when the only parameters that apply
+        /// to the precursor are those for every precursor.
+        /// </summary>
+        public ExtractionParameters FindPrecursorExtractionParameters(int msLevel, long refSpectraId)
+        {
+            return FindExactExtractionParameters(msLevel, refSpectraId);
+        }
+
+        private ExtractionParameters FindExactExtractionParameters(int msLevel, long? refSpectraId)
+        {
+            foreach (bool isForFile in new[] { true, false })
             {
-                foreach (bool isForFile in new[] { true, false })
+                foreach (int? level in new int?[] { msLevel, null })
                 {
-                    foreach (int? level in new int?[] { msLevel, null })
-                    {
-                        var sets = _extractionSets[(id, isForFile, level)].ToArray();
-                        if (sets.Length > 1)
-                            throw new InvalidDataException(@"A library has more than one set of extraction parameters for the same source file, precursor and MS level");
-                        if (sets.Length == 1)
-                            return ExtractionParameters.FromJson(sets[0].Json);
-                    }
+                    var sets = _extractionSets[(refSpectraId, isForFile, level)].ToArray();
+                    if (sets.Length > 1)
+                        throw new InvalidDataException(@"A library has more than one set of extraction parameters for the same source file, precursor and MS level");
+                    if (sets.Length == 1)
+                        return ExtractionParameters.FromJson(sets[0].Json);
                 }
             }
             return null;

@@ -40,12 +40,19 @@ namespace pwiz.Skyline.Model.Results
         public SignedMz PrecursorMz;
         public SignedMz ProductMz;
         public double? ExtractionWidth;
+        /// <summary>
+        /// How the chromatogram was extracted, or null if it was from a window which was
+        /// <see cref="ExtractionWidth"/> wide and centered on <see cref="ProductMz"/>.
+        /// </summary>
+        public ExtractionSettings Extraction;
         public IonMobilityFilter IonMobilityInfo;
         public Identity Id;  // ID of the associated TransitionDocNode
-        public bool MatchMz(double mz)
+
+        /// <summary>The m/z values that were extracted from a spectrum at <paramref name="retentionTime"/> minutes.</summary>
+        public ExtractionRange GetExtractionRange(double retentionTime)
         {
-            return mz >= ProductMz.Value - ExtractionWidth / 2 &&
-                   mz < ProductMz.Value + ExtractionWidth / 2;
+            var window = Extraction?.GetWindow(ProductMz, retentionTime) ?? new ExtractionWindow(0, ExtractionWidth ?? 0);
+            return new ExtractionRange(ProductMz.Value + window.MzOffset, window.Width);
         }
 
         public override string ToString() // Not user facing, for debug convenience only
