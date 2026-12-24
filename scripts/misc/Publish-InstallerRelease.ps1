@@ -467,19 +467,25 @@ if ($Mode -eq 'Withdraw') {
     else {
         # Already out of the manifest, as after a withdrawal whose deleting failed: what is
         # left of it goes by the names a build gives its files
-        # With -Commit, the names a later release of the version was published under
-        $inName = if ($Commit.Length -ge 10) { "$Version-$($Commit.Substring(0, 10))" } else { $Version }
-        $candidates = "$Product-Setup-$inName.exe", "$Product-NoNetRuntime-Setup-$inName.exe", "$Product-$inName.zip",
+        # and with -Commit also by the names a later release of the version is published
+        # under, since which of the two it had is no longer recorded. Never a file of a
+        # release that stays.
+        $inNames = @($Version)
+        if ($Commit.Length -ge 10) { $inNames += "$Version-$($Commit.Substring(0, 10))" }
+        $candidates = foreach ($inName in $inNames) {
+            "$Product-Setup-$inName.exe", "$Product-NoNetRuntime-Setup-$inName.exe", "$Product-$inName.zip",
             "$Product-NoNetRuntime-$inName.zip", "$Product-$inName-win-x64.zip", "$Product-$inName-linux-x64.zip"
+        }
         try { $names = @($candidates | Where-Object { $_ -notin $kept -and (Test-Target (Join-Target $targetDir $_)) }) }
         catch { Fail "Could not look for files of $Product $Version in ${targetDir}: $($_.Exception.Message)" }
         if ($names.Count -eq 0) { Fail "$manifestTarget does not list a release $Version, and no file of it is in $targetDir" }
-        # A manifest from before releases were listed: deleting the files would leave it naming them
-        if ("$($published.version)" -eq $Version -and $listed.Count -eq 0) {
+        # A manifest that names the version without listing a release of it, as one from
+        # before releases were listed: deleting the files would leave it naming them
+        if ("$($published.version)" -eq $Version -and @($listed | Where-Object { $_.version -eq $Version }).Count -eq 0) {
             Fail "$manifestTarget names $Version as the current release without listing it, so there is nothing to go back to. Release the version that replaces it first, or correct the manifest by hand."
         }
     }
-    $remaining = Sort-Releases ($listed | Where-Object { $withdrawn -notcontains $_ })
+    $remaining = @(Sort-Releases ($listed | Where-Object { $withdrawn -notcontains $_ }))
     # The current release stays current unless it is the one withdrawn, or the manifest named none that it lists
     $currentRelease = $remaining | Where-Object {
         if ($published.commit) { "$($_.commit)" -eq "$($published.commit)" } else { "$($_.version)" -eq "$($published.version)" }
@@ -527,7 +533,7 @@ if ($Mode -eq 'Withdraw') {
         try { Remove-Target (Join-Target $targetDir $name); Write-Host "    deleted $name" }
         catch { $failed++; Write-Host "    could not delete ${name}: $($_.Exception.Message)" -ForegroundColor Red }
     }
-    if ($failed) { Fail "$Product $Version is out of $manifestName, but $failed of its files could not be deleted from $targetDir" }
+    if ($failed) { Fail "$Product $Version is out of $manifestName, but $failed of its files could not be deleted from $targetDir. Run this withdrawal again with the same arguments to delete them." }
     if ($TeamCity) { Write-Host "##teamcity[buildStatus text='$(Format-TcMessage "Withdrew $Product $Version$(if (-not $real) { ' (test release)' })")']" }
     Write-Host "Withdrew $Product $Version from $where" -ForegroundColor Green
     exit 0
@@ -774,7 +780,9 @@ else {
         $target = Join-Target $targetDir $name
         try { $existing = Get-TargetSha256 $target }
         catch { Fail "Could not check ${target}: $($_.Exception.Message)" }
-        if (-not $listedFile -and ($others.Count -gt 0 -or ($existing -and $existing -ne $file.sha256))) {
+        # Not when this build's file is already there under the build's name, as after a
+        # release that uploaded and then could not write the manifest
+        if (-not $listedFile -and $existing -ne $file.sha256 -and ($others.Count -gt 0 -or $existing)) {
             if (-not $shortCommit) { Fail "$target belongs to another release of $($info.version), and this build records no commit to tell its files apart by" }
             $name = $file.name.Replace($info.version, "$($info.version)-$shortCommit")
             $target = Join-Target $targetDir $name
@@ -786,6 +794,13 @@ else {
         if ($existing -eq $file.sha256) { Write-Host "    already there: $name"; continue }
         Fail "$target is a different file from this build's $($file.name), which is commit $($info.commit)"
     }
+    # The tag is named as the files are, so that <Product>-<version> and the files of that
+    # name are one commit even when the first release of the version was never tagged
+    if ($real -and $shortCommit -and -not $tag.EndsWith("-$shortCommit") -and @($info.files | Where-Object { $_.publishedName -ne $_.name }).Count -gt 0) {
+        $tag = "$tag-$shortCommit"
+        $tagCommit = Get-TagCommit $tag
+        if ($tagCommit -and $tagCommit -ne $info.commit) { Fail "Tag $tag is already on commit $tagCommit, not $($info.commit)" }
+    }
     $entry = [ordered]@{
         version = $info.version
         date    = (Get-Date).ToString('yyyy-MM-dd')
@@ -794,14 +809,15 @@ else {
     }
     # A rerun keeps the entry as it was published, with its date and its place in the list
     if ($same -and (Get-FileListKey $same.files) -eq (Get-FileListKey $entry.files)) { $entry = $same }
-    $releases = @(if ($same) { Sort-Releases ($earlier | ForEach-Object { if ($_ -eq $same) { $entry } else { $_ } }) }
-        else { Sort-Releases (@($entry) + $earlier) })
     # A rerun of a release that is no longer the current one of its version leaves the current one current
     $currentRelease = $entry
     if ($same -and -not $AllowOlder -and "$($published.version)" -eq $info.version -and $published.commit -and "$($published.commit)" -ne "$($info.commit)") {
         $listedCurrent = $earlier | Where-Object { "$($_.commit)" -eq "$($published.commit)" } | Select-Object -First 1
         if ($listedCurrent) { $currentRelease = $listedCurrent }
     }
+    # The current release leads the releases of its version, also one gone back to
+    $releases = @(if ($same -and $currentRelease -ne $entry) { Sort-Releases ($earlier | ForEach-Object { if ($_ -eq $same) { $entry } else { $_ } }) }
+        else { Sort-Releases (@($entry) + ($earlier | Where-Object { $_ -ne $same })) })
     $manifest = [ordered]@{ format = 1; product = $info.product; version = "$($currentRelease.version)"; commit = "$($currentRelease.commit)"; releases = $releases }
     if ($published) { foreach ($property in $published.PSObject.Properties) { if (-not $manifest.Contains($property.Name)) { $manifest[$property.Name] = $property.Value } } }
     $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $manifestPath -Encoding utf8NoBOM
