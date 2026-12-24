@@ -177,6 +177,8 @@ namespace pwiz.Skyline.Model
         [Category("MatchInfo")] public string dotp { get; set; }
         [Category("MatchInfo")] public string idotp { get; set; }
         [Category("MatchInfo")] public string rdotp { get; set; }
+        [Category("MatchInfo")] public string ExtractionWindowTargetMz { get; set; }
+        [Category("MatchInfo")] public string ExtractionWindowWidth { get; set; }
 
         public void SetFileName(string fileName)
         {

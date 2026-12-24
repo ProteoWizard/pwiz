@@ -24,8 +24,10 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.BiblioSpec.IO;
+using pwiz.MSGraph;
 using pwiz.Skyline.FileUI;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Model.Results;
 using pwiz.SkylineTestUtil;
 using ZedGraph;
@@ -40,12 +42,12 @@ namespace pwiz.SkylineTestFunctional
     public class FullScanLibraryExtractionTest : AbstractFunctionalTestEx
     {
         private const string DATA_FILE_NAME = "Dora_10152022_DIA_HeLa_100pct_A02_27";
-        // The windows of the file move with retention time, and are wide enough to be seen
+        // The windows of the file move with retention time, and are wide enough to have several centroids in them
         private const double OFFSET_PPM_PER_MINUTE = 1;
-        private const double TOLERANCE_PPM = 40;
+        private const double TOLERANCE_PPM = 500;
         // One precursor has its own window, but only for MS1
         private const double PRECURSOR_OFFSET_PPM = -25;
-        private const double PRECURSOR_TOLERANCE_PPM = 30;
+        private const double PRECURSOR_TOLERANCE_PPM = 400;
 
         private double _precursorMz;
 
@@ -173,6 +175,7 @@ namespace pwiz.SkylineTestFunctional
         private void VerifyFullScanGraph()
         {
             var document = SkylineWindow.Document;
+            var extractorsWithChoice = new HashSet<ChromExtractor>();
             foreach (var nodePep in document.Molecules)
             {
                 foreach (var nodeGroup in nodePep.TransitionGroups)
@@ -194,11 +197,65 @@ namespace pwiz.SkylineTestFunctional
                             {
                                 SkylineWindow.GraphFullScan.SetZoom(true);
                                 VerifyExtractionBoxes(transitions.Select(nodeTran => GetExpectedRange(nodeGroup, nodeTran, time)).ToArray());
+                                int transitionIndex = 0;
+                                foreach (var nodeTran in transitions)
+                                {
+                                    var extractor = HasOwnSettings(nodeGroup, nodeTran) ? ChromExtractor.base_peak : ChromExtractor.closest_centroid;
+                                    if (VerifyHighlightedPeak(transitionIndex++, GetExpectedRange(nodeGroup, nodeTran, time), extractor))
+                                        extractorsWithChoice.Add(extractor);
+                                }
                             });
+                            VerifyProperties(nodeGroup, transitions.ToArray(), time);
                         }
                     }
                 }
             }
+            CollectionAssert.AreEquivalent(new[] { ChromExtractor.base_peak, ChromExtractor.closest_centroid }, extractorsWithChoice.ToArray());
+        }
+
+        /// <summary>
+        /// Verifies that only the centroid whose intensity is in the chromatogram has the color of the
+        /// transition. Returns true if there were others in the window.
+        /// </summary>
+        private static bool VerifyHighlightedPeak(int transitionIndex, ExtractionRange range, ChromExtractor extractor)
+        {
+            // There is a curve for each transition, and then one for the rest of the points
+            var curves = SkylineWindow.GraphFullScan.ZedGraphControl.GraphPane.CurveList.Select(curve => ((MSPointList)curve.Points).FullList).ToArray();
+            var pointsInRange = curves.SelectMany(points => points).Where(point => range.Contains(point.X)).ToArray();
+            var expected = extractor == ChromExtractor.base_peak
+                ? pointsInRange.OrderByDescending(point => point.Y).FirstOrDefault()
+                : pointsInRange.OrderBy(point => Math.Abs(point.X - range.Center)).FirstOrDefault();
+            Assert.AreEqual(expected?.X, curves[transitionIndex].SingleOrDefault()?.X);
+            return pointsInRange.Length > 1;
+        }
+
+        /// <summary>
+        /// Verifies that the property sheet describes the window of the transition selected in the
+        /// Targets tree, and has nothing about it when a precursor is selected.
+        /// </summary>
+        private void VerifyProperties(TransitionGroupDocNode nodeGroup, TransitionDocNode[] transitions, double retentionTime)
+        {
+            var precursorPath = SkylineWindow.SelectedPath;
+            VerifyWindowProperties(null);
+            foreach (var nodeTran in transitions)
+            {
+                RunUI(() => SkylineWindow.SelectedPath = new IdentityPath(precursorPath, nodeTran.Id));
+                WaitForGraphs();
+                VerifyWindowProperties(GetExpectedRange(nodeGroup, nodeTran, retentionTime));
+            }
+            RunUI(() => SkylineWindow.SelectedPath = precursorPath);
+            WaitForGraphs();
+            VerifyWindowProperties(null);
+        }
+
+        private static void VerifyWindowProperties(ExtractionRange? expectedRange)
+        {
+            RunUI(() =>
+            {
+                var properties = (FullScanProperties)SkylineWindow.GraphFullScan.MsGraphExtension.PropertiesSheet.SelectedObject;
+                Assert.AreEqual(expectedRange?.Center.ToString(Formats.Mz), properties.ExtractionWindowTargetMz);
+                Assert.AreEqual(expectedRange?.Width.ToString(Formats.Mz), properties.ExtractionWindowWidth);
+            });
         }
 
         private static void VerifyExtractionBoxes(ExtractionRange[] expectedRanges)

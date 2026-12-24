@@ -319,6 +319,18 @@
   <data name="Description_HighEnergyOffset" xml:space="preserve">
     <value>High Energy Offset used to obtain the MS2 spectrum.</value>
   </data>
+  <data name="ExtractionWindowTargetMz" xml:space="preserve">
+    <value>Extraction Window Target m/z</value>
+  </data>
+  <data name="Description_ExtractionWindowTargetMz" xml:space="preserve">
+    <value>Center of the m/z range extracted from this spectrum for the selected transition.</value>
+  </data>
+  <data name="ExtractionWindowWidth" xml:space="preserve">
+    <value>Extraction Window Width</value>
+  </data>
+  <data name="Description_ExtractionWindowWidth" xml:space="preserve">
+    <value>Full width of the m/z range extracted from this spectrum for the selected transition.</value>
+  </data>
   <data name="dotp" xml:space="preserve">
     <value>Library Dot Product</value>
   </data>

@@ -27,6 +27,8 @@ namespace pwiz.Skyline.Model.Results
         public double MeanMassError { get; set; }
         /// <summary>How far from the target the point chosen by <see cref="ChromExtractor.closest_centroid"/> is.</summary>
         public double ClosestDistance { get; set; } = double.MaxValue;
+        /// <summary>The m/z of the point that was used, or null if there was none or if they were summed.</summary>
+        public double? SelectedMz { get; private set; }
         bool _highAcc;
         ChromExtractor _extractor;
         private double _targetMz;
@@ -49,6 +51,7 @@ namespace pwiz.Skyline.Model.Results
                 {
                     ClosestDistance = distance;
                     TotalIntensity = intensity;
+                    SelectedMz = mz;
                     MeanMassError = _highAcc ? mz - _targetMz : 0;
                 }
                 return;
@@ -59,6 +62,7 @@ namespace pwiz.Skyline.Model.Results
             else if (intensity > TotalIntensity)
             {
                 TotalIntensity = intensity;
+                SelectedMz = mz;
                 MeanMassError = 0;
             }
 
