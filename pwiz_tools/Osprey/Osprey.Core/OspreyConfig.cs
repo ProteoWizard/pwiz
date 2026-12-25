@@ -360,6 +360,11 @@ namespace pwiz.Osprey.Core
         /// with it, which it refuses. Null when it is alone, as it must be.
         /// </summary>
         public string UpdateCommandNotAlone { get; set; }
+        /// <summary>
+        /// What else was on the command line when <see cref="UpdateCommandNotAlone"/> is set,
+        /// for the message that refuses it.
+        /// </summary>
+        public IList<string> UpdateCommandOtherArguments { get; set; }
 
         /// <summary>
         /// --keep-scores-parquet: also write each run's features - every scalar and feature

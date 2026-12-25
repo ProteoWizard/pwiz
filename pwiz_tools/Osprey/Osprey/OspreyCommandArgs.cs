@@ -881,8 +881,12 @@ namespace pwiz.Osprey
             config.CommandLine = CommandLineText.Format(@"Osprey", args);
             if (config.UpdateCommand.HasValue && (commandLineParser.SeenArguments.Count > 1 || parser._inputFiles.Count > 0))
             {
-                config.UpdateCommandNotAlone = commandLineParser.SeenArguments.First(arg =>
-                    ReferenceEquals(arg, ARG_CHECK_FOR_UPDATE) || ReferenceEquals(arg, ARG_UPDATE) || ReferenceEquals(arg, ARG_UPDATE_NOTICE)).ArgumentText;
+                var updateArgument = commandLineParser.SeenArguments.First(arg =>
+                    ReferenceEquals(arg, ARG_CHECK_FOR_UPDATE) || ReferenceEquals(arg, ARG_UPDATE) || ReferenceEquals(arg, ARG_UPDATE_NOTICE));
+                config.UpdateCommandNotAlone = updateArgument.ArgumentText;
+                config.UpdateCommandOtherArguments = commandLineParser.SeenArguments
+                    .Where(arg => !ReferenceEquals(arg, updateArgument)).Select(arg => arg.ArgumentText)
+                    .Concat(parser._inputFiles).ToArray();
             }
             librarySettings = parser.InterpretLibraryBuild(config);
             return config;

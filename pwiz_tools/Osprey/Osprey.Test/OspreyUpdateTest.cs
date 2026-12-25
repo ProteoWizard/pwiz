@@ -195,9 +195,10 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(Path.Combine(folder, installerName), checker.InstallerRun);
                 Assert.AreEqual(@"/TEST=" + NEWER_VERSION, checker.InstallerArguments);
 
-                // Beside other arguments a command is refused rather than run without them
+                // Beside other arguments a command is refused rather than run without them,
+                // and the message names what else it found
                 StringAssert.Contains(RunArguments(Program.EXIT_CODE_FAILURE_TO_START, updateArgument, OspreyCommandArgs.ARG_NO_PREFILTER.ArgumentText),
-                    string.Format(MessageResources.CommandLineUpdate_WriteNotAlone_Error___0__must_be_the_only_argument_on_the_command_line_, updateArgument));
+                    CommandLineUpdate.GetNotAloneText(updateArgument, new[] { OspreyCommandArgs.ARG_NO_PREFILTER.ArgumentText }));
 
                 // A version already installed beside this one is neither installed again nor told of
                 string besideFolder = Path.Combine(folder, @"beside");

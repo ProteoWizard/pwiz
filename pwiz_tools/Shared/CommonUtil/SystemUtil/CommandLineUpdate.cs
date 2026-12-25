@@ -347,10 +347,16 @@ namespace pwiz.Common.SystemUtil
         /// <summary>
         /// For a command about newer versions beside other arguments: it is refused rather
         /// than run without them, or with them while an installer replaces the program.
+        /// The message names what else was found, so that nobody has to guess at it.
         /// </summary>
-        public static void WriteNotAlone(TextWriter writer, string argumentText)
+        public static void WriteNotAlone(TextWriter writer, string argumentText, IEnumerable<string> otherArguments)
         {
-            writer.WriteLine(MessageResources.CommandLineUpdate_WriteNotAlone_Error___0__must_be_the_only_argument_on_the_command_line_, argumentText);
+            writer.WriteLine(GetNotAloneText(argumentText, otherArguments));
+        }
+
+        public static string GetNotAloneText(string argumentText, IEnumerable<string> otherArguments)
+        {
+            return string.Format(MessageResources.CommandLineUpdate_GetNotAloneText_Error___0__must_be_the_only_argument_on_the_command_line__Also_found___1_, argumentText, string.Join(@" ", otherArguments));
         }
 
         public static void WriteNotInBatch(TextWriter writer, string argumentText)
@@ -377,8 +383,14 @@ namespace pwiz.Common.SystemUtil
             }
             catch (Exception x)
             {
-                writer.WriteLine(MessageResources.CommandLineUpdate_TryGetNewerVersion_Error__Failed_to_check_for_a_newer_version_of__0____1_,
-                    _checker.ProductName, x.Message);
+                string notPublished = _checker.GetNotPublishedText(x);
+                if (notPublished != null)
+                    writer.WriteLine(MessageResources.CommandLineUpdate_TryGetNewerRelease_Error___0_, notPublished);
+                else
+                {
+                    writer.WriteLine(MessageResources.CommandLineUpdate_TryGetNewerVersion_Error__Failed_to_check_for_a_newer_version_of__0____1_,
+                        _checker.ProductName, x.Message);
+                }
                 return false;
             }
 

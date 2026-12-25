@@ -489,6 +489,15 @@ namespace pwiz.Common.CommonResources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Error: {0}.
+        /// </summary>
+        public static string CommandLineUpdate_TryGetNewerRelease_Error___0_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_TryGetNewerRelease_Error___0_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Error: Failed to check for a newer version of {0}: {1}.
         /// </summary>
         public static string CommandLineUpdate_TryGetNewerVersion_Error__Failed_to_check_for_a_newer_version_of__0____1_ {
@@ -624,11 +633,11 @@ namespace pwiz.Common.CommonResources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Error: {0} must be the only argument on the command line..
+        ///   Looks up a localized string similar to Error: {0} must be the only argument on the command line. Also found: {1}.
         /// </summary>
-        public static string CommandLineUpdate_WriteNotAlone_Error___0__must_be_the_only_argument_on_the_command_line_ {
+        public static string CommandLineUpdate_GetNotAloneText_Error___0__must_be_the_only_argument_on_the_command_line__Also_found___1_ {
             get {
-                return ResourceManager.GetString("CommandLineUpdate_WriteNotAlone_Error___0__must_be_the_only_argument_on_the_command_line_", resourceCulture);
+                return ResourceManager.GetString("CommandLineUpdate_GetNotAloneText_Error___0__must_be_the_only_argument_on_the_command_line__Also_found___1_", resourceCulture);
             }
         }
         
@@ -659,6 +668,15 @@ namespace pwiz.Common.CommonResources {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to No release of {0} has been published at {1}.
+        /// </summary>
+        public static string PublishedVersionChecker_GetNotPublishedText_No_release_of__0__has_been_published_at__1_ {
+            get {
+                return ResourceManager.GetString("PublishedVersionChecker_GetNotPublishedText_No_release_of__0__has_been_published_at__1_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to The {0} step could not reload its results from the intermediate files (exit code {1})..
         /// </summary>

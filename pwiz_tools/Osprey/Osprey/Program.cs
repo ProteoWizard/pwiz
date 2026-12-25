@@ -318,7 +318,7 @@ namespace pwiz.Osprey
                     {
                         if (config.UpdateCommandNotAlone != null)
                         {
-                            CommandLineUpdate.WriteNotAlone(_out, config.UpdateCommandNotAlone);
+                            CommandLineUpdate.WriteNotAlone(_out, config.UpdateCommandNotAlone, config.UpdateCommandOtherArguments);
                             return EXIT_CODE_FAILURE_TO_START;
                         }
                         // What it says is the answer, so no notice of the same thing after it

@@ -223,10 +223,10 @@ namespace pwiz.SkylineTest
                 Assert.AreEqual(string.Empty, GetNotice(installed));
                 using (HttpClientTestHelper.SimulateHttp404())
                 {
-                    // The failure names the product, ahead of whatever the server said
-                    string failed = string.Format(
-                        MessageResources.CommandLineUpdate_TryGetNewerVersion_Error__Failed_to_check_for_a_newer_version_of__0____1_,
-                        productName, string.Empty);
+                    // No manifest in the folder: nothing has been released, and the message
+                    // names the product, ahead of where it looked
+                    string failed = string.Format(MessageResources.CommandLineUpdate_TryGetNewerRelease_Error___0_, string.Format(
+                        MessageResources.PublishedVersionChecker_GetNotPublishedText_No_release_of__0__has_been_published_at__1_, productName, string.Empty));
                     AssertEx.Contains(RunCommand(false, checkArgument), failed);
                     AssertEx.Contains(RunCommand(false, updateArgument), failed);
                 }
@@ -266,7 +266,9 @@ namespace pwiz.SkylineTest
                 AssertEx.Contains(RunCommand(offArgument),
                     MessageResources.CommandLineUpdate_SetOff_The_notice_of_a_newer_version_is_off_);
                 Assert.AreEqual(string.Empty, GetNotice(installed));
-                AssertEx.Contains(RunCommand(CommandArgs.ARG_UPDATE_NOTICE + CommandArgs.ARG_VALUE_UPDATE_NOTICE_ON),
+                // With the screen width SkylineCmd adds at a terminal, a command is still alone
+                AssertEx.Contains(RunCommand(CommandArgs.ARG_INTERNAL_SCREEN_WIDTH + @"100",
+                        CommandArgs.ARG_UPDATE_NOTICE + CommandArgs.ARG_VALUE_UPDATE_NOTICE_ON),
                     MessageResources.CommandLineUpdate_SetOff_The_notice_of_a_newer_version_is_on_);
                 AssertEx.Contains(GetNotice(installed), available);
 
@@ -277,9 +279,9 @@ namespace pwiz.SkylineTest
                     // replaced the program
                     foreach (var argument in new[] { checkArgument, updateArgument, offArgument })
                     {
-                        AssertEx.Contains(RunCommand(false, argument, CommandArgs.ARG_VERSION.ArgumentText), string.Format(
-                            MessageResources.CommandLineUpdate_WriteNotAlone_Error___0__must_be_the_only_argument_on_the_command_line_,
-                            argument.Split('=')[0]));
+                        // The message names what else it found
+                        AssertEx.Contains(RunCommand(false, argument, CommandArgs.ARG_VERSION.ArgumentText),
+                            CommandLineUpdate.GetNotAloneText(argument.Split('=')[0], new[] { CommandArgs.ARG_VERSION.ArgumentText }));
                     }
                     string batchPath = Path.Combine(Path.GetTempPath(), @"UpdateNoticeTest.batch.txt");
                     File.WriteAllText(batchPath, updateArgument);

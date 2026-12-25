@@ -115,7 +115,8 @@ namespace pwiz.Skyline
                     Debug.WriteLine($@"Failed to check for an update: {ex.Message}");
                     return;
                 }
-                MessageDlg.ShowWithException(ParentWindow,
+                // No manifest in the folder says nothing was released, rather than that the check failed
+                MessageDlg.ShowWithException(ParentWindow, Checker.GetNotPublishedText(ex) ??
                     Resources.UpgradeManager_updateCheck_Complete_Failed_attempting_to_check_for_an_upgrade_, ex);
                 // Show no upgrade found message to allow a user to turn off or on this checking
                 ShowUpgradeForm(null, false);

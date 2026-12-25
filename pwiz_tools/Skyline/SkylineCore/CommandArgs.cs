@@ -413,11 +413,11 @@ namespace pwiz.Skyline
         /// rather than run without them, or with them while an installer replaces the
         /// program. One that fails has reported its error, and ends the run as a failure.
         /// </summary>
-        private bool RunUpdateCommand(Func<CommandLineUpdate, bool> command, int argumentCount)
+        private bool RunUpdateCommand(Func<CommandLineUpdate, bool> command, IList<string> otherArguments)
         {
-            if (argumentCount > 1)
+            if (otherArguments.Count > 0)
             {
-                CommandLineUpdate.WriteNotAlone(_out, _updateArgument.ArgumentText);
+                CommandLineUpdate.WriteNotAlone(_out, _updateArgument.ArgumentText, otherArguments);
                 UsageShown = false; // A failure, whatever came with it
                 return false;
             }
@@ -2874,7 +2874,12 @@ namespace pwiz.Skyline
             if (!parser.Parse(this, args))
                 return false;
             if (_updateCommand != null)
-                return RunUpdateCommand(_updateCommand, parser.SeenArguments.Count);
+            {
+                // Not counting the screen width, which SkylineCmd adds itself at a terminal
+                return RunUpdateCommand(_updateCommand, parser.SeenArguments
+                    .Where(argument => !ReferenceEquals(argument, _updateArgument) && !ReferenceEquals(argument, ARG_INTERNAL_SCREEN_WIDTH))
+                    .Select(argument => argument.ArgumentText).ToArray());
+            }
             foreach (var seenArgument in parser.SeenArguments)
                 _seenArguments.Add(seenArgument);
 

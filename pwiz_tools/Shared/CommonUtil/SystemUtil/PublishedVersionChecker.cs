@@ -23,6 +23,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Security.Cryptography;
 using Newtonsoft.Json.Linq;
 using pwiz.Common.CommonResources;
@@ -88,6 +89,18 @@ namespace pwiz.Common.SystemUtil
         {
             string folderUrl = InstallUrl.EndsWith(@"/") ? InstallUrl : InstallUrl + @"/";
             return new Uri(folderUrl + Uri.EscapeDataString(fileName));
+        }
+
+        /// <summary>
+        /// For a check that failed because the folder has no manifest for this product, which
+        /// is what a product with no release yet looks like: text that says so and where it
+        /// looked. Null for any other failure.
+        /// </summary>
+        public string GetNotPublishedText(Exception exception)
+        {
+            if (!(exception is NetworkRequestException { StatusCode: HttpStatusCode.NotFound }))
+                return null;
+            return string.Format(MessageResources.PublishedVersionChecker_GetNotPublishedText_No_release_of__0__has_been_published_at__1_, ProductName, InstallUrl);
         }
 
         /// <summary>
