@@ -107,10 +107,11 @@ namespace pwiz.SkylineTestFunctional
             OpenDocument(DOCUMENT_NAME);
 
             string testGuid = @"test-" + Guid.NewGuid();
-            var server = new JsonToolServer(testGuid);
+            var dispatcher = new JsonRpcDispatcher(testGuid);
+            var server = new JsonToolServer(dispatcher, CancellationToken.None);
 
             // Read-only tools
-            TestDispatch(server);
+            TestDispatch(dispatcher);
             TestDocumentInfo(server);
             TestSelection(server);
             TestLocations(server);
@@ -123,7 +124,7 @@ namespace pwiz.SkylineTestFunctional
             TestDocumentSettings(server);
             TestAvailableTutorials(server);
             TestCliHelp(server);
-            TestDiagnosticLogging(server);
+            TestDiagnosticLogging(dispatcher);
             TestOpenForms(server);
             TestScreenCapturePermissionDlg(server);
             TestFormImage(server);
@@ -335,7 +336,7 @@ namespace pwiz.SkylineTestFunctional
         /// <summary>
         /// get_value on a check box is the only verb whose result crosses the wire as a JSON bool, and the
         /// client has to unwrap that kind as well as a string, a number and an object. Every other test drives
-        /// the server in process (Program.MainJsonToolServer), which hands back the raw object and so never
+        /// the server in process, which hands back the raw object and so never
         /// exercises the client's unwrapping at all -- this one goes through a real pipe client, the way an
         /// external tool does.
         /// </summary>
@@ -350,12 +351,12 @@ namespace pwiz.SkylineTestFunctional
             // the UI language.
             var raggedEnds = server.GetControls(settingsId).First(c => c.Name == @"cbRaggedEnds").Path;
 
-            // A listening server of its own: the shared one is driven through HandleRequest and never started,
-            // and starting it here would leave a live pipe thread behind for whatever runs next.
-            using (var pipeServer = new JsonToolServer(@"test-client-" + Guid.NewGuid()))
+            // A dispatcher of its own: the shared one is driven through HandleRequest and never started, and starting
+            // it here would leave a live pipe thread behind for whatever runs next.
+            using (var clientDispatcher = new JsonRpcDispatcher(@"test-client-" + Guid.NewGuid()))
             {
-                pipeServer.Start();
-                using (var client = SkylineJsonToolClient.Connect(pipeServer.PipeName))
+                clientDispatcher.Start();
+                using (var client = SkylineJsonToolClient.Connect(clientDispatcher.PipeName))
                 {
                     // Both states, so neither JsonValueKind.True nor False falls through to GetString().
                     foreach (bool expected in new[] { true, false })
@@ -389,11 +390,11 @@ namespace pwiz.SkylineTestFunctional
             string connectionFilePath;
             // A GUID, as $(SkylineConnection) gives a tool
             string connectionName = Guid.NewGuid().ToString();
-            using (var pipeServer = new JsonToolServer(connectionName))
+            using (var clientDispatcher = new JsonRpcDispatcher(connectionName))
             {
-                pipeServer.Start();
-                connectionFilePath = JsonToolConstants.GetConnectionFilePath(pipeServer.PipeName);
-                using (var client = SkylineJsonToolClient.Connect(pipeServer.PipeName))
+                clientDispatcher.Start();
+                connectionFilePath = JsonToolConstants.GetConnectionFilePath(clientDispatcher.PipeName);
+                using (var client = SkylineJsonToolClient.Connect(clientDispatcher.PipeName))
                 {
                     var status = JObject.Parse(client.StartMcpConnection());
                     AssertEx.AreEqual(@"started", (string) status[nameof(JsonToolConstants.JSON.status)]);
@@ -410,18 +411,18 @@ namespace pwiz.SkylineTestFunctional
                 AssertEx.AreEqual(processId, fromArguments.Call(client => client.GetProcessId()));
                 var running = SkylineSession.FindRunning();
                 Assert.IsNotNull(running, @"SkylineSession.FindRunning did not find the connection file.");
-                AssertEx.AreEqual(pipeServer.PipeName, running.PipeName);
+                AssertEx.AreEqual(clientDispatcher.PipeName, running.PipeName);
             }
-            Assert.IsFalse(File.Exists(connectionFilePath), @"Disposing the server left its connection file behind.");
+            Assert.IsFalse(File.Exists(connectionFilePath), @"Disposing the dispatcher left its connection file behind.");
         }
 
         /// <summary>
         /// Test the HandleRequest dispatch path that the MCP server uses over the named pipe.
         /// </summary>
-        private void TestDispatch(JsonToolServer server)
+        private void TestDispatch(JsonRpcDispatcher dispatcher)
         {
             // Helper to build a JSON-RPC 2.0 request like the MCP server sends
-            string buildRequest(string method, params string[] args)
+            JObject buildRequest(string method, params string[] args)
             {
                 var obj = new JObject
                 {
@@ -431,12 +432,11 @@ namespace pwiz.SkylineTestFunctional
                 };
                 if (args.Length > 0)
                     obj[nameof(JSON_RPC.@params)] = new JArray(args);
-                return obj.ToString();
+                return obj;
             }
 
             // Successful call: GetVersion (0-arg method)
-            string versionResponse = server.HandleRequest(
-                Encoding.UTF8.GetBytes(buildRequest(nameof(IJsonToolService.GetVersion))));
+            string versionResponse = dispatcher.HandleRequest(buildRequest(nameof(IJsonToolService.GetVersion)));
             var versionResult = JObject.Parse(versionResponse);
             AssertEx.AreEqual(JsonToolConstants.JSONRPC_VERSION,
                 (string)versionResult[nameof(JSON_RPC.jsonrpc)]);
@@ -444,30 +444,28 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.Contains((string)versionResult[nameof(JSON_RPC.result)], Install.Version);
 
             // Successful call: GetSelectedElementLocator (1-arg method with default)
-            string locatorResponse = server.HandleRequest(
-                Encoding.UTF8.GetBytes(buildRequest(nameof(IJsonToolService.GetSelectedElementLocator), @"Molecule")));
+            string locatorResponse = dispatcher.HandleRequest(
+                buildRequest(nameof(IJsonToolService.GetSelectedElementLocator), @"Molecule"));
             var locatorResult = JObject.Parse(locatorResponse);
             Assert.IsNotNull(locatorResult[nameof(JSON_RPC.result)]);
 
             // Error: unknown method (caught by Dispatch, returned as error JSON)
-            string unknownResponse = server.HandleRequest(
-                Encoding.UTF8.GetBytes(buildRequest(@"NotARealMethod")));
+            string unknownResponse = dispatcher.HandleRequest(buildRequest(@"NotARealMethod"));
             var unknownResult = JObject.Parse(unknownResponse);
             Assert.IsNotNull(unknownResult[nameof(JSON_RPC.error)]);
             AssertEx.AreEqual(JsonToolConstants.ERROR_METHOD_NOT_FOUND,
                 (int)unknownResult[nameof(JSON_RPC.error)]?[nameof(JSON_RPC.code)]);
 
             // Error: too few arguments for a method that requires them
-            string tooFewResponse = server.HandleRequest(
-                Encoding.UTF8.GetBytes(buildRequest(nameof(IJsonToolService.ExportReport))));
+            string tooFewResponse = dispatcher.HandleRequest(buildRequest(nameof(IJsonToolService.ExportReport)));
             var tooFewResult = JObject.Parse(tooFewResponse);
             Assert.IsNotNull(tooFewResult[nameof(JSON_RPC.error)]);
             AssertEx.AreEqual(JsonToolConstants.ERROR_INVALID_PARAMS,
                 (int)tooFewResult[nameof(JSON_RPC.error)]?[nameof(JSON_RPC.code)]);
 
             // Error: malformed JSON request
-            string badJsonResponse = server.HandleRequest(
-                Encoding.UTF8.GetBytes(@"not json at all"));
+            string badJsonResponse = dispatcher.HandleRequest(
+                Encoding.UTF8.GetBytes(@"not json at all"), CancellationToken.None);
             var badJsonResult = JObject.Parse(badJsonResponse);
             Assert.IsNotNull(badJsonResult[nameof(JSON_RPC.error)]);
 
@@ -478,8 +476,7 @@ namespace pwiz.SkylineTestFunctional
                 [nameof(JSON_RPC.method)] = nameof(IJsonToolService.GetVersion),
                 [nameof(JSON_RPC.id)] = 1
             };
-            string noParamsResponse = server.HandleRequest(
-                Encoding.UTF8.GetBytes(noParamsRequest.ToString()));
+            string noParamsResponse = dispatcher.HandleRequest(noParamsRequest);
             var noParamsResult = JObject.Parse(noParamsResponse);
             Assert.IsNotNull(noParamsResult[nameof(JSON_RPC.result)]);
         }
@@ -1432,10 +1429,10 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(iwBefore, GetImmediateWindowText());
         }
 
-        private void TestDiagnosticLogging(JsonToolServer server)
+        private void TestDiagnosticLogging(JsonRpcDispatcher dispatcher)
         {
             // Helper to build a JSON-RPC 2.0 request with optional logging
-            byte[] buildRequest(string method, bool log, params string[] args)
+            JObject buildRequest(string method, bool log, params string[] args)
             {
                 var obj = new JObject
                 {
@@ -1447,26 +1444,23 @@ namespace pwiz.SkylineTestFunctional
                     obj[nameof(JSON_RPC.@params)] = new JArray(args);
                 if (log)
                     obj[nameof(JSON_RPC._log)] = true;
-                return Encoding.UTF8.GetBytes(obj.ToString());
+                return obj;
             }
 
             // Logging disabled by default - no _log field in response
-            string normalResult = server.HandleRequest(
-                buildRequest(nameof(IJsonToolService.GetVersion), false));
+            string normalResult = dispatcher.HandleRequest(buildRequest(nameof(IJsonToolService.GetVersion), false));
             var normalJson = JObject.Parse(normalResult);
             Assert.IsNotNull(normalJson[nameof(JSON_RPC.result)]);
             Assert.IsNull(normalJson[nameof(JSON_RPC._log)]);
 
             // Logging enabled but GetVersion has no Log() calls - no _log field
-            string loggedResult = server.HandleRequest(
-                buildRequest(nameof(IJsonToolService.GetVersion), true));
+            string loggedResult = dispatcher.HandleRequest(buildRequest(nameof(IJsonToolService.GetVersion), true));
             var loggedJson = JObject.Parse(loggedResult);
             Assert.IsNotNull(loggedJson[nameof(JSON_RPC.result)]);
             Assert.IsNull(loggedJson[nameof(JSON_RPC._log)]);
 
             // Error response without logging - no _log field
-            string errorResult = server.HandleRequest(
-                buildRequest(@"NotARealMethod", false));
+            string errorResult = dispatcher.HandleRequest(buildRequest(@"NotARealMethod", false));
             var errorJson = JObject.Parse(errorResult);
             Assert.IsNotNull(errorJson[nameof(JSON_RPC.error)]);
             Assert.IsNull(errorJson[nameof(JSON_RPC._log)]);
@@ -1483,8 +1477,7 @@ namespace pwiz.SkylineTestFunctional
                 [nameof(JSON_RPC._log)] = true,
                 [nameof(JSON_RPC.id)] = 1
             };
-            string reportResult = server.HandleRequest(
-                Encoding.UTF8.GetBytes(reportRequest.ToString()));
+            string reportResult = dispatcher.HandleRequest(reportRequest);
             var reportResultJson = JObject.Parse(reportResult);
             Assert.IsNotNull(reportResultJson[nameof(JSON_RPC.result)]);
             string logContent = (string)reportResultJson[nameof(JSON_RPC._log)];
@@ -1502,8 +1495,7 @@ namespace pwiz.SkylineTestFunctional
                     JsonToolConstants.CULTURE_INVARIANT),
                 [nameof(JSON_RPC.id)] = 1
             };
-            string noLogResult = server.HandleRequest(
-                Encoding.UTF8.GetBytes(noLogRequest.ToString()));
+            string noLogResult = dispatcher.HandleRequest(noLogRequest);
             var noLogResultJson = JObject.Parse(noLogResult);
             Assert.IsNotNull(noLogResultJson[nameof(JSON_RPC.result)]);
             Assert.IsNull(noLogResultJson[nameof(JSON_RPC._log)]);

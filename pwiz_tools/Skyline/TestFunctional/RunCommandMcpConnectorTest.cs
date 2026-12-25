@@ -58,7 +58,7 @@ namespace pwiz.SkylineTestFunctional
         protected override void DoTest()
         {
             StartToolService();
-            string pipeName = Program.MainJsonToolServer.PipeName;
+            string pipeName = Program.MainJsonRpcDispatcher.PipeName;
             RunCommandsAtTheSameTime(pipeName);
             CancelExport();
             RunCommandInAnotherLanguage(pipeName);

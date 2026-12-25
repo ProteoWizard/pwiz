@@ -19,6 +19,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls.Graphs;
@@ -54,7 +55,8 @@ namespace pwiz.SkylineTestFunctional
             FindNode("453");
             WaitForGraphs();
 
-            using var server = new JsonToolServer(@"test-" + Guid.NewGuid());
+            var server = new JsonToolServer(new JsonRpcDispatcher(@"test-" + Guid.NewGuid()),
+                CancellationToken.None);
             var startLocator = server.GetSelection().Locators.Single();
             IdentityPath precursorPath = null;
             RunUI(() =>

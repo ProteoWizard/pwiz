@@ -50,7 +50,7 @@ namespace pwiz.SkylineTestFunctional
         protected override void DoTest()
         {
             StartToolService();
-            using (var client = SkylineJsonToolClient.Connect(Program.MainJsonToolServer.PipeName))
+            using (var client = SkylineJsonToolClient.Connect(Program.MainJsonRpcDispatcher.PipeName))
             {
                 TestNothingRunning(client);
                 TestJobListedAndCancelled(client);

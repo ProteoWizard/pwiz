@@ -343,7 +343,7 @@ namespace pwiz.Skyline
                 if (Settings.Default.EnableMcpAutoConnect || AiConnector)
                 {
                     StartToolService();
-                    MainJsonToolServer.WriteConnectionInfo();
+                    MainJsonRpcDispatcher.WriteConnectionInfo();
                 }
 
                 // Careful, a throw out of the SkylineWindow constructor without this
@@ -548,10 +548,10 @@ namespace pwiz.Skyline
         /// </summary>
         public static void StartToolService()
         {
-            if (MainJsonToolServer == null)
+            if (MainJsonRpcDispatcher == null)
             {
-                MainJsonToolServer = new JsonToolServer(ProgramContext.MainToolServiceName);
-                MainJsonToolServer.Start();
+                MainJsonRpcDispatcher = new JsonRpcDispatcher(ProgramContext.MainToolServiceName);
+                MainJsonRpcDispatcher.Start();
             }
             if (MainWindow != null && MainToolService == null)
             {
@@ -563,10 +563,10 @@ namespace pwiz.Skyline
 
         public static void StopToolService()
         {
-            if (MainJsonToolServer != null)
+            if (MainJsonRpcDispatcher != null)
             {
-                MainJsonToolServer.Dispose();
-                MainJsonToolServer = null;
+                MainJsonRpcDispatcher.Dispose();
+                MainJsonRpcDispatcher = null;
             }
             if (MainToolService != null)
             {
@@ -691,7 +691,7 @@ namespace pwiz.Skyline
 
         private static readonly object _unhandledExceptionLock = new object();
         public static ToolService MainToolService;
-        public static JsonToolServer MainJsonToolServer;
+        public static JsonRpcDispatcher MainJsonRpcDispatcher;
 
         private static void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)
         {

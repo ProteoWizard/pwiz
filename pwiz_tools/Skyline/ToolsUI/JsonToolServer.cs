@@ -17,15 +17,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Newtonsoft.Json.Serialization;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Controls;
 using pwiz.Common.DataBinding.Layout;
 using pwiz.Common.SystemUtil;
-using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
@@ -43,458 +40,44 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.IO.Pipes;
 using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Xml;
 using System.Xml.Serialization;
-using JSON_RPC = SkylineTool.JsonToolConstants.JSON_RPC;
 
 namespace pwiz.Skyline.ToolsUI
 {
     /// <summary>
-    /// JSON named pipe server hosted inside the Skyline process.
-    /// Replaces the connector's JsonPipeServer by dispatching directly
-    /// to ToolService methods without BinaryFormatter serialization.
+    /// Handles one request from a tool. <see cref="JsonRpcDispatcher"/> creates one of these for each request.
     /// </summary>
-    public class JsonToolServer : IJsonToolService, IDisposable
+    public class JsonToolServer : IJsonToolService
     {
+        private readonly JsonRpcDispatcher _dispatcher;
+        // Cancelled when the client disconnects
+        private readonly CancellationToken _cancellationToken;
+        private readonly ToolLog _log;
 
-        /// <summary>
-        /// Shared Newtonsoft.Json settings configured with snake_case naming.
-        /// Used for POCO serialization/deserialization in the dispatch layer so
-        /// PascalCase C# properties map to snake_case JSON keys.
-        /// </summary>
-        private static readonly JsonSerializerSettings _snakeCaseSettings =
-            new JsonSerializerSettings
-            {
-                ContractResolver = new DefaultContractResolver
-                {
-                    NamingStrategy = new SnakeCaseNamingStrategy()
-                }
-            };
-
-        // JSON-RPC 2.0 request/response POCOs for typed deserialization
-
-        private class JsonRpcRequest
+        /// <param name="dispatcher">The dispatcher whose connection <see cref="StartMcpConnection"/> makes known to the
+        /// AI Connector.</param>
+        /// <param name="cancellationToken">Cancelled when nobody is waiting for the response any more.</param>
+        /// <param name="log">Where to write diagnostics, or null if the request did not ask for them.</param>
+        public JsonToolServer(JsonRpcDispatcher dispatcher, CancellationToken cancellationToken,
+            ToolLog log = null)
         {
-            [JsonProperty(nameof(JSON_RPC.method))]
-            public string Method { get; set; }
-            [JsonProperty(nameof(JSON_RPC.@params))]
-            public JToken[] Params { get; set; }
-            [JsonProperty(nameof(JSON_RPC.id))]
-            public int Id { get; set; }
-            [JsonProperty(nameof(JSON_RPC._log))]
-            public bool Log { get; set; }
-        }
-
-        private class JsonRpcResponse
-        {
-            [JsonProperty(nameof(JSON_RPC.jsonrpc))]
-            public string Jsonrpc { get; set; } = JsonToolConstants.JSONRPC_VERSION;
-            [JsonProperty(nameof(JSON_RPC.result))]
-            public object Result { get; set; }
-            [JsonProperty(nameof(JSON_RPC.error))]
-            public JsonRpcError Error { get; set; }
-            [JsonProperty(nameof(JSON_RPC.id))]
-            public int Id { get; set; }
-            [JsonProperty(nameof(JSON_RPC._log), NullValueHandling = NullValueHandling.Ignore)]
-            public string Log { get; set; }
-
-            // JSON-RPC 2.0: result present only on success, error present only on failure
-            public bool ShouldSerializeResult() { return Error == null; }
-            public bool ShouldSerializeError() { return Error != null; }
-        }
-
-        private class JsonRpcError
-        {
-            [JsonProperty(nameof(JSON_RPC.code))]
-            public int Code { get; set; }
-            [JsonProperty(nameof(JSON_RPC.message))]
-            public string Message { get; set; }
-        }
-
-        private class JsonRpcException : Exception
-        {
-            public int Code { get; }
-            public JsonRpcException(int code, string message) : base(message) { Code = code; }
-        }
-
-        private readonly string _pipeName;
-        private readonly Thread _serverThread;
-        private readonly Dictionary<string, MethodInfo> _methods;
-        private volatile bool _stopping;
-
-        // The diagnostic log of the request being served on this thread, or null if that request did not ask for one.
-        private static readonly ThreadLocal<ToolLog> _currentLog = new ThreadLocal<ToolLog>();
-
-        // ===== Client-disconnect cancellation =====
-
-        // The cancellation of the request being served ON THIS THREAD. Thread-local, not one field for the server,
-        // because the server assumes it is called in a multi-threaded way: several clients may be in flight at once,
-        // and cancelling one must not touch the others. Each request installs its own source (and disposes it when it
-        // finishes); everything the request builds -- every UiElement -- carries the token, so the whole call tree can
-        // be abandoned when that one client disconnects.
-        private static readonly ThreadLocal<CancellationTokenSource> _requestCancellation =
-            new ThreadLocal<CancellationTokenSource>();
-
-        /// <summary>The cancellation of the request being served on the calling thread, or
-        /// <see cref="CancellationToken.None"/> when the caller is not a request (in-process, no client to
-        /// disconnect). Every IJsonToolService method here reads this FIRST and hands it to whatever it builds, so
-        /// the token travels with the work instead of being looked up from a static deep inside it.
-        ///
-        /// <para>PRIVATE on purpose, and it must stay that way: it is only meaningful on the thread serving the
-        /// request. Read from anywhere else -- a UI thread, a worker a verb spun up -- it quietly returns None, and
-        /// the work it guards would silently become uncancellable. Only the verbs below may read it; everything
-        /// deeper takes the token as a parameter.</para></summary>
-        private static CancellationToken RequestCancellation =>
-            _requestCancellation.Value?.Token ?? CancellationToken.None;
-
-        private const int DISCONNECT_POLL_MILLIS = 200;
-
-        public string PipeName { get { return _pipeName; } }
-
-        /// <summary>
-        /// The JSON server stands alone: it needs no <see cref="ToolService"/> (the legacy BinaryFormatter
-        /// service), only the name the two of them derive their pipe names from -- so it can be started by
-        /// itself, before the main window exists (see Program.StartToolService).
-        /// </summary>
-        public JsonToolServer(string toolServiceName)
-        {
-            _pipeName = JsonToolConstants.GetJsonPipeName(toolServiceName);
-            _serverThread = new Thread(ServerLoop) { IsBackground = true };
-
-            // Build method dictionary from IJsonToolService interface, mapped to
-            // implementations on this class. Supports typed parameters and return values.
-            _methods = typeof(IJsonToolService).GetMethods()
-                .ToDictionary(m => m.Name, m => GetType().GetMethod(m.Name,
-                    m.GetParameters().Select(p => p.ParameterType).ToArray()));
-        }
-
-        public void Start()
-        {
-            _serverThread.Start();
-        }
-
-        public void Dispose()
-        {
-            _stopping = true;
-            // Connect to unblock WaitForConnection, then close
-            try
-            {
-                using var client = new NamedPipeClientStream(@".", _pipeName, PipeDirection.InOut);
-                client.Connect(500);
-            }
-            catch
-            {
-                // Expected when shutting down
-            }
-            DeleteConnectionInfo();
-        }
-
-        public void WriteConnectionInfo()
-        {
-            string dir = JsonToolConstants.GetConnectionDirectory();
-            Directory.CreateDirectory(dir);
-            var info = new
-            {
-                pipe_name = _pipeName,
-                process_id = Process.GetCurrentProcess().Id,
-                connected_at = DateTime.UtcNow.ToString(@"o"),
-                skyline_version = Install.ProgramNameAndVersion
-            };
-            File.WriteAllText(JsonToolConstants.GetConnectionFilePath(_pipeName),
-                JsonConvert.SerializeObject(info, Newtonsoft.Json.Formatting.Indented));
-
-            // Clean up stale files from dead instances
-            CleanupStaleConnectionFiles(dir);
-        }
-
-        private void DeleteConnectionInfo()
-        {
-            try
-            {
-                string path = JsonToolConstants.GetConnectionFilePath(_pipeName);
-                if (File.Exists(path))
-                    File.Delete(path);
-            }
-            catch
-            {
-                // Ignore cleanup errors
-            }
-        }
-
-        private static void CleanupStaleConnectionFiles(string dir)
-        {
-            foreach (string file in Directory.GetFiles(dir,
-                JsonToolConstants.CONNECTION_FILE_PREFIX + @"*" + JsonToolConstants.CONNECTION_FILE_EXT))
-            {
-                try
-                {
-                    string json = File.ReadAllText(file);
-                    var obj = JsonConvert.DeserializeAnonymousType(json, new { process_id = 0 });
-                    int pid = obj.process_id;
-                    if (!IsSkylineProcess(pid))
-                        File.Delete(file);
-                }
-                catch
-                {
-                    // Ignore parse/access errors
-                }
-            }
-        }
-
-        private static bool IsSkylineProcess(int processId)
-        {
-            try
-            {
-                var process = Process.GetProcessById(processId);
-                return ProgramContext.FunctionalTest ||
-                       process.ProcessName.StartsWith(@"Skyline", StringComparison.OrdinalIgnoreCase);
-            }
-            catch (ArgumentException)
-            {
-                return false;
-            }
+            _dispatcher = dispatcher;
+            _cancellationToken = cancellationToken;
+            _log = log;
         }
 
         /// <summary>
-        /// Accepts connections and serves each on its own thread, so that a client which is waiting for a long call does not
-        /// keep other clients out.
+        /// Writes a diagnostic line to the log, if the request asked for one.
         /// </summary>
-        private void ServerLoop()
+        private void Log(string message)
         {
-            while (!_stopping)
-            {
-                NamedPipeServerStream pipe = null;
-                try
-                {
-                    pipe = new NamedPipeServerStream(
-                        _pipeName,
-                        PipeDirection.InOut,
-                        NamedPipeServerStream.MaxAllowedServerInstances,
-                        PipeTransmissionMode.Message);
-                    pipe.WaitForConnection();
-                    if (_stopping)
-                    {
-                        pipe.Dispose();
-                        break;
-                    }
-
-                    var connectionPipe = pipe;
-                    new Thread(() => ServeConnection(connectionPipe))
-                    {
-                        Name = @"JsonToolServerConnection-" + _pipeName,
-                        IsBackground = true
-                    }.Start();
-                }
-                catch (Exception)
-                {
-                    pipe?.Dispose();
-                    if (!_stopping)
-                        Thread.Sleep(100); // Brief pause before retrying
-                }
-            }
+            _log?.Write(message);
         }
-
-        private void ServeConnection(NamedPipeServerStream pipe)
-        {
-            using (pipe)
-            {
-                while (pipe.IsConnected && !_stopping)
-                {
-                    try
-                    {
-                        var requestBytes = ReadAllBytes(pipe);
-                        // The server may have stopped while this was waiting for a request
-                        if (requestBytes.Length == 0 || _stopping)
-                            break;
-
-                        var responseJson = HandleRequestWatchingForDisconnect(pipe, requestBytes);
-                        SendResponse(pipe, responseJson);
-                    }
-                    catch (Exception)
-                    {
-                        break; // Client disconnected, or the pipe broke: either way this connection is done
-                    }
-                }
-            }
-        }
-
-        /// <summary>
-        /// Writes a response, which is compact JSON, and a newline after it, in one write. A client
-        /// reading in message mode gets one message and ignores the newline as whitespace. A client
-        /// reading in byte mode, as one on macOS or Linux must, knows the response ended at the newline.
-        /// </summary>
-        private static void SendResponse(PipeStream pipe, string responseJson)
-        {
-            var responseBytes = Encoding.UTF8.GetBytes(responseJson + '\n');
-            pipe.Write(responseBytes, 0, responseBytes.Length);
-            pipe.Flush();
-            pipe.WaitForPipeDrain();
-        }
-
-        /// <summary>
-        /// Serves one request, and abandons waiting for it if the client disconnects.
-        /// </summary>
-        private string HandleRequestWatchingForDisconnect(NamedPipeServerStream pipe, byte[] requestBytes)
-        {
-            using var cancellation = new CancellationTokenSource();
-            // The watchdog runs on ANOTHER thread, so it is given the source directly rather than reading it below.
-            var watchdog = new Thread(() => WatchForDisconnect(pipe, cancellation))
-            {
-                Name = @"JsonToolServerDisconnectWatchdog-" + _pipeName,
-                IsBackground = true
-            };
-            watchdog.Start();
-            try
-            {
-                // Publish it for this thread: the verbs read it (RequestCancellation) and hand it to every element
-                // they build. Set and cleared inside the try/finally, so a verb that throws leaves nothing behind.
-                _requestCancellation.Value = cancellation;
-                return HandleRequest(requestBytes);
-            }
-            finally
-            {
-                _requestCancellation.Value = null;
-                // Cancelling is ALSO how the watchdog is told the request is over -- on every path, not just a
-                // disconnect. Nothing reads the token by now (the call has returned), so cancelling it costs nothing
-                // and saves a second signal. Then WAIT for the watchdog before the source is disposed: it may be in
-                // the middle of cancelling, and cancelling a disposed source throws, on a thread with no one to catch it.
-                cancellation.Cancel();
-                watchdog.Join();
-            }
-        }
-
-        // Peeks the pipe until the client goes away (abandoning the request) or the request ends -- which the request
-        // thread signals by cancelling the source, so this parks on the token itself and wakes the moment either
-        // happens. Takes the source as an argument: it runs on its own thread, so it cannot read the request thread's
-        // thread-local.
-        private static void WatchForDisconnect(NamedPipeServerStream pipe, CancellationTokenSource cancellation)
-        {
-            while (!cancellation.Token.WaitHandle.WaitOne(DISCONNECT_POLL_MILLIS))
-            {
-                if (IsClientConnected(pipe))
-                    continue;
-                cancellation.Cancel();
-                return;
-            }
-        }
-
-        // Reliable "client still connected" check while a request is being served (no read in progress).
-        // NamedPipeServerStream.IsConnected does not detect a disconnect without I/O, so peek the pipe --
-        // PeekNamedPipe returns false once the client has closed its end.
-        private static bool IsClientConnected(NamedPipeServerStream pipe)
-        {
-            try
-            {
-                if (!pipe.IsConnected)
-                    return false;
-                var handle = pipe.SafePipeHandle;
-                if (handle.IsInvalid || handle.IsClosed)
-                    return false;
-                return Kernel32.PeekNamedPipe(handle.DangerousGetHandle(),
-                    IntPtr.Zero, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-            }
-            catch (Exception)
-            {
-                return false; // A dead handle is a dead client
-            }
-        }
-
-        public string HandleRequest(byte[] requestBytes)
-        {
-            int id = 0;
-            try
-            {
-                string json = Encoding.UTF8.GetString(requestBytes);
-                var request = JsonConvert.DeserializeObject<JsonRpcRequest>(json);
-                if (request?.Method == null)
-                {
-                    return SerializeError(
-                        new JsonRpcException(JsonToolConstants.ERROR_INVALID_REQUEST,
-                            @"Invalid JSON-RPC request: missing method"),
-                        id, JsonToolConstants.ERROR_INVALID_REQUEST);
-                }
-                id = request.Id;
-                JToken[] args = request.Params ?? Array.Empty<JToken>();
-
-                _currentLog.Value = request.Log ? new ToolLog() : null;
-
-                try
-                {
-                    object result = Dispatch(request.Method, args);
-                    return SerializeResult(result, id);
-                }
-                finally
-                {
-                    _currentLog.Value = null;
-                }
-            }
-            catch (JsonReaderException ex)
-            {
-                return SerializeError(ex, id, JsonToolConstants.ERROR_PARSE);
-            }
-            catch (TargetInvocationException ex) when (ex.InnerException != null)
-            {
-                return SerializeError(ex.InnerException, id, GetErrorCode(ex.InnerException));
-            }
-            catch (Exception ex)
-            {
-                return SerializeError(ex, id, GetErrorCode(ex));
-            }
-        }
-
-        /// <summary>
-        /// Writes a diagnostic line to the request-scoped log, if logging is enabled.
-        /// No-op when logging is not active -- safe to call unconditionally.
-        /// </summary>
-        protected void Log(string message)
-        {
-            _currentLog.Value?.Write(message);
-        }
-
-        private object Dispatch(string method, JToken[] args)
-        {
-            if (!_methods.TryGetValue(method, out var methodInfo))
-            {
-                throw new JsonRpcException(JsonToolConstants.ERROR_METHOD_NOT_FOUND,
-                    LlmInstruction.SpaceSeparate(@"Unknown method:", method));
-            }
-
-            var parameters = methodInfo.GetParameters();
-            int requiredCount = parameters.Count(p => !p.HasDefaultValue);
-            if (args.Length < requiredCount)
-            {
-                throw new JsonRpcException(JsonToolConstants.ERROR_INVALID_PARAMS,
-                    LlmInstruction.Format(@"{0} requires at least {1} argument(s)",
-                        method, requiredCount.ToString()));
-            }
-
-            var invokeArgs = new object[parameters.Length];
-            for (int i = 0; i < parameters.Length; i++)
-            {
-                if (i >= args.Length)
-                    invokeArgs[i] = parameters[i].DefaultValue;
-                else
-                    invokeArgs[i] = ConvertArg(args[i], parameters[i].ParameterType);
-            }
-
-            return methodInfo.Invoke(this, invokeArgs);
-        }
-
-        private static object ConvertArg(JToken token, Type targetType)
-        {
-            if (token == null || token.Type == JTokenType.Null)
-                return null;
-            if (targetType == typeof(string))
-                return token.Type == JTokenType.String ? token.Value<string>() : token.ToString();
-            return token.ToObject(targetType, _snakeCaseSerializer);
-        }
-
-        private static readonly JsonSerializer _snakeCaseSerializer = JsonSerializer.Create(_snakeCaseSettings);
 
         // 0-arg methods
 
@@ -601,7 +184,7 @@ namespace pwiz.Skyline.ToolsUI
 
         public string StartMcpConnection(string alwaysAtStartup = null)
         {
-            WriteConnectionInfo();
+            _dispatcher.WriteConnectionInfo();
             return GetMcpConnectionStatus(@"started", alwaysAtStartup);
         }
 
@@ -675,7 +258,7 @@ namespace pwiz.Skyline.ToolsUI
 
         public string GetUiMode()
         {
-            return DialogWatcher.CallFunction(IntPtr.Zero, ()=>ActiveModeUiForm?.ModeUI.ToString(), RequestCancellation);
+            return DialogWatcher.CallFunction(IntPtr.Zero, ()=>ActiveModeUiForm?.ModeUI.ToString(), _cancellationToken);
         }
 
         public void SetUiMode(string mode)
@@ -695,7 +278,7 @@ namespace pwiz.Skyline.ToolsUI
                 }
 
                 ActiveModeUiForm.SetUIMode(docType);
-            }, RequestCancellation);
+            }, _cancellationToken);
         }
 
         public UndoRedoEntry[] GetUndoRedo()
@@ -1024,12 +607,12 @@ namespace pwiz.Skyline.ToolsUI
 
         private StandaloneWindow ResolveForm(string formId)
         {
-            return JsonUiService.ResolveForm(formId, _requestCancellation.Value?.Token ?? CancellationToken.None);
+            return JsonUiService.ResolveForm(formId, _cancellationToken);
         }
 
         private ActionResult InvokeOnMainWindow(Action<SkylineStandaloneForm> action)
         {
-            return JsonUiService.InvokeOnMainWindow(action, RequestCancellation);
+            return JsonUiService.InvokeOnMainWindow(action, _cancellationToken);
         }
 
         private T CallOnMainWindow<T>(Func<SkylineStandaloneForm, T> function)
@@ -1055,7 +638,7 @@ namespace pwiz.Skyline.ToolsUI
                 }
 
                 action(form);
-            }, RequestCancellation);
+            }, _cancellationToken);
         }
 
         private TResult CallOnForm<TForm, TResult>(string formId, Func<TForm, TResult> func)
@@ -1082,7 +665,7 @@ namespace pwiz.Skyline.ToolsUI
 
         public FormInfo[] GetOpenForms()
         {
-            return JsonUiService.GetOpenForms(RequestCancellation);
+            return JsonUiService.GetOpenForms(_cancellationToken);
         }
 
         public ControlInfo[] GetControls(string formId)
@@ -1230,7 +813,7 @@ namespace pwiz.Skyline.ToolsUI
                 return;
             var mainWindow = JsonUiService.RequireMainWindow();
             EnsureCompleted(DialogWatcher.WaitUntil(mainWindow,
-                () => IsUpToDate(mainWindow, form), RequestCancellation));
+                () => IsUpToDate(mainWindow, form), _cancellationToken));
         }
 
         // Whether the form shows the current selection and view, and has nothing left to do in the background
@@ -1267,21 +850,21 @@ namespace pwiz.Skyline.ToolsUI
             JsonUiService.PrepareFullScan(replicateName, transitionLocator);
             var mainWindow = JsonUiService.RequireMainWindow();
             var result = DialogWatcher.WaitUntil(mainWindow,
-                () => !IsChromatogramUpdatePending(mainWindow), RequestCancellation);
+                () => !IsChromatogramUpdatePending(mainWindow), _cancellationToken);
             if (!result.Completed)
                 return result;
             result = DialogWatcher.PerformAction(mainWindow,
-                () => JsonUiService.ShowFullScan(mainWindow, retentionTime, transitionLocator), RequestCancellation);
+                () => JsonUiService.ShowFullScan(mainWindow, retentionTime, transitionLocator), _cancellationToken);
             if (!result.Completed)
                 return result;
             // The chromatogram gets its selection circle only after the spectrum has loaded
             result = DialogWatcher.WaitUntil(mainWindow,
                 () => mainWindow.GraphFullScan?.IsComplete != false && !IsChromatogramUpdatePending(mainWindow),
-                RequestCancellation);
+                _cancellationToken);
             if (!result.Completed)
                 return result;
             // WaitUntil does not report a message about the spectrum which was shown before the wait began
-            var messageDlg = DialogWatcher.GetOpenModals(RequestCancellation)
+            var messageDlg = DialogWatcher.GetOpenModals(_cancellationToken)
                 .FirstOrDefault(modal => modal.IsModal && !modal.IsTransient);
             if (messageDlg != null)
                 return new ActionResult { Completed = false, Message = messageDlg.DetailedMessage, FormId = messageDlg.FormId };
@@ -1319,13 +902,13 @@ namespace pwiz.Skyline.ToolsUI
         public string GetFormImage(string formId, string filePath = null)
         {
             WaitForGraph(formId);
-            return JsonUiService.GetFormImage(formId, filePath, RequestCancellation);
+            return JsonUiService.GetFormImage(formId, filePath, _cancellationToken);
         }
 
         public ImageBytesMetadata GetFormImageBytes(string formId)
         {
             WaitForGraph(formId);
-            return JsonUiService.GetFormImageBytes(formId, RequestCancellation);
+            return JsonUiService.GetFormImageBytes(formId, _cancellationToken);
         }
 
         // Multi-arg methods
@@ -1348,7 +931,7 @@ namespace pwiz.Skyline.ToolsUI
                 reportName));
             // Rows are of no use to anyone after the caller has disconnected
             using var cancellation =
-                CancellationTokenSource.CreateLinkedTokenSource(job.CancellationToken, RequestCancellation);
+                CancellationTokenSource.CreateLinkedTokenSource(job.CancellationToken, _cancellationToken);
             var localizer = ParseCulture(culture);
             var document = Program.MainWindow.Document;
             var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, Program.MainWindow.ModeUI);
@@ -1374,7 +957,7 @@ namespace pwiz.Skyline.ToolsUI
                 definition.Name ?? JsonToolConstants.DEFAULT_REPORT_NAME));
             // Rows are of no use to anyone after the caller has disconnected
             using var cancellation =
-                CancellationTokenSource.CreateLinkedTokenSource(job.CancellationToken, RequestCancellation);
+                CancellationTokenSource.CreateLinkedTokenSource(job.CancellationToken, _cancellationToken);
             var localizer = ParseCulture(culture);
             var document = Program.MainWindow.Document;
             var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, Program.MainWindow.ModeUI);
@@ -1578,7 +1161,7 @@ namespace pwiz.Skyline.ToolsUI
 
                 return BuildReportMetadata(filePath, reportName);
             }
-            catch (Exception x) when (RequestCancellation.IsCancellationRequested && !job.IsCancellationRequested)
+            catch (Exception x) when (_cancellationToken.IsCancellationRequested && !job.IsCancellationRequested)
             {
                 // The caller has disconnected and will not see the error, so show it to the user
                 job.Failed(x);
@@ -1621,7 +1204,7 @@ namespace pwiz.Skyline.ToolsUI
                 string reportName = viewSpec.Name ?? JsonToolConstants.DEFAULT_REPORT_NAME;
                 return BuildReportMetadata(filePath, reportName);
             }
-            catch (Exception x) when (RequestCancellation.IsCancellationRequested && !job.IsCancellationRequested)
+            catch (Exception x) when (_cancellationToken.IsCancellationRequested && !job.IsCancellationRequested)
             {
                 // The caller has disconnected and will not see the error, so show it to the user
                 job.Failed(x);
@@ -2247,57 +1830,6 @@ namespace pwiz.Skyline.ToolsUI
             throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Report not found:", reportName));
         }
 
-        private string SerializeResult(object result, int id)
-        {
-            var response = new JsonRpcResponse
-            {
-                Result = result,
-                Id = id,
-                Log = GetCurrentLogText(),
-            };
-            return JsonConvert.SerializeObject(response, _snakeCaseSettings);
-        }
-
-        private string SerializeError(Exception ex, int id, int code)
-        {
-            var response = new JsonRpcResponse
-            {
-                Error = new JsonRpcError { Code = code, Message = ex.Message },
-                Id = id,
-                Log = GetCurrentLogText(),
-            };
-            return JsonConvert.SerializeObject(response);
-        }
-
-        private static string GetCurrentLogText()
-        {
-            var log = _currentLog.Value;
-            return log?.HasContent == true ? log.ToString() : null;
-        }
-
-        private static int GetErrorCode(Exception ex)
-        {
-            if (ex is JsonRpcException rpcEx)
-                return rpcEx.Code;
-            if (ex is ArgumentException || ex is FormatException)
-                return JsonToolConstants.ERROR_INVALID_PARAMS;
-            return JsonToolConstants.ERROR_INTERNAL;
-        }
-
-        private static byte[] ReadAllBytes(PipeStream stream)
-        {
-            var memoryStream = new MemoryStream();
-            do
-            {
-                var buffer = new byte[65536];
-                int count = stream.Read(buffer, 0, buffer.Length);
-                if (count == 0)
-                    return memoryStream.ToArray();
-                memoryStream.Write(buffer, 0, count);
-            } while (!stream.IsMessageComplete);
-            return memoryStream.ToArray();
-        }
-
         private static string SerializeSettingsToFile(SrmSettings settings, string filePath)
         {
             DirectoryEx.CreateForFilePath(filePath);
@@ -2323,15 +1855,13 @@ namespace pwiz.Skyline.ToolsUI
             // could not run yet.
             JsonUiService.RequireMainWindow();
 
-            // If a command ran while a dialog was open, it would change the document underneath that dialog, because the
-            // dialog's message loop runs what is posted to the UI thread. The LongWaitDlg of another command counts too, so
-            // commands run one at a time.
-            var requestCancellation = RequestCancellation;
-
             // If the client disconnects, only this wait ends. The command goes on under its LongWaitDlg.
             return DialogWatcher.CallFunction(IntPtr.Zero, () =>
             {
-                VerifyNoOpenDialog(requestCancellation);
+                // If a command ran while a dialog was open, it would change the document underneath that dialog, because the
+                // dialog's message loop runs what is posted to the UI thread. The LongWaitDlg of another command counts too, so
+                // commands run one at a time.
+                VerifyNoOpenDialog();
 
                 var capture = new StringWriter();
                 string argsDisplay = string.Join(@" ", args.Select(CommandArgs.HidePassword));
@@ -2367,12 +1897,12 @@ namespace pwiz.Skyline.ToolsUI
                 }
 
                 return capture.ToString();
-            }, requestCancellation);
+            }, _cancellationToken);
         }
 
-        private static void VerifyNoOpenDialog(CancellationToken cancellationToken)
+        private void VerifyNoOpenDialog()
         {
-            var blockingModals = DialogWatcher.GetOpenModals(cancellationToken);
+            var blockingModals = DialogWatcher.GetOpenModals(_cancellationToken);
             if (blockingModals.Count > 0)
             {
                 throw new InvalidOperationException(LlmInstruction.Format(
@@ -2527,10 +2057,9 @@ namespace pwiz.Skyline.ToolsUI
         }
 
         /// <summary>
-        /// Request-scoped diagnostic log. When enabled, tool methods can append
-        /// timestamped lines that are returned to the caller in the response JSON.
+        /// The timestamped lines which the methods write while they handle a request, for the response.
         /// </summary>
-        private class ToolLog
+        public class ToolLog
         {
             private readonly StringBuilder _sb = new StringBuilder();
             private readonly Stopwatch _stopwatch = Stopwatch.StartNew();

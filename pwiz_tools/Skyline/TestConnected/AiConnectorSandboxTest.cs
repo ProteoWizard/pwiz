@@ -112,7 +112,8 @@ namespace pwiz.SkylineTestConnected
                 // Deployed once every file of the tool's MCP server is there at its full size
                 WaitForCondition(WAIT_MILLIS, () => IsDeployed(sourceServerDir, sandboxServerDir),
                     @"The sandbox connector did not deploy its MCP server to " + sandboxServerDir);
-                Assert.IsTrue(File.Exists(JsonToolConstants.GetConnectionFilePath(Program.MainJsonToolServer.PipeName)),
+                Assert.IsTrue(File.Exists(
+                        JsonToolConstants.GetConnectionFilePath(Program.MainJsonRpcDispatcher.PipeName)),
                     @"The connector did not have Skyline write its connection file");
                 Assert.AreEqual(everydayServerTime, GetLastWriteTimeUtc(everydayServerPath),
                     @"The sandbox connector changed the MCP server in everyday use");
@@ -214,7 +215,7 @@ namespace pwiz.SkylineTestConnected
                 int processId = Process.GetCurrentProcess().Id;
                 CallTool(process, stdin, ref id, @"skyline_set_instance", new JObject { [@"processId"] = processId });
                 string version = CallTool(process, stdin, ref id, @"skyline_get_version", new JObject());
-                Assert.AreEqual(Program.MainJsonToolServer.GetVersion(), version);
+                Assert.AreEqual(Install.Version, version);
             }
             finally
             {
