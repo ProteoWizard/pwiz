@@ -131,8 +131,7 @@ DisableProgramGroupPage=yes
 UsePreviousPrivileges=no
 UninstallDisplayName={#ProductName}
 UninstallDisplayIcon={app}\{#MyAppExe}
-; Shown for per-machine installs only (see ShouldSkipPage).
-LicenseFile=SkylineLicense.rtf
+; No license page: the license is agreed to on the web page that offers the download.
 SetupIconFile=..\..\Skyline.ico
 #ifdef SignSetup
 ; build.ps1 -SignKeyAlias defines the "skylinesign" tool on the ISCC command
@@ -366,14 +365,12 @@ begin
   end;
 end;
 
-{ The license and directory pages are per-machine-only, keeping the per-user
-  install as quick as the ClickOnce one was. A per-machine install over an
+{ The directory page is per-machine-only, keeping the per-user install as
+  quick as the ClickOnce one was. A per-machine install over an
   existing one is upgraded where it is (what DisableDirPage=auto would do). }
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   case PageID of
-    wpLicense:
-      Result := not IsAdminInstallMode;
     wpSelectDir:
       Result := (not IsAdminInstallMode) or (WizardForm.PrevAppDir <> '');
   else

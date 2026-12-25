@@ -7,9 +7,8 @@ One Setup.exe per channel replaces both the ClickOnce publish (per-user) and the
 WiX admin .msi (per-machine) of the .NET Framework build:
 
   * "for me" (per-user, no admin, %LocalAppData%\Programs\<Skyline|Skyline-daily>,
-    no license or directory page) or "for everyone" (admin, license and directory
-    page, defaults to %ProgramFiles%\<Skyline|Skyline-daily>), asked at the start
-    of every run
+    no directory page) or "for everyone" (admin, directory page, defaults to
+    %ProgramFiles%\<Skyline|Skyline-daily>), asked at the start of every run
   * Skyline and Skyline-daily are distinct products that install side by side;
     a newer version of a channel replaces the previous one in place
   * Start Menu shortcut under "MacCoss Lab, UW", optional Desktop shortcut,
