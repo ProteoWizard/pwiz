@@ -357,7 +357,7 @@ The run never waits for this. The notice reports what a small per-user record ho
 
 Each of these must be the only argument on the command line, and is refused beside others. `--update` upgrades a copy the installer installed: it downloads the newer installer, checks it against the SHA-256 the release lists and that it is signed by the publisher that signed the running Osprey, and starts it. The installer then replaces the installation the way it was installed:
 
-- An installation for one user is replaced in place. One for all users needs the command to be run as an administrator, and otherwise the command says so and where the installer is.
+- An installation for one user is replaced in place. One for all users is replaced too: the installer asks Windows for administrator rights when the command was not run as an administrator.
 - A version-specific installation is left as it is, and the newer version is installed beside it: in a folder named the same way when the folder is named for its version, and with the optional tasks (PATH entry, Start Menu shortcuts) chosen for the one running. Once the newer version is installed, the older one no longer tells of it.
 - While another Osprey runs from the installation, `--update` refuses and names it: the installer would end that process to replace its files.
 - A copy unpacked from a zip file, as every Linux copy is, cannot upgrade itself. `--update` and the notice give the address of the newer zip file instead.

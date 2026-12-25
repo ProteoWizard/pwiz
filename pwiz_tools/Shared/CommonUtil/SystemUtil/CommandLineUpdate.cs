@@ -54,7 +54,6 @@ namespace pwiz.Common.SystemUtil
             _checker = checker;
             Notice = new UpdateNotice(checker, recordFolder);
             CommandName = commandName;
-            CanReplaceInstallation = true;
             CanRunInstaller = true;
             GetRunningPrograms = () => FindProgramsRunningFrom(InstallationFolder);
             RefreshWait = TimeSpan.FromSeconds(2);
@@ -81,11 +80,12 @@ namespace pwiz.Common.SystemUtil
         public string NoticeOffArgument { get; set; }
 
         /// <summary>
-        /// Whether this user can replace the files of the installation: its owner, or an
-        /// elevated administrator for one installed for everyone. Anyone else is told so,
-        /// and where the installer is.
+        /// Whether the installer has to ask Windows for administrator rights: the installation
+        /// is for everyone and this run is not elevated. The installer asks by itself, which
+        /// starts the installed program again as the user and not as the administrator, so
+        /// the user is only told why the prompt appears.
         /// </summary>
-        public bool CanReplaceInstallation { get; set; }
+        public bool AsksForAdministrator { get; set; }
 
         /// <summary>
         /// False for a copy that no installer put where it is, such as one unpacked from a
@@ -212,12 +212,6 @@ namespace pwiz.Common.SystemUtil
                     _checker.ProductName, GetDownloadUri(newer).AbsoluteUri);
                 return false;
             }
-            if (!CanReplaceInstallation)
-            {
-                writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__This_copy_of__0__was_installed_for_all_users__To_upgrade_it__run_this_command_as_an_administrator__or_download__1_,
-                    _checker.ProductName, _checker.GetPublishedUri(_checker.GetInstallerFileName(newer)).AbsoluteUri);
-                return false;
-            }
             var runningPrograms = GetRunningPrograms();
             if (runningPrograms.Count > 0)
             {
@@ -282,6 +276,8 @@ namespace pwiz.Common.SystemUtil
             }
             writer.WriteLine(MessageResources.CommandLineUpdate_Update_Installing__0___1_, _checker.ProductName,
                 GetVersionText(newer));
+            if (AsksForAdministrator)
+                writer.WriteLine(MessageResources.CommandLineUpdate_Update_Windows_asks_for_administrator_rights_to_install_it__because_this_copy_of__0__was_installed_for_all_users_, _checker.ProductName);
             return true;
         }
 

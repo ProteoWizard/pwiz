@@ -296,12 +296,6 @@ namespace pwiz.SkylineTest
                     }
                     Assert.IsNull(checker.InstallerDownloaded);
 
-                    // Someone who cannot replace the files is told where the installer is
-                    installed.CanReplaceInstallation = false;
-                    AssertEx.Contains(RunCommand(false, updateArgument), checker.GetInstallerUri(NEWER_VERSION).AbsoluteUri);
-                    Assert.IsNull(checker.InstallerDownloaded);
-                    installed.CanReplaceInstallation = true;
-
                     // An installer that the publisher did not sign is not run
                     checker.Trusted = false;
                     string installerName = checker.GetInstallerFileName(NEWER_VERSION);
@@ -311,10 +305,14 @@ namespace pwiz.SkylineTest
                     Assert.AreEqual(NEWER_VERSION, checker.InstallerDownloaded);
                     Assert.IsNull(checker.InstallerRun);
 
+                    // An installation for everyone is upgraded too, and the user is told why
+                    // Windows asks for administrator rights
                     checker.Trusted = true;
+                    installed.AsksForAdministrator = true;
                     AssertEx.Contains(RunCommand(updateArgument),
                         string.Format(MessageResources.CommandLineUpdate_Update_Downloading__0_, installerName),
-                        string.Format(MessageResources.CommandLineUpdate_Update_Installing__0___1_, productName, NEWER_VERSION));
+                        string.Format(MessageResources.CommandLineUpdate_Update_Installing__0___1_, productName, NEWER_VERSION),
+                        string.Format(MessageResources.CommandLineUpdate_Update_Windows_asks_for_administrator_rights_to_install_it__because_this_copy_of__0__was_installed_for_all_users_, productName));
                     Assert.AreEqual(installerName, Path.GetFileName(checker.InstallerRun));
                 }
             }

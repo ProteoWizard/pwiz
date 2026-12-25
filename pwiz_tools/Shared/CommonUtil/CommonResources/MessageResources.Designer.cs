@@ -534,11 +534,11 @@ namespace pwiz.Common.CommonResources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Error: This copy of {0} was installed for all users. To upgrade it, run this command as an administrator, or download {1}.
+        ///   Looks up a localized string similar to Windows asks for administrator rights to install it, because this copy of {0} was installed for all users..
         /// </summary>
-        public static string CommandLineUpdate_Update_Error__This_copy_of__0__was_installed_for_all_users__To_upgrade_it__run_this_command_as_an_administrator__or_download__1_ {
+        public static string CommandLineUpdate_Update_Windows_asks_for_administrator_rights_to_install_it__because_this_copy_of__0__was_installed_for_all_users_ {
             get {
-                return ResourceManager.GetString("CommandLineUpdate_Update_Error__This_copy_of__0__was_installed_for_all_users__To_upgrade_it__run_this_command_as_an_administrator__or_download__1_", resourceCulture);
+                return ResourceManager.GetString("CommandLineUpdate_Update_Windows_asks_for_administrator_rights_to_install_it__because_this_copy_of__0__was_installed_for_all_users_", resourceCulture);
             }
         }
         

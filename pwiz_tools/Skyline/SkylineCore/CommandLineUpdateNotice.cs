@@ -125,7 +125,7 @@ namespace pwiz.Skyline
                 };
                 var update = Create(checker, PortableSettingsProvider.GetConfigFolder(folder), commandName);
                 update.InstallationFolder = folder;
-                update.CanReplaceInstallation = PortableSettingsProvider.IsFolderOwner(folder);
+                update.AsksForAdministrator = !checker.CurrentUserInstallation && !CommandLineUpdate.IsAdministrator();
                 return update;
             }
             catch (Exception)

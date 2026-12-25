@@ -155,7 +155,7 @@ namespace pwiz.Osprey
             if (installation == null)
                 return update;
 
-            update.CanReplaceInstallation = installation.IsCurrentUser || CommandLineUpdate.IsAdministrator();
+            update.AsksForAdministrator = !installation.IsCurrentUser && !CommandLineUpdate.IsAdministrator();
             if (!IsVersionSpecific(installation, version))
             {
                 update.InstallationFolder = folder;

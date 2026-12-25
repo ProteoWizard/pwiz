@@ -49,7 +49,8 @@ namespace pwiz.Skyline.UtilUI
             var registeredInstallations = new RegisteredInstallations(channel);
             Enabled = CurrentVersion != null && registeredInstallations.IsInstallationFolder(exeFolder);
             CurrentUserInstallation = Enabled && registeredInstallations.IsCurrentUserInstallationFolder(exeFolder);
-            RunsInstaller = Enabled && PortableSettingsProvider.IsFolderOwner(exeFolder);
+            // The installer of an installation for everyone asks Windows for administrator rights
+            RunsInstaller = Enabled && (!CurrentUserInstallation || PortableSettingsProvider.IsFolderOwner(exeFolder));
             NoNetRuntime = new PrivateDotNetRuntime().Folder == null;
         }
 
@@ -60,11 +61,10 @@ namespace pwiz.Skyline.UtilUI
 
         /// <summary>
         /// Whether an update downloads and runs the installer, rather than opening the download in
-        /// the browser. It does for the user who owns the installation folder, by the same rule
-        /// that keeps their settings beside the executable (see
-        /// <see cref="PortableSettingsProvider.IsFolderOwner"/>): the owner of a "for me"
-        /// installation, or an elevated administrator for one installed for everyone. Anyone else
-        /// could not replace the files, and gets the browser download to pass to someone who can.
+        /// the browser. It does for an installation for everyone, whose installer asks Windows
+        /// for administrator rights, and for the owner of a "for me" installation (see
+        /// <see cref="PortableSettingsProvider.IsFolderOwner"/>). Anyone else could not replace
+        /// the files, and gets the browser download to pass to someone who can.
         /// </summary>
         public bool RunsInstaller { get; set; }
 

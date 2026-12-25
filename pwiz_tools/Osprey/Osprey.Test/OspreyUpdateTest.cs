@@ -158,14 +158,6 @@ namespace pwiz.Osprey.Test
                 Assert.IsNull(checker.InstallerDownloaded);
                 checker.RunningPrograms.Clear();
 
-                // Not by a user who cannot replace an installation for all users
-                update.CanReplaceInstallation = false;
-                StringAssert.Contains(Run(Program.EXIT_CODE_RAN_WITH_ERRORS, updateArgument), string.Format(
-                    MessageResources.CommandLineUpdate_Update_Error__This_copy_of__0__was_installed_for_all_users__To_upgrade_it__run_this_command_as_an_administrator__or_download__1_,
-                    OspreyUpdate.PRODUCT_NAME, checker.GetInstallerUri(NEWER_VERSION).AbsoluteUri));
-                Assert.IsNull(checker.InstallerDownloaded);
-                update.CanReplaceInstallation = true;
-
                 // Not a download that is not the file the manifest lists, whoever signed it
                 string installerName = checker.GetInstallerFileName(NEWER_VERSION);
                 checker.PublishedSha256 = new string('0', 64);
@@ -194,6 +186,14 @@ namespace pwiz.Osprey.Test
                     OspreyUpdate.PRODUCT_NAME, NEWER_VERSION));
                 Assert.AreEqual(Path.Combine(folder, installerName), checker.InstallerRun);
                 Assert.AreEqual(@"/TEST=" + NEWER_VERSION, checker.InstallerArguments);
+                string asksText = string.Format(MessageResources.CommandLineUpdate_Update_Windows_asks_for_administrator_rights_to_install_it__because_this_copy_of__0__was_installed_for_all_users_, OspreyUpdate.PRODUCT_NAME);
+                Assert.IsFalse(output.Contains(asksText));
+
+                // An installation for all users is upgraded too, and the user is told why
+                // Windows asks for administrator rights
+                update.AsksForAdministrator = true;
+                StringAssert.Contains(Run(Program.EXIT_CODE_SUCCESS, updateArgument), asksText);
+                update.AsksForAdministrator = false;
 
                 // Beside other arguments a command is refused rather than run without them,
                 // and the message names what else it found
