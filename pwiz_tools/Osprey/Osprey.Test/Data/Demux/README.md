@@ -59,6 +59,7 @@ setting does not: run with `OSPREY_DEMUX_MIN_CHANNEL_IONS=1`, the Astral test fa
 | `ztscan-a1-profile-slice.mzML` | SCIEX ZT Scan (ZenoTOF 8600), profile: six whole sweeps (MS1 at 300.062-304.916 s and their 35 encoded bins 584.83-625.00 m/z, 210 MS2 spectra), fragments 540-565 m/z |
 | `ztscan-a1-kernel.profile.tsv` | The run's measured quadrupole transmission (pwiz-ai `scripts/Osprey/Demux/kernels/A1_rt3-8.profile.tsv`) |
 | `ztscan-a1-joint-demux.golden.tsv` | The scanning joint solve with its own centroids (`--joint --layout centered:7`, output 600.2-609.6 m/z): 60 spectra, six sweeps of the survey scan, centroided by the same solve, and nine layout spectra |
+| `ztscan-a1-tool-demux.golden.tsv` | The same spectra as `Osprey.DemuxTool --scheme scanning --layout centered:7 --mz 599.6:610.2` writes them, at the settings the tool gives a ZT Scan run (`UseScanningDefaults`). The builds before and after the staggered solve was changed (f423e841a8, 99e311183c) write the same |
 
 Source runs (MacCoss lab):
 - `Astral-Neo-18June2024-ME-4mz-stag-DIA-400-900-10maxIT-spleen-Rep1_09.raw` (Orbitrap Astral, mouse spleen; Panorama

@@ -717,6 +717,35 @@ namespace pwiz.Osprey.Test
                 Assert.IsNotNull(SpectraWindowIndex.BuildFromCache(demuxCache, staggeredSource,
                     DemuxCacheBuilder.CreateParams(auto.Config).Descriptor));
 
+                // So is one that is damaged: cut short, as by a full disk.
+                using (var stream = new FileStream(demuxCache, FileMode.Open))
+                    stream.SetLength(stream.Length / 2);
+                index = ScoringTaskShared.EnsureSpectraCache(staggeredSource, false, out _, auto);
+                Assert.AreEqual(demuxCache, index.CachePath);
+                Assert.AreEqual(2 * run.Spectra.Count, index.Ms2Count);
+
+                // The measurement settings reach the solve, and one that is not a value it takes is an error.
+                using (OspreyEnvironment.OverrideVariables(new Dictionary<string, string>
+                       {
+                           { @"OSPREY_DEMUX_L1_Z", @"1.5" }, { @"OSPREY_DEMUX_L1_REFIT", @"1" },
+                           { @"OSPREY_DEMUX_MIN_CHANNEL_CELLS", @"3" }, { @"OSPREY_DEMUX_PEAK_CENTERED", @"0" },
+                       }))
+                {
+                    var changed = DemuxCacheBuilder.CreateParams(auto.Config);
+                    Assert.AreEqual(1.5, changed.L1Z);
+                    Assert.IsTrue(changed.L1Refit);
+                    Assert.AreEqual(3, changed.MinChannelCells);
+                    Assert.IsFalse(changed.PeakCentered);
+                }
+                foreach (var (variable, value) in new[]
+                         {
+                             (@"OSPREY_DEMUX_L1_Z", @"-1"), (@"OSPREY_DEMUX_MIN_CHANNEL_CELLS", @"few"),
+                         })
+                {
+                    using (OspreyEnvironment.OverrideVariables(new Dictionary<string, string> { { variable, value } }))
+                        Assert.ThrowsException<InvalidOperationException>(() => DemuxCacheBuilder.CreateParams(auto.Config), variable);
+                }
+
                 // Stage 6: with only the .spectra.bin of an overlapping run, demux on is an error
                 // (the earlier stages searched the demultiplexed cache) and demux off is the guard.
                 var rawIndex = SpectraWindowIndex.BuildFromCache(rawCache, staggeredSource);

@@ -24,6 +24,9 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Pwiz.Data.Common.Cv;
+using Pwiz.Data.MsData;
+using Pwiz.Data.MsData.Readers;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.Demux;
 using pwiz.Osprey.IO;
@@ -52,6 +55,10 @@ namespace pwiz.Osprey.Test
         private const string ZTSCAN_SLICE = @"ztscan-a1-profile-slice.mzML";
         private const string ZTSCAN_KERNEL = @"ztscan-a1-kernel.profile.tsv";
         private const string ZTSCAN_GOLDEN = @"ztscan-a1-joint-demux.golden.tsv";
+        private const string ZTSCAN_TOOL_GOLDEN = @"ztscan-a1-tool-demux.golden.tsv";
+
+        private const string CENTROID_OPTION = @"--centroid"; // Arg literal OK: DemuxTool's own option vocabulary
+        private const string THREADS_OPTION = @"--threads"; // Arg literal OK: DemuxTool's own option vocabulary
 
         /// <summary>The summed intensities and mean m/z of a golden are compared to this relative tolerance.</summary>
         private const double RELATIVE_TOLERANCE = 1e-9;
@@ -235,6 +242,106 @@ namespace pwiz.Osprey.Test
             var filled = Enumerable.Range(0, pipeline.OutputCount).Where(o => !pipeline.IsSurvey(o) && pipeline.Peaks(o).Mz.Length > 0).ToList();
             Assert.AreNotEqual(0, filled.Count);
             Assert.IsTrue(filled.All(o => pipeline.BaseIndex(o) >= 2 * perCycle));
+        }
+
+        /// <summary>
+        /// The same ZT Scan slice through <c>Osprey.DemuxTool</c> itself, with the settings it gives every ZT Scan run (the
+        /// solver's scanning defaults, which <see cref="TestDemuxZtScanFixture"/> does not use): the joint solve whether or
+        /// not it is asked for, the same at any thread count. As acquired (<c>--raw</c>), and with each run of adjacent
+        /// points made one peak, the tool keeps every count.
+        /// </summary>
+        [TestMethod]
+        public void TestDemuxToolZtScanFixture()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), @"OspreyDemuxToolZtScan" + Guid.NewGuid().ToString(@"N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                List<ToolSpectrum> Run(string name, params string[] options)
+                {
+                    string output = Path.Combine(dir, name + @".mzML");
+                    var args = new List<string>
+                    {
+                        @"--in", FixturePath(ZTSCAN_SLICE), @"--kernel", FixturePath(ZTSCAN_KERNEL), @"--out", output,
+                        @"--scheme", @"scanning", @"--layout", @"centered:7", @"--mz", @"599.6:610.2",
+                    };
+                    args.AddRange(options);
+                    Assert.AreEqual(0, DemuxTool.Program.Main(args.ToArray()), name);
+                    return ReadToolSpectra(output);
+                }
+
+                var demultiplexed = Run(@"default", THREADS_OPTION, @"4");
+                Assert.AreEqual(6 * 10, demultiplexed.Count);
+                Assert.IsTrue(demultiplexed.All(s => s.IsCentroid));
+                var lines = demultiplexed.Select((s, o) => s.ToLine(o)).ToList();
+                CheckGolden(ZTSCAN_TOOL_GOLDEN, lines);
+                CollectionAssert.AreEqual(lines,
+                    Run(@"joint", @"--joint", THREADS_OPTION, @"1").Select((s, o) => s.ToLine(o)).ToList());
+
+                var acquired = ReadToolSpectra(FixturePath(ZTSCAN_SLICE)).ToDictionary(s => s.Id);
+                var raw = Run(@"raw", @"--raw").Where(s => s.Upper > 0).ToList();
+                var events = Run(@"events", @"--raw", CENTROID_OPTION, @"events").Where(s => s.Upper > 0).ToList();
+                Assert.AreEqual(6 * 9, raw.Count);
+                Assert.AreEqual(raw.Count, events.Count);
+                for (int i = 0; i < raw.Count; i++)
+                {
+                    double counts = acquired[raw[i].Id].Intensities.Sum();
+                    Assert.IsTrue(counts > 0, raw[i].Id);
+                    Assert.AreEqual(counts, raw[i].Intensities.Sum(), 1e-6 * counts, raw[i].Id);
+                    Assert.AreEqual(raw[i].Id, events[i].Id);
+                    Assert.AreEqual(counts, events[i].Intensities.Sum(), 1e-6 * counts, raw[i].Id);
+                    Assert.IsTrue(events[i].Mzs.Count < raw[i].Mzs.Count, raw[i].Id);
+                }
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>One spectrum of a file the tool read or wrote; its window is 0 to 0 for a survey scan.</summary>
+        private sealed class ToolSpectrum
+        {
+            public string Id { get; set; }
+            public bool IsCentroid { get; set; }
+            public double Lower { get; set; }
+            public double Upper { get; set; }
+            public IReadOnlyList<double> Mzs { get; set; }
+            public IReadOnlyList<double> Intensities { get; set; }
+
+            public string ToLine(int output)
+            {
+                return Line(output, Id, Lower, Upper, Mzs, Intensities);
+            }
+        }
+
+        private static List<ToolSpectrum> ReadToolSpectra(string path)
+        {
+            using var msd = new MSData();
+            ReaderList.Default.Read(path, msd);
+            var list = msd.Run.SpectrumList;
+            Assert.IsNotNull(list);
+            var spectra = new List<ToolSpectrum>();
+            for (int i = 0; i < list.Count; i++)
+            {
+                var spectrum = list.GetSpectrum(i, true);
+                var read = new ToolSpectrum
+                {
+                    Id = spectrum.Id,
+                    IsCentroid = spectrum.Params.HasCVParam(CVID.MS_centroid_spectrum),
+                    Mzs = spectrum.GetMZArray()?.Data.ToArray() ?? new double[0],
+                    Intensities = spectrum.GetIntensityArray()?.Data.ToArray() ?? new double[0],
+                };
+                if (spectrum.Precursors.Count > 0)
+                {
+                    var window = spectrum.Precursors[0].IsolationWindow;
+                    double target = window.CvParamValueOrDefault(CVID.MS_isolation_window_target_m_z, 0.0);
+                    read.Lower = target - window.CvParamValueOrDefault(CVID.MS_isolation_window_lower_offset, 0.0);
+                    read.Upper = target + window.CvParamValueOrDefault(CVID.MS_isolation_window_upper_offset, 0.0);
+                }
+                spectra.Add(read);
+            }
+            return spectra;
         }
 
         /// <summary>A run cut to its first spectra, or whose first spectra are empty.</summary>

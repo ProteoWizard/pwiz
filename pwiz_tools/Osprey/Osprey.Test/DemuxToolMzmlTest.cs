@@ -42,6 +42,9 @@ namespace pwiz.Osprey.Test
     public class DemuxToolMzmlTest
     {
         private const string STELLAR_SLICE = @"pwiz_tools/Osprey/Osprey.Test/Data/Demux/stellar-superoverlap-profile-slice.mzML";
+        private const string ASTRAL_SLICE = @"pwiz_tools/Osprey/Osprey.Test/Data/Demux/astral-me-staggered-slice.mzML";
+        private const string ZTSCAN_SLICE = @"pwiz_tools/Osprey/Osprey.Test/Data/Demux/ztscan-a1-profile-slice.mzML";
+        private const string ZTSCAN_KERNEL = @"pwiz_tools/Osprey/Osprey.Test/Data/Demux/ztscan-a1-kernel.profile.tsv";
         private const string STELLAR_NARROW_SLICE = @"pwiz_tools/Osprey/Osprey.Test/Data/Centrix/stellar-2th-profile-slice.mzML";
 
         private const string CENTROID_OPTION = @"--centroid"; // Arg literal OK: DemuxTool's own option vocabulary
@@ -106,6 +109,67 @@ namespace pwiz.Osprey.Test
             finally
             {
                 Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>
+        /// The tool on centroided staggered spectra (Astral, 4 Th windows staggered by 2 Th) and on a ZT Scan run: the
+        /// file is as valid as the others', and staggered demultiplexing divides each acquired spectrum's intensity between
+        /// its two bins without gaining or losing any.
+        /// </summary>
+        [TestMethod]
+        public void TestDemuxToolStaggeredAndScanning()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), @"OspreyDemuxToolSchemes" + Guid.NewGuid().ToString(@"N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string staggered = Path.Combine(dir, @"staggered.mzML");
+                var steps = RunTool(staggered, @"--in", FixturePath(ASTRAL_SLICE), @"--out", staggered,
+                    @"--scheme", @"staggered", @"--ions");
+                Assert.AreEqual(1, steps.Count(m => HasUserParam(m, StaggeredDemuxSpectrumList.DEMULTIPLEXING)));
+                Assert.AreEqual(688, CheckRewrittenSpectra(staggered, true));
+                var acquired = Ms2Totals(FixturePath(ASTRAL_SLICE));
+                var divided = Ms2Totals(staggered);
+                Assert.AreEqual(344, acquired.Count);
+                for (int i = 0; i < acquired.Count; i++)
+                    Assert.AreEqual(acquired[i], divided[2 * i] + divided[2 * i + 1], 1e-5 * acquired[i], string.Format(@"spectrum {0}", i));
+
+                string scanning = Path.Combine(dir, @"scanning.mzML");
+                RunTool(scanning, @"--in", FixturePath(ZTSCAN_SLICE), @"--out", scanning, @"--kernel", FixturePath(ZTSCAN_KERNEL),
+                    @"--scheme", @"scanning", @"--mz", @"599.6:610.2");
+                Assert.AreEqual(60, CheckRewrittenSpectra(scanning, true));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>
+        /// What the tool cannot do as asked it refuses, writing nothing: an option it does not have (those of the removed
+        /// per-sweep ZT Scan solve among them), a ZT Scan run without its transmission, centroids for the solve that needs
+        /// the profile, a joint MS1 for a staggered run, and stepped windows given as a scan.
+        /// </summary>
+        [TestMethod]
+        public void TestDemuxToolRefusals()
+        {
+            string output = Path.Combine(Path.GetTempPath(), @"OspreyDemuxToolRefused" + Guid.NewGuid().ToString(@"N") + @".mzML");
+            string kernel = FixturePath(ZTSCAN_KERNEL);
+            foreach (var options in new[]
+                     {
+                         new[] { ZTSCAN_SLICE, @"--kernel", kernel, @"--scheme", @"scanning", @"--source-positions" },
+                         new[] { ZTSCAN_SLICE, @"--kernel", kernel, @"--scheme", @"scanning", @"--sweep-l1-z", @"2" },
+                         new[] { ZTSCAN_SLICE, @"--scheme", @"scanning" },
+                         new[] { ZTSCAN_SLICE, @"--kernel", kernel, @"--scheme", @"scanning", CENTROID_OPTION, @"events" },
+                         new[] { ASTRAL_SLICE, @"--scheme", @"staggered", @"--joint", @"--ms1", @"joint" },
+                         new[] { ASTRAL_SLICE, @"--kernel", kernel },
+                     })
+            {
+                var args = new List<string> { @"--in", FixturePath(options[0]), @"--out", output };
+                args.AddRange(options.Skip(1));
+                Assert.AreEqual(1, DemuxTool.Program.Main(args.ToArray()), string.Join(@" ", options));
+                Assert.IsFalse(File.Exists(output), string.Join(@" ", options));
             }
         }
 
@@ -222,6 +286,23 @@ namespace pwiz.Osprey.Test
                     ions += intensity.Data.Sum() * spectrum.ScanList.Scans[0].CvParamValueOrDefault(CVID.MS_ion_injection_time, 0.0);
             }
             return ions;
+        }
+
+        /// <summary>Each MS2 spectrum's summed intensity.</summary>
+        private static List<double> Ms2Totals(string path)
+        {
+            using var msd = new MSData();
+            ReaderList.Default.Read(path, msd);
+            var spectra = msd.Run.SpectrumList;
+            Assert.IsNotNull(spectra);
+            var totals = new List<double>();
+            for (int i = 0; i < spectra.Count; i++)
+            {
+                var spectrum = spectra.GetSpectrum(i, true);
+                if (spectrum.Params.CvParamValueOrDefault(CVID.MS_ms_level, 0) == 2)
+                    totals.Add(spectrum.GetIntensityArray()?.Data.Sum() ?? 0);
+            }
+            return totals;
         }
 
         /// <summary>Each MS2 spectrum's start time, which the tool writes in minutes.</summary>

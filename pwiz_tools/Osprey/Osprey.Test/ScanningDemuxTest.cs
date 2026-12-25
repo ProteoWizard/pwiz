@@ -41,6 +41,9 @@ namespace pwiz.Osprey.Test
         private const int BINS = 60;
         private const int CYCLES = 9;
 
+        // The most the solve may misplace of a weak fragment's ions, as a fraction of what an even split does.
+        private const double WEAK_MAX_MISPLACED_OF_EVEN = 0.65;
+
         /// <summary>
         /// Channels: a fragment with a few ppm of jitter across its cells is one channel; two
         /// fragments 30 ppm apart are two; two within the tolerance are one; a weak lone peak is in
@@ -162,6 +165,136 @@ namespace pwiz.Osprey.Test
             Assert.IsTrue(lasso.Demultiplexed.Count < plain.Demultiplexed.Count,
                 string.Format(@"{0} pieces written with the lasso, {1} without", lasso.Demultiplexed.Count, plain.Demultiplexed.Count));
             Assert.AreEqual(plain.Demultiplexed.Sum(p => p.Ions), lasso.Demultiplexed.Sum(p => p.Ions), 1e-3);
+        }
+
+        /// <summary>
+        /// Weak fragments at known answers, under counting noise: each m/z comes from two neighboring bins, three parts to
+        /// one, so a spectrum of one window holds both and the offset windows hold one each. At every level the default
+        /// solve puts far more of the ions in the right bin than splitting them evenly does, it does better the more ions
+        /// there are, and it neither gains nor loses any. None is too weak to be solved: at half an ion a spectrum, a
+        /// fragment has only a few ions in the whole block.
+        /// </summary>
+        [TestMethod]
+        public void TestStaggeredWeakFragments()
+        {
+            const int bins = 12, cycles = 10, fragments = 200;
+            var windows = new List<(int First, int Last, double Offset)>();
+            for (int b = 0; b < bins; b += 2)
+                windows.Add((b, b + 1, 0.0));
+            for (int b = 1; b + 1 < bins; b += 2)
+                windows.Add((b, b + 1, 0.5));
+            var a = new double[windows.Count, bins];
+            for (int r = 0; r < windows.Count; r++)
+            {
+                for (int j = windows[r].First; j <= windows[r].Last; j++)
+                    a[r, j] = 1;
+            }
+
+            double previous = double.MaxValue;
+            foreach (double level in new[] { 0.5, 4.0, 8.0, 20.0, 100.0 })
+            {
+                var sources = Enumerable.Range(0, fragments).SelectMany(i => new[]
+                {
+                    (Bin: 1 + i % 9, Mz: 400.0 + i, Amount: 0.75 * level), (Bin: 2 + i % 9, Mz: 400.0 + i, Amount: 0.25 * level),
+                }).ToArray();
+                double solved = MisplacedShare(new ScanningDemuxParams(), true);
+                double even = MisplacedShare(new ScanningDemuxParams { MinChannelIons = double.MaxValue }, false);
+                string message = string.Format(@"{0} ions: {1:P1} misplaced, {2:P1} split evenly", level, solved, even);
+                Assert.IsTrue(solved < WEAK_MAX_MISPLACED_OF_EVEN * even, message);
+                Assert.IsTrue(solved < previous, message);
+                previous = solved;
+
+                // The share of the ions acquired that are written in the wrong bin.
+                double MisplacedShare(ScanningDemuxParams parameters, bool everyFragmentSolved)
+                {
+                    var unit = SimulateStaggered(a, windows, cycles, sources, new Random(11));
+                    var result = ScanningDemultiplexer.DemuxInterpolatedUnit(unit, parameters);
+                    if (everyFragmentSolved)
+                    {
+                        Assert.AreEqual(0, result.PassedThrough.Count, string.Format(@"{0} ions", level));
+                        Assert.AreEqual(result.Channels, result.ChannelsSolved);
+                    }
+                    var written = result.Demultiplexed.Concat(result.PassedThrough)
+                        .ToLookup(p => (p.Cycle, Mz: (int)Math.Round(p.Mz)), p => (p.Bin, p.Ions));
+                    double total = 0, misplaced = 0;
+                    for (int p = 0; p < unit.Mz.Length; p++)
+                    {
+                        int s = Array.IndexOf(unit.OutputSpectrum, unit.Row[p] * cycles + unit.Acquisition[p]);
+                        if (s < 0)
+                            continue;
+                        var w = windows[unit.Row[p]];
+                        int mz = (int)Math.Round(unit.Mz[p]);
+                        double first = sources.Where(t => (int)t.Mz == mz && t.Bin == w.First).Sum(t => t.Amount);
+                        double last = sources.Where(t => (int)t.Mz == mz && t.Bin == w.Last).Sum(t => t.Amount);
+                        var pieces = written[(unit.OutputSpectrum[s], mz)].ToList();
+                        Assert.AreEqual(unit.Ions[p], pieces.Sum(piece => piece.Ions), 1e-6 * unit.Ions[p]);
+                        total += unit.Ions[p];
+                        misplaced += Math.Abs(pieces.Where(piece => piece.Bin == w.First).Sum(piece => piece.Ions) -
+                                              unit.Ions[p] * first / (first + last));
+                    }
+                    Assert.IsTrue(total > 0);
+                    return misplaced / total;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Profile events to centroids: adjacent points are one peak at their weighted mean and summed counts, a lone
+        /// point stays (one ion), a valley under half the smaller maximum splits a run and a shallower one does not, and
+        /// zeros separate peaks whether or not the file keeps them.
+        /// </summary>
+        [TestMethod]
+        public void TestEventCentroider()
+        {
+            // Points on a grid even in sqrt(m/z), as a TOF digitizer samples.
+            Func<int, double> mzOf = i => Math.Pow(20 + 1e-4 * i, 2);
+            var profile = new double[]
+            {
+                0, 100, 0, 0, 100, 300, 100, 0, 0, 400, 100, 400, 0, 0, 400, 300, 400, 0, 0, 0,
+            };
+            var expected = new[] { (First: 1, Last: 1), (First: 4, Last: 6), (First: 9, Last: 10), (First: 11, Last: 11), (First: 14, Last: 16) };
+            var mz = new List<double>();
+            var counts = new List<double>();
+            foreach (bool keepZeros in new[] { true, false })
+            {
+                var points = Enumerable.Range(0, profile.Length).Where(i => keepZeros || profile[i] > 0).ToArray();
+                EventCentroider.Centroid(points.Select(mzOf).ToArray(), points.Select(i => profile[i]).ToArray(), mz, counts);
+                Assert.AreEqual(expected.Length, mz.Count);
+                for (int k = 0; k < expected.Length; k++)
+                {
+                    var peak = Enumerable.Range(expected[k].First, expected[k].Last - expected[k].First + 1).ToArray();
+                    double sum = peak.Sum(i => profile[i]);
+                    Assert.AreEqual(sum, counts[k], 1e-9);
+                    Assert.AreEqual(peak.Sum(i => profile[i] * mzOf(i)) / sum, mz[k], 1e-9);
+                }
+            }
+            // The lists are replaced, not added to.
+            EventCentroider.Centroid(new double[0], new double[0], mz, counts);
+            Assert.AreEqual(0, mz.Count + counts.Count);
+        }
+
+        /// <summary>
+        /// The transmission kernel: samples in any order, scaled to a peak of 1, missing and negative ones no
+        /// transmission, linear between samples and zero outside them; and what cannot be a kernel refused.
+        /// </summary>
+        [TestMethod]
+        public void TestScanningKernel()
+        {
+            var kernel = ScanningKernel.FromSamples(new[] { 2.0, -2.0, 0.0, 1.0, -1.0, 0.5 },
+                new[] { 0.0, -3.0, 40.0, 20.0, 20.0, double.NaN });
+            Assert.AreEqual(-2, kernel.MinOffset);
+            Assert.AreEqual(2, kernel.MaxOffset);
+            Assert.AreEqual(1, kernel.Evaluate(0), 1e-12);
+            Assert.AreEqual(0.75, kernel.Evaluate(0.5), 1e-12);
+            Assert.AreEqual(0.25, kernel.Evaluate(-1.5), 1e-12);
+            Assert.AreEqual(0, kernel.Evaluate(2.5));
+            Assert.AreEqual(2, kernel.Fwhm, 0.03);
+            Assert.AreNotEqual(kernel.Descriptor,
+                ScanningKernel.FromSamples(new[] { -2.0, 0.0, 2.0 }, new[] { 0.0, 1.0, 0.0 }).Descriptor);
+            Assert.ThrowsException<ArgumentNullException>(() => ScanningKernel.FromSamples(null, new double[1]));
+            Assert.ThrowsException<ArgumentNullException>(() => ScanningKernel.FromSamples(new double[1], null));
+            Assert.ThrowsException<ArgumentException>(() => ScanningKernel.FromSamples(new double[2], new double[1]));
+            Assert.ThrowsException<ArgumentException>(() => ScanningKernel.FromSamples(new[] { 0.0, 1.0 }, new[] { -1.0, double.NaN }));
         }
 
         /// <summary>
