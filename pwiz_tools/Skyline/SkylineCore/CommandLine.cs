@@ -65,7 +65,7 @@ namespace pwiz.Skyline
     /// Runs a command line. The virtual members are what depends on where the command came from. Unless they are
     /// overridden, a command works on its own copy of a document, and affects nothing else in the process.
     /// </summary>
-    public abstract class CommandLine : IDisposable/*, IRemoteAccountUserInteraction*/
+    public abstract class CommandLine : IDisposable
     {
         private CommandStatusWriter _out;
 
@@ -169,10 +169,11 @@ namespace pwiz.Skyline
         }
 
         /// <summary>
-        /// Called when the command has nothing to do.
+        /// Called when the arguments did not ask for anything to be done.
         /// </summary>
-        protected virtual void ShowUsage(CommandArgs commandArgs)
+        protected virtual void ReportNothingWasDone(CommandArgs commandArgs)
         {
+            _out.WriteLine(SkylineResources.CommandLine_ReportNothingWasDone_The_command_did_not_specify_anything_to_do_);
         }
 
         // An export which is canceled just stops, so this has to be called before its file is committed.
@@ -238,8 +239,6 @@ namespace pwiz.Skyline
 
         private int RunInner(string[] args)
         {
-            //RemoteSession.RemoteAccountUserInteraction = this;
-
             _importedResults = false;
 
             var commandArgs = new CommandArgs(_out, _doc != null);
@@ -330,7 +329,7 @@ namespace pwiz.Skyline
             if (!commandArgs.RequiresSkylineDocument)
             {
                 if (!anyAction)
-                    ShowUsage(commandArgs);
+                    ReportNothingWasDone(commandArgs);
 
                 // Exit quietly because Run(args[]) ran successfully. No work with a skyline document was called for.
                 return ProgramContext.EXIT_CODE_SUCCESS;
@@ -4260,7 +4259,7 @@ namespace pwiz.Skyline
                 return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
             }
 
-            foreach (var line in lines)
+            foreach (var line in lines.Where(line => !string.IsNullOrWhiteSpace(line)))
             {
                 int exitCode = Run(ParseArgs(line));
                 if (exitCode != ProgramContext.EXIT_CODE_SUCCESS)
@@ -5087,29 +5086,6 @@ namespace pwiz.Skyline
                 return false;
             }
         }
-
-        /*public Func<HttpClient> UserLogin(RemoteAccount account)
-        {
-            if (InvokeRequired)
-            {
-                Func<HttpClient> client = null;
-                Program.Invoke(() => client = UserLogin(account));
-                return client;
-            }
-
-            switch (account)
-            {
-                case ArdiaAccount ardia:
-                {
-                    using var loginDlg = new ArdiaLoginDlg(ardia, true);
-                    if (DialogResult.Cancel == loginDlg.ShowParentlessDialog())
-                        throw new OperationCanceledException();
-                    return loginDlg.AuthenticatedHttpClientFactory;
-                }
-                default:
-                    throw new NotImplementedException();
-            }
-        }*/
     }
 
     public class ExportCommandProperties : ExportProperties

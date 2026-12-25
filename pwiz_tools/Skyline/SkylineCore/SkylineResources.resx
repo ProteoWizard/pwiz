@@ -1292,6 +1292,9 @@ Do you want to save the document now?</value>
   <data name="CommandLine_RunInner_Error__The_document_has_unsaved_changes__Use___save____out__or___discard_changes_before___new_or___in_" xml:space="preserve">
     <value>Error: The document has unsaved changes. Use --save, --out, or --discard-changes before --new or --in.</value>
   </data>
+  <data name="CommandLine_ReportNothingWasDone_The_command_did_not_specify_anything_to_do_" xml:space="preserve">
+    <value>The command did not specify anything to do.</value>
+  </data>
   <data name="CommandLine_NewDocument_The___new_argument_requires_a_file_path_in_command_line_mode_" xml:space="preserve">
     <value>The --new argument requires a file path in command-line mode.</value>
   </data>

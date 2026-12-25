@@ -2234,6 +2234,9 @@ namespace pwiz.SkylineTestFunctional
             // GetVersion returns "26.1.1.061-6c3244bc0a", --version shows "26.1.1.061 (6c3244bc0a)"
             AssertEx.Contains(versionResult, server.GetVersion().Split('-'));
 
+            AssertEx.Contains(server.RunCommandSilent(),
+                SkylineResources.CommandLine_ReportNothingWasDone_The_command_did_not_specify_anything_to_do_);
+
             // Read operation: export a report via CLI (non-silent, writes to Immediate Window)
             string reportPath = TestFilesDir.GetTestPath(@"run_command_report.csv");
             var reportArgs = new[]
@@ -2432,10 +2435,12 @@ namespace pwiz.SkylineTestFunctional
             string outArg = CommandArgs.ARG_OUT + TestFilesDir.GetTestPath(@"doc_ops_batch.sky");
             string settingsArg2 = CommandArgs.ARG_PEPTIDE_MAX_MISSED_CLEAVAGES + @"1";
             string batchPath = TestFilesDir.GetTestPath(@"doc_ops_batch.txt");
-            File.WriteAllLines(batchPath, new[] { settingsArg, refineArg, outArg.Quote(), settingsArg2 });
+            File.WriteAllLines(batchPath, new[] { settingsArg, string.Empty, refineArg, outArg.Quote(), settingsArg2 });
 
             server.RunCommand(CommandArgs.ARG_OPEN + documentPath, CommandArgs.ARG_DISCARD_CHANGES.ArgumentText);
             string output = server.RunCommand(CommandArgs.ARG_BATCH + batchPath);
+            AssertEx.DoesNotContain(output,
+                SkylineResources.CommandLine_ReportNothingWasDone_The_command_did_not_specify_anything_to_do_);
             List<string> undoDescriptions = null;
             RunUI(() => undoDescriptions = SkylineWindow.GetUndoManager().UndoDescriptions.ToList());
             CollectionAssert.AreEqual(new[]

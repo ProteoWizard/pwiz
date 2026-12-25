@@ -56,7 +56,7 @@ namespace pwiz.Skyline
             }
         }
 
-        protected override void ShowUsage(CommandArgs commandArgs)
+        protected override void ReportNothingWasDone(CommandArgs commandArgs)
         {
             commandArgs.Usage();
         }

@@ -108,6 +108,8 @@ namespace pwiz.Skyline.Controls
             if (line < LineCount)
             {
                 string lineText = textImWindow.Lines[line];
+                if (string.IsNullOrWhiteSpace(lineText))
+                    return;
                 // This is to take care of the annoying case when the user trys to add a tool with a title they already used and the tool runs.@
                 if (!lineText.Contains(@"--tool-add"))
                 {
@@ -137,7 +139,7 @@ namespace pwiz.Skyline.Controls
                 }
                 // Try to parse like SkylineRunner parameters 
                 string[] args = CommandLine.ParseArgs(lineText);
-                var commandLine = new ImmediateWindowCommandLine(new CommandStatusWriter(_textBoxStreamWriter));
+                using var commandLine = new ImmediateWindowCommandLine(new CommandStatusWriter(_textBoxStreamWriter));
                 commandLine.Run(args);
             }
         }

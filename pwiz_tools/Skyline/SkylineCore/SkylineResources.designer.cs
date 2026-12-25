@@ -1416,6 +1416,15 @@ namespace pwiz.Skyline {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The command did not specify anything to do..
+        /// </summary>
+        public static string CommandLine_ReportNothingWasDone_The_command_did_not_specify_anything_to_do_ {
+            get {
+                return ResourceManager.GetString("CommandLine_ReportNothingWasDone_The_command_did_not_specify_anything_to_do_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Error: Failed to get optimization function {0}. {1}.
         /// </summary>
         public static string CommandLine_Run_Error__Failed_to_get_optimization_function__0____1_ {
