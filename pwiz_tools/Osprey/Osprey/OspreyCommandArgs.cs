@@ -59,7 +59,42 @@ namespace pwiz.Osprey
     /// </summary>
     internal class OspreyCommandArgs
     {
-        private const int USAGE_WIDTH = 78;
+        // The width of the help when it is not shown in a terminal, as in a file or a pipe
+        internal const int DEFAULT_USAGE_WIDTH = 78;
+        // Below this a terminal is too narrow for the tables, which then keep the default width
+        internal const int MIN_USAGE_WIDTH = 40;
+
+        /// <summary>
+        /// The width the help is laid out to: that of the terminal it is shown in, as
+        /// SkylineCmd does, and <see cref="DEFAULT_USAGE_WIDTH"/> anywhere else.
+        /// </summary>
+        private static int UsageWidth
+        {
+            get
+            {
+                int? terminalWidth = null;
+                try
+                {
+                    if (!Console.IsOutputRedirected)
+                        terminalWidth = Console.BufferWidth;
+                }
+                catch (Exception)
+                {
+                    // No terminal to ask
+                }
+                return GetUsageWidth(terminalWidth);
+            }
+        }
+
+        /// <summary>
+        /// One less than the terminal's width, so that a full line does not wrap onto an empty one.
+        /// </summary>
+        internal static int GetUsageWidth(int? terminalWidth)
+        {
+            return terminalWidth.HasValue && terminalWidth.Value - 1 >= MIN_USAGE_WIDTH
+                ? terminalWidth.Value - 1
+                : DEFAULT_USAGE_WIDTH;
+        }
 
         // The --resolution values. auto, the default, measures the resolution from the data.
         public const string RESOLUTION_AUTO = @"auto";
@@ -740,7 +775,7 @@ namespace pwiz.Osprey
         public static readonly OspreyArgument ARG_HELP_ENV = new OspreyArgument(@"help-env",
             () => ArgumentBase.ValuesToExample(ArgUsage.FORMAT_ASCII, @"unicode"), (c, p) =>
             {
-                Console.Out.Write(EnvVarUsage.BuildUsage(p.Value, USAGE_WIDTH));
+                Console.Out.Write(EnvVarUsage.BuildUsage(p.Value, UsageWidth));
                 Environment.Exit(0);
             }) { OptionalValue = true };
         public static readonly OspreyArgument ARG_VERSION = new OspreyArgument(@"version",
@@ -1303,8 +1338,9 @@ namespace pwiz.Osprey
                 writer.Write(BuildUsage(formatType));
         }
 
-        internal static string BuildUsage(string formatType)
+        internal static string BuildUsage(string formatType, int? width = null)
         {
+            int usageWidth = width ?? UsageWidth;
             var sb = new StringBuilder();
             if (string.Equals(formatType, @"sections", StringComparison.OrdinalIgnoreCase))
             {
@@ -1329,12 +1365,12 @@ namespace pwiz.Osprey
                     return string.Format(OspreyResources.OspreyCommandArgs_BuildUsage_No_help_section_matching___0___found__Use__1__to_list_available_sections_,
                         formatType, ARG_HELP.ArgumentText + @" sections") + Environment.NewLine;
                 for (int i = start; i < blocks.Count && (i == start || blocks[i] is TableUsageBlock); i++)
-                    sb.Append(blocks[i].ToString(USAGE_WIDTH, ArgUsage.FORMAT_NO_BORDERS));
+                    sb.Append(blocks[i].ToString(usageWidth, ArgUsage.FORMAT_NO_BORDERS));
                 return sb.ToString();
             }
 
             foreach (var block in UsageBlocks)
-                sb.Append(block.ToString(USAGE_WIDTH, renderFormat));
+                sb.Append(block.ToString(usageWidth, renderFormat));
             return sb.ToString();
         }
 

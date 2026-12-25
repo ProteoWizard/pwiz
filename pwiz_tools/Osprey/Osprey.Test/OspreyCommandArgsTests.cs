@@ -803,6 +803,25 @@ namespace pwiz.Osprey.Test
             }
         }
 
+        /// <summary>
+        /// The help is laid out to the width of the terminal it is shown in, and to the
+        /// default width anywhere else or in a terminal too narrow for its tables.
+        /// </summary>
+        [TestMethod]
+        public void TestHelpWidth()
+        {
+            Assert.AreEqual(OspreyCommandArgs.DEFAULT_USAGE_WIDTH, OspreyCommandArgs.GetUsageWidth(null));
+            Assert.AreEqual(119, OspreyCommandArgs.GetUsageWidth(120));
+            Assert.AreEqual(OspreyCommandArgs.DEFAULT_USAGE_WIDTH, OspreyCommandArgs.GetUsageWidth(OspreyCommandArgs.MIN_USAGE_WIDTH));
+
+            const int wide = 119;
+            int MaxLineLength(string usage) => usage.Split('\n').Max(line => line.TrimEnd('\r').Length);
+            int defaultLength = MaxLineLength(OspreyCommandArgs.BuildUsage(null, OspreyCommandArgs.DEFAULT_USAGE_WIDTH));
+            int wideLength = MaxLineLength(OspreyCommandArgs.BuildUsage(null, wide));
+            Assert.IsTrue(defaultLength <= OspreyCommandArgs.DEFAULT_USAGE_WIDTH, defaultLength.ToString());
+            Assert.IsTrue(wideLength > OspreyCommandArgs.DEFAULT_USAGE_WIDTH && wideLength <= wide, wideLength.ToString());
+        }
+
         [TestMethod]
         public void TestHelpRendering()
         {
