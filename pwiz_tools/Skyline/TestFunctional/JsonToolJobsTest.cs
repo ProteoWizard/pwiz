@@ -24,7 +24,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Model.Util.Extensions;
-using pwiz.Skyline.ToolsUI;
+using pwiz.Skyline.UtilUI;
 using pwiz.SkylineTestUtil;
 using SkylineTool;
 
@@ -152,15 +152,14 @@ namespace pwiz.SkylineTestFunctional
             {
                 ActionUtil.RunAsync(() =>
                 {
-                    JsonToolServer.RunJob(_description, (job, cancellationToken) =>
+                    using (var job = BackgroundJobs.Start(_description))
                     {
                         JobId = job.JobId;
                         _started.Set();
-                        while (!cancellationToken.IsCancellationRequested && !_released.Wait(100))
+                        while (!job.IsCancellationRequested && !_released.Wait(100))
                         {
                         }
-                        return true;
-                    });
+                    }
                     _stopped.Set();
                 });
                 AssertEx.IsTrue(_started.Wait(WAIT_MILLIS));

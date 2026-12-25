@@ -61,7 +61,6 @@ namespace pwiz.Skyline.Controls
         private readonly object _lock = new object();
         private bool _finished;
         private bool _windowShown;
-        private bool _backgrounded;
         #endregion
 
         /// <summary>
@@ -106,15 +105,6 @@ namespace pwiz.Skyline.Controls
                 _progressValue = value;
                 ReportJobProgress();
             }
-        }
-
-        /// <summary>What became of the work <see cref="StartJob"/> ran.</summary>
-        public enum JobOutcome
-        {
-            completed,
-            canceled,
-            /// <summary>The work is still running, as a job.</summary>
-            backgrounded
         }
 
         // What the work is called once it is running in the background, or null if it cannot be sent there.
@@ -179,8 +169,8 @@ namespace pwiz.Skyline.Controls
 
         /// <summary>
         /// Runs work which the user may send to the background. The dialog has a "Run in Background" button which closes it
-        /// and makes this return <see cref="JobOutcome.backgrounded"/> while the work goes on as a job, which shows its
-        /// progress in the status bar and can be stopped from Tools > Running Jobs.
+        /// and makes this return while the work goes on as a job, which shows its progress in the status bar and can be
+        /// stopped from Tools > Running Jobs.
         ///
         /// <para>Because the work can outlive this call, it has to do everything itself that finishes the operation, such as
         /// committing a file. It must not change the document, which the user may be editing in the meantime, or use
@@ -191,15 +181,14 @@ namespace pwiz.Skyline.Controls
         /// <param name="jobDescription">What the job is called in the status bar and the job list
         /// ("Exporting report 'Peak Areas'").</param>
         /// <param name="performWork">The work, which may still be running after this returns.</param>
-        public JobOutcome StartJob(Control parent, int delayMillis, string jobDescription,
+        /// <returns>False if the user canceled the work before it finished or was sent to the background.</returns>
+        public bool StartJob(Control parent, int delayMillis, string jobDescription,
             Action<IProgressMonitor> performWork)
         {
             _jobDescription = jobDescription;
             var progressWaitBroker = new ProgressWaitBroker(performWork);
             PerformWork(parent, delayMillis, progressWaitBroker.PerformWork);
-            if (_backgroundJob != null)
-                return JobOutcome.backgrounded;
-            return IsCanceled ? JobOutcome.canceled : JobOutcome.completed;
+            return _backgroundJob != null || !IsCanceled;
         }
 
         public void PerformWork(Control parent, int delayMillis, [InstantHandle] Action<ILongWaitBroker> performWork)
@@ -291,7 +280,7 @@ namespace pwiz.Skyline.Controls
         {
             lock (_lock)
             {
-                if (!_finished && !_backgrounded)
+                if (!_finished && _backgroundJob == null)
                 {
                     // If the user is trying to close this form, then treat it the
                     // same as if they had hit "Cancel".
@@ -343,7 +332,7 @@ namespace pwiz.Skyline.Controls
         }
 
         /// <summary>
-        /// Ends the job, if the work was sent to the background, and reports the error if the work failed.
+        /// Ends the job, if the work was sent to the background, and reports the error if the work failed without being cancelled.
         /// </summary>
         private void FinishBackgroundJob()
         {
@@ -351,7 +340,7 @@ namespace pwiz.Skyline.Controls
             if (job == null)
                 return;
 
-            if (_exception != null && !(IsCanceled && _exception.HasException<OperationCanceledException>()))
+            if (_exception != null && !IsCanceled)
             {
                 job.Failed(_exception);
             }
@@ -408,10 +397,9 @@ namespace pwiz.Skyline.Controls
         {
             lock (_lock)
             {
-                if (_finished || _backgrounded || IsCanceled || _jobDescription == null)
+                if (_finished || _backgroundJob != null || IsCanceled || _jobDescription == null)
                     return;
                 _backgroundJob = BackgroundJobs.Start(_jobDescription);
-                _backgrounded = true;
                 // Inside the lock, because after that the work can finish and dispose the job
                 ReportToJob(_backgroundJob);
             }

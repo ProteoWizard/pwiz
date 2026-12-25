@@ -1387,25 +1387,20 @@ public static class SkylineTools
             if (jobs.Length == 0)
                 return "No jobs are running.";
 
-            return DescribeJobs(jobs);
+            var sb = new StringBuilder();
+            foreach (var job in jobs)
+            {
+                sb.Append($"{job.Id}  {job.Description}");
+                if (job.PercentComplete >= 0)
+                    sb.Append($"  {job.PercentComplete}%");
+                if (!string.IsNullOrEmpty(job.Message))
+                    sb.Append($"  {job.Message}");
+                if (job.CancelRequested)
+                    sb.Append("  (cancel requested)");
+                sb.AppendLine();
+            }
+            return sb.ToString().TrimEnd();
         });
-    }
-
-    private static string DescribeJobs(IEnumerable<JobInfo> jobs)
-    {
-        var sb = new StringBuilder();
-        foreach (var job in jobs)
-        {
-            sb.Append($"{job.Id}  {job.Description}");
-            if (job.PercentComplete >= 0)
-                sb.Append($"  {job.PercentComplete}%");
-            if (!string.IsNullOrEmpty(job.Message))
-                sb.Append($"  {job.Message}");
-            if (job.CancelRequested)
-                sb.Append("  (cancel requested)");
-            sb.AppendLine();
-        }
-        return sb.ToString().TrimEnd();
     }
 
     [McpServerTool(Name = "skyline_cancel_job"),
@@ -1713,41 +1708,10 @@ public static class SkylineTools
     private const string CALL_TIMED_OUT_MESSAGE =
         "This call did not finish in time and was abandoned. Skyline can accept new commands. It is STILL DOING the " +
         "work it started (a document load, an import, a report export, updating a graph) -- nothing was undone or " +
-        "cancelled, except that reading report rows stops. For work running behind a progress dialog, call " +
+        "cancelled, except that reading report rows stops. Call skyline_get_running_jobs to see whether it is " +
+        "running as a job, and skyline_cancel_job to stop that job. For work running behind a progress dialog, call " +
         "skyline_get_open_forms to find the dialog and skyline_dismiss_with_cancel_button on it to stop it. " +
         "Otherwise wait and retry.";
-
-    /// <summary>
-    /// What a timed-out call returns: <see cref="CALL_TIMED_OUT_MESSAGE"/> and the jobs Skyline is running, asked for
-    /// on a connection of its own, since the timed-out one was dropped.
-    /// </summary>
-    private static string GetCallTimedOutMessage()
-    {
-        try
-        {
-            var (connection, _) = SkylineConnection.TryConnect();
-            if (connection == null)
-                return CALL_TIMED_OUT_MESSAGE;
-            using (connection)
-            using (var timeout = new CancellationTokenSource(JobsTimeout))
-            {
-                connection.CancellationToken = timeout.Token;
-                var jobs = connection.GetRunningJobs();
-                if (jobs.Length == 0)
-                    return CALL_TIMED_OUT_MESSAGE;
-                return CALL_TIMED_OUT_MESSAGE + "\n\nJobs running now:\n" + DescribeJobs(jobs) +
-                       "\n\nCall skyline_get_running_jobs to check on a job, or skyline_cancel_job to stop one.";
-            }
-        }
-        catch (Exception)
-        {
-            // An older Skyline without jobs, or one that does not answer: the timeout is still what to report
-            return CALL_TIMED_OUT_MESSAGE;
-        }
-    }
-
-    // How long a call that already timed out may take to ask what Skyline is running
-    private static readonly TimeSpan JobsTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Runs one call to Skyline, giving up after <see cref="CallTimeout"/>. The deadline is applied to the response
@@ -1784,7 +1748,7 @@ public static class SkylineTools
             // Gave up waiting. The read was cancelled and the connection dropped (the using block above) -- which is
             // what tells Skyline to abandon the call it was still working on.
             if (ex is OperationCanceledException)
-                return GetCallTimedOutMessage();
+                return CALL_TIMED_OUT_MESSAGE;
 
             // Check if this is a broken pipe (Skyline exited mid-call)
             if (ex is IOException)
@@ -1906,7 +1870,7 @@ public static class SkylineTools
         catch (Exception ex)
         {
             if (ex is OperationCanceledException)
-                return ErrorResult(GetCallTimedOutMessage());
+                return ErrorResult(CALL_TIMED_OUT_MESSAGE);
 
             if (ex is IOException)
             {

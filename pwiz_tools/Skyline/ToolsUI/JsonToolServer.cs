@@ -572,37 +572,7 @@ namespace pwiz.Skyline.ToolsUI
         }
 
         /// <summary>
-        /// Runs <paramref name="work"/> as a job, so that it shows in the status bar and can be listed and cancelled through
-        /// other connections. The work goes on after its caller disconnects, unless <paramref name="stopIfAbandoned"/>.
-        /// </summary>
-        /// <param name="description">What the job is called in the status bar and the job list.</param>
-        /// <param name="work">The work, which gets the status to report progress with, and the token it must watch.</param>
-        /// <param name="stopIfAbandoned">True for work whose only result is the response, such as reading report
-        /// rows.</param>
-        internal static T RunJob<T>(string description, Func<JobProgressStatus, CancellationToken, T> work,
-            bool stopIfAbandoned = false)
-        {
-            using var job = BackgroundJobs.Start(description);
-            try
-            {
-                if (!stopIfAbandoned)
-                {
-                    return work(job.Status, job.CancellationToken);
-                }
-                using var cancellation =
-                    CancellationTokenSource.CreateLinkedTokenSource(job.CancellationToken, RequestCancellation);
-                return work(job.Status, cancellation.Token);
-            }
-            catch (Exception x) when (RequestCancellation.IsCancellationRequested && !(x is OperationCanceledException))
-            {
-                // The caller has gone, so the job is the only way for the error to reach anyone
-                job.Failed(x);
-                throw;
-            }
-        }
-
-        /// <summary>
-        /// Forwards the progress of a job to the main window, but is also cancelled when the job is.
+        /// Forwards the progress of a job to the SkylineWindow, and is cancelled when the job is.
         /// </summary>
         private class JobProgressMonitor : IProgressMonitor
         {
@@ -615,14 +585,15 @@ namespace pwiz.Skyline.ToolsUI
                 _cancellationToken = cancellationToken;
             }
 
-            public bool IsCanceled => _cancellationToken.IsCancellationRequested || _progressMonitor.IsCanceled;
+            public bool IsCanceled => _cancellationToken.IsCancellationRequested;
 
             public UpdateProgressResponse UpdateProgress(IProgressStatus status)
             {
                 // A final status would end the job, but the operation may still have work to do: the exporter reports
                 // Complete before the file is committed.
-                var response = status.IsFinal ? UpdateProgressResponse.normal : _progressMonitor.UpdateProgress(status);
-                return _cancellationToken.IsCancellationRequested ? UpdateProgressResponse.cancel : response;
+                if (!status.IsFinal)
+                    _progressMonitor.UpdateProgress(status);
+                return IsCanceled ? UpdateProgressResponse.cancel : UpdateProgressResponse.normal;
             }
 
             public bool HasUI => _progressMonitor.HasUI;
@@ -1373,47 +1344,49 @@ namespace pwiz.Skyline.ToolsUI
             string[] columns, ReportFilter[] filter, bool includeMaxLength, string culture)
         {
             ValidateWindow(offset, count);
-            return RunJob(string.Format(ToolsUIResources.JsonToolServer_ExportReport_Exporting_report___0__, reportName),
-                (job, cancellationToken) =>
-            {
-                var localizer = ParseCulture(culture);
-                var document = Program.MainWindow.Document;
-                var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, Program.MainWindow.ModeUI);
-                var rowFactories = RowFactories.GetRowFactories(cancellationToken, dataSchema);
+            using var job = BackgroundJobs.Start(string.Format(ToolsUIResources.JsonToolServer_ExportReport_Exporting_report___0__,
+                reportName));
+            // Rows are of no use to anyone after the caller has disconnected
+            using var cancellation =
+                CancellationTokenSource.CreateLinkedTokenSource(job.CancellationToken, RequestCancellation);
+            var localizer = ParseCulture(culture);
+            var document = Program.MainWindow.Document;
+            var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, Program.MainWindow.ModeUI);
+            var rowFactories = RowFactories.GetRowFactories(cancellation.Token, dataSchema);
 
-                var viewName = FindReportViewName(reportName);
-                var viewSpecList = Settings.Default.PersistedViews.GetViewSpecList(viewName.GroupId);
-                var viewSpec = viewSpecList.GetView(viewName.Name);
-                var layout = viewSpecList.GetViewLayouts(viewName.Name).DefaultLayout;
+            var viewName = FindReportViewName(reportName);
+            var viewSpecList = Settings.Default.PersistedViews.GetViewSpecList(viewName.GroupId);
+            var viewSpec = viewSpecList.GetView(viewName.Name);
+            var layout = viewSpecList.GetViewLayouts(viewName.Name).DefaultLayout;
 
-                if (filter != null && filter.Length > 0)
-                    viewSpec = ApplyFilterToNamedReport(viewSpec, filter, dataSchema);
+            if (filter != null && filter.Length > 0)
+                viewSpec = ApplyFilterToNamedReport(viewSpec, filter, dataSchema);
 
-                return MaterializeReportRows(viewSpec, layout, rowFactories, dataSchema,
-                    offset, count, includeMaxLength, columns, reportName, localizer, job, cancellationToken);
-            }, stopIfAbandoned: true);
+            return MaterializeReportRows(viewSpec, layout, rowFactories, dataSchema,
+                offset, count, includeMaxLength, columns, reportName, localizer, job.Status, cancellation.Token);
         }
 
         public ReportRowsResult GetReportFromDefinitionRows(ReportDefinition definition,
             int offset, int count, bool includeMaxLength, string culture)
         {
             ValidateWindow(offset, count);
-            return RunJob(string.Format(ToolsUIResources.JsonToolServer_ExportReport_Exporting_report___0__,
-                definition.Name ?? JsonToolConstants.DEFAULT_REPORT_NAME), (job, cancellationToken) =>
-            {
-                var localizer = ParseCulture(culture);
-                var document = Program.MainWindow.Document;
-                var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, Program.MainWindow.ModeUI);
-                var rowFactories = RowFactories.GetRowFactories(cancellationToken, dataSchema);
+            using var job = BackgroundJobs.Start(string.Format(ToolsUIResources.JsonToolServer_ExportReport_Exporting_report___0__,
+                definition.Name ?? JsonToolConstants.DEFAULT_REPORT_NAME));
+            // Rows are of no use to anyone after the caller has disconnected
+            using var cancellation =
+                CancellationTokenSource.CreateLinkedTokenSource(job.CancellationToken, RequestCancellation);
+            var localizer = ParseCulture(culture);
+            var document = Program.MainWindow.Document;
+            var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, Program.MainWindow.ModeUI);
+            var rowFactories = RowFactories.GetRowFactories(cancellation.Token, dataSchema);
 
-                var viewSpecLayout = ResolveReportDefinition(definition, dataSchema);
-                var viewSpec = viewSpecLayout.ViewSpec;
-                var layout = GetReportLayout(definition, viewSpecLayout);
+            var viewSpecLayout = ResolveReportDefinition(definition, dataSchema);
+            var viewSpec = viewSpecLayout.ViewSpec;
+            var layout = GetReportLayout(definition, viewSpecLayout);
 
-                string reportName = viewSpec.Name ?? JsonToolConstants.DEFAULT_REPORT_NAME;
-                return MaterializeReportRows(viewSpec, layout, rowFactories, dataSchema,
-                    offset, count, includeMaxLength, null, reportName, localizer, job, cancellationToken);
-            }, stopIfAbandoned: true);
+            string reportName = viewSpec.Name ?? JsonToolConstants.DEFAULT_REPORT_NAME;
+            return MaterializeReportRows(viewSpec, layout, rowFactories, dataSchema,
+                offset, count, includeMaxLength, null, reportName, localizer, job.Status, cancellation.Token);
         }
 
         public string GetSettingsListItem(string listType, string itemName)
@@ -1577,12 +1550,13 @@ namespace pwiz.Skyline.ToolsUI
         private ReportMetadata ExportNamedReport(string reportName, string filePath, DataSchemaLocalizer localizer)
         {
             Log(string.Format(@"Exporting named report '{0}'", reportName));
-            return RunJob(string.Format(ToolsUIResources.JsonToolServer_ExportReport_Exporting_report___0__, reportName),
-                (job, cancellationToken) =>
+            using var job = BackgroundJobs.Start(string.Format(ToolsUIResources.JsonToolServer_ExportReport_Exporting_report___0__,
+                reportName));
+            try
             {
                 var document = Program.MainWindow.Document;
                 var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, Program.MainWindow.ModeUI);
-                var rowFactories = RowFactories.GetRowFactories(cancellationToken, dataSchema);
+                var rowFactories = RowFactories.GetRowFactories(job.CancellationToken, dataSchema);
 
                 var viewName = FindReportViewName(reportName);
                 string ext = Path.GetExtension(filePath);
@@ -1594,57 +1568,65 @@ namespace pwiz.Skyline.ToolsUI
                 {
                     if (!saver.CanSave())
                         throw new IOException(LlmInstruction.SpaceSeparate(@"Cannot write to", filePath));
-                    IProgressStatus status = job;
+                    IProgressStatus status = job.Status;
                     rowFactories.ExportReport(saver.Stream, viewName, exporter,
-                        new JobProgressMonitor(Program.MainWindow, cancellationToken), ref status);
+                        new JobProgressMonitor(Program.MainWindow, job.CancellationToken), ref status);
                     // A cancelled export stops part way through the file, so it must not be committed
-                    cancellationToken.ThrowIfCancellationRequested();
+                    job.CancellationToken.ThrowIfCancellationRequested();
                     saver.Commit();
                 }
 
-                return BuildReportMetadata(filePath, reportName, cancellationToken);
-            });
+                return BuildReportMetadata(filePath, reportName);
+            }
+            catch (Exception x) when (RequestCancellation.IsCancellationRequested && !job.IsCancellationRequested)
+            {
+                // The caller has disconnected and will not see the error, so show it to the user
+                job.Failed(x);
+                throw;
+            }
         }
 
         private ReportMetadata ExportJsonDefinitionReport(ReportDefinition definition, string filePath, DataSchemaLocalizer localizer)
         {
-            return RunJob(string.Format(ToolsUIResources.JsonToolServer_ExportReport_Exporting_report___0__,
-                definition.Name ?? JsonToolConstants.DEFAULT_REPORT_NAME),
-                (job, cancellationToken) =>
-                    ExportJsonDefinitionReport(definition, filePath, localizer, job, cancellationToken));
-        }
-
-        private ReportMetadata ExportJsonDefinitionReport(ReportDefinition definition, string filePath,
-            DataSchemaLocalizer localizer, JobProgressStatus job, CancellationToken cancellationToken)
-        {
-            var document = Program.MainWindow.Document;
-            var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, Program.MainWindow.ModeUI);
-
-            var viewSpecLayout = ResolveReportDefinition(definition, dataSchema);
-            var viewSpec = viewSpecLayout.ViewSpec;
-            var layout = GetReportLayout(definition, viewSpecLayout);
-
-            var rowFactories = RowFactories.GetRowFactories(cancellationToken, dataSchema);
-
-            string ext = Path.GetExtension(filePath);
-            var exporter = ReportExporters.ForFilenameExtension(localizer, ext, TextUtil.EXT_CSV);
-
-            DirectoryEx.CreateForFilePath(filePath);
-
-            using (var saver = new FileSaver(filePath, true))
+            using var job = BackgroundJobs.Start(string.Format(ToolsUIResources.JsonToolServer_ExportReport_Exporting_report___0__,
+                definition.Name ?? JsonToolConstants.DEFAULT_REPORT_NAME));
+            try
             {
-                if (!saver.CanSave())
-                    throw new IOException(LlmInstruction.SpaceSeparate(@"Cannot write to", filePath));
-                IProgressStatus status = job;
-                rowFactories.ExportReport(saver.Stream, viewSpec, layout, exporter,
-                    new JobProgressMonitor(Program.MainWindow, cancellationToken), ref status);
-                cancellationToken.ThrowIfCancellationRequested();
-                saver.Commit();
-            }
+                var document = Program.MainWindow.Document;
+                var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, Program.MainWindow.ModeUI);
 
-            Log(string.Format(@"Exported report to {0}", filePath));
-            string reportName = viewSpec.Name ?? JsonToolConstants.DEFAULT_REPORT_NAME;
-            return BuildReportMetadata(filePath, reportName, cancellationToken);
+                var viewSpecLayout = ResolveReportDefinition(definition, dataSchema);
+                var viewSpec = viewSpecLayout.ViewSpec;
+                var layout = GetReportLayout(definition, viewSpecLayout);
+
+                var rowFactories = RowFactories.GetRowFactories(job.CancellationToken, dataSchema);
+
+                string ext = Path.GetExtension(filePath);
+                var exporter = ReportExporters.ForFilenameExtension(localizer, ext, TextUtil.EXT_CSV);
+
+                DirectoryEx.CreateForFilePath(filePath);
+
+                using (var saver = new FileSaver(filePath, true))
+                {
+                    if (!saver.CanSave())
+                        throw new IOException(LlmInstruction.SpaceSeparate(@"Cannot write to", filePath));
+                    IProgressStatus status = job.Status;
+                    rowFactories.ExportReport(saver.Stream, viewSpec, layout, exporter,
+                        new JobProgressMonitor(Program.MainWindow, job.CancellationToken), ref status);
+                    job.CancellationToken.ThrowIfCancellationRequested();
+                    saver.Commit();
+                }
+
+                Log(string.Format(@"Exported report to {0}", filePath));
+                string reportName = viewSpec.Name ?? JsonToolConstants.DEFAULT_REPORT_NAME;
+                return BuildReportMetadata(filePath, reportName);
+            }
+            catch (Exception x) when (RequestCancellation.IsCancellationRequested && !job.IsCancellationRequested)
+            {
+                // The caller has disconnected and will not see the error, so show it to the user
+                job.Failed(x);
+                throw;
+            }
         }
 
         private static DataSchemaLocalizer ParseCulture(string culture)
@@ -1768,8 +1750,7 @@ namespace pwiz.Skyline.ToolsUI
                     direction.SingleQuote()));
         }
 
-        private static ReportMetadata BuildReportMetadata(string filePath, string reportName,
-            CancellationToken cancellationToken)
+        private static ReportMetadata BuildReportMetadata(string filePath, string reportName)
         {
             var metadata = new ReportMetadata
             {
@@ -1791,12 +1772,6 @@ namespace pwiz.Skyline.ToolsUI
                 string line;
                 while ((line = reader.ReadLine()) != null)
                 {
-                    if (cancellationToken.IsCancellationRequested)
-                    {
-                        throw new OperationCanceledException(LlmInstruction.Format(
-                            @"The report was written to {0}, but the job was stopped while its rows were being counted.",
-                            metadata.FilePath));
-                    }
                     if (lineCount < 6)
                         previewLines[lineCount] = line;
                     lineCount++;
@@ -2352,17 +2327,15 @@ namespace pwiz.Skyline.ToolsUI
             // dialog's message loop runs what is posted to the UI thread. The LongWaitDlg of another command counts too, so
             // commands run one at a time.
             var requestCancellation = RequestCancellation;
-            VerifyNoOpenDialog(requestCancellation);
-
-            var capture = new StringWriter();
-            string argsDisplay = string.Join(@" ", args.Select(CommandArgs.HidePassword));
-            TextWriter output = silent ? capture : JsonUiService.CreateImmediateWindowTee(capture, argsDisplay);
 
             // If the client disconnects, only this wait ends. The command goes on under its LongWaitDlg.
             return DialogWatcher.CallFunction(IntPtr.Zero, () =>
             {
-                // Check again on the UI thread, because another connection may have started a command since the check above
                 VerifyNoOpenDialog(requestCancellation);
+
+                var capture = new StringWriter();
+                string argsDisplay = string.Join(@" ", args.Select(CommandArgs.HidePassword));
+                TextWriter output = silent ? capture : JsonUiService.CreateImmediateWindowTee(capture, argsDisplay);
                 bool finished = false;
                 using (var longWaitDlg = new LongWaitDlg())
                 {
@@ -2372,14 +2345,13 @@ namespace pwiz.Skyline.ToolsUI
                     // The user can cancel the command, but it goes on if the client disconnects
                     using var commandLine = new ToolServiceCommandLine(skylineWindow, new CommandStatusWriter(output),
                         longWaitDlg.CancellationToken);
-                    var commandArgs = commandLine.ParseCommandArgs(args);
 
                     // The document change lock cannot be held while this runs, because the threads which load and save the
                     // document need it
                     longWaitDlg.PerformWork(skylineWindow, 500, broker =>
                     {
                         commandLine.LongWaitBroker = broker;
-                        commandLine.Run(commandArgs);
+                        commandLine.Run(args);
                         // Run may return normally after a cancel, with an error in the output
                         finished = !broker.IsCanceled;
                     });

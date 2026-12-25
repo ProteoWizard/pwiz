@@ -194,44 +194,12 @@ namespace pwiz.Skyline
 
         public int Run(string[] args, bool test = false)
         {
-            return Run(ParseCommandArgs(args), test);
-        }
-
-        /// <summary>
-        /// Parses arguments for <see cref="Run(CommandArgs, bool)"/>. Errors, and help which is asked for, are written
-        /// to the output.
-        /// </summary>
-        public CommandArgs ParseCommandArgs(string[] args)
-        {
-            var commandArgs = new CommandArgs(_out, _doc != null);
-            CallAndRestoreThreadCulture(() => commandArgs.ParseArgs(args));
-            return commandArgs;
-        }
-
-        /// <summary>
-        /// Runs arguments which came from <see cref="ParseCommandArgs"/>, and returns the exit code. If they could not
-        /// be parsed, this only returns the exit code for that.
-        /// </summary>
-        public int Run(CommandArgs commandArgs, bool test = false)
-        {
-            return CallAndRestoreThreadCulture(() =>
-            {
-                if (commandArgs.Culture != null)
-                    Thread.CurrentThread.CurrentCulture = Thread.CurrentThread.CurrentUICulture = commandArgs.Culture;
-                return RunAndReconcileStatus(commandArgs, test);
-            });
-        }
-
-        /// <summary>
-        /// --culture applies only to its own command, and this thread may go on to do other things.
-        /// </summary>
-        private static T CallAndRestoreThreadCulture<T>(Func<T> function)
-        {
+            // --culture applies only to its own command, and this thread may go on to do other things.
             var originalThreadCulture = Thread.CurrentThread.CurrentCulture;
             var originalThreadUICulture = Thread.CurrentThread.CurrentUICulture;
             try
             {
-                return function();
+                return RunAndReconcileStatus(args, test);
             }
             finally
             {
@@ -240,9 +208,9 @@ namespace pwiz.Skyline
             }
         }
 
-        private int RunAndReconcileStatus(CommandArgs commandArgs, bool test)
+        private int RunAndReconcileStatus(string[] args, bool test)
         {
-            var exitStatus = RunInner(commandArgs);
+            var exitStatus = RunInner(args);
 
             // Handle cases where the error reporting and exit code are out of synch
             // TODO: Add testing that fails when these happen and fix the causes
@@ -268,13 +236,15 @@ namespace pwiz.Skyline
             return exitStatus;
         }
 
-        private int RunInner(CommandArgs commandArgs)
+        private int RunInner(string[] args)
         {
             //RemoteSession.RemoteAccountUserInteraction = this;
 
             _importedResults = false;
 
-            if (!commandArgs.IsParsed)
+            var commandArgs = new CommandArgs(_out, _doc != null);
+
+            if (!commandArgs.ParseArgs(args))
             {
                 if (commandArgs.UsageShown)
                 {
@@ -378,8 +348,6 @@ namespace pwiz.Skyline
             {
                 if (!commandArgs.CreateNewFile)
                     _out.WriteLine(Resources.CommandLine_OpenSkyFile_Opening_file___);
-                // If this throws, changes to the previous document must not end up in the one which replaced it.
-                _doc = null;
                 _doc = commandArgs.CreateNewFile
                     ? NewDocument(skylineFile, commandArgs.OverwriteExisting)
                     : OpenDocument(skylineFile);
@@ -395,7 +363,6 @@ namespace pwiz.Skyline
             else if (commandArgs.CreateNewFile)
             {
                 // --new without a path: only valid when running against a live Skyline instance
-                _doc = null;
                 _doc = NewDocument(null, false);
                 if (_doc == null)
                 {

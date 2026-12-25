@@ -2774,11 +2774,6 @@ namespace pwiz.Skyline
         }
 
         /// <summary>
-        /// True if the arguments were parsed without an error, and did not only ask for help.
-        /// </summary>
-        public bool IsParsed { get; private set; }
-
-        /// <summary>
         /// The arguments as they were typed, except that a password is hidden.
         /// </summary>
         public ImmutableList<string> ArgumentsForLog { get; private set; } = ImmutableList<string>.EMPTY;
@@ -2794,11 +2789,10 @@ namespace pwiz.Skyline
 
         public bool ParseArgs(string[] args)
         {
-            IsParsed = false;
             ArgumentsForLog = ImmutableList.ValueOf(args.Select(HidePassword));
             try
             {
-                return IsParsed = ParseArgsInternal(args);
+                return ParseArgsInternal(args);
             }
             catch (UsageException x)
             {

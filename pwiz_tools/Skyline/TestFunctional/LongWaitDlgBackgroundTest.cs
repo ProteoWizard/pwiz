@@ -47,7 +47,7 @@ namespace pwiz.SkylineTestFunctional
         // Set to let the work finish when it was not cancelled. Every exit path must set it.
         private readonly ManualResetEventSlim _releaseWork = new ManualResetEventSlim(false);
         // What StartJob returned
-        private LongWaitDlg.JobOutcome _outcome;
+        private bool _startJobResult;
         // Whether the work stops when its job is cancelled
         private bool _stopOnCancel = true;
 
@@ -105,7 +105,7 @@ namespace pwiz.SkylineTestFunctional
             _releaseWork.Set();
             WaitForClosedForm(longWaitDlg);
             WaitForPerformWorkReturned();
-            AssertEx.AreEqual(LongWaitDlg.JobOutcome.canceled, _outcome);
+            AssertEx.IsFalse(_startJobResult);
             _stopOnCancel = true;
             ResetForNextRun();
         }
@@ -121,7 +121,7 @@ namespace pwiz.SkylineTestFunctional
 
             WaitForClosedForm(longWaitDlg);
             WaitForPerformWorkReturned();
-            AssertEx.AreEqual(LongWaitDlg.JobOutcome.backgrounded, _outcome);
+            AssertEx.IsTrue(_startJobResult);
 
             var jobs = BackgroundJobs.Running;
             AssertEx.AreEqual(1, jobs.Length);
@@ -181,7 +181,7 @@ namespace pwiz.SkylineTestFunctional
             // A job which starts during the wait is cancelled too
             using (var lateJob = BackgroundJobs.Start(JOB_DESCRIPTION))
             {
-                AssertEx.IsTrue(lateJob.IsCancellationRequested);
+                WaitForCondition(() => lateJob.IsCancellationRequested);
             }
             OkDialog(waitDlg, waitDlg.CancelButton.PerformClick);
             AssertEx.IsFalse(SkylineWindow.IsDisposed);
@@ -235,7 +235,7 @@ namespace pwiz.SkylineTestFunctional
                     }
                     else
                     {
-                        _outcome = longWaitDlg.StartJob(SkylineWindow, 0, jobDescription, DoWork);
+                        _startJobResult = longWaitDlg.StartJob(SkylineWindow, 0, jobDescription, DoWork);
                     }
                 }
                 _performWorkReturned.Set();

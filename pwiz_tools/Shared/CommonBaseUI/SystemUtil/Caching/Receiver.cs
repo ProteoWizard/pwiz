@@ -74,18 +74,10 @@ namespace pwiz.Common.SystemUtil.Caching
                     _notificationPending = true;
                     BeginInvoke(()=> {
                         _notificationPending = false;
-                        var workOrder = _workOrder;
-                        bool wasProcessing = IsProcessing();
-                        try
-                        {
-                            productAvailable();
-                        }
-                        finally
-                        {
-                            // A product which arrived while the event was being handled has its own notification
-                            if (!wasProcessing && ReferenceEquals(workOrder, _workOrder))
-                                _isWaiting = false;
-                        }
+                        // Nothing else can run on the event thread until the event has been handled
+                        if (!IsProcessing())
+                            _isWaiting = false;
+                        productAvailable();
                     });
                 }
             }
@@ -225,7 +217,7 @@ namespace pwiz.Common.SystemUtil.Caching
 
         /// <summary>
         /// True from when <see cref="TryGetProduct"/> found that the product was not available yet, until
-        /// <see cref="ProductAvailable"/> has been handled. Unlike <see cref="IsProcessing"/>, this is still true when
+        /// <see cref="ProductAvailable"/> is raised for it. Unlike <see cref="IsProcessing"/>, this is still true when
         /// the product exists but the owner has not been told about it. Must be called on the event thread.
         /// </summary>
         public bool IsWaiting

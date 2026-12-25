@@ -43,8 +43,7 @@ namespace pwiz.Skyline.ToolsUI
         private readonly SkylineWindow _skylineWindow;
         // Cancels waiting for the SkylineWindow
         private readonly CancellationToken _cancellationToken;
-        // SkylineWindow.Document when the command started, which tells whether the user has changed it since. Null if the
-        // command opened or created its own document.
+        // The document which the command got from the SkylineWindow, which tells whether the user has changed it since.
         private SrmDocument _originalSkylineWindowDocument;
         // The commands which made the changes that are not in the SkylineWindow yet.
         private readonly List<CommandArgs> _pendingArgs = new List<CommandArgs>();
@@ -68,9 +67,9 @@ namespace pwiz.Skyline.ToolsUI
 
         /// <summary>
         /// Changes the document in the SkylineWindow to the one which the command has modified, as a single undo record.
-        /// Does nothing if there are no changes. Call this on the UI thread. Throws if the command started from a
-        /// document which was already in the SkylineWindow, and the user has changed that document since. What background
-        /// loaders have changed is replaced, and they do it again.
+        /// Does nothing if there are no changes. Call this on the UI thread. Throws if the user has changed the
+        /// document in the SkylineWindow since the command got it. What background loaders have changed is replaced, and
+        /// they do it again.
         /// </summary>
         /// <param name="commandArgs">A command which is still running, to include in the audit log with the ones which
         /// have finished, or null</param>
@@ -83,9 +82,8 @@ namespace pwiz.Skyline.ToolsUI
             _skylineWindow.ModifyDocument(ToolsUIResources.ToolService_RunCommand_Run_command,
                 doc =>
                 {
-                    if (_originalSkylineWindowDocument != null &&
-                        (!ReferenceEquals(doc.Id, _originalSkylineWindowDocument.Id) ||
-                         doc.UserRevisionIndex != _originalSkylineWindowDocument.UserRevisionIndex))
+                    if (!ReferenceEquals(doc.Id, _originalSkylineWindowDocument.Id) ||
+                        doc.UserRevisionIndex != _originalSkylineWindowDocument.UserRevisionIndex)
                     {
                         throw new InvalidOperationException(Resources
                             .SkylineDataSchema_VerifyDocumentCurrent_The_document_was_modified_in_the_middle_of_the_operation_);
@@ -130,8 +128,8 @@ namespace pwiz.Skyline.ToolsUI
         /// </summary>
         protected override SrmDocument GetCurrentDocument(CommandArgs commandArgs)
         {
-            // After opening a document, or changing it, the command goes on with its own copy
-            if (_originalSkylineWindowDocument == null || IsDocumentModified)
+            // After changing the document, the command goes on with its own copy
+            if (IsDocumentModified)
                 return base.GetCurrentDocument(commandArgs);
             if (!IsLoaded(_skylineWindow.Document))
             {
@@ -191,10 +189,9 @@ namespace pwiz.Skyline.ToolsUI
         /// </summary>
         private SrmDocument WaitForOpenedDocument()
         {
-            _originalSkylineWindowDocument = null;
             _pendingArgs.Clear();
             WaitForLoaded();
-            return _skylineWindow.Document;
+            return _originalSkylineWindowDocument = _skylineWindow.Document;
         }
 
         private void WaitForLoaded()

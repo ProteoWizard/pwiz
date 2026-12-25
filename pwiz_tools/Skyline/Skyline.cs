@@ -1167,7 +1167,6 @@ namespace pwiz.Skyline
                 if (Settings.Default.SaveException != null)
                 {
                     e.Cancel = true;
-                    BackgroundJobs.EndExit();
                     Program.NoSaveSettings = true;  // let the user close the window without errors next time
                     ExceptionUtil.WrapAndThrowException(Settings.Default.SaveException);
                 }
@@ -1245,7 +1244,6 @@ namespace pwiz.Skyline
                 // Application.Run() in Program.Main() will ever execute.
                 Process.GetCurrentProcess().Kill();
             }
-            BackgroundJobs.EndExit();
         }
 
         #region File menu
@@ -2920,37 +2918,25 @@ namespace pwiz.Skyline
         }
 
         /// <summary>
-        /// Stops the background jobs, and any which start from now on, and waits for them to end. Returns false to stay in
-        /// Skyline because the user cancelled the wait.
+        /// Stops the background jobs, including any which start in the meantime, and waits for them to end. Returns false
+        /// to stay in Skyline because the user cancelled the wait.
         /// </summary>
         private bool StopBackgroundJobs()
         {
-            BackgroundJobs.BeginExit();
-            if (BackgroundJobs.HaveAllEnded || WaitForBackgroundJobs())
+            if (!BackgroundJobs.CancelAll())
             {
                 return true;
             }
-            BackgroundJobs.EndExit();
-            return false;
-        }
-
-        /// <summary>
-        /// Returns false if the user cancelled the wait.
-        /// </summary>
-        private bool WaitForBackgroundJobs()
-        {
-            using (var longWaitDlg = new LongWaitDlg())
+            using var longWaitDlg = new LongWaitDlg();
+            longWaitDlg.Message = SkylineResources.SkylineWindow_WaitForBackgroundJobs_Waiting_for_background_jobs_to_end;
+            longWaitDlg.PerformWork(this, 500, (ILongWaitBroker broker) =>
             {
-                longWaitDlg.Message = SkylineResources.SkylineWindow_WaitForBackgroundJobs_Waiting_for_background_jobs_to_end;
-                longWaitDlg.PerformWork(this, 500, (ILongWaitBroker broker) =>
+                while (!broker.IsCanceled && BackgroundJobs.CancelAll())
                 {
-                    while (!broker.IsCanceled && !BackgroundJobs.HaveAllEnded)
-                    {
-                        Thread.Sleep(100);
-                    }
-                });
-                return !longWaitDlg.IsCanceled;
-            }
+                    Thread.Sleep(100);
+                }
+            });
+            return !longWaitDlg.IsCanceled;
         }
 
         public void ShowImmediateWindow()

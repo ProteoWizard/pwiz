@@ -3875,26 +3875,6 @@ namespace pwiz.SkylineTestData
             ValidateToolSkipped(output, "FirstTry");
             // the number of tools is unchanged.
             Assert.AreEqual(toolListCount + 4, Settings.Default.ToolList.Count);
-
-            // An exception from a step is not reported as a failure to read the file.
-            var failingStepPath = TestFilesDir.GetTestPath("FailingStep.txt");
-            File.WriteAllText(failingStepPath, CommandArgs.ARG_PEPTIDE_MAX_MISSED_CLEAVAGES + @"1");
-            using var commandLine = new FailingCommandLine();
-            AssertEx.ThrowsException<NotSupportedException>(() =>
-                commandLine.Run(new[] { CommandArgs.ARG_BATCH.GetArgumentTextWithValue(failingStepPath) }));
-        }
-
-        private class FailingCommandLine : CommandLine
-        {
-            public FailingCommandLine()
-                : base(new CommandStatusWriter(new StringWriter()), new SrmDocument(SrmSettingsList.GetDefault()))
-            {
-            }
-
-            protected override SrmDocument GetCurrentDocument(CommandArgs commandArgs)
-            {
-                throw new NotSupportedException();
-            }
         }
 
         private static void ValidateToolAdded(string output, string toolName,

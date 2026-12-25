@@ -179,7 +179,7 @@ namespace pwiz.Skyline.Controls.Databinding
 
                 // This can go on in the background because it writes only its own file, and reads a snapshot of the document.
                 // ReSharper disable once RedundantLambdaParameterType
-                var outcome = longWaitDlg.StartJob(this, 1500, jobDescription, (IProgressMonitor progressMonitor) =>
+                return longWaitDlg.StartJob(this, 1500, jobDescription, (IProgressMonitor progressMonitor) =>
                 {
                     using (fileSaver)
                     {
@@ -193,7 +193,6 @@ namespace pwiz.Skyline.Controls.Databinding
                         }
                     }
                 });
-                return outcome != LongWaitDlg.JobOutcome.canceled;
             }
             catch (Exception x)
             {
