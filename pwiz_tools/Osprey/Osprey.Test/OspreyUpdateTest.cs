@@ -30,7 +30,7 @@ using pwiz.Osprey.Core;
 namespace pwiz.Osprey.Test
 {
     /// <summary>
-    /// What Osprey says and does about a newer published version: <c>--check-for-update</c>,
+    /// What Osprey says and does about a newer published version: <c>--check-for-updates</c>,
     /// <c>--update</c>, <c>--update-notice</c> and the notice after a run, for a copy unpacked
     /// from a zip file and for one an installer installed, with nothing downloaded or run.
     /// </summary>
@@ -52,7 +52,7 @@ namespace pwiz.Osprey.Test
         {
             // Each is a command of its own: no input, library or output beside it
             Assert.IsNull(OspreyCommandArgs.ParseArgs(ArgTokens.Split(OspreyCommandArgs.ARG_FASTA + @"p.fasta")).UpdateCommand);
-            Assert.AreEqual(OspreyUpdateCommand.check, ParseCommand(OspreyCommandArgs.ARG_CHECK_FOR_UPDATE.ArgumentText));
+            Assert.AreEqual(OspreyUpdateCommand.check, ParseCommand(OspreyCommandArgs.ARG_CHECK_FOR_UPDATES.ArgumentText));
             Assert.AreEqual(OspreyUpdateCommand.install, ParseCommand(OspreyCommandArgs.ARG_UPDATE.ArgumentText));
             Assert.AreEqual(OspreyUpdateCommand.notice_off, ParseCommand(OspreyCommandArgs.ARG_UPDATE_NOTICE + OspreyArgNames.VALUE_OFF));
             Assert.AreEqual(OspreyUpdateCommand.notice_on, ParseCommand(OspreyArgNames.Text(OspreyArgNames.UPDATE_NOTICE, @"ON")));
@@ -92,7 +92,7 @@ namespace pwiz.Osprey.Test
                 update.GetRunningPrograms = () => checker.RunningPrograms;
                 update.GetDownloadFileName = published => OspreyUpdate.PRODUCT_NAME + @"-" + published + @"-linux-x64.zip";
                 OspreyUpdate.Current = update;
-                string checkArgument = OspreyCommandArgs.ARG_CHECK_FOR_UPDATE.ArgumentText;
+                string checkArgument = OspreyCommandArgs.ARG_CHECK_FOR_UPDATES.ArgumentText;
                 string updateArgument = OspreyCommandArgs.ARG_UPDATE.ArgumentText;
                 string offArgument = OspreyCommandArgs.ARG_UPDATE_NOTICE + OspreyArgNames.VALUE_OFF;
                 string onArgument = OspreyCommandArgs.ARG_UPDATE_NOTICE + OspreyArgNames.VALUE_ON;
@@ -240,7 +240,7 @@ namespace pwiz.Osprey.Test
         /// </summary>
         private static void VerifySecondReleaseOfDay(TestChecker checker, CommandLineUpdate update, string folder)
         {
-            string checkArgument = OspreyCommandArgs.ARG_CHECK_FOR_UPDATE.ArgumentText;
+            string checkArgument = OspreyCommandArgs.ARG_CHECK_FOR_UPDATES.ArgumentText;
             string updateArgument = OspreyCommandArgs.ARG_UPDATE.ArgumentText;
             string firstShort = FIRST_COMMIT.Substring(0, PublishedRelease.SHORT_COMMIT_LENGTH);
             string secondShort = SECOND_COMMIT.Substring(0, PublishedRelease.SHORT_COMMIT_LENGTH);

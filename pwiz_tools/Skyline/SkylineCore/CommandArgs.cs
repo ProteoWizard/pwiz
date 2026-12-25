@@ -343,7 +343,7 @@ namespace pwiz.Skyline
         public static readonly Argument ARG_VERSION = new Argument(@"version", (c, p) => c.Version());
         public static readonly Argument ARG_VERBOSE_ERRORS =
             new Argument(@"verbose-errors", (c, p) => c._out.IsVerboseExceptions = true);
-        public static readonly Argument ARG_CHECK_FOR_UPDATE = new Argument(@"check-for-update", (c, p) => c.CheckForUpdate());
+        public static readonly Argument ARG_CHECK_FOR_UPDATES = new Argument(@"check-for-updates", (c, p) => c.CheckForUpdate());
         public static readonly Argument ARG_UPDATE = new Argument(@"update", (c, p) => c.Update());
         public static readonly Argument ARG_UPDATE_NOTICE = new Argument(@"update-notice",
             new[] { ARG_VALUE_UPDATE_NOTICE_ON, ARG_VALUE_UPDATE_NOTICE_OFF },
@@ -360,7 +360,7 @@ namespace pwiz.Skyline
         private static readonly ArgumentGroup GROUP_GENERAL_IO = new ArgumentGroup(() => CommandArgUsage.CommandArgs_GROUP_GENERAL_IO_General_input_output, true,
             ARG_IN, ARG_OPEN, ARG_SAVE, ARG_SAVE_SETTINGS, ARG_OUT, ARG_SAVE_AS, ARG_SAVE_COMPACT_FORMAT, ARG_NEW, ARG_OVERWRITE,
             ARG_DISCARD_CHANGES, ARG_SHARE_ZIP, ARG_SHARE_TYPE, ARG_BATCH, ARG_DIR, ARG_TIMESTAMP, ARG_MEMSTAMP,
-            ARG_LOG_FILE, ARG_CULTURE, ARG_HELP, ARG_VERSION, ARG_VERBOSE_ERRORS, ARG_CHECK_FOR_UPDATE, ARG_UPDATE, ARG_UPDATE_NOTICE)
+            ARG_LOG_FILE, ARG_CULTURE, ARG_HELP, ARG_VERSION, ARG_VERBOSE_ERRORS, ARG_CHECK_FOR_UPDATES, ARG_UPDATE, ARG_UPDATE_NOTICE)
         {
             Validate = c => c.ValidateGeneralArgs()
         };
@@ -373,7 +373,7 @@ namespace pwiz.Skyline
         }
         private void CheckForUpdate()
         {
-            SetUpdateCommand(ARG_CHECK_FOR_UPDATE, updateNotice => updateNotice.CheckNow(_out));
+            SetUpdateCommand(ARG_CHECK_FOR_UPDATES, updateNotice => updateNotice.CheckNow(_out));
         }
 
         private void Update()

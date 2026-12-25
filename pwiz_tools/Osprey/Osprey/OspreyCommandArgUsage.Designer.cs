@@ -869,9 +869,9 @@ namespace pwiz.Osprey {
         /// <summary>
         ///   Looks up a localized string similar to Ask now whether a newer version of Osprey has been published, say which, and exit. A released copy also says so after a run at a terminal, from a check it makes about once a day.
         /// </summary>
-        public static string _check_for_update {
+        public static string _check_for_updates {
             get {
-                return ResourceManager.GetString("_check_for_update", resourceCulture);
+                return ResourceManager.GetString("_check_for_updates", resourceCulture);
             }
         }
         

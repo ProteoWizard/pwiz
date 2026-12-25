@@ -754,7 +754,7 @@ namespace pwiz.Osprey
             }) { ShortName = @"v" };
         // Commands about a newer published version (OspreyUpdate). Each is the whole command
         // line: Program runs it and exits with no search.
-        public static readonly OspreyArgument ARG_CHECK_FOR_UPDATE = new OspreyArgument(OspreyArgNames.CHECK_FOR_UPDATE,
+        public static readonly OspreyArgument ARG_CHECK_FOR_UPDATES = new OspreyArgument(OspreyArgNames.CHECK_FOR_UPDATES,
             (c, p) => { c._config.UpdateCommand = OspreyUpdateCommand.check; });
         public static readonly OspreyArgument ARG_UPDATE = new OspreyArgument(OspreyArgNames.UPDATE,
             (c, p) => { c._config.UpdateCommand = OspreyUpdateCommand.install; });
@@ -781,7 +781,7 @@ namespace pwiz.Osprey
 
         private static readonly ArgumentGroup<OspreyCommandArgs> GROUP_INFO =
             new ArgumentGroup<OspreyCommandArgs>(() => OspreyResources.OspreyCommandArgs_Group_Diagnostics_Info, true,
-                ARG_MODEL_DIAGNOSTICS, ARG_HELP, ARG_HELP_ENV, ARG_VERSION, ARG_CHECK_FOR_UPDATE, ARG_UPDATE,
+                ARG_MODEL_DIAGNOSTICS, ARG_HELP, ARG_HELP_ENV, ARG_VERSION, ARG_CHECK_FOR_UPDATES, ARG_UPDATE,
                 ARG_UPDATE_NOTICE, ARG_INTERNAL_CULTURE);
 
         public static IEnumerable<IUsageBlock> UsageBlocks
@@ -882,7 +882,7 @@ namespace pwiz.Osprey
             if (config.UpdateCommand.HasValue && (commandLineParser.SeenArguments.Count > 1 || parser._inputFiles.Count > 0))
             {
                 var updateArgument = commandLineParser.SeenArguments.First(arg =>
-                    ReferenceEquals(arg, ARG_CHECK_FOR_UPDATE) || ReferenceEquals(arg, ARG_UPDATE) || ReferenceEquals(arg, ARG_UPDATE_NOTICE));
+                    ReferenceEquals(arg, ARG_CHECK_FOR_UPDATES) || ReferenceEquals(arg, ARG_UPDATE) || ReferenceEquals(arg, ARG_UPDATE_NOTICE));
                 config.UpdateCommandNotAlone = updateArgument.ArgumentText;
                 config.UpdateCommandOtherArguments = commandLineParser.SeenArguments
                     .Where(arg => !ReferenceEquals(arg, updateArgument)).Select(arg => arg.ArgumentText)

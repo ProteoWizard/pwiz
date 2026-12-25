@@ -339,7 +339,7 @@ None of these counts enters a validity key or changes an output byte; one lane i
 | `-h`, `--help` | Show help. Accepts a format: `[ascii\|unicode\|sections\|html\|<Section>]`. |
 | `--help-env` | Show the `OSPREY_*` environment variables (developer switches), grouped by what they change. Accepts `ascii` or `unicode`. See [Environment variables](#environment-variables). |
 | `-v`, `--version` | Show version. |
-| `--check-for-update` | Ask now whether a newer version of Osprey has been published, say which, and exit. |
+| `--check-for-updates` | Ask now whether a newer version of Osprey has been published, say which, and exit. |
 | `--update` | Install the newer version when one has been published, and exit. See [Newer versions](#newer-versions). |
 | `--update-notice <on\|off>` | Turn off, or back on, the notice of a newer version and the checks behind it, for this user, and exit. |
 
@@ -353,7 +353,7 @@ To upgrade from 26.1.1.355: Osprey --update
 To turn off this notice: Osprey --update-notice=off
 ```
 
-The run never waits for this. The notice reports what a small per-user record holds (`Osprey.update-check.json`, in `%LOCALAPPDATA%\Osprey` on Windows and `~/.local/share/Osprey` on Linux), and a background thread asks the release folder again when the answer is more than a day old, or after an hour when the last attempt got none. The notice goes to stderr and only when stderr is a terminal, so a script, a pipeline and a cluster job neither show it nor ask the server anything. A build from source never shows it. `--check-for-update` asks at once from any copy.
+The run never waits for this. The notice reports what a small per-user record holds (`Osprey.update-check.json`, in `%LOCALAPPDATA%\Osprey` on Windows and `~/.local/share/Osprey` on Linux), and a background thread asks the release folder again when the answer is more than a day old, or after an hour when the last attempt got none. The notice goes to stderr and only when stderr is a terminal, so a script, a pipeline and a cluster job neither show it nor ask the server anything. A build from source never shows it. `--check-for-updates` asks at once from any copy.
 
 Each of these must be the only argument on the command line, and is refused beside others. `--update` upgrades a copy the installer installed: it downloads the newer installer, checks it against the SHA-256 the release lists and that it is signed by the publisher that signed the running Osprey, and starts it. The installer then replaces the installation the way it was installed:
 

@@ -70,7 +70,7 @@ namespace pwiz.Osprey.Core
         public const string DEVICE = @"device";
         public const string TORCH_RUNTIMES = @"torch-runtimes";
         public const string INSTALL_CUDA_RUNTIME = @"install-cuda-runtime";
-        public const string CHECK_FOR_UPDATE = @"check-for-update";
+        public const string CHECK_FOR_UPDATES = @"check-for-updates";
         public const string UPDATE = @"update";
         public const string UPDATE_NOTICE = @"update-notice";
         public const string ENTRAPMENT = @"entrapment";

@@ -283,7 +283,7 @@ namespace pwiz.Osprey.Core
             { ValueExample = @"<URL>" };
 
         /// <summary>
-        /// OSPREY_INSTALL_URL: where --check-for-update, --update and the notice of a newer
+        /// OSPREY_INSTALL_URL: where --check-for-updates, --update and the notice of a newer
         /// version look, for testing them against a folder of test releases; null for the
         /// folder releases are published to.
         /// </summary>

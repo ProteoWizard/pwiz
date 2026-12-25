@@ -29,7 +29,7 @@ namespace pwiz.Osprey
 {
     /// <summary>
     /// What Osprey says and does about a newer published version of itself (see
-    /// <see cref="CommandLineUpdate"/>): the notice after a run, and <c>--check-for-update</c>,
+    /// <see cref="CommandLineUpdate"/>): the notice after a run, and <c>--check-for-updates</c>,
     /// <c>--update</c> and <c>--update-notice</c>.
     ///
     /// The notice is for a released copy, which the packaging marks, and only at a terminal,

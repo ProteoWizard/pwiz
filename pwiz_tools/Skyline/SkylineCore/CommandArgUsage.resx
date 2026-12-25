@@ -788,7 +788,7 @@ Red &lt; 0.5</value>
   <data name="_tran_predict_optdb" xml:space="preserve">
     <value>Changes the transition settings optimization library used in predicting instrument parameters to one of the previously defined options.</value>
   </data>
-  <data name="_check_for_update" xml:space="preserve">
+  <data name="_check_for_updates" xml:space="preserve">
     <value>Asks now whether a newer version has been published, and says which. A copy that was installed also says so after a run at a terminal, from a check it makes about once a day.</value>
   </data>
   <data name="_update" xml:space="preserve">

@@ -190,7 +190,7 @@ namespace pwiz.SkylineTest
             _checker = checker;
             var installed = CommandLineUpdateNotice.Create(checker, folder, commandName);
             var installedBefore = CommandLineUpdateNotice.Installed;
-            string checkArgument = CommandArgs.ARG_CHECK_FOR_UPDATE.ArgumentText;
+            string checkArgument = CommandArgs.ARG_CHECK_FOR_UPDATES.ArgumentText;
             string updateArgument = CommandArgs.ARG_UPDATE.ArgumentText;
             string offArgument = CommandArgs.ARG_UPDATE_NOTICE + CommandArgs.ARG_VALUE_UPDATE_NOTICE_OFF;
             try

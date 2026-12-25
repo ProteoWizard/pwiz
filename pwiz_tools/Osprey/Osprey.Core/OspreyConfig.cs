@@ -351,7 +351,7 @@ namespace pwiz.Osprey.Core
         public bool ModelDiagnostics { get; set; }
 
         /// <summary>
-        /// --check-for-update, --update or --update-notice: a command of its own about a newer
+        /// --check-for-updates, --update or --update-notice: a command of its own about a newer
         /// published version of Osprey, which runs and exits with no search. Null for a run.
         /// </summary>
         public OspreyUpdateCommand? UpdateCommand { get; set; }
@@ -935,7 +935,7 @@ namespace pwiz.Osprey.Core
     /// </summary>
     public enum OspreyUpdateCommand
     {
-        /// <summary>--check-for-update: ask now and say.</summary>
+        /// <summary>--check-for-updates: ask now and say.</summary>
         check,
         /// <summary>--update: install the newer version.</summary>
         install,
