@@ -66,6 +66,14 @@ namespace pwiz.Osprey.Centroid
         /// </summary>
         public double GridSpacingTh { get; set; }
 
+        /// <summary>
+        /// The point spacing of the run's spectra of this MS level, in Th, where <see cref="GridSpacingTh"/> is not set; 0
+        /// when not known. A spectrum of separate ions, stored without its zero points, does not show its spacing (its
+        /// median gap is the distance between ions), and takes this one instead
+        /// (<see cref="CentrixSigmaCalibrator.Spacing"/>). It changes nothing for a spectrum that shows its own.
+        /// </summary>
+        public double RunSpacingTh { get; set; }
+
         /// <summary>The m/z of basis position 0, so the basis is at GridOffsetTh + k * spacing. Centrix uses 0.</summary>
         public double GridOffsetTh { get; set; }
 

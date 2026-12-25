@@ -91,10 +91,15 @@ it looks for, in order:
 available and its windows overlap, rescoring stops with an error, because the earlier stages
 searched the demultiplexed spectra.
 
+`--task SpectraCache` searches nothing, so with `--demux off` it caches an overlapping run as
+acquired, with a warning, rather than refusing it.
+
 Two kinds of run are told apart from a stagger before any of this:
-- **A full-range MS2 scan beside ordinary DIA windows** covers all of them, but is no stagger. A
-  window that covers at least 80% of the range the narrower ones span is set aside; when the rest do
-  not overlap, the run is searched as acquired, with `--demux` on or off.
+- **A full-range MS2 scan beside the DIA windows** covers all of them, but is no stagger. A window
+  that covers at least 80% of the range the narrower ones span, and is at least twice as wide as
+  their median, is set aside. When the rest do not overlap, the run is searched as acquired, with
+  `--demux` on or off. When they are staggered, they are demultiplexed as if the wide scans were not
+  there, and those are kept as acquired, in their place.
 - **An MSX run**, whose MS2 spectra isolate several windows each, is refused with `--demux auto` and
   searched with a warning without it ([Status and limitations](#status-and-limitations)).
 
@@ -131,8 +136,8 @@ cache's VERSION 4 layout with a different magic and a **descriptor** after the h
 example:
 
 ```
-osprey-demux/5;engine=weighted;channel_tolerance=10ppm;min_bin_width=0.2;counts_per_ion=100;block_cycles=12;cycle_pad=4;group_bins=16;min_channel_ions=0;min_channel_cells=1;poisson_weights=True;weight_floor_ions=0.5;ions_from_fill_time=True;peak_centered=True
-osprey-demux/5;engine=msconvert;channel_tolerance=10ppm;min_bin_width=0.2;block=covered_bins;interpolation=makima;output=apportioned;block_bins=7
+osprey-demux/6;engine=weighted;channel_tolerance=10ppm;min_bin_width=0.2;counts_per_ion=100;block_cycles=12;cycle_pad=4;group_bins=16;min_channel_ions=0;min_channel_cells=1;poisson_weights=True;weight_floor_ions=0.5;ions_from_fill_time=True;peak_centered=True
+osprey-demux/6;engine=msconvert;channel_tolerance=10ppm;min_bin_width=0.2;block=covered_bins;interpolation=makima;output=apportioned;block_bins=7
 ```
 
 The descriptor names the algorithm version, the engine, and every setting of that engine that
@@ -343,7 +348,7 @@ Osprey.DemuxTool --in run.raw --out run.demux.mzML --scheme staggered
 | `--solve-profile` | off | with `--joint`: print where the solve's time went |
 | `--ppm` | 10 | the channel tolerance |
 | `--unweighted` | off | skip the Poisson refit |
-| `--raw` | off | ZT Scan: write the selected spectra as acquired (a control arm) |
+| `--raw` | off | ZT Scan: write the selected spectra as acquired (a control arm), labeled profile or centroid as they were read |
 | `--cycles`, `--mz` | all | restrict to sweeps `first:last` (0-based) and precursor m/z `low:high` |
 | `--threads` | all | the output does not depend on it |
 | `--centroid centrix` | vendor | read the profile and centroid the output with Centrix, MS1 and MS2 (with `--joint`, MS2 is centroided inside the joint solve) ([26](26-profile-centroiding.md)) |
@@ -377,6 +382,9 @@ On the ZenoTOF 8600 runs used here (`250814_ZTScan_100spd_*`):
 - Each cycle is one MS1 scan and one sweep of the quadrupole from 392.76 to 899.78 m/z. The sweep
   is recorded as 429 MS2 spectra, the *encoded bins*, 1.181866 Th and 2.01 ms apart. A cycle takes
   0.971 s, and a run has 699 of them.
+- A sweep cut short at the end of the run is left out. A file can also lack spectra anywhere (a
+  conversion that drops empty ones): each spectrum is then placed by its window, a bin without one is
+  read as empty, and only a sweep with under half its bins is left out. The log counts both.
 - The file reports each spectrum's isolation window as its own 1.18 Th bin. The quadrupole
   actually transmits a precursor into about 16 consecutive bins (below). So each spectrum mixes
   the precursors of about 16 bins, and each fragment appears in about 16 consecutive spectra of
@@ -876,14 +884,25 @@ exposure e, its own fill time over that reference, so its counted ions are its v
 With exposures all 1 (a constant counts per ion) the solves run exactly as before. The elution
 fit (`--elution-fwhm`) still weighs values on the reference scale.
 
-**In Osprey's search** (`--demux auto`, the weighted engine) ions come from the fill time by
-default (`DemuxParams.IonsFromFillTime`, `ions_from_fill_time` in the descriptor). Each spectrum's
-fill time and analyzer are taken from the parse, or on a cache hit from `<stem>.acquisition.bin`
-beside the `.spectra.bin`. A cache written before the sidecar existed has its fill times read once
-from the source's metadata, without its peaks, and the sidecar written. A spectrum the file gives
-no fill time keeps the constant 100 per ion. When the sidecar and the source are both gone, the run is
-refused: its ions would be counted another way, and the descriptor would not say so. Restore either
-one, or set `OSPREY_DEMUX_COUNTS_PER_ION` (100, for example), which the descriptor records. An analyzer the table does not know takes alpha 1.
+**In Osprey's search** (`--demux auto`, the weighted engine) ions come from the fill time by default
+(`DemuxParams.IonsFromFillTime`, `ions_from_fill_time` in the descriptor). Each spectrum's fill time
+and analyzer are taken from the parse, or on a cache hit from `<stem>.acquisition.bin` beside the
+`.spectra.bin`. A cache written before the sidecar existed has its fill times read once from the
+source's metadata, without its peaks, and the sidecar written. When the sidecar and the source are
+both gone, the run is refused: its ions would be counted another way, and the descriptor would not
+say so. Restore either one, or set `OSPREY_DEMUX_COUNTS_PER_ION` (100, for example), which the
+descriptor records.
+
+The spectra are weighed against each other, so a run has one scale (`StaggeredDemuxPlan`), and the
+log warns of any part of it that had to be assumed. The descriptor holds settings only, so it does
+not show this:
+
+| The file gives | Intensity units per ion |
+|---|---|
+| a fill time and a known analyzer | alpha x 1000 / fill time (ms) |
+| some MS2 spectra without one of them | for those, the median of the others |
+| no MS2 spectrum's fill time | the constant 100, for all of them |
+| no analyzer the table knows | alpha 1, for all of them |
 
 ### Determinism
 

@@ -34,8 +34,8 @@ namespace pwiz.Osprey.DemuxTool
 {
     /// <summary>
     /// The scanning-quadrupole demultiplexer (<see cref="ScanningDemuxPipeline"/>) as a spectrum list: each output
-    /// spectrum is built on the acquired spectrum the pipeline names, its window and peaks replaced and marked
-    /// centroid. It is also the pipeline's source, and keeps the headers of the spectra read for demultiplexing, so
+    /// spectrum is built on the acquired spectrum the pipeline names, its window and peaks replaced, and marked
+    /// centroid when the joint solve centroided it. It is also the pipeline's source, and keeps the headers of the spectra read for demultiplexing, so
     /// a layout spectrum's header is not decoded, and centroided by the vendor reader, a second time.
     /// </summary>
     internal sealed class ScanningDemuxSpectrumList : SpectrumListWrapper, IDemuxSource
@@ -43,6 +43,7 @@ namespace pwiz.Osprey.DemuxTool
         private readonly ScanningDemuxOptions _options;
         private readonly PwizDemuxSource _describe;
         private readonly ScanningDemuxPipeline _pipeline;
+        private readonly bool _centroided; // the layout spectra are the joint solve's centroids, not peaks as read
         private readonly DataProcessing _dataProcessing; // the source's, then the demultiplexing
         private readonly object _lock = new object();
         private readonly Dictionary<int, Spectrum> _reading = new Dictionary<int, Spectrum>(); // read, points not yet released
@@ -57,8 +58,10 @@ namespace pwiz.Osprey.DemuxTool
             _options = options;
             _describe = new PwizDemuxSource(inner);
             _pipeline = new ScanningDemuxPipeline(this, kernel, options, log);
-            // Every layout spectrum is written as centroids; the joint solve makes them from the profile.
-            _dataProcessing = provenance.Extend(inner.DataProcessing, StaggeredDemuxSpectrumList.DEMULTIPLEXING, options.Joint,
+            // The joint solve writes centroids from the profile, unless it is asked for its shares as profile
+            // (--joint-profile). As acquired (--raw), the peaks are the input's, and so is what they are labeled.
+            _centroided = !options.Raw && options.Joint && (!options.JointApportion || options.JointCentroid);
+            _dataProcessing = provenance.Extend(inner.DataProcessing, StaggeredDemuxSpectrumList.DEMULTIPLEXING, _centroided,
                 new UserParam(@"acquisition scheme", @"scanning quadrupole"),
                 new UserParam(@"solve", options.Joint ? @"joint profile solve" : @"per-channel solve"),
                 new UserParam(@"output layout", options.Raw ? @"raw" : options.Layout.Name),
@@ -138,7 +141,7 @@ namespace pwiz.Osprey.DemuxTool
             return new SpectrumIdentity
             {
                 Index = index,
-                Id = identity.Id,
+                Id = _pipeline.OutputId(identity.Id, index),
                 SpotId = identity.SpotId,
                 SourceFilePosition = identity.SourceFilePosition,
             };
@@ -184,7 +187,9 @@ namespace pwiz.Osprey.DemuxTool
             }
             spectrum ??= Inner.GetSpectrum(baseIndex);
             spectrum.Index = index;
-            MarkCentroid(spectrum);
+            spectrum.Id = _pipeline.OutputId(spectrum.Id, index);
+            if (_centroided)
+                MarkCentroid(spectrum);
             // A demultiplexed spectrum has this list's data processing, whatever its acquired spectrum named.
             spectrum.DataProcessing = null;
 
@@ -253,8 +258,8 @@ namespace pwiz.Osprey.DemuxTool
         }
 
         /// <summary>
-        /// Labels a layout spectrum centroid: its peaks are the demultiplexed centroids, whether the source
-        /// was centroided or, for the joint solve, profile.
+        /// Labels a demultiplexed spectrum centroid: its peaks are the joint solve's centroids, though its header is that
+        /// of the profile they were made from.
         /// </summary>
         internal static void MarkCentroid(Spectrum spectrum)
         {

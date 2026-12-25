@@ -242,8 +242,10 @@ namespace pwiz.Osprey.Tasks
         /// <param name="ctx">Pipeline context for the settings and the log.</param>
         /// <param name="concurrentReads">Files on lanes at once (<c>--task SpectraCache</c>, or scoring with
         /// <c>--parallel-files</c>), which share the search's threads; the output does not depend on it.</param>
+        /// <param name="cacheOnly">For <c>--task SpectraCache</c>, which searches nothing: with demux off an overlapping run
+        /// is a warning, not refused.</param>
         internal static SpectraWindowIndex Resolve(string inputFile, SpectraWindowIndex rawIndex,
-            SpectrumFileResult parsed, double parseSeconds, PipelineContext ctx, int concurrentReads = 1)
+            SpectrumFileResult parsed, double parseSeconds, PipelineContext ctx, int concurrentReads = 1, bool cacheOnly = false)
         {
             var scheme = DetectScheme(rawIndex);
             bool demux = ctx.Config.DemuxMode != DemuxMode.off;
@@ -260,7 +262,16 @@ namespace pwiz.Osprey.Tasks
             }
             if (!demux)
             {
-                ThrowIfOverlapping(inputFile, scheme);
+                if (!cacheOnly)
+                {
+                    ThrowIfOverlapping(inputFile, scheme);
+                }
+                else if (scheme.Kind == DemuxSchemeKind.overlapping)
+                {
+                    ctx.LogWarning(string.Format(
+                        OspreyTasksResources.DemuxCacheBuilder_Resolve___0___was_acquired_with_overlapping_isolation_windows_and_is_cached_as_acquired_,
+                        Path.GetFileName(inputFile), OspreyArgNames.Text(OspreyArgNames.DEMUX)));
+                }
                 return rawIndex;
             }
             if (scheme.Kind == DemuxSchemeKind.non_overlapping)
@@ -302,6 +313,7 @@ namespace pwiz.Osprey.Tasks
             var result = Demultiplexer.Demultiplex(ms2, parameters, acquisitions);
             double demuxSeconds = stopwatch.Elapsed.TotalSeconds;
             LogSummary(inputFile, result, parameters, demuxSeconds, parseSeconds, ctx);
+            WarnIonScale(inputFile, result.Statistics.IonScale, ctx);
 
             SpectraCache.SaveSpectraCache(demuxPath, result.Spectra, ms1, inputFile, descriptor);
             var index = SpectraWindowIndex.BuildFromCache(demuxPath, inputFile, out var reason, descriptor);
@@ -417,19 +429,14 @@ namespace pwiz.Osprey.Tasks
             }
         }
 
+        /// <summary>
+        /// The run's scheme from every distinct window it recorded, not just the first cycle's: a staggered run's offset set
+        /// only appears after the first set has been acquired. Without its full-range MS2 scans, which are no part of a
+        /// stagger (<see cref="Demultiplexer.Demultiplex"/> passes them through) and make ordinary DIA look like one.
+        /// </summary>
         private static DemuxScheme DetectScheme(SpectraWindowIndex index)
         {
-            // Every distinct window the run recorded, not just the first cycle: a staggered
-            // run's offset set only appears after the first set has been acquired.
-            var scheme = DemuxSchemeDetector.Detect(index.IsolationWindows);
-            if (scheme.Kind != DemuxSchemeKind.overlapping)
-                return scheme;
-            // A full-range MS2 scan beside ordinary DIA windows covers them all, and is no stagger.
-            var partial = DemuxSchemeDetector.WithoutFullRangeWindows(index.IsolationWindows);
-            if (partial.Count == index.IsolationWindows.Count)
-                return scheme;
-            var partialScheme = DemuxSchemeDetector.Detect(partial);
-            return partialScheme.Kind == DemuxSchemeKind.non_overlapping ? partialScheme : scheme;
+            return DemuxSchemeDetector.Detect(DemuxSchemeDetector.WithoutFullRangeWindows(index.IsolationWindows));
         }
 
         /// <summary>
@@ -457,7 +464,7 @@ namespace pwiz.Osprey.Tasks
         {
             if (scheme.Kind != DemuxSchemeKind.overlapping)
                 return;
-            throw new InvalidOperationException(string.Format(
+            throw new UserMessageException(string.Format(
                 OspreyTasksResources.DemuxCacheBuilder_ThrowIfOverlapping___0___was_acquired_with_overlapping_isolation_windows___1__fold___2__windows_over__3__bins___Searche,
                 Path.GetFileName(inputFile), scheme.OverlapFactor, scheme.Windows.Count, scheme.Bins.Count,
                 OspreyArgNames.Text(OspreyArgNames.DEMUX)));
@@ -490,6 +497,11 @@ namespace pwiz.Osprey.Tasks
                     stats.UnconstrainedSolves / channels, stats.ActiveSetSolves / channels,
                     stats.IterationCapSolves, stats.Geometries));
             }
+            if (stats.FullRangeSpectra > 0)
+            {
+                ctx.LogInfo(string.Format(
+                    OspreyTasksResources.DemuxCacheBuilder_LogSummary___Kept__0_N0__full_range_MS2_spectra_as_acquired, stats.FullRangeSpectra));
+            }
             // The timing gate: demux against the parse it follows decides whether the solver
             // needs more than scalar code.
             string parse = double.IsNaN(parseSeconds)
@@ -497,6 +509,35 @@ namespace pwiz.Osprey.Tasks
                 : string.Format(@"parse {0:F1}s, ratio {1:F2}", parseSeconds, demuxSeconds / Math.Max(parseSeconds, 1e-9));
             ctx.LogInfo(string.Format(OspreyTasksResources.DemuxCacheBuilder_LogSummary___Demultiplexed_in__0_F1_s_with__1__threads___2____3_,
                 demuxSeconds, parameters.Threads, parse, parameters.Descriptor));
+        }
+
+        /// <summary>
+        /// Says when the run's ions could not all be counted from its fill times and its analyzer's response, which the
+        /// cache's descriptor, made of the settings alone, does not tell.
+        /// </summary>
+        private static void WarnIonScale(string inputFile, IonScaleSummary scale, PipelineContext ctx)
+        {
+            if (scale == null)
+                return;
+            string fileName = Path.GetFileName(inputFile);
+            if (scale.WithoutFillTime > 0 && scale.WithoutFillTime == scale.Spectra)
+            {
+                ctx.LogWarning(string.Format(
+                    OspreyTasksResources.DemuxCacheBuilder_WarnIonScale_No_MS_MS_spectrum_of___0___reports_a_fill_time,
+                    fileName, scale.IntensityPerIon, ENV_COUNTS_PER_ION));
+            }
+            else if (scale.WithoutFillTime > 0)
+            {
+                ctx.LogWarning(string.Format(
+                    OspreyTasksResources.DemuxCacheBuilder_WarnIonScale__0_N0__of__1_N0__MS_MS_spectra_of___2___report_no_fill_time,
+                    scale.WithoutFillTime, scale.Spectra, fileName, scale.IntensityPerIon));
+            }
+            if (scale.IsResponseAssumed)
+            {
+                ctx.LogWarning(string.Format(
+                    OspreyTasksResources.DemuxCacheBuilder_WarnIonScale_The_mass_analyzer_of___0___is_not_one_Osprey_knows,
+                    fileName, scale.IntensityPerIon));
+            }
         }
 
         private static bool IsPwizEngine(string engine)
@@ -511,7 +552,8 @@ namespace pwiz.Osprey.Tasks
             if (double.TryParse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed) &&
                 parsed > 0 && !double.IsInfinity(parsed))
                 return parsed;
-            throw new InvalidOperationException(string.Format(@"{0}={1} is not a positive number", variable, value));
+            throw new UserMessageException(string.Format(
+                OspreyTasksResources.DemuxCacheBuilder_ParseOverride__0___1__is_not_a_positive_number, variable, value));
         }
 
         private static TEnum ParseOverride<TEnum>(string value, string variable, TEnum defaultValue)
@@ -521,7 +563,7 @@ namespace pwiz.Osprey.Tasks
                 return defaultValue;
             if (Enum.TryParse(value.Trim(), true, out TEnum parsed) && Enum.IsDefined(typeof(TEnum), parsed))
                 return parsed;
-            throw new InvalidOperationException(string.Format(@"{0}={1} is not one of: {2}",
+            throw new UserMessageException(string.Format(OspreyTasksResources.DemuxCacheBuilder_ParseOverride__0___1__is_not_one_of___2_,
                 variable, value, string.Join(@", ", Enum.GetNames(typeof(TEnum)))));
         }
 

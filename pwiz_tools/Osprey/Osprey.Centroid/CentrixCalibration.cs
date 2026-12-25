@@ -323,6 +323,16 @@ namespace pwiz.Osprey.Centroid
             return _fwhms[Slot(msLevel)].Count;
         }
 
+        /// <summary>
+        /// A level's point spacing, Th, from the densest spectrum added; 0 when none had <see cref="MIN_SPACING_POINTS"/>
+        /// points to show it.
+        /// </summary>
+        public double Spacing(int msLevel)
+        {
+            int level = Slot(msLevel);
+            return _spacingPoints[level] >= MIN_SPACING_POINTS ? _spacing[level] : 0;
+        }
+
         /// <summary>A level's scan rate, from its point spacing; null when unknown.</summary>
         public LinearIonTrapScanRate ScanRate(int msLevel)
         {

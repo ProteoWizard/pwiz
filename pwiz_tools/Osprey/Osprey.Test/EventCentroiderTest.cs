@@ -40,7 +40,8 @@ namespace pwiz.Osprey.Test
         /// A single-point event is its own centroid; a six-point peak is one centroid holding its sum
         /// at its intensity-weighted m/z; two peaks touching over a deep valley are two; a shallow
         /// dip does not split a peak; a one-point gap separates two peaks; and dropping the zero
-        /// points changes nothing.
+        /// points changes nothing. Nor does it for a spectrum of separate ions, most of whose gaps
+        /// are between ions, when it has one peak to show the step or is given the run's.
         /// </summary>
         [TestMethod]
         public void TestEventCentroids()
@@ -72,15 +73,26 @@ namespace pwiz.Osprey.Test
             var sparseIndex = signal.Keys.OrderBy(i => i).ToList();
             AssertCentroids(expected, sparseIndex.Select(MzOf).ToList(), sparseIndex.Select(i => signal[i]).ToList());
 
+            var ions = Enumerable.Range(0, 30).ToDictionary(i => 200 + 40 * i + i % 7, i => 100.0);
+            var single = ions.Keys.OrderBy(i => i).ToList();
+            AssertCentroids(single.Select(i => Centroid(ions, i, i)).ToList(), single.Select(MzOf).ToList(),
+                single.Select(i => ions[i]).ToList(), EventCentroider.SamplingStep(mz));
+            foreach (int i in new[] { 100, 101, 102 })
+                ions[i] = 100;
+            single = ions.Keys.OrderBy(i => i).ToList();
+            var withPeak = single.Where(i => i >= 200).Select(i => Centroid(ions, i, i)).Prepend(Centroid(ions, 100, 102)).ToList();
+            AssertCentroids(withPeak, single.Select(MzOf).ToList(), single.Select(i => ions[i]).ToList());
+            Assert.AreEqual(ROOT_STEP, EventCentroider.SamplingStep(mz), 1e-3 * ROOT_STEP);
+
             AssertCentroids(new List<(double Mz, double Intensity)>(), Array.Empty<double>(), Array.Empty<double>());
         }
 
         private static void AssertCentroids(List<(double Mz, double Intensity)> expected, IReadOnlyList<double> mz,
-            IReadOnlyList<double> intensity)
+            IReadOnlyList<double> intensity, double runStep = double.NaN)
         {
             var centroidMz = new List<double>();
             var centroidIntensity = new List<double>();
-            EventCentroider.Centroid(mz, intensity, centroidMz, centroidIntensity);
+            EventCentroider.Centroid(mz, intensity, centroidMz, centroidIntensity, runStep);
             Assert.AreEqual(expected.Count, centroidMz.Count);
             for (int k = 0; k < expected.Count; k++)
             {

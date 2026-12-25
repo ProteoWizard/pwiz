@@ -30,12 +30,20 @@ namespace pwiz.Osprey.DemuxTool
     /// </summary>
     internal sealed class EventPeakDetector : IPeakDetector
     {
+        private readonly double _runStep;
+
+        /// <param name="runStep">The run's sampling step in sqrt(m/z), or NaN when no spectrum shows it.</param>
+        public EventPeakDetector(double runStep)
+        {
+            _runStep = runStep;
+        }
+
         public string Name => @"event centroiding";
 
         public void Detect(IReadOnlyList<double> x, IReadOnlyList<double> y, List<double> xPeakValues,
             List<double> yPeakValues, List<Peak> peaks = null)
         {
-            EventCentroider.Centroid(x, y, xPeakValues, yPeakValues);
+            EventCentroider.Centroid(x, y, xPeakValues, yPeakValues, _runStep);
         }
     }
 }

@@ -27,6 +27,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Pwiz.Data.Common.Cv;
 using Pwiz.Data.MsData;
 using Pwiz.Data.MsData.Readers;
+using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.Demux;
 using pwiz.Osprey.IO;
@@ -123,7 +124,7 @@ namespace pwiz.Osprey.Test
                 File.Copy(FixturePath(ASTRAL_SLICE), uncachedInput);
                 var demuxOff = new PipelineContext(new OspreyConfig { DemuxMode = DemuxMode.off, SpectraCache = false, NThreads = 4 },
                     new OspreyTask[0], null, null, null);
-                Assert.ThrowsException<InvalidOperationException>(() =>
+                Assert.ThrowsException<UserMessageException>(() =>
                     ScoringTaskShared.EnsureSpectraCache(uncachedInput, false, out _, demuxOff));
                 var uncached = new PipelineContext(new OspreyConfig { DemuxMode = DemuxMode.auto, SpectraCache = false, NThreads = 4 },
                     new OspreyTask[0], null, null, null);
@@ -230,9 +231,41 @@ namespace pwiz.Osprey.Test
                 Assert.IsTrue(Enumerable.Range(0, pipeline.OutputCount).Any(o => !pipeline.IsSurvey(o) && pipeline.Peaks(o).Mz.Length > 0));
             }
 
-            // A run that starts empty takes both TOF grids from later cycles.
+            // A file that lacks spectra here and there (a conversion that drops the empty ones) keeps every cycle: a missing
+            // spectrum is read as empty, and the cycles that have all of theirs come out the same. The first cycle, whose
+            // length is the others' measure when nothing is missing, is one that lacks some.
             options.LastCycle = int.MaxValue;
             options.BlockCycles = 1;
+            var whole = new ScanningDemuxPipeline(source, kernel, options, TextWriter.Null);
+            int MiddleOf(int cycle, int slot) => whole.BaseIndex(cycle * (whole.OutputCount / 6) + 1 + slot);
+            var lacking = new[] { MiddleOf(0, 12), MiddleOf(3, 10), MiddleOf(3, 11) };
+            var gapped = new EditedRun(source, source.Count, 0, lacking);
+            pipeline = new ScanningDemuxPipeline(gapped, kernel, options, TextWriter.Null);
+            Assert.AreEqual(6, pipeline.CycleCount);
+            Assert.AreEqual(whole.OutputCount, pipeline.OutputCount);
+            var ids = new HashSet<string>();
+            int filledBeside = 0;
+            for (int o = 0; o < pipeline.OutputCount; o++)
+            {
+                Assert.IsTrue(ids.Add(pipeline.OutputId(gapped.NativeId(pipeline.BaseIndex(o)), o)), string.Format(@"output {0}", o));
+                Assert.AreEqual(whole.IsSurvey(o), pipeline.IsSurvey(o));
+                if (whole.IsSurvey(o))
+                    continue;
+                whole.WindowOf(o, out double expectedLow, out double expectedHigh);
+                pipeline.WindowOf(o, out double low, out double high);
+                Assert.AreEqual(expectedLow, low, 1e-6);
+                Assert.AreEqual(expectedHigh, high, 1e-6);
+                var expected = whole.Peaks(o);
+                var actual = pipeline.Peaks(o);
+                int cycle = o / (whole.OutputCount / 6);
+                if (cycle == 0 || cycle == 3)
+                    filledBeside += actual.Mz.Length > 0 ? 1 : 0;
+                else
+                    Assert.AreEqual(Line(o, string.Empty, low, high, expected.Mz, expected.Ions), Line(o, string.Empty, low, high, actual.Mz, actual.Ions));
+            }
+            Assert.IsTrue(filledBeside > 0);
+
+            // A run that starts empty takes both TOF grids from later cycles.
             var quiet = new EditedRun(source, source.Count, 2 * perCycle);
             pipeline = new ScanningDemuxPipeline(quiet, kernel, options, TextWriter.Null);
             quiet.Read(pipeline.BaseIndex(0), out var emptyMz, out var emptyCounts);
@@ -278,6 +311,11 @@ namespace pwiz.Osprey.Test
                 CollectionAssert.AreEqual(lines,
                     Run(@"joint", @"--joint", THREADS_OPTION, @"1").Select((s, o) => s.ToLine(o)).ToList());
 
+                // Shares written as profile are labeled profile.
+                var shares = Run(@"shares", @"--joint-centrix", @"--joint-profile", @"--cycles", @"2:3").Where(s => s.Upper > 0).ToList();
+                Assert.AreEqual(2 * 9, shares.Count);
+                Assert.IsTrue(shares.All(s => !s.IsCentroid));
+
                 var acquired = ReadToolSpectra(FixturePath(ZTSCAN_SLICE)).ToDictionary(s => s.Id);
                 var raw = Run(@"raw", @"--raw").Where(s => s.Upper > 0).ToList();
                 var events = Run(@"events", @"--raw", CENTROID_OPTION, @"events").Where(s => s.Upper > 0).ToList();
@@ -291,6 +329,9 @@ namespace pwiz.Osprey.Test
                     Assert.AreEqual(raw[i].Id, events[i].Id);
                     Assert.AreEqual(counts, events[i].Intensities.Sum(), 1e-6 * counts, raw[i].Id);
                     Assert.IsTrue(events[i].Mzs.Count < raw[i].Mzs.Count, raw[i].Id);
+                    // Each is labeled what it holds: the profile as read, and its events' centroids.
+                    Assert.IsFalse(raw[i].IsCentroid, raw[i].Id);
+                    Assert.IsTrue(events[i].IsCentroid, raw[i].Id);
                 }
             }
             finally
@@ -344,29 +385,33 @@ namespace pwiz.Osprey.Test
             return spectra;
         }
 
-        /// <summary>A run cut to its first spectra, or whose first spectra are empty.</summary>
+        /// <summary>A run cut to its first spectra, or whose first spectra are empty, or some of whose are missing.</summary>
         private sealed class EditedRun : IDemuxSource
         {
             private readonly IDemuxSource _source;
             private readonly int _emptyBefore;
+            private readonly int[] _kept;
 
-            public EditedRun(IDemuxSource source, int count, int emptyBefore)
+            public EditedRun(IDemuxSource source, int count, int emptyBefore, params int[] missing)
             {
                 _source = source;
-                Count = count;
+                _kept = Enumerable.Range(0, count).Except(missing).ToArray();
                 _emptyBefore = emptyBefore;
             }
 
-            public int Count { get; }
+            public int Count
+            {
+                get { return _kept.Length; }
+            }
 
             public string NativeId(int index)
             {
-                return _source.NativeId(index);
+                return _source.NativeId(_kept[index]);
             }
 
             public DemuxSpectrumInfo Describe(int index)
             {
-                return _source.Describe(index);
+                return _source.Describe(_kept[index]);
             }
 
             public void Read(int index, out IReadOnlyList<double> mz, out IReadOnlyList<double> intensity)
@@ -374,17 +419,17 @@ namespace pwiz.Osprey.Test
                 mz = new double[0];
                 intensity = new double[0];
                 if (index >= _emptyBefore)
-                    _source.Read(index, out mz, out intensity);
+                    _source.Read(_kept[index], out mz, out intensity);
             }
 
             public void Release(int index)
             {
-                _source.Release(index);
+                _source.Release(_kept[index]);
             }
 
             public void Forget(int index)
             {
-                _source.Forget(index);
+                _source.Forget(_kept[index]);
             }
         }
 

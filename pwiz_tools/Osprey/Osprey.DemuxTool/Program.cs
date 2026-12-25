@@ -433,9 +433,10 @@ namespace pwiz.Osprey.DemuxTool
             {
                 // MS2 from the profile as acquired, each run of adjacent points one peak. MS1 keeps the
                 // vendor's centroids: dense survey scans need a peak model, which this grouping lacks.
+                double step = Ms2SamplingStep(spectra);
                 if (SpectrumList_PeakPicker.SupportsVendorPeakPicking(input))
                     spectra = new SpectrumList_PeakPicker(spectra, null, true, @"1");
-                var events = new SpectrumList_PeakPicker(spectra, new EventPeakDetector(), false, @"2-");
+                var events = new SpectrumList_PeakPicker(spectra, new EventPeakDetector(step), false, @"2-");
                 provenance.Claim(events);
                 spectra = events;
                 Console.WriteLine(@"Event centroiding (MS2; MS1 vendor): {0}", input);
@@ -606,6 +607,30 @@ namespace pwiz.Osprey.DemuxTool
         }
 
         /// <summary>
+        /// The digitizer's step in sqrt(m/z), from the densest of up to 50 profile MS2 spectra from the middle of the run
+        /// on; NaN when none has enough points to show it.
+        /// </summary>
+        private static double Ms2SamplingStep(ISpectrumList spectra)
+        {
+            const int minPoints = 100;
+            int used = 0, points = minPoints - 1;
+            double step = double.NaN;
+            for (int i = spectra.Count / 2; i < spectra.Count && used < 50; i++)
+            {
+                var spectrum = spectra.GetSpectrum(i, true);
+                if (spectrum.Params.CvParamValueOrDefault(CVID.MS_ms_level, 0) != 2 || spectrum.Params.HasCVParam(CVID.MS_centroid_spectrum))
+                    continue;
+                used++;
+                var mz = spectrum.GetMZArray()?.Data;
+                if (mz == null || mz.Count <= points)
+                    continue;
+                points = mz.Count;
+                step = EventCentroider.SamplingStep(mz);
+            }
+            return step;
+        }
+
+        /// <summary>
         /// The spectra's profiles centroided by Centrix with the settings, MS1 and MS2 each with its own peak sigma, as a
         /// linear ion trap scans them at their own rates. A sigma not given (0) is measured from the source's profile
         /// spectra, sampled across the run before any demultiplexing (<see cref="CentrixCalibration"/>).
@@ -613,29 +638,32 @@ namespace pwiz.Osprey.DemuxTool
         private static ISpectrumList CentrixCentroided(ISpectrumList spectra, ISpectrumList source, CentrixParams settings,
             double sigmaMs1, double sigmaMs2, MzmlProvenance provenance)
         {
-            if (!(sigmaMs1 > 0) || !(sigmaMs2 > 0))
+            // Sampled for the points' spacing too, which a sparse spectrum does not show, so also with both sigmas given.
+            var calibrator = new CentrixSigmaCalibrator();
+            calibrator.Sample(source.Count, true, true, i =>
             {
-                var calibrator = new CentrixSigmaCalibrator();
-                calibrator.Sample(source.Count, !(sigmaMs1 > 0), !(sigmaMs2 > 0), i =>
-                {
-                    var spectrum = source.GetSpectrum(i, true);
-                    int level = spectrum.Params.CvParamValueOrDefault(CVID.MS_ms_level, 0);
-                    var mz = spectrum.GetMZArray()?.Data;
-                    var intensity = spectrum.GetIntensityArray()?.Data;
-                    if (level >= 1 && !spectrum.Params.HasCVParam(CVID.MS_centroid_spectrum) && mz != null && intensity != null)
-                        calibrator.Add(level, mz, intensity);
-                });
-                for (int level = 1; level <= 2; level++)
+                var spectrum = source.GetSpectrum(i, true);
+                int level = spectrum.Params.CvParamValueOrDefault(CVID.MS_ms_level, 0);
+                var mz = spectrum.GetMZArray()?.Data;
+                var intensity = spectrum.GetIntensityArray()?.Data;
+                if (level >= 1 && !spectrum.Params.HasCVParam(CVID.MS_centroid_spectrum) && mz != null && intensity != null)
+                    calibrator.Add(level, mz, intensity);
+            });
+            for (int level = 1; level <= 2; level++)
+            {
+                if (!((level == 1 ? sigmaMs1 : sigmaMs2) > 0))
                     Console.WriteLine(@"Centrix MS{0} peak sigma: {1}", level, calibrator.Describe(level));
-                if (!(sigmaMs1 > 0))
-                    sigmaMs1 = calibrator.Sigma(1);
-                if (!(sigmaMs2 > 0))
-                    sigmaMs2 = calibrator.Sigma(2);
             }
+            if (!(sigmaMs1 > 0))
+                sigmaMs1 = calibrator.Sigma(1);
+            if (!(sigmaMs2 > 0))
+                sigmaMs2 = calibrator.Sigma(2);
             var ms1 = settings.Copy();
             ms1.SigmaTh = sigmaMs1;
+            ms1.RunSpacingTh = calibrator.Spacing(1);
             var ms2 = settings.Copy();
             ms2.SigmaTh = sigmaMs2;
+            ms2.RunSpacingTh = calibrator.Spacing(2);
             Console.WriteLine(@"Centrix centroiding: sigma {0:F3} Th MS1, {1:F3} Th MS2", sigmaMs1, sigmaMs2);
             var pickedMs1 = new SpectrumList_PeakPicker(spectra, new CentrixPeakDetector(ms1), false, @"1");
             provenance.Claim(pickedMs1, new UserParam(@"ms level", @"1"), SigmaSetting(sigmaMs1));

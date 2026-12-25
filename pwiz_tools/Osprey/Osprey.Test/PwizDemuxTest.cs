@@ -30,6 +30,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Pwiz.Analysis;
 using Pwiz.Data.Common.Cv;
 using Pwiz.Data.MsData.Mzml;
+using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.IO;
 using pwiz.Osprey.Tasks;
@@ -113,7 +114,7 @@ namespace pwiz.Osprey.Test
             // ProteoWizard demultiplexes the vendor's centroids, so it cannot follow Centrix.
             using (SelectPwizEngine())
             {
-                Assert.ThrowsException<InvalidOperationException>(() => PwizDemuxCache.CreateParams(
+                Assert.ThrowsException<UserMessageException>(() => PwizDemuxCache.CreateParams(
                     new OspreyConfig { DemuxMode = DemuxMode.auto, CentroidMode = CentroidMode.centrix }));
             }
         }
@@ -144,7 +145,7 @@ namespace pwiz.Osprey.Test
                 // than searched as acquired.
                 var offConfig = new OspreyConfig { DemuxMode = DemuxMode.off, NThreads = 2 };
                 var off = new TestLog().Context(offConfig);
-                Assert.ThrowsException<InvalidOperationException>(() =>
+                Assert.ThrowsException<UserMessageException>(() =>
                     ScoringTaskShared.EnsureSpectraCache(source, false, out _, off));
                 Assert.IsTrue(File.Exists(plainCache));
                 Assert.IsFalse(File.Exists(demuxCache));

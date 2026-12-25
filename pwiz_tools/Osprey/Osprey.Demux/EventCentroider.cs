@@ -47,16 +47,20 @@ namespace pwiz.Osprey.Demux
         /// <summary>
         /// Centroids one spectrum. <paramref name="mz"/> must be ascending; points of zero intensity
         /// may be present or absent. The centroids replace the contents of the two output lists.
+        /// <paramref name="runStep"/> is the run's sampling step (<see cref="SamplingStep"/> of a dense spectrum), which a
+        /// spectrum of separate ions, its zeros dropped, does not show: its own gaps would join unrelated ions. NaN when
+        /// not known.
         /// </summary>
         public static void Centroid(IReadOnlyList<double> mz, IReadOnlyList<double> intensity, List<double> centroidMz,
-            List<double> centroidIntensity)
+            List<double> centroidIntensity, double runStep = double.NaN)
         {
             centroidMz.Clear();
             centroidIntensity.Clear();
             int n = Math.Min(mz.Count, intensity.Count);
             if (n == 0)
                 return;
-            double maxGap = GAP_STEPS * SamplingStep(mz, n);
+            double step = SamplingStep(mz);
+            double maxGap = GAP_STEPS * (runStep < step ? runStep : step);
             int i = 0;
             while (i < n)
             {
@@ -73,13 +77,15 @@ namespace pwiz.Osprey.Demux
         }
 
         /// <summary>
-        /// The digitizer's step in sqrt(m/z): the median gap between consecutive points, which within
-        /// peaks, and between the zeros a reader may keep, is one step.
+        /// The digitizer's step in sqrt(m/z): the median of the gaps between consecutive points within 20% of the smallest
+        /// common one (their 5th percentile), as <see cref="TofGrid.Detect"/> takes it. Within peaks, and between the zeros
+        /// a reader may keep, a gap is one step; the median of all gaps is not, when most points are ions apart from one
+        /// another. The largest value when no two points differ.
         /// </summary>
-        private static double SamplingStep(IReadOnlyList<double> mz, int n)
+        public static double SamplingStep(IReadOnlyList<double> mz)
         {
-            var gaps = new List<double>(n);
-            for (int i = 1; i < n; i++)
+            var gaps = new List<double>(mz.Count);
+            for (int i = 1; i < mz.Count; i++)
             {
                 double gap = Math.Sqrt(mz[i]) - Math.Sqrt(mz[i - 1]);
                 if (gap > 0)
@@ -87,8 +93,11 @@ namespace pwiz.Osprey.Demux
             }
             if (gaps.Count == 0)
                 return double.MaxValue;
-            gaps.Sort(); // Array.Sort OK: primitive values sorted only for their median
-            return gaps[gaps.Count / 2];
+            gaps.Sort(); // Array.Sort OK: primitive values sorted only for a percentile and a median
+            int first = gaps.Count / 20, last = first;
+            while (last + 1 < gaps.Count && gaps[last + 1] < 1.2 * gaps[first])
+                last++;
+            return gaps[(first + last) / 2];
         }
 
         /// <summary>

@@ -1077,7 +1077,7 @@ namespace pwiz.Osprey.IO {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Cannot centroid the MS{0} profile spectra of '{1}' with Centrix, which fits linear ion trap profiles, not an Orbitrap's or Astral's. Convert the raw file again with {2}, or read the raw file itself..
+        ///   Looks up a localized string similar to Cannot centroid the MS{0} profile spectra of '{1}' with Centrix, which fits linear ion trap profiles only (mass analyzer in the file: {3}). Convert the raw file again with {2}, or read the raw file itself..
         /// </summary>
         public static string SpectrumFileReader_LoadAllSpectra_Cannot_centroid_the_MS_0__profile_spectra_of___1___with_Centrix_ {
             get {

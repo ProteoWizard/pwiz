@@ -72,21 +72,22 @@ namespace pwiz.Osprey.Demux
             var infos = new DemuxSpectrumInfo[source.Count];
             Parallel.For(0, source.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, options.ReadThreads) },
                 k => infos[k] = source.Describe(k));
-            for (int k = 0; k < source.Count; k++)
+            // Only MS2 spectra have a place in the scheme, and of them not a full-range scan acquired beside its windows. The
+            // others pass through: MS1, an MS3 scan, a UV spectrum.
+            var allMs2 = Enumerable.Range(0, source.Count).Where(k => infos[k].MsLevel == 2).ToArray();
+            var fullRange = DemuxSchemeDetector.FindFullRangeWindows(allMs2.Select(k => infos[k].Window).ToArray());
+            for (int n = 0; n < allMs2.Length; n++)
             {
-                var info = infos[k];
-                // One ion is alpha x 1000 / fill time (ms) intensity units, alpha the analyzer's ion response
-                // (IonResponse: about 1 for an ion trap or an Astral, 10 for an Orbitrap); else a constant.
-                double alpha = info.IonResponse > 0 ? info.IonResponse : options.DefaultIonResponse;
-                double perIon = options.IonsFromFillTime ? IonResponse.IntensityPerIon(alpha, info.InjectionTime) : double.NaN;
-                _intensityPerIon[k] = perIon > 0 ? perIon : options.CountsPerIon;
-                // Only MS2 spectra have a place in the scheme. The others pass through: MS1, an MS3 scan, a UV spectrum.
-                if (info.MsLevel != 2)
+                if (fullRange[n])
                     continue;
+                var info = infos[allMs2[n]];
                 windows.Add(info.Window);
-                ms2.Add(k);
+                ms2.Add(allMs2[n]);
                 times.Add(info.Time);
             }
+            if (ms2.Count < allMs2.Length)
+                log.WriteLine(@"Passed through as acquired: {0} full-range MS2 spectra", allMs2.Length - ms2.Count);
+            IonScale = SetIonScales(infos, ms2);
             if (options.ThinCycles > 1)
                 Thin(ms2, times, windows, options.ThinCycles, minimumBinWidth);
             _ms2Spectra = ms2.ToArray();
@@ -153,6 +154,9 @@ namespace pwiz.Osprey.Demux
 
         public DemuxScheme Scheme { get; }
 
+        /// <summary>How the run's ions are counted from its intensities.</summary>
+        public IonScaleSummary IonScale { get; }
+
         public override int OutputCount
         {
             get { return _output.Count; }
@@ -174,7 +178,7 @@ namespace pwiz.Osprey.Demux
             return _output[output].Spectrum;
         }
 
-        /// <summary>Whether an output spectrum is passed through as read (any but an MS2 spectrum).</summary>
+        /// <summary>Whether an output spectrum is passed through as read (any but a staggered MS2 spectrum).</summary>
         public bool IsPassThrough(int output)
         {
             return _output[output].Bin < 0;
@@ -208,6 +212,54 @@ namespace pwiz.Osprey.Demux
         public override string DescribeBatch(int firstCycle, int lastCycle)
         {
             return string.Format(CultureInfo.InvariantCulture, @"  cycles {0}-{1} of {2} written", firstCycle, lastCycle, _cycles);
+        }
+
+        /// <summary>
+        /// Sets every spectrum's intensity units per ion. With fill times one ion is alpha x 1000 / fill time (ms)
+        /// intensity units, alpha the analyzer's ion response (<see cref="IonResponse"/>: about 1 for an ion trap or an
+        /// Astral, 10 for an Orbitrap); without, a constant. The spectra are weighed against each other, so they must be on
+        /// one scale: an MS2 spectrum without a fill time takes the median of those that have one, and only a run with none
+        /// takes the constant. Likewise the default ion response is for a run none of whose analyzers is known.
+        /// </summary>
+        private IonScaleSummary SetIonScales(DemuxSpectrumInfo[] infos, List<int> ms2)
+        {
+            Array.Fill(_intensityPerIon, _options.CountsPerIon);
+            if (!_options.IonsFromFillTime || ms2.Count == 0)
+                return new IonScaleSummary(_options.CountsPerIon, ms2.Count, 0, false);
+            bool isResponseKnown = ms2.Any(k => infos[k].IonResponse > 0);
+            var measured = new List<double>();
+            for (int k = 0; k < infos.Length; k++)
+            {
+                double alpha = infos[k].IonResponse > 0 || isResponseKnown ? infos[k].IonResponse : _options.DefaultIonResponse;
+                _intensityPerIon[k] = IonResponse.IntensityPerIon(alpha, infos[k].InjectionTime);
+            }
+            foreach (int k in ms2)
+            {
+                if (_intensityPerIon[k] > 0)
+                    measured.Add(_intensityPerIon[k]);
+            }
+            int without = ms2.Count - measured.Count;
+            double perIon = _options.CountsPerIon;
+            if (measured.Count > 0)
+            {
+                var scales = measured.ToArray();
+                perIon = MedianMath.SelectInPlace(scales, scales.Length / 2);
+            }
+            for (int k = 0; k < infos.Length; k++)
+            {
+                if (!(_intensityPerIon[k] > 0))
+                    _intensityPerIon[k] = perIon;
+            }
+            var summary = new IonScaleSummary(perIon, ms2.Count, without, measured.Count > 0 && !isResponseKnown);
+            _log.WriteLine(@"Ions: {0:G4} intensity units each at the median fill time", perIon);
+            if (without > 0)
+            {
+                _log.WriteLine(@"Warning: {0} of {1} MS2 spectra report no fill time to count their ions from; {2:G4} intensity units per ion taken for them",
+                    without, ms2.Count, perIon);
+            }
+            if (summary.IsResponseAssumed)
+                _log.WriteLine(@"Warning: the mass analyzer is not one whose ion response is known; {0} taken", _options.DefaultIonResponse);
+            return summary;
         }
 
         /// <summary>Nothing is kept between batches: each reads its own cycles and context.</summary>
@@ -936,13 +988,19 @@ namespace pwiz.Osprey.Demux
             get { return _staggered.Scheme; }
         }
 
+        /// <summary>How the run's ions are counted from its intensities.</summary>
+        public IonScaleSummary IonScale
+        {
+            get { return _staggered.IonScale; }
+        }
+
         /// <summary>The acquired spectrum an output spectrum is built on (for a demultiplexed one, its own MS2).</summary>
         public int BaseIndex(int index)
         {
             return _staggered.BaseIndex(index);
         }
 
-        /// <summary>Whether an output spectrum is passed through as read (any but an MS2 spectrum).</summary>
+        /// <summary>Whether an output spectrum is passed through as read (any but a staggered MS2 spectrum).</summary>
         public bool IsPassThrough(int index)
         {
             return _staggered.IsPassThrough(index);

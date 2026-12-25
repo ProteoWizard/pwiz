@@ -95,8 +95,9 @@ namespace pwiz.Osprey.Demux
         /// Version of the demultiplexing algorithm. Bump it whenever a change alters the output
         /// for unchanged settings, so demultiplexed caches written before the change are rebuilt.
         /// 5: close centroids of one spectrum are no longer merged, and unit-resolution runs have their own tolerance.
+        /// 6: full-range MS2 scans are left out of a stagger, and spectra without a fill time take the run's ion scale.
         /// </summary>
-        public const int ALGORITHM_VERSION = 5;
+        public const int ALGORITHM_VERSION = 6;
 
         /// <summary>Default fragment-channel tolerance, the pwiz massError default.</summary>
         public const double DEFAULT_CHANNEL_TOLERANCE_PPM = 10;

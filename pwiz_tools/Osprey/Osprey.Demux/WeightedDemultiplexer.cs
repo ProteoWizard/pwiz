@@ -73,6 +73,7 @@ namespace pwiz.Osprey.Demux
                 ChannelsSolved = pipeline.ChannelsSolved,
                 IonsIn = pipeline.IonsIn,
                 IonsPassedThrough = pipeline.IonsPassedThrough,
+                IonScale = pipeline.IonScale,
             };
             return new DemuxResult(pipeline.Scheme, spectra, statistics);
         }

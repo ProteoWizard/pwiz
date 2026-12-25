@@ -1304,6 +1304,30 @@
     <value>Centroided the MS{0} profile spectra with Centrix: peak sigma {1:F3} Th</value>
   </data>
   <data name="ProfileCentroiding_LogCentroiding_Kept_the_vendor_s_centroids_of_the_MS_0__spectra__Centrix_fits_linear_ion_trap_profiles_only" xml:space="preserve">
-    <value>Kept the vendor's centroids of the MS{0} spectra: Centrix fits linear ion trap profiles, not an Orbitrap's or Astral's</value>
+    <value>Kept the vendor's centroids of {1:N0} MS{0} spectra: Centrix fits linear ion trap profiles only</value>
+  </data>
+  <data name="DemuxCacheBuilder_ParseOverride__0___1__is_not_a_positive_number" xml:space="preserve">
+    <value>{0}={1} is not a positive number</value>
+  </data>
+  <data name="DemuxCacheBuilder_ParseOverride__0___1__is_not_one_of___2_" xml:space="preserve">
+    <value>{0}={1} is not one of: {2}</value>
+  </data>
+  <data name="PwizDemuxCache_CreateParams__0__cannot_be_used_with__1_" xml:space="preserve">
+    <value>{0} cannot be used with {1}</value>
+  </data>
+  <data name="DemuxCacheBuilder_Resolve___0___was_acquired_with_overlapping_isolation_windows_and_is_cached_as_acquired_" xml:space="preserve">
+    <value>'{0}' was acquired with overlapping isolation windows and is cached as acquired. Search it with {1} auto, which demultiplexes it.</value>
+  </data>
+  <data name="DemuxCacheBuilder_WarnIonScale__0_N0__of__1_N0__MS_MS_spectra_of___2___report_no_fill_time" xml:space="preserve">
+    <value>{0:N0} of {1:N0} MS/MS spectra of '{2}' report no ion injection time to count their ions from. They are demultiplexed at the median scale of the others, {3:G4} intensity units per ion.</value>
+  </data>
+  <data name="DemuxCacheBuilder_WarnIonScale_No_MS_MS_spectrum_of___0___reports_a_fill_time" xml:space="preserve">
+    <value>No MS/MS spectrum of '{0}' reports an ion injection time to count its ions from. The run is demultiplexed at {1:G4} intensity units per ion, a guess: if it is far from this instrument's, weak fragments are divided less accurately. Set {2} to change it.</value>
+  </data>
+  <data name="DemuxCacheBuilder_WarnIonScale_The_mass_analyzer_of___0___is_not_one_Osprey_knows" xml:space="preserve">
+    <value>The ion response of the mass analyzer of '{0}' is not known, so its ions are counted as intensity x injection time ({1:G4} intensity units per ion at the median). If that is far off, weak fragments are divided less accurately.</value>
+  </data>
+  <data name="DemuxCacheBuilder_LogSummary___Kept__0_N0__full_range_MS2_spectra_as_acquired" xml:space="preserve">
+    <value>  Kept {0:N0} full-range MS2 spectra as acquired</value>
   </data>
 </root>

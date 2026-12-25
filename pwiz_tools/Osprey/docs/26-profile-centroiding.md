@@ -36,14 +36,16 @@ Osprey.exe -i run_profile.raw -l library.tsv -o out.blib --resolution unit --cen
 ```
 
 What happens in a run (`SpectrumFileReader.LoadAllSpectra`):
-1. The file is opened without vendor peak picking, except for an MS level acquired in an Orbitrap or
-   Astral, as the MS1 of a Fusion or Eclipse with ion trap MS2 often is. Those profiles do not fit
-   Centrix ([Other grids](#status-and-open-items)), so the level keeps the vendor's centroids, and the
-   log says so. An mzML file has no vendor to ask: its profile spectra of such a level are refused, with
-   the msconvert command that centroids them. The analyzer is that of the level's first spectrum.
-2. Unless both sigmas are given, spectra spread evenly over the file are read first until each
-   MS level's sigma is settled: its first profile spectrum on a linear ion trap, otherwise up to
-   3,000 spectra whose peaks it is measured from.
+1. Each spectrum's analyzer decides who centroids it (`CentrixSpectrumReader`). Centrix fits an ion
+   trap's profile only: an Orbitrap's, Astral's, time-of-flight's or FT-ICR's does not fit it
+   ([Other grids](#status-and-open-items)), nor does it guess for an analyzer the file does not name.
+   Those spectra, such as the MS1 of a Fusion or Eclipse with ion trap MS2, or the Orbitrap half of
+   a method that alternates both for MS2, keep the vendor's centroids, and the log counts them. An
+   mzML file has no vendor to ask: its profile spectra of such an analyzer are refused, with the
+   msconvert command that centroids them.
+2. Spectra spread evenly over the file are read first until each MS level's sigma and point spacing
+   are settled: its first ion trap profile spectrum with enough points, or, when the spacing is no
+   known scan rate's, up to 3,000 spectra whose peaks the sigma is measured from.
 3. The file is read in order and its profile spectra are centroided in parallel, 512 at a time
    (`--threads`). Each spectrum is centroided on its own, so the output does not depend on the
    thread count. Spectra the file holds centroided pass through.
@@ -352,7 +354,9 @@ centroids; 0.02% differ by more than 1e-4, by up to 4e-4 Th and 0.4%. Two delibe
 - Rust sums A'y with BLAS, the port in index order, so a solve stopped by the 1e-6 absolute
   tolerance can stop a sweep apart.
 - The port detects the grid spacing per spectrum (keeping a basis per spacing); Rust takes the
-  first spectrum's of each MS level.
+  first spectrum's of each MS level. A spectrum of separate ions, stored without its zero points,
+  does not show its spacing (its median gap is the distance between ions), so it takes the run's
+  for its MS level, from the densest spectrum sampled (`CentrixParams.RunSpacingTh`).
 
 Not ported: Centrix's scan rate and wavelet calibration (see [The peak sigma](#the-peak-sigma)),
 and its mzML reading and writing (Osprey reads through ProteoWizard).

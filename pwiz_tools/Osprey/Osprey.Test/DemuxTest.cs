@@ -239,12 +239,17 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(BIN_WIDTH, bin.Width, 1e-9);
             foreach (var window in scheme.Windows)
                 Assert.AreEqual(2, window.BinCount);
-            // A full-range scan beside a stagger leaves it a stagger; beside ordinary windows it is set aside, and with it
-            // the overlap. Two half-overlapping windows are a stagger, not a full-range scan beside one window.
+            // A full-range scan is set aside: beside a stagger, which stays the one it was, and beside ordinary windows, with
+            // the overlap it makes. Two half-overlapping windows are a stagger, not a full-range scan beside one window, and
+            // so are windows of one width, however much of their range each covers.
             var fullRange = Window(RANGE_LOW - 1, RANGE_HIGH);
-            Assert.AreEqual(DemuxSchemeKind.overlapping, DemuxSchemeDetector.Detect(
-                DemuxSchemeDetector.WithoutFullRangeWindows(scheme.Windows.Select(w => Window(w.LowerBound, w.UpperBound))
-                    .Append(fullRange).ToList())).Kind);
+            var staggerAlone = DemuxSchemeDetector.Detect(DemuxSchemeDetector.WithoutFullRangeWindows(
+                scheme.Windows.Select(w => Window(w.LowerBound, w.UpperBound)).Append(fullRange).ToList()));
+            Assert.AreEqual(DemuxSchemeKind.overlapping, staggerAlone.Kind);
+            Assert.AreEqual(scheme.Windows.Count, staggerAlone.Windows.Count);
+            Assert.AreEqual(scheme.Bins.Count, staggerAlone.Bins.Count);
+            var sliding = Enumerable.Range(0, 5).Select(i => Window(RANGE_LOW + i, RANGE_LOW + i + 20)).ToList();
+            Assert.AreEqual(sliding.Count, DemuxSchemeDetector.WithoutFullRangeWindows(sliding).Count);
             var ordinary = Enumerable.Range(0, 5).Select(i => Window(RANGE_LOW + i * WINDOW_WIDTH, RANGE_LOW + (i + 1) * WINDOW_WIDTH))
                 .Append(fullRange).ToList();
             Assert.AreEqual(DemuxSchemeKind.overlapping, DemuxSchemeDetector.Detect(ordinary).Kind);
@@ -367,6 +372,118 @@ namespace pwiz.Osprey.Test
             var single = Demultiplexer.Demultiplex(run.Spectra, new DemuxParams { Engine = DemuxEngine.msconvert, Threads = 1 });
             var multi = Demultiplexer.Demultiplex(run.Spectra, new DemuxParams { Engine = DemuxEngine.msconvert, Threads = 4 });
             AssertIdentical(single, multi);
+        }
+
+        /// <summary>
+        /// A stagger acquired with a full-range MS2 scan every cycle: the scan comes back as acquired, in its place, and the
+        /// staggered spectra are demultiplexed as they are without it, by either engine and by the tool's pipeline.
+        /// </summary>
+        [TestMethod]
+        public void TestDemuxBesideFullRangeScans()
+        {
+            const uint firstWideScan = 100000;
+            var run = BuildStaggeredRun(8);
+            int cycle = run.Spectra.Count / 8;
+            var mixed = new List<Spectrum>();
+            for (int i = 0; i < run.Spectra.Count; i++)
+            {
+                if (i % cycle == 0)
+                {
+                    mixed.Add(MakeSpectrum(firstWideScan + (uint)i, run.Spectra[i].RetentionTime - SCAN_MINUTES / 2,
+                        Window(RANGE_LOW - 4, RANGE_HIGH + 4), run.Spectra[i].Mzs, run.Spectra[i].Intensities.Select(v => 7 * v).ToArray()));
+                }
+                mixed.Add(run.Spectra[i]);
+            }
+            foreach (var engine in new[] { DemuxEngine.weighted, DemuxEngine.msconvert })
+            {
+                var parameters = new DemuxParams { Engine = engine, Threads = 2 };
+                var alone = Demultiplexer.Demultiplex(run.Spectra, parameters);
+                var beside = Demultiplexer.Demultiplex(mixed, parameters);
+                Assert.AreEqual(8, beside.Statistics.FullRangeSpectra);
+                Assert.AreEqual(mixed.Count, beside.Statistics.SpectraIn);
+                Assert.AreEqual(beside.Spectra.Count, beside.Statistics.SpectraOut);
+                Assert.AreEqual(alone.Scheme.Bins.Count, beside.Scheme.Bins.Count);
+                CollectionAssert.AreEqual(mixed.SelectMany(s => Enumerable.Repeat(s.ScanNumber, s.ScanNumber >= firstWideScan ? 1 : 2)).ToList(),
+                    beside.Spectra.Select(s => s.ScanNumber).ToList());
+                foreach (var wide in mixed.Where(s => s.ScanNumber >= firstWideScan))
+                    Assert.IsTrue(beside.Spectra.Contains(wide));
+                AssertIdentical(alone, new DemuxResult(alone.Scheme,
+                    beside.Spectra.Where(s => s.ScanNumber < firstWideScan).ToList(), alone.Statistics));
+            }
+
+            var pipeline = new StaggeredDemuxPipeline(new SpectraDemuxSource(mixed), new ScanningDemuxOptions(), TextWriter.Null);
+            Assert.AreEqual(2 * run.Spectra.Count + 8, pipeline.OutputCount);
+            Assert.AreEqual(run.Bins.Count, pipeline.Scheme.Bins.Count);
+            for (int o = 0; o < pipeline.OutputCount; o++)
+                Assert.AreEqual(mixed[pipeline.BaseIndex(o)].ScanNumber >= firstWideScan, pipeline.IsPassThrough(o));
+        }
+
+        /// <summary>
+        /// One ion scale for a run: a spectrum that reports no fill time takes the others' median, a run that reports none
+        /// takes the constant, an analyzer no one knows takes the default response, and the search warns of each.
+        /// </summary>
+        [TestMethod]
+        public void TestDemuxIonScale()
+        {
+            const double fillMs = 10;
+            var run = BuildStaggeredRun(6);
+            int count = run.Spectra.Count;
+            DemuxResult Solve(Func<int, SpectrumAcquisition> acquisition)
+            {
+                return Demultiplexer.Demultiplex(run.Spectra, new DemuxParams { Threads = 2 },
+                    Enumerable.Range(0, count).Select(acquisition).ToList());
+            }
+            double astralIon = IonResponse.IntensityPerIon(IonResponse.ASTRAL, fillMs);
+
+            var known = Solve(i => new SpectrumAcquisition(fillMs, IonResponse.ASTRAL));
+            Assert.AreEqual(astralIon, known.Statistics.IonScale.IntensityPerIon, 1e-9);
+            Assert.AreEqual(count, known.Statistics.IonScale.Spectra);
+            Assert.AreEqual(0, known.Statistics.IonScale.WithoutFillTime);
+            Assert.IsFalse(known.Statistics.IonScale.IsResponseAssumed);
+
+            // Every third without a fill time, and every third without an analyzer: as if they had them.
+            var some = Solve(i => new SpectrumAcquisition(i % 3 == 0 ? double.NaN : fillMs, i % 3 == 1 ? double.NaN : IonResponse.ASTRAL));
+            Assert.AreEqual(astralIon, some.Statistics.IonScale.IntensityPerIon, 1e-9);
+            Assert.AreEqual(Enumerable.Range(0, count).Count(i => i % 3 != 2), some.Statistics.IonScale.WithoutFillTime);
+            AssertIdentical(known, some);
+
+            var none = Solve(i => new SpectrumAcquisition(double.NaN, IonResponse.ASTRAL));
+            Assert.AreEqual(new DemuxParams().CountsPerIon, none.Statistics.IonScale.IntensityPerIon);
+            Assert.AreEqual(count, none.Statistics.IonScale.WithoutFillTime);
+
+            var unnamed = Solve(i => new SpectrumAcquisition(fillMs, double.NaN));
+            Assert.IsTrue(unnamed.Statistics.IonScale.IsResponseAssumed);
+            Assert.AreEqual(0, unnamed.Statistics.IonScale.WithoutFillTime);
+
+            string dir = Path.Combine(Path.GetTempPath(), @"OspreyIonScale" + Guid.NewGuid().ToString(@"N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                foreach (var (name, fillTime, analyzer, expected) in new[]
+                         {
+                             (@"known", fillMs, ASTRAL_ANALYZER, 0), (@"no-fill-time", double.NaN, ASTRAL_ANALYZER, 1),
+                             (@"no-analyzer", fillMs, null, 1),
+                         })
+                {
+                    string source = Path.Combine(dir, name + @".raw");
+                    File.WriteAllBytes(source, new byte[] { 1, 2, 3 });
+                    string cache = SpectraCache.GetCachePath(source);
+                    SpectraCache.SaveSpectraCache(cache, run.Spectra, new List<MS1Spectrum>(), source);
+                    var info = new AcquisitionInfo();
+                    foreach (var spectrum in run.Spectra)
+                        info.Add(spectrum.ScanNumber, fillTime, analyzer);
+                    AcquisitionSidecar.Save(AcquisitionSidecar.PathFor(cache), info, source);
+                    var warnings = new List<string>();
+                    var context = new PipelineContext(new OspreyConfig { DemuxMode = DemuxMode.auto, NThreads = 2 },
+                        new OspreyTask[0], message => { }, warnings.Add, null);
+                    ScoringTaskShared.EnsureSpectraCache(source, false, out _, context);
+                    Assert.AreEqual(expected, warnings.Count, name + Environment.NewLine + string.Join(Environment.NewLine, warnings));
+                }
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
         }
 
         /// <summary>
@@ -688,9 +805,16 @@ namespace pwiz.Osprey.Test
 
                 // Demux off: an overlapping run is refused rather than searched as acquired.
                 var off = WiringContext(DemuxMode.off);
-                Assert.ThrowsException<InvalidOperationException>(() =>
+                Assert.ThrowsException<UserMessageException>(() =>
                     ScoringTaskShared.EnsureSpectraCache(staggeredSource, false, out _, off));
                 Assert.IsFalse(File.Exists(demuxCache));
+
+                // --task SpectraCache searches nothing: it caches the run, with a warning.
+                var warnings = new List<string>();
+                var warned = new PipelineContext(off.Config, new OspreyTask[0], message => { }, warnings.Add, null);
+                Assert.AreEqual(rawCache, ScoringTaskShared.EnsureSpectraCache(staggeredSource, false, out _, warned, cacheOnly: true).CachePath);
+                Assert.IsFalse(File.Exists(demuxCache));
+                Assert.AreEqual(1, warnings.Count, string.Join(Environment.NewLine, warnings));
 
                 // Demux auto: the demultiplexed cache is built and is what gets searched.
                 var auto = WiringContext(DemuxMode.auto);
@@ -748,7 +872,7 @@ namespace pwiz.Osprey.Test
                          })
                 {
                     using (OspreyEnvironment.OverrideVariables(new Dictionary<string, string> { { variable, value } }))
-                        Assert.ThrowsException<InvalidOperationException>(() => DemuxCacheBuilder.CreateParams(auto.Config), variable);
+                        Assert.ThrowsException<UserMessageException>(() => DemuxCacheBuilder.CreateParams(auto.Config), variable);
                 }
 
                 // Stage 6: with only the .spectra.bin of an overlapping run, demux on is an error
@@ -757,7 +881,7 @@ namespace pwiz.Osprey.Test
                 Assert.IsNotNull(rawIndex);
                 Assert.ThrowsException<SpectraCacheException>(() =>
                     DemuxCacheBuilder.ThrowIfDemuxCacheMissing(staggeredSource, rawIndex, auto));
-                Assert.ThrowsException<InvalidOperationException>(() =>
+                Assert.ThrowsException<UserMessageException>(() =>
                     DemuxCacheBuilder.ThrowIfDemuxCacheMissing(staggeredSource, rawIndex, off));
 
                 // A run whose windows do not overlap is searched as acquired, even with demux on.

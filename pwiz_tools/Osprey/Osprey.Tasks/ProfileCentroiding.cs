@@ -49,9 +49,9 @@ namespace pwiz.Osprey.Tasks
     {
         /// <summary>
         /// Raised when the reader changes which spectra Centrix centroids. 2: those of an Orbitrap or Astral keep the
-        /// vendor's centroids.
+        /// vendor's centroids. 3: so do those of any analyzer but an ion trap, each spectrum by its own analyzer.
         /// </summary>
-        private const int READER_VERSION = 2;
+        private const int READER_VERSION = 3;
 
         /// <summary>
         /// The reader's Centrix settings, or null for vendor centroiding. A sigma of 0 (the default) is measured from
@@ -109,7 +109,7 @@ namespace pwiz.Osprey.Tasks
             return descriptor == null ? string.Empty : @";centroid=" + descriptor;
         }
 
-        /// <summary>Logs what Centrix centroided in a run just read, and the MS levels it left to the vendor.</summary>
+        /// <summary>Logs what Centrix centroided in a run just read, and the spectra it left to the vendor.</summary>
         internal static void LogCentroiding(SpectrumFileResult result, PipelineContext ctx)
         {
             if (!double.IsNaN(result.CentroidSigmaMs1) && !double.IsNaN(result.CentroidSigmaMs2))
@@ -117,20 +117,23 @@ namespace pwiz.Osprey.Tasks
                 ctx.LogInfo(string.Format(
                     OspreyTasksResources.ScoringTaskShared_EnsureSpectraCache_Centroided_the_profile_spectra_with_Centrix__peak_sigma__0_F3__Th_for_MS1__1_F3__Th_for_MS2,
                     result.CentroidSigmaMs1, result.CentroidSigmaMs2));
-                return;
             }
-            foreach (var (level, sigma) in new[] { (1, result.CentroidSigmaMs1), (2, result.CentroidSigmaMs2) })
+            else
             {
-                if (!double.IsNaN(sigma))
+                foreach (var (level, sigma) in new[] { (1, result.CentroidSigmaMs1), (2, result.CentroidSigmaMs2) })
                 {
-                    ctx.LogInfo(string.Format(
-                        OspreyTasksResources.ProfileCentroiding_LogCentroiding_Centroided_the_MS_0__profile_spectra_with_Centrix__peak_sigma__1_F3__Th, level, sigma));
+                    if (!double.IsNaN(sigma))
+                    {
+                        ctx.LogInfo(string.Format(
+                            OspreyTasksResources.ProfileCentroiding_LogCentroiding_Centroided_the_MS_0__profile_spectra_with_Centrix__peak_sigma__1_F3__Th, level, sigma));
+                    }
                 }
-                else if (result.VendorCentroidedLevels.Contains(level))
-                {
-                    ctx.LogInfo(string.Format(
-                        OspreyTasksResources.ProfileCentroiding_LogCentroiding_Kept_the_vendor_s_centroids_of_the_MS_0__spectra__Centrix_fits_linear_ion_trap_profiles_only, level));
-                }
+            }
+            foreach (var kept in result.VendorCentroidedSpectra.OrderBy(kept => kept.Key)) // Array.Sort OK: OrderBy is stable
+            {
+                ctx.LogInfo(string.Format(
+                    OspreyTasksResources.ProfileCentroiding_LogCentroiding_Kept_the_vendor_s_centroids_of_the_MS_0__spectra__Centrix_fits_linear_ion_trap_profiles_only,
+                    kept.Key, kept.Value));
             }
         }
     }

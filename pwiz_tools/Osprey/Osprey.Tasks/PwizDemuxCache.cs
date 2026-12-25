@@ -27,6 +27,7 @@ using System.IO;
 using Pwiz.Analysis;
 using Pwiz.Analysis.Demux;
 using Pwiz.Util.Chemistry;
+using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.IO;
 
@@ -76,8 +77,8 @@ namespace pwiz.Osprey.Tasks
             // centroids: Centrix centroids after the read.
             if (config.CentroidMode != CentroidMode.vendor)
             {
-                throw new InvalidOperationException(string.Format(@"OSPREY_DEMUX_ENGINE={0} cannot be used with {1}",
-                    DemuxCacheBuilder.PWIZ_ENGINE, OspreyArgNames.Text(OspreyArgNames.CENTROID)));
+                throw new UserMessageException(string.Format(OspreyTasksResources.PwizDemuxCache_CreateParams__0__cannot_be_used_with__1_,
+                    @"OSPREY_DEMUX_ENGINE=" + DemuxCacheBuilder.PWIZ_ENGINE, OspreyArgNames.Text(OspreyArgNames.CENTROID)));
             }
             return new SpectrumListDemux.Params
             {

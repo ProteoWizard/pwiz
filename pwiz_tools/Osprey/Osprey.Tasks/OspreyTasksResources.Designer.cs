@@ -579,12 +579,39 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to   Kept {0:N0} full-range MS2 spectra as acquired.
+        /// </summary>
+        public static string DemuxCacheBuilder_LogSummary___Kept__0_N0__full_range_MS2_spectra_as_acquired {
+            get {
+                return ResourceManager.GetString("DemuxCacheBuilder_LogSummary___Kept__0_N0__full_range_MS2_spectra_as_acquired", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Demultiplexing {0}: {1}-fold overlap, {2} windows into {3} bins of {4:F3}-{5:F3} Th.
         /// </summary>
         public static string DemuxCacheBuilder_LogSummary_Demultiplexing__0____1__fold_overlap___2__windows_into__3__bins_of__4_F3___5_F3__Th {
             get {
                 return ResourceManager.GetString("DemuxCacheBuilder_LogSummary_Demultiplexing__0____1__fold_overlap___2__windows_in" +
                         "to__3__bins_of__4_F3___5_F3__Th", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}={1} is not a positive number.
+        /// </summary>
+        public static string DemuxCacheBuilder_ParseOverride__0___1__is_not_a_positive_number {
+            get {
+                return ResourceManager.GetString("DemuxCacheBuilder_ParseOverride__0___1__is_not_a_positive_number", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}={1} is not one of: {2}.
+        /// </summary>
+        public static string DemuxCacheBuilder_ParseOverride__0___1__is_not_one_of___2_ {
+            get {
+                return ResourceManager.GetString("DemuxCacheBuilder_ParseOverride__0___1__is_not_one_of___2_", resourceCulture);
             }
         }
         
@@ -604,6 +631,15 @@ namespace pwiz.Osprey.Tasks {
         public static string DemuxCacheBuilder_Resolve___0___is_a_multiplexed__MSX__run_searched_as_acquired_ {
             get {
                 return ResourceManager.GetString("DemuxCacheBuilder_Resolve___0___is_a_multiplexed__MSX__run_searched_as_acquired_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' was acquired with overlapping isolation windows and is cached as acquired. Search it with {1} auto, which demultiplexes it..
+        /// </summary>
+        public static string DemuxCacheBuilder_Resolve___0___was_acquired_with_overlapping_isolation_windows_and_is_cached_as_acquired_ {
+            get {
+                return ResourceManager.GetString("DemuxCacheBuilder_Resolve___0___was_acquired_with_overlapping_isolation_windows_and_is_cached_as_acquired_", resourceCulture);
             }
         }
         
@@ -692,6 +728,33 @@ namespace pwiz.Osprey.Tasks {
             get {
                 return ResourceManager.GetString("DemuxCacheBuilder_TryOpenDemuxCache_Streaming_demultiplexed_spectra_from_cache___" +
                         "0_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0:N0} of {1:N0} MS/MS spectra of '{2}' report no ion injection time to count their ions from. They are demultiplexed at the median scale of the others, {3:G4} intensity units per ion..
+        /// </summary>
+        public static string DemuxCacheBuilder_WarnIonScale__0_N0__of__1_N0__MS_MS_spectra_of___2___report_no_fill_time {
+            get {
+                return ResourceManager.GetString("DemuxCacheBuilder_WarnIonScale__0_N0__of__1_N0__MS_MS_spectra_of___2___report_no_fill_time", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No MS/MS spectrum of '{0}' reports an ion injection time to count its ions from. The run is demultiplexed at {1:G4} intensity units per ion, a guess: if it is far from this instrument's, weak fragments are divided less accurately. Set {2} to change it..
+        /// </summary>
+        public static string DemuxCacheBuilder_WarnIonScale_No_MS_MS_spectrum_of___0___reports_a_fill_time {
+            get {
+                return ResourceManager.GetString("DemuxCacheBuilder_WarnIonScale_No_MS_MS_spectrum_of___0___reports_a_fill_time", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The ion response of the mass analyzer of '{0}' is not known, so its ions are counted as intensity x injection time ({1:G4} intensity units per ion at the median). If that is far off, weak fragments are divided less accurately..
+        /// </summary>
+        public static string DemuxCacheBuilder_WarnIonScale_The_mass_analyzer_of___0___is_not_one_Osprey_knows {
+            get {
+                return ResourceManager.GetString("DemuxCacheBuilder_WarnIonScale_The_mass_analyzer_of___0___is_not_one_Osprey_knows", resourceCulture);
             }
         }
         
@@ -2863,12 +2926,21 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Kept the vendor's centroids of the MS{0} spectra: Centrix fits linear ion trap profiles, not an Orbitrap's or Astral's.
+        ///   Looks up a localized string similar to Kept the vendor's centroids of {1:N0} MS{0} spectra: Centrix fits linear ion trap profiles only.
         /// </summary>
         public static string ProfileCentroiding_LogCentroiding_Kept_the_vendor_s_centroids_of_the_MS_0__spectra__Centrix_fits_linear_ion_trap_profiles_only {
             get {
                 return ResourceManager.GetString("ProfileCentroiding_LogCentroiding_Kept_the_vendor_s_centroids_of_the_MS_0__spect" +
                         "ra__Centrix_fits_linear_ion_trap_profiles_only", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} cannot be used with {1}.
+        /// </summary>
+        public static string PwizDemuxCache_CreateParams__0__cannot_be_used_with__1_ {
+            get {
+                return ResourceManager.GetString("PwizDemuxCache_CreateParams__0__cannot_be_used_with__1_", resourceCulture);
             }
         }
         

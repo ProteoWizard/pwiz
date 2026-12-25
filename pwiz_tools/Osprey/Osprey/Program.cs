@@ -573,7 +573,7 @@ namespace pwiz.Osprey
                 ResolutionDetection resolutionDetection = null;
                 if (resolutionDetected)
                 {
-                    resolutionDetection = ResolutionDetector.Detect(config);
+                    resolutionDetection = ResolutionDetector.Detect(config, ProfileCentroiding.CreateOptions(config));
                     // Nothing measured: a demultiplexed cache that stands in for its run records what it was built at.
                     if (resolutionDetection?.Mode == null)
                         resolutionDetection = DemuxCacheBuilder.RecordedResolution(config) ?? resolutionDetection;

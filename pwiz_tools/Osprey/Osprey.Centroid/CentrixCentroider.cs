@@ -69,11 +69,19 @@ namespace pwiz.Osprey.Centroid
         /// centroid, so the caches and scores computed from the previous version's centroids are rebuilt rather than
         /// reused; a change to <see cref="CentrixParams"/> defaults counts, and so does one to the sigma
         /// <see cref="CentrixCalibration"/> gives a run when none is set (2: a linear ion trap's follows its point spacing;
-        /// 3: MS2's is three spacings, not 1.1).
+        /// 3: MS2's is three spacings, not 1.1), and so does one to the spacing a spectrum is centroided at (4: a sparse
+        /// spectrum takes the run's).
         /// The Rust golden test must still pass, or the change must be one Rust Centrix made too, with the golden
         /// regenerated from it.
         /// </summary>
-        public const int ALGORITHM_VERSION = 3;
+        public const int ALGORITHM_VERSION = 4;
+
+        /// <summary>
+        /// A spectrum shows its own point spacing when even its closest points (the 5th percentile of its gaps) are at
+        /// least this share of its median gap apart; otherwise, or when no scan rate has that spacing, a median gap this
+        /// many times the run's spacing is the distance between ions.
+        /// </summary>
+        private const double MIN_CLOSE_GAP = 0.75, MAX_RUN_SPACINGS = 1.5;
 
         /// <summary>A varying sigma is rounded to this step, so a few bases serve every region.</summary>
         public const double SIGMA_STEP = 0.01;
@@ -112,12 +120,20 @@ namespace pwiz.Osprey.Centroid
         /// </summary>
         public static double DetectGridSpacing(IReadOnlyList<double> mz)
         {
+            return MedianGap(mz, out _);
+        }
+
+        /// <summary>The median gap, and the 5th percentile of the gaps.</summary>
+        private static double MedianGap(IReadOnlyList<double> mz, out double closeGap)
+        {
+            closeGap = 0.125;
             if (mz.Count < 2)
-                return 0.125;
+                return closeGap;
             var gaps = new double[mz.Count - 1];
             for (int i = 1; i < mz.Count; i++)
                 gaps[i - 1] = mz[i] - mz[i - 1];
             Array.Sort(gaps); // Array.Sort OK: equal doubles are indistinguishable
+            closeGap = gaps[gaps.Length / 20];
             return gaps[gaps.Length / 2];
         }
 
@@ -217,16 +233,16 @@ namespace pwiz.Osprey.Centroid
 
         /// <summary>
         /// The basis for a spectrum: the fixed one when the spacing is set, else the one for the spectrum's own
-        /// spacing, cached while the spacing stays the same. A spectrum's basis therefore depends on that spectrum
-        /// alone, whichever thread or spectrum filled the cache. A spectrum with no spacing of its own (half its gaps
-        /// zero) has none, and gives no centroids.
+        /// spacing, or the run's when it does not show one, cached while the spacing stays the same. A spectrum's basis
+        /// therefore depends on that spectrum and the settings alone, whichever thread or spectrum filled the cache. A
+        /// spectrum with no spacing of its own (half its gaps zero) has none, and gives no centroids.
         /// </summary>
         private CentrixBasis BasisFor(double[] mz)
         {
             var basis = _basis;
             if (_parameters.GridSpacingTh > 0)
                 return basis;
-            double spacing = DetectGridSpacing(mz);
+            double spacing = SpacingOf(mz);
             if (!(spacing > 0))
                 return null;
             if (basis != null && basis.GridSpacing == spacing)
@@ -234,6 +250,21 @@ namespace pwiz.Osprey.Centroid
             basis = new CentrixBasis(_parameters.SigmaTh, spacing, _parameters.GridOffsetTh);
             _basis = basis;
             return basis;
+        }
+
+        /// <summary>
+        /// A spectrum's point spacing: its median gap, unless that is the distance between ions rather than points, which
+        /// the run's spacing tells (<see cref="CentrixParams.RunSpacingTh"/>). A run can mix scan rates in an MS level, so
+        /// a spectrum evenly spaced as one of them keeps its own.
+        /// </summary>
+        private double SpacingOf(double[] mz)
+        {
+            double spacing = MedianGap(mz, out double closeGap);
+            double run = _parameters.RunSpacingTh;
+            if (!(run > 0) || spacing <= MAX_RUN_SPACINGS * run)
+                return spacing;
+            bool showsItsOwn = closeGap >= MIN_CLOSE_GAP * spacing && LinearIonTrapScanRate.FromSpacing(spacing) != null;
+            return showsItsOwn ? spacing : run;
         }
 
         /// <summary>

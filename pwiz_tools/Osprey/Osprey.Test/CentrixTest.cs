@@ -46,6 +46,7 @@ namespace pwiz.Osprey.Test
     /// the test that keeps it a port (<c>Data/Centrix/README.md</c>).</item>
     /// <item><see cref="TestCentrixInOsprey"/>: <c>--centroid centrix</c> through the CLI, the search hash, the task
     /// keys, the spectra cache's name and the reader.</item>
+    /// <item><see cref="TestCentrixResolutionDetection"/>: the resolution mode measured from Centrix's centroids.</item>
     /// <item><see cref="TestCentrixWithDemux"/>: Centrix's centroids demultiplexed, as a search reads them.</item>
     /// </list>
     /// </summary>
@@ -229,6 +230,23 @@ namespace pwiz.Osprey.Test
             var detected = Centroids(detecting, 494.0, 160, (500.0, 10000.0), (500.625, 10000.0));
             Assert.AreEqual(Describe(pair), Describe(detected));
 
+            // Separate ions stored without their zeros do not show the spacing (their gaps are between ions): given the
+            // run's, each is centroided where it is; a spectrum that shows its own keeps it, a coarser scan rate's too.
+            var ions = new[] { 412.0, 417.5, 431.125, 436.25, 449.0, 463.875, 470.0, 481.5 };
+            var weak = Enumerable.Range(0, 60).Select(i => 500 + 3.5 * i).ToArray();
+            var ionMz = ions.SelectMany(m => new[] { m, m + SPACING }).Concat(weak).ToArray();
+            var ionCounts = ionMz.Select((m, i) => m < weak[0] ? 10000.0 : 1 + i % 3).ToArray();
+            var knowing = new CentrixCentroider(new CentrixParams { SigmaTh = SIGMA, RunSpacingTh = SPACING });
+            var placed = knowing.Centroid(ionMz, ionCounts);
+            var misplaced = detecting.Centroid(ionMz, ionCounts);
+            Assert.IsFalse(ions.All(ion => misplaced.Any(c => Math.Abs(c.Mz - ion - SPACING / 2) <= SPACING)), Describe(misplaced));
+            foreach (double ion in ions)
+                Assert.IsTrue(placed.Any(c => Math.Abs(c.Mz - ion - SPACING / 2) <= SPACING), string.Format(@"{0}: {1}", ion, Describe(placed)));
+            Assert.AreEqual(Describe(pair), Describe(Centroids(knowing, 494.0, 160, (500.0, 10000.0), (500.625, 10000.0))));
+            var coarse = Enumerable.Range(0, 160).Select(i => 490 + i * 0.2).ToArray();
+            var coarseProfile = Profile(coarse, (500.0, 10000.0), (503.0, 10000.0));
+            Assert.AreEqual(Describe(detecting.Centroid(coarse, coarseProfile)), Describe(knowing.Centroid(coarse, coarseProfile)));
+
             // A varying sigma that stays the same gives the same centroids.
             var constant = new CentrixCentroider(new CentrixParams { SigmaTh = SIGMA, GridSpacingTh = SPACING }, m => SIGMA);
             Assert.AreEqual(Describe(pair), Describe(Centroids(constant, 494.0, 160, (500.0, 10000.0), (500.625, 10000.0))));
@@ -370,6 +388,14 @@ namespace pwiz.Osprey.Test
             calibrator.Add(1, orbitrapLike, GaussianProfile(orbitrapLike, 0.02, new[] { (401.0, 1000.0) }));
             Assert.IsFalse(calibrator.IsSettled(1));
             Assert.AreEqual(CentrixCalibration.FALLBACK_SIGMA_TH, calibrator.Sigma(1));
+
+            // Each level's spacing is its densest spectrum's, and none from spectra too sparse to show it.
+            Assert.AreEqual(0.2, calibrator.Spacing(2), 1e-9);
+            calibrator.Add(2, new[] { 400.0, 410.0, 425.0 }, new[] { 1.0, 1.0, 1.0 });
+            Assert.AreEqual(0.2, calibrator.Spacing(2), 1e-9);
+            var sparse = new CentrixSigmaCalibrator();
+            sparse.Add(2, new[] { 400.0, 410.0, 425.0 }, new[] { 1.0, 1.0, 1.0 });
+            Assert.AreEqual(0, sparse.Spacing(2));
 
             // On real Stellar profile spectra, read by Osprey with no sigma given: MS2 (200 kTh/s) and MS1 (67 kTh/s)
             // each at its own point spacing.
@@ -582,27 +608,19 @@ namespace pwiz.Osprey.Test
                 }
             }
 
-            // Orbitrap and Astral profiles are not Centrix's. A vendor file's keep the vendor's centroids; an mzML has no
+            // Only an ion trap's profile is Centrix's. A vendor file's others keep the vendor's centroids; an mzML has no
             // vendor to ask, so the same spectra said to be an Orbitrap's are refused.
-            Assert.IsTrue(SpectrumFileReader.CentrixFits(@"radial ejection linear ion trap"));
-            Assert.IsTrue(SpectrumFileReader.CentrixFits(null));
-            Assert.IsFalse(SpectrumFileReader.CentrixFits(@"orbitrap"));
-            Assert.IsFalse(SpectrumFileReader.CentrixFits(@"asymmetric track lossless time-of-flight analyzer"));
-            Assert.AreEqual(0, read.VendorCentroidedLevels.Count);
-            string orbitrap = Path.Combine(Path.GetTempPath(), @"OspreyCentrixOrbitrap" + Guid.NewGuid().ToString(@"N") + @".mzML");
-            try
+            Assert.IsTrue(CentrixSpectrumReader.Fits(@"radial ejection linear ion trap"));
+            foreach (string analyzer in new[]
+                     {
+                         null, string.Empty, @"orbitrap", @"asymmetric track lossless time-of-flight analyzer", @"time-of-flight",
+                         @"fourier transform ion cyclotron resonance mass spectrometer", @"radial ejection linear ion trap, orbitrap",
+                     })
             {
-                string text = File.ReadAllText(Path.Combine(folder, input));
-                Assert.IsTrue(text.Contains(LINEAR_ION_TRAP_TERM));
-                File.WriteAllText(orbitrap, text.Replace(LINEAR_ION_TRAP_TERM, ORBITRAP_TERM));
-                Assert.ThrowsException<UserMessageException>(() => SpectrumFileReader.LoadAllSpectra(orbitrap, options));
-                Assert.AreEqual(spectra.Count, SpectrumFileReader.LoadAllSpectra(orbitrap).Ms2Spectra.Count +
-                                               SpectrumFileReader.LoadAllSpectra(orbitrap).Ms1Spectra.Count);
+                Assert.IsFalse(CentrixSpectrumReader.Fits(analyzer), analyzer);
             }
-            finally
-            {
-                File.Delete(orbitrap);
-            }
+            Assert.AreEqual(0, read.VendorCentroidedSpectra.Count);
+            CheckOtherAnalyzers(File.ReadAllText(Path.Combine(folder, input)), read, options);
 
             // Read as the --spectra-cache off reader reads it, silently and told each spectrum's bytes as it is kept:
             // the same centroids, and every spectrum kept is counted.
@@ -626,6 +644,104 @@ namespace pwiz.Osprey.Test
                 keptBytes += SpectrumFileReader.PeakBytes(read.Ms2Spectra[i].Count);
             }
             Assert.AreEqual(keptBytes, counted);
+        }
+
+        /// <summary>
+        /// A run of ion trap spectra, edited to be another analyzer's in whole or in part: each spectrum is centroided or
+        /// not by its own analyzer, whichever comes first, and one with no start time is not an error.
+        /// </summary>
+        private static void CheckOtherAnalyzers(string text, SpectrumFileResult expected, CentroidingOptions options)
+        {
+            const string profileTerm = "accession=\"MS:1000128\" name=\"profile spectrum\"";
+            const string centroidTerm = "accession=\"MS:1000127\" name=\"centroid spectrum\"";
+            const string scanStart = @"<scan>";
+            const string startTimeAccession = "accession=\"MS:1000016\"";
+            const string configurationEnd = @"</instrumentConfiguration>";
+            string path = Path.Combine(Path.GetTempPath(), @"OspreyCentrixAnalyzers" + Guid.NewGuid().ToString(@"N") + @".mzML");
+            string Replace(string input, string old, string value, int start)
+            {
+                int at = input.IndexOf(old, start, StringComparison.Ordinal);
+                Assert.IsTrue(at >= 0, old);
+                return input.Substring(0, at) + value + input.Substring(at + old.Length);
+            }
+            try
+            {
+                Assert.IsTrue(text.Contains(LINEAR_ION_TRAP_TERM));
+                File.WriteAllText(path, text.Replace(LINEAR_ION_TRAP_TERM, ORBITRAP_TERM));
+                Assert.ThrowsException<UserMessageException>(() => SpectrumFileReader.LoadAllSpectra(path, options));
+                var asRead = SpectrumFileReader.LoadAllSpectra(path);
+                Assert.AreEqual(expected.Ms2Spectra.Count, asRead.Ms2Spectra.Count);
+                Assert.AreEqual(expected.Ms1Spectra.Count, asRead.Ms1Spectra.Count);
+
+                // The first MS2 spectrum alone is an Orbitrap's.
+                int start = text.IndexOf("<instrumentConfiguration id", StringComparison.Ordinal);
+                int end = text.IndexOf(configurationEnd, StringComparison.Ordinal) + configurationEnd.Length;
+                string orbitrap = text.Substring(start, end - start).Replace(@"IC1", @"IC2").Replace(LINEAR_ION_TRAP_TERM, ORBITRAP_TERM);
+                string mixed = Replace(text.Insert(end, orbitrap), "instrumentConfigurationList count=\"1\"", "instrumentConfigurationList count=\"2\"", 0);
+                int first = mixed.IndexOf("name=\"ms level\" value=\"2\"", StringComparison.Ordinal);
+                mixed = Replace(mixed, scanStart, "<scan instrumentConfigurationRef=\"IC2\">", first);
+                File.WriteAllText(path, mixed);
+                Assert.ThrowsException<UserMessageException>(() => SpectrumFileReader.LoadAllSpectra(path, options));
+
+                // Centroided already, it is kept as it is, and the others are still Centrix's.
+                File.WriteAllText(path, Replace(mixed, profileTerm, centroidTerm, first));
+                var read = SpectrumFileReader.LoadAllSpectra(path, options);
+                Assert.AreEqual(1, read.VendorCentroidedSpectra.Count);
+                Assert.AreEqual(1, read.VendorCentroidedSpectra[2]);
+                Assert.AreEqual(GOLDEN_SIGMA_MS2, read.CentroidSigmaMs2);
+                CollectionAssert.AreEqual(asRead.Ms2Spectra[0].Mzs, read.Ms2Spectra[0].Mzs);
+                for (int i = 1; i < expected.Ms2Spectra.Count; i++)
+                    CollectionAssert.AreEqual(expected.Ms2Spectra[i].Mzs, read.Ms2Spectra[i].Mzs);
+
+                // One spectrum without a start time: its fill time is not read, and the others' are.
+                int time = text.IndexOf(startTimeAccession, first - (mixed.Length - text.Length) / 2, StringComparison.Ordinal);
+                int lineStart = text.LastIndexOf('<', time), lineEnd = text.IndexOf("/>", time, StringComparison.Ordinal) + 2;
+                File.WriteAllText(path, text);
+                int withTimes = SpectrumFileReader.ReadAcquisition(path).Count;
+                File.WriteAllText(path, text.Remove(lineStart, lineEnd - lineStart));
+                Assert.AreEqual(withTimes - 1, SpectrumFileReader.ReadAcquisition(path).Count);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        /// <summary>
+        /// <c>--resolution auto</c> with <c>--centroid centrix</c> measures the centroids the search will read, so an ion
+        /// trap's profile is unit resolution before there is a cache as after.
+        /// </summary>
+        [TestMethod]
+        public void TestCentrixResolutionDetection()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), @"OspreyCentrixResolution" + Guid.NewGuid().ToString(@"N"));
+            Directory.CreateDirectory(dir);
+            var config = new OspreyConfig { CentroidMode = CentroidMode.centrix, NThreads = 4 };
+            try
+            {
+                string source = Path.Combine(dir, STAGGERED_PROFILE);
+                File.Copy(Path.Combine(IOTest.FindPwizRoot(), STAGGERED_PROFILE_FOLDER, STAGGERED_PROFILE), source);
+                config.InputFiles = new List<string> { source };
+                ArtifactPaths.SpectraCacheTag = ProfileCentroiding.CacheTag(config);
+                var centroiding = ProfileCentroiding.CreateOptions(config);
+                var fromProfile = ResolutionDetector.MeasureInput(source);
+                Assert.IsTrue(fromProfile.SpacingQuantile < 0.201, fromProfile.SpacingQuantile.ToString(CultureInfo.InvariantCulture));
+                var detected = ResolutionDetector.Detect(config, centroiding);
+                Assert.AreEqual(ResolutionMode.UnitResolution, detected.Mode);
+                Assert.IsTrue(detected.Measurement.SpacingQuantile > 1.5 * ResolutionDetector.HRAM_MAX_SPACING,
+                    detected.Measurement.SpacingQuantile.ToString(CultureInfo.InvariantCulture));
+
+                ScoringTaskShared.EnsureSpectraCache(source, false, out _, new PipelineContext(config, new OspreyTask[0], null, null, null), cacheOnly: true);
+                Assert.IsTrue(File.Exists(SpectraCache.GetCachePath(source)));
+                var cached = ResolutionDetector.Detect(config, centroiding);
+                Assert.AreEqual(detected.Mode, cached.Mode);
+                Assert.AreEqual(detected.Measurement.SpacingQuantile, cached.Measurement.SpacingQuantile, 1e-9);
+            }
+            finally
+            {
+                ArtifactPaths.SpectraCacheTag = null;
+                Directory.Delete(dir, true);
+            }
         }
 
         /// <summary>The golden's centroids by (input file, MS level, ordinal among that level's spectra), in file order.</summary>

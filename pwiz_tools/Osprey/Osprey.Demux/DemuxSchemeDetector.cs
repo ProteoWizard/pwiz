@@ -55,6 +55,9 @@ namespace pwiz.Osprey.Demux
         // A window covering this much of the range the others span is a full-range scan, not a part of a stagger.
         private const double FULL_RANGE_FRACTION = 0.8;
 
+        // Nor is a window a full-range scan unless it is this many times as wide as the others' median.
+        private const double FULL_RANGE_MIN_WIDTHS = 2;
+
         // Full-range windows are looked for only beside at least this many others.
         private const int MIN_PARTIAL_WINDOWS = 3;
 
@@ -172,24 +175,39 @@ namespace pwiz.Osprey.Demux
         }
 
         /// <summary>
-        /// A run's distinct windows without those that cover nearly the whole range the others span: an all-ions MS2
-        /// scan acquired once a cycle beside ordinary DIA windows covers every one of them, so with it the run looks
-        /// staggered. The windows left are in order of width.
+        /// Which of a run's isolation windows, one per spectrum or the distinct ones, are full-range scans: an all-ions
+        /// MS2 scan acquired once a cycle beside DIA windows covers nearly the whole range they span, so with it ordinary
+        /// DIA looks staggered, and in a stagger it would be taken for one more window to split.
         /// </summary>
-        public static IReadOnlyList<IsolationWindow> WithoutFullRangeWindows(IReadOnlyList<IsolationWindow> windows)
+        public static bool[] FindFullRangeWindows(IReadOnlyList<IsolationWindow> windows)
         {
-            var byWidth = windows.OrderBy(w => w.UpperBound - w.LowerBound).ToList(); // Array.Sort OK: OrderBy is stable
+            var distinct = new Dictionary<(long, long), IsolationWindow>();
+            foreach (var window in windows)
+                distinct[KeyOf(window)] = window;
+            var byWidth = distinct.Values.OrderBy(WidthOf).ToList(); // Array.Sort OK: OrderBy is stable
+            var fullRange = new HashSet<(long, long)>();
             while (byWidth.Count > MIN_PARTIAL_WINDOWS)
             {
                 var widest = byWidth[byWidth.Count - 1];
                 var others = byWidth.Take(byWidth.Count - 1).ToArray();
                 double low = others.Min(w => w.LowerBound), high = others.Max(w => w.UpperBound);
                 double covered = Math.Min(high, widest.UpperBound) - Math.Max(low, widest.LowerBound);
-                if (covered < FULL_RANGE_FRACTION * (high - low))
+                if (covered < FULL_RANGE_FRACTION * (high - low) ||
+                    WidthOf(widest) < FULL_RANGE_MIN_WIDTHS * WidthOf(others[others.Length / 2]))
+                {
                     break;
+                }
+                fullRange.Add(KeyOf(widest));
                 byWidth.RemoveAt(byWidth.Count - 1);
             }
-            return byWidth;
+            return windows.Select(w => fullRange.Contains(KeyOf(w))).ToArray();
+        }
+
+        /// <summary>A run's windows, in their order, without its full-range scans (<see cref="FindFullRangeWindows"/>).</summary>
+        public static IReadOnlyList<IsolationWindow> WithoutFullRangeWindows(IReadOnlyList<IsolationWindow> windows)
+        {
+            var fullRange = FindFullRangeWindows(windows);
+            return windows.Where((w, i) => !fullRange[i]).ToList();
         }
 
         /// <summary>
@@ -368,6 +386,16 @@ namespace pwiz.Osprey.Demux
                 isSurvey[k] = id.Substring(start, end - start) == @"1";
             }
             return true;
+        }
+
+        private static (long, long) KeyOf(IsolationWindow window)
+        {
+            return (ToKey(window.LowerBound), ToKey(window.UpperBound));
+        }
+
+        private static double WidthOf(IsolationWindow window)
+        {
+            return window.UpperBound - window.LowerBound;
         }
 
         private static long ToKey(double mz)

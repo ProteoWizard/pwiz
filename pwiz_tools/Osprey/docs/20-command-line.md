@@ -89,7 +89,8 @@ mode; without it the same data measures as the same mode (next section).
 ### Resolution detection
 
 `--resolution auto` (the default) decides between `unit` and `hram` from the first input's MS2
-spectra, read from its `.spectra.bin` when one exists, else from the data file:
+spectra, read from its `.spectra.bin` when one exists, else from the data file (with
+`--centroid centrix`, centroided as the search will read them):
 
 - **Statistic**: the gaps in m/z between adjacent centroids, pooled over the first MS2 spectra in
   acquisition order until 10,000 gaps (or 1,000 spectra) are collected; the decision reads the

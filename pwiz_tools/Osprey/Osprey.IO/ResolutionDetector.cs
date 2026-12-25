@@ -73,13 +73,14 @@ namespace pwiz.Osprey.IO
         /// The resolution an analysis is searched at, measured from the first input whose spectra
         /// decide it and checked against the others; when no input's spectra decide it, read from
         /// the scores file written for the first input that has one. Null when neither decides it.
+        /// <paramref name="centroiding"/>: the search's Centrix settings, or null for the vendor's centroids.
         /// </summary>
-        public static ResolutionDetection Detect(OspreyConfig config)
+        public static ResolutionDetection Detect(OspreyConfig config, CentroidingOptions centroiding = null)
         {
             var inputs = config.InputFiles;
             if (inputs == null || inputs.Count == 0)
                 return null;
-            var measurements = inputs.Select(MeasureInput).ToList();
+            var measurements = inputs.Select(input => MeasureInput(input, centroiding)).ToList();
             int decider = measurements.FindIndex(m => m != null && m.IsDecided);
             if (decider >= 0)
             {
@@ -105,9 +106,11 @@ namespace pwiz.Osprey.IO
 
         /// <summary>
         /// The measurement of one run from its spectra cache when the search would accept it,
-        /// else from its source file. Null when it has neither, or neither can be read.
+        /// else from its source file. Null when it has neither, or neither can be read. The source is read with the
+        /// search's <paramref name="centroiding"/>, as the cache was: an ion trap's profile points are as close as a
+        /// high-resolution run's peaks.
         /// </summary>
-        public static ResolutionMeasurement MeasureInput(string inputFile)
+        public static ResolutionMeasurement MeasureInput(string inputFile, CentroidingOptions centroiding = null)
         {
             string sourcePath = File.Exists(inputFile) || Directory.Exists(inputFile) ? inputFile : null;
             // A file that cannot be read measures nothing: a damaged or locked cache falls back to
@@ -128,7 +131,7 @@ namespace pwiz.Osprey.IO
                 return null;
             try
             {
-                SpectrumFileReader.VisitMs2Spectra(sourcePath, sample.Add);
+                SpectrumFileReader.VisitMs2Spectra(sourcePath, sample.Add, centroiding);
             }
             catch (Exception ex) when (!(ex is OutOfMemoryException))
             {

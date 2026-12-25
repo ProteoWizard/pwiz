@@ -26,6 +26,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using pwiz.Osprey.Centroid;
+using pwiz.Osprey.Core;
 
 namespace pwiz.Osprey.Demux
 {
@@ -200,7 +201,7 @@ namespace pwiz.Osprey.Demux
         private readonly ScanningDemuxOptions _options;
         private readonly TextWriter _log;
         private readonly List<int> _ms1OfCycle = new List<int>();
-        private readonly List<int[]> _ms2OfCycle = new List<int[]>();
+        private readonly List<int[]> _ms2OfCycle = new List<int[]>();   // by encoded bin; MISSING where the run has no spectrum
         private readonly double[] _centers;
         private readonly int _firstOutBin;
         private readonly int _lastOutBin;
@@ -222,6 +223,12 @@ namespace pwiz.Osprey.Demux
         private const int GRID_SEARCH_SPECTRA = 50;
         private const int GRID_SEARCH_CYCLES = 20;
 
+        // An encoded bin whose spectrum is not in the file; the sweeps an irregular run's bins are taken from; and the
+        // least share of its bins a sweep is kept with.
+        private const int MISSING = -1;
+        private const int BIN_SEARCH_SWEEPS = 200;
+        private const double MIN_SWEEP_BINS = 0.5;
+
         public ScanningDemuxPlan(IDemuxSource source, ScanningKernel kernel, ScanningDemuxOptions options,
             TextWriter log)
         {
@@ -234,12 +241,8 @@ namespace pwiz.Osprey.Demux
 
             // A cycle is a survey scan and the sweep after it.
             DemuxSchemeDetector.FindCycles(source, _ms1OfCycle, _ms2OfCycle);
-            DropPartialSweeps();
+            _centers = AlignSweeps();
             CycleCount = _ms1OfCycle.Count;
-
-            // Encoded bins are the sweep positions; their centers are the same in every sweep.
-            var first = _ms2OfCycle[0];
-            _centers = first.Select(k => source.Describe(k).Target).ToArray();
             if (_centers.Length < 2)
                 throw new ArgumentException(@"A scanning acquisition needs at least two encoded bins a sweep.");
             _firstOutBin = Array.FindIndex(_centers, c => c >= options.MinMz);
@@ -304,6 +307,18 @@ namespace pwiz.Osprey.Demux
         public bool IsLayoutBase(int sourceIndex)
         {
             return _isLayoutBase.Contains(sourceIndex);
+        }
+
+        /// <summary>
+        /// The native id of an output spectrum: that of the acquired spectrum it is built on, marked when that one stands in
+        /// for a spectrum the file lacks, so no two output spectra share an id.
+        /// </summary>
+        public string OutputId(string acquiredId, int index)
+        {
+            var (cycle, slot) = _output[index];
+            return slot < 0 || _ms2OfCycle[cycle][MiddleBin(slot)] != MISSING
+                ? acquiredId
+                : acquiredId + @" demux=" + slot.ToString(CultureInfo.InvariantCulture);
         }
 
         /// <summary>A layout spectrum's isolation window: the bins it reports.</summary>
@@ -428,37 +443,140 @@ namespace pwiz.Osprey.Demux
                 shape.Peaks);
         }
 
-        /// <summary>The acquired spectrum an output spectrum is built on: the MS1, or its window's middle bin.</summary>
+        /// <summary>
+        /// The acquired spectrum an output spectrum is built on: the MS1, or its window's middle bin, or when the file does
+        /// not have that spectrum, the nearest bin of the sweep it does have.
+        /// </summary>
         private int SourceIndexOf(int index)
         {
             var (cycle, slot) = _output[index];
             if (slot < 0)
                 return _ms1OfCycle[cycle];
-            var planned = _plan[slot];
-            return _ms2OfCycle[cycle][(planned.FirstBin + planned.LastBin) / 2];
+            var sweep = _ms2OfCycle[cycle];
+            int middle = MiddleBin(slot);
+            for (int distance = 0; distance < sweep.Length; distance++)
+            {
+                if (middle - distance >= 0 && sweep[middle - distance] != MISSING)
+                    return sweep[middle - distance];
+                if (middle + distance < sweep.Length && sweep[middle + distance] != MISSING)
+                    return sweep[middle + distance];
+            }
+            throw new InvalidOperationException(@"A sweep without spectra was kept.");
+        }
+
+        private int MiddleBin(int slot)
+        {
+            return (_plan[slot].FirstBin + _plan[slot].LastBin) / 2;
         }
 
         /// <summary>
-        /// Leaves out the cycles whose sweep is not of the run's full length, its most common: an acquisition that stops,
-        /// or a file that is cut, after a survey scan or part-way through a sweep ends in a shorter one.
+        /// Lines the sweeps up with the encoded bins, and gives the bins' centers, the same in every sweep. A run whose
+        /// sweeps are all of one length needs nothing, but for its last: an acquisition that stops, or a file that is cut,
+        /// after a survey scan or part-way through a sweep ends in a shorter one, which is left out. A file can also lack
+        /// spectra anywhere (a conversion that drops the empty ones): then each spectrum is placed by its window, and a bin
+        /// without one is read as empty, rather than its whole cycle lost.
         /// </summary>
-        private void DropPartialSweeps()
+        private double[] AlignSweeps()
         {
-            var lengths = _ms2OfCycle.Select(sweep => sweep.Length).Where(n => n > 0).GroupBy(n => n).ToArray();
-            if (lengths.Length == 0)
+            int last = _ms2OfCycle.Count - 1;
+            if (last < 0 || _ms2OfCycle.All(sweep => sweep.Length == 0))
                 throw new ArgumentException(@"A scanning acquisition needs survey scans, each followed by a sweep of MS2 spectra.");
-            int full = lengths.OrderByDescending(g => g.Count()).ThenByDescending(g => g.Key).First().Key;
-            int partial = 0;
+            int full = _ms2OfCycle[0].Length;
+            if (full == 0 || _ms2OfCycle.Take(last).Any(sweep => sweep.Length != full))
+                return AlignIrregularSweeps();
+            if (_ms2OfCycle[last].Length != full)
+            {
+                _log.WriteLine(@"Left out the last sweep, {0} of {1} MS2 spectra", _ms2OfCycle[last].Length, full);
+                DropCycle(last);
+            }
+            return TargetsOf(_ms2OfCycle[0]);
+        }
+
+        /// <summary>
+        /// <see cref="AlignSweeps"/> for a run that lacks spectra: the bins are every window center seen in sweeps across
+        /// the run. A sweep with under half of them is left out with its cycle, as is a last one that does not reach the
+        /// last bin.
+        /// </summary>
+        private double[] AlignIrregularSweeps()
+        {
+            var sampled = FromMiddle(_ms2OfCycle.Count, BIN_SEARCH_SWEEPS).Select(c => TargetsOf(_ms2OfCycle[c]))
+                .Where(targets => targets.Length > 1 && IsAscending(targets)).ToList();
+            if (sampled.Count == 0)
+                throw new ArgumentException(@"A scanning acquisition needs sweeps of MS2 spectra ascending in m/z.");
+            var densest = sampled.OrderByDescending(targets => targets.Length).First(); // Array.Sort OK: OrderBy is stable
+            var steps = densest.Skip(1).Select((target, i) => target - densest[i]).ToArray();
+            double reach = 0.5 * MedianMath.SelectInPlace(steps, steps.Length / 2);
+            var centers = new List<double>();
+            foreach (double target in sampled.SelectMany(targets => targets).OrderBy(target => target)) // Array.Sort OK: equal doubles are indistinguishable
+            {
+                if (centers.Count == 0 || target - centers[centers.Count - 1] > reach)
+                    centers.Add(target);
+            }
+
+            int empty = 0, unplaced = 0, dropped = 0;
             for (int c = _ms2OfCycle.Count - 1; c >= 0; c--)
             {
-                if (_ms2OfCycle[c].Length == full)
+                var sweep = _ms2OfCycle[c];
+                var targets = TargetsOf(sweep);
+                var byBin = new int[centers.Count];
+                Array.Fill(byBin, MISSING);
+                int placed = 0;
+                for (int i = 0; i < sweep.Length; i++)
+                {
+                    int bin = NearestIndex(centers, targets[i]);
+                    if (Math.Abs(centers[bin] - targets[i]) > reach || byBin[bin] != MISSING)
+                        continue;
+                    byBin[bin] = sweep[i];
+                    placed++;
+                }
+                bool isCutShort = c == _ms2OfCycle.Count - 1 && byBin[byBin.Length - 1] == MISSING;
+                if (isCutShort || placed < MIN_SWEEP_BINS * centers.Count)
+                {
+                    DropCycle(c);
+                    dropped++;
                     continue;
-                _ms1OfCycle.RemoveAt(c);
-                _ms2OfCycle.RemoveAt(c);
-                partial++;
+                }
+                _ms2OfCycle[c] = byBin;
+                empty += byBin.Length - placed;
+                unplaced += sweep.Length - placed;
             }
-            if (partial > 0)
-                _log.WriteLine(@"Left out {0} sweeps that are not of {1} MS2 spectra", partial, full);
+            if (_ms2OfCycle.Count == 0)
+                throw new ArgumentException(@"No sweep of the scanning acquisition has half its MS2 spectra.");
+            _log.WriteLine(@"Sweeps of {0} MS2 spectra: {1} spectra are not in the file and are read as empty; left out {2} sweeps with too few, and {3} spectra that repeat a bin",
+                centers.Count, empty, dropped, unplaced);
+            return centers.ToArray();
+        }
+
+        private double[] TargetsOf(int[] sweep)
+        {
+            return sweep.Select(k => _source.Describe(k).Target).ToArray();
+        }
+
+        private void DropCycle(int cycle)
+        {
+            _ms1OfCycle.RemoveAt(cycle);
+            _ms2OfCycle.RemoveAt(cycle);
+        }
+
+        private static bool IsAscending(double[] targets)
+        {
+            for (int i = 1; i < targets.Length; i++)
+            {
+                if (targets[i] <= targets[i - 1])
+                    return false;
+            }
+            return true;
+        }
+
+        private static int NearestIndex(List<double> sorted, double value)
+        {
+            int index = sorted.BinarySearch(value);
+            if (index >= 0)
+                return index;
+            index = ~index;
+            if (index == sorted.Count || index > 0 && value - sorted[index - 1] <= sorted[index] - value)
+                index--;
+            return index;
         }
 
         /// <summary>The distance from an encoded bin's center to the next one's; the last bin's, to the one before.</summary>
@@ -897,7 +1015,7 @@ namespace pwiz.Osprey.Demux
             var bins = new (double[], double[])[_centers.Length];
             Parallel.For(0, _centers.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, _options.ReadThreads) }, b =>
             {
-                if (b < readLo || b > readHi || b >= indices.Length)
+                if (b < readLo || b > readHi || indices[b] == MISSING)
                 {
                     bins[b] = (Array.Empty<double>(), Array.Empty<double>());
                     return;
@@ -936,7 +1054,10 @@ namespace pwiz.Osprey.Demux
         {
             _peaks.Remove(cycle);
             foreach (int index in _ms2OfCycle[cycle])
-                _source.Forget(index);
+            {
+                if (index != MISSING)
+                    _source.Forget(index);
+            }
         }
 
     }
@@ -994,6 +1115,12 @@ namespace pwiz.Osprey.Demux
         public bool IsLayoutBase(int sourceIndex)
         {
             return _scanning.IsLayoutBase(sourceIndex);
+        }
+
+        /// <summary>The native id of an output spectrum, given that of the acquired spectrum it is built on.</summary>
+        public string OutputId(string acquiredId, int index)
+        {
+            return _scanning.OutputId(acquiredId, index);
         }
 
         /// <summary>A layout spectrum's isolation window: the bins it reports.</summary>
