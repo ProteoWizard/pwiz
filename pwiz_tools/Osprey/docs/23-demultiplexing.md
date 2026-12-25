@@ -498,16 +498,19 @@ the raw data into +5% identifications (below). The simulation is in pwiz-ai
 (`ai/todos/active/TODO-20260923_osprey_demux/modeling-2026-09-26.md`).
 
 **Implementation.**
-- **Shared Gram matrix.** AᵀA over a channel's rows and columns is the same for every sweep. It is
-  built once per channel from sparse rows, since a row sees only the positions within the kernel's
-  reach.
+- **Only the connected bins.** A staggered block has about 25 windows, but only those linked to the peak's
+  own through bins with signal can change its split: a bin with no signal in any window that covers it is
+  zero in every non-negative solution, and nothing beyond it counts. So each solve starts at the peak's own
+  bins and spreads through the windows covering them until it meets such bins, gathering a window's signal
+  only when it gets there. On an Astral run that leaves 4.6 bins and 5.5 windows on average. The split is
+  the whole block's (`TestStaggeredSolveMatchesWholeBlock`).
+- **Sparse rows.** AᵀA is built from each row's nonzero entries, since a window sees only a few bins.
 - **Low-rank weight update.** Rows at or below the floor all share one weight, so the weighted
   Gram is that weight times AᵀA plus a correction from only the rows above the floor.
 - **Incremental factorization.** The NNLS keeps a Cholesky factor of its passive set: it appends a
   row when a variable enters and refactors when one leaves.
-- **Warm start.** The weighted refit starts from the unweighted solution's passive set.
-- **Measured gain.** Together these made the solve about 3 times faster than the dense version, on
-  the same machine and load.
+- **Warm start.** The unweighted fit starts with every bin in the solution, as most of the few connected
+  ones have signal, and the weighted refit from the unweighted solution's passive set.
 
 ### The mzML and its provenance
 

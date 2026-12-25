@@ -169,6 +169,110 @@ namespace pwiz.Osprey.Test
         }
 
         /// <summary>
+        /// The staggered solve takes only the windows and bins that can bear on a peak, which must not change its split:
+        /// on a block crowded with fragments, under counting noise and with uneven fill times, every split is that of the
+        /// whole block's equations, solved here without any of the shortcuts.
+        /// </summary>
+        [TestMethod]
+        public void TestStaggeredSolveMatchesWholeBlock()
+        {
+            const int bins = 14, cycles = 10, fragments = 60;
+            var windows = new List<(int First, int Last, double Offset)>();
+            for (int b = 0; b < bins; b += 2)
+                windows.Add((b, b + 1, 0.0));
+            for (int b = 1; b + 1 < bins; b += 2)
+                windows.Add((b, b + 1, 0.5));
+            // The ends of the windows either side of the block, without which its equations have more than one solution.
+            windows.Add((0, 0, 0.5));
+            windows.Add((bins - 1, bins - 1, 0.5));
+            int rows = windows.Count;
+            var a = new double[rows, bins];
+            for (int r = 0; r < rows; r++)
+            {
+                for (int j = windows[r].First; j <= windows[r].Last; j++)
+                    a[r, j] = 1;
+            }
+            var random = new Random(3);
+            // From one bin to nearly all of them, so the connected bins run from a pair to the whole block.
+            var sources = Enumerable.Range(0, fragments).SelectMany(i => Enumerable.Range(0, bins)
+                .Where(b => random.Next(fragments) <= i)
+                .Select(b => (Bin: b, Mz: 400.0 + i, Amount: 1 + 40 * random.NextDouble()))).ToArray();
+            foreach (bool weighted in new[] { false, true })
+            {
+                var parameters = new ScanningDemuxParams { PoissonWeights = weighted };
+                var unit = SimulateStaggered(a, windows, cycles, sources, new Random(17));
+                unit.RowExposure = unit.RowTimes.Select(times => times.Select(t => 0.5 + random.NextDouble()).ToArray()).ToArray();
+                var split = ScanningDemultiplexer.DemuxInterpolatedUnit(unit, parameters).Demultiplexed
+                    .GroupBy(p => (p.Cycle, Fragment: (int)Math.Round(p.Mz)))
+                    .ToDictionary(g => g.Key, g => g.GroupBy(p => p.Bin).ToDictionary(p => p.Key, p => p.Sum(q => q.Ions)));
+                int partial = 0;
+                for (int s = 0; s < unit.OutputSpectrum.Length; s++)
+                {
+                    for (int i = 0; i < fragments; i++)
+                    {
+                        var y = Enumerable.Range(0, rows).Select(r => SignalAt(unit, r, 400 + i, unit.OutputTime[s])).ToArray();
+                        int own = unit.OutputRow[s];
+                        if (y[own] <= 0)
+                            continue;
+                        if (y.Any(v => v <= 0))
+                            partial++;
+                        var unweighted = SolveBlock(a, y, Enumerable.Repeat(1.0, rows).ToArray());
+                        var x = unweighted;
+                        if (weighted)
+                        {
+                            x = SolveBlock(a, y, Enumerable.Range(0, rows).Select(r =>
+                            {
+                                double exposure = ScanningDemultiplexer.InterpolateLinear(unit.RowTimes[r], unit.RowExposure[r], unit.OutputTime[s]);
+                                double expected = Enumerable.Range(0, bins).Sum(j => a[r, j] * unweighted[j]);
+                                return exposure / Math.Max(expected, parameters.WeightFloorIons / exposure);
+                            }).ToArray());
+                        }
+                        double total = Enumerable.Range(0, bins).Sum(j => a[own, j] * x[j]);
+                        split.TryGetValue((unit.OutputSpectrum[s], 400 + i), out var found);
+                        for (int bin = windows[own].First; bin <= windows[own].Last; bin++)
+                        {
+                            double expected = total > 0 ? y[own] * x[bin] / total : 0;
+                            double actual = found != null && found.TryGetValue(bin, out double ions) ? ions : 0;
+                            Assert.AreEqual(expected, actual, 1e-5 * y[own], string.Format(@"weighted {0}, spectrum {1}, bin {2}, fragment {3}",
+                                weighted, unit.OutputSpectrum[s], bin, i));
+                        }
+                    }
+                }
+                Assert.IsTrue(partial > 100, @"Few of the block's solves leave out a window without signal");
+            }
+        }
+
+        /// <summary>A window's signal at an m/z, interpolated from all its acquisitions to a time.</summary>
+        private static double SignalAt(InterpolatedUnit unit, int row, double mz, double time)
+        {
+            var values = new double[unit.RowTimes[row].Length];
+            for (int i = 0; i < unit.Mz.Length; i++)
+            {
+                if (unit.Row[i] == row && Math.Abs(unit.Mz[i] - mz) < 0.1)
+                    values[unit.Acquisition[i]] += unit.Ions[i];
+            }
+            return Math.Max(0, RtInterpolator.Interpolate(RtInterpolation.makima, unit.RowTimes[row], values, values.Length, time));
+        }
+
+        /// <summary>The non-negative least squares solution of all the rows, each with its weight.</summary>
+        private static double[] SolveBlock(double[,] a, double[] y, double[] weights)
+        {
+            int rows = a.GetLength(0), columns = a.GetLength(1);
+            var scaled = new double[rows, columns];
+            var b = new double[rows];
+            for (int r = 0; r < rows; r++)
+            {
+                double root = Math.Sqrt(weights[r]);
+                b[r] = root * y[r];
+                for (int j = 0; j < columns; j++)
+                    scaled[r, j] = root * a[r, j];
+            }
+            var x = new double[columns];
+            Assert.AreNotEqual(NnlsPath.iteration_cap, new NnlsSolver(scaled).Solve(b, x, new NnlsSolver.Workspace(columns)));
+            return x;
+        }
+
+        /// <summary>
         /// Weak fragments at known answers, under counting noise: each m/z comes from two neighboring bins, three parts to
         /// one, so a spectrum of one window holds both and the offset windows hold one each. At every level the default
         /// solve puts far more of the ions in the right bin than splitting them evenly does, it does better the more ions

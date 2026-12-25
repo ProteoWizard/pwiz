@@ -177,7 +177,7 @@ namespace pwiz.Osprey.Demux
             out double[] mz, out double[] ions, double mergePpm = MERGE_PPM, Func<double, double> mergeWithin = null)
         {
             var dem = new List<ScanningPeak>(demultiplexed);
-            dem.Sort(CompareMz); // Array.Sort OK: ties broken by bin and intensity in CompareMz
+            SortIfNeeded(dem, CompareMz);
             var merged = new List<(double Mz, double Ions)>();
             int i = 0;
             while (i < dem.Count)
@@ -197,13 +197,25 @@ namespace pwiz.Osprey.Demux
             }
             foreach (var peak in passedThrough)
                 merged.Add((peak.Mz, peak.Ions));
-            merged.Sort((a, b) => a.Mz != b.Mz ? a.Mz.CompareTo(b.Mz) : a.Ions.CompareTo(b.Ions)); // Array.Sort OK: equal m/z ordered by intensity
+            SortIfNeeded(merged, (a, b) => a.Mz != b.Mz ? a.Mz.CompareTo(b.Mz) : a.Ions.CompareTo(b.Ions));
             mz = new double[merged.Count];
             ions = new double[merged.Count];
             for (int k = 0; k < merged.Count; k++)
             {
                 mz[k] = merged[k].Mz;
                 ions[k] = merged[k].Ions;
+            }
+        }
+
+        /// <summary>Sorts a list that usually is in order already, with a comparison only equal items tie in.</summary>
+        private static void SortIfNeeded<T>(List<T> list, Comparison<T> compare)
+        {
+            for (int k = 1; k < list.Count; k++)
+            {
+                if (compare(list[k - 1], list[k]) <= 0)
+                    continue;
+                list.Sort(compare); // Array.Sort OK: ties are equal items
+                return;
             }
         }
 

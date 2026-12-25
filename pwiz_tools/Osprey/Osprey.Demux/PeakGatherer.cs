@@ -20,30 +20,55 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace pwiz.Osprey.Demux
 {
     /// <summary>
-    /// Every window's signal at one output spectrum's time, within the channel tolerance of the m/z of the peaks being
-    /// divided (<see cref="ScanningDemuxParams.PeakCentered"/>). One per block, so not shared across threads.
+    /// The windows' signals at one output spectrum's time, within the channel tolerance of the m/z of the peaks being
+    /// divided (<see cref="ScanningDemuxParams.PeakCentered"/>), each worked out when it is first asked for. One per
+    /// block, so not shared across threads.
     /// </summary>
     internal sealed class PeakGatherer
     {
-        private const int SAMPLES_PER_SIDE = 4; // makima's slopes reach 3 samples either side
+        private const int SAMPLES_PER_SIDE = 3; // as far as makima's slopes reach
+        private const int SAMPLES_PER_SIDE_MERGED = 4; // where samples at one time are merged into one
 
         private readonly InterpolatedUnit _unit;
         private readonly ScanningDemuxParams _parameters;
+        private readonly RtInterpolation _interpolation;
         private readonly double[][][] _mz;     // each row's acquisitions' peaks, by increasing m/z
         private readonly double[][][] _prefix; // the running sums of their values
         private readonly int[][] _near;        // where each acquisition's last lookup started: the next is close by
-        private readonly double[] _times = new double[2 * SAMPLES_PER_SIDE];
-        private readonly double[] _values = new double[2 * SAMPLES_PER_SIDE];
+        private readonly bool[] _increasing;   // each row's: no two of its acquisitions at one time
+        private readonly int[] _next;          // for each row and output, the row's first acquisition not before the output's
+        private readonly double[] _times = new double[2 * SAMPLES_PER_SIDE_MERGED];
+        private readonly double[] _values = new double[2 * SAMPLES_PER_SIDE_MERGED];
+        private readonly double[] _signal;     // each row's, where _signalOf says it is of the current peaks
+        private readonly long[] _signalOf;
+        private long _current;
+        private double _low, _high;
+        private int _output;
 
-        public PeakGatherer(InterpolatedUnit unit, ScanningDemuxParams parameters)
+        public PeakGatherer(InterpolatedUnit unit, ScanningDemuxParams parameters, RtInterpolation interpolation)
         {
             _unit = unit;
             _parameters = parameters;
+            _interpolation = interpolation;
             int rows = unit.RowTimes.Length;
+            _signal = new double[rows];
+            _signalOf = new long[rows];
+            _increasing = unit.RowTimes.Select(IsIncreasing).ToArray();
+            int outputs = unit.OutputTime.Length;
+            _next = new int[rows * outputs];
+            for (int r = 0; r < rows; r++)
+            {
+                for (int s = 0; s < outputs; s++)
+                {
+                    int next = Array.BinarySearch(unit.RowTimes[r], unit.OutputTime[s]);
+                    _next[r * outputs + s] = next < 0 ? ~next : next;
+                }
+            }
             _mz = new double[rows][][];
             _prefix = new double[rows][][];
             _near = new int[rows][];
@@ -81,8 +106,8 @@ namespace pwiz.Osprey.Demux
             }
         }
 
-        /// <summary>Fills output <paramref name="s"/>'s column of <paramref name="y"/> (rows x outputs).</summary>
-        public void Fill(List<int> peaks, int s, RtInterpolation interpolation, double[] y)
+        /// <summary>Turns to the given peaks, all of output <paramref name="s"/>.</summary>
+        public void MoveTo(List<int> peaks, int s)
         {
             double sum = 0, weighted = 0;
             foreach (int i in peaks)
@@ -94,28 +119,52 @@ namespace pwiz.Osprey.Demux
             double tolerance = _parameters.ChannelToleranceTh > 0
                 ? _parameters.ChannelToleranceTh
                 : mz * _parameters.ChannelTolerancePpm * 1e-6;
-            double time = _unit.OutputTime[s];
-            int outputs = _unit.OutputTime.Length;
-            for (int r = 0; r < _unit.RowTimes.Length; r++)
+            _low = mz - tolerance;
+            _high = mz + tolerance;
+            _output = s;
+            _current++;
+        }
+
+        /// <summary>Row <paramref name="r"/>'s signal at the current peaks' m/z and time.</summary>
+        public double Signal(int r)
+        {
+            if (_signalOf[r] != _current)
             {
-                var times = _unit.RowTimes[r];
-                int next = Array.BinarySearch(times, time);
-                if (next < 0)
-                    next = ~next;
-                int first = Math.Max(0, next - SAMPLES_PER_SIDE);
-                int count = Math.Min(times.Length, next + SAMPLES_PER_SIDE) - first;
-                bool any = false;
-                for (int q = 0; q < count; q++)
-                {
-                    _times[q] = times[first + q];
-                    _values[q] = Sum(_mz[r][first + q], _prefix[r][first + q], ref _near[r][first + q],
-                        mz - tolerance, mz + tolerance);
-                    any |= _values[q] > 0;
-                }
-                y[r * outputs + s] = any
-                    ? Math.Max(0, RtInterpolator.Interpolate(interpolation, _times, _values, count, time))
-                    : 0;
+                _signal[r] = Gather(r);
+                _signalOf[r] = _current;
             }
+            return _signal[r];
+        }
+
+        private double Gather(int r)
+        {
+            var times = _unit.RowTimes[r];
+            double time = _unit.OutputTime[_output];
+            int next = _next[r * _unit.OutputTime.Length + _output];
+            // Interpolation is exact at a sample, so the peaks' own spectrum needs no others.
+            if (_increasing[r] && next < times.Length && times[next] == time)
+                return Sum(_mz[r][next], _prefix[r][next], ref _near[r][next], _low, _high);
+            int perSide = _increasing[r] ? SAMPLES_PER_SIDE : SAMPLES_PER_SIDE_MERGED;
+            int first = Math.Max(0, next - perSide);
+            int count = Math.Min(times.Length, next + perSide) - first;
+            bool any = false;
+            for (int q = 0; q < count; q++)
+            {
+                _times[q] = times[first + q];
+                _values[q] = Sum(_mz[r][first + q], _prefix[r][first + q], ref _near[r][first + q], _low, _high);
+                any |= _values[q] > 0;
+            }
+            return any ? Math.Max(0, RtInterpolator.Interpolate(_interpolation, _times, _values, count, time)) : 0;
+        }
+
+        private static bool IsIncreasing(double[] times)
+        {
+            for (int q = 1; q < times.Length; q++)
+            {
+                if (!(times[q] > times[q - 1]))
+                    return false;
+            }
+            return true;
         }
 
         private static double Sum(double[] mz, double[] prefix, ref int near, double low, double high)

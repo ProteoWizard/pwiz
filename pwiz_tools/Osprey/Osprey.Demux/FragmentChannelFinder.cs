@@ -89,12 +89,7 @@ namespace pwiz.Osprey.Demux
             if (count == 0)
                 return 0;
 
-            // The peaks sorted by bin with the peak index as the tie-breaker, packed into one key so a plain sort is
-            // stable.
-            var order = new long[count];
-            for (int i = 0; i < count; i++)
-                order[i] = key[i] * count + i;
-            Array.Sort(order); // Array.Sort OK: keys are unique (bin * count + index)
+            var order = OrderByKey(key);
 
             // Distinct bins and the ions in each.
             var binKey = new long[count];
@@ -102,7 +97,7 @@ namespace pwiz.Osprey.Demux
             int bins = 0;
             for (int k = 0; k < count; k++)
             {
-                int i = (int)(order[k] % count);
+                int i = order[k];
                 if (bins == 0 || key[i] != binKey[bins - 1])
                 {
                     binKey[bins] = key[i];
@@ -201,26 +196,59 @@ namespace pwiz.Osprey.Demux
             return lo;
         }
 
+        /// <summary>
+        /// The order that sorts the keys, equal ones by index: a radix sort, as a block has millions of keys over a
+        /// range of a few million.
+        /// </summary>
+        private static int[] OrderByKey(long[] key)
+        {
+            const int digitBits = 11, digits = 1 << digitBits;
+            long min = long.MaxValue, max = long.MinValue;
+            foreach (long k in key)
+            {
+                min = Math.Min(min, k);
+                max = Math.Max(max, k);
+            }
+            var order = new int[key.Length];
+            for (int i = 0; i < order.Length; i++)
+                order[i] = i;
+            var sorted = new int[key.Length];
+            var start = new int[digits + 1];
+            ulong range = unchecked((ulong)(max - min));   // as unsigned, right for any two keys
+            for (int shift = 0; shift < 64 && range >> shift > 0; shift += digitBits)
+            {
+                Array.Clear(start, 0, start.Length);
+                foreach (long k in key)
+                    start[Digit(k - min, shift) + 1]++;
+                for (int d = 1; d < start.Length; d++)
+                    start[d] += start[d - 1];
+                foreach (int i in order)
+                    sorted[start[Digit(key[i] - min, shift)]++] = i;
+                var last = order;
+                order = sorted;
+                sorted = last;
+            }
+            return order;
+
+            int Digit(long offset, int shift)
+            {
+                return (int)((unchecked((ulong)offset) >> shift) & (digits - 1));
+            }
+        }
+
         /// <summary>Sorts both arrays by value, then by index, so equal values keep a fixed order.</summary>
         private static void SortByValueThenIndex(double[] values, int[] indices)
         {
-            var order = new int[values.Length];
-            for (int i = 0; i < order.Length; i++)
-                order[i] = i;
-            Array.Sort(order, (a, b) =>  // Array.Sort OK: ties broken by index
+            Array.Sort(values, indices); // Array.Sort OK: each run of equal values is put in index order below
+            for (int k = 0; k < values.Length;)
             {
-                int byValue = values[a].CompareTo(values[b]);
-                return byValue != 0 ? byValue : indices[a].CompareTo(indices[b]);
-            });
-            var sortedValues = new double[values.Length];
-            var sortedIndices = new int[indices.Length];
-            for (int i = 0; i < order.Length; i++)
-            {
-                sortedValues[i] = values[order[i]];
-                sortedIndices[i] = indices[order[i]];
+                int next = k + 1;
+                while (next < values.Length && values[next] == values[k])
+                    next++;
+                if (next > k + 1)
+                    Array.Sort(indices, k, next - k); // Array.Sort OK: distinct indices
+                k = next;
             }
-            Array.Copy(sortedValues, values, values.Length);
-            Array.Copy(sortedIndices, indices, indices.Length);
         }
     }
 }

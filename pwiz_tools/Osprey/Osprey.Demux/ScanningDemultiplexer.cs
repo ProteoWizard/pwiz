@@ -20,6 +20,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace pwiz.Osprey.Demux
 {
@@ -362,10 +363,7 @@ namespace pwiz.Osprey.Demux
             }
             var channel = new int[peaks];
             result.Channels = FindChannels(unit.Mz, counted, parameters, parameters.MinChannelIons, channel);
-            var order = new long[peaks];
-            for (int i = 0; i < peaks; i++)
-                order[i] = (long)(channel[i] + 1) * peaks + i;
-            Array.Sort(order); // Array.Sort OK: keys are unique ((channel + 1) * count + index)
+            var order = OrderByChannel(channel, result.Channels);
 
             var series = new double[rows][];
             var outputOf = new int[rows][];  // the output spectrum of each acquisition, or -1
@@ -384,6 +382,7 @@ namespace pwiz.Osprey.Demux
             for (int s = 0; s < outputs; s++)
                 observed[s] = new List<int>();
             var solveObserved = new bool[outputs];
+            var solveOutputs = new List<int>();     // the outputs among them, in order
             var solver = new ChannelSolver(a, parameters)
             {
                 CellExposure = ExposureByCell(unit),
@@ -391,20 +390,22 @@ namespace pwiz.Osprey.Demux
                 RefitSupport = parameters.L1Z > 0 && parameters.L1Refit,
                 MeasuredRow = unit.OutputRow,
             };
-            var gatherer = parameters.PeakCentered ? new PeakGatherer(unit, parameters) : null;
+            var gatherer = parameters.PeakCentered ? new PeakGatherer(unit, parameters, interpolation) : null;
+            Action<int, int, double[], int[]> apportion = (s, nc, x, cols) =>
+                Apportion(unit, keep, observed[s], s, nc, x, cols, result.Demultiplexed);
             int k = 0;
             while (k < peaks)
             {
-                int ch = (int)(order[k] / peaks) - 1;
+                int ch = channel[order[k]];
                 int end = k;
-                while (end < peaks && (int)(order[end] / peaks) - 1 == ch)
+                while (end < peaks && channel[order[end]] == ch)
                     end++;
 
                 double ions = 0, weightedMz = 0;
                 int cells = 0;
                 for (int m = k; m < end; m++)
                 {
-                    int i = (int)(order[m] % peaks);
+                    int i = order[m];
                     var rowSeries = series[unit.Row[i]];
                     if (rowSeries[unit.Acquisition[i]] == 0)
                         cells++;
@@ -421,7 +422,7 @@ namespace pwiz.Osprey.Demux
                 {
                     for (int m = k; m < end; m++)
                     {
-                        int i = (int)(order[m] % peaks);
+                        int i = order[m];
                         if (!OwnsPassThrough(unit, ownOutput, i))
                             continue;
                         result.PassedThrough.Add(new ScanningPeak(-1, unit.RowSpectra[unit.Row[i]][unit.Acquisition[i]],
@@ -435,46 +436,52 @@ namespace pwiz.Osprey.Demux
                     // are what gets apportioned.
                     for (int m = k; m < end; m++)
                     {
-                        int i = (int)(order[m] % peaks);
+                        int i = order[m];
                         int s = outputOf[unit.Row[i]][unit.Acquisition[i]];
                         if (s < 0)
                             continue;
                         observed[s].Add(i);
-                        solveObserved[s] = true;
-                    }
-                    for (int s = 0; gatherer != null && s < outputs; s++)
-                    {
                         if (solveObserved[s])
-                            gatherer.Fill(observed[s], s, interpolation, y);
-                    }
-                    for (int r = 0; gatherer == null && r < rows; r++)
-                    {
-                        if (!rowHasSignal[r])
                             continue;
-                        var times = unit.RowTimes[r];
-                        for (int s = 0; s < outputs; s++)
+                        solveObserved[s] = true;
+                        solveOutputs.Add(s);
+                    }
+                    solveOutputs.Sort(); // Array.Sort OK: distinct outputs
+                    if (gatherer != null)
+                    {
+                        foreach (int s in solveOutputs)
                         {
-                            if (!solveObserved[s])
-                                continue;
-                            y[r * outputs + s] = Math.Max(0, RtInterpolator.Interpolate(interpolation, times, series[r],
-                                times.Length, unit.OutputTime[s]));
+                            gatherer.MoveTo(observed[s], s);
+                            solver.SolvePeak(gatherer, s, outputs, apportion);
                         }
                     }
-                    solver.Solve(y, outputs, solveObserved, (s, nc, x, cols) =>
-                        Apportion(unit, keep, observed[s], s, nc, x, cols, result.Demultiplexed));
-                    result.ChannelsSolved++;
-                    for (int r = 0; r < rows; r++)
+                    else
                     {
-                        if (rowHasSignal[r] || gatherer != null)
-                            Array.Clear(y, r * outputs, outputs);
+                        for (int r = 0; r < rows; r++)
+                        {
+                            if (!rowHasSignal[r])
+                                continue;
+                            var times = unit.RowTimes[r];
+                            foreach (int s in solveOutputs)
+                            {
+                                y[r * outputs + s] = Math.Max(0, RtInterpolator.Interpolate(interpolation, times, series[r],
+                                    times.Length, unit.OutputTime[s]));
+                            }
+                        }
+                        solver.Solve(y, outputs, solveObserved, apportion);
+                        for (int r = 0; r < rows; r++)
+                        {
+                            if (rowHasSignal[r])
+                                Array.Clear(y, r * outputs, outputs);
+                        }
                     }
-                    for (int s = 0; s < outputs; s++)
+                    result.ChannelsSolved++;
+                    foreach (int s in solveOutputs)
                     {
-                        if (!solveObserved[s])
-                            continue;
                         observed[s].Clear();
                         solveObserved[s] = false;
                     }
+                    solveOutputs.Clear();
                 }
                 for (int r = 0; r < rows; r++)
                 {
@@ -486,6 +493,20 @@ namespace pwiz.Osprey.Demux
                 k = end;
             }
             return result;
+        }
+
+        /// <summary>The peaks by channel, those of none (-1) first, each channel's in their own order.</summary>
+        private static int[] OrderByChannel(int[] channel, int channels)
+        {
+            var start = new int[channels + 2];
+            foreach (int ch in channel)
+                start[ch + 2]++;
+            for (int c = 1; c < start.Length; c++)
+                start[c] += start[c - 1];
+            var order = new int[channel.Length];
+            for (int i = 0; i < channel.Length; i++)
+                order[start[channel[i] + 1]++] = i;
+            return order;
         }
 
         /// <summary>
@@ -621,6 +642,8 @@ namespace pwiz.Osprey.Demux
             private readonly double[] _x;
             private readonly double[] _mu;
             private readonly double[] _rowWeight;  // with exposures: each used row's Poisson weight in its value's units
+            private readonly double[] _value;      // each used row's count, and with exposures its exposure
+            private readonly double[] _exposure;
             private readonly double[] _start;
             private readonly bool[] _rowSignal;
             private readonly int[] _rowStart;      // used row rr's entries are [_rowStart[rr], _rowStart[rr + 1])
@@ -632,6 +655,9 @@ namespace pwiz.Osprey.Demux
             private readonly double[] _supportAtb;
             private readonly double[] _supportX;
             private readonly double[] _supportStart;
+            private readonly int[][] _rowsOf;      // the rows that see each column, and the columns each row sees
+            private readonly int[][] _columnsOf;
+            private readonly bool[] _tested;       // columns whose rows have been looked at for signal
 
             public ChannelSolver(double[,] a, ScanningDemuxParams parameters)
             {
@@ -647,6 +673,8 @@ namespace pwiz.Osprey.Demux
                 _x = new double[_columns];
                 _mu = new double[_rows];
                 _rowWeight = new double[_rows];
+                _value = new double[_rows];
+                _exposure = new double[_rows];
                 _start = new double[_columns];
                 _rowSignal = new bool[_rows];
                 _rowStart = new int[_rows + 1];
@@ -658,6 +686,11 @@ namespace pwiz.Osprey.Demux
                 _supportAtb = new double[_columns];
                 _supportX = new double[_columns];
                 _supportStart = new double[_columns];
+                _rowsOf = Enumerable.Range(0, _columns)
+                    .Select(j => Enumerable.Range(0, _rows).Where(r => _a[r, j] > 0).ToArray()).ToArray();
+                _columnsOf = Enumerable.Range(0, _rows)
+                    .Select(r => Enumerable.Range(0, _columns).Where(j => _a[r, j] > 0).ToArray()).ToArray();
+                _tested = new bool[_columns];
             }
 
             /// <summary>
@@ -683,8 +716,86 @@ namespace pwiz.Osprey.Demux
                         }
                     }
                 }
-                // Each used row's nonzero entries over those columns, compactly: a row sees only the
-                // positions within the transmission's reach, about half of the columns.
+                int nr = UseRows(nc);
+                for (int c = 0; c < cycles; c++)
+                {
+                    if (!solveTime[c] || !CycleHasSignal(y, c, cycles))
+                        continue;
+                    for (int rr = 0; rr < nr; rr++)
+                    {
+                        int cell = _rowIndex[rr] * cycles + c;
+                        _value[rr] = y[cell];
+                        if (CellExposure != null)
+                            _exposure[rr] = CellExposure[cell];
+                    }
+                    SolveLoaded(MeasuredRow == null ? -1 : MeasuredRow[c], nr, nc);
+                    solved(c, nc, _x, _columnIndex);
+                }
+            }
+
+            /// <summary>
+            /// Solves for the peaks the gatherer is at, of output <paramref name="s"/> of <paramref name="outputs"/>, over
+            /// only the columns that can bear on them (<see cref="ConnectedColumns"/>), and hands the solution on as
+            /// <see cref="Solve"/> does.
+            /// </summary>
+            public void SolvePeak(PeakGatherer gatherer, int s, int outputs, Action<int, int, double[], int[]> solved)
+            {
+                int nc = ConnectedColumns(gatherer, MeasuredRow[s]);
+                if (nc == 0)
+                    return;
+                int nr = UseRows(nc);
+                for (int rr = 0; rr < nr; rr++)
+                {
+                    _value[rr] = gatherer.Signal(_rowIndex[rr]);
+                    if (CellExposure != null)
+                        _exposure[rr] = CellExposure[_rowIndex[rr] * outputs + s];
+                }
+                SolveLoaded(MeasuredRow[s], nr, nc);
+                solved(s, nc, _x, _columnIndex);
+            }
+
+            /// <summary>
+            /// The columns that can bear on a row's: its own, and those reached from them through rows they share. A column
+            /// none of whose rows has signal is zero in any non-negative solution, so it is left out, and no column
+            /// beyond it counts either: the rest of the block has the same solution with these or without them.
+            /// </summary>
+            private int ConnectedColumns(PeakGatherer gatherer, int row)
+            {
+                Array.Clear(_tested, 0, _columns);
+                int nc = AddColumnsWithSignal(gatherer, row, 0);
+                for (int next = 0; next < nc; next++)
+                {
+                    foreach (int r in _rowsOf[_columnIndex[next]])
+                        nc = AddColumnsWithSignal(gatherer, r, nc);
+                }
+                Array.Sort(_columnIndex, 0, nc); // Array.Sort OK: distinct columns
+                return nc;
+            }
+
+            private int AddColumnsWithSignal(PeakGatherer gatherer, int row, int nc)
+            {
+                foreach (int j in _columnsOf[row])
+                {
+                    if (_tested[j])
+                        continue;
+                    _tested[j] = true;
+                    foreach (int r in _rowsOf[j])
+                    {
+                        if (gatherer.Signal(r) <= 0)
+                            continue;
+                        _columnIndex[nc++] = j;
+                        break;
+                    }
+                }
+                return nc;
+            }
+
+            /// <summary>
+            /// Takes the rows that see any of the first <paramref name="nc"/> columns of <see cref="_columnIndex"/>, with
+            /// their nonzero entries over those columns, compactly (a row sees only a few), and their A^T A.
+            /// </summary>
+            private int UseRows(int nc)
+            {
                 int nr = 0, nnz = 0;
                 for (int r = 0; r < _rows; r++)
                 {
@@ -705,26 +816,37 @@ namespace pwiz.Osprey.Demux
                     nr++;
                     _rowStart[nr] = nnz;
                 }
-
-                // A^T A over those rows and columns: the same for every sweep of the channel.
                 Array.Clear(_gram, 0, nc * nc);
                 for (int rr = 0; rr < nr; rr++)
                     AddOuterProduct(_gram, nc, rr, 1);
+                return nr;
+            }
 
-                for (int c = 0; c < cycles; c++)
-                {
-                    if (!solveTime[c] || !CycleHasSignal(y, c, cycles))
-                        continue;
-                    ComputeAtb(y, c, cycles, nr, nc, null);
-                    NnlsSolver.SolveNormal(_gram, _atb, nc, _x, _workspace);
-                    if (_parameters.PoissonWeights)
-                        SolveWeighted(y, c, cycles, nr, nc);
-                    if (MeasuredRow != null && L1Z > 0 && !Explains(MeasuredRow[c], nc))
-                        SolveUnpenalized(y, c, cycles, nr, nc);
-                    else if (RefitSupport)
-                        Refit(y, c, cycles, nr, nc);
-                    solved(c, nc, _x, _columnIndex);
-                }
+            /// <summary>
+            /// Solves for the used rows' values. <paramref name="measuredRow"/> is the row the peaks being divided came
+            /// from (-1: none).
+            /// </summary>
+            private void SolveLoaded(int measuredRow, int nr, int nc)
+            {
+                SolveUnweighted(nr, nc);
+                if (_parameters.PoissonWeights)
+                    SolveWeighted(nr, nc);
+                if (measuredRow >= 0 && L1Z > 0 && !Explains(measuredRow, nc))
+                    SolveUnpenalized(nr, nc);
+                else if (RefitSupport)
+                    Refit(nr, nc);
+            }
+
+            /// <summary>
+            /// The first fit, without weights. Most columns of a small problem have signal, so the solver starts from all
+            /// of them and drops the ones that do not rather than adding one at a time; the solution is the same.
+            /// </summary>
+            private void SolveUnweighted(int nr, int nc)
+            {
+                ComputeAtb(nr, nc, null);
+                for (int jj = 0; jj < nc; jj++)
+                    _start[jj] = _atb[jj] / _gram[jj * nc + jj];
+                NnlsSolver.SolveNormal(_gram, _atb, nc, _x, _workspace, 0, _start);
             }
 
             /// <summary>
@@ -735,13 +857,13 @@ namespace pwiz.Osprey.Demux
             /// units is e / max(mu, floor / e), every row its own. Repeated
             /// <see cref="ScanningDemuxParams.WeightingPasses"/> times, each from the last one's expected counts.
             /// </summary>
-            private void SolveWeighted(double[] y, int c, int cycles, int nr, int nc)
+            private void SolveWeighted(int nr, int nc)
             {
                 for (int pass = 0; pass < _parameters.WeightingPasses; pass++)
-                    WeightAndSolve(y, c, cycles, nr, nc);
+                    WeightAndSolve(nr, nc);
             }
 
-            private void WeightAndSolve(double[] y, int c, int cycles, int nr, int nc)
+            private void WeightAndSolve(int nr, int nc)
             {
                 double floor = _parameters.WeightFloorIons;
                 if (CellExposure == null)
@@ -762,7 +884,7 @@ namespace pwiz.Osprey.Demux
                     _mu[rr] = mu;
                     if (CellExposure != null)
                     {
-                        double exposure = CellExposure[_rowIndex[rr] * cycles + c];
+                        double exposure = _exposure[rr];
                         _rowWeight[rr] = exposure / Math.Max(mu, floor / exposure);
                         AddOuterProduct(_weighted, nc, rr, _rowWeight[rr]);
                     }
@@ -771,7 +893,7 @@ namespace pwiz.Osprey.Demux
                         AddOuterProduct(_weighted, nc, rr, 1 / mu - 1 / floor);
                     }
                 }
-                ComputeAtb(y, c, cycles, nr, nc, _mu);
+                ComputeAtb(nr, nc, _mu);
                 PenalizeZ(nc);
                 // The weighted solution usually has the unweighted one's support: start there.
                 Array.Copy(_x, _start, nc);
@@ -806,14 +928,13 @@ namespace pwiz.Osprey.Demux
                 return false;
             }
 
-            private void SolveUnpenalized(double[] y, int c, int cycles, int nr, int nc)
+            private void SolveUnpenalized(int nr, int nc)
             {
                 double l1Z = L1Z;
                 L1Z = 0;
-                ComputeAtb(y, c, cycles, nr, nc, null);
-                NnlsSolver.SolveNormal(_gram, _atb, nc, _x, _workspace);
+                SolveUnweighted(nr, nc);
                 if (_parameters.PoissonWeights)
-                    SolveWeighted(y, c, cycles, nr, nc);
+                    SolveWeighted(nr, nc);
                 L1Z = l1Z;
             }
 
@@ -840,7 +961,7 @@ namespace pwiz.Osprey.Demux
             /// penalty, with the weights of <see cref="SolveWeighted"/> (none when Poisson weights are
             /// off), starting from the penalized solution.
             /// </summary>
-            private void Refit(double[] y, int c, int cycles, int nr, int nc)
+            private void Refit(int nr, int nc)
             {
                 int ns = 0;
                 for (int jj = 0; jj < nc; jj++)
@@ -851,7 +972,7 @@ namespace pwiz.Osprey.Demux
                 if (ns == 0)
                     return;
                 bool weighted = _parameters.PoissonWeights;
-                ComputeAtb(y, c, cycles, nr, nc, weighted ? _mu : null);
+                ComputeAtb(nr, nc, weighted ? _mu : null);
                 var gram = weighted ? _weighted : _gram;
                 for (int s = 0; s < ns; s++)
                 {
@@ -867,15 +988,15 @@ namespace pwiz.Osprey.Demux
             }
 
             /// <summary>
-            /// A^T y for one sweep, or A^T W y when mu is given: weights 1 / max(mu, floor), or with exposures the rows'
+            /// A^T y, or A^T W y when mu is given: weights 1 / max(mu, floor), or with exposures the rows'
             /// own (<see cref="SolveWeighted"/>).
             /// </summary>
-            private void ComputeAtb(double[] y, int c, int cycles, int nr, int nc, double[] mu)
+            private void ComputeAtb(int nr, int nc, double[] mu)
             {
                 Array.Clear(_atb, 0, nc);
                 for (int rr = 0; rr < nr; rr++)
                 {
-                    double value = y[_rowIndex[rr] * cycles + c];
+                    double value = _value[rr];
                     if (value == 0)
                         continue;
                     if (mu != null && CellExposure != null)

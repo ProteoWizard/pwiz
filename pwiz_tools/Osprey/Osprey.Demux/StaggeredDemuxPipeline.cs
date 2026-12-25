@@ -351,22 +351,39 @@ namespace pwiz.Osprey.Demux
                 LayOutJoint(firstCycle, lastCycle, results, peaks);
                 return;
             }
+            // Each solve's peaks are grouped by the spectrum and bin they belong to on their own, then joined in the order
+            // of the solves.
+            var parallel = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, _options.Threads) };
+            var demuxedOf = new Dictionary<(int, int), List<ScanningPeak>>[results.Length];
+            Parallel.For(0, results.Length, parallel, n =>
+            {
+                demuxedOf[n] = new Dictionary<(int, int), List<ScanningPeak>>();
+                foreach (var p in results[n].Demultiplexed)
+                    Add(demuxedOf[n], (p.Cycle, p.Bin), p);
+            });
             var demuxed = new Dictionary<(int, int), List<ScanningPeak>>();
             var through = new Dictionary<int, List<ScanningPeak>>();
-            foreach (var result in results)
+            for (int n = 0; n < results.Length; n++)
             {
-                foreach (var p in result.Demultiplexed)
-                    Add(demuxed, (p.Cycle, p.Bin), p);
-                foreach (var p in result.PassedThrough)
+                foreach (var group in demuxedOf[n])
+                {
+                    if (demuxed.TryGetValue(group.Key, out var earlier))
+                        earlier.AddRange(group.Value);
+                    else
+                        demuxed.Add(group.Key, group.Value);
+                }
+                foreach (var p in results[n].PassedThrough)
                     Add(through, p.Cycle, p);
             }
             var none = new List<ScanningPeak>();
-            for (int i = 0; i < _ms2Spectra.Length; i++)
+            var spectra = Enumerable.Range(0, _ms2Spectra.Length)
+                .Where(i => _cycleOfMs2[i] >= firstCycle && _cycleOfMs2[i] <= lastCycle).ToArray();
+            var laidOut = new (double[] Mz, double[] Ions)[spectra.Length][];
+            Parallel.For(0, spectra.Length, parallel, n =>
             {
-                if (_cycleOfMs2[i] < firstCycle || _cycleOfMs2[i] > lastCycle)
-                    continue;
-                int k = _ms2Spectra[i];
-                var w = Scheme.Windows[Scheme.WindowOfSpectrum[i]];
+                int k = _ms2Spectra[spectra[n]];
+                var w = Scheme.Windows[Scheme.WindowOfSpectrum[spectra[n]]];
+                laidOut[n] = new (double[], double[])[w.BinCount];
                 // A pass-through peak is shared equally among the spectrum's bins.
                 var shared = (through.TryGetValue(k, out var list) ? list : none)
                     .Select(p => new ScanningPeak(p.Bin, p.Cycle, p.Mz, p.Ions / w.BinCount)).ToList();
@@ -383,8 +400,14 @@ namespace pwiz.Osprey.Demux
                         for (int p = 0; p < ions.Length; p++)
                             ions[p] *= scale;
                     }
-                    peaks[_outputOf[(k, b)]] = (mz, ions);
+                    laidOut[n][b - w.FirstBin] = (mz, ions);
                 }
+            });
+            for (int n = 0; n < spectra.Length; n++)
+            {
+                int firstBin = Scheme.Windows[Scheme.WindowOfSpectrum[spectra[n]]].FirstBin;
+                for (int b = 0; b < laidOut[n].Length; b++)
+                    peaks[_outputOf[(_ms2Spectra[spectra[n]], firstBin + b)]] = laidOut[n][b];
             }
         }
 
