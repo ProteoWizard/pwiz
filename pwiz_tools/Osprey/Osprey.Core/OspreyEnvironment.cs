@@ -473,6 +473,17 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public static string DemuxMinChannelCells => ENV_DEMUX_MIN_CHANNEL_CELLS.Value;
 
+        private static readonly EnvVar ENV_DEMUX_WEIGHTING_PASSES = new EnvVar(@"OSPREY_DEMUX_WEIGHTING_PASSES", EnvVarGroup.behavior,
+            @"How many times the weighted demux engine refits each split, each time with the counting-noise weights of " +
+            @"the fit before.")
+            { ValueExample = @"<n>", DefaultValue = @"1" };
+
+        /// <summary>
+        /// OSPREY_DEMUX_WEIGHTING_PASSES: for measuring what repeated weighting does to a search. Part of the demux
+        /// cache descriptor when it is not 1. Read each time, so a test can set it (<see cref="OverrideVariables"/>).
+        /// </summary>
+        public static string DemuxWeightingPasses => ENV_DEMUX_WEIGHTING_PASSES.Value;
+
         private static readonly EnvVar ENV_DEMUX_L1_Z = new EnvVar(@"OSPREY_DEMUX_L1_Z", EnvVarGroup.behavior,
             @"The L1 penalty (a non-negative lasso) on each bin in the weighted demux engine's solve, in standard " +
             @"deviations of the bin's evidence under counting noise. Off when unset.")

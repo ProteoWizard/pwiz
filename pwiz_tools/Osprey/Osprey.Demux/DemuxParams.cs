@@ -178,6 +178,11 @@ namespace pwiz.Osprey.Demux
         public bool PeakCentered { get; set; } = true;
 
         /// <summary>
+        /// Weighted engine: see <see cref="ScanningDemuxParams.WeightingPasses"/>.
+        /// </summary>
+        public int WeightingPasses { get; set; } = 1;
+
+        /// <summary>
         /// Weighted engine: see <see cref="ScanningDemuxParams.L1Z"/>. Zero, the default, is off.
         /// </summary>
         public double L1Z { get; set; }

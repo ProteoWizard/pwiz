@@ -91,6 +91,7 @@ namespace pwiz.Osprey.Demux
             if (parameters.MinChannelCells > 0)
                 options.Parameters.MinChannelCells = parameters.MinChannelCells;
             options.Parameters.PeakCentered = parameters.PeakCentered;
+            options.Parameters.WeightingPasses = parameters.WeightingPasses;
             options.Parameters.L1Z = parameters.L1Z;
             options.Parameters.L1Refit = parameters.L1Refit;
             if (parameters.ChannelToleranceIsPpm)
@@ -113,12 +114,15 @@ namespace pwiz.Osprey.Demux
             string l1 = p.L1Z > 0
                 ? string.Format(ic, @";l1_z={0};l1_refit={1}", p.L1Z.ToString(@"R", ic), p.L1Refit)
                 : string.Empty;
+            string passes = p.WeightingPasses != 1
+                ? string.Format(ic, @";weighting_passes={0}", p.WeightingPasses)
+                : string.Empty;
             return string.Format(ic,
                 @"block_cycles={0};cycle_pad={1};group_bins={2};min_channel_ions={3};min_channel_cells={4};" +
                 @"poisson_weights={5};weight_floor_ions={6};ions_from_fill_time={7};peak_centered={8}",
                 options.BlockCycles, options.CyclePad, options.GroupBins, p.MinChannelIons.ToString(@"R", ic),
                 p.MinChannelCells, p.PoissonWeights, p.WeightFloorIons.ToString(@"R", ic), options.IonsFromFillTime,
-                p.PeakCentered) + l1 + elution;
+                p.PeakCentered) + passes + l1 + elution;
         }
     }
 }

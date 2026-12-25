@@ -120,11 +120,12 @@ namespace pwiz.Osprey.Test
                 (Bin: 8, Mz: 720.3, Amount: 2.0),
             };
 
-            // The default solve, the solve from block-wide channels, and the lasso with its refit are all exact here.
+            // The default solve, the solve from block-wide channels, repeated weighting, and the lasso with its refit are
+            // all exact here.
             foreach (var parameters in new[]
                      {
                          new ScanningDemuxParams(), new ScanningDemuxParams { PeakCentered = false },
-                         new ScanningDemuxParams { L1Z = 1, L1Refit = true },
+                         new ScanningDemuxParams { WeightingPasses = 3 }, new ScanningDemuxParams { L1Z = 1, L1Refit = true },
                      })
             {
                 var unit = SimulateStaggered(a, windows, cycles, sources, null);

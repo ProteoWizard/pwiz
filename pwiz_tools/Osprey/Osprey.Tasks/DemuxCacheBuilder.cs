@@ -107,6 +107,8 @@ namespace pwiz.Osprey.Tasks
             parameters.MinChannelCells = (int)ParseOverride(OspreyEnvironment.DemuxMinChannelCells,
                 @"OSPREY_DEMUX_MIN_CHANNEL_CELLS", parameters.MinChannelCells);
             parameters.PeakCentered = OspreyEnvironment.DemuxPeakCentered != @"0";
+            parameters.WeightingPasses = Math.Max(1, (int)ParseOverride(OspreyEnvironment.DemuxWeightingPasses,
+                @"OSPREY_DEMUX_WEIGHTING_PASSES", parameters.WeightingPasses));
             parameters.L1Z = ParseOverride(OspreyEnvironment.DemuxL1Z, @"OSPREY_DEMUX_L1_Z", parameters.L1Z);
             parameters.L1Refit = OspreyEnvironment.DemuxL1Refit == @"1";
             double countsPerIon = ParseOverride(OspreyEnvironment.DemuxCountsPerIon,

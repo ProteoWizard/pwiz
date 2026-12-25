@@ -46,6 +46,7 @@ namespace pwiz.Osprey.Test
     /// the test that keeps it a port (<c>Data/Centrix/README.md</c>).</item>
     /// <item><see cref="TestCentrixInOsprey"/>: <c>--centroid centrix</c> through the CLI, the search hash, the task
     /// keys, the spectra cache's name and the reader.</item>
+    /// <item><see cref="TestCentrixWithDemux"/>: Centrix's centroids demultiplexed, as a search reads them.</item>
     /// </list>
     /// </summary>
     [TestClass]
@@ -53,6 +54,11 @@ namespace pwiz.Osprey.Test
     {
         private const double SIGMA = 0.340;
         private const double SPACING = 0.125;
+
+        // A Stellar's overlapped profile spectra (Data/Demux/README.md): 4 Th windows in 1 Th bins.
+        private const string STAGGERED_PROFILE_FOLDER = @"pwiz_tools/Osprey/Osprey.Test/Data/Demux";
+        private const string STAGGERED_PROFILE = @"stellar-superoverlap-profile-slice.mzML";
+        private const double MIN_LARGEST_SHARE = 0.7;
 
         // Rust Centrix's centroids of real Stellar profile spectra (Data/Centrix/README.md), and the settings it ran with.
         private const string GOLDEN_FOLDER = @"pwiz_tools/Osprey/Osprey.Test/Data/Centrix";
@@ -425,6 +431,82 @@ namespace pwiz.Osprey.Test
             Console.WriteLine(@"{0} centroids of {1} spectra; {2:P3} within {3} of Rust; worst {4:E2} Th, {5:P3}", compared, spectra,
                 closeFraction, GOLDEN_CLOSE, worstMz, worstIntensity);
             Assert.IsTrue(closeFraction >= GOLDEN_MIN_CLOSE_FRACTION, closeFraction.ToString(CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>
+        /// Centrix and demultiplexing together, as a search with <c>--centroid centrix --demux auto</c> reads a run: a
+        /// Stellar's overlapped profile spectra are centroided by Centrix and those centroids are demultiplexed. Each
+        /// spectrum becomes one per bin of its window, its centroids divided among them with none moved, lost or gained,
+        /// and most of them going to some bins more than others. The caches carry Centrix's name, and the demultiplexed
+        /// one is reused.
+        /// </summary>
+        [TestMethod]
+        public void TestCentrixWithDemux()
+        {
+            const int acquired = 200, windowBins = 4, bins = 11;
+            string dir = Path.Combine(Path.GetTempPath(), @"OspreyCentrixDemux" + Guid.NewGuid().ToString(@"N"));
+            Directory.CreateDirectory(dir);
+            var config = new OspreyConfig { CentroidMode = CentroidMode.centrix, DemuxMode = DemuxMode.auto, NThreads = 4 };
+            config.ApplyResolutionMode(ResolutionMode.UnitResolution);
+            try
+            {
+                string source = Path.Combine(dir, STAGGERED_PROFILE);
+                File.Copy(Path.Combine(IOTest.FindPwizRoot(), STAGGERED_PROFILE_FOLDER, STAGGERED_PROFILE), source);
+                string vendorCache = SpectraCache.GetCachePath(source);
+                ArtifactPaths.SpectraCacheTag = ProfileCentroiding.CacheTag(config);
+                string centrixCache = SpectraCache.GetCachePath(source), demuxCache = SpectraCache.GetDemuxCachePath(source);
+                var warnings = new List<string>();
+                var context = new PipelineContext(config, new OspreyTask[0], message => { }, warnings.Add, null);
+
+                var index = ScoringTaskShared.EnsureSpectraCache(source, false, out _, context);
+                Assert.AreEqual(demuxCache, index.CachePath);
+                Assert.IsTrue(File.Exists(centrixCache));
+                Assert.IsFalse(File.Exists(vendorCache));
+                Assert.AreEqual(0, warnings.Count, string.Join(Environment.NewLine, warnings));
+                Assert.AreEqual(acquired * windowBins, index.Ms2Count);
+                Assert.AreEqual(bins, index.IsolationWindows.Count);
+
+                var centroided = SpectraCache.LoadSpectraCache(centrixCache, source).Ms2Spectra;
+                var demultiplexed = SpectraCache.LoadSpectraCache(demuxCache, source, DemuxCacheBuilder.ExpectedDescriptor(config))
+                    .Ms2Spectra.ToLookup(s => s.ScanNumber);
+                Assert.AreEqual(acquired, centroided.Count);
+                double largest = 0, total = 0;
+                foreach (var spectrum in centroided)
+                {
+                    var parts = demultiplexed[spectrum.ScanNumber].ToList();
+                    Assert.AreEqual(windowBins, parts.Count);
+                    var shares = parts.SelectMany(s => s.Mzs.Zip(s.Intensities, (mz, intensity) => (mz, intensity)))
+                        .ToLookup(peak => MzKey(peak.mz), peak => (double)peak.intensity);
+                    Assert.AreEqual(spectrum.Mzs.Length, shares.Count);
+                    for (int i = 0; i < spectrum.Mzs.Length; i++)
+                    {
+                        double intensity = spectrum.Intensities[i];
+                        Assert.AreEqual(intensity, shares[MzKey(spectrum.Mzs[i])].Sum(), 1e-5 * intensity);
+                        largest += shares[MzKey(spectrum.Mzs[i])].Max();
+                        total += intensity;
+                    }
+                }
+                // An even split would give the largest bin a quarter.
+                Assert.IsTrue(largest / total > MIN_LARGEST_SHARE, string.Format(CultureInfo.InvariantCulture,
+                    @"{0:F3} of the intensity is in the largest bins", largest / total));
+
+                var built = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                File.SetLastWriteTimeUtc(demuxCache, built);
+                index = ScoringTaskShared.EnsureSpectraCache(source, false, out _, context);
+                Assert.AreEqual(demuxCache, index.CachePath);
+                Assert.AreEqual(built, File.GetLastWriteTimeUtc(demuxCache));
+            }
+            finally
+            {
+                ArtifactPaths.SpectraCacheTag = null;
+                Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>An m/z to compare by: writing a demultiplexed peak rounds its m/z in the last digit.</summary>
+        private static long MzKey(double mz)
+        {
+            return (long)Math.Round(mz * 1e6);
         }
 
         [TestMethod]

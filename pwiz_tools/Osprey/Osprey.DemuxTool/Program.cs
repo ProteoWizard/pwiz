@@ -46,7 +46,7 @@ namespace pwiz.Osprey.DemuxTool
         private const string USAGE =
             @"Usage: Osprey.DemuxTool --in <run.wiff2|.raw|.mzML> --out <demux.mzML> [--scheme scanning|staggered|none]" +
             @" [--kernel <profile.tsv>] [--layout centered:k|tiled:k|framed:k:m] [--threads N] [--cycles first:last]" + // Arg literal OK: DemuxTool's own option vocabulary
-            @" [--mz low:high] [--ppm P] [--counts-per-ion C] [--min-out I] [--unweighted]" +
+            @" [--mz low:high] [--ppm P] [--counts-per-ion C] [--min-out I] [--unweighted] [--weighting-passes N]" +
             @" [--l1-z Z] [--l1-refit] [--raw] [--profile] [--centroid vendor|events|centrix]" + // Arg literal OK: DemuxTool's own option vocabulary
             @" [--joint] [--joint-z Z] [--joint-relaxed] [--joint-keep-active] [--joint-param Name=Value] [--group-bins N] [--read-threads N] [--merge-ppm P] [--merge-sigmas F] [--ms1 vendor|joint] [--peak-shape gaussian|measured] [--solve-profile]" +
             @" [--channel-th T] [--min-channel-ions I] [--min-channel-cells N] [--block-channels] [--ions] [--ion-response A] [--elution-fwhm S] [--elution-param Name=Value] [--thin N] [--peak-sigma-th S] [--joint-fitted] [--joint-profile] [--joint-centrix] [--joint-centrix-fit] [--filter F]" +
@@ -133,6 +133,10 @@ namespace pwiz.Osprey.DemuxTool
                         break;
                     case @"--unweighted":
                         options.Parameters.PoissonWeights = false;
+                        break;
+                    case @"--weighting-passes":
+                        // Each staggered solve refitted this many times, with the counting-noise weights of the fit before.
+                        options.Parameters.WeightingPasses = Math.Max(1, int.Parse(value, CultureInfo.InvariantCulture));
                         break;
                     case @"--l1-z":
                         // A lasso on each weighted solve of this many noise standard deviations per bin.
@@ -689,6 +693,8 @@ namespace pwiz.Osprey.DemuxTool
         private static string SolveSettings(ScanningDemuxParams parameters)
         {
             var settings = parameters.PeakCentered ? @"per peak" : @"per channel";
+            if (parameters.WeightingPasses > 1)
+                settings += string.Format(CultureInfo.InvariantCulture, @", {0} weighting passes", parameters.WeightingPasses);
             if (parameters.L1Z > 0)
             {
                 settings += string.Format(CultureInfo.InvariantCulture, @", L1 z {0}{1}", parameters.L1Z,

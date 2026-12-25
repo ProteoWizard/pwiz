@@ -219,6 +219,8 @@ nothing else, environment variables override the defaults:
   be seen in, to be solved rather than split evenly among its bins. Every channel is solved by default.
 - `OSPREY_DEMUX_PEAK_CENTERED` = `0`: the weighted engine takes every window's signal from a block-wide
   channel, not from around the peak being divided (see [Fragment channels](#fragment-channels)).
+- `OSPREY_DEMUX_WEIGHTING_PASSES` = a positive whole number: how many times the weighted engine refits each
+  split, each time with the counting-noise weights of the fit before. 1 by default.
 - `OSPREY_DEMUX_L1_Z` = a positive number, and `OSPREY_DEMUX_L1_REFIT` = `1`: the lasso and its refit (see
   [Sparsity](#sparsity-the-lasso)). Off when unset.
 - `OSPREY_DEMUX_COUNTS_PER_ION` = a positive number: the weighted engine counts every spectrum's
@@ -327,6 +329,7 @@ Osprey.DemuxTool --in run.raw --out run.demux.mzML --scheme staggered
 | `--kernel` | - | the measured transmission profile (see [below](#the-transmission-zt-scan)) |
 | `--layout` | `centered:5` | ZT Scan output layout: `centered:k`, `tiled:k` or `framed:k:m` |
 | `--min-out` | none | joint-solve centroids (staggered `--joint-fitted` included) below this many ions are not written; the staggered solves that split the measured spectra (per-channel, elution fit, the joint solve's default) write each measurement's shares and take no floor. |
+| `--weighting-passes N` | 1 | staggered: refit each split N times, each with the counting-noise weights of the fit before |
 | `--l1-z Z` | 0 | staggered: a lasso penalty on each bin of Z standard deviations of its evidence under Poisson noise (see [Sparsity](#sparsity-the-lasso)) |
 | `--l1-refit` | off | with `--l1-z`: solve again without the penalty over the bins it kept |
 | `--centroid events` | vendor | with `--raw` or `--scheme none`: centroid the MS2 profile ourselves, one centroid per run of adjacent digitizer samples, single ion events kept (MS1 keeps the vendor's centroids) |

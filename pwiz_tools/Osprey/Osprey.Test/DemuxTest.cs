@@ -587,11 +587,12 @@ namespace pwiz.Osprey.Test
                           raised.Descriptor.Contains(@"min_channel_cells=3"), raised.Descriptor);
             Assert.AreNotEqual(new DemuxParams().Descriptor, raised.Descriptor);
 
-            // Block-wide channels and the lasso each divide the same peaks, whatever the thread count, and are in the
+            // Block-wide channels, repeated weighting and the lasso each divide the same peaks, whatever the thread count, and are in the
             // descriptor when they are used.
             foreach (var setting in new Func<int, DemuxParams>[]
                      {
                          threads => new DemuxParams { Threads = threads, PeakCentered = false },
+                         threads => new DemuxParams { Threads = threads, WeightingPasses = 3 },
                          threads => new DemuxParams { Threads = threads, L1Z = 2, L1Refit = true },
                      })
             {
@@ -602,6 +603,8 @@ namespace pwiz.Osprey.Test
             }
             Assert.IsTrue(new DemuxParams().Descriptor.Contains(@";peak_centered=True"));
             Assert.IsFalse(new DemuxParams().Descriptor.Contains(@"l1_z"));
+            Assert.IsFalse(new DemuxParams().Descriptor.Contains(@"weighting_passes"));
+            Assert.IsTrue(new DemuxParams { WeightingPasses = 3 }.Descriptor.Contains(@";weighting_passes=3"));
             Assert.IsTrue(new DemuxParams { L1Z = 2 }.Descriptor.Contains(@";l1_z=2;l1_refit=False"));
         }
 
@@ -728,12 +731,14 @@ namespace pwiz.Osprey.Test
                 using (OspreyEnvironment.OverrideVariables(new Dictionary<string, string>
                        {
                            { @"OSPREY_DEMUX_L1_Z", @"1.5" }, { @"OSPREY_DEMUX_L1_REFIT", @"1" },
+                           { @"OSPREY_DEMUX_WEIGHTING_PASSES", @"3" },
                            { @"OSPREY_DEMUX_MIN_CHANNEL_CELLS", @"3" }, { @"OSPREY_DEMUX_PEAK_CENTERED", @"0" },
                        }))
                 {
                     var changed = DemuxCacheBuilder.CreateParams(auto.Config);
                     Assert.AreEqual(1.5, changed.L1Z);
                     Assert.IsTrue(changed.L1Refit);
+                    Assert.AreEqual(3, changed.WeightingPasses);
                     Assert.AreEqual(3, changed.MinChannelCells);
                     Assert.IsFalse(changed.PeakCentered);
                 }

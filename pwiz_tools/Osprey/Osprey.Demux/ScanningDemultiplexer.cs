@@ -52,6 +52,13 @@ namespace pwiz.Osprey.Demux
         public bool PoissonWeights { get; set; } = true;
 
         /// <summary>
+        /// How many times each solve is refitted with <see cref="PoissonWeights"/>, each time with the weights of the fit
+        /// before: 1 takes them from the unweighted fit alone, whose errors on a weak fragment beside a strong one go
+        /// into its weights; more move toward the counts' maximum likelihood split.
+        /// </summary>
+        public int WeightingPasses { get; set; } = 1;
+
+        /// <summary>
         /// The non-negative lasso: each bin's L1 penalty in the weighted refit, as this many standard deviations of the
         /// bin's score under Poisson noise, sqrt((A^T W A)_jj) (0: off). A bin stays at zero unless the evidence for it,
         /// given the others, exceeds that, wherever the background is. Needs <see cref="PoissonWeights"/>.
@@ -725,9 +732,16 @@ namespace pwiz.Osprey.Demux
             /// or below the floor all share the weight 1 / floor, so the weighted A^T W A is that
             /// weight times A^T A, corrected only for the few rows above the floor. With exposures,
             /// each row's counts are its value times its exposure e, so its weight in its value's
-            /// units is e / max(mu, floor / e), every row its own.
+            /// units is e / max(mu, floor / e), every row its own. Repeated
+            /// <see cref="ScanningDemuxParams.WeightingPasses"/> times, each from the last one's expected counts.
             /// </summary>
             private void SolveWeighted(double[] y, int c, int cycles, int nr, int nc)
+            {
+                for (int pass = 0; pass < _parameters.WeightingPasses; pass++)
+                    WeightAndSolve(y, c, cycles, nr, nc);
+            }
+
+            private void WeightAndSolve(double[] y, int c, int cycles, int nr, int nc)
             {
                 double floor = _parameters.WeightFloorIons;
                 if (CellExposure == null)
