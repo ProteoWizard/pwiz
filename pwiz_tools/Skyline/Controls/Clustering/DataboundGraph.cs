@@ -229,8 +229,7 @@ namespace pwiz.Skyline.Controls.Clustering
             get
             {
                 // The graph gets refreshed again when the grid that it gets its data from finishes updating
-                return !_refreshDataPending && !_updateSelectionPending &&
-                       (OwnerGridForm as IUpdatesAsynchronously)?.IsComplete != false;
+                return !_refreshDataPending && !_updateSelectionPending && OwnerGridForm?.IsComplete != false;
             }
         }
 

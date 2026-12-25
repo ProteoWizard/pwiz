@@ -35,6 +35,7 @@ using pwiz.Skyline.Model.Themes;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.Skyline.UtilUI;
 using ZedGraph;
 using Array = System.Array;
 
@@ -150,7 +151,7 @@ namespace pwiz.Skyline.Controls.Graphs
     /// <summary>
     /// Graph pane which shows the comparison of retention times across the replicates.
     /// </summary>
-    public class AreaReplicateGraphPane : SummaryReplicateGraphPane
+    public class AreaReplicateGraphPane : SummaryReplicateGraphPane, IUpdatesAsynchronously
     {
         private int _labelHeight;
         private ImmutableList<float> _dotpData;
@@ -163,9 +164,9 @@ namespace pwiz.Skyline.Controls.Graphs
             _calcListener = NormalizedValueCalculator.PRODUCER.RegisterCustomer(graphSummary, OnNormalizedValueCalculatorAvailable);
         }
 
-        public override bool IsUpdatePending
+        public bool IsComplete
         {
-            get { return _calcListener.IsWaiting; }
+            get { return !_calcListener.IsWaiting; }
         }
 
         protected override void InitFromData(GraphData graphData)

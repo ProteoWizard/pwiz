@@ -450,9 +450,9 @@ namespace pwiz.Common.DataBinding.Internal
             get { return _queryResults; }
         }
 
-        public bool IsComplete
+        public bool IsRequerying
         {
-            get { return null != _queryRequestor.QueryResults; }
+            get { return null == _queryRequestor.QueryResults; }
         }
 
         /// <summary>

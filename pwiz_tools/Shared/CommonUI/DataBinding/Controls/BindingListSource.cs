@@ -190,7 +190,7 @@ namespace pwiz.Common.DataBinding.Controls
         {
             get
             {
-                return BindingListView.IsComplete;
+                return !BindingListView.IsRequerying;
             }
         }
 

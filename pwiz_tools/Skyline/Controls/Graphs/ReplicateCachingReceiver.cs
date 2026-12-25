@@ -357,21 +357,6 @@ namespace pwiz.Skyline.Controls.Graphs
         }
 
         /// <summary>
-        /// Tries to get the current product - checks local cache first, then underlying Receiver.
-        /// Does NOT throw on error - use HasError to check for errors without side effects.
-        /// </summary>
-        public bool TryGetCurrentProduct(out TResult result)
-        {
-            // Check local cache first for the current cache key
-            if (_currentCacheKey != int.MinValue && _localCache.TryGetValue(_currentCacheKey, out var entry))
-            {
-                result = entry.Result;
-                return true;
-            }
-            return _receiver.TryGetCurrentProduct(out result);
-        }
-
-        /// <summary>
         /// Clears the local cache and cancels any pending background calculations.
         /// Call when you know cached data is stale.
         /// </summary>

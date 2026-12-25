@@ -78,8 +78,8 @@ namespace pwiz.Skyline.UtilUI
     }
 
     /// <summary>
-    /// A form which might have updates pending: it can still be working on what it has been given to show, or waiting
-    /// to, after the call which gave it that has returned.
+    /// A form or graph pane which might have updates pending: it can still be working on what it has been given to
+    /// show, or waiting to, after the call which gave it that has returned.
     /// </summary>
     public interface IUpdatesAsynchronously
     {

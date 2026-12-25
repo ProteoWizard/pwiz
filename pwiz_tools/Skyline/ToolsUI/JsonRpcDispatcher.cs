@@ -20,7 +20,6 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
-using pwiz.Common.SystemUtil;
 using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
@@ -162,7 +161,7 @@ namespace pwiz.Skyline.ToolsUI
                 skyline_version = Install.ProgramNameAndVersion
             };
             File.WriteAllText(JsonToolConstants.GetConnectionFilePath(_pipeName),
-                JsonConvert.SerializeObject(info, Newtonsoft.Json.Formatting.Indented));
+                JsonConvert.SerializeObject(info, Formatting.Indented));
 
             // Clean up stale files from dead instances
             CleanupStaleConnectionFiles(dir);

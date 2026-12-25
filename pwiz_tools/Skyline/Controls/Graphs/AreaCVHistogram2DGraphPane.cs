@@ -34,7 +34,8 @@ using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Graphs
 {
-    public class AreaCVHistogram2DGraphPane : SummaryGraphPane, IAreaCVHistogramInfo, IHeatMapDataProvider, ICursorTrackingTooltipProvider
+    public class AreaCVHistogram2DGraphPane : SummaryGraphPane, IAreaCVHistogramInfo, IHeatMapDataProvider, ICursorTrackingTooltipProvider,
+        IUpdatesAsynchronously
     {
         private readonly Receiver<AreaCVGraphData.Parameters, AreaCVGraphData> _receiver;
         private AreaCVGraphData _areaCVGraphData;
@@ -55,9 +56,9 @@ namespace pwiz.Skyline.Controls.Graphs
             _receiver = AreaCVGraphData.PRODUCER.RegisterCustomer(graphSummary, OnProductAvailable);
         }
 
-        public override bool IsUpdatePending
+        public bool IsComplete
         {
-            get { return _receiver.IsWaiting; }
+            get { return !_receiver.IsWaiting; }
         }
 
 

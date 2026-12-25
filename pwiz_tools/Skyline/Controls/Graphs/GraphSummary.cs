@@ -291,7 +291,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public bool IsComplete
         {
-            get { return !GraphPanes.Any(pane => pane.IsUpdatePending); }
+            get { return GraphPanes.OfType<IUpdatesAsynchronously>().All(pane => pane.IsComplete); }
         }
 
         public bool TryGetGraphPane<TPane>(out TPane pane) where TPane : class

@@ -35,8 +35,8 @@ namespace pwiz.Skyline.Controls.Graphs
     public abstract class GraphDataCalculator<TInput, TResults>
     {
         private TInput _input;
-        private Tuple<CancellationTokenSource, PaneProgressBar> _progressTuple;
-
+        private CancellationTokenSource _cancellationTokenSource;
+        private PaneProgressBar _progressBar;
 
         public GraphDataCalculator(CancellationToken parentCancellationToken, ZedGraphControl zedGraphControl, GraphPane graphPane)
         {
@@ -72,12 +72,9 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public void RestartCalculatorTask()
         {
-            if (_progressTuple != null)
-            {
-                _progressTuple.Item1.Cancel();
-                _progressTuple.Item2.Dispose();
-                _progressTuple = null;
-            }
+            _cancellationTokenSource?.Cancel();
+            _progressBar?.Dispose();
+            _progressBar = null;
 
             Results = default(TResults);
             var input = _input;
@@ -89,11 +86,10 @@ namespace pwiz.Skyline.Controls.Graphs
             {
                 return;
             }
-            var cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(ParentCancellationToken);
-            var paneProgressBar = new PaneProgressBar(ZedGraphControl, GraphPane);
-            paneProgressBar.UpdateProgressUI(0);
-            _progressTuple = Tuple.Create(cancellationTokenSource, paneProgressBar);
-            var cancellationToken = cancellationTokenSource.Token;
+            _cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(ParentCancellationToken);
+            _progressBar = new PaneProgressBar(ZedGraphControl, GraphPane);
+            _progressBar.UpdateProgressUI(0);
+            var cancellationToken = _cancellationTokenSource.Token;
             ActionUtil.RunAsync(() =>
             {
                 var results = default(TResults);
@@ -107,9 +103,8 @@ namespace pwiz.Skyline.Controls.Graphs
                     // sees the error.
                     BeginInvoke(cancellationToken, () =>
                     {
-                        Assume.IsTrue(ReferenceEquals(_progressTuple.Item1, cancellationTokenSource));
-                        _progressTuple.Item2.Dispose();
-                        _progressTuple = null;
+                        _progressBar.Dispose();
+                        _progressBar = null;
                         Results = results;
                         if (Equals(results, default(TResults)))
                         {
@@ -128,13 +123,13 @@ namespace pwiz.Skyline.Controls.Graphs
         {
             get
             {
-                return _progressTuple == null;
+                return _progressBar == null;
             }
         }
 
         public void UpdateProgress(CancellationToken cancellationToken, int progressValue)
         {
-            BeginInvoke(cancellationToken, ()=> _progressTuple?.Item2.UpdateProgressUI(progressValue));
+            BeginInvoke(cancellationToken, ()=> _progressBar?.UpdateProgressUI(progressValue));
         }
 
         protected Action<int> UpdateProgressAction(CancellationToken cancellationToken)

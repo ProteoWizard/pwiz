@@ -49,7 +49,7 @@ namespace pwiz.Skyline.Controls.Graphs
     /// Shares the same background data pipeline as the Relative Abundance dot-plot
     /// via the shared Producer in AreaRelativeAbundanceGraphPane.
     /// </summary>
-    public class AreaAbundanceComparisonGraphPane : SummaryGraphPane, IDisposable
+    public class AreaAbundanceComparisonGraphPane : SummaryGraphPane, IDisposable, IUpdatesAsynchronously
     {
         private static readonly Color DEFAULT_BAR_COLOR = Color.LightGreen;
         private const int PROGRESS_INITIAL_DELAY_MS = 300;
@@ -97,35 +97,9 @@ namespace pwiz.Skyline.Controls.Graphs
             _graphDataReceiver.ProgressChange += UpdateProgressHandler;
         }
 
-        public override bool IsUpdatePending
-        {
-            get { return _graphDataReceiver.IsWaiting; }
-        }
-
-        /// <summary>
-        /// True when the graph has finished computing and displaying data for the current document.
-        /// </summary>
         public bool IsComplete
         {
-            get
-            {
-                if (_graphDataReceiver.HasError)
-                    return true;
-
-                if (!_graphDataReceiver.TryGetCurrentProduct(out var product))
-                    return false;
-
-                var currentDoc = GraphSummary.DocumentUIContainer.DocumentUI;
-                var currentSettings = GraphSettings.FromSettings();
-
-                if (!ReferenceEquals(product.Document, currentDoc) ||
-                    !Equals(product.GraphSettings, currentSettings))
-                    return false;
-
-                return _graphData != null &&
-                       ReferenceEquals(_graphData.Document, currentDoc) &&
-                       Equals(_graphData.GraphSettings, currentSettings);
-            }
+            get { return !_graphDataReceiver.IsWaiting; }
         }
 
         public override void HandleResizeEvent()

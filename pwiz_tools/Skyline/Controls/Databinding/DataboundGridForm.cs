@@ -31,7 +31,7 @@ using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Controls.Databinding
 {
-    public partial class DataboundGridForm : DockableFormEx, IDataboundGridForm, IUpdatesAsynchronously
+    public partial class DataboundGridForm : DockableFormEx, IDataboundGridForm
     {
         public DataboundGridForm()
         {

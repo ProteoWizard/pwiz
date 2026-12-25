@@ -809,7 +809,7 @@ namespace pwiz.Skyline.Controls.Databinding
                 BindingListSource.ClusteringSpec, DataGridView.ReportColorScheme);
         }
 
-        public bool ShowHeatMap()
+        public void ShowHeatMap()
         {
             var formGroup = FormGroup.FromControl(this);
             var heatMap = formGroup.SiblingForms.OfType<HeatMapGraph>().FirstOrDefault();
@@ -818,7 +818,7 @@ namespace pwiz.Skyline.Controls.Databinding
                 heatMap.OwnerGridForm = DataboundGridForm;
                 heatMap.RefreshData();
                 heatMap.Activate();
-                return true;
+                return;
             }
             heatMap = new HeatMapGraph
             {
@@ -826,9 +826,7 @@ namespace pwiz.Skyline.Controls.Databinding
                 OwnerGridForm = DataboundGridForm,
             };
             formGroup.ShowSibling(heatMap);
-            // The results of a calculation which finishes before the form has a window handle are lost
             heatMap.RefreshData();
-            return true;
         }
 
         private void boundDataGridView_DataBindingComplete(object sender, DataGridViewBindingCompleteEventArgs e)
