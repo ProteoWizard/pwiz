@@ -55,18 +55,6 @@ namespace pwiz.Common.DataBinding.Internal
             }
         }
 
-        /// <summary>
-        /// True if the current query has not yet produced its first results, and might still do so.
-        /// </summary>
-        public bool IsRequerying
-        {
-            get
-            {
-                var request = _request;
-                return request != null && request.LiveQueryResults == null && !request.IsFailed;
-            }
-        }
-
         public void Dispose()
         {
             _queryParameters = null;
@@ -104,7 +92,6 @@ namespace pwiz.Common.DataBinding.Internal
         {
             private readonly CancellationTokenSource _cancellationTokenSource;
             private readonly QueryRequestor _queryRequestor;
-            private volatile bool _isFailed;
             public Request(QueryRequestor queryRequestor, QueryLock queryLock, RowSourceWrapper rowSourceWrapper)
             {
                 _queryRequestor = queryRequestor;
@@ -159,7 +146,6 @@ namespace pwiz.Common.DataBinding.Internal
             }
 
             public QueryResults LiveQueryResults { get; private set; }
-            public bool IsFailed { get { return _isFailed; } }
             public void Dispose()
             {
                 _cancellationTokenSource.Cancel();
@@ -167,7 +153,7 @@ namespace pwiz.Common.DataBinding.Internal
 
             public void OnUnhandledException(Exception exception)
             {
-                _isFailed = true;
+                LiveQueryResults = _queryRequestor._bindingListView.QueryResults;
                 _queryRequestor._bindingListView.OnUnhandledException(exception);
             }
         }
