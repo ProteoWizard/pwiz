@@ -537,7 +537,7 @@ namespace pwiz.Skyline.EditUI
                 if (!string.IsNullOrEmpty((string) _listListComboHeavy[i][indexAA].SelectedItem))
                 {
                     fontStyle |= FontStyle.Bold;
-                    textColor = ModFontHolder.GetModColor(_listLabelTypeHeavy[i]);
+                    textColor = PeptideFormatter.GetModColor(_listLabelTypeHeavy[i]);
                     break;
                 }
             }

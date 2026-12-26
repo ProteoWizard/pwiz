@@ -331,6 +331,9 @@ This usually means the search returned no identifications, or the cutoff is set 
   <data name="SpectrumMzInfo_GetInfoFromLibrary_Library_spectrum_for_sequence__0__is_missing_" xml:space="preserve">
     <value>Library spectrum for sequence {0} is missing.</value>
   </data>
+  <data name="ViewLibraryDlg_MatchModifications_Add_modifications" xml:space="preserve">
+    <value>Add modifications</value>
+  </data>
   <data name="XHunterLibrary_CreateCache_Data_truncation_in_library_header_File_may_be_corrupted" xml:space="preserve">
     <value>Data truncation in library header. File may be corrupted.</value>
   </data>

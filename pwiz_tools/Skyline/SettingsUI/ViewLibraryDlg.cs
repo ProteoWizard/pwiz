@@ -696,19 +696,15 @@ namespace pwiz.Skyline.SettingsUI
                     return false;
                 }
                 _matcher = addModificationsDlg.Matcher;
-                if (addModificationsDlg.NewDocumentModsStatic.Any() || addModificationsDlg.NewDocumentModsHeavy.Any())
+                var modificationMatches = addModificationsDlg.ModificationMatches;
+                if (modificationMatches.HasNewMods)
                 {
-                    Program.MainWindow.ModifyDocument(SettingsUIResources.ViewLibraryDlg_MatchModifications_Add_modifications, doc =>
+                    Program.MainWindow.ModifyDocument(LibResources.ViewLibraryDlg_MatchModifications_Add_modifications, doc =>
                     {
-                        var mods = doc.Settings.PeptideSettings.Modifications;
-                        mods = mods.ChangeStaticModifications(mods.StaticModifications.Concat(addModificationsDlg.NewDocumentModsStatic).ToList())
-                                   .AddHeavyModifications(addModificationsDlg.NewDocumentModsHeavy);
-                        doc = doc.ChangeSettings(doc.Settings.ChangePeptideSettings(doc.Settings.PeptideSettings.ChangeModifications(mods)));
+                        doc = modificationMatches.ChangeDocument(doc);
                         doc.Settings.UpdateDefaultModifications(false);
                         return doc;
-                    }, docPair => AuditLogEntry.SettingsLogFunction(docPair)
-                        .ChangeUndoRedo(new MessageInfo(MessageType.matched_modifications_of_library, docPair.NewDocumentType,
-                            _selectedLibName)));
+                    }, modificationMatches.CreateAuditLogEntry);
                 }
                 return true;
             }
@@ -1382,46 +1378,21 @@ namespace pwiz.Skyline.SettingsUI
         private IEnumerable<TextSequence> GetTextSequences(DrawItemEventArgs e)
         {
             ViewLibraryPepInfo pepInfo = ((ViewLibraryPepInfo)listPeptide.Items[e.Index]);
-            IList<TextSequence> textSequences = new List<TextSequence>();
+            var textSequences = new List<TextSequence>();
             // If a matching peptide exists, use the text sequences for that peptide.
             if (pepInfo.HasPeptide)
             {
                 var settings = Document.Settings;
                 if (_matcher.HasMatches)
                     settings = settings.ChangePeptideModifications(mods => _matcher.MatcherPepMods);
-                textSequences = PeptideTreeNode.CreateTextSequences(pepInfo.PeptideNode, settings,
-                    pepInfo.GetPlainDisplayString(), null, new ModFontHolder(this));
-            }
-            // If no modifications, use a single plain test sequence
-            else if (!pepInfo.IsModified)
-            {
-                textSequences.Add(CreateTextSequence(pepInfo.AnnotatedDisplayText, false));
+                textSequences.AddRange(PeptideTreeNode.CreateTextSequences(pepInfo.PeptideNode, settings,
+                    pepInfo.GetPlainDisplayString(), null, new ModFontHolder(this)));
             }
             // Otherwise bold-underline all modifications
             else
             {
-                var sb = new StringBuilder(128);
-                bool inMod = false;
-
-                string sequence = pepInfo.AnnotatedDisplayText;
-                for (int i = 0; i < sequence.Length; i++)
-                {
-                    bool isMod = i < sequence.Length - 1 && sequence[i + 1] == '[';
-                    if (isMod != inMod)
-                    {
-                        textSequences.Add(CreateTextSequence(sb.ToString(), inMod));
-                        sb.Remove(0, sb.Length);
-                    }
-                    sb.Append(sequence[i]);
-                    inMod = isMod;
-                    if (isMod)
-                    {
-                        i = sequence.IndexOf(']', i);
-                        if (i == -1)
-                            i = sequence.Length;
-                    }
-                }
-                textSequences.Add(CreateTextSequence(sb.ToString(), inMod));
+                textSequences.AddRange(pepInfo.GetUnmatchedTextRuns()
+                    .Select(run => CreateTextSequence(run.Text, run.Style != PeptideTextStyle.plain)));
             }
 
             // Calculate placement for each text sequence
@@ -2137,7 +2108,7 @@ namespace pwiz.Skyline.SettingsUI
                     }
                 }
                 String message = string.Format(
-                    SettingsUIResources.ViewLibraryDlg_EnsureDigested_The_background_proteome___0___is_in_an_older_format___In_order_to_be_able_to_efficiently_find_peptide_sequences__the_background_proteome_should_be_upgraded_to_the_latest_version___Do_you_want_to_upgrade_the_background_proteome_now_,
+                    ProteomeResources.ViewLibraryDlg_EnsureDigested_The_background_proteome___0___is_in_an_older_format___In_order_to_be_able_to_efficiently_find_peptide_sequences__the_background_proteome_should_be_upgraded_to_the_latest_version___Do_you_want_to_upgrade_the_background_proteome_now_,
                     backgroundProteome.Name);
                 using (var alertDlg = new AlertDlg(message, MessageBoxButtons.YesNoCancel))
                 {
@@ -2153,28 +2124,7 @@ namespace pwiz.Skyline.SettingsUI
                 {
                     bool finished = false;
                     longWaitDlg.PerformWork(owner, 1000, progressMonitor =>
-                    {
-                        using (var fileSaver = new FileSaver(backgroundProteome.DatabasePath))
-                        {
-                            var progressStatus =
-                                new ProgressStatus().ChangeMessage(SettingsUIResources
-                                    .ViewLibraryDlg_EnsureDigested_Copying_database);
-                            progressMonitor.UpdateProgress(progressStatus);
-                            File.Copy(backgroundProteome.DatabasePath, fileSaver.SafeName, true);
-
-                            using (var newProteomeDb =
-                                ProteomeDb.OpenProteomeDb(fileSaver.SafeName, longWaitDlg.CancellationToken))
-                            {
-                                newProteomeDb.Digest(progressMonitor, ref progressStatus);
-                            }
-                            if (progressMonitor.IsCanceled)
-                            {
-                                return;
-                            }
-                            fileSaver.Commit();
-                            finished = true;
-                        }
-                    });
+                        finished = backgroundProteome.UpgradeDatabase(progressMonitor, longWaitDlg.CancellationToken));
                     if (finished && entryCreators != null)
                         entryCreators.Add(docPair => AuditLogEntry.CreateSimpleEntry(MessageType.upgraded_background_proteome, docPair.NewDocumentType, backgroundProteome.Name));
                     return finished;
@@ -2183,7 +2133,7 @@ namespace pwiz.Skyline.SettingsUI
             catch (Exception e)
             {
                 string errorMessage = TextUtil.LineSeparate(
-                    string.Format(SettingsUIResources.ViewLibraryDlg_EnsureDigested_An_error_occurred_while_trying_to_process_the_file__0__,
+                    string.Format(ProteomeResources.ViewLibraryDlg_EnsureDigested_An_error_occurred_while_trying_to_process_the_file__0__,
                         backgroundProteome.DatabasePath), e.Message);
                 MessageDlg.ShowWithException(owner, errorMessage, e);
                 return false;

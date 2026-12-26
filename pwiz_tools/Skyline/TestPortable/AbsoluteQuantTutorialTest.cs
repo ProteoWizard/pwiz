@@ -190,7 +190,7 @@ namespace pwiz.SkylineTestPortable
         {
             if (!IsTakingScreenshots)
                 return;
-            Completed(App.ClickMainMenuItem("View > Expand All"));
+            Completed(App.ClickMainMenuItem("Edit > Expand All > Precursors"));
             App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.MoleculeGroups, 0);
             TakeScreenshot(MainWindow, 6, 840, 410);
         }

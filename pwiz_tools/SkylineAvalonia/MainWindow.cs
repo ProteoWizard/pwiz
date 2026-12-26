@@ -560,7 +560,7 @@ internal sealed partial class MainWindow : Window
         setStandardType.SubmenuOpened += (_, _) => TargetsMenu.FillStandardTypeMenu(setStandardType);
         edit.Items.Add(setStandardType);
         edit.Items.Add(CommandItem("_Modify Peptide...", null, ModifyPeptide));
-        edit.Items.Add(CommandItem("Uni_que Peptides...", null, ShowUniquePeptidesDlg));
+        edit.Items.Add(CommandItem("Uni_que Peptides...", null, () => _ = ShowUniquePeptidesDlg()));
         edit.Items.Add(CommandItem("Edit Spectrum Fi_lter...", null, () => EditUI.EditSpectrumFilterDlg.EditSpectrumFilter(this)));
         edit.Items.Add(new Separator());
         edit.Items.Add(_integrationMenu.CreateMenu());
@@ -586,16 +586,11 @@ internal sealed partial class MainWindow : Window
         edit.Items.Add(new Separator());
         edit.Items.Add(CommandItem("Manage Re_sults...", new KeyGesture(Key.R, COMMAND_KEY), ShowManageResultsDlg));
         edit.Items.Add(new Separator());
-        edit.Items.Add(CreateExpandSelectionMenu());
+        edit.Items.Add(CreateExpandAllMenu());
+        edit.Items.Add(CreateCollapseAllMenu());
         UpdateUndoRedoItems();
 
-        var expandAll = new MenuItem { Header = "_Expand All" };
-        expandAll.Click += (_, _) => _tree.SetExpandedAll(true);
-        var collapseAll = new MenuItem { Header = "_Collapse All" };
-        collapseAll.Click += (_, _) => _tree.SetExpandedAll(false);
         var view = new MenuItem { Header = "_View" };
-        view.Items.Add(expandAll);
-        view.Items.Add(collapseAll);
         view.Items.Add(CreateProteinsDisplayMenu());
         view.Items.Add(CreateTextZoomMenu());
         view.Items.Add(new Separator());
@@ -853,19 +848,27 @@ internal sealed partial class MainWindow : Window
         dlg.ShowDialog<pwiz.Skyline.Model.DocSettings.PeptideSettings?>(this).ContinueWith(task =>
         {
             var peptideSettings = task.Result;
-            if (peptideSettings == null || Document == null)
+            if (Document == null)
                 return;
-            try
-            {
-                _documentWindow.ModifyDocument("Changing peptide settings",
-                    doc => SettingsUI.PeptideSettingsUI.ChangeDocument(doc, peptideSettings),
-                    pwiz.Skyline.Model.AuditLog.AuditLogEntry.SettingsLogFunction);
-            }
-            catch (Exception e)
-            {
-                _status.Text = "Failed to change the peptide settings: " + e.Message;
-            }
+            if (peptideSettings != null)
+                ChangePeptideSettings(peptideSettings);
+            if (dlg.ExploreLibraryName != null)
+                SettingsUI.ViewLibraryDlg.ShowFor(this, dlg.ExploreLibraryName);
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void ChangePeptideSettings(pwiz.Skyline.Model.DocSettings.PeptideSettings peptideSettings)
+    {
+        try
+        {
+            _documentWindow.ModifyDocument("Changing peptide settings",
+                doc => SettingsUI.PeptideSettingsUI.ChangeDocument(doc, peptideSettings),
+                pwiz.Skyline.Model.AuditLog.AuditLogEntry.SettingsLogFunction);
+        }
+        catch (Exception e)
+        {
+            _status.Text = "Failed to change the peptide settings: " + e.Message;
+        }
     }
 
     /// <summary>
@@ -1701,30 +1704,41 @@ internal sealed partial class MainWindow : Window
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
-    /// <summary>
-    /// Edit > Unique Peptides, as EditMenu.ShowUniquePeptidesDlg: the peptides of the selected proteins checked
-    /// against the background proteome, those the user excludes removed from the document. A proteome in the older
-    /// format, which cannot find peptide sequences quickly, is not upgraded here.
-    /// </summary>
-    /// <summary>
-    /// View > Proteins, as ViewMenu's: whether the Targets tree names proteins by name, accession, preferred name
-    /// or gene.
-    /// </summary>
     // As SequenceTree.MAX_PEPTIDE_EXPANSION and MAX_TRANSITION_EXPANSTION: the most targets the tree expands
     private const int MAX_PEPTIDE_EXPANSION = 2000;
     private const int MAX_TRANSITION_EXPANSION = 10 * 1000;
 
     /// <summary>
-    /// As Skyline's Edit > Expand Selection: expands the Targets tree to show the peptides, precursors or
-    /// transitions, unless the document has more than the tree expands, and remembers it in the settings.
+    /// Edit > Expand All: expands the Targets tree to show the peptides, precursors or transitions, unless the
+    /// document has more than the tree expands, and remembers it in the settings.
     /// </summary>
-    private MenuItem CreateExpandSelectionMenu()
+    private MenuItem CreateExpandAllMenu()
     {
-        var menu = new MenuItem { Header = "E_xpand Selection" };
+        var menu = new MenuItem { Header = "E_xpand All" };
         menu.Items.Add(CommandItem("_Proteins", null, () => ExpandTargets(1)));
         menu.Items.Add(CommandItem("P_eptides", null, () => ExpandTargets(2)));
         menu.Items.Add(CommandItem("P_recursors", null, () => ExpandTargets(3)));
         return menu;
+    }
+
+    /// <summary>Edit > Collapse All: hides what is under the proteins, peptides or precursors, and remembers it in the settings.</summary>
+    private MenuItem CreateCollapseAllMenu()
+    {
+        var menu = new MenuItem { Header = "C_ollapse All" };
+        menu.Items.Add(CommandItem("_Proteins", null, () => CollapseTargets(1)));
+        menu.Items.Add(CommandItem("P_eptides", null, () => CollapseTargets(2)));
+        menu.Items.Add(CommandItem("P_recursors", null, () => CollapseTargets(3)));
+        return menu;
+    }
+
+    private void CollapseTargets(int depth)
+    {
+        _tree.CollapseFromDepth(depth);
+        Settings.Default.SequenceTreeExpandPrecursors = false;
+        if (depth <= 2)
+            Settings.Default.SequenceTreeExpandPeptides = false;
+        if (depth <= 1)
+            Settings.Default.SequenceTreeExpandProteins = false;
     }
 
     private void ExpandTargets(int depth)
@@ -1779,6 +1793,10 @@ internal sealed partial class MainWindow : Window
         _tree.FontSize = _defaultTreeFontSize.Value * (zoom > 0 ? zoom : 1);
     }
 
+    /// <summary>
+    /// View > Proteins, as ViewMenu's: whether the Targets tree names proteins by name, accession, preferred name
+    /// or gene.
+    /// </summary>
     private MenuItem CreateProteinsDisplayMenu()
     {
         var proteins = new MenuItem { Header = "_Proteins" };
@@ -1839,7 +1857,11 @@ internal sealed partial class MainWindow : Window
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
-    private void ShowUniquePeptidesDlg()
+    /// <summary>
+    /// Edit > Unique Peptides, as EditMenu.ShowUniquePeptidesDlg: the peptides of the selected proteins checked
+    /// against the background proteome, those the user excludes removed from the document.
+    /// </summary>
+    private async Task ShowUniquePeptidesDlg()
     {
         if (Document is not { } document)
             return;
@@ -1858,25 +1880,9 @@ internal sealed partial class MainWindow : Window
             .Distinct().ToList();
         if (proteins.Count == 0)
             return;
-        bool digested;
-        try
-        {
-            using var proteomeDb = backgroundProteome.OpenProteomeDb();
-            digested = proteomeDb.IsDigested();
-        }
-        catch (Exception x)
-        {
-            _ = Alerts.MessageDlg.Show(this, x.Message);
+        if (!await SettingsUI.BackgroundProteomeUpgrade.EnsureDigested(this, backgroundProteome, null))
             return;
-        }
-        if (!digested)
-        {
-            _ = Alerts.MessageDlg.Show(this, string.Format(CultureInfo.CurrentCulture,
-                "The background proteome '{0}' is in an older format, which cannot find peptide sequences efficiently. Upgrading it is not supported yet.",
-                backgroundProteome.Name));
-            return;
-        }
-        new EditUI.UniquePeptidesDlg(document, proteins).ShowDialog<IReadOnlyList<IdentityPath>?>(this).ContinueWith(task =>
+        _ = new EditUI.UniquePeptidesDlg(document, proteins).ShowDialog<IReadOnlyList<IdentityPath>?>(this).ContinueWith(task =>
         {
             var excluded = task.Result;
             if (excluded == null || excluded.Count == 0 || _documentWindow == null)
@@ -3017,6 +3023,9 @@ internal sealed partial class MainWindow : Window
             ShowOpenedDocumentLayout(document, path);
     }
 
+    /// <summary>Raised on the UI thread once a change to the open document, or another document, shows.</summary>
+    public event Action<SrmDocument>? DocumentShown;
+
     /// <summary>
     /// Shows a change to the open document: the tree keeps what it had expanded and selected, and the
     /// grids and graphs the replicate chosen.
@@ -3048,6 +3057,7 @@ internal sealed partial class MainWindow : Window
         UpdateTitle();
         UpdateUndoRedoItems();
         UpdateNodeCounts(document, _state?.Selection.FirstOrDefault());
+        DocumentShown?.Invoke(document);
     }
 
     /// <summary>

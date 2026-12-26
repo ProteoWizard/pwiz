@@ -57,6 +57,19 @@ public sealed class PointLabelPlot : IPlottable, IRenderLast
         _labelPoint = labelPoint;
     }
 
+    /// <summary>The labels of all the points which have one, whether or not there is room to draw them.</summary>
+    public IEnumerable<string> Labels
+    {
+        get
+        {
+            for (int i = 0; i < _points.X.Length; i++)
+            {
+                if (_labelPoint(_points.X[i], _points.Y[i]) is { Length: > 0 } label)
+                    yield return label;
+            }
+        }
+    }
+
     /// <summary>The color of the label of the point at an X and Y; black when not set.</summary>
     public Func<double, double, SKColor>? ColorPoint { get; set; }
 

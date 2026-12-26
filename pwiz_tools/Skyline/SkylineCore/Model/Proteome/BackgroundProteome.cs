@@ -18,7 +18,9 @@
  */
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Xml;
 using System.Xml.Serialization;
 using pwiz.Common.SystemUtil;
@@ -214,6 +216,30 @@ namespace pwiz.Skyline.Model.Proteome
             }
             return appearances.ToDictionary(pep => new Target(pep.Key),
                 pep => new DigestionPeptideStats(pep.Value.Proteins.Count, pep.Value.Genes.Count, pep.Value.Species.Count));
+        }
+
+        /// <summary>
+        /// Upgrades a database in an older format to the latest one, whose digested sequences make finding the proteins
+        /// of a peptide fast. Returns false if the user cancels, which leaves the file as it was.
+        /// </summary>
+        public bool UpgradeDatabase(IProgressMonitor progressMonitor, CancellationToken cancellationToken)
+        {
+            using (var fileSaver = new FileSaver(DatabasePath))
+            {
+                IProgressStatus progressStatus =
+                    new ProgressStatus().ChangeMessage(ProteomeResources.ViewLibraryDlg_EnsureDigested_Copying_database);
+                progressMonitor.UpdateProgress(progressStatus);
+                File.Copy(DatabasePath, fileSaver.SafeName, true);
+
+                using (var newProteomeDb = ProteomeDb.OpenProteomeDb(fileSaver.SafeName, cancellationToken))
+                {
+                    newProteomeDb.Digest(progressMonitor, ref progressStatus);
+                }
+                if (progressMonitor.IsCanceled)
+                    return false;
+                fileSaver.Commit();
+                return true;
+            }
         }
 
         // N.B. leaving this level of indirection in place as it will be useful in speeding up the Unique Peptides dialog

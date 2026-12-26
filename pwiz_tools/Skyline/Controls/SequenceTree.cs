@@ -1723,27 +1723,18 @@ namespace pwiz.Skyline.Controls
         public Font Plain { get; }
         public Font Light { get; private set; }
         public Font Heavy { get; private set; }
-        public Font LightAndHeavy { get { return Light; } }
 
-        public Font GetModFont(IsotopeLabelType labelType)
+        public Font GetFont(PeptideTextStyle style)
         {
-            return (labelType.IsLight ? Light : Heavy);
-        }
-
-        public static IList<Color> GetModColors()
-        {
-            // CONSIDER: Maybe make this customizable with its own color scheme some day
-            return ColorSchemeList.DEFAULT.PrecursorColors;
-        }
-
-        public static Color GetModColor(IsotopeLabelType labelType)
-        {
-            if (labelType.IsLight)
-                return Color.Black;
-
-            var colors = GetModColors();
-            int indexColor = labelType.SortOrder % colors.Count;
-            return colors[indexColor];
+            switch (style)
+            {
+                case PeptideTextStyle.light:
+                    return Light;
+                case PeptideTextStyle.heavy:
+                    return Heavy;
+                default:
+                    return Plain;
+            }
         }
     }
 }

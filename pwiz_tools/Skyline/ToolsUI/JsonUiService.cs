@@ -629,7 +629,7 @@ namespace pwiz.Skyline.ToolsUI
         private const int NATIVE_DIALOG_READY_POLL_MILLIS = 30;
 
         // The window the id names, or null when no window that can be driven has it.
-        private static StandaloneWindow TryResolveForm(string formId, CancellationToken cancellationToken)
+        internal static StandaloneWindow TryResolveForm(string formId, CancellationToken cancellationToken)
         {
             foreach (var dialog in NativeDialog.GetOpenDialogs(cancellationToken))   // topmost first
             {

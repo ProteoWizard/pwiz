@@ -193,7 +193,18 @@ namespace pwiz.Skyline.ToolsUI
 
         public string FormId { get; }
 
-        private StandaloneWindow Resolve() => JsonUiService.ResolveForm(FormId, _cancellationToken);
+        // The form last found with the id. Its title, which is part of its id, can change while it is open: the
+        // Document Grid takes the name of its report once the report is ready.
+        private StandaloneForm _form;
+
+        private StandaloneWindow Resolve()
+        {
+            if (_form is { Form: { IsDisposed: false } } && JsonUiService.TryResolveForm(FormId, _cancellationToken) == null)
+                return _form;
+            var window = JsonUiService.ResolveForm(FormId, _cancellationToken);
+            _form = window as StandaloneForm;
+            return window;
+        }
 
         // Described on the main thread, as GetOpenForms describes every form: off it, only the identifying
         // fields are filled in, and HasGraph is false even for a graph
@@ -316,7 +327,8 @@ namespace pwiz.Skyline.ToolsUI
                         Y = points.Select(point => point.Y).ToList()
                     };
                 }).ToList(),
-                Labels = pane.GraphObjList.OfType<TextObj>().Where(text => text.IsVisible).Select(text => text.Text).ToList()
+                Labels = pane.CurveList.Select(curve => curve.Tag).OfType<SpectrumGraphItem>().SelectMany(item => item.IonLabels)
+                    .Union(pane.GraphObjList.OfType<TextObj>().Where(text => text.IsVisible).Select(text => text.Text)).ToList()
             };
         }
 
@@ -376,6 +388,10 @@ namespace pwiz.Skyline.ToolsUI
                         control, FormId, string.Join(@", ", form.ColumnCaptions)));
                 }
                 var menuStrip = element.MainToolStrip;
+                // A window with both a tool bar and a graph, as the Spectral Library Explorer, has the graph's
+                // right-click menu too
+                if (string.IsNullOrEmpty(control) && menuStrip?.ResolveMenuItem(menuPath) == null)
+                    menuStrip = form.FindGraphOrNull()?.MainToolStrip ?? menuStrip;
                 if (menuStrip == null)
                 {
                     throw new ArgumentException(LlmInstruction.Format(
@@ -492,15 +508,16 @@ namespace pwiz.Skyline.ToolsUI
 
         private ActionResult InvokeOnForm(Action<StandaloneForm> action)
         {
-            return JsonUiService.InvokeOnForm(FormId, standaloneWindow =>
+            var window = Resolve();
+            return window.PerformAction(() =>
             {
-                if (!(standaloneWindow is StandaloneForm form))
+                if (!(window is StandaloneForm form))
                 {
                     throw new ArgumentException(new LlmInstruction(
-                        $@"{FormId} is a {standaloneWindow.GetType().Name} but needs to be a {nameof(StandaloneForm)}"));
+                        $@"{FormId} is a {window.GetType().Name} but needs to be a {nameof(StandaloneForm)}"));
                 }
                 action(form);
-            }, _cancellationToken);
+            });
         }
     }
 }

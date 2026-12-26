@@ -1090,18 +1090,6 @@
   <data name="ViewLibraryDlg_EnsureBackgroundProteome_A_background_proteome_is_required_to_associate_proteins" xml:space="preserve">
     <value>A background proteome is required to associate proteins.</value>
   </data>
-  <data name="ViewLibraryDlg_EnsureDigested_An_error_occurred_while_trying_to_process_the_file__0__" xml:space="preserve">
-    <value>An error occurred while trying to process the file {0}.</value>
-  </data>
-  <data name="ViewLibraryDlg_EnsureDigested_Copying_database" xml:space="preserve">
-    <value>Copying database</value>
-  </data>
-  <data name="ViewLibraryDlg_EnsureDigested_The_background_proteome___0___is_in_an_older_format___In_order_to_be_able_to_efficiently_find_peptide_sequences__the_background_proteome_should_be_upgraded_to_the_latest_version___Do_you_want_to_upgrade_the_background_proteome_now_" xml:space="preserve">
-    <value>The background proteome '{0}' is in an older format.  In order to be able to efficiently find peptide sequences, the background proteome should be upgraded to the latest version.  Do you want to upgrade the background proteome now?</value>
-  </data>
-  <data name="ViewLibraryDlg_MatchModifications_Add_modifications" xml:space="preserve">
-    <value>Add modifications</value>
-  </data>
   <data name="ViewLibraryDlg_MatchModifications_No" xml:space="preserve">
     <value>No</value>
   </data>

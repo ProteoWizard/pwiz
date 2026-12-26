@@ -172,8 +172,8 @@ internal sealed class LibraryMatchView : GraphView
         charges.Items.Add(OptionItem("4", set.ShowCharge4, value => set.ShowCharge4 = value));
         options.Add(charges);
         options.Add(OptionItem("Ranks", set.ShowRanks, value => set.ShowRanks = value));
-        options.Add(OptionItem("Ion m/z", set.ShowIonMz, value => set.ShowIonMz = value));
-        options.Add(OptionItem("Observed m/z", set.ShowObservedMz, value => set.ShowObservedMz = value));
+        options.Add(OptionItem("Ion m/z Values", set.ShowIonMz, value => set.ShowIonMz = value));
+        options.Add(OptionItem("Observed m/z Values", set.ShowObservedMz, value => set.ShowObservedMz = value));
         options.Add(OptionItem("Duplicate Ions", set.ShowDuplicateIons, value => set.ShowDuplicateIons = value));
     }
 

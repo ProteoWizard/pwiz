@@ -858,6 +858,15 @@ namespace pwiz.Skyline.Model.Lib {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Add modifications.
+        /// </summary>
+        public static string ViewLibraryDlg_MatchModifications_Add_modifications {
+            get {
+                return ResourceManager.GetString("ViewLibraryDlg_MatchModifications_Add_modifications", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Data truncation in library header. File may be corrupted..
         /// </summary>
         public static string XHunterLibrary_CreateCache_Data_truncation_in_library_header_File_may_be_corrupted {

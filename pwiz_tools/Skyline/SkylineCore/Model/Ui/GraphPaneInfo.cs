@@ -38,7 +38,10 @@ namespace pwiz.Skyline.Model.Ui
         /// </summary>
         public IList<GraphCurveInfo> Curves { get; set; } = new List<GraphCurveInfo>();
 
-        /// <summary>The text drawn on the plot itself, such as the labels of peaks.</summary>
+        /// <summary>
+        /// The text on the plot itself. The labels of the ions a spectrum's peaks match are all here, though only those
+        /// the size of the graph leaves room for are drawn.
+        /// </summary>
         public IList<string> Labels { get; set; } = new List<string>();
 
         /// <summary>The curves the legend names with <paramref name="label"/>.</summary>

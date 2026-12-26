@@ -20,15 +20,71 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Text;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Crosslinking;
 using pwiz.Skyline.Model.DocSettings;
-using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Properties;
 
-namespace pwiz.Skyline.Controls.SeqNode
+namespace pwiz.Skyline.Model
 {
+    /// <summary>How a run of a peptide's text is shown to tell the modified amino acids from the rest.</summary>
+    public enum PeptideTextStyle
+    {
+        /// <summary>No modification: the regular style.</summary>
+        plain,
+        /// <summary>Isotope modifications only: bold.</summary>
+        heavy,
+        /// <summary>A structural modification, with or without an isotope modification, or a crosslink: bold and underlined.</summary>
+        light
+    }
+
+    /// <summary>
+    /// A run of a peptide's text shown in one style and color, for any user interface to draw in its own fonts.
+    /// </summary>
+    public class PeptideTextRun
+    {
+        public PeptideTextRun(string text, PeptideTextStyle style, Color color, bool isPlainText = false)
+        {
+            Text = text;
+            Style = style;
+            Color = color;
+            IsPlainText = isPlainText;
+        }
+
+        public string Text { get; }
+        public PeptideTextStyle Style { get; }
+        public Color Color { get; }
+
+        /// <summary>True for text which is not part of a sequence with modifications.</summary>
+        public bool IsPlainText { get; }
+
+        /// <summary>The runs with neighbors that look the same joined into one.</summary>
+        public static IEnumerable<PeptideTextRun> Coalesce(IEnumerable<PeptideTextRun> runs)
+        {
+            PeptideTextRun first = null;
+            var text = new StringBuilder();
+            foreach (var run in runs)
+            {
+                if (first != null && (!Equals(first.Color, run.Color) || first.Style != run.Style))
+                {
+                    yield return new PeptideTextRun(text.ToString(), first.Style, first.Color, first.IsPlainText);
+                    text.Clear();
+                    first = null;
+                }
+                first = first ?? run;
+                text.Append(run.Text);
+            }
+            if (first != null)
+                yield return new PeptideTextRun(text.ToString(), first.Style, first.Color, first.IsPlainText);
+        }
+    }
+
+    /// <summary>
+    /// The text of a peptide with its modified amino acids told from the rest by style and color, as the Targets tree
+    /// and the Spectral Library Explorer show it.
+    /// </summary>
     public class PeptideFormatter : Immutable
     {
         public static readonly Color COLOR_CROSSLINK = Color.Green;
@@ -39,7 +95,7 @@ namespace pwiz.Skyline.Controls.SeqNode
 
         private HashSet<int> _crosslinkedAaIndexes;
 
-        public PeptideFormatter(SrmSettings srmSettings, ModifiedSequence lightModifiedSequence, IEnumerable<KeyValuePair<IsotopeLabelType, ModifiedSequence>> heavyModifiedSequences, ModFontHolder modFontHolder)
+        public PeptideFormatter(SrmSettings srmSettings, ModifiedSequence lightModifiedSequence, IEnumerable<KeyValuePair<IsotopeLabelType, ModifiedSequence>> heavyModifiedSequences)
         {
             SrmSettings = srmSettings;
             _lightSequenceInfo = new SequenceInfo(lightModifiedSequence);
@@ -48,22 +104,19 @@ namespace pwiz.Skyline.Controls.SeqNode
                 _heavySequenceInfos.AddRange(heavyModifiedSequences.Select(entry=>Tuple.Create(entry.Key, new SequenceInfo(entry.Value))));
             }
             LightModifiedSequence = lightModifiedSequence;
-            ModFontHolder = modFontHolder;
             LinkedPeptides = ImmutableList<PeptideFormatter>.EMPTY;
         }
 
-        public static PeptideFormatter MakePeptideFormatter(SrmSettings srmSettings, PeptideDocNode peptideDocNode,
-            ModFontHolder modFontHolder)
+        public static PeptideFormatter MakePeptideFormatter(SrmSettings srmSettings, PeptideDocNode peptideDocNode)
         {
             var heavyLabelTypes = srmSettings.PeptideSettings.Modifications.GetHeavyModificationTypes()
                 .Where(peptideDocNode.HasChildType).ToHashSet();
             return MakePeptideFormatter(srmSettings, peptideDocNode.Peptide, peptideDocNode.ExplicitMods,
-                heavyLabelTypes, modFontHolder);
+                heavyLabelTypes);
         }
 
         public static PeptideFormatter MakePeptideFormatter(SrmSettings srmSettings, Peptide peptide,
-            ExplicitMods explicitMods, ICollection<IsotopeLabelType> heavyLabelTypes,
-            ModFontHolder modFontHolder)
+            ExplicitMods explicitMods, ICollection<IsotopeLabelType> heavyLabelTypes)
         {
             var lightModifiedSequence =
                 ModifiedSequence.GetModifiedSequence(srmSettings, peptide.Sequence, explicitMods, IsotopeLabelType.light);
@@ -79,7 +132,7 @@ namespace pwiz.Skyline.Controls.SeqNode
                     ModifiedSequence.GetModifiedSequence(srmSettings, peptide.Sequence, explicitMods, labelType)));
             }
 
-            var peptideFormatter = new PeptideFormatter(srmSettings, lightModifiedSequence, heavyModifiedSequences, modFontHolder);
+            var peptideFormatter = new PeptideFormatter(srmSettings, lightModifiedSequence, heavyModifiedSequences);
             if (explicitMods != null && explicitMods.HasCrosslinks)
             {
                 var peptideStructure = new PeptideStructure(peptide, explicitMods);
@@ -88,7 +141,7 @@ namespace pwiz.Skyline.Controls.SeqNode
                 for (int iPeptide = 1; iPeptide < peptideStructure.Peptides.Count; iPeptide++)
                 {
                     var linkedPeptideFormatter = MakePeptideFormatter(srmSettings, peptideStructure.Peptides[iPeptide],
-                        peptideStructure.ExplicitModList[iPeptide], heavyLabelTypes, modFontHolder);
+                        peptideStructure.ExplicitModList[iPeptide], heavyLabelTypes);
                     linkedPeptideFormatter._crosslinkedAaIndexes = GetAaIndexes(peptideStructure, iPeptide);
                     linkedPeptides.Add(linkedPeptideFormatter);
                 }
@@ -147,54 +200,39 @@ namespace pwiz.Skyline.Controls.SeqNode
             }
         }
 
-        public TextSequence GetTextSequenceAtAaIndex(DisplayModificationOption displayModificationOption, int residue)
+        public PeptideTextRun GetTextRunAtAaIndex(DisplayModificationOption displayModificationOption, int residue)
         {
-            Font font = ModFontHolder.Plain;
+            var style = PeptideTextStyle.plain;
             Color color = Color.Black;
             string strAminoAcid = UnmodifiedSequence.Substring(residue, 1);
 
             var modsAtResidue = GetModificationsAtResidue(displayModificationOption, residue).ToArray();
             if (IsAaIndexCrosslinked(residue))
             {
-                return new TextSequence
-                {
-                    Color = COLOR_CROSSLINK,
-                    Font = ModFontHolder.LightAndHeavy,
-                    Text = strAminoAcid
-                };
+                return new PeptideTextRun(strAminoAcid, PeptideTextStyle.light, COLOR_CROSSLINK);
             }
             if (modsAtResidue.Length == 0)
             {
-                return new TextSequence
-                {
-                    Color = color,
-                    Font = font,
-                    Text = strAminoAcid
-                };
+                return new PeptideTextRun(strAminoAcid, style, color);
             }
 
             var firstEntry = modsAtResidue[0];
-            color = ModFontHolder.GetModColor(firstEntry.Item1);
+            color = GetModColor(firstEntry.Item1);
             var firstMismatch = modsAtResidue.Skip(1).FirstOrDefault(entry => !entry.Item2.Equals(firstEntry.Item2));
             if (firstMismatch == null)
             {
-                font = ModFontHolder.GetModFont(firstEntry.Item1);
-                return new TextSequence
-                {
-                    Color = color,
-                    Font = font,
-                    Text = strAminoAcid + displayModificationOption.GetModificationText(SrmSettings, firstEntry.Item2)
-                };
+                style = GetModStyle(firstEntry.Item1);
+                return new PeptideTextRun(strAminoAcid + displayModificationOption.GetModificationText(SrmSettings, firstEntry.Item2), style, color);
             }
 
             if (IsotopeLabelType.light.Equals(firstEntry.Item1))
             {
-                font = ModFontHolder.LightAndHeavy;
-                color = ModFontHolder.GetModColor(firstMismatch.Item1);
+                style = PeptideTextStyle.light;
+                color = GetModColor(firstMismatch.Item1);
             }
             else
             {
-                font = ModFontHolder.LightAndHeavy;
+                style = PeptideTextStyle.light;
             }
             string modText;
             if (displayModificationOption == DisplayModificationOption.NOT_SHOWN)
@@ -206,45 +244,95 @@ namespace pwiz.Skyline.Controls.SeqNode
                 modText = strAminoAcid + @"[*]";
             }
 
-            return new TextSequence
-            {
-                Color = color,
-                Font = font,
-                Text = modText
-            };
+            return new PeptideTextRun(modText, style, color);
         }
 
         private const string STR_WIDE_DASH = "\u2014";
 
-        public IEnumerable<TextSequence> GetTextSequencesForLinkedPeptides(DisplayModificationOption displayModificationOption)
+        public IEnumerable<PeptideTextRun> GetTextRunsForLinkedPeptides(DisplayModificationOption displayModificationOption)
         {
-            var result = new List<TextSequence>();
+            var result = new List<PeptideTextRun>();
             foreach (var linkedPeptide in LinkedPeptides)
             {
-                result.Add(new TextSequence
-                {
-                    Color = Color.Black,
-                    Font = ModFontHolder.Plain,
-                    Text = STR_WIDE_DASH
-                });
+                result.Add(new PeptideTextRun(STR_WIDE_DASH, PeptideTextStyle.plain, Color.Black));
 
                 Assume.AreEqual(0, linkedPeptide.LinkedPeptides.Count);
-                result.AddRange(linkedPeptide.GetTextSequencesForSelfAndChildren(displayModificationOption));
+                result.AddRange(linkedPeptide.GetTextRunsForSelfAndChildren(displayModificationOption));
             }
             return result;
         }
 
-        private IEnumerable<TextSequence> GetTextSequencesForSelfAndChildren(
+        private IEnumerable<PeptideTextRun> GetTextRunsForSelfAndChildren(
             DisplayModificationOption displayModificationOption)
         {
             return Enumerable.Range(0, UnmodifiedSequence.Length)
-                .Select(i => GetTextSequenceAtAaIndex(displayModificationOption, i))
-                .Concat(GetTextSequencesForLinkedPeptides(displayModificationOption));
+                .Select(i => GetTextRunAtAaIndex(displayModificationOption, i))
+                .Concat(GetTextRunsForLinkedPeptides(displayModificationOption));
         }
 
 
         public SrmSettings SrmSettings { get; private set; }
-        public ModFontHolder ModFontHolder { get; private set; }
+
+        public static IList<Color> GetModColors()
+        {
+            // CONSIDER: Maybe make this customizable with its own color scheme some day
+            return ColorSchemeList.DEFAULT.PrecursorColors;
+        }
+
+        /// <summary>The color of text modified for a label type: black for light, else the color of its precursors.</summary>
+        public static Color GetModColor(IsotopeLabelType labelType)
+        {
+            if (labelType.IsLight)
+                return Color.Black;
+
+            var colors = GetModColors();
+            int indexColor = labelType.SortOrder % colors.Count;
+            return colors[indexColor];
+        }
+
+        private static PeptideTextStyle GetModStyle(IsotopeLabelType labelType)
+        {
+            return labelType.IsLight ? PeptideTextStyle.light : PeptideTextStyle.heavy;
+        }
+
+        /// <summary>
+        /// The runs of <paramref name="label"/>, a text which contains the sequence of <paramref name="nodePep"/>, with
+        /// the modifications of the label types measured in the peptide shown as
+        /// <paramref name="displayModificationOption"/> says.
+        /// </summary>
+        public static IList<PeptideTextRun> GetTextRuns(PeptideDocNode nodePep, SrmSettings settings, string label,
+            DisplayModificationOption displayModificationOption)
+        {
+            var plainText = new[] { new PeptideTextRun(label, PeptideTextStyle.plain, Color.Black, true) };
+            if (nodePep.Peptide.IsCustomMolecule)
+                return plainText;
+            // Only color for the label types actually measured in this peptide
+            bool heavyMods = settings.PeptideSettings.Modifications.GetHeavyModificationTypes().Any(labelType =>
+                nodePep.HasChildType(labelType) && settings.TryGetPrecursorCalc(labelType, nodePep.ExplicitMods) != null);
+            // If no modifications, use a single plain text run
+            if (!heavyMods && !HasLightModifications(nodePep, settings) && !nodePep.CrosslinkStructure.HasCrosslinks)
+                return plainText;
+
+            var peptideFormatter = MakePeptideFormatter(settings, nodePep);
+            string pepSequence = peptideFormatter.UnmodifiedSequence;
+            int startPep = label.IndexOf(pepSequence, StringComparison.Ordinal);
+            int endPep = startPep + pepSequence.Length;
+
+            var runs = new List<PeptideTextRun>();
+            // Add prefix plain-text if necessary
+            if (startPep > 0)
+                runs.Add(new PeptideTextRun(label.Substring(0, startPep), PeptideTextStyle.plain, Color.Black, true));
+            runs.AddRange(peptideFormatter.GetTextRunsForSelfAndChildren(displayModificationOption));
+            if (endPep < label.Length)
+                runs.Add(new PeptideTextRun(label.Substring(endPep), PeptideTextStyle.plain, Color.Black, true));
+            return PeptideTextRun.Coalesce(runs).ToList();
+        }
+
+        private static bool HasLightModifications(PeptideDocNode nodePep, SrmSettings settings)
+        {
+            return settings.TryGetPrecursorCalc(IsotopeLabelType.light, nodePep.ExplicitMods)
+                .GetModifiedSequence(nodePep.Peptide.Target, SequenceModFormatType.mass_diff_narrow, false).Sequence.Contains(@"[");
+        }
 
         private class SequenceInfo
         {

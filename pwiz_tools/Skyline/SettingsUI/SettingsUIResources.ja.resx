@@ -1051,18 +1051,6 @@
   <data name="ViewLibraryDlg_EnsureBackgroundProteome_A_background_proteome_is_required_to_associate_proteins" xml:space="preserve">
     <value>タンパク質の関連付けには、バックグラウンドプロテオームが必要です。</value>
   </data>
-  <data name="ViewLibraryDlg_EnsureDigested_An_error_occurred_while_trying_to_process_the_file__0__" xml:space="preserve">
-    <value>ファイル{0}の処理試行中にエラーが発生しました。</value>
-  </data>
-  <data name="ViewLibraryDlg_EnsureDigested_Copying_database" xml:space="preserve">
-    <value>データベースをコピーしています</value>
-  </data>
-  <data name="ViewLibraryDlg_EnsureDigested_The_background_proteome___0___is_in_an_older_format___In_order_to_be_able_to_efficiently_find_peptide_sequences__the_background_proteome_should_be_upgraded_to_the_latest_version___Do_you_want_to_upgrade_the_background_proteome_now_" xml:space="preserve">
-    <value>バックグラウンドプロテオーム「{0}」が旧形式になっています。効率よくペプチドシークエンスを見つけるには、バックグラウンドプロテオームを最新版にアップグレードしてください。今すぐバックグラウンドプロテオームをアップグレードしますか？</value>
-  </data>
-  <data name="ViewLibraryDlg_MatchModifications_Add_modifications" xml:space="preserve">
-    <value>修飾を追加</value>
-  </data>
   <data name="ViewLibraryDlg_MatchModifications_No" xml:space="preserve">
     <value>いいえ</value>
   </data>

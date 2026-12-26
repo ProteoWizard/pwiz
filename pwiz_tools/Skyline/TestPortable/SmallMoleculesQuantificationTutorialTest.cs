@@ -211,7 +211,7 @@ namespace pwiz.SkylineTestPortable
             // p. 4: the precursors and transitions of the molecule, in the Targets view
             if (IsTakingScreenshots)
             {
-                Completed(App.ClickMainMenuItem("View > Expand All"));
+                Completed(App.ClickMainMenuItem("Edit > Expand All > Precursors"));
                 App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.Molecules, 0);
                 TakeScreenshot(MainWindow, 4, WINDOW_WIDTH, WINDOW_HEIGHT);
             }

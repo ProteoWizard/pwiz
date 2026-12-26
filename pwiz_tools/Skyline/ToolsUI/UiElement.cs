@@ -1344,11 +1344,14 @@ namespace pwiz.Skyline.ToolsUI
         // controls report not-visible - is still found. Must be called on the form's UI thread.
         internal GraphElement FindGraph()
         {
-            var zedGraph = TryGetGraphControl();
-            if (zedGraph != null)
-                return (GraphElement) ElementFor(zedGraph);
-            throw new ArgumentException(LlmInstruction.Format(
+            return FindGraphOrNull() ?? throw new ArgumentException(LlmInstruction.Format(
                 @"Not a graph form: {0}. Use skyline_get_open_forms to find forms with HasGraph=True.", FormId));
+        }
+
+        internal GraphElement FindGraphOrNull()
+        {
+            var zedGraph = TryGetGraphControl();
+            return zedGraph == null ? null : (GraphElement) ElementFor(zedGraph);
         }
 
         // The graph of a graph pane, or of a dialog showing one graph among its other controls (e.g. Edit Peak
@@ -3196,6 +3199,10 @@ namespace pwiz.Skyline.ToolsUI
     internal sealed class SplitterElement : ControlElement<SplitContainer>, IValueElement
     {
         public SplitterElement(SplitContainer control, CancellationToken cancellationToken) : base(control, cancellationToken) { }
+
+        // A label before the container names the first field in it, not the splitter
+        public override string Label => null;
+
         public override IEnumerable<UiElement> EnumerateChildren() => Enumerable.Empty<UiElement>();
         public override object GetValueNow() => Control.SplitterDistance;
 

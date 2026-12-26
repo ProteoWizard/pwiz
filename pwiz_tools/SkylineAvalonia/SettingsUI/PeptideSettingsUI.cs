@@ -35,6 +35,7 @@ using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util;
 using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.Tools;
+using pwiz.SkylineAvalonia.Alerts;
 
 namespace pwiz.SkylineAvalonia.SettingsUI;
 
@@ -122,6 +123,8 @@ internal sealed class PeptideSettingsUI : Window
     private readonly ComboBox _regressionWeighting = new() { MinWidth = 220 };
     private readonly ComboBox _msLevel = new() { MinWidth = 100 };
     private readonly TextBox _units = new() { MinWidth = 220 };
+    // False while the settings are only looked at, which says nothing of what is wrong with them
+    private bool _showErrors = true;
     private readonly ComboBox _lodMethod = new() { MinWidth = 220 };
     private readonly TextBox _maxLoqCv = new() { Width = 70 };
     private readonly TextBox _maxLoqBias = new() { Width = 70 };
@@ -695,7 +698,12 @@ internal sealed class PeptideSettingsUI : Window
         panel.Children.Add(_libraries);
         var editLibraries = new Button { Content = "Edit list...", HorizontalAlignment = HorizontalAlignment.Left };
         editLibraries.Click += (_, _) => EditLibraryList();
-        panel.Children.Add(editLibraries);
+        var explore = new Button { Content = "Explore..." };
+        explore.Click += (_, _) => _ = ShowViewLibraryDlg();
+        var libraryButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        libraryButtons.Children.Add(editLibraries);
+        libraryButtons.Children.Add(explore);
+        panel.Children.Add(libraryButtons);
 
         AddField(_pickPanel, "Pick peptides matching:", _pick);
         AddField(_pickPanel, "Rank peptides by:", _rank);
@@ -1301,8 +1309,53 @@ internal sealed class PeptideSettingsUI : Window
             Close(peptideSettings);
     }
 
+    /// <summary>
+    /// The library to show in the Spectral Library Explorer once this closes, or null not to show it: the one selected
+    /// in the list, else the first checked, else empty.
+    /// </summary>
+    public string? ExploreLibraryName { get; private set; }
+
+    /// <summary>
+    /// Explore..., as PeptideSettingsUI.ShowViewLibraryDlg: offers to save the settings if they have changed, then
+    /// closes to show the Spectral Library Explorer.
+    /// </summary>
+    private async Task ShowViewLibraryDlg()
+    {
+        _showErrors = false;
+        PeptideSettings? settings;
+        try
+        {
+            settings = GetPeptideSettings();
+        }
+        finally
+        {
+            _showErrors = true;
+        }
+        PeptideSettings? changedSettings = null;
+        if (!Equals(settings, _peptideSettings))
+        {
+            switch (await MultiButtonMsgDlg.ShowYesNoCancel(this, "Peptide settings have been changed. Save changes?"))
+            {
+                case MessageResult.Yes:
+                    // Says what is wrong with settings that are not valid
+                    changedSettings = settings ?? GetPeptideSettings();
+                    if (changedSettings == null)
+                        return;
+                    break;
+                case MessageResult.No:
+                    break;
+                default:
+                    return;
+            }
+        }
+        ExploreLibraryName = _libraries.SelectedText ?? _libraries.CheckedTexts.FirstOrDefault() ?? string.Empty;
+        Close(changedSettings);
+    }
+
     private void ShowError(TABS tab, string message, Control control)
     {
+        if (!_showErrors)
+            return;
         SelectedTab = tab;
         control.Focus();
         _ = MessageDialog.ShowAsync(this, message, MainWindow.AppName);

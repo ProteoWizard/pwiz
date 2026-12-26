@@ -233,7 +233,7 @@ namespace pwiz.Skyline.Controls.SeqNode
             {
                 return _textSequences != null && ReferenceEquals(_widthText, Text)
                     && _textZoomFactor == Settings.Default.TextZoom 
-                    && ReferenceEquals(ModFontHolder.GetModColors(), _groupColors);
+                    && ReferenceEquals(PeptideFormatter.GetModColors(), _groupColors);
             }
         }
 
@@ -244,7 +244,7 @@ namespace pwiz.Skyline.Controls.SeqNode
                 _textSequences = CreateTextSequences(DocNode, DocSettings, Text, g, SequenceTree.ModFonts);
                 _widthText = Text;
                 _textZoomFactor = Settings.Default.TextZoom;
-                _groupColors = ModFontHolder.GetModColors();
+                _groupColors = PeptideFormatter.GetModColors();
             }
             return _textSequences;
         }
@@ -257,54 +257,14 @@ namespace pwiz.Skyline.Controls.SeqNode
         public static TextSequence[] CreateTextSequences(PeptideDocNode nodePep,
             SrmSettings settings, string label, IDeviceContext g, ModFontHolder fonts)
         {
-            // Store text and font information for all label types
-            bool heavyMods = false;
-            var listTypeSequences = new List<TextSequence> { CreateTypeTextSequence(nodePep, settings, IsotopeLabelType.light, fonts) };
-            foreach (var labelType in settings.PeptideSettings.Modifications.GetHeavyModificationTypes())
-            {
-                // Only color for the label types actually measured in this peptide
-                if (!nodePep.HasChildType(labelType))
-                    continue;
-
-                var textSequence = CreateTypeTextSequence(nodePep, settings, labelType, fonts);                
-                listTypeSequences.Add(textSequence);
-                heavyMods = (heavyMods || textSequence != null);
-            }
-
-            // Calculate text sequence values for the peptide display string
-            var listTextSequences = new List<TextSequence>();
-            if (nodePep.Peptide.IsCustomMolecule)
-                listTextSequences.Add(CreatePlainTextSequence(label, fonts));
-            // If no modifications, use a single plain text sequence
-            else if (!heavyMods && !listTypeSequences[0].Text.Contains(@"[") && !nodePep.CrosslinkStructure.HasCrosslinks) // For identifying modifications
-                listTextSequences.Add(CreatePlainTextSequence(label, fonts));
-            else
-            {
-                var peptideFormatter = PeptideFormatter.MakePeptideFormatter(settings, nodePep, fonts);
-                string pepSequence = peptideFormatter.UnmodifiedSequence;
-                int startPep = label.IndexOf(pepSequence, StringComparison.Ordinal);
-                int endPep = startPep + pepSequence.Length;
-
-
-                IEnumerable<TextSequence> rawTextSequences = new TextSequence[0];
-                // Add prefix plain-text if necessary
-                if (startPep > 0)
+            var listTextSequences = PeptideFormatter.GetTextRuns(nodePep, settings, label, DisplayModificationOption.Current)
+                .Select(run => new TextSequence
                 {
-                    string prefix = label.Substring(0, startPep);
-                    rawTextSequences = rawTextSequences.Append(CreatePlainTextSequence(prefix, fonts));
-                }
-                    
-                rawTextSequences = rawTextSequences.Concat(Enumerable.Range(0, pepSequence.Length).Select(aaIndex=>peptideFormatter.GetTextSequenceAtAaIndex(DisplayModificationOption.Current, aaIndex)));
-
-                rawTextSequences = rawTextSequences.Concat(peptideFormatter.GetTextSequencesForLinkedPeptides(DisplayModificationOption.Current));
-
-                if (endPep < label.Length)
-                {
-                    string suffix = label.Substring(endPep);
-                    rawTextSequences = rawTextSequences.Append(CreatePlainTextSequence(suffix, fonts));
-                }
-                listTextSequences.AddRange(TextSequence.Coalesce(rawTextSequences));
-            }
+                    Text = run.Text,
+                    Font = fonts.GetFont(run.Style),
+                    Color = run.Color,
+                    IsPlainText = run.IsPlainText
+                }).ToList();
 
             if (g != null)
             {
@@ -324,74 +284,6 @@ namespace pwiz.Skyline.Controls.SeqNode
             return listTextSequences.ToArray();            
         }
 
-        /// <summary>
-        /// Increments a single amino acid index to the next amino acid in its
-        /// text sequence, returning any intervening modification specification.
-        /// </summary>
-        /// <param name="i">Index of the text sequence being considered</param>
-        /// <param name="indexes">Index locations of the amino acid in each text sequence</param>
-        /// <param name="textSequences">List of text sequences for all label types being considered</param>
-        /// <returns>Modification specification between the starting and ending amino acids,
-        ///          or null if none is found</returns>
-        private static string NextAA(int i, int[] indexes, IList<TextSequence> textSequences)
-        {
-            // Return null, if there is no text sequence information for this type
-            if (textSequences[i] == null)
-                return null;
-
-            // Increment the index, and check for modification string after the amino acid
-            int iNext = ++indexes[i];
-            string text = textSequences[i].Text;
-            if (iNext >= text.Length || text[iNext] != '[')
-                return null;
-
-            // Find modification end character
-            int iEndMod = text.IndexOf(']', iNext);
-            // Be unnecessarily safe, and do something reasonable, if no end found
-            if (iEndMod == -1)
-                iEndMod = text.Length - 1;
-            // Increment to the next AA
-            iEndMod++;
-            indexes[i] = iEndMod;
-            // Return the full modification string
-            return text.Substring(iNext, iEndMod - iNext);
-        }
-
-        /// <summary>
-        /// Creates a text sequence with the fully modified peptide sequence text
-        /// and font information for a given label type.
-        /// </summary>
-        private static TextSequence CreateTypeTextSequence(PeptideDocNode nodePep, SrmSettings settings,
-            IsotopeLabelType labelType, ModFontHolder fonts)
-        {
-            var calc = settings.TryGetPrecursorCalc(labelType, nodePep.ExplicitMods);
-            if (calc == null)
-                return null;
-
-            return new TextSequence
-                       {
-                           Text = nodePep.IsProteomic
-                               ? calc.GetModifiedSequence(nodePep.Peptide.Target, SequenceModFormatType.mass_diff_narrow, false).Sequence
-                               : nodePep.CustomMolecule.DisplayName,
-                           Font = fonts.GetModFont(labelType),
-                           Color = ModFontHolder.GetModColor(labelType)
-                       };
-        }
-
-        /// <summary>
-        /// Creates a text sequence with normal font.
-        /// </summary>
-        public static TextSequence CreatePlainTextSequence(string text, ModFontHolder fonts)
-        {
-            return new TextSequence
-                       {
-                           Text = text,
-                           Font = fonts.Plain,
-                           Color = Color.Black,
-                           IsPlainText = true
-                       };
-        }
-        
         protected override int WidthCustom
         {
             get

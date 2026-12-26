@@ -128,8 +128,8 @@ namespace pwiz.Skyline.Model.Ui
         ActionResult CheckItem(string controlId, string item, bool isChecked);
 
         /// <summary>
-        /// Clicks an item of a control's menu: the window's own menu for an empty <paramref name="control"/>,
-        /// else the drop-down or right-click menu of the control named.
+        /// Clicks an item of a control's menu: the window's own menu, or its graph's, for an empty
+        /// <paramref name="control"/>, else the drop-down or right-click menu of the control named.
         /// </summary>
         ActionResult ClickMenuItem(string control, string menuPath);
 

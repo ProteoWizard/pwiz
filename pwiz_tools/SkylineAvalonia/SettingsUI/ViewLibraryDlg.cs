@@ -20,7 +20,10 @@
 
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
 using pwiz.Common.SystemUtil;
@@ -36,6 +39,7 @@ using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineAvalonia.Alerts;
+using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.Graphs;
 
 namespace pwiz.SkylineAvalonia.SettingsUI;
@@ -47,12 +51,10 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 /// a "*"), and graphs the best spectrum of the selected entry with its peaks matched to the fragment ions of
 /// the current settings and the modifications found for the library. Add adds the selected entry to the
 /// document and Add All every entry of the library that matches the document's settings, after saying how
-/// much it will add, optionally associating them with the proteins of the background proteome. Not here:
-/// the dialog that offers to add the library's modifications the document lacks (the entries are matched
-/// with the modifications the document has, as when that dialog is declined), the global q-value cutoff of Add All, upgrading an older background
-/// proteome, the redundant spectra chooser, library details, the chromatograms, ion mobility values, the
-/// modification-mass display, the entry tips and the sequence ruler. The list is not matched to the
-/// document's peptides.
+/// much it will add, optionally associating them with the proteins of the background proteome. A library with
+/// modifications the document and the user's settings lack is opened with the Add Modifications dialog. Not here:
+/// the global q-value cutoff of Add All, the redundant spectra chooser, library details, the chromatograms, ion mobility values, the
+/// modification-mass display, the entry tips and the sequence ruler.
 /// </summary>
 internal sealed class ViewLibraryDlg : Window
 {
@@ -61,7 +63,7 @@ internal sealed class ViewLibraryDlg : Window
 
     private readonly MainWindow _mainWindow;
     private readonly ComboBox _comboLibrary = new() { MinWidth = 300 };
-    private readonly TextBox _textFilter = new() { MinWidth = 140 };
+    private readonly TextBox _textFilter = new() { MinWidth = 110 };
     private readonly ComboBox _comboFilterCategory = new() { MinWidth = 110 };
     private readonly TextBlock _peptideLabel = new() { Text = "Peptide:", Margin = new Thickness(0, 6, 0, 2) };
     private readonly ListBox _listPeptide = new();
@@ -72,6 +74,8 @@ internal sealed class ViewLibraryDlg : Window
     private readonly TextBlock _labelFile = new();
     private readonly TextBlock _labelRT = new();
     private readonly LibraryMatchView _graph = new();
+    // The ions to show, each with whether it is shown and how to show or hide it
+    private readonly List<(ToggleButton Button, Func<bool> IsShown)> _ionButtons = new();
 
     private readonly Button _add = new() { Content = "Add", MinWidth = 80 };
     private readonly Button _addAll = new() { Content = "Add All...", MinWidth = 80 };
@@ -86,6 +90,8 @@ internal sealed class ViewLibraryDlg : Window
     private LibKeyModificationMatcher _matcher = new();
     private int _page;
     private bool _updating;
+    // The settings the list was last matched to
+    private SrmSettings? _shownSettings;
     // As ViewLibraryDlg: the filter text of each filter field, kept as the user flips between them
     private readonly Dictionary<string, string> _filterTextPerCategory = new();
     private string? _previousCategory;
@@ -121,6 +127,7 @@ internal sealed class ViewLibraryDlg : Window
             if (!_updating)
                 UpdateGraph();
         };
+        _listPeptide.ItemTemplate = new FuncDataTemplate<ViewLibraryPepInfo>((_, _) => CreateEntryView(), true);
         _previous.Click += (_, _) => PreviousPage();
         _next.Click += (_, _) => NextPage();
         _graph.DialogOwner = this;
@@ -157,6 +164,9 @@ internal sealed class ViewLibraryDlg : Window
         var graphPanel = new DockPanel { Margin = new Thickness(4, 0, 8, 0) };
         DockPanel.SetDock(spectrumInfo, PanelDock.Top);
         graphPanel.Children.Add(spectrumInfo);
+        var ionButtons = CreateIonButtons();
+        DockPanel.SetDock(ionButtons, PanelDock.Right);
+        graphPanel.Children.Add(ionButtons);
         graphPanel.Children.Add(_graph);
 
         var close = new Button { Content = "Close", IsCancel = true, MinWidth = 80 };
@@ -182,7 +192,12 @@ internal sealed class ViewLibraryDlg : Window
         panel.Children.Add(graphPanel);
         Content = panel;
 
-        Closed += (_, _) => CloseLibrary();
+        _mainWindow.DocumentShown += OnDocumentShown;
+        Closed += (_, _) =>
+        {
+            _mainWindow.DocumentShown -= OnDocumentShown;
+            CloseLibrary();
+        };
 
         // As ViewLibraryDlg: the named library, else the first in the list
         int index = libraryName != null ? _comboLibrary.Items.IndexOf(libraryName) : -1;
@@ -193,7 +208,8 @@ internal sealed class ViewLibraryDlg : Window
             _updating = true;
             _comboLibrary.SelectedIndex = index;
             _updating = false;
-            ChangeSelectedLibrary();
+            // Once this shows, as a library with modifications to add asks about them over it
+            Opened += (_, _) => ChangeSelectedLibrary();
         }
         else
         {
@@ -201,11 +217,42 @@ internal sealed class ViewLibraryDlg : Window
         }
     }
 
+    // The tool bar on the right of the spectrum, which shows and hides ion types and charges
+    private Control CreateIonButtons()
+    {
+        var set = Settings.Default;
+        var panel = new StackPanel { Spacing = 2, Margin = new Thickness(4, 0, 0, 0) };
+        AddIonButton(panel, "A", "A-ions", () => set.ShowAIons, value => set.ShowAIons = value);
+        AddIonButton(panel, "B", "B-ions", () => set.ShowBIons, value => set.ShowBIons = value);
+        AddIonButton(panel, "C", "C-ions", () => set.ShowCIons, value => set.ShowCIons = value);
+        AddIonButton(panel, "X", "X-ions", () => set.ShowXIons, value => set.ShowXIons = value);
+        AddIonButton(panel, "Y", "Y-ions", () => set.ShowYIons, value => set.ShowYIons = value);
+        AddIonButton(panel, "Z", "Z-ions", () => set.ShowZIons, value => set.ShowZIons = value);
+        panel.Children.Add(new Separator());
+        AddIonButton(panel, "1", "Charge 1 ions", () => set.ShowCharge1, value => set.ShowCharge1 = value);
+        AddIonButton(panel, "2", "Charge 2 ions", () => set.ShowCharge2, value => set.ShowCharge2 = value);
+        return panel;
+    }
+
+    private void AddIonButton(Panel panel, string text, string toolTip, Func<bool> isShown, Action<bool> show)
+    {
+        var button = new ToggleButton { Content = text, Width = 26, Padding = new Thickness(0, 3), HorizontalContentAlignment = HorizontalAlignment.Center, IsChecked = isShown() };
+        ToolTip.SetTip(button, toolTip);
+        AutomationProperties.SetName(button, toolTip);
+        button.Click += (_, _) =>
+        {
+            show(button.IsChecked == true);
+            UpdateGraph();
+        };
+        _ionButtons.Add((button, isShown));
+        panel.Children.Add(button);
+    }
+
     /// <summary>
     /// As SkylineWindow.ViewSpectralLibraries: brings the open window forward, else opens one on the
-    /// document's first library. With no library to show, says so.
+    /// library named, or on the document's first. With no library to show, says so.
     /// </summary>
-    public static void ShowFor(MainWindow mainWindow)
+    public static void ShowFor(MainWindow mainWindow, string? libraryName = null)
     {
         if (mainWindow.OwnedWindows.OfType<ViewLibraryDlg>().FirstOrDefault() is { } open)
         {
@@ -218,7 +265,7 @@ internal sealed class ViewLibraryDlg : Window
                 "No libraries to show. Add a library in Settings > Peptide Settings > Library.", MainWindow.AppName);
             return;
         }
-        new ViewLibraryDlg(mainWindow, FirstDocumentLibraryName(mainWindow.Document)).Show(mainWindow);
+        new ViewLibraryDlg(mainWindow, libraryName ?? FirstDocumentLibraryName(mainWindow.Document)).Show(mainWindow);
     }
 
     /// <summary>
@@ -326,26 +373,79 @@ internal sealed class ViewLibraryDlg : Window
     }
 
     /// <summary>
-    /// As ViewLibraryDlg.UpdateViewLibraryDlg: the entries of the library, its modifications matched to
-    /// the document's, and the first page of them, unfiltered.
+    /// As ViewLibraryDlg.UpdateViewLibraryDlg: matches the modifications of the library to the document's, asking
+    /// about those neither the document nor the user's settings have, then shows its entries.
     /// </summary>
-    private void UpdateLibraryContents()
+    private async void UpdateLibraryContents()
     {
-        _matcher = new LibKeyModificationMatcher();
-        var document = _mainWindow.Document;
+        _peptides = null;
+        _currentRange = Array.Empty<int>();
+        _listPeptide.Items.Clear();
+        var library = _selectedLibrary;
+        if (library is not (null or MidasLibrary))
+        {
+            await MatchModifications(library);
+            if (!ReferenceEquals(library, _selectedLibrary))
+                return;
+        }
+        else
+        {
+            _matcher = new LibKeyModificationMatcher();
+        }
+        ShowLibraryContents();
+    }
+
+    /// <summary>
+    /// As ViewLibraryDlg.MatchModifications: the entries are matched with the modifications found for the library,
+    /// with those the user chooses in Add Modifications, or, when that is canceled, with the document's own.
+    /// </summary>
+    private async Task MatchModifications(Library library)
+    {
+        var modificationMatches = new LibraryModificationMatches(Document.Settings, library);
+        _matcher = modificationMatches.Matcher;
+        if (string.IsNullOrEmpty(_matcher.FoundMatches) && modificationMatches.UnmatchedSequences.Count == 0)
+            return;
+        if (modificationMatches.MatchedMods.Count == 0 && modificationMatches.UnmatchedSequences.Count == 0 ||
+            !await new AddModificationsDlg(modificationMatches).ShowDialog<bool>(this))
+        {
+            _matcher.ClearMatches();
+            return;
+        }
+        if (modificationMatches.HasNewMods)
+        {
+            _mainWindow.DocumentWindow.ModifyDocument(LibResources.ViewLibraryDlg_MatchModifications_Add_modifications,
+                modificationMatches.ChangeDocument, modificationMatches.CreateAuditLogEntry);
+            Document.Settings.UpdateDefaultModifications(false);
+        }
+    }
+
+    /// <summary>
+    /// As ViewLibraryDlg.OnDocumentChange: entries are matched again when the document's transition settings or
+    /// modifications change.
+    /// </summary>
+    private void OnDocumentShown(SrmDocument document)
+    {
+        var before = _shownSettings;
+        if (_peptides == null || before == null)
+            return;
+        var modificationsBefore = before.PeptideSettings.Modifications;
+        var modifications = document.Settings.PeptideSettings.Modifications;
+        bool modificationsChanged = !Equals(modificationsBefore, modifications);
+        if (!modificationsChanged && Equals(before.TransitionSettings, document.Settings.TransitionSettings))
+            return;
+        if (modificationsChanged && _matcher.HasMatches)
+            _matcher.UpdateMatches(modificationsBefore, modifications);
+        ShowEntries(_listPeptide.SelectedIndex);
+        UpdateGraph();
+    }
+
+    /// <summary>The entries of the library, the first page of them, unfiltered.</summary>
+    private void ShowLibraryContents()
+    {
         IEnumerable<ViewLibraryPepInfo> pepInfos = Array.Empty<ViewLibraryPepInfo>();
         if (_selectedLibrary != null)
         {
             var library = _selectedLibrary;
-            if (document != null)
-            {
-                _matcher.CreateMatches(document.Settings, library.Keys, Settings.Default.StaticModList,
-                    Settings.Default.HeavyModList, library.Name);
-                // As ViewLibraryDlg.MatchModifications when the user declines to add the library's
-                // modifications to the document: entries are matched with the document's own
-                if (!string.IsNullOrEmpty(_matcher.FoundMatches) || _matcher.UnmatchedSequences.Any())
-                    _matcher.ClearMatches();
-            }
             pepInfos = library.Keys.Select(key => new ViewLibraryPepInfo(key, library.TryGetLibInfo(key, out var libInfo) ? libInfo : null));
         }
         _peptides = new ViewLibraryPepInfoList(pepInfos, _matcher, string.Empty, out var allPeptides);
@@ -444,15 +544,9 @@ internal sealed class ViewLibraryDlg : Window
     /// </summary>
     private void UpdatePage()
     {
-        int start = _page > 0 ? (_page - 1) * PAGE_SIZE : 0;
+        int start = PageStart;
         int end = Math.Min(start + PAGE_SIZE, _currentRange.Count);
-        _updating = true;
-        _listPeptide.Items.Clear();
-        for (int i = start; i < end; i++)
-            _listPeptide.Items.Add(_peptides![_currentRange[i]]);
-        if (_listPeptide.Items.Count > 0)
-            _listPeptide.SelectedIndex = 0;
-        _updating = false;
+        ShowEntries(0);
 
         bool hasPeptides = _peptides == null || _peptides.All(entry => entry.Key.IsProteomicKey);
         var countFormat = hasPeptides ? "Peptides {0} through {1} of {2} total." : "Molecules {0} through {1} of {2} total.";
@@ -465,12 +559,81 @@ internal sealed class ViewLibraryDlg : Window
         UpdateGraph();
     }
 
+    private int PageStart => _page > 0 ? (_page - 1) * PAGE_SIZE : 0;
+
+    /// <summary>
+    /// As ViewLibraryDlg.UpdateListPeptide: the entries of the current page, each with the peptide or molecule it is
+    /// with the document's settings and the modifications found for the library, if it is one.
+    /// </summary>
+    private void ShowEntries(int selectedIndex)
+    {
+        var settings = Document.Settings;
+        _shownSettings = settings;
+        int start = PageStart;
+        int end = Math.Min(start + PAGE_SIZE, _currentRange.Count);
+        _updating = true;
+        _listPeptide.Items.Clear();
+        if (_selectedLibrary != null && _selectedSpec != null && end > start)
+        {
+            var pepMatcher = new ViewLibraryPepMatching(Document, _selectedLibrary, _selectedSpec, _matcher, _peptides);
+            var diff = new SrmSettingsDiff(true, false, true, false, false, false);
+            for (int i = start; i < end; i++)
+            {
+                var pepInfo = _peptides![_currentRange[i]];
+                _listPeptide.Items.Add(pepMatcher.AssociateMatchingPeptide(pepInfo, pepInfo.Key.Adduct, diff));
+            }
+            _listPeptide.SelectedIndex = Math.Clamp(selectedIndex, 0, _listPeptide.Items.Count - 1);
+        }
+        _updating = false;
+    }
+
+    // An entry of the list: the icon of the peptide or molecule it matches, or room for one, and its text.
+    // Views are reused as the list scrolls, so what differs between entries follows the view's entry.
+    private Control CreateEntryView()
+    {
+        var icon = new Image { Width = 16, Height = 16 };
+        var text = new PeptideTextBlock { VerticalAlignment = VerticalAlignment.Center };
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        panel.Children.Add(icon);
+        panel.Children.Add(text);
+        panel.DataContextChanged += (_, _) =>
+        {
+            if (panel.DataContext is not ViewLibraryPepInfo pepInfo)
+                return;
+            icon.Source = pepInfo.PeptideNode == null ? null : NodeIcons.Get(pepInfo.PeptideNode.IsProteomic ? "Peptide" : "Molecule");
+            text.TextRuns = GetTextRuns(pepInfo);
+            // The masses of the modifications, which the list only marks
+            ToolTip.SetTip(panel, pepInfo.AnnotatedDisplayText);
+        };
+        return panel;
+    }
+
+    /// <summary>
+    /// As ViewLibraryDlg.GetTextSequences: a matched entry as the peptide it matches shows in the Targets tree, and
+    /// any other with all of its modified amino acids alike.
+    /// </summary>
+    private IReadOnlyList<PeptideTextRun> GetTextRuns(ViewLibraryPepInfo pepInfo)
+    {
+        if (pepInfo.PeptideNode != null)
+        {
+            var settings = _shownSettings ?? Document.Settings;
+            if (_matcher.HasMatches)
+                settings = settings.ChangePeptideModifications(_ => _matcher.MatcherPepMods);
+            return PeptideFormatter.GetTextRuns(pepInfo.PeptideNode, settings, pepInfo.GetPlainDisplayString(),
+                DisplayModificationOption.NOT_SHOWN).ToList();
+        }
+        return pepInfo.GetUnmatchedTextRuns().ToList();
+    }
+
     /// <summary>
     /// As ViewLibraryDlg.UpdateUI: the best spectrum of the selected entry, its file and retention time,
     /// matched to the ions the user chose to see.
     /// </summary>
     private void UpdateGraph()
     {
+        // The graph's right-click menu chooses the same ions
+        foreach (var (button, isShown) in _ionButtons)
+            button.IsChecked = isShown();
         // As ViewLibraryDlg.UpdateUI: a MIDAS library has no sequences to add
         bool isSequenceLibrary = _selectedLibrary != null && _selectedLibrary is not MidasLibrary;
         _addAll.IsEnabled = isSequenceLibrary;
@@ -513,7 +676,7 @@ internal sealed class ViewLibraryDlg : Window
         if (pepInfo.Target == null)
             return pepInfo.DisplayText;
         if (pepInfo.Key.IsProteomicKey)
-            return pepInfo.Target.DisplayName + ", Charge " + pepInfo.Charge.ToString(CultureInfo.CurrentCulture);
+            return pepInfo.UnmodifiedTargetText + ", Charge " + pepInfo.Charge.ToString(CultureInfo.CurrentCulture);
         return pepInfo.Target.DisplayName + pepInfo.Adduct;
     }
 
@@ -556,9 +719,10 @@ internal sealed class ViewLibraryDlg : Window
     /// <summary>
     /// As ViewLibraryDlg.EnsureBackgroundProteome: with Associate proteins checked, the library's own protein
     /// groups when it has protein q-values, else the document's background proteome, which must exist and,
-    /// for Add All, be digested.
+    /// for Add All, may be upgraded.
     /// </summary>
-    private bool EnsureBackgroundProteome(SrmDocument document, ViewLibraryPepMatching pepMatcher, bool ensureDigested)
+    private async Task<bool> EnsureBackgroundProteome(SrmDocument document, ViewLibraryPepMatching pepMatcher, bool ensureDigested,
+        AuditLogEntryCreatorList entryCreators)
     {
         if (!AssociateProteins)
             return true;
@@ -573,28 +737,8 @@ internal sealed class ViewLibraryDlg : Window
             _ = MessageDlg.Show(this, "A background proteome is required to associate proteins.");
             return false;
         }
-        if (ensureDigested)
-        {
-            bool digested;
-            try
-            {
-                using var proteomeDb = backgroundProteome.OpenProteomeDb();
-                digested = proteomeDb.IsDigested();
-            }
-            catch (Exception e)
-            {
-                _ = MessageDlg.Show(this, TextUtil.LineSeparate(string.Format(CultureInfo.CurrentCulture,
-                    "An error occurred while trying to process the file {0}.", backgroundProteome.DatabasePath), e.Message));
-                return false;
-            }
-            if (!digested)
-            {
-                _ = MessageDlg.Show(this, string.Format(CultureInfo.CurrentCulture,
-                    "The background proteome {0} is in an older format. Upgrade it in Skyline to associate proteins.",
-                    backgroundProteome.Name));
-                return false;
-            }
-        }
+        if (ensureDigested && !await BackgroundProteomeUpgrade.EnsureDigested(this, backgroundProteome, entryCreators))
+            return false;
         pepMatcher.SetBackgroundProteome(backgroundProteome);
         return true;
     }
@@ -620,10 +764,9 @@ internal sealed class ViewLibraryDlg : Window
             }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
-    private static AuditLogEntry CreateAddPeptideEntry(SrmDocumentPair docPair, MessageType type, params object[] args)
+    private static AuditLogEntry CreateAddPeptideEntry(SrmDocumentPair docPair, MessageType type, AuditLogEntryCreatorList entryCreators,
+        params object[] args)
     {
-        var entryCreators = new AuditLogEntryCreatorList();
-        entryCreators.Add(AuditLogEntry.SettingsLogFunction);
         return AuditLogEntry.CreateSimpleEntry(type, docPair.NewDocumentType, args).Merge(docPair, entryCreators);
     }
 
@@ -639,10 +782,10 @@ internal sealed class ViewLibraryDlg : Window
         {
             return;
         }
-        WithLibraryInSettings(startingDocument => AddPeptide(startingDocument, pepInfo));
+        WithLibraryInSettings(startingDocument => _ = AddPeptide(startingDocument, pepInfo));
     }
 
-    private void AddPeptide(SrmDocument startingDocument, ViewLibraryPepInfo pepInfo)
+    private async Task AddPeptide(SrmDocument startingDocument, ViewLibraryPepInfo pepInfo)
     {
         // Open m/z limitations without allowing doc node tree to change, since that can take
         // seconds to achieve in a large document.
@@ -651,7 +794,9 @@ internal sealed class ViewLibraryDlg : Window
             .ChangeTransitionFullScan(fs => fs.ChangeAcquisitionMethod(FullScanAcquisitionMethod.None, null)));
         var matcher = _matcher;
         var pepMatcher = new ViewLibraryPepMatching(broadRangeDocument, _selectedLibrary, _selectedSpec, matcher, _peptides);
-        if (!EnsureBackgroundProteome(startingDocument, pepMatcher, false))
+        var entryCreators = new AuditLogEntryCreatorList();
+        entryCreators.Add(AuditLogEntry.SettingsLogFunction);
+        if (!await EnsureBackgroundProteome(startingDocument, pepMatcher, false, entryCreators))
             return;
 
         var nodePepMatched = pepMatcher.MatchSinglePeptide(pepInfo);
@@ -713,7 +858,7 @@ internal sealed class ViewLibraryDlg : Window
                     return newDoc;
                 var modsNew = matcher.GetDocModifications(newDoc);
                 return newDoc.ChangeSettings(newDoc.Settings.ChangePeptideModifications(_ => modsNew));
-            }, docPair => CreateAddPeptideEntry(docPair, MessageType.added_peptide_from_library,
+            }, docPair => CreateAddPeptideEntry(docPair, MessageType.added_peptide_from_library, entryCreators,
                 nodePepMatched.AuditLogText, libraryName));
             documentWindow.SelectedPath = selectedPath;
             Document.Settings.UpdateDefaultModifications(true, true);
@@ -729,10 +874,10 @@ internal sealed class ViewLibraryDlg : Window
     {
         if (_selectedLibrary == null || _selectedSpec == null || _peptides == null)
             return;
-        WithLibraryInSettings(AddAllPeptides);
+        WithLibraryInSettings(startingDocument => _ = AddAllPeptides(startingDocument));
     }
 
-    private void AddAllPeptides(SrmDocument startingDocument)
+    private async Task AddAllPeptides(SrmDocument startingDocument)
     {
         var matcher = _matcher;
         var startingDocumentImplicitMods = startingDocument;
@@ -742,7 +887,9 @@ internal sealed class ViewLibraryDlg : Window
                 startingDocument.Settings.ChangePeptideModifications(_ => matcher.SafeMergeImplicitMods(startingDocument)));
         }
         var pepMatcher = new ViewLibraryPepMatching(startingDocumentImplicitMods, _selectedLibrary, _selectedSpec, matcher, _peptides);
-        if (!EnsureBackgroundProteome(startingDocument, pepMatcher, true))
+        var entryCreators = new AuditLogEntryCreatorList();
+        entryCreators.Add(AuditLogEntry.SettingsLogFunction);
+        if (!await EnsureBackgroundProteome(startingDocument, pepMatcher, true, entryCreators))
             return;
         var documentWindow = _mainWindow.DocumentWindow;
         pepMatcher.AddAllPeptidesSelectedPath = documentWindow.SelectedPath;
@@ -751,46 +898,52 @@ internal sealed class ViewLibraryDlg : Window
         bool associateProteins = AssociateProteins;
         var libraryName = _selectedSpec!.Name;
 
-        _addAll.IsEnabled = _add.IsEnabled = false;
-        _peptideCount.Text = hasSmallMolecules
-            ? "Matching molecules to the current document settings"
-            : "Matching peptides to the current document settings";
-        Task.Run(() => pepMatcher.MatchAllPeptides(new SilentLongWaitBroker(CancellationToken.None))).ContinueWith(matchTask =>
+        if (!await PerformAddWork(hasSmallMolecules ? "Matching Molecules" : "Matching Peptides",
+                hasSmallMolecules
+                    ? "Matching molecules to the current document settings"
+                    : "Matching peptides to the current document settings",
+                pepMatcher.MatchAllPeptides))
         {
-            UpdatePage();
-            if (matchTask.Exception != null)
-            {
-                _ = MessageDlg.Show(this, matchTask.Exception.GetBaseException().Message);
+            return;
+        }
+        if (pepMatcher.MatchedPeptideCount == 0)
+        {
+            _ = MessageDlg.Show(this, "No peptides match the current document settings.");
+            return;
+        }
+        WithDuplicateProteinFilter(pepMatcher, false, async () =>
+        {
+            if (!await PerformAddWork(hasSmallMolecules ? "Adding Molecules" : "Adding Peptides", string.Empty, pepMatcher.AddAllMatchedPeptides))
                 return;
-            }
-            if (pepMatcher.MatchedPeptideCount == 0)
-            {
-                _ = MessageDlg.Show(this, "No peptides match the current document settings.");
+            var newDocument = pepMatcher.DocAllPeptides;
+            if (newDocument == null)
                 return;
-            }
-            WithDuplicateProteinFilter(pepMatcher, false, () =>
-            {
-                _addAll.IsEnabled = _add.IsEnabled = false;
-                Task.Run(() => pepMatcher.AddAllMatchedPeptides(new SilentLongWaitBroker(CancellationToken.None))).ContinueWith(addTask =>
-                {
-                    UpdateGraph();
-                    if (addTask.Exception != null)
-                    {
-                        _ = MessageDlg.Show(this, addTask.Exception.GetBaseException().Message);
-                        return;
-                    }
-                    var newDocument = pepMatcher.DocAllPeptides;
-                    if (newDocument == null)
-                        return;
-                    ConfirmAddAll(startingDocument, newDocument, pepMatcher, peptidesCount, hasSmallMolecules,
-                        associateProteins, libraryName);
-                }, TaskScheduler.FromCurrentSynchronizationContext());
-            });
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+            ConfirmAddAll(startingDocument, newDocument, pepMatcher, peptidesCount, hasSmallMolecules,
+                associateProteins, libraryName, entryCreators);
+        });
+    }
+
+    /// <summary>Does work of Add All apart from the window. False when the user cancels it, or it fails, which is said.</summary>
+    private async Task<bool> PerformAddWork(string title, string message, Action<ILongWaitBroker> performWork)
+    {
+        _addAll.IsEnabled = _add.IsEnabled = false;
+        try
+        {
+            return await LongWaitDlg.PerformWork(this, title, message, performWork);
+        }
+        catch (Exception x)
+        {
+            _ = MessageDlg.Show(this, x.GetBaseException().Message);
+            return false;
+        }
+        finally
+        {
+            UpdateGraph();
+        }
     }
 
     private void ConfirmAddAll(SrmDocument startingDocument, SrmDocument newDocument, ViewLibraryPepMatching pepMatcher,
-        int peptidesCount, bool hasSmallMolecules, bool associateProteins, string libraryName)
+        int peptidesCount, bool hasSmallMolecules, bool associateProteins, string libraryName, AuditLogEntryCreatorList entryCreators)
     {
         var numMatchedPeptides = pepMatcher.MatchedPeptideCount;
         var peptideCountDiff = newDocument.MoleculeCount - startingDocument.MoleculeCount;
@@ -863,7 +1016,7 @@ internal sealed class ViewLibraryDlg : Window
                 if (modsNew == null)
                     return newDoc;
                 return newDoc.ChangeSettings(newDoc.Settings.ChangePeptideModifications(_ => modsNew));
-            }, docPair => CreateAddPeptideEntry(docPair, MessageType.added_all_peptides_from_library,
+            }, docPair => CreateAddPeptideEntry(docPair, MessageType.added_all_peptides_from_library, entryCreators,
                 matcher.MatchedPeptideCount, libraryName));
             documentWindow.SelectedPath = selectedPath;
             Document.Settings.UpdateDefaultModifications(true, true);

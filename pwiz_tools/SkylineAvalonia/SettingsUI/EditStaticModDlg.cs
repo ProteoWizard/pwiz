@@ -34,8 +34,8 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 /// Modification, Edit Isotope Modification): its name, the amino acids and the terminus it applies to, and
 /// either a chemical formula, the atoms that are labeled (isotope modifications only), or monoisotopic and
 /// average masses. A structural modification may be variable; an isotope modification has a relative
-/// retention time. Typing or choosing the name of a Unimod modification fills in the rest. The neutral losses
-/// of a modification are kept as they are and cannot be edited. Closing with OK gives the modification;
+/// retention time. Typing or choosing the name of a Unimod modification fills in the rest. Loss >> shows the
+/// neutral losses of a structural modification, to add, edit and delete. Closing with OK gives the modification;
 /// Cancel gives null.
 /// </summary>
 internal sealed class EditStaticModDlg : Window
@@ -47,7 +47,6 @@ internal sealed class EditStaticModDlg : Window
     private readonly StaticMod? _original;
     private readonly IReadOnlyList<StaticMod> _existing;
     private readonly bool _heavy;
-    private IList<FragmentLoss>? _losses;
     private bool _filling;
 
     private readonly TextBox _name = new() { Width = 300 };
@@ -63,6 +62,12 @@ internal sealed class EditStaticModDlg : Window
     private readonly TextBox _monoMass = new() { Width = 120 };
     private readonly TextBox _averageMass = new() { Width = 120 };
     private readonly ComboBox _relativeRT = new() { MinWidth = 160 };
+    private readonly Button _showLoss = new() { HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly StackPanel _lossPanel = new() { Spacing = 3 };
+    private readonly ListBox _losses = new() { Height = 80 };
+    private readonly Button _addLoss = new() { Content = "Add neutral loss" };
+    private readonly Button _editLoss = new() { Content = "Edit neutral loss" };
+    private readonly Button _deleteLoss = new() { Content = "Delete neutral loss" };
 
     public EditStaticModDlg(StaticMod? modification, IEnumerable<StaticMod> existing, bool heavy)
     {
@@ -90,6 +95,8 @@ internal sealed class EditStaticModDlg : Window
         uniModNames.Sort(StringComparer.CurrentCultureIgnoreCase);
         _uniMod.ItemsSource = uniModNames;
 
+        ShowLoss = false;
+        UpdateLossButtons();
         if (modification != null)
         {
             _name.Text = modification.Name;
@@ -122,6 +129,8 @@ internal sealed class EditStaticModDlg : Window
         AddField(panel, "Average mass:", _averageMass);
         if (heavy)
             AddField(panel, "Relative retention time:", _relativeRT);
+        else
+            AddLossControls(panel);
 
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
         ok.Click += (_, _) => OkDialog();
@@ -163,12 +172,89 @@ internal sealed class EditStaticModDlg : Window
             _monoMass.Text = showMasses ? FormatMass(modification.MonoisotopicMass) : string.Empty;
             _averageMass.Text = showMasses ? FormatMass(modification.AverageMass) : string.Empty;
             _relativeRT.SelectedItem = modification.RelativeRT.GetLocalizedString();
-            _losses = modification.Losses;
+            SetLosses(modification.Losses ?? Array.Empty<FragmentLoss>());
+            ShowLoss = !_heavy && modification.HasLoss;
         }
         finally
         {
             _filling = false;
         }
+    }
+
+    private void AddLossControls(Panel panel)
+    {
+        _showLoss.Margin = new Thickness(0, 8, 0, 0);
+        _showLoss.Click += (_, _) => ShowLoss = !ShowLoss;
+        _losses.SelectionChanged += (_, _) => UpdateLossButtons();
+        _addLoss.Click += (_, _) => _ = AddLoss();
+        _editLoss.Click += (_, _) => _ = EditLoss();
+        _deleteLoss.Click += (_, _) => DeleteLoss();
+        var buttons = new WrapPanel();
+        foreach (var button in new[] { _addLoss, _editLoss, _deleteLoss })
+        {
+            button.Margin = new Thickness(0, 0, 4, 4);
+            buttons.Children.Add(button);
+        }
+        _lossPanel.Children.Add(new TextBlock { Text = "Losses:", Margin = new Thickness(0, 6, 0, 0) });
+        _lossPanel.Children.Add(_losses);
+        _lossPanel.Children.Add(buttons);
+        panel.Children.Add(_showLoss);
+        panel.Children.Add(_lossPanel);
+    }
+
+    /// <summary>Whether the losses show, as Skyline's Loss >> button shows and hides them.</summary>
+    private bool ShowLoss
+    {
+        get => _lossPanel.IsVisible;
+        set
+        {
+            _lossPanel.IsVisible = value;
+            _showLoss.Content = value ? "Loss <<" : "Loss >>";
+        }
+    }
+
+    private List<FragmentLoss> Losses => _losses.Items.OfType<FragmentLoss>().ToList();
+
+    private void SetLosses(IEnumerable<FragmentLoss> losses, FragmentLoss? selected = null)
+    {
+        _losses.Items.Clear();
+        foreach (var loss in FragmentLoss.SortByMz(losses.ToArray()))
+            _losses.Items.Add(loss);
+        _losses.SelectedItem = selected;
+        UpdateLossButtons();
+    }
+
+    private void UpdateLossButtons()
+    {
+        _editLoss.IsEnabled = _deleteLoss.IsEnabled = _losses.SelectedItem != null;
+    }
+
+    private async Task AddLoss()
+    {
+        var losses = Losses;
+        var loss = await new EditFragmentLossDlg(null, losses).ShowDialog<FragmentLoss?>(this);
+        if (loss != null)
+            SetLosses(losses.Append(loss), loss);
+    }
+
+    private async Task EditLoss()
+    {
+        if (_losses.SelectedItem is not FragmentLoss lossEdit)
+            return;
+        var losses = Losses;
+        losses.Remove(lossEdit);
+        var loss = await new EditFragmentLossDlg(lossEdit, losses).ShowDialog<FragmentLoss?>(this);
+        if (loss != null)
+            SetLosses(losses.Append(loss), loss);
+    }
+
+    private void DeleteLoss()
+    {
+        int indexSelected = _losses.SelectedIndex;
+        if (indexSelected < 0)
+            return;
+        _losses.Items.RemoveAt(indexSelected);
+        _losses.SelectedIndex = Math.Min(indexSelected, _losses.Items.Count - 1);
     }
 
     private static string FormatMass(double? mass) => mass?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
@@ -254,7 +340,7 @@ internal sealed class EditStaticModDlg : Window
         var labelAtoms = formula == null ? GetLabelAtoms() : LabelAtoms.None;
         double? monoMass = null;
         double? avgMass = null;
-        var losses = _losses != null && _losses.Count > 0 ? _losses : null;
+        IList<FragmentLoss>? losses = Losses.Count > 0 ? Losses : null;
         if (formula != null)
         {
             try

@@ -19,6 +19,7 @@
  */
 
 using System.Globalization;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -437,6 +438,9 @@ internal sealed class FormControls
 
     private static string TextOf(Control control)
     {
+        // The name given a control for assistive technology, as a button whose text is a single letter has
+        if (AutomationProperties.GetName(control) is { Length: > 0 } name)
+            return name;
         var text = control switch
         {
             TabItem tab => TextOfContent(tab.Header),

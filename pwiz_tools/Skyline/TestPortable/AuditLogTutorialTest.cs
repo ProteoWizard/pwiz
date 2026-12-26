@@ -266,7 +266,7 @@ namespace pwiz.SkylineTestPortable
 
             // WinForms Skyline expands the precursors of the peptide from its Edit menu
             if (UiName != UI_WINFORMS)
-                Completed(App.ClickMainMenuItem("View > Expand All"));
+                Completed(App.ClickMainMenuItem("Edit > Expand All > Precursors"));
             TakeScreenshot(FindWindow(TARGETS_FORM), 6, 245, 281);
         }
 

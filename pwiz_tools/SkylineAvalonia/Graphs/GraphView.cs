@@ -175,7 +175,8 @@ internal abstract class GraphView : PlotView, ILiveReport
                 XAxisTitle = Plot.Axes.Bottom.Label.Text ?? string.Empty,
                 YAxisTitle = Plot.Axes.Left.Label.Text ?? string.Empty,
                 Curves = DescribeCurves(),
-                Labels = annotations.OfType<GraphText>().Select(text => text.Text).ToList()
+                Labels = Plot.GetPlottables().OfType<PointLabelPlot>().SelectMany(plot => plot.Labels)
+                    .Concat(annotations.OfType<GraphText>().Select(text => text.Text)).ToList()
             }
         };
     }

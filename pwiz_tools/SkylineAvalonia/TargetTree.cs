@@ -31,6 +31,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
+using pwiz.SkylineAvalonia.Controls;
 
 namespace pwiz.SkylineAvalonia;
 
@@ -237,15 +238,17 @@ internal sealed class TargetTree : UserControl
         }
     }
 
-    /// <summary>Expands or collapses every node, keeping the selection.</summary>
-    public void SetExpandedAll(bool expanded)
+    /// <summary>
+    /// Collapses the nodes at a depth and under it, so 1 collapses the proteins, 2 the peptides and 3 the precursors,
+    /// keeping the selected nodes which still show selected.
+    /// </summary>
+    public void CollapseFromDepth(int depth)
     {
         var selected = SelectedNodes;
         foreach (var root in _roots)
-            root.SetExpandedAll(expanded);
+            root.CollapseFromDepth(depth);
         ShowExpandedRows();
-        // Collapsing hides selected nodes under the top level; select what still shows
-        Select(selected.Where(node => expanded || node.Depth == 0).ToList());
+        Select(selected.Where(node => node.Depth < depth).ToList());
     }
 
     /// <summary>
@@ -366,7 +369,7 @@ internal sealed class TargetTree : UserControl
         {
             VerticalAlignment = VerticalAlignment.Center,
             Padding = new Thickness(0, 0, ANNOTATION_WIDTH, 0),
-            [!TextBlock.TextProperty] = new Binding(nameof(TargetNode.Text)),
+            [!PeptideTextBlock.TextRunsProperty] = new Binding(nameof(TargetNode.TextRuns)),
             [!AnnotatedText.HasAnnotationsProperty] = new Binding(nameof(TargetNode.HasAnnotations)),
             [!AnnotatedText.AnnotationBrushProperty] = new Binding(nameof(TargetNode.AnnotationBrush)),
         });
@@ -377,7 +380,7 @@ internal sealed class TargetTree : UserControl
     /// A node's text, with the triangle Skyline draws at the top right corner of the text of a node with
     /// annotations. The triangle is drawn where the text ends, whatever width the row gives the text.
     /// </summary>
-    private sealed class AnnotatedText : TextBlock
+    private sealed class AnnotatedText : PeptideTextBlock
     {
         public static readonly StyledProperty<bool> HasAnnotationsProperty =
             AvaloniaProperty.Register<AnnotatedText, bool>(nameof(HasAnnotations));
@@ -388,8 +391,6 @@ internal sealed class TargetTree : UserControl
         {
             AffectsRender<AnnotatedText>(HasAnnotationsProperty, AnnotationBrushProperty);
         }
-
-        protected override Type StyleKeyOverride => typeof(TextBlock);
 
         public bool HasAnnotations
         {

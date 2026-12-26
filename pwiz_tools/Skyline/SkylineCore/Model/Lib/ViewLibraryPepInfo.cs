@@ -19,6 +19,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using pwiz.Common.Collections;
@@ -71,6 +72,29 @@ namespace pwiz.Skyline.Model.Lib
                 }
                 return DisplayText;
             } 
+        }
+
+        /// <summary>
+        /// The text of an entry which matches no peptide of the document: without modification masses, and with each
+        /// modified amino acid in the style of a modified one.
+        /// </summary>
+        public IEnumerable<PeptideTextRun> GetUnmatchedTextRuns()
+        {
+            var text = AnnotatedDisplayText;
+            if (!IsModified)
+                return new[] { new PeptideTextRun(text, PeptideTextStyle.plain, Color.Black) };
+            var runs = new List<PeptideTextRun>();
+            for (int i = 0; i < text.Length; i++)
+            {
+                bool isMod = i < text.Length - 1 && text[i + 1] == '[';
+                runs.Add(new PeptideTextRun(text.Substring(i, 1), isMod ? PeptideTextStyle.light : PeptideTextStyle.plain, Color.Black));
+                if (!isMod)
+                    continue;
+                i = text.IndexOf(']', i);
+                if (i == -1)
+                    break;
+            }
+            return PeptideTextRun.Coalesce(runs);
         }
 
         /// <summary>
