@@ -35,9 +35,11 @@ using pwiz.Skyline.Alerts;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls.Clustering;
 using pwiz.Skyline.Model.Databinding;
+using pwiz.Skyline.Model.Databinding.Clustering;
 using pwiz.Skyline.Model.Databinding.Collections;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 // This code is associated with the DocumentGrid.
 
@@ -807,7 +809,7 @@ namespace pwiz.Skyline.Controls.Databinding
                 BindingListSource.ClusteringSpec, DataGridView.ReportColorScheme);
         }
 
-        public bool ShowHeatMap()
+        public void ShowHeatMap()
         {
             var formGroup = FormGroup.FromControl(this);
             var heatMap = formGroup.SiblingForms.OfType<HeatMapGraph>().FirstOrDefault();
@@ -816,17 +818,15 @@ namespace pwiz.Skyline.Controls.Databinding
                 heatMap.OwnerGridForm = DataboundGridForm;
                 heatMap.RefreshData();
                 heatMap.Activate();
-                return true;
+                return;
             }
             heatMap = new HeatMapGraph
             {
                 SkylineWindow = DataSchemaSkylineWindow,
                 OwnerGridForm = DataboundGridForm,
             };
-            heatMap.RefreshData();
-
             formGroup.ShowSibling(heatMap);
-            return true;
+            heatMap.RefreshData();
         }
 
         private void boundDataGridView_DataBindingComplete(object sender, DataGridViewBindingCompleteEventArgs e)

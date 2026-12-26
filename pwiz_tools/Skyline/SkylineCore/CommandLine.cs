@@ -20,6 +20,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -54,41 +55,23 @@ using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Model.Results.Spectra;
 using pwiz.Skyline.Model.Serialization;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline
 {
     /// <summary>
-    /// Abstraction for document-level file operations (open, new, save) used by
-    /// CommandLine. Default implementation wraps existing CommandLine methods.
-    /// Override for SkylineWindow-hosted execution (MCP) to delegate to UI methods
-    /// with LongWaitDlg progress.
+    /// Runs a command line. By default, this behaves as it should in a process which exists to run the command. The
+    /// init properties and the virtual members are what is different for a command which runs inside of Skyline.
     /// </summary>
-    public interface IDocumentOperations
-    {
-        /// <summary>
-        /// True if the host has unsaved changes that would be lost by opening
-        /// or creating a new document. Always false for CLI mode (no dirty tracking).
-        /// </summary>
-        bool Dirty { get; }
-
-        SrmDocument OpenDocument(string skylineFile);
-        SrmDocument NewDocument(string skylineFile, bool overwrite);
-
-        /// <summary>
-        /// Returns false if operation is canceled by the user. Otherwise, it throws
-        /// an exception if there is a true failure, like an IOException.
-        /// </summary>
-        bool SaveDocument(SrmDocument doc, string saveFile);
-    }
-
-    public class CommandLine : IDisposable, IDocumentOperations/*, IRemoteAccountUserInteraction*/
+    public class CommandLine : IDisposable
     {
         private CommandStatusWriter _out;
 
         private SrmDocument _doc;
+        // What IsDocumentModified compares the document to. Changes made before this do not matter.
+        private SrmDocument _baselineDocument;
         private string _skylineFile;
 
         private ExportCommandProperties _exportProperties;
@@ -111,17 +94,43 @@ namespace pwiz.Skyline
                  message.StartsWith(Resources.CommandStatusWriter_WriteLine_Error_, StringComparison.CurrentCulture));
         }
 
+        public CommandLine() : this(new CommandStatusWriter(new StringWriter()))
+        {
+        }
+
         public CommandLine(CommandStatusWriter output, SrmDocument doc = null, string skylineFile = null)
         {
             _out = output;
-            _doc = doc;
+            _doc = _baselineDocument = doc;
             _skylineFile = skylineFile;
-            DocumentOperations = this;
         }
 
+        /// <summary>
+        /// True if the process exists to run this command, so that the command may change things which affect the whole
+        /// process, such as its culture. False if other things are going on in the process.
+        /// </summary>
+        public bool OwnsProcess { get; init; } = true;
+
+        /// <summary>
+        /// True to write the usage instructions when the arguments did not ask for anything to be done, instead of only
+        /// saying so.
+        /// </summary>
+        public bool ShowUsageIfNothingDone { get; init; } = true;
+
         public SrmDocument Document { get { return _doc; } }
+
+        /// <summary>
+        /// True if commands have changed the document since it was opened, or since the last
+        /// <see cref="ResetBaselineDocument"/>. Loading a document does not change it.
+        /// </summary>
+        public bool IsDocumentModified => _doc != null && !ReferenceEquals(_doc, _baselineDocument);
+
+        protected void ResetBaselineDocument()
+        {
+            _baselineDocument = _doc;
+        }
+
         public ImportPeptideSearch ImportPeptideSearch { get; private set; }
-        public IDocumentOperations DocumentOperations { get; set; }
 
         /// <summary>
         /// When set, long-running command operations mirror their progress to this broker and honor its
@@ -129,6 +138,66 @@ namespace pwiz.Skyline
         /// command under. Null for a headless command line (text-only progress, nothing to cancel).
         /// </summary>
         public IProgressMonitor LongWaitBroker { get; set; }
+
+        /// <summary>
+        /// True if there are unsaved changes which opening or creating a document would lose.
+        /// </summary>
+        protected virtual bool IsDirty => false;
+
+        /// <summary>
+        /// Returns the document, or null after writing an error.
+        /// </summary>
+        protected virtual SrmDocument OpenDocument(string skylineFile)
+        {
+            return OpenSkyFile(skylineFile) ? _doc : null;
+        }
+
+        /// <summary>
+        /// Returns the document, or null after writing an error.
+        /// </summary>
+        /// <param name="skylineFile">Path to create the document at, or null for a document which has no path yet</param>
+        /// <param name="overwrite">True to replace a file which exists</param>
+        protected virtual SrmDocument NewDocument(string skylineFile, bool overwrite)
+        {
+            if (skylineFile == null)
+            {
+                _out.WriteLine(Resources.Error___0_, new ValueMissingException(CommandArgs.ARG_NEW).Message);
+                return null;
+            }
+            return NewSkyFile(skylineFile, overwrite) ? _doc : null;
+        }
+
+        /// <summary>
+        /// Returns the document for a command which neither opens nor creates one, or null if there is none.
+        /// </summary>
+        protected virtual SrmDocument GetCurrentDocument(CommandArgs commandArgs)
+        {
+            return _doc;
+        }
+
+        /// <summary>
+        /// Returns false if the user canceled. Any other failure is an exception.
+        /// </summary>
+        protected virtual bool SaveDocument(CommandArgs commandArgs, string saveFile)
+        {
+            SaveDocument(_doc, saveFile, _out);
+            return true;
+        }
+
+        private void ReportNothingWasDone(CommandArgs commandArgs)
+        {
+            if (ShowUsageIfNothingDone)
+                commandArgs.Usage();
+            else
+                _out.WriteLine(SkylineResources.CommandLine_ReportNothingWasDone_The_command_did_not_specify_anything_to_do_);
+        }
+
+        // An export which is canceled just stops, so this has to be called before its file is committed.
+        private void ThrowIfCanceled()
+        {
+            if (LongWaitBroker?.IsCanceled == true)
+                throw new OperationCanceledException();
+        }
 
         // Builds a progress monitor for a long-running command operation, wired to LongWaitBroker so that -- when the
         // command runs under a LongWaitDlg (IJsonToolService.RunCommand) -- progress reaches the dialog and its Cancel
@@ -138,37 +207,27 @@ namespace pwiz.Skyline
             return new CommandProgressMonitor(_out, status, warnOnImportFailure, secondsBetweenStatusUpdates, LongWaitBroker);
         }
 
-        public CommandLine()
-            : this(new CommandStatusWriter(new StringWriter()))
-        {
-        }
-
         public ResultsMemoryDocumentContainer DocContainer { get; private set; }
 
-        public int Run(string[] args, bool withoutUsage = false, bool test = false)
+        public int Run(string[] args, bool test = false)
         {
-            // --culture sets the process-wide culture, so restore it for callers that run more than one command
-            // in the same process (the Skyline MCP, the Immediate Window and batch commands).
-            var originalCulture = LocalizationHelper.CurrentCulture;
-            var originalUICulture = LocalizationHelper.CurrentUICulture;
+            // --culture applies only to its own command, and this thread may go on to do other things.
             var originalThreadCulture = Thread.CurrentThread.CurrentCulture;
             var originalThreadUICulture = Thread.CurrentThread.CurrentUICulture;
             try
             {
-                return RunAndReconcileStatus(args, withoutUsage, test);
+                return RunAndReconcileStatus(args, test);
             }
             finally
             {
-                LocalizationHelper.CurrentCulture = originalCulture;
-                LocalizationHelper.CurrentUICulture = originalUICulture;
                 Thread.CurrentThread.CurrentCulture = originalThreadCulture;
                 Thread.CurrentThread.CurrentUICulture = originalThreadUICulture;
             }
         }
 
-        private int RunAndReconcileStatus(string[] args, bool withoutUsage, bool test)
+        private int RunAndReconcileStatus(string[] args, bool test)
         {
-            var exitStatus = RunInner(args, withoutUsage);
+            var exitStatus = RunInner(args);
 
             // Handle cases where the error reporting and exit code are out of synch
             // TODO: Add testing that fails when these happen and fix the causes
@@ -194,15 +253,13 @@ namespace pwiz.Skyline
             return exitStatus;
         }
 
-        private int RunInner(string[] args, bool withoutUsage = false)
+        private int RunInner(string[] args)
         {
-            //RemoteSession.RemoteAccountUserInteraction = this;
-
             _importedResults = false;
 
             var commandArgs = new CommandArgs(_out, _doc != null);
 
-            if(!commandArgs.ParseArgs(args))
+            if (!commandArgs.ParseArgs(args))
             {
                 if (commandArgs.UsageShown)
                 {
@@ -216,6 +273,29 @@ namespace pwiz.Skyline
                 return ProgramContext.EXIT_CODE_FAILURE_TO_START;
             }
 
+            if (!OwnsProcess || commandArgs.Culture == null)
+                return ExecuteCommand(commandArgs);
+
+            var originalCulture = LocalizationHelper.CurrentCulture;
+            var originalUICulture = LocalizationHelper.CurrentUICulture;
+            try
+            {
+                LocalizationHelper.CurrentCulture = LocalizationHelper.CurrentUICulture = commandArgs.Culture;
+                return ExecuteCommand(commandArgs);
+            }
+            finally
+            {
+                LocalizationHelper.CurrentCulture = originalCulture;
+                LocalizationHelper.CurrentUICulture = originalUICulture;
+            }
+        }
+
+        /// <summary>
+        /// Does what the arguments ask for, and returns the exit code. The thread already has the culture requested
+        /// with --culture.
+        /// </summary>
+        protected virtual int ExecuteCommand(CommandArgs commandArgs)
+        {
             if (!string.IsNullOrEmpty(commandArgs.LogFile))
             {
                 var oldOut = _out;
@@ -278,8 +358,8 @@ namespace pwiz.Skyline
             }
             if (!commandArgs.RequiresSkylineDocument)
             {
-                if (!anyAction && !withoutUsage)
-                    commandArgs.Usage();
+                if (!anyAction)
+                    ReportNothingWasDone(commandArgs);
 
                 // Exit quietly because Run(args[]) ran successfully. No work with a skyline document was called for.
                 return ProgramContext.EXIT_CODE_SUCCESS;
@@ -287,7 +367,7 @@ namespace pwiz.Skyline
 
             var skylineFile = commandArgs.SkylineFile;
             bool switchingDocument = skylineFile != null || commandArgs.CreateNewFile;
-            if (switchingDocument && !commandArgs.DiscardChanges && DocumentOperations.Dirty)
+            if (switchingDocument && !commandArgs.DiscardChanges && IsDirty)
             {
                 _out.WriteLine(SkylineResources.CommandLine_RunInner_Error__The_document_has_unsaved_changes__Use___save____out__or___discard_changes_before___new_or___in_);
                 return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
@@ -298,30 +378,39 @@ namespace pwiz.Skyline
                 if (!commandArgs.CreateNewFile)
                     _out.WriteLine(Resources.CommandLine_OpenSkyFile_Opening_file___);
                 _doc = commandArgs.CreateNewFile
-                    ? DocumentOperations.NewDocument(skylineFile, commandArgs.OverwriteExisting)
-                    : DocumentOperations.OpenDocument(skylineFile);
+                    ? NewDocument(skylineFile, commandArgs.OverwriteExisting)
+                    : OpenDocument(skylineFile);
                 if (_doc == null)
                 {
                     _out.WriteLine(SkylineResources.CommandLine_Run_Exiting___);
                     return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
                 }
+                ResetBaselineDocument();
                 _out.WriteLine(Resources.CommandLine_OpenSkyFile_File__0__opened_, Path.GetFileName(skylineFile));
                 _skylineFile = skylineFile;
             }
             else if (commandArgs.CreateNewFile)
             {
                 // --new without a path: only valid when running against a live Skyline instance
-                _doc = DocumentOperations.NewDocument(null, false);
+                _doc = NewDocument(null, false);
                 if (_doc == null)
                 {
                     _out.WriteLine(SkylineResources.CommandLine_Run_Exiting___);
                     return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
                 }
+                ResetBaselineDocument();
             }
-            else if (_doc == null)
+            else
             {
-                _out.WriteLine(SkylineResources.CommandLine_Run_Exiting___);
-                return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
+                bool wasModified = IsDocumentModified;
+                _doc = GetCurrentDocument(commandArgs);
+                if (_doc == null)
+                {
+                    _out.WriteLine(SkylineResources.CommandLine_Run_Exiting___);
+                    return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
+                }
+                if (!wasModified)
+                    ResetBaselineDocument();
             }
 
             TraceWarningListener traceWarningListener = new TraceWarningListener(_out);
@@ -631,8 +720,11 @@ namespace pwiz.Skyline
         {
             if (_doc != null && !_doc.IsLoaded)
             {
+                bool wasModified = IsDocumentModified;
                 DocContainer.SetDocument(_doc, DocContainer.Document, true);
                 SetDocument(DocContainer.Document);
+                if (!wasModified)
+                    ResetBaselineDocument();
             }
         }
 
@@ -1097,7 +1189,7 @@ namespace pwiz.Skyline
                     sharedFileName = FileTimeEx.GetTimeStampedFileName(_skylineFile);
                 }
                 var sharedFilePath = Path.Combine(sharedFileDir, sharedFileName);
-                if (!ShareDocument(_doc, _skylineFile, sharedFilePath, commandArgs.SharedFileType, _out, commandArgs))
+                if (!ShareDocument(_doc, _skylineFile, sharedFilePath, commandArgs.SharedFileType, _out, commandArgs, LongWaitBroker))
                 {
                     return false;
                 }
@@ -1109,7 +1201,7 @@ namespace pwiz.Skyline
                 if (_importedResults || !commandArgs.ImportingResults)
                 {
                     // Publish document to the given folder on the Panorama Server
-                    var panoramaHelper = new PanoramaPublishHelper(_out);
+                    var panoramaHelper = new PanoramaPublishHelper(_out, LongWaitBroker);
                     return panoramaHelper.PublishToPanorama(commandArgs, _doc, _skylineFile);
                 }
                 else
@@ -1572,7 +1664,7 @@ namespace pwiz.Skyline
                     }
                 }
 
-                SetDocument(new SrmDocument(Settings.Default.SrmSettingsList[0]));
+                SetDocument(new SrmDocument(SrmSettingsList.GetDefault()));
                 if (_doc == null)
                     return false;
 
@@ -3737,7 +3829,7 @@ namespace pwiz.Skyline
             _out.WriteLine(SkylineResources.CommandLine_SaveFile_Saving_file___);
             return HandleExceptions(commandArgs, () =>
                 {
-                    if (DocumentOperations.SaveDocument(_doc, saveFile))
+                    if (SaveDocument(commandArgs, saveFile))
                         _out.WriteLine(Resources.CommandLine_SaveFile_File__0__saved_, Path.GetFileName(saveFile));
                     else
                         _out.WriteLine(SkylineResources.CommandLine_SaveFile_File__0__save_canceled, Path.GetFileName(saveFile));
@@ -3798,6 +3890,7 @@ namespace pwiz.Skyline
                     var rowItemExporter = ReportExporters.ForFormat(dataSchema.DataSchemaLocalizer, reportFormat);
                     rowFactories.ExportReport(saver.Stream, PersistedViews.MainGroup.Id.ViewName(commandArgs.ReportName), rowItemExporter, broker, ref status);
 
+                    ThrowIfCanceled();
                     broker.UpdateProgress(status.Complete());
                     saver.Commit();
                     _out.WriteLine(SkylineResources.CommandLine_ExportLiveReport_Report__0__exported_successfully_to__1__, commandArgs.ReportName, commandArgs.ReportFile);
@@ -3847,9 +3940,10 @@ namespace pwiz.Skyline
                     {
                         var status = new ProgressStatus(string.Empty);
                         IProgressMonitor broker = CreateProgressMonitor(status);
-                        chromExporter.Export(writer, broker, filesToExport, LocalizationHelper.CurrentCulture,
+                        chromExporter.Export(writer, broker, filesToExport, CultureInfo.CurrentCulture,
                             chromExtractors, chromSources);
                         writer.Close();
+                        ThrowIfCanceled();
                         broker.UpdateProgress(status.Complete());
                         saver.Commit();
                         _out.WriteLine(
@@ -3920,7 +4014,7 @@ namespace pwiz.Skyline
                 var mProphetScoringModel = scoringModel as MProphetPeakScoringModel;
                 var handler = new MProphetResultsHandler(Document, mProphetScoringModel);
                 var status = new ProgressStatus(string.Empty);
-                var cultureInfo = LocalizationHelper.CurrentCulture;
+                var cultureInfo = CultureInfo.CurrentCulture;
                 IProgressMonitor progressMonitor = CreateProgressMonitor(status);
                 using (var fs = new FileSaver(mProphetFile))
                 using (var writer = new StreamWriter(fs.SafeName))
@@ -3930,6 +4024,7 @@ namespace pwiz.Skyline
                     var calcs = new FeatureCalculators(PeakFeatureCalculator.Calculators.Where(c => excludeScores.IndexOf(c) < 0));
                     handler.WriteScores(writer, cultureInfo, calcs, commandArgs.MProphetUseBestScoringPeaks, !commandArgs.MProphetTargetsOnly, progressMonitor);
                     writer.Close();
+                    ThrowIfCanceled();
                     fs.Commit();
                 }
                 _out.WriteLine(Resources.CommandLine_ExportMProphetFeatures_mProphet_features_file__0__exported_successfully_, mProphetFile);
@@ -3979,6 +4074,7 @@ namespace pwiz.Skyline
                     using (var fileSaver = new FileSaver(annotationsFile))
                     {
                         documentAnnotations.WriteAnnotationsToFile(CancellationToken.None, settings, fileSaver.SafeName);
+                        ThrowIfCanceled();
                         fileSaver.Commit();
                     }
                     _out.WriteLine(Resources.CommandLine_ExportAnnotations_Annotations_file__0__exported_successfully_, annotationsFile);
@@ -4181,29 +4277,24 @@ namespace pwiz.Skyline
                 _out.WriteLine(SkylineResources.CommandLine_RunBatchCommands_Error___0__does_not_exist____batch_commands_failed_, path);
                 return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
             }
-            else
+
+            string[] lines;
+            try
             {
-                try
-                {
-                    using (StreamReader sr = File.OpenText(path))
-                    {
-                        string input;
-                        // Run each line like its own command.
-                        while ((input = sr.ReadLine()) != null)
-                        {
-                            // Parse the line and run it.
-                            string[] args = ParseArgs(input);
-                            int exitCode = Run(args);
-                            if (exitCode != ProgramContext.EXIT_CODE_SUCCESS)
-                                return exitCode;
-                        }
-                    }
-                }
-                catch (Exception)
-                {
-                    _out.WriteLine(SkylineResources.CommandLine_RunBatchCommands_Error__failed_to_open_file__0____batch_commands_command_failed_, path);
-                }
-            }            
+                lines = File.ReadAllLines(path);
+            }
+            catch (Exception)
+            {
+                _out.WriteLine(SkylineResources.CommandLine_RunBatchCommands_Error__failed_to_open_file__0____batch_commands_command_failed_, path);
+                return ProgramContext.EXIT_CODE_RAN_WITH_ERRORS;
+            }
+
+            foreach (var line in lines.Where(line => !string.IsNullOrWhiteSpace(line)))
+            {
+                int exitCode = Run(ParseArgs(line));
+                if (exitCode != ProgramContext.EXIT_CODE_SUCCESS)
+                    return exitCode;
+            }
             return ProgramContext.EXIT_CODE_SUCCESS;
         }
         
@@ -4532,6 +4623,7 @@ namespace pwiz.Skyline
 
             //Now is a good time to make this conversion
             _exportProperties = args.ExportCommandProperties;
+            _exportProperties.LongWaitBroker = LongWaitBroker;
             _exportProperties.OptimizeStepSize = optimizeStepSize;
             _exportProperties.OptimizeStepCount = optimizeStepCount;
 
@@ -4825,10 +4917,10 @@ namespace pwiz.Skyline
             return true;
         }
 
-        private static bool ShareDocument(SrmDocument document, string documentPath, string fileDest, ShareType shareType, CommandStatusWriter statusWriter, CommandArgs commandArgs)
+        private static bool ShareDocument(SrmDocument document, string documentPath, string fileDest, ShareType shareType, CommandStatusWriter statusWriter, CommandArgs commandArgs, IProgressMonitor broker)
         {
             var waitBroker = new CommandProgressMonitor(statusWriter,
-                new ProgressStatus(SkylineResources.SkylineWindow_ShareDocument_Compressing_Files));
+                new ProgressStatus(SkylineResources.SkylineWindow_ShareDocument_Compressing_Files), broker: broker);
             var sharing = new SrmDocumentSharing(document, documentPath, fileDest, shareType);
             var success = HandleExceptions(commandArgs, () =>
             {
@@ -4912,10 +5004,12 @@ namespace pwiz.Skyline
         private class PanoramaPublishHelper
         {
             private readonly CommandStatusWriter _statusWriter;
+            private readonly IProgressMonitor _broker;
 
-            public PanoramaPublishHelper(CommandStatusWriter statusWriter)
+            public PanoramaPublishHelper(CommandStatusWriter statusWriter, IProgressMonitor broker)
             {
                 _statusWriter = statusWriter;
+                _broker = broker;
             }
 
             public bool PublishToPanorama(CommandArgs commandArgs, SrmDocument document, string documentPath)
@@ -4946,7 +5040,7 @@ namespace pwiz.Skyline
                 }
                 var zipFilePath = FileTimeEx.GetTimeStampedFileName(documentPath);
                 var published = false;
-                if (ShareDocument(document, documentPath, zipFilePath, selectedShareType, _statusWriter, commandArgs))
+                if (ShareDocument(document, documentPath, zipFilePath, selectedShareType, _statusWriter, commandArgs, _broker))
                 {
                     published = PublishDocToPanorama(commandArgs.PanoramaServer, zipFilePath, commandArgs.PanoramaFolder);
                 }
@@ -4959,7 +5053,7 @@ namespace pwiz.Skyline
             private bool PublishDocToPanorama(PanoramaServer panoramaServer, string zipFilePath, string panoramaFolder)
             {
                 IProgressStatus progressStatus = new ProgressStatus(SkylineResources.PanoramaPublishHelper_PublishDocToPanorama_Uploading_document_to_Panorama);
-                IProgressMonitor progressMonitor = new CommandProgressMonitor(_statusWriter, progressStatus);
+                IProgressMonitor progressMonitor = new CommandProgressMonitor(_statusWriter, progressStatus, broker: _broker);
                 IPanoramaClient publishClient = new WebPanoramaClient(panoramaServer.URI, panoramaServer.Username, panoramaServer.Password);
                 try
                 {
@@ -4999,58 +5093,6 @@ namespace pwiz.Skyline
                 return false;
             }
         }
-
-        /*public Func<HttpClient> UserLogin(RemoteAccount account)
-        {
-            if (InvokeRequired)
-            {
-                Func<HttpClient> client = null;
-                Program.Invoke(() => client = UserLogin(account));
-                return client;
-            }
-
-            switch (account)
-            {
-                case ArdiaAccount ardia:
-                {
-                    using var loginDlg = new ArdiaLoginDlg(ardia, true);
-                    if (DialogResult.Cancel == loginDlg.ShowParentlessDialog())
-                        throw new OperationCanceledException();
-                    return loginDlg.AuthenticatedHttpClientFactory;
-                }
-                default:
-                    throw new NotImplementedException();
-            }
-        }*/
-
-        #region IDocumentOperations
-
-        // CLI mode never has unsaved changes to lose
-        bool IDocumentOperations.Dirty => false;
-
-        SrmDocument IDocumentOperations.OpenDocument(string skylineFile)
-        {
-            return OpenSkyFile(skylineFile) ? _doc : null;
-        }
-
-        SrmDocument IDocumentOperations.NewDocument(string skylineFile, bool overwrite)
-        {
-            if (skylineFile == null)
-            {
-                // Mimic the usage error before --new was allowed inside running Skyline UI
-                _out.WriteLine(Resources.Error___0_, new ValueMissingException(CommandArgs.ARG_NEW).Message);
-                return null;
-            }
-            return NewSkyFile(skylineFile, overwrite) ? _doc : null;
-        }
-
-        bool IDocumentOperations.SaveDocument(SrmDocument doc, string saveFile)
-        {
-            SaveDocument(doc, saveFile, _out);
-            return true;    // It didn't throw an exception and there is no user cancellation with the command-line.
-        }
-
-        #endregion
     }
 
     public class ExportCommandProperties : ExportProperties
@@ -5062,9 +5104,11 @@ namespace pwiz.Skyline
             _out = output;
         }
 
+        public IProgressMonitor LongWaitBroker { get; set; }
+
         public override void PerformLongExport(Action<IProgressMonitor> performExport)
         {
-            var waitBroker = new CommandProgressMonitor(_out, new ProgressStatus(string.Empty));
+            var waitBroker = new CommandProgressMonitor(_out, new ProgressStatus(string.Empty), broker: LongWaitBroker);
             performExport(waitBroker);
         }
     }

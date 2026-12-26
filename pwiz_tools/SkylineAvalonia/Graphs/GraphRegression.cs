@@ -25,7 +25,7 @@ using Avalonia.Layout;
 using Pwiz.Graph;
 using pwiz.Skyline.Model.DocSettings;
 using ScottPlot;
-using Statistics = pwiz.Skyline.Util.Statistics;
+using Statistics = pwiz.Skyline.Model.Util.Statistics;
 using AvaloniaColors = Avalonia.Media.Colors;
 
 namespace pwiz.SkylineAvalonia.Graphs;

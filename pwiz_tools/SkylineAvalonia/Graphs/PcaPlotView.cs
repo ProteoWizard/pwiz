@@ -23,7 +23,7 @@ using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Clustering;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Controls.Clustering;
+using pwiz.Skyline.Model.Databinding.Clustering;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;

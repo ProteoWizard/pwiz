@@ -22,7 +22,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using pwiz.Skyline.EditUI;
+using pwiz.Skyline.Model.Layout;
 using pwiz.Skyline.Properties;
 using Pwiz.Gui.Dialogs;
 

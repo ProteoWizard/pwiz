@@ -23,7 +23,7 @@ using Pwiz.Graph;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Ui;
+using pwiz.Skyline.Model.Ui;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 
@@ -589,7 +589,7 @@ internal abstract class GraphView : PlotView, ILiveReport
         _targetPaths = Array.Empty<IdentityPath>();
         var labels = names.ToArray();
         while (labels.Skip(leading).Any(label => label.Length > LONG_NAME_LENGTH) &&
-               pwiz.Skyline.Util.Helpers.RemoveRepeatedLabelText(labels, leading))
+               pwiz.Skyline.Model.Util.Helpers.RemoveRepeatedLabelText(labels, leading))
         {
         }
         SetNameTicks(plot, labels, grouping?.AxisTitle ?? "Replicate");

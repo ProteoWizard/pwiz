@@ -396,8 +396,7 @@ namespace SkylineTool
         /// <summary>
         /// When <see cref="Completed"/> is false, a human-readable note on why -- e.g. the text of the modal
         /// dialog the action raised and left open, which the caller should now drive. When it is true, a verb may
-        /// describe the result here -- what it now shows, or that it was issued and is still finishing, to poll
-        /// for. Null when there is nothing to report.
+        /// describe the result here, such as what it now shows. Null when there is nothing to report.
         /// </summary>
         public string Message { get; set; }
         /// <summary>
@@ -444,6 +443,25 @@ namespace SkylineTool
     {
         public string Name { get; set; }
         public string Locator { get; set; }
+    }
+
+    /// <summary>
+    /// One background job which Skyline is working on. See <see cref="IJsonToolService.GetRunningJobs"/>.
+    /// </summary>
+    public class JobInfo
+    {
+        /// <summary>What <see cref="IJsonToolService.CancelJob"/> takes.</summary>
+        public string Id { get; set; }
+        /// <summary>What the job is, in the terms of the call that started it ("Exporting report 'Peak Areas'").</summary>
+        public string Description { get; set; }
+        /// <summary>What the job is doing at the moment ("Writing row 5,000 / 20,000"), or empty before it says.</summary>
+        public string Message { get; set; }
+        /// <summary>How far along the job is, or -1 when it cannot say (an operation of unknown length).</summary>
+        public int PercentComplete { get; set; }
+        /// <summary>
+        /// True if the job has been asked to stop, but has not stopped yet.
+        /// </summary>
+        public bool CancelRequested { get; set; }
     }
 
     /// <summary>

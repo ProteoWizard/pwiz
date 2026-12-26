@@ -22,7 +22,7 @@ using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using pwiz.Skyline.Model;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.SkylineAvalonia.Alerts;
 

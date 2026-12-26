@@ -23,7 +23,7 @@ using System.Linq;
 using pwiz.Common.Collections;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Databinding.Entities;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using PeptideEntity = pwiz.Skyline.Model.Databinding.Entities.Peptide;
 
 namespace pwiz.Skyline.Model.Results

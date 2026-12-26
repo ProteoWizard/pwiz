@@ -25,7 +25,7 @@ using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Lib.ChromLib;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineAvalonia.Tools;
 
 namespace pwiz.SkylineAvalonia.SettingsUI;

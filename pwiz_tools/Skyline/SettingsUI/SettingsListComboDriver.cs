@@ -23,7 +23,7 @@ using System.Windows.Forms;
 using System.Xml.Serialization;
 using pwiz.Common.Collections;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.SettingsUI
 {

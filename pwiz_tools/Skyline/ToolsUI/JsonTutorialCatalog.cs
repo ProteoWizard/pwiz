@@ -26,10 +26,10 @@ using System.Text.RegularExpressions;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls.Startup;
 using pwiz.Skyline.Model.Tools;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.Skyline.Model.Util;
 using SkylineTool;
-using LlmInstruction = pwiz.Skyline.Util.Extensions.LlmInstruction;
+using LlmInstruction = pwiz.Skyline.Model.Util.Extensions.LlmInstruction;
 
 namespace pwiz.Skyline.ToolsUI
 {

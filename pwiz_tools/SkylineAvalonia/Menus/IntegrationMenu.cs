@@ -30,7 +30,7 @@ using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.RetentionTimes.PeakImputation;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineAvalonia.EditUI;
 using SkylineResources = pwiz.Skyline.Properties.Resources;
 

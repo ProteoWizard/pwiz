@@ -19,8 +19,8 @@
 using System.Collections.Generic;
 using System.Xml;
 using System.Xml.Serialization;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.Lib.ChromLib
 {

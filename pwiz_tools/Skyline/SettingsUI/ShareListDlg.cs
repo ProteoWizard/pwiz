@@ -25,7 +25,7 @@ using System.Windows.Forms;
 using pwiz.Common.Collections;
 using pwiz.Common.GUI;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.SettingsUI
 {

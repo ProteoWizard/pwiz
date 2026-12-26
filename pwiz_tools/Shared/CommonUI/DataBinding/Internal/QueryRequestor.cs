@@ -153,6 +153,7 @@ namespace pwiz.Common.DataBinding.Internal
 
             public void OnUnhandledException(Exception exception)
             {
+                LiveQueryResults = _queryRequestor._bindingListView.QueryResults;
                 _queryRequestor._bindingListView.OnUnhandledException(exception);
             }
         }

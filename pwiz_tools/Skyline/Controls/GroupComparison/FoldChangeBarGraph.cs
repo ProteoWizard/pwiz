@@ -30,7 +30,7 @@ using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Themes;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.GroupComparison

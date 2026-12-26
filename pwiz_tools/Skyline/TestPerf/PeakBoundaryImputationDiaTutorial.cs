@@ -29,6 +29,7 @@ using pwiz.Skyline.Controls;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.GroupComparison;
 using pwiz.Skyline.Controls.SeqNode;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
@@ -221,11 +222,7 @@ namespace TestPerf
             if (!IsPauseForScreenShots)
             {
                 RunUI(() => SkylineWindow.ShowPeakAreaAbundanceComparisonGraph());
-                WaitForConditionUI(() =>
-                {
-                    var plotPane = FindBoxPlotPane();
-                    return plotPane != null && plotPane.IsComplete;
-                });
+                WaitForGraphs();
                 RunUI(() =>
                 {
                     var plotPane = FindBoxPlotPane();
@@ -263,7 +260,7 @@ namespace TestPerf
         {
             var scoreToRunGraphPane = GetScoreToRunGraphPane();
             Assert.IsNotNull(scoreToRunGraphPane);
-            WaitForConditionUI(() => scoreToRunGraphPane.IsComplete);
+            WaitForGraphs();
         }
 
         public static RTLinearRegressionGraphPane GetScoreToRunGraphPane()
@@ -276,7 +273,7 @@ namespace TestPerf
         {
             var summary = FindGraphSummaryByGraphType<SummaryRelativeAbundanceGraphPane>();
             Assert.IsNotNull(summary);
-            WaitForPaneCondition<SummaryRelativeAbundanceGraphPane>(summary, pane => pane.IsComplete);
+            WaitForGraphs();
         }
 
         private static void SelectPeptide(string sequence)

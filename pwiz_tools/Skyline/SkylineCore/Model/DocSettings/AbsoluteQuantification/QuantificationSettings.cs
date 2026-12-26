@@ -22,7 +22,7 @@ using System.Xml.Schema;
 using System.Xml.Serialization;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.GroupComparison;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
 {

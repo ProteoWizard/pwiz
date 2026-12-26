@@ -25,7 +25,7 @@ using Pwiz.Gui.Dialogs;
 using System.Xml.Serialization;
 using pwiz.Common.Collections;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.SkylineAvalonia.SettingsUI;
 

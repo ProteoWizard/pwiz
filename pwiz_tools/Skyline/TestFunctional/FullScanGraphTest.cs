@@ -30,12 +30,12 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.EditUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 using System.Collections.Generic;
 using System.Globalization;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.SettingsUI;
 
 namespace pwiz.SkylineTestFunctional
@@ -695,7 +695,7 @@ namespace pwiz.SkylineTestFunctional
                 SkylineWindow.GraphFullScan.LeftButton?.PerformClick();
             });
             WaitForGraphs();
-            WaitForConditionUI(() => SkylineWindow.GraphFullScan.IsLoaded);
+            WaitForConditionUI(() => SkylineWindow.GraphFullScan.IsComplete);
             RunUI(() =>
             {
                 currentProperties = msGraph.PropertiesSheet.SelectedObject as FullScanProperties;

@@ -23,11 +23,12 @@ using System.Windows.Forms;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Proteome;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Controls
 {
-    public partial class SequenceTreeForm : DockableFormEx
+    public partial class SequenceTreeForm : DockableFormEx, IUpdatesAsynchronously
     {
         public SequenceTreeForm(IDocumentUIContainer documentContainer, bool restoringState)
         {
@@ -38,6 +39,11 @@ namespace pwiz.Skyline.Controls
             sequenceTree.LockDefaultExpansion = false;
             if (documentContainer.DocumentUI != null)
                 UpdateResultsUI(documentContainer.DocumentUI.Settings, null);
+        }
+
+        public bool IsComplete
+        {
+            get { return !SequenceTree.IsUpdatePending; }
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)

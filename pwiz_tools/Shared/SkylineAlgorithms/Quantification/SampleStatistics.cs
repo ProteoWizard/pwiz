@@ -21,7 +21,7 @@ using System;
 namespace pwiz.SkylineAlgorithms.Quantification
 {
     /// <summary>
-    /// The sample standard deviation exactly as pwiz.Skyline.Util.Statistics computes it
+    /// The sample standard deviation exactly as pwiz.Skyline.Model.Util.Statistics computes it
     /// (the same summation order and the same correction term), so that moving a calculation
     /// here does not change its result in the last digit.
     /// </summary>

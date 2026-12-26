@@ -27,7 +27,7 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 using ZedGraph;
 
@@ -156,7 +156,7 @@ namespace pwiz.SkylineTestFunctional
 
             var graphFullScan = WaitForOpenForm<GraphFullScan>();
             Assert.IsNotNull(graphFullScan);
-            WaitForConditionUI(() => graphFullScan.IsLoaded);
+            WaitForConditionUI(() => graphFullScan.IsComplete);
 
             // The opposite-polarity precursor must not be rendered for a positive scan. The crash fix
             // skips it when assigning spectrum points, but the curve/label/mass-error loops in

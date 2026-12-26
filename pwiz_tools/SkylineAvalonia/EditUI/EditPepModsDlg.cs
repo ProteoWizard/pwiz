@@ -26,7 +26,7 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Crosslinking;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineAvalonia.SettingsUI;
 
 namespace pwiz.SkylineAvalonia.EditUI;

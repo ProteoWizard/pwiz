@@ -34,7 +34,6 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
-using Parquet;
 using pwiz.Common;
 using pwiz.ProteowizardWrapper;
 using pwiz.Common.Collections;
@@ -44,10 +43,11 @@ using pwiz.CommonMsData.RemoteApi;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls.Startup;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using ZedGraph;
 
 // Once-per-assembly initialization to perform logging with log4net.
@@ -204,12 +204,6 @@ namespace pwiz.Skyline
                 return 1;
             }
 
-            if (!CommandLineProgram.IsPatchedParquetNet())
-            {
-                MessageDlg.Show(null, string.Format(SkylineResources.Program_Main_The_Parquet_dll_at__0__is_not_the_version__1__requires__Reinstall__1__,
-                    typeof(ParquetRowGroupWriter).Assembly.Location, ProgramContext.Name));
-            }
-
             // For testing and debugging Skyline command-line interface.
             // Scan every arg, not just args[0], so --opendoc composes order-independently
             // with --start-page (and any future GUI-launch flag).
@@ -349,7 +343,7 @@ namespace pwiz.Skyline
                 if (Settings.Default.EnableMcpAutoConnect || AiConnector)
                 {
                     StartToolService();
-                    MainJsonToolServer.WriteConnectionInfo();
+                    MainJsonRpcDispatcher.WriteConnectionInfo();
                 }
 
                 // Careful, a throw out of the SkylineWindow constructor without this
@@ -554,10 +548,10 @@ namespace pwiz.Skyline
         /// </summary>
         public static void StartToolService()
         {
-            if (MainJsonToolServer == null)
+            if (MainJsonRpcDispatcher == null)
             {
-                MainJsonToolServer = new JsonToolServer(ProgramContext.MainToolServiceName);
-                MainJsonToolServer.Start();
+                MainJsonRpcDispatcher = new JsonRpcDispatcher(ProgramContext.MainToolServiceName);
+                MainJsonRpcDispatcher.Start();
             }
             if (MainWindow != null && MainToolService == null)
             {
@@ -569,10 +563,10 @@ namespace pwiz.Skyline
 
         public static void StopToolService()
         {
-            if (MainJsonToolServer != null)
+            if (MainJsonRpcDispatcher != null)
             {
-                MainJsonToolServer.Dispose();
-                MainJsonToolServer = null;
+                MainJsonRpcDispatcher.Dispose();
+                MainJsonRpcDispatcher = null;
             }
             if (MainToolService != null)
             {
@@ -626,6 +620,7 @@ namespace pwiz.Skyline
             {
                 _initialized = true;
                 ProgramContext.UI = new ProgramUI();
+                BackgroundJobs.GetProgressMonitor = () => MainWindow;
                 CommonActionUtil.ExceptionReporter = ProgramContext.ReportException;
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
@@ -697,7 +692,7 @@ namespace pwiz.Skyline
 
         private static readonly object _unhandledExceptionLock = new object();
         public static ToolService MainToolService;
-        public static JsonToolServer MainJsonToolServer;
+        public static JsonRpcDispatcher MainJsonRpcDispatcher;
 
         private static void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)
         {
@@ -992,9 +987,9 @@ namespace pwiz.Skyline
 
         public static int RunCommand(string[] inputArgs, CommandStatusWriter consoleOut, bool test = false)
         {
-            using (CommandLine cmd = new CommandLine(consoleOut))
+            using (var cmd = new CommandLine(consoleOut))
             {
-                return cmd.Run(inputArgs,false, /* withoutUsage */ test); // test set to true when we are running a test
+                return cmd.Run(inputArgs, test); // test set to true when we are running a test
             }
         }
 

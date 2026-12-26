@@ -25,7 +25,7 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Ui;
+using pwiz.Skyline.Model.Ui;
 using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;

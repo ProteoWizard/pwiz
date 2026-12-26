@@ -29,8 +29,9 @@ using Ionic.Zip;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model.DdaSearch;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.Alerts

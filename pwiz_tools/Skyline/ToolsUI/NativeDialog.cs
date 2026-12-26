@@ -19,8 +19,8 @@
  */
 
 using pwiz.Common.SystemUtil.PInvoke;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using SkylineTool;
 using System;
 using System.Collections.Generic;
@@ -88,8 +88,6 @@ namespace pwiz.Skyline.ToolsUI
         /// <summary>A native dialog never closes itself -- it stands there until it is dismissed. (Windows has no
         /// native equivalent of a LongWaitDlg here: every "#32770" the connector meets is a stop.)</summary>
         public override bool IsTransient => false;
-        /// <summary>A native dialog is never a progress form reporting work in flight.</summary>
-        public override bool IsProgressing => false;
         /// <summary>The dialog's message body (its Static-control text) else its caption.</summary>
         public override string DetailedMessage => NativeBodyText(Hwnd) ?? User32.GetWindowTextNoBlock(Hwnd);
 

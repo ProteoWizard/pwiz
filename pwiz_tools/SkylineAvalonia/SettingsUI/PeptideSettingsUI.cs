@@ -32,7 +32,7 @@ using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.Tools;
 

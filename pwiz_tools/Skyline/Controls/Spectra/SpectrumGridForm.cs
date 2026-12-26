@@ -40,7 +40,7 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Model.Results.Spectra;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Controls.Spectra
 {
@@ -513,9 +513,9 @@ namespace pwiz.Skyline.Controls.Spectra
             progressBar1.Value = value;
         }
 
-        public new bool IsComplete()
+        public override bool IsComplete
         {
-            return base.IsComplete && _spectrumReader.IsComplete() && !_updatePending;
+            get { return base.IsComplete && _spectrumReader.IsComplete() && !_updatePending; }
         }
 
         class SpectrumReader
@@ -589,7 +589,20 @@ namespace pwiz.Skyline.Controls.Spectra
                         msDataFileUri = _files.First();
                     }
 
-                    if (ReadSpectraFromFile(msDataFileUri))
+                    bool finished;
+                    try
+                    {
+                        finished = ReadSpectraFromFile(msDataFileUri);
+                    }
+                    catch (Exception)
+                    {
+                        lock (this)
+                        {
+                            _isRunning = false;
+                        }
+                        throw;
+                    }
+                    if (finished)
                     {
                         lock (this)
                         {

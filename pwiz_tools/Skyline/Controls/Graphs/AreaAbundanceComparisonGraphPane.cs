@@ -33,8 +33,9 @@ using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using ZedGraph;
 using GraphData = pwiz.Skyline.Controls.Graphs.SummaryRelativeAbundanceGraphPane.GraphData;
 using GraphDataParameters = pwiz.Skyline.Controls.Graphs.SummaryRelativeAbundanceGraphPane.GraphDataParameters;
@@ -48,7 +49,7 @@ namespace pwiz.Skyline.Controls.Graphs
     /// Shares the same background data pipeline as the Relative Abundance dot-plot
     /// via the shared Producer in AreaRelativeAbundanceGraphPane.
     /// </summary>
-    public class AreaAbundanceComparisonGraphPane : SummaryGraphPane, IDisposable
+    public class AreaAbundanceComparisonGraphPane : SummaryGraphPane, IDisposable, IUpdatesAsynchronously
     {
         private static readonly Color DEFAULT_BAR_COLOR = Color.LightGreen;
         private const int PROGRESS_INITIAL_DELAY_MS = 300;
@@ -96,30 +97,9 @@ namespace pwiz.Skyline.Controls.Graphs
             _graphDataReceiver.ProgressChange += UpdateProgressHandler;
         }
 
-        /// <summary>
-        /// True when the graph has finished computing and displaying data for the current document.
-        /// </summary>
         public bool IsComplete
         {
-            get
-            {
-                if (_graphDataReceiver.HasError)
-                    return true;
-
-                if (!_graphDataReceiver.TryGetCurrentProduct(out var product))
-                    return false;
-
-                var currentDoc = GraphSummary.DocumentUIContainer.DocumentUI;
-                var currentSettings = GraphSettings.FromSettings();
-
-                if (!ReferenceEquals(product.Document, currentDoc) ||
-                    !Equals(product.GraphSettings, currentSettings))
-                    return false;
-
-                return _graphData != null &&
-                       ReferenceEquals(_graphData.Document, currentDoc) &&
-                       Equals(_graphData.GraphSettings, currentSettings);
-            }
+            get { return !_graphDataReceiver.IsProcessing(); }
         }
 
         public override void HandleResizeEvent()

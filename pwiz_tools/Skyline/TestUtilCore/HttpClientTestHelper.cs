@@ -31,8 +31,8 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using pwiz.Common.CommonResources;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.SkylineTestUtil
 {

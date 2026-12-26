@@ -32,8 +32,8 @@ using pwiz.Skyline.Model.IonMobility;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Serialization;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
 using Enum = System.Enum;
 
 namespace pwiz.Skyline.Model.DocSettings

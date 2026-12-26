@@ -19,7 +19,7 @@
  */
 
 using pwiz.Skyline.Controls;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using SkylineTool;
 using System;
 using System.Collections.Generic;
@@ -53,7 +53,6 @@ namespace pwiz.Skyline.ToolsUI
 
         public override bool IsModal => false;
         public override bool IsTransient => true;
-        public override bool IsProgressing => false;
 
         /// <summary>What the tip says, for a tip that knows its own text or table. A tip a tree node draws for
         /// itself has neither, so its content is only in its image. Read on the tip's UI thread.</summary>

@@ -829,6 +829,12 @@
   <data name="immediateWindowToolStripMenuItem.Text" xml:space="preserve">
     <value>&amp;Immediate Window</value>
   </data>
+  <data name="runningJobsMenuItem.Size" type="System.Drawing.Size, System.Drawing">
+    <value>178, 22</value>
+  </data>
+  <data name="runningJobsMenuItem.Text" xml:space="preserve">
+    <value>&amp;Running Jobs...</value>
+  </data>
   <data name="toolStripSeparator47.Size" type="System.Drawing.Size, System.Drawing">
     <value>175, 6</value>
   </data>
@@ -1001,7 +1007,7 @@
     <value>modeUIHandler</value>
   </data>
   <data name="&gt;&gt;modeUIHandler.Type" xml:space="preserve">
-    <value>pwiz.Skyline.Util.Helpers+ModeUIExtender, Skyline-daily, Version=26.1.1.69, Culture=neutral, PublicKeyToken=null</value>
+    <value>pwiz.Skyline.UtilUI.ModeUIHelpers+ModeUIExtender, Skyline-daily, Version=26.1.1.69, Culture=neutral, PublicKeyToken=null</value>
   </data>
   <!-- >>replicatesRTContextMenuItem, >>averageReplicatesContextMenuItem, >>singleReplicateRTContextMenuItem,
        >>bestReplicateRTContextMenuItem moved to ContextMenuControl.resx -->
@@ -1562,6 +1568,12 @@
   <data name="&gt;&gt;immediateWindowToolStripMenuItem.Type" xml:space="preserve">
     <value>System.Windows.Forms.ToolStripMenuItem, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </data>
+  <data name="&gt;&gt;runningJobsMenuItem.Name" xml:space="preserve">
+    <value>runningJobsMenuItem</value>
+  </data>
+  <data name="&gt;&gt;runningJobsMenuItem.Type" xml:space="preserve">
+    <value>System.Windows.Forms.ToolStripMenuItem, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
   <data name="&gt;&gt;toolStripSeparator47.Name" xml:space="preserve">
     <value>toolStripSeparator47</value>
   </data>
@@ -1692,6 +1704,6 @@
     <value>SkylineWindow</value>
   </data>
   <data name="&gt;&gt;$this.Type" xml:space="preserve">
-    <value>pwiz.Skyline.Util.FormEx, Skyline-daily, Version=26.1.1.69, Culture=neutral, PublicKeyToken=null</value>
+    <value>pwiz.Skyline.UtilUI.FormEx, Skyline-daily, Version=26.1.1.69, Culture=neutral, PublicKeyToken=null</value>
   </data>
 </root>

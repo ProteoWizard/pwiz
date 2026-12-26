@@ -17,8 +17,11 @@
  * limitations under the License.
  */
 using System;
+using System.IO;
 using System.Linq;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Properties;
@@ -52,7 +55,8 @@ namespace pwiz.SkylineTestFunctional
             FindNode("453");
             WaitForGraphs();
 
-            using var server = new JsonToolServer(@"test-" + Guid.NewGuid());
+            var server = new JsonToolServer(new JsonRpcDispatcher(@"test-" + Guid.NewGuid()),
+                CancellationToken.None);
             var startLocator = server.GetSelection().Locators.Single();
             IdentityPath precursorPath = null;
             RunUI(() =>
@@ -64,9 +68,11 @@ namespace pwiz.SkylineTestFunctional
             });
             Assert.IsInstanceOfType(SkylineWindow.Document.FindNode(precursorPath), typeof(TransitionGroupDocNode));
 
+            VerifySpectrumUnavailable(server);
+
             // Without a transition: the circle is on the transition most intense at that time, the selection is
             // left alone, and the graph is zoomed to that transition even when the user had turned zooming off.
-            RunUI(() => Settings.Default.AutoZoomFullScanGraph = false);
+            RunUI(() => SkylineWindow.GraphFullScan.SetZoom(false));
             var expectedTransitionId = GetMostIntenseTransitionId(APEX_TIME);
             ShowFullScan(server, APEX_TIME, null);
             AssertSelectedScan(expectedTransitionId);
@@ -95,6 +101,28 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.ThrowsException<ArgumentException>(() => server.ShowFullScan(APEX_TIME, @"NoSuchReplicate"));
         }
 
+        /// <summary>
+        /// A spectrum that cannot be loaded ends the wait: the call reports the message box that says why, and the
+        /// graph is not left loading. Must run before anything has the data file open.
+        /// </summary>
+        private void VerifySpectrumUnavailable(JsonToolServer server)
+        {
+            string dataFilePath = TestFilesDir.GetTestPath(REPLICATE_NAME + ExtensionTestContext.ExtMz5);
+            string hiddenFilePath = dataFilePath + @".hidden";
+            File.Move(dataFilePath, hiddenFilePath);
+            var result = server.ShowFullScan(APEX_TIME);
+            Assert.IsFalse(result.Completed);
+            var messageDlg = FindOpenForm<MessageDlg>();
+            Assert.IsNotNull(messageDlg);
+            Assert.IsFalse(string.IsNullOrEmpty(result.FormId));
+            // Reading the graph does not wait for the message box to be dismissed
+            string graphFormId = server.GetOpenForms().Single(form => form.Type == nameof(GraphFullScan)).Id;
+            Assert.IsNotNull(server.GetGraphImageBytes(graphFormId));
+            OkDialog(messageDlg, messageDlg.OkDialog);
+            WaitForConditionUI(() => SkylineWindow.GraphFullScan.IsComplete);
+            File.Move(hiddenFilePath, dataFilePath);
+        }
+
         private void ShowFullScan(JsonToolServer server, double retentionTime, string transitionLocator)
         {
             var result = server.ShowFullScan(retentionTime, null, transitionLocator);
@@ -111,7 +139,7 @@ namespace pwiz.SkylineTestFunctional
         {
             RunUI(() =>
             {
-                Assert.IsTrue(SkylineWindow.GraphFullScan.IsLoaded);
+                Assert.IsTrue(SkylineWindow.GraphFullScan.IsComplete);
                 Assert.AreSame(transitionId, SkylineWindow.SelectedScanTransition);
             });
         }

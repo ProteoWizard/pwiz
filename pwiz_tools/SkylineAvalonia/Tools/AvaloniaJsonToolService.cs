@@ -37,9 +37,9 @@ using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Ui;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Ui;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineAvalonia.Graphs;
 using pwiz.SkylineAvalonia.Reports;
 using SkylineTool;
@@ -47,7 +47,7 @@ using SkylineTool;
 namespace pwiz.SkylineAvalonia.Tools;
 
 /// <summary>
-/// The JSON tool service of Avalonia Skyline, which the AI Connector and the Skyline MCP server talk to.
+/// Handles one request in Avalonia Skyline from the AI Connector, the Skyline MCP server or another tool.
 /// Everything that needs only the document comes from <see cref="JsonToolService"/>, shared with Skyline;
 /// this adds the selection and replicate of the main window, and the data and pictures of its graphs. What
 /// needs Skyline's other windows (forms, the graphs not yet ported, tutorials, editing the document) answers
@@ -55,19 +55,20 @@ namespace pwiz.SkylineAvalonia.Tools;
 /// </summary>
 internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolService
 {
-    // How long closing waits for the answer to a request being served
-    private const int SHUTDOWN_RESPONSE_TIMEOUT_MILLIS = 2000;
     private const string GRAPH_FILE_PREFIX = @"skyline-graph";
     private const string FORM_FILE_PREFIX = @"skyline-form";
     private const string EXT_PNG = @".png";
     private const string MIME_TYPE_PNG = @"image/png";
 
+    private readonly AvaloniaJsonRpcDispatcher _dispatcher;
     private readonly MainWindow _mainWindow;
     private readonly UiWindows _windows;
     private readonly AvaloniaSkylineApp _app;
 
-    public AvaloniaJsonToolService(MainWindow mainWindow, string toolServiceName) : base(toolServiceName)
+    public AvaloniaJsonToolService(AvaloniaJsonRpcDispatcher dispatcher, MainWindow mainWindow,
+        CancellationToken cancellationToken, ToolLog log = null) : base(dispatcher, cancellationToken, log)
     {
+        _dispatcher = dispatcher;
         _mainWindow = mainWindow;
         _windows = new UiWindows(mainWindow);
         _app = new AvaloniaSkylineApp(mainWindow);
@@ -176,9 +177,6 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
         return ModeUI.ToString();
     }
 
-    /// <summary>
-    /// Avalonia Skyline opens no modal windows the server could wait on.
-    /// </summary>
     /// <summary>The windows open over the main window: the dialogs the actions of the connector left open.</summary>
     public int ModalNestingCount()
     {
@@ -329,62 +327,89 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
 
     private T OnUiThread<T>(Func<T> func) => _windows.OnUiThread(func);
 
-    /// <summary>
-    /// Called as the main window closes, on the UI thread. A request still being served, like the dismissal of
-    /// the save-changes prompt that closed it, stops waiting for the UI thread and gets its answer sent before
-    /// the process ends.
-    /// </summary>
-    public void Shutdown()
-    {
-        WaitForResponseSent(SHUTDOWN_RESPONSE_TIMEOUT_MILLIS);
-        Dispose();
-    }
-
     // ===== Changing the document =====
 
     public string RunCommand(string[] args) => RunCommandImpl(args);
     public string RunCommandSilent(string[] args) => RunCommandImpl(args);
 
     /// <summary>
-    /// Runs SkylineCmd's arguments on the open document, as Skyline does for the AI Connector: --in, --new and
-    /// --save open, make and save the document of the window, and a document the command changes becomes the
-    /// window's, as one step of Edit > Undo. The command runs on this pipe thread, so the window stays live.
+    /// Runs SkylineCmd's arguments with a <see cref="MainWindowCommandLine"/>, as a job, which goes on if the caller
+    /// disconnects and can be cancelled from any connection.
     /// </summary>
     private string RunCommandImpl(string[] args)
     {
-        var (documentBefore, path) = OnUiThread(() => (_mainWindow.Document, _mainWindow.DocumentFilePath));
-        var output = new StringWriter();
-        var operations = new MainWindowDocumentOperations(_mainWindow, documentBefore);
-        SrmDocument documentAfter;
-        Dispatcher.UIThread.Post(() => _mainWindow.ShowStatus(@"Running command: " + string.Join(@" ", args)));
-        try
+        return _dispatcher.RunCommand(() =>
         {
-            using var commandLine = new CommandLine(new CommandStatusWriter(output), documentBefore, path)
+            VerifyNoOpenDialog();
+            using var job = BackgroundJobs.Start(@"Running command: " + string.Join(@" ", args.Select(CommandArgs.HidePassword)));
+            try
             {
-                DocumentOperations = operations,
-            };
-            commandLine.Run(args, true);
-            documentAfter = commandLine.Document;
-        }
-        finally
+                var (document, path) = OnUiThread(() => (_mainWindow.Document, _mainWindow.DocumentFilePath));
+                var output = new StringWriter();
+                using var commandLine = new MainWindowCommandLine(_mainWindow, document, path,
+                    new CommandStatusWriter(output), job.CancellationToken)
+                {
+                    LongWaitBroker = new CommandProgress(job)
+                };
+                try
+                {
+                    commandLine.Run(args);
+                }
+                catch (OperationCanceledException) when (job.IsCancellationRequested)
+                {
+                    // Reported below, as for a command which returns after it is canceled
+                }
+                if (job.IsCancellationRequested)
+                {
+                    output.WriteLine(new LlmInstruction(
+                        @"The command was canceled. Changes which it had not saved or put in the document were discarded."));
+                }
+                else
+                {
+                    commandLine.UpdateWindowDocument(null);
+                }
+                return output.ToString();
+            }
+            catch (Exception x) when (CancellationToken.IsCancellationRequested && !job.IsCancellationRequested)
+            {
+                // The caller has disconnected and will not see the error, so show it to the user
+                job.Failed(x);
+                throw;
+            }
+        });
+    }
+
+    // A command would change the document underneath the dialog
+    private void VerifyNoOpenDialog()
+    {
+        var titles = OnUiThread(() => new OpenForms(_mainWindow).Windows.Where(window => window.IsDialog)
+            .Select(window => window.Title).ToArray());
+        if (titles.Length > 0)
         {
-            Dispatcher.UIThread.Post(() => _mainWindow.ShowStatus(@"Ready"));
+            throw new InvalidOperationException(LlmInstruction.Format(
+                @"Cannot run a command while a dialog is open ({0}). Close it first.", string.Join(@"; ", titles)));
+        }
+    }
+
+    /// <summary>Shows how far a command has got as the progress of its job, and cancels it when the job is.</summary>
+    private sealed class CommandProgress : IProgressMonitor
+    {
+        private readonly BackgroundJob _job;
+
+        public CommandProgress(BackgroundJob job)
+        {
+            _job = job;
         }
 
-        if (documentAfter != null && !ReferenceEquals(documentAfter, operations.WindowDocument))
+        public bool IsCanceled => _job.IsCancellationRequested;
+
+        public bool HasUI => true;
+
+        public UpdateProgressResponse UpdateProgress(IProgressStatus status)
         {
-            Dispatcher.UIThread.Invoke(() =>
-            {
-                if (!ReferenceEquals(_mainWindow.Document, operations.WindowDocument))
-                {
-                    throw new InvalidOperationException(LlmInstruction.SpaceSeparate(
-                        @"The document changed in Skyline while the command ran, so the command's changes were not",
-                        @"applied. Run it again."));
-                }
-                _mainWindow.ModifyDocument(@"Run command", AddRanCommandEntry(documentAfter, args));
-            });
+            _job.UpdateProgress(status.Message, status.PercentComplete);
+            return IsCanceled ? UpdateProgressResponse.cancel : UpdateProgressResponse.normal;
         }
-        return output.ToString();
     }
 
     // ===== Importing text =====
@@ -397,7 +422,7 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     {
         bool? keepEmpty = keepEmptyProteins == null ? null : bool.Parse(keepEmptyProteins);
         var before = CurrentDocument();
-        var imported = before.ImportFasta(new StringReader(textFasta), ProgressMonitor, Helpers.CountLinesInString(textFasta),
+        var imported = before.ImportFasta(new StringReader(textFasta), new SilentProgressMonitor(CancellationToken), Helpers.CountLinesInString(textFasta),
             false, null, out _, out int emptyProteins);
         var message = new MessageInfo(MessageType.imported_fasta_paste, imported.DocumentType);
         if (emptyProteins == 0 || keepEmpty == true)
@@ -446,7 +471,7 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     public ActionResult ImportProperties(string csvText)
     {
         var before = CurrentDocument();
-        var after = new DocumentAnnotations(before).ReadAnnotationsFromTextReader(RequestCancellation, new StringReader(csvText));
+        var after = new DocumentAnnotations(before).ReadAnnotationsFromTextReader(CancellationToken, new StringReader(csvText));
         var message = new MessageInfo(MessageType.imported_annotations, after.DocumentType, @"Import properties from MCP");
         return ApplyImport(@"Import properties", before, after, message, null);
     }
@@ -482,71 +507,6 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
         if (!document.Settings.DataSettings.AuditLogging)
             return document;
         return AuditLogEntry.CreateSingleMessageEntry(message, extraInfo).AppendEntryToDocument(document);
-    }
-
-    private static SrmDocument AddRanCommandEntry(SrmDocument document, string[] args)
-    {
-        if (!document.Settings.DataSettings.AuditLogging)
-            return document;
-        return AuditLogEntry.CreateSimpleEntry(MessageType.ran_command_line, document.DocumentType, args.Cast<object>().ToArray())
-            .AppendEntryToDocument(document);
-    }
-
-    /// <summary>
-    /// --in, --new and --save of a command run in Skyline: they open, make and save the window's document,
-    /// which a user's unsaved changes protect unless the command says to discard them.
-    /// </summary>
-    private sealed class MainWindowDocumentOperations : IDocumentOperations
-    {
-        private readonly MainWindow _mainWindow;
-
-        public MainWindowDocumentOperations(MainWindow mainWindow, SrmDocument windowDocument)
-        {
-            _mainWindow = mainWindow;
-            WindowDocument = windowDocument;
-        }
-
-        /// <summary>The document the window has from this command, to tell a change the user made meanwhile.</summary>
-        public SrmDocument WindowDocument { get; private set; }
-
-        public bool Dirty => Dispatcher.UIThread.Invoke(() => _mainWindow.Dirty);
-
-        public SrmDocument OpenDocument(string skylineFile)
-        {
-            return WindowDocument = _mainWindow.OpenDocument(skylineFile);
-        }
-
-        public SrmDocument NewDocument(string skylineFile, bool overwrite)
-        {
-            return WindowDocument = Dispatcher.UIThread.Invoke(() =>
-            {
-                if (skylineFile != null && overwrite)
-                {
-                    FileEx.SafeDelete(skylineFile);
-                    FileEx.SafeDelete(Path.ChangeExtension(skylineFile, ChromatogramCache.EXT));
-                }
-                var document = _mainWindow.CreateNewDocument();
-                if (skylineFile != null)
-                    _mainWindow.SaveDocument(skylineFile);
-                return document;
-            });
-        }
-
-        public bool SaveDocument(SrmDocument doc, string saveFile)
-        {
-            Dispatcher.UIThread.Invoke(() =>
-            {
-                // A change the command made before --save, such as --refine, is one to undo
-                if (!ReferenceEquals(doc, _mainWindow.Document))
-                    _mainWindow.ModifyDocument(@"Run command", doc);
-                WindowDocument = _mainWindow.Document;
-            });
-            string path = saveFile ?? Dispatcher.UIThread.Invoke(() => _mainWindow.DocumentFilePath) ??
-                          throw new InvalidOperationException(LlmInstruction.SpaceSeparate(
-                              @"The document has never been saved. Give a file to save it to with --out."));
-            _mainWindow.SaveDocument(path);
-            return true;
-        }
     }
 
     // ===== Verbs that need Skyline's other windows =====

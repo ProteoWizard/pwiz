@@ -25,9 +25,10 @@ using pwiz.Common.Collections;
 using pwiz.Common.Controls.Clustering;
 using pwiz.Common.DataBinding.Clustering;
 using pwiz.Skyline.Controls.Graphs;
+using pwiz.Skyline.Model.Databinding.Clustering;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Clustering
@@ -464,6 +465,15 @@ namespace pwiz.Skyline.Controls.Clustering
             protected override void ResultsAvailable()
             {
                 HeatMapGraph.UpdateGraph();
+            }
+
+            protected override void ResultsUnavailable()
+            {
+                GraphPane.Title.IsVisible = false;
+                GraphPane.GraphObjList.Clear();
+                HeatMapGraph._columnDendrogramScale.Update(null);
+                HeatMapGraph._rowDendrogramScale.Update(null);
+                base.ResultsUnavailable();
             }
         }
     }

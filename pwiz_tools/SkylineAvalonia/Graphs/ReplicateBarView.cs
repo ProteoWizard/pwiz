@@ -24,7 +24,7 @@ using Pwiz.Graph;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Ui;
+using pwiz.Skyline.Model.Ui;
 using ScottPlot;
 
 namespace pwiz.SkylineAvalonia.Graphs;

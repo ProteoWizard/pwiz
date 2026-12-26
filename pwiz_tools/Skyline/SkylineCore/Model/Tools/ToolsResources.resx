@@ -118,6 +118,9 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="JsonToolService_StartReportJob_Exporting_report___0__" xml:space="preserve">
+    <value>Exporting report '{0}'</value>
+  </data>
   <data name="ConfigureToolsDlg_unpackZipTool_Error_unpacking_zipped_tools" xml:space="preserve">
     <value>Error unpacking zipped tools</value>
   </data>

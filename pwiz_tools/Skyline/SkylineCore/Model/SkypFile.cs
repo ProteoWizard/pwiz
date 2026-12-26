@@ -24,8 +24,8 @@ using System.Web;
 using JetBrains.Annotations;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
 using Path = System.IO.Path;
 
 namespace pwiz.Skyline.Model

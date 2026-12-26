@@ -29,7 +29,8 @@ namespace AdvancedEditingCommands
     /// <summary>
     /// Marks the transitions whose chromatograms are truncated non-quantitative. Talks to Skyline
     /// through RemoteClient, which every Skyline since 22.2.1 answers, so this is the command that
-    /// the .properties files offer to Skylines too old to read tool.json.
+    /// the .properties files offer to Skylines too old to read tool.json. RemoteClient runs only on
+    /// Windows, so tool.json lists this command for Windows only.
     /// </summary>
     public static class TruncatedTransitions
     {
@@ -37,6 +38,13 @@ namespace AdvancedEditingCommands
 
         public static int MarkNonQuantitative(string skylineConnection)
         {
+#if NET5_0_OR_GREATER
+            if (!OperatingSystem.IsWindows())
+            {
+                Console.Error.WriteLine("Error: This command runs only on Windows");
+                return 1;
+            }
+#endif
             var client = new RemoteClient(skylineConnection);
             var version = (SkylineTool.Version) client.RemoteCallName(nameof(IToolService.GetVersion), Array.Empty<object>());
             if (version.Major < 22 || version.Major == 22 && version.Minor <= 2 && version.Build == 0)

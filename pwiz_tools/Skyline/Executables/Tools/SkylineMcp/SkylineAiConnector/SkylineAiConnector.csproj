@@ -37,7 +37,8 @@
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
 
-  <!-- Also brings in System.Text.Json, whose version is pinned once, in SkylineTool.csproj. -->
+  <!-- On net472, also brings in System.Text.Json, whose version is pinned once, in
+       SkylineTool.csproj. .NET 10 has it in the runtime. -->
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\SkylineTool\SkylineTool.csproj" />
   </ItemGroup>

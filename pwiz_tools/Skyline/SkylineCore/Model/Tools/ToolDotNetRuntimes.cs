@@ -30,7 +30,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Newtonsoft.Json.Linq;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.Tools
 {
@@ -90,20 +90,29 @@ namespace pwiz.Skyline.Model.Tools
         /// <summary>
         /// Points a .NET program about to start at a runtime it runs on, downloading the runtime
         /// first if Skyline does not have it, as for a tool installed before it needed one.
+        /// Returns false when the download was canceled and the program has no runtime to start on.
         /// </summary>
-        public void PrepareToStart(ProcessStartInfo startInfo, IProgressMonitor progressMonitor)
+        public bool PrepareToStart(ProcessStartInfo startInfo, IProgressMonitor progressMonitor)
         {
             if (startInfo.UseShellExecute)
-                return;
+                return true;
+            if (DotNetRuntimeConfig.ForProgram(startInfo.FileName) == null)
+                return true;
             string dotNetRoot = GetDotNetRoot(startInfo.FileName, progressMonitor);
-            if (dotNetRoot != null)
-                startInfo.Environment[DotNetRuntimeConfig.DOTNET_ROOT] = dotNetRoot;
+            if (dotNetRoot == null)
+                return false;
+            startInfo.Environment[PrivateDotNetRuntime.DOTNET_ROOT] = dotNetRoot;
+            // An apphost looks first at the variable for its own architecture, so one inherited from
+            // Skyline's environment would otherwise send the tool to another runtime
+            startInfo.Environment[ArchitectureDotNetRootVariable] = dotNetRoot;
+            return true;
         }
 
         /// <summary>
         /// The dotnet folder a framework-dependent .NET program runs on, downloading its runtime first
-        /// if Skyline does not have it, or null if the program has no runtimeconfig.json. Its dotnet
-        /// host starts the program's dll where there is no exe to start, as on macOS and Linux.
+        /// if Skyline does not have it, or null if the program has no runtimeconfig.json or the download
+        /// was canceled. Its dotnet host starts the program's dll where there is no exe to start, as on
+        /// macOS and Linux.
         /// </summary>
         public string GetDotNetRoot(string programPath, IProgressMonitor progressMonitor)
         {
@@ -114,10 +123,19 @@ namespace pwiz.Skyline.Model.Tools
             if (dotNetRoot == null)
             {
                 Download(config, progressMonitor);
+                if (progressMonitor.IsCanceled)
+                    return null;
                 dotNetRoot = Folder;
             }
             return dotNetRoot;
         }
+
+        /// <summary>
+        /// The DOTNET_ROOT variable of the architecture the tools are built for, which is the one
+        /// Skyline runs as, such as DOTNET_ROOT_X64.
+        /// </summary>
+        public static string ArchitectureDotNetRootVariable =>
+            PrivateDotNetRuntime.DOTNET_ROOT + @"_" + RuntimeInformation.ProcessArchitecture.ToString().ToUpperInvariant();
 
         /// <summary>
         /// Downloads the runtimes the tools need that Skyline's own runtime cannot give them, as
@@ -135,23 +153,27 @@ namespace pwiz.Skyline.Model.Tools
         }
 
         /// <summary>
-        /// The runtimeconfig.json of an installed tool's program, or null if it has none, or it
-        /// is not a program in the tool's folder.
+        /// The runtimeconfig.json of a tool's program, in the tool's folder or, for a tool added
+        /// by hand, at a full path, or null if it has none.
         /// </summary>
         public static DotNetRuntimeConfig GetRuntimeConfig(ToolDescription tool)
         {
-            if (string.IsNullOrEmpty(tool.ToolDirPath) || tool.Command == null ||
-                !tool.Command.StartsWith(ToolMacros.TOOL_DIR))
-            {
+            if (tool.Command == null)
                 return null;
+            if (tool.Command.StartsWith(ToolMacros.TOOL_DIR))
+            {
+                if (string.IsNullOrEmpty(tool.ToolDirPath))
+                    return null;
+                return DotNetRuntimeConfig.ForProgram(tool.Command.Replace(ToolMacros.TOOL_DIR, tool.ToolDirPath));
             }
-            return DotNetRuntimeConfig.ForProgram(tool.Command.Replace(ToolMacros.TOOL_DIR, tool.ToolDirPath));
+            // ForProgram takes only a full path, so not a web address or another macro
+            return DotNetRuntimeConfig.ForProgram(tool.Command);
         }
 
         /// <summary>
         /// Removes the downloaded runtimes none of <paramref name="tools"/> runs on: those of a tool
         /// uninstalled or updated to one that needs another, or one that Skyline's own runtime now gives.
-        /// A runtime a running tool has open stays until the next time.
+        /// A runtime a running tool has open stays, whole, until the next time.
         /// </summary>
         public void RemoveUnneeded(IEnumerable<ToolDescription> tools)
         {
@@ -162,7 +184,7 @@ namespace pwiz.Skyline.Model.Tools
             {
                 if (!Equals(FindDotNetRoot(config), Folder))
                     continue;
-                foreach (var framework in config.Frameworks)
+                foreach (var framework in config.RequiredFrameworks)
                 {
                     var version = config.GetBestVersion(Folder, framework);
                     if (version != null)
@@ -183,7 +205,7 @@ namespace pwiz.Skyline.Model.Tools
                     }
                     else
                     {
-                        DirectoryEx.SafeDelete(versionFolder.Value);
+                        DeleteWhole(versionFolder.Value, Folder);
                     }
                 }
             }
@@ -191,15 +213,39 @@ namespace pwiz.Skyline.Model.Tools
             foreach (var hostFolder in DotNetRuntimeConfig.GetVersionFolders(DotNetRuntimeConfig.GetHostFxrFolder(Folder)))
             {
                 if (!keptCoreVersions.Contains(hostFolder.Key))
-                    DirectoryEx.SafeDelete(hostFolder.Value);
+                    DeleteWhole(hostFolder.Value, Folder);
             }
             if (keptCoreVersions.Count == 0)
             {
-                DirectoryEx.SafeDelete(Folder);
                 string sharedFolder = Path.GetDirectoryName(Folder);
-                if (sharedFolder != null && Directory.Exists(sharedFolder) && !Directory.EnumerateFileSystemEntries(sharedFolder).Any())
-                    DirectoryEx.SafeDelete(sharedFolder);
+                if (sharedFolder != null)
+                {
+                    DeleteWhole(Folder, sharedFolder);
+                    if (Directory.Exists(sharedFolder) && !Directory.EnumerateFileSystemEntries(sharedFolder).Any())
+                        DirectoryEx.SafeDelete(sharedFolder);
+                }
             }
+        }
+
+        /// <summary>
+        /// Deletes a folder all at once or not at all. It is first renamed into a "~" folder in
+        /// <paramref name="stagingParent"/>, which Windows refuses while any file in it is open, as
+        /// by a running tool or another Skyline downloading into it. A recursive delete would
+        /// instead remove every file it could and leave a runtime that looks present but is not.
+        /// </summary>
+        private static void DeleteWhole(string folder, string stagingParent)
+        {
+            string stagingFolder = Path.Combine(stagingParent, @"~" + Guid.NewGuid().ToString(@"N"));
+            try
+            {
+                Directory.Move(folder, stagingFolder);
+            }
+            catch (Exception)
+            {
+                // In use, so it stays until the next time
+                return;
+            }
+            DirectoryEx.SafeDelete(stagingFolder);
         }
 
         private string GetVersionFolder(string frameworkName, Version version)
@@ -208,29 +254,23 @@ namespace pwiz.Skyline.Model.Tools
         }
 
         /// <summary>
-        /// Downloads the latest patch of the runtime the program accepts from Microsoft into
+        /// Downloads the newest release of the runtime the program accepts from Microsoft into
         /// <see cref="Folder"/>, checking each file against the hash Microsoft publishes for it.
         /// </summary>
         public void Download(DotNetRuntimeConfig config, IProgressMonitor progressMonitor)
         {
-            var coreFramework = config.Frameworks.FirstOrDefault(f => f.Name == DotNetRuntimeConfig.FRAMEWORK_NETCORE)
-                                ?? config.Frameworks.First();
-            string channel = coreFramework.Version.ToString(2);
+            // The host and Microsoft.NETCore.App come in the runtime, which every program needs
+            var frameworks = config.RequiredFrameworks;
+            string channel = frameworks.First(f => f.Name == DotNetRuntimeConfig.FRAMEWORK_NETCORE).Version.ToString(2);
             IProgressStatus status = new ProgressStatus(string.Format(
                 ToolsResources.ToolDotNetRuntimes_Download_Downloading__NET__0__runtime, channel));
             progressMonitor.UpdateProgress(status);
             using var httpClient = new HttpClientWithProgress(progressMonitor, status);
             var releases = JObject.Parse(httpClient.DownloadString(new Uri(ReleaseMetadataUri, channel + @"/releases.json")));
-            string latestRelease = (string) releases[@"latest-release"];
-            var release = (releases[@"releases"] as JArray)?.OfType<JObject>()
-                .FirstOrDefault(r => (string) r[@"release-version"] == latestRelease);
-
-            // The host and Microsoft.NETCore.App come in the runtime, which every program needs
-            var frameworkNames = config.Frameworks.Select(f => f.Name).Append(DotNetRuntimeConfig.FRAMEWORK_NETCORE).Distinct();
-            foreach (string frameworkName in frameworkNames)
+            var release = FindRelease(releases, frameworks);
+            foreach (var framework in frameworks)
             {
-                var framework = config.Frameworks.FirstOrDefault(f => f.Name == frameworkName)
-                                ?? new DotNetFramework(frameworkName, coreFramework.Version);
+                string frameworkName = framework.Name;
                 bool hasHost = DotNetRuntimeConfig.GetVersionFolders(DotNetRuntimeConfig.GetHostFxrFolder(Folder)).Count > 0;
                 if (config.GetBestVersion(Folder, framework) != null &&
                     (frameworkName != DotNetRuntimeConfig.FRAMEWORK_NETCORE || hasHost))
@@ -257,21 +297,52 @@ namespace pwiz.Skyline.Model.Tools
             progressMonitor.UpdateProgress(status.Complete());
         }
 
-        private JObject FindFile(JObject release, string frameworkName)
+        /// <summary>
+        /// The newest release of the channel whose versions of every framework the program needs,
+        /// and of the runtime, are ones it runs on: the latest patch, unless its roll forward policy
+        /// asks for an exact version. Null if there is none.
+        /// </summary>
+        private static JObject FindRelease(JObject releases, IList<DotNetFramework> frameworks)
         {
-            string product, filePrefix;
+            return (releases[@"releases"] as JArray)?.OfType<JObject>()
+                .OrderByDescending(release => (string) release[@"release-date"], StringComparer.Ordinal)
+                .FirstOrDefault(release => frameworks.All(framework =>
+                {
+                    string product = GetProduct(framework.Name);
+                    return product != null &&
+                           Version.TryParse((string) release[product]?[@"version"], out var version) &&
+                           DotNetRuntimeConfig.Accepts(framework, version);
+                }));
+        }
+
+        private static string GetProduct(string frameworkName)
+        {
             switch (frameworkName)
             {
                 case DotNetRuntimeConfig.FRAMEWORK_NETCORE:
-                    product = @"runtime";
+                    return @"runtime";
+                case DotNetRuntimeConfig.FRAMEWORK_WINDOWS_DESKTOP:
+                    return @"windowsdesktop";
+                case DotNetRuntimeConfig.FRAMEWORK_ASPNETCORE:
+                    return @"aspnetcore-runtime";
+                default:
+                    return null;
+            }
+        }
+
+        private JObject FindFile(JObject release, string frameworkName)
+        {
+            string product = GetProduct(frameworkName);
+            string filePrefix;
+            switch (frameworkName)
+            {
+                case DotNetRuntimeConfig.FRAMEWORK_NETCORE:
                     filePrefix = @"dotnet-runtime-";
                     break;
                 case DotNetRuntimeConfig.FRAMEWORK_WINDOWS_DESKTOP:
-                    product = @"windowsdesktop";
                     filePrefix = @"windowsdesktop-runtime-";
                     break;
                 case DotNetRuntimeConfig.FRAMEWORK_ASPNETCORE:
-                    product = @"aspnetcore-runtime";
                     filePrefix = @"aspnetcore-runtime-";
                     break;
                 default:
@@ -401,7 +472,9 @@ namespace pwiz.Skyline.Model.Tools
         private static string GetRuntimeIdentifier()
         {
             string os = OperatingSystem.IsWindows() ? @"win" : OperatingSystem.IsMacOS() ? @"osx" : @"linux";
-            return os + @"-" + RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant();
+            // The architecture Skyline runs as, which is not the machine's when it is emulated, as
+            // x64 Skyline is on Windows on Arm, and which the tools it installs are built for
+            return os + @"-" + RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
         }
     }
 }

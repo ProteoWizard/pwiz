@@ -40,9 +40,10 @@ using pwiz.Skyline.Model.Koina.Models;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Crawdad;
 using pwiz.Skyline.Model.Themes;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using ZedGraph;
 using Timer = System.Windows.Forms.Timer;
 
@@ -81,7 +82,7 @@ namespace pwiz.Skyline.Controls.Graphs
         MzRange GetMzRange(SpectrumControlType controlType);
     }
     
-    public partial class GraphSpectrum : DockableFormEx, IGraphContainer, IMzScalePlot, IMenuControlImplementer, ITipDisplayer
+    public partial class GraphSpectrum : DockableFormEx, IGraphContainer, IMzScalePlot, IMenuControlImplementer, ITipDisplayer, IUpdatesAsynchronously
     {
 
         private static readonly double YMAX_SCALE = 1.25;
@@ -320,7 +321,7 @@ namespace pwiz.Skyline.Controls.Graphs
             }
         }
 
-        public bool IsGraphUpdatePending => _updateManager.IsUpdating;
+        public bool IsComplete => !_updateManager.IsUpdating;
 
         public string LibraryName
         {

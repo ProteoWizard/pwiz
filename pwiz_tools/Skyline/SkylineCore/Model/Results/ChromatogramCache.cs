@@ -33,9 +33,9 @@ using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results.Legacy;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Model.Results.Spectra;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineAlgorithms.Formats.Skyd.ProtoBuf;
 using Skyd = pwiz.SkylineAlgorithms.Formats.Skyd;
 

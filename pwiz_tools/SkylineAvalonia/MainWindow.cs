@@ -38,8 +38,6 @@ using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.ProteomeDatabase.Fasta;
 using pwiz.Skyline;
-using pwiz.Skyline.Controls.Layout;
-using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
@@ -47,15 +45,16 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Find;
 using pwiz.Skyline.Model.GroupComparison;
+using pwiz.Skyline.Model.Layout;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Lists;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Ui;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Ui;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineAvalonia.Alerts;
 using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.EditUI;
@@ -129,7 +128,7 @@ internal sealed partial class MainWindow : Window
     // True when the user hid the import window during the import under way
     private bool _importWindowHidden;
     private ImportProgressFreeze? _pendingImportFreeze;
-    private readonly AvaloniaJsonToolService _toolService;
+    private readonly AvaloniaJsonRpcDispatcher _toolDispatcher;
     private readonly MainDocumentWindow _documentWindow;
     private readonly MenuItem _toolsMenu = new() { Header = "_Tools" };
     private readonly MenuItem _undoItem = new() { Header = "_Undo" };
@@ -343,12 +342,13 @@ internal sealed partial class MainWindow : Window
         // its older tool service, after this GUID, which tools get as $(SkylineConnection).
         ProgramContext.MainToolServiceName ??= Guid.NewGuid().ToString();
         _documentWindow = new MainDocumentWindow(this);
-        _toolService = new AvaloniaJsonToolService(this, ProgramContext.MainToolServiceName);
-        _toolService.Start();
+        BackgroundJobs.GetProgressMonitor = () => new StatusBarProgressMonitor(this);
+        _toolDispatcher = new AvaloniaJsonRpcDispatcher(this, ProgramContext.MainToolServiceName);
+        _toolDispatcher.Start();
         if (Settings.Default.EnableMcpAutoConnect)
-            _toolService.WriteConnectionInfo();
+            _toolDispatcher.WriteConnectionInfo();
         Closed += (_, _) => _closed.TrySetResult();
-        Closed += (_, _) => _toolService.Shutdown();
+        Closed += (_, _) => _toolDispatcher.Shutdown();
         if (startupPath != null)
             Opened += async (_, _) => await OpenAsync(startupPath);
         Closed += (_, _) => _documentContainer?.Dispose();
@@ -3214,10 +3214,10 @@ internal sealed partial class MainWindow : Window
         return container;
     }
 
-    /// <summary>Makes a new document, never saved, with the settings Skyline starts one with: the user's default settings. UI thread only.</summary>
-    public SrmDocument CreateNewDocument()
+    /// <summary>Makes a new document, never saved, with these settings or, as Skyline starts one, the user's default settings. UI thread only.</summary>
+    public SrmDocument CreateNewDocument(SrmSettings? settings = null)
     {
-        var document = new SrmDocument(SrmSettingsList.GetNewDocumentSettings(Settings.Default.SrmSettingsList[0]));
+        var document = new SrmDocument(SrmSettingsList.GetNewDocumentSettings(settings ?? Settings.Default.SrmSettingsList[0]));
         document.Settings.UpdateLists(null);
         var container = NewDocumentContainer(null);
         container.SetDocument(document, container.Document);
@@ -3413,9 +3413,27 @@ internal sealed partial class MainWindow : Window
 
         public UpdateProgressResponse UpdateProgress(IProgressStatus status)
         {
-            string message = string.Format(CultureInfo.CurrentCulture, "{0} ({1}%)", status.Message, status.PercentComplete);
+            string message = GetMessage(status);
             Dispatcher.UIThread.Post(() => _mainWindow.ShowStatus(message));
             return UpdateProgressResponse.normal;
+        }
+
+        private static string GetMessage(IProgressStatus status)
+        {
+            if (status is JobProgressStatus && status.IsFinal)
+            {
+                if (status.IsError)
+                    return status.ErrorException.Message;
+                // Another job may still be running
+                var otherJob = BackgroundJobs.Running.LastOrDefault();
+                if (otherJob == null)
+                    return "Ready";
+                status = otherJob;
+            }
+            // The percent is negative when it is not known
+            return status.PercentComplete < 0
+                ? status.Message
+                : string.Format(CultureInfo.CurrentCulture, "{0} ({1}%)", status.Message, status.PercentComplete);
         }
     }
 

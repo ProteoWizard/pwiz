@@ -23,15 +23,14 @@ using Dock.Model.Avalonia.Controls;
 using Dock.Model.Controls;
 using Dock.Model.Core;
 using Pwiz.Gui.Dialogs;
-using pwiz.Skyline.Controls.Graphs;
-using pwiz.Skyline.Controls.Layout;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Layout;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Files;
 using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Reports;
 using DockOrientation = Dock.Model.Core.Orientation;
-using ViewLayout = pwiz.Skyline.Controls.Layout.DockLayout;
+using ViewLayout = pwiz.Skyline.Model.Layout.DockLayout;
 
 namespace pwiz.SkylineAvalonia;
 

@@ -28,7 +28,7 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Ui;
+using pwiz.Skyline.Model.Ui;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestPortable

@@ -92,22 +92,23 @@ namespace SkylineTool
         }
 
         /// <summary>
-        /// A server instance Skyline listens on, at an address from <see cref="CreateFirstServerStream"/>. On
-        /// Windows it is a single message-mode instance, because tools built before the newline set message
-        /// read mode, which fails on a byte-mode pipe. Elsewhere there can be two, so the next one can be
-        /// created while the current one is still open: a Unix domain socket stops listening when its last
-        /// instance is disposed. Only the same user's processes may connect there.
+        /// A server instance Skyline listens on, at an address from <see cref="CreateFirstServerStream"/>. There
+        /// is one for each connection being served and one waiting for the next. On Windows they are message
+        /// mode, because tools built before the newline set message read mode, which fails on a byte-mode
+        /// pipe. Elsewhere only the same user's processes may connect, and the next instance must be created
+        /// while another is still open: a Unix domain socket stops listening when its last instance is disposed.
         /// </summary>
         public static NamedPipeServerStream CreateServerStream(string pipeAddress)
         {
 #if NET5_0_OR_GREATER
             if (!IsWindows)
             {
-                return new NamedPipeServerStream(pipeAddress, PipeDirection.InOut, 2, PipeTransmissionMode.Byte,
-                    PipeOptions.CurrentUserOnly);
+                return new NamedPipeServerStream(pipeAddress, PipeDirection.InOut,
+                    NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
             }
 #endif
-            return new NamedPipeServerStream(pipeAddress, PipeDirection.InOut, 1, PipeTransmissionMode.Message);
+            return new NamedPipeServerStream(pipeAddress, PipeDirection.InOut,
+                NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Message);
         }
 
         /// <summary>

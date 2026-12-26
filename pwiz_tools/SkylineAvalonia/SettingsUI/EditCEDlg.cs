@@ -25,7 +25,7 @@ using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.Graphs;
 

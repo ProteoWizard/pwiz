@@ -39,14 +39,15 @@ using pwiz.Skyline.FileUI.PeptideSearch;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Find;
+using pwiz.Skyline.Model.Layout;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Scoring;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.SkylineTestUtil;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using ZedGraph;
 
 namespace pwiz.SkylineTestTutorial
@@ -1100,7 +1101,7 @@ namespace pwiz.SkylineTestTutorial
                 SkylineWindow.GraphFullScan.LeftButton?.PerformClick();
             });
             WaitForGraphs();
-            WaitForConditionUI(() => SkylineWindow.GraphFullScan.IsLoaded);
+            WaitForConditionUI(() => SkylineWindow.GraphFullScan.IsComplete);
             RunUI(() =>
             {
                 currentProperties = msGraph.PropertiesSheet.SelectedObject as FullScanProperties;

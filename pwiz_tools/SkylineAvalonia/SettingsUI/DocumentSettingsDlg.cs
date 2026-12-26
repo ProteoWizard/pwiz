@@ -33,7 +33,7 @@ using pwiz.Skyline.Model.DocSettings.MetadataExtraction;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Lists;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.Controls.GroupComparison;
 

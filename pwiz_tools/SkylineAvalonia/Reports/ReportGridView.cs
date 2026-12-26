@@ -41,7 +41,7 @@ using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineAvalonia.Alerts;
 using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.Reports.Editor;

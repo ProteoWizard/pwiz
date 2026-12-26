@@ -38,10 +38,11 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.FileUI.PeptideSearch
 {
@@ -267,7 +268,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         }
 
         // ILongWaitForm: the one long operation the wizard drives in its own progress display, rather than in a
-        // LongWaitDlg the connector's watchdog already rides through, is the run on the last page.
+        // LongWaitDlg, is the run on the last page.
         public override bool IsBusy => _runRunning;
 
         #region Pages

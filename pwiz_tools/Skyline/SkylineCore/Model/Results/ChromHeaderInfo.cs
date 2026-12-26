@@ -37,10 +37,10 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results.Crawdad;
 using pwiz.Skyline.Model.Results.Legacy;
 using pwiz.Skyline.Model.Results.Scoring;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using static pwiz.Skyline.Util.ValueChecking;
 using Skyd = pwiz.SkylineAlgorithms.Formats.Skyd;
+using static pwiz.Skyline.Model.Util.ValueChecking;
 
 namespace pwiz.Skyline.Model.Results
 {

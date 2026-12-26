@@ -31,7 +31,7 @@ namespace pwiz.Common.SystemUtil.Zip
     /// keeps its directory, is fetched on open and kept, so that reading the directory costs no
     /// further request.
     /// </summary>
-    public class HttpZipReader : PartialZipReader
+    public sealed class HttpZipReader : PartialZipReader
     {
         private readonly HttpClientWithProgress _httpClient;
         private readonly Uri _uri;
@@ -39,25 +39,25 @@ namespace pwiz.Common.SystemUtil.Zip
         private readonly byte[] _tail;
 
         /// <summary>
-        /// Fetches the last <paramref name="tailLength"/> bytes of the file. The length of the file
+        /// Fetches the last <see cref="PartialZipReader.TAIL_LENGTH"/> bytes of the file. The length of the file
         /// comes from the Content-Range of that request, because a HEAD request is not reliably
         /// answered (LabKey WebDAV refuses it for anonymous users).
         /// Throws <see cref="IOException"/> if the server does not answer with part of the file.
         /// </summary>
-        public HttpZipReader(HttpClientWithProgress httpClient, Uri uri, int tailLength = ZipDirectoryReader.TAIL_LENGTH)
+        public HttpZipReader(HttpClientWithProgress httpClient, Uri uri)
         {
             _httpClient = httpClient;
             _uri = uri;
             ContentRangeHeaderValue contentRange;
             try
             {
-                _tail = Fetch(new RangeHeaderValue(null, tailLength), tailLength, out contentRange);
+                _tail = Fetch(new RangeHeaderValue(null, TAIL_LENGTH), TAIL_LENGTH, out contentRange);
             }
             catch (NetworkRequestException exception) when (exception.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
             {
                 // A file shorter than the tail. HTTP says to send all of it, but LabKey's WebDAV
                 // refuses instead, so ask for all of it
-                _tail = Fetch(new RangeHeaderValue(0, null), tailLength, out contentRange);
+                _tail = Fetch(new RangeHeaderValue(0, null), TAIL_LENGTH, out contentRange);
             }
             FileLength = contentRange.Length ?? throw new IOException(string.Format(@"{0} did not report its length", uri));
             _tailRange = new LongRange(contentRange.From ?? FileLength - _tail.Length, _tail.Length);

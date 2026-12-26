@@ -25,7 +25,7 @@ using pwiz.ProteomeDatabase.API;
 using pwiz.ProteomeDatabase.Fasta;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.Proteome
 {

@@ -23,7 +23,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Model;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using SkylineResources = pwiz.Skyline.Properties.Resources;
 
 namespace pwiz.SkylineAvalonia.EditUI;

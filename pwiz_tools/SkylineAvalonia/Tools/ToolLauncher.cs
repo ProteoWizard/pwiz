@@ -25,7 +25,7 @@ using System.Diagnostics;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Tools;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineAvalonia.Reports;
 
 namespace pwiz.SkylineAvalonia.Tools;
@@ -86,7 +86,7 @@ internal sealed class ToolLauncher
         if (!string.IsNullOrEmpty(toolDir) && Directory.Exists(toolDir))
             startInfo.WorkingDirectory = toolDir;
         if (dotnetRoot != null)
-            startInfo.Environment[DotNetRuntimeConfig.DOTNET_ROOT] = dotnetRoot;
+            startInfo.Environment[PrivateDotNetRuntime.DOTNET_ROOT] = dotnetRoot;
         return startInfo;
     }
 

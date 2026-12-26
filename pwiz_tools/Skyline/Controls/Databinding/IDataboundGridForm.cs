@@ -17,10 +17,11 @@
  * limitations under the License.
  */
 using pwiz.Skyline.Model.Databinding;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Controls.Databinding
 {
-    public interface IDataboundGridForm
+    public interface IDataboundGridForm : IUpdatesAsynchronously
     {
         DataGridId DataGridId { get; }
         DataboundGridControl GetDataboundGridControl();

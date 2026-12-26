@@ -23,7 +23,7 @@ using Avalonia.Threading;
 using pwiz.ProteomeDatabase.Fasta;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
-using pwiz.Skyline.Ui;
+using pwiz.Skyline.Model.Ui;
 using SkylineTool;
 
 namespace pwiz.SkylineAvalonia.Tools;

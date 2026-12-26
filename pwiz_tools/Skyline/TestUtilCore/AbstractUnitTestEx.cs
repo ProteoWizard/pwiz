@@ -34,7 +34,7 @@ using pwiz.Skyline;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Koina.Config;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using Formatting = Newtonsoft.Json.Formatting;
 
 
@@ -59,7 +59,7 @@ namespace pwiz.SkylineTestUtil
             int exitStatus;
             using (var cmd = new CommandLine(consoleWriter))
             {
-                exitStatus = cmd.Run(inputArgs, false, true);
+                exitStatus = cmd.Run(inputArgs, true);
             }
 
             var consoleOutput = consoleBuffer.ToString();

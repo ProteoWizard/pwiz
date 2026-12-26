@@ -35,9 +35,10 @@ using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.FileUI.PeptideSearch
 {
@@ -1524,7 +1525,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
         }
 
-        // ILongWaitForm: the wizard is "busy" (and the connector's no-progress watchdog must not trip) while it
+        // ILongWaitForm: the wizard is "busy" (and the connector waits for it) while it
         // is driving a long-running background operation in its own progress display rather than a LongWaitDlg.
         public virtual bool IsBusy => false;
 

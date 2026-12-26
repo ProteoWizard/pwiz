@@ -23,8 +23,8 @@ using System.Collections.Generic;
 using System.Xml;
 using System.Xml.Serialization;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Model.Lib
 {

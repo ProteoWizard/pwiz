@@ -228,9 +228,17 @@ public class MzmlRoundTripTests
         Assert.IsTrue(slice.StartsWith("<spectrum", StringComparison.Ordinal),
             $"offset {offset} does not point to <spectrum; saw '{slice}'");
 
-        // fileChecksum SHA-1 covers everything up to and including "<fileChecksum" (excludes
-        // the closing '>' of that tag).
-        int hashBoundary = xml.IndexOf("<fileChecksum", StringComparison.Ordinal) + "<fileChecksum".Length;
+        // indexListOffset points at the '<' of <indexList, not at the indent before it.
+        int offsetValueStart = xml.IndexOf("<indexListOffset>", StringComparison.Ordinal) + "<indexListOffset>".Length;
+        int offsetValueEnd = xml.IndexOf('<', offsetValueStart);
+        long indexListOffset = long.Parse(xml.AsSpan(offsetValueStart, offsetValueEnd - offsetValueStart),
+            System.Globalization.CultureInfo.InvariantCulture);
+        Assert.AreEqual((long)xml.LastIndexOf("<indexList ", StringComparison.Ordinal), indexListOffset,
+            "indexListOffset points at <indexList");
+
+        // fileChecksum SHA-1 covers everything up to and including the open tag "<fileChecksum>",
+        // its '>' too, as the mzML specification and native msconvert have it.
+        int hashBoundary = xml.IndexOf("<fileChecksum>", StringComparison.Ordinal) + "<fileChecksum>".Length;
         int checksumStart = xml.IndexOf("<fileChecksum>", StringComparison.Ordinal) + "<fileChecksum>".Length;
         int checksumEnd = xml.IndexOf("</fileChecksum>", checksumStart, StringComparison.Ordinal);
         string digest = xml[checksumStart..checksumEnd];

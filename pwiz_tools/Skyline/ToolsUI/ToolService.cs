@@ -26,7 +26,6 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
-using Newtonsoft.Json.Linq;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls;
@@ -41,9 +40,9 @@ using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Themes;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using SkylineTool;
 
 namespace pwiz.Skyline.ToolsUI
@@ -635,10 +634,10 @@ namespace pwiz.Skyline.ToolsUI
         /// </summary>
         public string StartMcpConnection(string alwaysAtStartup)
         {
-            var jsonToolServer = Program.MainJsonToolServer;
-            if (jsonToolServer != null)
-                return jsonToolServer.StartMcpConnection(alwaysAtStartup);
-            return JsonToolService.GetMcpConnectionStatus(@"failed", alwaysAtStartup);
+            var dispatcher = Program.MainJsonRpcDispatcher;
+            if (dispatcher != null)
+                return new JsonToolServer(dispatcher, CancellationToken.None).StartMcpConnection(alwaysAtStartup);
+            return JsonToolServer.GetMcpConnectionStatus(@"failed", alwaysAtStartup);
         }
     }
 }

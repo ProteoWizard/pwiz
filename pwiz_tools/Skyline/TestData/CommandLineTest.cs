@@ -42,12 +42,13 @@ using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineRunner;
 using pwiz.SkylineTestUtil;
 
@@ -3683,6 +3684,15 @@ namespace pwiz.SkylineTestData
                     string output = RunCommand(command);
                     Assert.IsTrue(output.Contains(Resources.CommandLine_ImportToolsFromZip_Error__the_file_specified_with_the___tool_add_zip_command_is_not_a__zip_file__Please_specify_a_valid__zip_file_));
                 }
+                if (!OperatingSystem.IsWindows())
+                {
+                    // The test tools declare no platforms, which makes them Windows-only
+                    string output = RunCommand("--tool-add-zip=" + TestFilesDir.GetTestPath("UniqueReport.zip"));
+                    AssertEx.Contains(output, string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
+                        "HelloWorld2", ToolManifestMenuItem.GetPlatformDisplayName(ToolManifestMenuItem.CurrentPlatform)));
+                    Assert.AreEqual(0, Settings.Default.ToolList.Count);
+                    return;
+                }
                 {
                     var uniqueReportZip = TestFilesDir.GetTestPath("UniqueReport.zip");
                     AssertEx.FileExists(uniqueReportZip);
@@ -4186,6 +4196,43 @@ namespace pwiz.SkylineTestData
             AssertEx.Contains(output, new ValueMissingException(CommandArgs.ARG_NEW).Message);
         }
 
+        /// <summary>
+        /// Verifies that --new ignores the user's current settings. If it used them, the document would wait
+        /// forever to load a library which the settings contain but which was never connected to its file.
+        /// </summary>
+        [TestMethod]
+        public void ConsoleNewDocumentDefaultSettingsTest()
+        {
+            TestFilesDir = new TestFilesDir(TestContext, COMMAND_FILE);
+            var defaultSettings = SrmSettingsList.GetDefault();
+            var savedSettingsList = Settings.Default.SrmSettingsList;
+            try
+            {
+                var userSettings = defaultSettings.ChangePeptideFilter(filter => filter.ChangeExcludeNTermAAs(99));
+                VerifyNewDocumentHasDefaultSettings(userSettings, @"new_filter.sky");
+
+                var librarySpec = new BiblioSpecLiteSpec(@"Unconnected", TestFilesDir.GetTestPath(@"unconnected.blib"));
+                userSettings = defaultSettings.ChangePeptideLibraries(libraries =>
+                    libraries.ChangeLibraries(new LibrarySpec[] { librarySpec }, new Library[] { null }));
+                VerifyNewDocumentHasDefaultSettings(userSettings, @"new_library.sky");
+            }
+            finally
+            {
+                Settings.Default.SrmSettingsList = savedSettingsList;
+            }
+        }
+
+        private void VerifyNewDocumentHasDefaultSettings(SrmSettings userSettings, string fileName)
+        {
+            Settings.Default.SrmSettingsList = Settings.Default.SrmSettingsList.ChangeItemAt(0, userSettings);
+            string docPath = TestFilesDir.GetTestPath(fileName);
+            RunCommand(CommandArgs.ARG_NEW + docPath);
+            var newSettings = ResultsUtil.DeserializeDocument(docPath).Settings;
+            var defaultSettings = SrmSettingsList.GetDefault();
+            Assert.AreEqual(defaultSettings.PeptideSettings.Filter, newSettings.PeptideSettings.Filter);
+            Assert.AreEqual(0, newSettings.PeptideSettings.Libraries.Libraries.Count);
+        }
+
         [TestMethod]
         public void ConsoleSettingsArgumentsTest()
         {
@@ -4277,6 +4324,12 @@ namespace pwiz.SkylineTestData
                 Assert.IsNotNull(valueMissingJapanese);
                 output = RunCommand(false, argCulture.ArgumentText + @"=ja", CommandArgs.ARG_IN.ArgumentText);
                 AssertEx.Contains(output, string.Format(valueMissingJapanese, CommandArgs.ARG_IN.ArgumentText));
+
+                // Numbers are read in the requested culture too.
+                output = RunCommand(false, argCulture.ArgumentText + @"=fr",
+                    CommandArgs.ARG_TRAN_LIBRARY_ION_MATCH_TOLERANCE.ArgumentText + @"=0,5mz", CommandArgs.ARG_IN.ArgumentText);
+                AssertEx.Contains(output, string.Format(Resources.ResourceManager.GetString(
+                    @"ValueMissingException_ValueMissingException_", new CultureInfo(@"fr"))!, CommandArgs.ARG_IN.ArgumentText));
 
                 // The deprecated name for Simplified Chinese, which scripts written for .NET Framework pass, is still
                 // accepted where .NET no longer lists it, because its parent culture is known.

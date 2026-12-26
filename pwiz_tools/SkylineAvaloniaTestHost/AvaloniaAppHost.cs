@@ -26,8 +26,8 @@ using pwiz.ProteomeDatabase.Fasta;
 using pwiz.Skyline;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Ui;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Ui;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineAvalonia.Tools;
 using pwiz.SkylineTestUtil;
 

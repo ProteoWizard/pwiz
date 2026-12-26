@@ -52,12 +52,18 @@
     Keep *.pdb files in the package. Default: stripped (leaner release artifact).
 
 .PARAMETER Sign
-    Authenticode-sign Osprey.exe, the Setup.exe and its uninstaller. OFF by default. Also enabled by
-    setting OSPREYDEV_SIGN=1. Requires signtool on PATH (or OSPREYDEV_SIGNTOOL) and a
-    cert: either OSPREYDEV_SIGN_PFX (+ OSPREYDEV_SIGN_PFX_PASSWORD) or, with no PFX,
-    signtool's machine-store auto-select (/a). If signing is requested but the
-    tool or cert is unavailable this script HARD-FAILS rather than shipping an
-    unsigned artifact that looks signed.
+    Authenticode-sign Osprey.exe, the Setup.exe and its uninstaller with the University of
+    Washington certificate in DigiCert KeyLocker, through scripts/misc/Sign-WithKeyLocker.ps1
+    (which also verifies each signature). OFF by default. Needs -SignKeyAlias and -SignCertFile,
+    and a machine with the KeyLocker tools and login (MacCoss TeamCity Agent 1). If signing fails
+    this script HARD-FAILS rather than shipping an unsigned artifact that looks signed. Each file
+    signed uses one KeyLocker signature (3 per package).
+
+.PARAMETER SignKeyAlias
+    With -Sign: the KeyLocker key alias.
+
+.PARAMETER SignCertFile
+    With -Sign: the public certificate (.crt) of that key.
 
 .PARAMETER IAgreeToVendorLicenses
     Publish with the instrument vendor readers (-p:IAgreeToVendorLicenses=true), so the
@@ -92,11 +98,23 @@ param(
     [switch]$NoZip,
     [switch]$IncludePdb,
     [switch]$Sign,
+    [string]$SignKeyAlias,
+    [string]$SignCertFile,
     [switch]$IAgreeToVendorLicenses,
     [switch]$TeamCity
 )
 
 $ErrorActionPreference = 'Stop'
+# OSPREYDEV_SIGN=1 used to turn signing on; honoring it silently as "unsigned" would ship
+# unsigned packages to whoever still sets it
+if ($env:OSPREYDEV_SIGN -and -not $Sign) {
+    Write-Error "OSPREYDEV_SIGN no longer turns signing on: pass -Sign -SignKeyAlias <alias> -SignCertFile <crt>, or clear OSPREYDEV_SIGN"
+    exit 2
+}
+if ($Sign -and -not ($SignKeyAlias -and $SignCertFile)) {
+    Write-Error "-Sign needs -SignKeyAlias and -SignCertFile"
+    exit 2
+}
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $scriptRoot = Split-Path -Parent $PSCommandPath
@@ -133,55 +151,34 @@ function Publish-Artifact-Tc([string]$path) {
     }
 }
 
-# --- Signing (env-gated, hard-fail when requested-but-unavailable) -------
-function Test-OspreySignEnabled {
-    return $Sign -or ($env:OSPREYDEV_SIGN -eq '1')
-}
-
-# The signtool.exe path and the arguments that precede the file to sign, resolved
-# from the OSPREYDEV_SIGN* environment. Shared by Invoke-OspreySign (Osprey.exe in the
-# stage) and New-OspreySetup, which hands the same command to ISCC so the Setup.exe
-# and its uninstaller are signed as part of the compile.
-function Get-OspreySignCommand {
-    $signtool = $env:OSPREYDEV_SIGNTOOL
-    if (-not $signtool) {
-        $cmd = Get-Command signtool.exe -ErrorAction SilentlyContinue
-        if ($cmd) { $signtool = $cmd.Source }
-    }
-    if (-not $signtool -or -not (Test-Path $signtool)) {
-        Write-Error "Signing requested but signtool.exe not found (set OSPREYDEV_SIGNTOOL or add it to PATH). Refusing to ship an unsigned artifact."
-        exit 3
-    }
-
-    $timestampUrl = if ($env:OSPREYDEV_SIGN_TIMESTAMP_URL) { $env:OSPREYDEV_SIGN_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
-    $signArgs = @('sign', '/fd', 'SHA256', '/tr', $timestampUrl, '/td', 'SHA256')
-    if ($env:OSPREYDEV_SIGN_PFX) {
-        if (-not (Test-Path $env:OSPREYDEV_SIGN_PFX)) {
-            Write-Error "OSPREYDEV_SIGN_PFX points to a missing file: $($env:OSPREYDEV_SIGN_PFX)"
-            exit 3
-        }
-        $signArgs += @('/f', $env:OSPREYDEV_SIGN_PFX)
-        if ($env:OSPREYDEV_SIGN_PFX_PASSWORD) { $signArgs += @('/p', $env:OSPREYDEV_SIGN_PFX_PASSWORD) }
-    } else {
-        # No PFX: let signtool auto-select a suitable cert from the machine store.
-        $signArgs += '/a'
-    }
-    return [pscustomobject]@{ Exe = $signtool; Args = $signArgs }
-}
+# --- Signing (hard-fail when requested but failing) -----------------------
+# The shared KeyLocker signing script, also used by the ProteoWizard installer
+# (scripts/installer/build.ps1). Invoke-OspreySign signs in the stage; New-OspreySetup hands
+# the same script to ISCC as its sign tool, so the Setup.exe and its uninstaller are signed as
+# part of the compile.
+$signScript = Join-Path $repoRoot 'scripts\misc\Sign-WithKeyLocker.ps1'
 
 function Invoke-OspreySign {
     param([string]$Path)
-    if (-not (Test-OspreySignEnabled)) { return }
-
-    $cmd = Get-OspreySignCommand
-    $signArgs = $cmd.Args + $Path
+    if (-not $Sign) { return }
 
     Write-Progress-Tc "Signing $(Split-Path -Leaf $Path)"
-    & $cmd.Exe @signArgs | Out-Host
+    # Out-Host keeps signtool's output out of the caller's return value
+    & $signScript -Path $Path -KeyAlias $SignKeyAlias -CertFile $SignCertFile | Out-Host
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "signtool failed (exit $LASTEXITCODE) for $Path"
+        Write-Error "Signing failed (exit $LASTEXITCODE) for $Path"
         exit 3
     }
+}
+
+# Reports, not fails: an executable that later joins the package shows up here until it is
+# either signed too or found to be third-party (the self-contained runtime's createdump.exe is
+# Microsoft's, and signed)
+function Write-UnsignedExecutables {
+    param([string]$StageDir)
+    Get-ChildItem $StageDir -Recurse -File -Filter *.exe |
+        Where-Object { (Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -ne 'Valid' } |
+        ForEach-Object { Write-Host "    unsigned executable in the package: $($_.FullName.Substring($StageDir.Length + 1))" }
 }
 
 # --- Per-RID publish + stage --------------------------------------------
@@ -257,6 +254,7 @@ function New-OspreyStage {
     # Sign the Windows exe inside the stage before zipping/Setup packaging.
     if ($Rid -like 'win-*') {
         Invoke-OspreySign -Path (Join-Path $stageDir 'Osprey.exe')
+        if ($Sign) { Write-UnsignedExecutables -StageDir $stageDir }
     }
 
     return $stageDir
@@ -365,23 +363,21 @@ function New-OspreySetup {
     $setupPath = Join-Path $OutputDir "$baseName.exe"
     if (Test-Path $setupPath) { Remove-Item $setupPath -Force }
 
-    $isccArgs = @(
-        '/Q',
+    # Quiet, except when signing: /Q would hide the sign tool's output, which says why a
+    # signing failed
+    $isccArgs = @(if (-not $Sign) { '/Q' }) + @(
         "/DStagingDir=$StageDir",
         "/DOutputDir=$OutputDir",
         "/DOutputBaseFilename=$baseName",
         "/DMyAppVersion=$version"
     )
-    if (Test-OspreySignEnabled) {
+    if ($Sign) {
         # Inno signs the uninstaller and the Setup.exe itself with a named sign tool.
-        # $f is replaced by the (already quoted) file being signed and $q is a literal
-        # quote; a literal $ in an argument (a password, say) has to be written $$.
-        $cmd = Get-OspreySignCommand
-        $quotedArgs = $cmd.Args | ForEach-Object {
-            $escaped = $_.Replace('$', '$$')
-            if ($escaped -match '\s') { '$q' + $escaped + '$q' } else { $escaped }
-        }
-        $signCommand = ('$q' + $cmd.Exe.Replace('$', '$$') + '$q ' + ($quotedArgs -join ' ') + ' $f')
+        # $f is replaced by the (already quoted) file being signed, $q is a literal
+        # quote and $$ a literal $.
+        function Format-IsccQuoted([string]$text) { '$q' + $text.Replace('$', '$$') + '$q' }
+        $signCommand = "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File $(Format-IsccQuoted $signScript)" +
+            " -KeyAlias $(Format-IsccQuoted $SignKeyAlias) -CertFile $(Format-IsccQuoted $SignCertFile) -Path `$f"
         $isccArgs += @('/DSignSetup', "/Sospreysign=$signCommand")
     }
     $isccArgs += $iss
@@ -404,7 +400,7 @@ New-Item -ItemType Directory -Force -Path $stagingRoot | Out-Null
 Write-Host "Osprey package version $version" -ForegroundColor Green
 Write-Host "  RIDs:       $($Rid -join ', ')" -ForegroundColor Green
 Write-Host "  Output:     $OutputDir" -ForegroundColor Green
-Write-Host "  Zip:        $(-not $NoZip)   Setup: $Setup   Sign: $(Test-OspreySignEnabled)" -ForegroundColor Green
+Write-Host "  Zip:        $(-not $NoZip)   Setup: $Setup   Sign: $Sign" -ForegroundColor Green
 
 $artifacts = @()
 $winStage = $null

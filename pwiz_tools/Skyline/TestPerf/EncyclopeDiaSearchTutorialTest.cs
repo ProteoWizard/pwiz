@@ -30,12 +30,12 @@ using pwiz.SkylineTestUtil;
 using System.Drawing;
 using pwiz.Skyline;
 using pwiz.Skyline.Controls.Graphs;
-using pwiz.Skyline.Util;
 using System;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.ToolsUI;
 
 namespace TestPerf

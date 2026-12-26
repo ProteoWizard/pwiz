@@ -39,8 +39,9 @@ using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.GroupComparison;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.GroupComparison
@@ -66,6 +67,11 @@ namespace pwiz.Skyline.Controls.GroupComparison
 
         private readonly LabelLayoutRunner _labelLayoutRunner = new LabelLayoutRunner();
         private bool _suppressAxisChangeLayout;
+
+        public override bool IsComplete
+        {
+            get { return base.IsComplete && !_labelLayoutRunner.IsPending; }
+        }
 
         private FoldChangeRow _selectedRow;
 

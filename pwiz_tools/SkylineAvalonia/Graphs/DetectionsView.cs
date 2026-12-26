@@ -23,7 +23,7 @@ using Avalonia.Controls;
 using Pwiz.Graph;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 

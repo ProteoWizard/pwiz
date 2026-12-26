@@ -24,7 +24,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Model;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineAvalonia.Tools;
 
 namespace pwiz.SkylineAvalonia.FileUI;

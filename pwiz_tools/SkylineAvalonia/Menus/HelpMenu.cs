@@ -23,7 +23,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.SkylineAvalonia.Menus;
 

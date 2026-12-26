@@ -61,10 +61,11 @@ using pwiz.Skyline.Model.Optimization;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Serialization;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using DatabaseOpeningException = pwiz.Skyline.Model.Irt.DatabaseOpeningException;
 
 namespace pwiz.Skyline
@@ -154,12 +155,16 @@ namespace pwiz.Skyline
 
         public void NewDocument(bool forced)
         {
+            // Create a new document with the user's default settings.
+            NewDocument(forced, SrmSettingsList.GetNewDocumentSettings(Settings.Default.SrmSettingsList[0]));
+        }
+
+        public void NewDocument(bool forced, SrmSettings settings)
+        {
             if (!forced && !CheckSaveDocument())
                 return;
 
-            // Create a new document with the default settings.
-            var savedSettings = Settings.Default.SrmSettingsList[0];
-            var document = new SrmDocument(SrmSettingsList.GetNewDocumentSettings(savedSettings));
+            var document = new SrmDocument(settings);
             document = ConnectDocument(this, document, null) ??
                        new SrmDocument(SrmSettingsList.GetDefault());
 

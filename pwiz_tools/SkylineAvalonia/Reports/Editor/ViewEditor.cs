@@ -32,7 +32,7 @@ using pwiz.Common.DataBinding.Documentation;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.SkylineAvalonia.Reports.Editor;
 

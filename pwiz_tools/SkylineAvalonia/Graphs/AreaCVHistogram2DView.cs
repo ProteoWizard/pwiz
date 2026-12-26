@@ -20,7 +20,7 @@
 
 using System.Globalization;
 using Avalonia.Controls;
-using pwiz.Skyline.Controls.Graphs;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Properties;
 using ScottPlot;
 

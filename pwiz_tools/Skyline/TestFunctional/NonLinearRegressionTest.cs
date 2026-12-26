@@ -21,6 +21,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls.Graphs;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.RetentionTimes;
@@ -68,7 +69,7 @@ namespace pwiz.SkylineTestFunctional
         {
             //Check rmsd and number of linear functions for KDE
             RunUI(() => SkylineWindow.ShowRegressionMethod(RegressionMethodRT.kde));
-            WaitForPaneCondition<RTLinearRegressionGraphPane>(summary, pane => pane.IsComplete);
+            WaitForGraphs();
 
             RTLinearRegressionGraphPane graphPane;
             summary.TryGetGraphPane(out graphPane);
@@ -84,7 +85,7 @@ namespace pwiz.SkylineTestFunctional
             //Check for Loess
 
             RunUI(() => SkylineWindow.ShowRegressionMethod(RegressionMethodRT.loess));
-            WaitForPaneCondition<RTLinearRegressionGraphPane>(summary, pane => pane.IsComplete);
+            WaitForGraphs();
 
             //Make sure Loess is not refined. Too slow
             Assert.IsTrue(graphPane.RegressionRefinedNull);

@@ -29,9 +29,9 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using pwiz.Skyline;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 using SkylineTool;
 
@@ -62,6 +62,10 @@ namespace pwiz.SkylineTestConnected
         {
             VerifySandbox(TestContext.GetProjectDirectory(
                 @"Executables\Tools\SkylineMcp\SkylineAiConnector\SkylineAiConnector.zip"));
+
+            // The Avalonia connector from Skyline/work/20261206_maui_msconvertgui_seems, built once
+            // and left to drift from this Skyline: the same zip layout, with a different window
+            VerifySandbox(TestContext.GetProjectDirectory(@"TestConnected\SkylineAiConnector-Avalonia.zip"));
         }
 
         private void VerifySandbox(string zipPath)
@@ -98,7 +102,7 @@ namespace pwiz.SkylineTestConnected
             string sandboxServerDir = GetSandboxServerDir(connectorPath);
             string sourceServerDir = Path.Combine(toolDir, MCP_SERVER_FOLDER);
             string everydayServerPath = Path.Combine(JsonToolConstants.GetConnectionDirectory(), @"server", MCP_SERVER_EXE);
-            var everydayServerTime = File.Exists(everydayServerPath) ? File.GetLastWriteTimeUtc(everydayServerPath) : (DateTime?) null;
+            var everydayServerTime = GetLastWriteTimeUtc(everydayServerPath);
             DirectoryEx.SafeDelete(sandboxServerDir);
 
             try
@@ -108,10 +112,10 @@ namespace pwiz.SkylineTestConnected
                 // Deployed once every file of the tool's MCP server is there at its full size
                 WaitForCondition(WAIT_MILLIS, () => IsDeployed(sourceServerDir, sandboxServerDir),
                     @"The sandbox connector did not deploy its MCP server to " + sandboxServerDir);
-                Assert.IsTrue(File.Exists(JsonToolConstants.GetConnectionFilePath(Program.MainJsonToolServer.PipeName)),
+                Assert.IsTrue(File.Exists(
+                        JsonToolConstants.GetConnectionFilePath(Program.MainJsonRpcDispatcher.PipeName)),
                     @"The connector did not have Skyline write its connection file");
-                Assert.AreEqual(everydayServerTime,
-                    File.Exists(everydayServerPath) ? File.GetLastWriteTimeUtc(everydayServerPath) : (DateTime?) null,
+                Assert.AreEqual(everydayServerTime, GetLastWriteTimeUtc(everydayServerPath),
                     @"The sandbox connector changed the MCP server in everyday use");
 
                 VerifyMcpServer(Path.Combine(sandboxServerDir, MCP_SERVER_EXE));
@@ -139,6 +143,11 @@ namespace pwiz.SkylineTestConnected
             string version = AssemblyName.GetAssemblyName(assemblyPath).Version.ToString();
             return Path.Combine(JsonToolConstants.GetConnectionDirectory(), @"sandboxes",
                 @"skyline-sandbox-" + version.Replace('.', '-'));
+        }
+
+        private static DateTime? GetLastWriteTimeUtc(string path)
+        {
+            return File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
         }
 
         private static bool IsDeployed(string sourceDir, string targetDir)
@@ -206,7 +215,7 @@ namespace pwiz.SkylineTestConnected
                 int processId = Process.GetCurrentProcess().Id;
                 CallTool(process, stdin, ref id, @"skyline_set_instance", new JObject { [@"processId"] = processId });
                 string version = CallTool(process, stdin, ref id, @"skyline_get_version", new JObject());
-                Assert.AreEqual(Program.MainJsonToolServer.GetVersion(), version);
+                Assert.AreEqual(Install.Version, version);
             }
             finally
             {

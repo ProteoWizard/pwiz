@@ -30,13 +30,15 @@ using pwiz.Skyline.Controls.SeqNode;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.RetentionTimes;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Graphs
 {
-    public sealed class RTLinearRegressionGraphPane : SummaryGraphPane, IUpdateGraphPaneController, IDisposable, ITipDisplayer
+    public sealed class RTLinearRegressionGraphPane : SummaryGraphPane, IUpdateGraphPaneController, IDisposable, ITipDisplayer,
+        IUpdatesAsynchronously
     {
         public static ReplicateDisplay ShowReplicate
         {
@@ -54,6 +56,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private GraphData _data;
         private NodeTip _tip;
+        private bool _calculatorUpdatePending;
         private int _progressValue = -1;
         private Stopwatch _progressStopwatch;
         private const int PROGRESS_INITIAL_DELAY_MS = 300; // Wait before showing progress bar
@@ -102,8 +105,10 @@ namespace pwiz.Skyline.Controls.Graphs
                 return;
             if (GraphSummary.IsHandleCreated)
             {
+                _calculatorUpdatePending = true;
                 GraphSummary.BeginInvoke(() =>
                 {
+                    _calculatorUpdatePending = false;
                     // Clear cache because newly initialized calculators require fresh computation.
                     // Without this, the cached partial result (with GraphData == null) would be returned.
                     _graphDataReceiver.ClearCache();
@@ -503,33 +508,16 @@ namespace pwiz.Skyline.Controls.Graphs
 
             return anyChanges;
         }
+        public bool IsComplete
+        {
+            get { return !_graphDataReceiver.IsProcessing() && !_calculatorUpdatePending; }
+        }
+
         public bool IsCalculating
         {
             get
             {
                 return _graphDataReceiver.IsProcessing();
-            }
-        }
-
-        /// <summary>
-        /// Returns true when the graph data is fully loaded and ready to be accessed.
-        /// Use this in tests instead of just IsCalculating to avoid race conditions
-        /// where the background calculation is done but the data hasn't been set yet.
-        /// </summary>
-        public bool IsComplete
-        {
-            get
-            {
-                // Error means we're "done" (no further processing will help)
-                if (_graphDataReceiver.HasError)
-                    return true;
-
-                // Not complete if still calculating
-                if (IsCalculating)
-                    return false;
-
-                // Data must be populated (ProductAvailableAction callback has run)
-                return StatisticsRefined != null;
             }
         }
 

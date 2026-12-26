@@ -17,7 +17,6 @@
  * limitations under the License.
  */
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Util;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,8 +25,9 @@ using System.Xml.Schema;
 using System.Xml.Serialization;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Irt;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model.RetentionTimes
 {

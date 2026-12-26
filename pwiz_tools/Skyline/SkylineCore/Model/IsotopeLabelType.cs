@@ -20,7 +20,7 @@ using System;
 using System.Globalization;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.AuditLog;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model
 {

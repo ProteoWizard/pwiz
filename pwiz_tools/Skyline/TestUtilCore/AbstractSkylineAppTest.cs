@@ -25,7 +25,7 @@ using System.Reflection;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Model.Proteome;
-using pwiz.Skyline.Ui;
+using pwiz.Skyline.Model.Ui;
 
 namespace pwiz.SkylineTestUtil
 {

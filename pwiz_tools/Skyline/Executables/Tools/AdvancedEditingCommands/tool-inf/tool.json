@@ -25,7 +25,8 @@
       },
       "command": "net10\\AdvancedEditingCommands.exe",
       "arguments": "markTruncatedNonQuantitative --SkylineConnection $(SkylineConnection)",
-      "outputToImmediateWindow": true
+      "outputToImmediateWindow": true,
+      "platforms": [ "windows" ]
     },
     {
       "title": {
@@ -35,7 +36,8 @@
       },
       "command": "net10\\AdvancedEditingCommands.exe",
       "arguments": "sortProteins --SkylineConnection $(SkylineConnection) --order_by ProteinAbundanceRaw --reverse",
-      "outputToImmediateWindow": true
+      "outputToImmediateWindow": true,
+      "platforms": [ "windows", "macos", "linux" ]
     },
     {
       "title": {
@@ -45,7 +47,8 @@
       },
       "command": "net10\\AdvancedEditingCommands.exe",
       "arguments": "sortProteins --SkylineConnection $(SkylineConnection) --order_by ProteinNote",
-      "outputToImmediateWindow": true
+      "outputToImmediateWindow": true,
+      "platforms": [ "windows", "macos", "linux" ]
     },
     {
       "title": {
@@ -55,7 +58,8 @@
       },
       "command": "net10\\AdvancedEditingCommands.exe",
       "arguments": "sortProteins --SkylineConnection $(SkylineConnection) --reverse",
-      "outputToImmediateWindow": true
+      "outputToImmediateWindow": true,
+      "platforms": [ "windows", "macos", "linux" ]
     },
     {
       "title": {
@@ -65,7 +69,8 @@
       },
       "command": "net10\\AdvancedEditingCommands.exe",
       "arguments": "sortProteins --SkylineConnection $(SkylineConnection) --random",
-      "outputToImmediateWindow": true
+      "outputToImmediateWindow": true,
+      "platforms": [ "windows", "macos", "linux" ]
     }
   ]
 }

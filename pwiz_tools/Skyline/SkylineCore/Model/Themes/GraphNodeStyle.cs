@@ -19,7 +19,7 @@
  */
 
 using System.Linq;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Model.Themes
 {

@@ -25,8 +25,8 @@ using JetBrains.Annotations;
 using pwiz.Common.Chemistry;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.Skyline.Model.Util;
 using Skyd = pwiz.SkylineAlgorithms.Formats.Skyd;
 // ReSharper disable VirtualMemberCallInConstructor
 

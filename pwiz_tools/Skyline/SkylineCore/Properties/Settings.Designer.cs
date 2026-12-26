@@ -3725,7 +3725,7 @@ namespace pwiz.Skyline.Properties {
 
         [global::System.Configuration.ApplicationScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("https://skyline.ms/software/Skyline-daily-net10/")]
+        [global::System.Configuration.DefaultSettingValueAttribute("https://skyline.ms/_webdav/home/software/Skyline/daily/installers/%40files/")]
         public string InstallUrl {
             get {
                 return ((string)(this["InstallUrl"]));
@@ -3822,6 +3822,18 @@ namespace pwiz.Skyline.Properties {
             }
             set {
                 this["CheckedForSettingsToImport"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("https://skyline.ms")]
+        public string ToolStoreUrl {
+            get {
+                return ((string)(this["ToolStoreUrl"]));
+            }
+            set {
+                this["ToolStoreUrl"] = value;
             }
         }
     }

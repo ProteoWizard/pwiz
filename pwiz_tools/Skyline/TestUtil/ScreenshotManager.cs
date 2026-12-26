@@ -33,7 +33,7 @@ using pwiz.Common.GUI;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Common.SystemUtil.PInvoke;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using TestRunnerLib.PInvoke;
 using ZedGraph;
 

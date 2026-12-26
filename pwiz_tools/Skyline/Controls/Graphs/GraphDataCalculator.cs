@@ -20,7 +20,7 @@ using System;
 using System.Threading;
 using pwiz.Common.Controls;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Graphs
@@ -35,8 +35,8 @@ namespace pwiz.Skyline.Controls.Graphs
     public abstract class GraphDataCalculator<TInput, TResults>
     {
         private TInput _input;
-        private Tuple<CancellationTokenSource, PaneProgressBar> _progressTuple;
-
+        private CancellationTokenSource _cancellationTokenSource;
+        private PaneProgressBar _progressBar;
 
         public GraphDataCalculator(CancellationToken parentCancellationToken, ZedGraphControl zedGraphControl, GraphPane graphPane)
         {
@@ -72,12 +72,9 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public void RestartCalculatorTask()
         {
-            if (_progressTuple != null)
-            {
-                _progressTuple.Item1.Cancel();
-                _progressTuple.Item2.Dispose();
-                _progressTuple = null;
-            }
+            _cancellationTokenSource?.Cancel();
+            _progressBar?.Dispose();
+            _progressBar = null;
 
             Results = default(TResults);
             var input = _input;
@@ -89,25 +86,36 @@ namespace pwiz.Skyline.Controls.Graphs
             {
                 return;
             }
-            var cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(ParentCancellationToken);
-            var paneProgressBar = new PaneProgressBar(ZedGraphControl, GraphPane);
-            paneProgressBar.UpdateProgressUI(0);
-            _progressTuple = Tuple.Create(cancellationTokenSource, paneProgressBar);
-            var cancellationToken = cancellationTokenSource.Token;
+            _cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(ParentCancellationToken);
+            _progressBar = new PaneProgressBar(ZedGraphControl, GraphPane);
+            _progressBar.UpdateProgressUI(0);
+            var cancellationToken = _cancellationTokenSource.Token;
             ActionUtil.RunAsync(() =>
             {
-                var results = CalculateResults(input, cancellationToken);
-                    if (Equals(results, default(TResults)))
+                var results = default(TResults);
+                try
+                {
+                    results = CalculateResults(input, cancellationToken);
+                }
+                finally
+                {
+                    // This is queued before the error gets reported, so that the graph is already complete when the user
+                    // sees the error.
+                    BeginInvoke(cancellationToken, () =>
                     {
-                        return;
-                    }
-                BeginInvoke(cancellationToken, ()=> {
-                    Assume.IsTrue(ReferenceEquals(_progressTuple.Item1, cancellationTokenSource));
-                    _progressTuple.Item2.Dispose();
-                    _progressTuple = null;
+                        _progressBar.Dispose();
+                        _progressBar = null;
                         Results = results;
-                        ResultsAvailable();
-                });
+                        if (Equals(results, default(TResults)))
+                        {
+                            ResultsUnavailable();
+                        }
+                        else
+                        {
+                            ResultsAvailable();
+                        }
+                    });
+                }
             });
         }
 
@@ -115,13 +123,13 @@ namespace pwiz.Skyline.Controls.Graphs
         {
             get
             {
-                return _progressTuple == null;
+                return _progressBar == null;
             }
         }
 
         public void UpdateProgress(CancellationToken cancellationToken, int progressValue)
         {
-            BeginInvoke(cancellationToken, ()=> _progressTuple?.Item2.UpdateProgressUI(progressValue));
+            BeginInvoke(cancellationToken, ()=> _progressBar?.UpdateProgressUI(progressValue));
         }
 
         protected Action<int> UpdateProgressAction(CancellationToken cancellationToken)
@@ -137,6 +145,16 @@ namespace pwiz.Skyline.Controls.Graphs
         protected abstract TResults CalculateResults(TInput input, CancellationToken cancellationToken);
 
         protected abstract void ResultsAvailable();
+
+        /// <summary>
+        /// Called on the event thread when the calculation has ended without any results, either because
+        /// it failed or because there was nothing to calculate. Removes what was drawn for the previous input.
+        /// </summary>
+        protected virtual void ResultsUnavailable()
+        {
+            GraphPane.CurveList.Clear();
+            ZedGraphControl.Invalidate();
+        }
 
         protected void BeginInvoke(CancellationToken cancellationToken, Action action)
         {

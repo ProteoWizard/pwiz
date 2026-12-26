@@ -247,10 +247,58 @@ build via `version.ps1`. The Setup.exe is built with Inno Setup 6 (see
 compiler when a machine lacks it). Like the ProteoWizard-Sharp installer it asks
 for a per-user or per-machine install and offers a "version-specific" install
 that keeps its own folder and Start Menu shortcuts beside other versions instead
-of being replaced by the next one. Authenticode signing is available behind `-Sign`
-(off by default -- see the script header for the `OSPREYDEV_SIGN*` env vars). CI
-runs this via `tcpackage.bat`. This is the official artifact downstream tools
-(e.g. Carafe) should consume rather than building their own Osprey publish.
+of being replaced by the next one. Authenticode signing with the University of
+Washington certificate in DigiCert KeyLocker is available behind `-Sign -SignKeyAlias
+<alias> -SignCertFile <crt>` (off by default; it needs the KeyLocker tools, which only
+MacCoss TeamCity Agent 1 has). CI runs the unsigned packaging via `tcpackage.bat`.
+This is the official artifact downstream tools (e.g. Carafe) should consume rather
+than building their own Osprey publish.
+
+### Test builds and releases (TeamCity)
+
+Two on-click TeamCity configs, so the packages can be downloaded and tried between
+the two clicks:
+
+1. **Osprey - Build installers** packages any branch, tests the installer, and keeps
+   the packages as the build's artifacts for 30 days. Unsigned by default: that is a
+   test build of a branch to share with a collaborator, by the link to the build's
+   artifacts. Check **Sign** for a release candidate (3 KeyLocker signatures).
+2. **Osprey - Release**, given the build id of a signed master
+   build of the first config, downloads that build's packages, checks them against
+   the `release-info.json` the build recorded and checks their signatures again,
+   uploads them to the download folder on skyline.ms
+   (`_webdav/home/software/Osprey/installers/@files/`), tags the commit
+   `Osprey-<version>` on GitHub, and keeps the packages as its own artifacts
+   permanently. Last of the upload, it replaces `Osprey.json` in the folder: the
+   manifest the install page on skyline.ms reads, naming the current version and
+   listing every release with its files, sizes and SHA-256. The page is not edited
+   for a release. Those builds are the archive of every release. The skyline.ms API
+   key and the GitHub token are password parameters of this config, held by the
+   TeamCity server. If the tag cannot be made, the release warns and prints the
+   commands to tag by hand.
+
+With **Test release** checked, the release config makes a *test release* of any
+build, signed or not: the same checks, no Git tag, the upload in the download
+folder's `test` subfolder, and no packages archived. That is how to try the
+release steps themselves.
+
+The release config always runs the release script from master, because it holds
+the upload key and the GitHub token. A change to the script is tested locally
+(`-SourceDir`, see the script's help) until it is merged.
+
+A release is the commit it was built from. Two commits built on one day share a
+version, and both can be released: the first keeps the file names and the
+`Osprey-<version>` tag, and a later one is published with its short commit hash
+after the version (`Osprey-Setup-<version>-<hash>.exe`, tag
+`Osprey-<version>-<hash>`). `Osprey.json` lists each as its own release and names
+the one released last as current. The same commit built again is refused until
+its earlier release is withdrawn.
+
+A build that is never released needs no cleanup: it expires. To withdraw a release
+that was made, delete its `Osprey-<version>` tag on GitHub, remove its files from
+skyline.ms, and remove the "Osprey - Release" build on TeamCity (its artifacts go
+with it). Both steps are `scripts/misc/Publish-InstallerRelease.ps1`, which is not
+specific to Osprey.
 
 ## Running against test data
 

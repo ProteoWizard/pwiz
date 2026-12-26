@@ -39,9 +39,10 @@ using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using Transition = pwiz.Skyline.Model.Transition;
 
 namespace pwiz.Skyline.FileUI
@@ -332,8 +333,8 @@ namespace pwiz.Skyline.FileUI
                 _instrumentType = value;
 
                 // If scheduled method selected
-                if (!Equals(ExportMethodType.Standard.GetLocalizedString().ToLower(),
-                        comboTargetType.SelectedItem.ToString().ToLower()))
+                if (!string.Equals(ExportMethodType.Standard.GetLocalizedString(),
+                        comboTargetType.SelectedItem.ToString(), StringComparison.CurrentCultureIgnoreCase))
                 {
                     // If single window state changing, and it is no longer possible to
                     // schedule, then switch back to a standard method.

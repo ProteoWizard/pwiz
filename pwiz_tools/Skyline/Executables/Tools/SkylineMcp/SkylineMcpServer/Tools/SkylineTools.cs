@@ -329,7 +329,7 @@ public static class SkylineTools
     }
 
     [McpServerTool(Name = "skyline_run_command"),
-     Description("Run any SkylineCmd command line against the running Skyline instance. This exposes the entire SkylineCmd CLI surface (over 100 flags) inside the live Skyline session so it acts on the open document. Many other MCP tools (skyline_save_document, skyline_import_fasta, skyline_insert_small_molecule_transition_list, skyline_new_document) are thin wrappers around specific flags here; use this tool directly when you need a flag a wrapper does not expose, or for combined operations (e.g., '--in=file --refine-... --out=newfile' in one call). Output is echoed to Skyline's Immediate Window and returned in the response, including error messages, so format problems come back as text rather than as modal dialogs the user has to copy. To discover what is available, call skyline_get_cli_help_sections for the list of section names, then skyline_get_cli_help with a section (e.g., 'import', 'refine', 'export', 'report') for the flags in that section. Examples: '--report-name=\"Peak Area\" --report-file=output.csv', '--in=path/to/doc.sky --discard-changes', '--refine-cv-remove-above-cutoff=20', '--out=path/to/save.sky'.")]
+     Description("Run any SkylineCmd command line against the running Skyline instance. This exposes the entire SkylineCmd CLI surface (over 100 flags) inside the live Skyline session so it acts on the open document. Many other MCP tools (skyline_save_document, skyline_import_fasta, skyline_insert_small_molecule_transition_list, skyline_new_document) are thin wrappers around specific flags here; use this tool directly when you need a flag a wrapper does not expose, or for combined operations (e.g., '--in=file --refine-... --out=newfile' in one call). Output is echoed to Skyline's Immediate Window and returned in the response, including error messages, so format problems come back as text rather than as modal dialogs the user has to copy. To discover what is available, call skyline_get_cli_help_sections for the list of section names, then skyline_get_cli_help with a section (e.g., 'import', 'refine', 'export', 'report') for the flags in that section. Commands run one at a time, and are refused while another one is running or a dialog is open. Examples: '--report-name=\"Peak Area\" --report-file=output.csv', '--in=path/to/doc.sky --discard-changes', '--refine-cv-remove-above-cutoff=20', '--out=path/to/save.sky'.")]
     public static string RunCommand(
         [Description("Command line arguments in SkylineCmd format (e.g., '--report-name=\"Peak Area\" --report-file=output.csv'). Use skyline_get_cli_help_sections / skyline_get_cli_help to discover available flags.")] string commandArgs)
     {
@@ -936,10 +936,9 @@ public static class SkylineTools
         "or peptide selected (skyline_set_selection), unless a transition is given. Given a transition, it is " +
         "selected and the circle is on its chromatogram; without one, the selection is left alone and the circle " +
         "is on the transition most intense at that time. Either way the Full-Scan graph zooms to the m/z of the " +
-        "transition the circle is on. Waits up to 10 seconds for the spectrum to load, then reports the scan " +
-        "type and time, the transition and the m/z range shown; a slower load returns saying it is still " +
-        "loading, to check again shortly. See the graph with skyline_get_graph_image on the 'GraphFullScan' " +
-        "form (skyline_get_form_image adds its toolbar), and read its points with skyline_get_graph_data.")]
+        "transition the circle is on. Waits for the spectrum to load, then reports the scan " +
+        "type and time, the transition and the m/z range shown. See the graph with skyline_get_graph_image on " +
+        "the 'GraphFullScan' form (skyline_get_form_image adds its toolbar), and read its points with skyline_get_graph_data.")]
     public static string ShowFullScan(
         [Description("Measured retention time in minutes, e.g. from a report's RetentionTime column")] double retentionTime,
         [Description("Replicate to show; omit for the active replicate")] string replicateName = null,
@@ -951,7 +950,7 @@ public static class SkylineTools
             var result = connection.ShowFullScan(retentionTime,
                 string.IsNullOrEmpty(replicateName) ? null : replicateName,
                 string.IsNullOrEmpty(transitionLocator) ? null : transitionLocator);
-            // A completed call says what the graph shows, or that it is still loading (to poll for)
+            // A completed call says what the graph shows
             if (result.Completed && !string.IsNullOrEmpty(result.Message))
                 return result.Message;
             return DescribeAction(result, $"Showing the full scan at {Coordinate(retentionTime)} minutes.");
@@ -1320,7 +1319,7 @@ public static class SkylineTools
         [Description("UI mode for the new document: 'proteomic', 'small_molecules', or 'mixed'. " +
             "If omitted, keeps the current UI mode.")] string uiMode = null,
         [Description("Name of a saved settings preset from the Settings menu (e.g. 'Default'). " +
-            "If omitted, uses the current default settings.")] string startSettings = null,
+            "If omitted, uses Skyline's original default settings, not the user's current settings.")] string startSettings = null,
         [Description("Set to true to discard unsaved changes. If false (default) and the " +
             "document has unsaved changes, the operation will fail with an error.")] bool discardChanges = false)
     {
@@ -1368,6 +1367,54 @@ public static class SkylineTools
         {
             connection.SetUiMode(mode);
             return $"UI mode set to '{connection.GetUiMode()}'.";
+        });
+    }
+
+    [McpServerTool(Name = "skyline_get_running_jobs"),
+     Description("List the background jobs Skyline is still working on. " +
+        "A call that timed out keeps running as a job, so this is how to see whether it is still going, " +
+        "how far along it is, and get the id needed to stop it with skyline_cancel_job. " +
+        "The list also includes operations the user sent to the background with 'Run in Background' " +
+        "(the same list as Tools > Running Jobs); do not stop one of those unless the user asks. " +
+        "It also includes operations which keep Skyline from answering most other calls until they end, " +
+        "such as pasting many rows into a grid. " +
+        "Other work (importing results, building a library) is not listed and cannot be cancelled here.")]
+    public static string GetRunningJobs()
+    {
+        return Invoke(connection =>
+        {
+            var jobs = connection.GetRunningJobs();
+            if (jobs.Length == 0)
+                return "No jobs are running.";
+
+            var sb = new StringBuilder();
+            foreach (var job in jobs)
+            {
+                sb.Append($"{job.Id}  {job.Description}");
+                if (job.PercentComplete >= 0)
+                    sb.Append($"  {job.PercentComplete}%");
+                if (!string.IsNullOrEmpty(job.Message))
+                    sb.Append($"  {job.Message}");
+                if (job.CancelRequested)
+                    sb.Append("  (cancel requested)");
+                sb.AppendLine();
+            }
+            return sb.ToString().TrimEnd();
+        });
+    }
+
+    [McpServerTool(Name = "skyline_cancel_job"),
+     Description("Ask a running job to stop, by the id skyline_get_running_jobs reports. " +
+        "The job stops at its next cancellation check, so call skyline_get_running_jobs again to see it go.")]
+    public static string CancelJob(
+        [Description("Job id from skyline_get_running_jobs.")] string jobId)
+    {
+        return Invoke(connection =>
+        {
+            var result = connection.CancelJob(jobId);
+            if (!result.Completed)
+                return result.Message ?? $"No job {jobId} is running.";
+            return $"Job {jobId} has been asked to stop. Call skyline_get_running_jobs to see whether it has.";
         });
     }
 
@@ -1649,21 +1696,22 @@ public static class SkylineTools
     }
 
     /// <summary>
-    /// How long one Skyline call may block before the MCP gives up on it. Skyline's pipe server is single-instance
-    /// and serves one request at a time, so a verb riding a long operation (a big document load sitting behind its
-    /// LongWaitDlg) would otherwise pin the connection and lock out every later call -- including the very call that
-    /// would cancel the dialog. On timeout we drop the connection; Skyline peeks the pipe, sees the client is gone,
-    /// abandons the waiting call (the work itself keeps running) and is immediately free to serve the next one.
+    /// How long one Skyline call may block before the MCP gives up on it, so a verb riding a long operation (a big
+    /// document load sitting behind its LongWaitDlg) cannot leave the model waiting with nothing to tell its user.
+    /// On timeout we drop the connection; Skyline peeks the pipe, sees the client is gone and abandons the waiting
+    /// call (the work itself keeps running).
     /// </summary>
     private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(30);
 
     // The message a timed-out call returns. It has to tell the caller two non-obvious things: the operation is still
     // running (nothing was undone), and Skyline is nevertheless reachable again right now.
     private const string CALL_TIMED_OUT_MESSAGE =
-        "This call did not finish in time and was abandoned, so the connection to Skyline was dropped and Skyline " +
-        "can accept new commands again. Skyline is STILL DOING the work it started (a long document load, an " +
-        "import) -- nothing was undone or cancelled. Call skyline_get_open_forms to find the progress dialog, then " +
-        "skyline_dismiss_with_cancel_button on it to actually cancel the operation, or simply wait and retry.";
+        "This call did not finish in time and was abandoned. Skyline can accept new commands. It is STILL DOING the " +
+        "work it started (a document load, an import, a report export, updating a graph) -- nothing was undone or " +
+        "cancelled, except that reading report rows stops. Call skyline_get_running_jobs to see whether it is " +
+        "running as a job, and skyline_cancel_job to stop that job. For work running behind a progress dialog, call " +
+        "skyline_get_open_forms to find the dialog and skyline_dismiss_with_cancel_button on it to stop it. " +
+        "Otherwise wait and retry.";
 
     /// <summary>
     /// Runs one call to Skyline, giving up after <see cref="CallTimeout"/>. The deadline is applied to the response

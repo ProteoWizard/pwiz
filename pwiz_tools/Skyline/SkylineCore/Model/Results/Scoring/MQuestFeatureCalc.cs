@@ -23,7 +23,7 @@ using System.Linq;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 // Feature calculators as specified in the mQuest/mProphet paper
 // http://www.ncbi.nlm.nih.gov/pubmed/21423193

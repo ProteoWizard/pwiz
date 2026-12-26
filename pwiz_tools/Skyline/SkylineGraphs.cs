@@ -30,7 +30,6 @@ using DigitalRune.Windows.Docking;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
-using pwiz.Common.SystemUtil.Caching;
 using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Alerts;
@@ -42,7 +41,6 @@ using pwiz.Skyline.Controls.FilesTree;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.Graphs.Calibration;
 using pwiz.Skyline.Controls.GroupComparison;
-using pwiz.Skyline.Controls.Layout;
 using pwiz.Skyline.Controls.Lists;
 using pwiz.Skyline.Controls.SeqNode;
 using pwiz.Skyline.EditUI;
@@ -54,13 +52,15 @@ using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
 using pwiz.Skyline.Model.Files;
 using pwiz.Skyline.Model.GroupComparison;
+using pwiz.Skyline.Model.Layout;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.RetentionTimes;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using ZedGraph;
 using ReplicateValue = pwiz.Skyline.Model.Results.ReplicateValue;
 
@@ -864,9 +864,29 @@ namespace pwiz.Skyline
                     throw new InvalidOperationException(
                         SkylineResources.SkylineWindow_IsGraphUpdatePending_Must_be_called_from_event_thread);
                 }
-                return _timerGraphs.Enabled || (_graphSpectrum != null && _graphSpectrum.IsGraphUpdatePending) || ProductionFacility.DEFAULT.IsWaiting() ||
-                       LabelLayoutRunner.AnyPending;
+                return _timerGraphs.Enabled || IncompleteForms.Any();
             }
+        }
+
+        private IEnumerable<Form> IncompleteForms
+        {
+            get
+            {
+                // The spectrum graph updates the chromatogram graphs even while it is hidden, and hidden forms
+                // are not in OpenForms.
+                return FormUtil.OpenForms.Append(_graphSpectrum).Distinct()
+                    .Where(form => form is IUpdatesAsynchronously { IsComplete: false } && !form.IsDisposed);
+            }
+        }
+
+        /// <summary>
+        /// Returns true if this window has changes which it has not told <paramref name="graphForm"/> about yet. What
+        /// the form does after that is for <see cref="IUpdatesAsynchronously"/> to say. Must be called on the event thread.
+        /// </summary>
+        public bool IsUpdatePending(Control graphForm)
+        {
+            var queued = _timerGraphs.Enabled ? _timerGraphs.Tag as ICollection<IUpdatable> : null;
+            return queued?.Any(graph => ReferenceEquals(graph, graphForm)) == true;
         }
 
         /// <summary>
@@ -894,12 +914,8 @@ namespace pwiz.Skyline
                     pending.Add(string.Format(@"graph update timer still enabled (interval {0} ms, {1} queued: {2})",
                         _timerGraphs.Interval, queued?.Count ?? 0, names));
                 }
-                if (_graphSpectrum != null && _graphSpectrum.IsGraphUpdatePending)
-                    pending.Add(@"spectrum graph still updating");
-                if (ProductionFacility.DEFAULT.IsWaiting())
-                    pending.Add(@"production facility still waiting");
-                if (LabelLayoutRunner.AnyPending)
-                    pending.Add(@"label layout still running");
+                pending.AddRange(IncompleteForms.Select(form =>
+                    string.Format(@"{0} '{1}' not complete", form.GetType().Name, form.Text)));
                 return pending.Count == 0 ? @"nothing pending" : string.Join(@", ", pending);
             }
         }

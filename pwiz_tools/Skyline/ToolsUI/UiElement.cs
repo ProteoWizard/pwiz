@@ -30,8 +30,8 @@ using pwiz.Skyline.Controls.Databinding.AuditLog;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.SeqNode;
 using pwiz.Skyline.Model.Databinding;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.Skyline.UtilUI;
 using SkylineTool;
 using System;
 using System.Collections.Generic;
@@ -1175,7 +1175,6 @@ namespace pwiz.Skyline.ToolsUI
         // A LongWaitDlg is the one form that closes ITSELF -- when the work it reports on finishes. Every other form
         // stands there until it is dismissed.
         public override bool IsTransient => Form is LongWaitDlg;
-        public override bool IsProgressing => Form is ILongWaitForm { IsBusy: true };
         public override string DetailedMessage => (Form as IDetailedMessage)?.DetailedMessage ?? Form.Text;
 
         /// <summary>Presses a key on the form as the keyboard does while it is the active window: on the

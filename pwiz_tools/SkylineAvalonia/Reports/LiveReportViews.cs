@@ -31,7 +31,7 @@ using pwiz.Skyline.Model.Lists;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineAvalonia.Controls.AuditLog;
 using pwiz.SkylineAvalonia.Controls.GroupComparison;
 using Peptide = pwiz.Skyline.Model.Databinding.Entities.Peptide;

@@ -19,7 +19,7 @@
 using System.Collections.Generic;
 using pwiz.ProteomeDatabase.API;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.Model.Util;
 
 namespace pwiz.Skyline.Model.Proteome
 {

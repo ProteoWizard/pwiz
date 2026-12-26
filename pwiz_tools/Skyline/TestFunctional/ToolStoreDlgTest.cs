@@ -31,10 +31,10 @@ using pwiz.Common.SystemUtil.Zip;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -106,7 +106,7 @@ namespace pwiz.SkylineTestFunctional
         /// </summary>
         private void TestManifestDisplay()
         {
-            var skylineVersion = ToolInstaller.GetSkylineVersion();
+            var skylineVersion = ToolManifest.CurrentSkylineVersion;
             var nextMajorVersion = new Version(skylineVersion.Major + 1, 0);
             var manifest = new ToolManifest
             {
@@ -211,7 +211,7 @@ namespace pwiz.SkylineTestFunctional
             Directory.CreateDirectory(toolsDir);
             using (var zipFile = new ZipFile())
             {
-                string toolInf = ToolInstaller.TOOL_INF + "/";
+                string toolInf = ToolManifest.TOOL_INF + "/";
                 zipFile.AddEntry(toolInf + ToolInstaller.INFO_PROPERTIES, TextUtil.LineSeparate(
                     "Name = " + INFO_NAME, "Version = " + VERSION, "Identifier = " + IDENTIFIER,
                     "Author = " + AUTHOR, "Provider = " + PROVIDER, "Description = " + DESCRIPTION));
@@ -495,7 +495,7 @@ namespace pwiz.SkylineTestFunctional
                         // extract files
                         zipFile.ExtractAll(path, ExtractExistingFileAction.OverwriteSilently);
 
-                        var toolInf = new DirectoryInfo(Path.Combine(path, ToolInstaller.TOOL_INF));
+                        var toolInf = new DirectoryInfo(Path.Combine(path, ToolManifest.TOOL_INF));
                         if (!Directory.Exists(toolInf.FullName))
                             continue;
 
@@ -550,7 +550,7 @@ namespace pwiz.SkylineTestFunctional
                 throw new ToolExecutionException(ToolsUIResources.TestToolStoreClient_GetToolZipFile_Cannot_find_a_file_with_that_identifier_);
 
             // Use HttpClientTestHelper to mock the download and call the real production code
-            var uri = new UriBuilder(WebToolStoreClient.TOOL_STORE_URI)
+            var uri = new UriBuilder(WebToolStoreClient.ToolStoreUri)
             {
                 Path = "/skyts/home/downloadTool.view",
                 Query = @"lsid=" + Uri.EscapeDataString(packageIdentifier)

@@ -89,6 +89,15 @@ namespace pwiz.Skyline.Model.Tools {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Exporting report &apos;{0}&apos;.
+        /// </summary>
+        public static string JsonToolService_StartReportJob_Exporting_report___0__ {
+            get {
+                return ResourceManager.GetString("JsonToolService_StartReportJob_Exporting_report___0__", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to ProgramPathCollectors must have a program name.
         /// </summary>
         public static string ProgramPathContainer_Validate_ProgramPathCollectors_must_have_a_program_name {

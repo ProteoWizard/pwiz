@@ -105,8 +105,8 @@ namespace SkylineAiConnector
         }
 
         // Short, because the window polls the document path on its UI thread and tries again two seconds
-        // later, while the JSON pipe, which takes one client at a time, is busy whenever the MCP server is
-        // in a call
+        // later, while the JSON pipe of a Skyline which serves one client at a time is busy whenever the MCP
+        // server is in a call
         private const int POLL_CONNECT_TIMEOUT_MILLIS = 200;
 
         /// <summary>
@@ -159,7 +159,7 @@ namespace SkylineAiConnector
 
         /// <summary>
         /// Makes one call over Skyline's JSON pipe. Connects for the call and disconnects after it,
-        /// because Skyline serves one connection at a time and the MCP server and other tools need it too.
+        /// because a Skyline from before it served several connections at once would keep the MCP server and other tools out.
         /// </summary>
         private T Call<T>(Func<SkylineJsonToolClient, T> call, int connectTimeoutMillis = 5000)
         {
@@ -236,8 +236,10 @@ namespace SkylineAiConnector
                 try
                 {
                     if (!process.HasExited && IsDeployedServer(process))
+                    {
                         process.Kill();
-                    process.WaitForExit(3000);
+                        process.WaitForExit(3000);
+                    }
                 }
                 catch
                 {

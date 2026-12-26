@@ -26,8 +26,8 @@ using pwiz.Common.DataBinding.Filtering;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Results.Legacy;
 using pwiz.Skyline.Model.Results.Spectra;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.Skyline.Model.Util;
 using pwiz.SkylineAlgorithms.Formats.Skyd.ProtoBuf;
 using Skyd = pwiz.SkylineAlgorithms.Formats.Skyd;
 

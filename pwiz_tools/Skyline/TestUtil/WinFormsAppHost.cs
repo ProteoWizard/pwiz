@@ -19,8 +19,9 @@
  */
 
 using System;
+using pwiz.Skyline;
 using pwiz.Skyline.ToolsUI;
-using pwiz.Skyline.Ui;
+using pwiz.Skyline.Model.Ui;
 
 namespace pwiz.SkylineTestUtil
 {
@@ -63,6 +64,7 @@ namespace pwiz.SkylineTestUtil
             {
                 // The files this test unzipped are the ones the hosted test reads
                 _test.TestFilesDirs = TestFilesDirs;
+                RunUI(Program.StartToolService);
                 _doTest(new SkylineWindowApp());
             }
         }

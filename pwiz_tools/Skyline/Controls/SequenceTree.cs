@@ -34,8 +34,9 @@ using pwiz.Skyline.Model.Find;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Controls
 {
@@ -126,6 +127,14 @@ namespace pwiz.Skyline.Controls
         {
             _receiver = NormalizedValueCalculator.PRODUCER.RegisterCustomer(this, UpdateNormalizedValueCalculator);
             _updateNodeStatesRequired = true;
+        }
+
+        /// <summary>
+        /// True while the values which the tree shows are being calculated in the background.
+        /// </summary>
+        public bool IsUpdatePending
+        {
+            get { return _receiver?.IsProcessing() == true; }
         }
 
         public void InitializeTree(IDocumentUIContainer documentUIContainer)

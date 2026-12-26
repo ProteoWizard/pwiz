@@ -23,6 +23,7 @@ using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.EditUI;
+using pwiz.Skyline.Model.Layout;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional

@@ -29,7 +29,7 @@ using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.GroupComparison;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 using ZedGraph;
 
@@ -444,6 +444,7 @@ namespace pwiz.SkylineTestFunctional
 
         private static SummaryRelativeAbundanceGraphPane WaitForRelativeAbundancePane()
         {
+            WaitForGraphs();
             SummaryRelativeAbundanceGraphPane pane = null;
             WaitForConditionUI(() =>
             {
@@ -451,7 +452,6 @@ namespace pwiz.SkylineTestFunctional
                     .OfType<SummaryRelativeAbundanceGraphPane>().FirstOrDefault();
                 return pane != null && pane.IsSuccessfullyComplete;
             });
-            WaitForGraphs();
             return pane;
         }
 

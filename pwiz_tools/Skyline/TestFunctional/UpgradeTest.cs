@@ -22,10 +22,11 @@ using System.IO;
 using System.Text;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.CommonResources;
 using pwiz.Skyline;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls.Startup;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -226,7 +227,7 @@ namespace pwiz.SkylineTestFunctional
                 var errorDlg = ShowDialog<MessageDlg>(SkylineWindow.CheckForUpdate);
                 AssertEx.AreEqual(Skyline.Properties.Resources.UpgradeManager_updateCheck_Complete_Failed_attempting_to_check_for_an_upgrade_, errorDlg.Message);
                 AssertEx.Contains(errorDlg.DetailMessage, string.Format(
-                    SkylineResources.UpdateChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_,
+                    MessageResources.PublishedVersionChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_,
                     _checker.ManifestUri));
                 RunDlg<UpgradeDlg>(errorDlg.OkDialog, noUpdateDlg =>
                 {

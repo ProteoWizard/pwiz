@@ -18,9 +18,9 @@
  */
 using System;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Util;
 using System.Collections.Generic;
 using pwiz.Common.Collections;
-using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Model
 {

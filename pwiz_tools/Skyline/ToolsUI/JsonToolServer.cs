@@ -17,27 +17,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-using Newtonsoft.Json;
+using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Ui;
 using Newtonsoft.Json.Linq;
-using Newtonsoft.Json.Serialization;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Controls;
 using pwiz.Common.DataBinding.Layout;
 using pwiz.Common.SystemUtil;
-using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.ElementLocators;
-using pwiz.Skyline.Model.Results;
-using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Ui;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using SkylineTool;
 using System;
 using System.Collections;
@@ -45,30 +42,24 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.IO.Pipes;
 using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Xml;
 using System.Xml.Serialization;
-using JSON_RPC = SkylineTool.JsonToolConstants.JSON_RPC;
 
 namespace pwiz.Skyline.ToolsUI
 {
     /// <summary>
-    /// JSON named pipe server hosted inside the Skyline process. <see cref="JsonToolService"/> serves
-    /// the pipe and every method that needs only the document; this class tells it the main window's
-    /// document and adds the methods that drive Skyline's windows, graphs and dialogs.
+    /// Handles one JSON-RPC request in Skyline, for <see cref="JsonRpcDispatcher"/>. <see cref="JsonToolService"/> has
+    /// every method that needs only the document; this class tells it the main window's document and adds the methods
+    /// that drive Skyline's windows, graphs and dialogs.
     /// </summary>
     public class JsonToolServer : JsonToolService, IJsonToolService
     {
-        /// <summary>
-        /// The JSON server stands alone: it needs no <see cref="ToolService"/> (the legacy BinaryFormatter
-        /// service), only the name the two of them derive their pipe names from - so it can be started by
-        /// itself, before the main window exists (see Program.StartToolService).
-        /// </summary>
-        public JsonToolServer(string toolServiceName) : base(toolServiceName)
+        public JsonToolServer(JsonRpcDispatcher dispatcher, CancellationToken cancellationToken, ToolLog log = null)
+            : base(dispatcher, cancellationToken, log)
         {
         }
 
@@ -80,9 +71,7 @@ namespace pwiz.Skyline.ToolsUI
 
         protected override bool HasUnsavedChanges => Program.MainWindow?.Dirty ?? false;
 
-        protected override IProgressMonitor ProgressMonitor => Program.MainWindow;
-
-        protected override ISkylineApp App => new SkylineWindowApp(RequestCancellation);
+        protected override ISkylineApp App => new SkylineWindowApp(CancellationToken);
 
         protected override SrmDocument RequireDocument()
         {
@@ -113,7 +102,7 @@ namespace pwiz.Skyline.ToolsUI
 
         public string GetUiMode()
         {
-            return DialogWatcher.CallFunction(IntPtr.Zero, ()=>ActiveModeUiForm?.ModeUI.ToString(), RequestCancellation);
+            return DialogWatcher.CallFunction(IntPtr.Zero, ()=>ActiveModeUiForm?.ModeUI.ToString(), CancellationToken);
         }
 
         public void SetUiMode(string mode)
@@ -133,7 +122,7 @@ namespace pwiz.Skyline.ToolsUI
                 }
 
                 ActiveModeUiForm.SetUIMode(docType);
-            }, RequestCancellation);
+            }, CancellationToken);
         }
 
         public TutorialListItem[] GetAvailableTutorials()
@@ -163,7 +152,7 @@ namespace pwiz.Skyline.ToolsUI
                 lock (mainWindow.SkylineWindow.GetDocumentChangeLock())
                 {
                     var originalDocument = mainWindow.SkylineWindow.Document;
-                    var reorderer = new ElementReorderer(CancellationToken.None, originalDocument);
+                    var reorderer = new ElementReorderer(CancellationToken, originalDocument);
                     var newDocument = reorderer.SetNewOrder(orderedElements);
                     if (!ReferenceEquals(newDocument, originalDocument))
                     {
@@ -225,12 +214,12 @@ namespace pwiz.Skyline.ToolsUI
 
         private StandaloneWindow ResolveForm(string formId)
         {
-            return JsonUiService.ResolveForm(formId, RequestCancellation);
+            return JsonUiService.ResolveForm(formId, CancellationToken);
         }
 
         private ActionResult InvokeOnMainWindow(Action<SkylineStandaloneForm> action)
         {
-            return JsonUiService.InvokeOnMainWindow(action, RequestCancellation);
+            return JsonUiService.InvokeOnMainWindow(action, CancellationToken);
         }
 
         private T CallOnMainWindow<T>(Func<SkylineStandaloneForm, T> function)
@@ -256,7 +245,7 @@ namespace pwiz.Skyline.ToolsUI
                 }
 
                 action(form);
-            }, RequestCancellation);
+            }, CancellationToken);
         }
 
         private TResult CallOnForm<TForm, TResult>(string formId, Func<TForm, TResult> func)
@@ -314,38 +303,38 @@ namespace pwiz.Skyline.ToolsUI
 
         public string GetGraphData(string formId, string filePath = null)
         {
-            WaitForGraphs();
+            WaitForGraph(formId);
             return CallOnForm<StandaloneForm, string>(formId, form => form.FindGraph().GetData(filePath));
         }
 
         public string GetGraphImage(string formId, string filePath = null)
         {
-            WaitForGraphs();
+            WaitForGraph(formId);
             return CallOnForm<StandaloneForm, string>(formId, form => form.FindGraph().GetImage(filePath));
         }
 
         public ImageBytesMetadata GetGraphImageBytes(string formId)
         {
-            WaitForGraphs();
+            WaitForGraph(formId);
             return CallOnForm<StandaloneForm, ImageBytesMetadata>(formId, form => form.FindGraph().GetImageBytes());
         }
 
-        private const int GRAPH_POLL_MILLIS = 50;
-        private const int GRAPH_WAIT_MAX_MILLIS = 10000;
-
-        // The graphs redraw a moment after the selection or the view changes -- on a timer, and then with their
-        // data calculated in the background -- so a graph read at once can still show what was there before
-        // (e.g. the previous peptide's peak areas across 40 replicates). Wait for them first, as a test's
-        // WaitForGraphs does. Called off the UI thread, which is released between polls.
-        private static void WaitForGraphs()
+        // Graphs are redrawn a moment after the selection or the view changes, so a graph which was read at once could
+        // still show the previous peptide.
+        private void WaitForGraph(string formId)
         {
-            var mainWindow = Program.MainWindow;
-            if (mainWindow == null)
+            var form = (ResolveForm(formId) as StandaloneForm)?.Form as DockableFormEx;
+            if (form == null)
                 return;
-            for (int waited = 0;
-                 waited < GRAPH_WAIT_MAX_MILLIS && mainWindow.Invoke((Func<bool>) (() => mainWindow.IsGraphUpdatePending));
-                 waited += GRAPH_POLL_MILLIS)
-                Thread.Sleep(GRAPH_POLL_MILLIS);
+            var mainWindow = JsonUiService.RequireMainWindow();
+            EnsureCompleted(DialogWatcher.WaitUntil(mainWindow,
+                () => IsUpToDate(mainWindow, form), CancellationToken));
+        }
+
+        // Whether the form shows the current selection and view, and has nothing left to do in the background
+        private static bool IsUpToDate(SkylineWindow mainWindow, DockableFormEx form)
+        {
+            return !mainWindow.IsUpdatePending(form) && (form as IUpdatesAsynchronously)?.IsComplete != false;
         }
 
         // The geometry verbs go through the graph's UiActions, so what each one MEANS lives in one place and is
@@ -374,38 +363,36 @@ namespace pwiz.Skyline.ToolsUI
         public ActionResult ShowFullScan(double retentionTime, string replicateName = null, string transitionLocator = null)
         {
             JsonUiService.PrepareFullScan(replicateName, transitionLocator);
-            WaitForGraphs();
-            var result = InvokeOnMainWindow(mainWindow =>
-                JsonUiService.ShowFullScan(mainWindow.SkylineWindow, retentionTime, transitionLocator));
+            var mainWindow = JsonUiService.RequireMainWindow();
+            var result = DialogWatcher.WaitUntil(mainWindow,
+                () => !IsChromatogramUpdatePending(mainWindow), CancellationToken);
             if (!result.Completed)
                 return result;
-            result.Message = WaitForFullScan()
-                ? JsonUiService.InvokeOnUiThread(() => JsonUiService.DescribeFullScan(Program.MainWindow))
-                : LlmInstruction.Format(
-                    @"The Full-Scan graph was sent to the scan at {0} minutes and is still loading it after {1} seconds. Skyline finishes on its own, so carry on: read the graph with skyline_get_form_image or skyline_get_graph_image on 'GraphFullScan:Full Scan' in a few seconds, and again if it still shows 'Loading...'.",
-                    retentionTime, FULL_SCAN_WAIT_MAX_MILLIS / 1000);
+            result = DialogWatcher.PerformAction(mainWindow,
+                () => JsonUiService.ShowFullScan(mainWindow, retentionTime, transitionLocator), CancellationToken);
+            if (!result.Completed)
+                return result;
+            // The chromatogram gets its selection circle only after the spectrum has loaded
+            result = DialogWatcher.WaitUntil(mainWindow,
+                () => mainWindow.GraphFullScan?.IsComplete != false && !IsChromatogramUpdatePending(mainWindow),
+                CancellationToken);
+            if (!result.Completed)
+                return result;
+            // WaitUntil does not report a message about the spectrum which was shown before the wait began
+            var messageDlg = DialogWatcher.GetOpenModals(CancellationToken)
+                .FirstOrDefault(modal => modal.IsModal && !modal.IsTransient);
+            if (messageDlg != null)
+                return new ActionResult { Completed = false, Message = messageDlg.DetailedMessage, FormId = messageDlg.FormId };
+            result.Message = JsonUiService.InvokeOnUiThread(() =>
+                JsonUiService.DescribeFullScan(mainWindow, retentionTime));
             return result;
         }
 
-        // Short, and well inside the MCP call timeout: an LLM blocked on the UI cannot tell its user what is going on,
-        // so a slow load returns "issued, still loading" for the LLM to poll rather than holding the call.
-        private const int FULL_SCAN_WAIT_MAX_MILLIS = 10000;
-
-        // The click loads the spectrum in the background (seconds for ion mobility data), and only then does the
-        // chromatogram draw the selection circle, so a graph read at once shows "Loading..." and no circle. Waits
-        // for both, as a test's CheckFullScanSelection does, and returns false when the spectrum has not loaded in time.
-        private static bool WaitForFullScan()
+        // Whether the chromatogram which a full scan is clicked on is still to be redrawn
+        private static bool IsChromatogramUpdatePending(SkylineWindow mainWindow)
         {
-            var mainWindow = Program.MainWindow;
-            if (mainWindow == null)
-                return false;
-            bool IsLoaded() => mainWindow.Invoke((Func<bool>) (() => mainWindow.GraphFullScan?.IsLoaded ?? false));
-            for (int waited = 0; waited < FULL_SCAN_WAIT_MAX_MILLIS && !IsLoaded(); waited += GRAPH_POLL_MILLIS)
-                Thread.Sleep(GRAPH_POLL_MILLIS);
-            if (!IsLoaded())
-                return false;
-            WaitForGraphs();
-            return true;
+            var graphChrom = mainWindow.GetGraphChrom(mainWindow.SelectedGraphChromName);
+            return graphChrom != null && !IsUpToDate(mainWindow, graphChrom);
         }
 
         // Both find the control the way set_value does (by the label/type GetControls reports). InvokeNow gates
@@ -429,14 +416,14 @@ namespace pwiz.Skyline.ToolsUI
 
         public string GetFormImage(string formId, string filePath = null)
         {
-            WaitForGraphs();
-            return JsonUiService.GetFormImage(formId, filePath, RequestCancellation);
+            WaitForGraph(formId);
+            return JsonUiService.GetFormImage(formId, filePath, CancellationToken);
         }
 
         public ImageBytesMetadata GetFormImageBytes(string formId)
         {
-            WaitForGraphs();
-            return JsonUiService.GetFormImageBytes(formId, RequestCancellation);
+            WaitForGraph(formId);
+            return JsonUiService.GetFormImageBytes(formId, CancellationToken);
         }
 
         /// <summary>
@@ -497,216 +484,59 @@ namespace pwiz.Skyline.ToolsUI
             // could not run yet.
             JsonUiService.RequireMainWindow();
 
-            // Refuse while a modal dialog blocks the main window. A command modifies the document through the
-            // SkylineWindow, and DialogWatcher would post it onto the UI thread where the open modal's own message
-            // loop pumps it -- running it re-entrantly under, say, an open Peptide Settings dialog. The transient
-            // LongWaitDlg of a command still running after its client disconnected counts here too, keeping commands
-            // one-at-a-time: cancel that one (drive its progress dialog) or wait for it before starting another.
-            var blockingModals = DialogWatcher.GetOpenModals(RequestCancellation);
+            // If the client disconnects, only this wait ends. The command goes on under its LongWaitDlg.
+            return DialogWatcher.CallFunction(IntPtr.Zero, () =>
+            {
+                // If a command ran while a dialog was open, it would change the document underneath that dialog, because the
+                // dialog's message loop runs what is posted to the UI thread. The LongWaitDlg of another command counts too, so
+                // commands run one at a time.
+                VerifyNoOpenDialog();
+
+                var capture = new StringWriter();
+                string argsDisplay = string.Join(@" ", args.Select(CommandArgs.HidePassword));
+                TextWriter output = silent ? capture : JsonUiService.CreateImmediateWindowTee(capture, argsDisplay);
+                bool finished = false;
+                using (var longWaitDlg = new LongWaitDlg())
+                {
+                    longWaitDlg.Text = ToolsUIResources.ToolService_RunCommand_Run_command;
+                    longWaitDlg.Message = argsDisplay;
+                    var skylineWindow = Program.MainWindow;
+                    // The user can cancel the command, but it goes on if the client disconnects
+                    using var commandLine = new ToolServiceCommandLine(skylineWindow, new CommandStatusWriter(output),
+                        longWaitDlg.CancellationToken);
+
+                    // The document change lock cannot be held while this runs, because the threads which load and save the
+                    // document need it
+                    longWaitDlg.PerformWork(skylineWindow, 500, broker =>
+                    {
+                        commandLine.LongWaitBroker = broker;
+                        commandLine.Run(args);
+                        // Run may return normally after a cancel, with an error in the output
+                        finished = !broker.IsCanceled;
+                    });
+                    if (finished)
+                    {
+                        commandLine.UpdateSkylineWindowDocument(null);
+                    }
+                    else
+                    {
+                        capture.WriteLine(new LlmInstruction(
+                            @"The command was canceled. Changes which it had not saved or put in the document were discarded."));
+                    }
+                }
+
+                return capture.ToString();
+            }, CancellationToken);
+        }
+
+        private void VerifyNoOpenDialog()
+        {
+            var blockingModals = DialogWatcher.GetOpenModals(CancellationToken);
             if (blockingModals.Count > 0)
             {
                 throw new InvalidOperationException(LlmInstruction.Format(
                     @"Cannot run a command while a dialog is open ({0}). Close it, or cancel a running command through its progress dialog, before running a command.",
                     string.Join(@"; ", blockingModals.Select(m => m.DetailedMessage))));
-            }
-
-            var capture = new StringWriter();
-            string argsDisplay = string.Join(@" ", args);
-            TextWriter output;
-
-            if (silent)
-                output = capture;
-            else
-                output = JsonUiService.CreateImmediateWindowTee(capture, argsDisplay);
-
-            var docBefore = Program.MainWindow.Document;
-            var docFilePath = Program.MainWindow.DocumentFilePath;
-
-            // Run the command on a LongWaitDlg's background thread (so the user sees Skyline is busy and can cancel),
-            // driven from this pipe thread by DialogWatcher.CallFunction: it returns the captured output when the
-            // command finishes, throws if the command leaves an interactive dialog open (EnsureCompleted), and -- if
-            // the client disconnects first (the MCP drops the pipe after ~30s) -- abandons only the WAIT, throwing to
-            // free the pipe while the command keeps running under its dialog for the model to cancel by hand.
-            return DialogWatcher.CallFunction(IntPtr.Zero, () =>
-            {
-                SrmDocument docAfter = null;
-                using (var longWaitDlg = new LongWaitDlg())
-                {
-                    longWaitDlg.Text = ToolsUIResources.ToolService_RunCommand_Run_command;
-                    longWaitDlg.Message = argsDisplay;
-
-                    // PerformWork runs the command on its own background thread while pumping the modal here; the
-                    // broker it hands back drives the dialog's progress and reports its Cancel to the command.
-                    longWaitDlg.PerformWork(Program.MainWindow, 500, broker =>
-                    {
-                        var commandLine = new CommandLine(new CommandStatusWriter(output), docBefore, docFilePath)
-                        {
-                            LongWaitBroker = broker,
-                            // Document operations go through SkylineWindow UI, so --in/--new/--save/--out show
-                            // LongWaitDlg progress and update DocumentFilePath and clean state. Cancellation is the
-                            // dialog's Cancel button, NOT the client disconnect -- the command must outlive the drop.
-                            DocumentOperations = new SkylineWindowDocumentOperations(longWaitDlg.CancellationToken)
-                        };
-                        commandLine.Run(args, true);
-                        // Set only after Run returns: a cancel throws out of here, leaving docAfter null so nothing
-                        // is applied to the document below.
-                        docAfter = commandLine.Document;
-                    });
-                }
-
-                // If the command modified the document, apply it back to SkylineWindow as a single undo record with a
-                // RunCommand audit log entry. We are on the UI thread here (CallFunction posted us), so modify directly.
-                // Skip if the host already has the current doc (from --in/--new/--save/--out going through
-                // SkylineWindowDocumentOperations).
-                if (docAfter != null &&
-                    !ReferenceEquals(docAfter, docBefore) &&
-                    !ReferenceEquals(docAfter, Program.MainWindow.Document))
-                {
-                    Program.MainWindow.ModifyDocument(
-                        ToolsUIResources.ToolService_RunCommand_Run_command,
-                        doc => docAfter,
-                        docPair => AuditLogEntry.CreateSimpleEntry(
-                            MessageType.ran_command_line,
-                            docPair.NewDocumentType, args));
-                    Program.MainWindow.Document.Settings.UpdateLists(Program.MainWindow.DocumentFilePath);
-                }
-
-                return capture.ToString();
-            }, RequestCancellation);
-        }
-
-        /// <summary>
-        /// <see cref="IDocumentOperations"/> implementation that delegates to
-        /// SkylineWindow UI methods, providing LongWaitDlg progress and proper
-        /// DocumentFilePath/clean-state management.
-        /// </summary>
-        // Note the command itself must stay OFF the UI thread: it waits here for the background loaders, and a
-        // loader reports progress with a blocking Invoke to the UI thread.
-        private class SkylineWindowDocumentOperations : IDocumentOperations
-        {
-            private readonly CancellationToken _cancellationToken;
-
-            public SkylineWindowDocumentOperations(CancellationToken cancellationToken)
-            {
-                _cancellationToken = cancellationToken;
-            }
-
-            /// <summary>
-            /// Runs <paramref name="action"/> on the main window through the dialog-watch, so a step that raises a
-            /// dialog -- an --in whose raw files have moved puts up MissingFileDlg -- does not hold the pipe
-            /// server's one thread while it is up. The dialog becomes the error this throws (there is no
-            /// ActionResult to return through <see cref="IDocumentOperations"/>), which leaves the server free to
-            /// take the request that dismisses it.
-            /// </summary>
-            private void InvokeOnMainWindow(Action<SkylineWindow> action)
-            {
-                DialogWatcher.EnsureCompleted(JsonUiService.InvokeOnMainWindow(
-                    standaloneWindow => action(standaloneWindow.SkylineWindow), _cancellationToken));
-            }
-
-            public bool Dirty
-            {
-                get
-                {
-                    bool dirty = false;
-                    InvokeOnMainWindow(mainWindow => dirty = mainWindow.Dirty);
-                    return dirty;
-                }
-            }
-
-            public SrmDocument OpenDocument(string skylineFile)
-            {
-                bool success = false;
-                InvokeOnMainWindow(mainWindow =>
-                {
-                    success = mainWindow.OpenDocumentFilePath(skylineFile);
-                });
-                if (!success)
-                    return null;
-                return WaitForDocumentLoaded();
-            }
-
-            public SrmDocument NewDocument(string skylineFile, bool overwrite)
-            {
-                InvokeOnMainWindow(mainWindow =>
-                {
-                    if (skylineFile != null && overwrite)
-                    {
-                        FileEx.SafeDelete(skylineFile);
-                        FileEx.SafeDelete(Path.ChangeExtension(skylineFile, ChromatogramCache.EXT));
-                    }
-                    // Forced — dirty check is handled by the CLI layer
-                    // before reaching this point via --discard-changes.
-                    mainWindow.NewDocument(true);
-                    if (skylineFile != null)
-                    {
-                        // Save empty document to set DocumentFilePath so subsequent
-                        // --save commands know the correct path
-                        mainWindow.SaveDocument(skylineFile);
-                    }
-                });
-                return WaitForDocumentLoaded();
-            }
-
-            /// <summary>
-            /// Wait for background loaders to finish so that the document returned
-            /// to <see cref="CommandLine"/> is fully loaded, matching the contract
-            /// of the command-line <see cref="IDocumentOperations"/> implementation.
-            /// Without this wait, background loading can advance the MainWindow document
-            /// past the snapshot returned here, causing stale-document undo entries.
-            /// </summary>
-            private static SrmDocument WaitForDocumentLoaded()
-            {
-                var doc = Program.MainWindow.Document;
-                if (doc.IsLoaded)
-                    return doc;
-
-                using (var loaded = new ManualResetEventSlim())
-                {
-                    EventHandler<DocumentChangedEventArgs> handler = (s, e) =>
-                    {
-                        if (Program.MainWindow.Document.IsLoaded)
-                            loaded.Set();
-                    };
-                    ((IDocumentContainer)Program.MainWindow).Listen(handler);
-                    try
-                    {
-                        // Re-check after subscribing to avoid missed-signal race
-                        if (!Program.MainWindow.Document.IsLoaded)
-                            loaded.Wait(TimeSpan.FromMinutes(5));
-                    }
-                    finally
-                    {
-                        ((IDocumentContainer)Program.MainWindow).Unlisten(handler);
-                    }
-                }
-                return Program.MainWindow.Document;
-            }
-
-            public bool SaveDocument(SrmDocument doc, string saveFile)
-            {
-                bool success = false;
-                InvokeOnMainWindow(mainWindow =>
-                {
-                    // Apply any in-memory modifications (from --refine, etc.) before saving
-                    var currentDoc = mainWindow.Document;
-                    if (!ReferenceEquals(doc, currentDoc))
-                    {
-                        mainWindow.ModifyDocument(
-                            ToolsUIResources.ToolService_RunCommand_Run_command,
-                            d => doc,
-                            docPair => AuditLogEntry.CreateSimpleEntry(
-                                MessageType.ran_command_line,
-                                docPair.NewDocumentType, string.Empty));
-                    }
-                    // Use no-arg SaveDocument when path is null (--save without --in),
-                    // which falls back to the window's current DocumentFilePath
-                    if (string.IsNullOrEmpty(saveFile))
-                        success = mainWindow.SaveDocument();
-                    else
-                        success = mainWindow.SaveDocument(saveFile);
-                });
-                return success;
             }
         }
     }
