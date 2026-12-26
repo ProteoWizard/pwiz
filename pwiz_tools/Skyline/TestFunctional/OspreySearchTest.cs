@@ -637,6 +637,9 @@ namespace pwiz.SkylineTestFunctional
             string toolsDir = ToolDescriptionHelpers.GetToolsDirectory();
             string packageDir = Path.Combine(toolsDir, OspreyPackage.GetFolderName(version));
             string olderDir = Path.Combine(toolsDir, OspreyPackage.GetFolderName(new Version(1, 0, 0, 0)));
+            // The package with its own runtime that an earlier Skyline downloaded and registered
+            string earlierDir = Path.Combine(toolsDir, @"Osprey-1.0.0.0-" + OspreyPackage.PLATFORM);
+            string earlierExe = Path.Combine(earlierDir, OspreyHelpers.OSPREY_EXE);
             OspreyPackage.CreateChecker = () => checker;
             try
             {
@@ -660,10 +663,19 @@ namespace pwiz.SkylineTestFunctional
                 checker.PublishedSha256 = null;
                 var package = OspreyPackage.Find(version);
                 Directory.CreateDirectory(olderDir);
-                RunUI(() => package.Install(new SilentProgressMonitor()));
+                Directory.CreateDirectory(earlierDir);
+                File.WriteAllText(earlierExe, string.Empty);
+                RunUI(() =>
+                {
+                    OspreyHelpers.RegisterPackage(earlierExe);
+                    package.Install(new SilentProgressMonitor());
+                });
                 AssertEx.IsTrue(package.IsInstalled);
                 AssertEx.FileExists(package.ToolPath);
                 AssertEx.IsFalse(Directory.Exists(olderDir));
+                AssertEx.IsFalse(Directory.Exists(earlierDir));
+                // Nothing of the download is left beside the package
+                AssertEx.AreEqual(0, Directory.GetDirectories(toolsDir, @"~*").Length);
                 AssertEx.AreEqual(package.ToolPath, OspreyHelpers.OspreyBinary);
                 AssertEx.IsTrue(OspreyPackage.IsPackagePath(package.ToolPath));
                 AssertEx.IsFalse(OspreyPackage.IsPackagePath(bogusPath));
@@ -678,6 +690,8 @@ namespace pwiz.SkylineTestFunctional
                     Directory.Delete(packageDir, true);
                 if (Directory.Exists(olderDir))
                     Directory.Delete(olderDir, true);
+                if (Directory.Exists(earlierDir))
+                    Directory.Delete(earlierDir, true);
             }
         }
 

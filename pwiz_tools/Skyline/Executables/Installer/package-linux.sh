@@ -77,6 +77,9 @@ for proj in "$BIBLIOSPEC/BlibBuild/BlibBuild.csproj" "$BIBLIOSPEC/BlibFilter/Bli
         -p:PwizTargetIsWindows=false -p:ErrorOnDuplicatePublishOutputFiles=false \
         ${PROPS[@]+"${PROPS[@]}"} -o "$PUBLISH_DIR" \
         || fail "dotnet publish of $name failed"
+done
+# Checked once all three are published, since a later publish writes over an earlier one's files
+for name in BlibBuild BlibFilter SkylineCmd; do
     [ -x "$PUBLISH_DIR/$name" ] || fail "the publish has no executable $name"
     # A program that carries its runtime lists the frameworks it includes; one that needs a
     # runtime installed names a framework instead

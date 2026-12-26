@@ -39,8 +39,8 @@ namespace pwiz.Skyline.SettingsUI
     /// </summary>
     public static class OspreyInstaller
     {
-        // A master daily or developer build looks for a newer release once in a session, the
-        // first time Osprey is needed
+        // With an Osprey to go on with, another release is looked for once in a session, the
+        // first time Osprey is needed, whether or not skyline.ms answers and the user accepts
         private static bool _lookedForNewer;
 
         /// <summary>
@@ -56,7 +56,7 @@ namespace pwiz.Skyline.SettingsUI
             string registered = OspreyHelpers.OspreyBinary;
             bool hasOsprey = File.Exists(registered);
             // An Osprey that Skyline did not download is its user's choice, and stays
-            if (hasOsprey && !OspreyPackage.IsPackagePath(registered))
+            if (hasOsprey && !IsDownloadedPackage(registered))
                 return true;
             if (hasOsprey && !IsNewerWanted(registered))
                 return true;
@@ -73,6 +73,7 @@ namespace pwiz.Skyline.SettingsUI
             catch (Exception x)
             {
                 // The package Skyline has still runs
+                _lookedForNewer = true;
                 if (hasOsprey)
                     return true;
                 MessageDlg.ShowWithException(parent, SkylineResources.SkylineWindow_EnsureOspreyInstalled_Failed_to_download_Osprey_, x);
@@ -107,7 +108,6 @@ namespace pwiz.Skyline.SettingsUI
             catch (Exception x)
             {
                 MessageDlg.ShowWithException(parent, SkylineResources.SkylineWindow_EnsureOspreyInstalled_Failed_to_download_Osprey_, x);
-                return hasOsprey;
             }
             return File.Exists(OspreyHelpers.OspreyBinary);
         }
@@ -118,9 +118,21 @@ namespace pwiz.Skyline.SettingsUI
         /// </summary>
         private static bool IsNewerWanted(string registered)
         {
-            if (OspreyHelpers.UsesPinnedPackage)
-                return !string.Equals(registered, OspreyHelpers.OspreyDefaultBinary, StringComparison.OrdinalIgnoreCase);
-            return !_lookedForNewer;
+            if (_lookedForNewer)
+                return false;
+            return !OspreyHelpers.UsesPinnedPackage ||
+                   !string.Equals(registered, OspreyHelpers.OspreyDefaultBinary, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Whether the registered Osprey is one Skyline downloaded into its Tools folder, now or
+        /// in an earlier version, rather than one a user or a test registered.
+        /// </summary>
+        private static bool IsDownloadedPackage(string registered)
+        {
+            var tools = Settings.Default.SearchToolList;
+            return OspreyPackage.IsPackagePath(registered) &&
+                   tools.ContainsKey(SearchToolType.Osprey) && tools[SearchToolType.Osprey].AutoInstalled;
         }
 
         /// <summary>

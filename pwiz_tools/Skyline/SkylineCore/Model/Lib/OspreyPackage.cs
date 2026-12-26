@@ -24,6 +24,8 @@ using System.IO;
 using System.Linq;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.Model.Lib
 {
@@ -46,6 +48,8 @@ namespace pwiz.Skyline.Model.Lib
         public const string PLATFORM = @"win-x64";
 
         private const string FOLDER_PREFIX = PRODUCT_NAME + PublishedVersionChecker.NO_NET_RUNTIME_INFIX + @"-";
+        // The folder of the package with its own runtime, which Skyline downloaded before this one
+        private const string EARLIER_FOLDER_PREFIX = PRODUCT_NAME + @"-";
         private const string FOLDER_SUFFIX = @"-" + PLATFORM;
         private const int BYTES_PER_MB = 1000 * 1000;
 
@@ -79,8 +83,10 @@ namespace pwiz.Skyline.Model.Lib
         }
 
         /// <summary>
-        /// Whether <paramref name="toolPath"/> is the executable of a package Skyline downloaded,
-        /// whatever its version, rather than an Osprey a user or a test registered.
+        /// Whether <paramref name="toolPath"/> is the executable of a package in Skyline's Tools
+        /// folder, whatever its version and whether or not it has a runtime of its own. Skyline
+        /// downloaded it unless a user or a test registered it there themselves, which the
+        /// registration tells apart (SearchTool.AutoInstalled).
         /// </summary>
         public static bool IsPackagePath(string toolPath)
         {
@@ -183,30 +189,22 @@ namespace pwiz.Skyline.Model.Lib
             {
                 if (progressMonitor.IsCanceled)
                     return;
-                if (!_checker.IsPublishedFile(zipPath))
+                // A file the manifest gives no SHA-256 for has nothing to be checked against
+                if (string.IsNullOrEmpty(_checker.LastManifest?.GetSha256(ZipName)) || !_checker.IsPublishedFile(zipPath))
                 {
                     throw new IOException(string.Format(
                         SkylineResources.OspreyPackage_Install_The_downloaded_file__0__is_not_the_Osprey_package_that_was_published_,
                         ZipName));
                 }
-                string toolsFolder = ToolDescriptionHelpers.GetToolsDirectory();
-                Directory.CreateDirectory(toolsFolder);
-                // A release of this version from another commit unpacks to the same folder
-                RemoveFolder(Path.Combine(toolsFolder, FolderName));
-                System.IO.Compression.ZipFile.ExtractToDirectory(zipPath, toolsFolder, true);
+                Unpack(zipPath);
             }
             finally
             {
                 FileEx.SafeDelete(zipPath, true);
             }
-            if (!File.Exists(ToolPath))
-            {
-                throw new IOException(string.Format(
-                    SkylineResources.OspreyPackage_Install_The_downloaded_file__0__is_not_the_Osprey_package_that_was_published_,
-                    ZipName));
-            }
+            string replacedFolder = GetDownloadedPackageFolder();
             Register();
-            RemoveOtherPackages();
+            RemoveOtherPackages(replacedFolder);
         }
 
         /// <summary>
@@ -216,6 +214,51 @@ namespace pwiz.Skyline.Model.Lib
         public void Register()
         {
             OspreyHelpers.RegisterPackage(ToolPath);
+        }
+
+        /// <summary>
+        /// Unpacks the zip file beside its place in the Tools folder and moves the package into
+        /// place whole, so that a download that fails part way, or one that would replace a
+        /// package whose Osprey is running, leaves what was there as it was. A release of this
+        /// version from another commit has the same folder, which is first moved aside: Windows
+        /// refuses that while any file in it is open.
+        /// </summary>
+        private void Unpack(string zipPath)
+        {
+            string toolsFolder = ToolDescriptionHelpers.GetToolsDirectory();
+            string stagingFolder = Path.Combine(toolsFolder, @"~" + Guid.NewGuid().ToString(@"N"));
+            string packageFolder = Path.Combine(toolsFolder, FolderName);
+            string replacedFolder = stagingFolder + @"~";
+            Directory.CreateDirectory(stagingFolder);
+            try
+            {
+                System.IO.Compression.ZipFile.ExtractToDirectory(zipPath, stagingFolder);
+                string unpackedFolder = Path.Combine(stagingFolder, FolderName);
+                if (!File.Exists(Path.Combine(unpackedFolder, OspreyHelpers.OSPREY_EXE)))
+                {
+                    throw new IOException(string.Format(
+                        SkylineResources.OspreyPackage_Install_The_downloaded_file__0__is_not_the_Osprey_package_that_was_published_,
+                        ZipName));
+                }
+                bool replaces = Directory.Exists(packageFolder);
+                if (replaces)
+                    Directory.Move(packageFolder, replacedFolder);
+                try
+                {
+                    Directory.Move(unpackedFolder, packageFolder);
+                }
+                catch (Exception)
+                {
+                    if (replaces)
+                        Directory.Move(replacedFolder, packageFolder);
+                    throw;
+                }
+            }
+            finally
+            {
+                DirectoryEx.SafeDelete(stagingFolder);
+                DirectoryEx.SafeDelete(replacedFolder);
+            }
         }
 
         private static PublishedVersionChecker CreateDefaultChecker()
@@ -229,7 +272,12 @@ namespace pwiz.Skyline.Model.Lib
 
         private static bool IsPackageFolderName(string folderName)
         {
-            return folderName != null && folderName.StartsWith(FOLDER_PREFIX, StringComparison.OrdinalIgnoreCase) &&
+            return HasFolderName(folderName, EARLIER_FOLDER_PREFIX);
+        }
+
+        private static bool HasFolderName(string folderName, string prefix)
+        {
+            return folderName != null && folderName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
                    folderName.EndsWith(FOLDER_SUFFIX, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -246,31 +294,51 @@ namespace pwiz.Skyline.Model.Lib
         /// Older packages are only disk space once a newer one is registered. One that cannot
         /// be removed, as while its Osprey still runs, is left for the next install.
         /// </summary>
-        private void RemoveOtherPackages()
+        private void RemoveOtherPackages(string replacedFolder)
         {
             string toolsFolder = ToolDescriptionHelpers.GetToolsDirectory();
-            foreach (string folder in Directory.GetDirectories(toolsFolder, FOLDER_PREFIX + @"*"))
+            var folders = Directory.GetDirectories(toolsFolder, FOLDER_PREFIX + @"*")
+                .Where(folder => HasFolderName(Path.GetFileName(folder), FOLDER_PREFIX)).ToList();
+            // And the package this one takes the place of, which may be one with its own runtime
+            if (replacedFolder != null && Directory.Exists(replacedFolder))
+                folders.Add(replacedFolder);
+            foreach (string folder in folders)
             {
-                if (!IsPackageFolderName(Path.GetFileName(folder)) ||
-                    string.Equals(Path.GetFileName(folder), FolderName, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-                try
-                {
-                    RemoveFolder(folder);
-                }
-                catch (Exception x) when (x is IOException || x is UnauthorizedAccessException)
-                {
-                    Debug.WriteLine($@"Could not remove {folder}: {x.Message}");
-                }
+                if (!string.Equals(Path.GetFileName(folder), FolderName, StringComparison.OrdinalIgnoreCase))
+                    RemoveWhole(folder, toolsFolder);
             }
         }
 
-        private static void RemoveFolder(string folder)
+        /// <summary>
+        /// The folder of the registered Osprey when Skyline downloaded it into the Tools folder,
+        /// else null: an Osprey a user or a test put there and registered is not Skyline's to remove.
+        /// </summary>
+        private static string GetDownloadedPackageFolder()
         {
-            if (Directory.Exists(folder))
-                Directory.Delete(folder, true);
+            var tools = Settings.Default.SearchToolList;
+            if (!tools.ContainsKey(SearchToolType.Osprey))
+                return null;
+            var registered = tools[SearchToolType.Osprey];
+            return registered.AutoInstalled && IsPackagePath(registered.Path) ? Path.GetDirectoryName(registered.Path) : null;
+        }
+
+        /// <summary>
+        /// Removes a folder all at once or not at all: it is first renamed, which Windows refuses
+        /// while any file in it is open.
+        /// </summary>
+        private static void RemoveWhole(string folder, string toolsFolder)
+        {
+            string stagingFolder = Path.Combine(toolsFolder, @"~" + Guid.NewGuid().ToString(@"N"));
+            try
+            {
+                Directory.Move(folder, stagingFolder);
+            }
+            catch (Exception x) when (x is IOException || x is UnauthorizedAccessException)
+            {
+                Debug.WriteLine($@"Could not remove {folder}: {x.Message}");
+                return;
+            }
+            DirectoryEx.SafeDelete(stagingFolder);
         }
     }
 }
