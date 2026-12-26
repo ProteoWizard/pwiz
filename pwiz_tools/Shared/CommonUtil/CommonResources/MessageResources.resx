@@ -235,8 +235,80 @@
   <data name="PipelineDriver_OnDone__0___done___1_F1_s_" xml:space="preserve">
     <value>{0}: done ({1:F1}s)</value>
   </data>
+  <data name="CommandLineUpdate_SetOff_The_notice_of_a_newer_version_is_off_" xml:space="preserve">
+    <value>The notice of a newer version is off.</value>
+  </data>
+  <data name="CommandLineUpdate_SetOff_The_notice_of_a_newer_version_is_on_" xml:space="preserve">
+    <value>The notice of a newer version is on.</value>
+  </data>
+  <data name="CommandLineUpdate_TryGetNewerVersion__0___1__is_the_latest_version_" xml:space="preserve">
+    <value>{0} {1} is the latest version.</value>
+  </data>
+  <data name="CommandLineUpdate_TryGetNewerRelease_Error___0_" xml:space="preserve">
+    <value>Error: {0}</value>
+  </data>
+  <data name="CommandLineUpdate_TryGetNewerVersion_Error__Failed_to_check_for_a_newer_version_of__0____1_" xml:space="preserve">
+    <value>Error: Failed to check for a newer version of {0}: {1}</value>
+  </data>
+  <data name="CommandLineUpdate_Update__0___1__is_already_installed_in__2_" xml:space="preserve">
+    <value>{0} {1} is already installed in {2}</value>
+  </data>
+  <data name="CommandLineUpdate_Update_Downloading__0_" xml:space="preserve">
+    <value>Downloading {0}</value>
+  </data>
+  <data name="CommandLineUpdate_Update_Error__Failed_to_download__0____1_" xml:space="preserve">
+    <value>Error: Failed to download {0}: {1}</value>
+  </data>
+  <data name="CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_signed_by_the_publisher_of_this_program_and_was_not_run_" xml:space="preserve">
+    <value>Error: The downloaded installer {0} is not signed by the publisher of this program and was not run.</value>
+  </data>
+    <data name="CommandLineUpdate_Update_Installing__0___1_" xml:space="preserve">
+    <value>Installing {0} {1}</value>
+  </data>
+  <data name="CommandLineUpdate_Update_Windows_asks_for_administrator_rights_to_install_it__because_this_copy_of__0__was_installed_for_all_users_" xml:space="preserve">
+    <value>Windows asks for administrator rights to install it, because this copy of {0} was installed for all users.</value>
+  </data>
+  <data name="CommandLineUpdate_WriteAvailable__0___1__is_available_" xml:space="preserve">
+    <value>{0} {1} is available.</value>
+  </data>
+  <data name="CommandLineUpdate_WriteAvailable_To_upgrade_from__0____1_" xml:space="preserve">
+    <value>To upgrade from {0}: {1}</value>
+  </data>
+  <data name="CommandLineUpdate_WriteNotice_To_turn_off_this_notice___0_" xml:space="preserve">
+    <value>To turn off this notice: {0}</value>
+  </data>
+  <data name="CommandLineUpdate_GetNotAloneText_Error___0__must_be_the_only_argument_on_the_command_line__Also_found___1_" xml:space="preserve">
+    <value>Error: {0} must be the only argument on the command line. Also found: {1}</value>
+  </data>
+  <data name="CommandLineUpdate_WriteNotInBatch_Error___0__cannot_be_used_in_a_file_of_batch_commands_" xml:space="preserve">
+    <value>Error: {0} cannot be used in a file of batch commands.</value>
+  </data>
+  <data name="CommandLineUpdate_WriteNotCommandLine_Newer_versions_are_checked_for_and_installed_from_the_command_line_only_by_the_command_line_program_" xml:space="preserve">
+    <value>Newer versions are checked for and installed from the command line only by the command-line program.</value>
+  </data>
+  <data name="CommandLineUpdate_WriteNotInstalled_Updates_are_available_only_for_an_installed_copy__This_copy_was_not_installed_by_an_installer_" xml:space="preserve">
+    <value>Updates are available only for an installed copy. This copy was not installed by an installer.</value>
+  </data>
+  <data name="CommandLineUpdate_Update_Error___0__cannot_be_upgraded_while_it_is_running___1___Run_this_command_again_when_it_has_finished_" xml:space="preserve">
+    <value>Error: {0} cannot be upgraded while it is running: {1}. Run this command again when it has finished.</value>
+  </data>
+  <data name="CommandLineUpdate_Update_Error__Failed_to_start_the_installer__0____1_" xml:space="preserve">
+    <value>Error: Failed to start the installer {0}: {1}</value>
+  </data>
+  <data name="CommandLineUpdate_Update_Error__The_downloaded_installer__0__is_not_the_file_that_was_published_and_was_not_run_" xml:space="preserve">
+    <value>Error: The downloaded installer {0} is not the file that was published and was not run.</value>
+  </data>
+  <data name="CommandLineUpdate_Update_Error__This_copy_of__0__is_a_version_specific_installation__which_cannot_be_updated_to_a_newer_version_in_place__To_install__1__beside_it__download__2_" xml:space="preserve">
+    <value>Error: This copy of {0} is a version-specific installation, which cannot be updated to a newer version in place. To install {1} beside it, download {2}</value>
+  </data>
+  <data name="CommandLineUpdate_Update_Error__This_copy_of__0__was_not_installed_by_its_installer_and_cannot_upgrade_itself__Download__1_" xml:space="preserve">
+    <value>Error: This copy of {0} was not installed by its installer and cannot upgrade itself. Download {1}</value>
+  </data>
   <data name="PublishedVersionChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_" xml:space="preserve">
     <value>The update information at {0} could not be read.</value>
+  </data>
+  <data name="PublishedVersionChecker_GetNotPublishedText_No_release_of__0__has_been_published_at__1_" xml:space="preserve">
+    <value>No release of {0} has been published at {1}</value>
   </data>
   <data name="RehydrateFailedException_The__0__step_could_not_reload_its_results_from_the_intermediate_files__exit_code__1___" xml:space="preserve">
     <value>The {0} step could not reload its results from the intermediate files (exit code {1}).</value>

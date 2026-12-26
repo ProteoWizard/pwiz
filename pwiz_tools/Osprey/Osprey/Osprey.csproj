@@ -23,6 +23,13 @@
     <InternalsVisibleTo Include="Osprey.Test" />
   </ItemGroup>
 
+  <!-- Marks a released copy, which package.ps1 publishes with OspreyPackage=true: only one
+       tells its user of a newer version after a run (OspreyUpdate), and the runtime names
+       the package it came from. -->
+  <ItemGroup Condition="'$(OspreyPackage)' == 'true'">
+    <AssemblyMetadata Include="OspreyPackage" Value="$(RuntimeIdentifier)" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\Shared\CommonUtil\CommonUtil.csproj" />
     <ProjectReference Include="..\..\CarafeSharp\CarafeSharp.Contracts\CarafeSharp.Contracts.csproj" />

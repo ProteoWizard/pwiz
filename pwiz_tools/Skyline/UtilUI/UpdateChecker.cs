@@ -19,7 +19,6 @@
  */
 
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Windows.Forms;
 using pwiz.Common.SystemUtil;
@@ -39,13 +38,10 @@ namespace pwiz.Skyline.UtilUI
     /// </summary>
     public class UpdateChecker : PublishedVersionChecker
     {
-        public const string NO_NET_RUNTIME_INFIX = "-NoNetRuntime";
-        public const string INSTALLER_INFIX = "-Setup-";
-        public const string INSTALLER_EXTENSION = ".exe";
-
         public UpdateChecker() : base(GetProductName(), Settings.Default.InstallUrl, GetCurrentVersion())
         {
             var assembly = typeof(Program).Assembly;
+            CurrentCommit = Install.GitHash;
             string channel = GetChannel();
             // Only a Skyline that the installer put where it runs from is offered the published
             // one; a build output or a copied folder has no installation to upgrade.
@@ -53,7 +49,8 @@ namespace pwiz.Skyline.UtilUI
             var registeredInstallations = new RegisteredInstallations(channel);
             Enabled = CurrentVersion != null && registeredInstallations.IsInstallationFolder(exeFolder);
             CurrentUserInstallation = Enabled && registeredInstallations.IsCurrentUserInstallationFolder(exeFolder);
-            RunsInstaller = Enabled && PortableSettingsProvider.IsFolderOwner(exeFolder);
+            // The installer of an installation for everyone asks Windows for administrator rights
+            RunsInstaller = Enabled && (!CurrentUserInstallation || PortableSettingsProvider.IsFolderOwner(exeFolder));
             NoNetRuntime = new PrivateDotNetRuntime().Folder == null;
         }
 
@@ -63,36 +60,13 @@ namespace pwiz.Skyline.UtilUI
         public bool Enabled { get; set; }
 
         /// <summary>
-        /// Whether this installation runs on a .NET runtime installed on the machine, and so is
-        /// offered the installer without one, keeping the kind of installation the user chose.
-        /// </summary>
-        public bool NoNetRuntime { get; set; }
-
-        /// <summary>
         /// Whether an update downloads and runs the installer, rather than opening the download in
-        /// the browser. It does for the user who owns the installation folder, by the same rule
-        /// that keeps their settings beside the executable (see
-        /// <see cref="PortableSettingsProvider.IsFolderOwner"/>): the owner of a "for me"
-        /// installation, or an elevated administrator for one installed for everyone. Anyone else
-        /// could not replace the files, and gets the browser download to pass to someone who can.
+        /// the browser. It does for an installation for everyone, whose installer asks Windows
+        /// for administrator rights, and for the owner of a "for me" installation (see
+        /// <see cref="PortableSettingsProvider.IsFolderOwner"/>). Anyone else could not replace
+        /// the files, and gets the browser download to pass to someone who can.
         /// </summary>
         public bool RunsInstaller { get; set; }
-
-        /// <summary>
-        /// Whether this installation was installed "for me", rather than for everyone.
-        /// </summary>
-        public bool CurrentUserInstallation { get; set; }
-
-        public string GetInstallerFileName(Version version)
-        {
-            string variant = NoNetRuntime ? NO_NET_RUNTIME_INFIX : string.Empty;
-            return ProductName + variant + INSTALLER_INFIX + version + INSTALLER_EXTENSION;
-        }
-
-        public Uri GetInstallerUri(Version version)
-        {
-            return GetPublishedUri(GetInstallerFileName(version));
-        }
 
         /// <summary>
         /// Opens the download of the given version's installer in the browser.
@@ -104,35 +78,12 @@ namespace pwiz.Skyline.UtilUI
         }
 
         /// <summary>
-        /// True if a downloaded installer may be run: it is signed by the publisher that signed
-        /// this Skyline (see <see cref="AuthenticodeSignature.IsTrustedInstaller"/>).
+        /// Also starts the new Skyline when the installer is done (/LAUNCH), since a silent
+        /// install has no finish page.
         /// </summary>
-        public virtual bool IsTrustedInstaller(string installerPath)
+        public override void RunInstaller(string installerPath)
         {
-            using var process = Process.GetCurrentProcess();
-            return AuthenticodeSignature.IsTrustedInstaller(installerPath, process.MainModule?.FileName);
-        }
-
-        /// <summary>
-        /// Downloads the given version's installer into the temporary folder and returns its path.
-        /// </summary>
-        public virtual string DownloadInstaller(IProgressMonitor progressMonitor, Version version)
-        {
-            return DownloadPublishedFile(progressMonitor, GetInstallerFileName(version));
-        }
-
-        /// <summary>
-        /// Starts a downloaded installer with no questions: /SILENT shows only its progress, and
-        /// /LAUNCH starts the new Skyline when it is done, since a silent install has no finish
-        /// page. The install mode is this installation's, so that the installer replaces it
-        /// instead of putting a second one beside it; an installation for everyone needs the
-        /// administrator rights its owner already has.
-        /// </summary>
-        public virtual void RunInstaller(string installerPath)
-        {
-            string installMode = CurrentUserInstallation ? @"/CURRENTUSER" : @"/ALLUSERS";
-            Process.Start(new ProcessStartInfo(installerPath,
-                @"/SILENT /SUPPRESSMSGBOXES /NORESTART " + installMode + @" /LAUNCH") { UseShellExecute = true });
+            StartInstaller(installerPath, @"/LAUNCH");
         }
 
         /// <summary>

@@ -254,6 +254,10 @@ MacCoss TeamCity Agent 1 has). CI runs the unsigned packaging via `tcpackage.bat
 This is the official artifact downstream tools (e.g. Carafe) should consume rather
 than building their own Osprey publish.
 
+A released copy tells of a newer version after a run at a terminal, and one the installer
+installed upgrades itself with `Osprey --update`; see
+[Newer versions](docs/20-command-line.md#newer-versions).
+
 ### Test builds and releases (TeamCity)
 
 Two on-click TeamCity configs, so the packages can be downloaded and tried between
@@ -292,7 +296,10 @@ version, and both can be released: the first keeps the file names and the
 after the version (`Osprey-Setup-<version>-<hash>.exe`, tag
 `Osprey-<version>-<hash>`). `Osprey.json` lists each as its own release and names
 the one released last as current. The same commit built again is refused until
-its earlier release is withdrawn.
+its earlier release is withdrawn. An installed copy of the first is offered the
+later one as an update, which its notice names with the hash
+(`Osprey <version>-<hash> is available.`). Copies older than this, which compare
+versions only, are not, and update to the first release of a version.
 
 A build that is never released needs no cleanup: it expires. To withdraw a release
 that was made, delete its `Osprey-<version>` tag on GitHub, remove its files from

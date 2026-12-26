@@ -343,6 +343,13 @@ namespace pwiz.Skyline
         public static readonly Argument ARG_VERSION = new Argument(@"version", (c, p) => c.Version());
         public static readonly Argument ARG_VERBOSE_ERRORS =
             new Argument(@"verbose-errors", (c, p) => c._out.IsVerboseExceptions = true);
+        public static readonly Argument ARG_CHECK_FOR_UPDATES = new Argument(@"check-for-updates", (c, p) => c.CheckForUpdate());
+        public static readonly Argument ARG_UPDATE = new Argument(@"update", (c, p) => c.Update());
+        public static readonly Argument ARG_UPDATE_NOTICE = new Argument(@"update-notice",
+            new[] { ARG_VALUE_UPDATE_NOTICE_ON, ARG_VALUE_UPDATE_NOTICE_OFF },
+            (c, p) => c.SetUpdateNotice(p.IsValue(ARG_VALUE_UPDATE_NOTICE_OFF)));
+        public const string ARG_VALUE_UPDATE_NOTICE_ON = "on";
+        public const string ARG_VALUE_UPDATE_NOTICE_OFF = "off";
         // Help lists the languages Skyline is localized to, but any culture the system knows is accepted (e.g. "en-US").
         // Parsing checks the value in SetCulture, which also accepts other spellings of a known culture name.
         public static readonly Argument ARG_CULTURE = new Argument(@"culture",
@@ -353,7 +360,7 @@ namespace pwiz.Skyline
         private static readonly ArgumentGroup GROUP_GENERAL_IO = new ArgumentGroup(() => CommandArgUsage.CommandArgs_GROUP_GENERAL_IO_General_input_output, true,
             ARG_IN, ARG_OPEN, ARG_SAVE, ARG_SAVE_SETTINGS, ARG_OUT, ARG_SAVE_AS, ARG_SAVE_COMPACT_FORMAT, ARG_NEW, ARG_OVERWRITE,
             ARG_DISCARD_CHANGES, ARG_SHARE_ZIP, ARG_SHARE_TYPE, ARG_BATCH, ARG_DIR, ARG_TIMESTAMP, ARG_MEMSTAMP,
-            ARG_LOG_FILE, ARG_CULTURE, ARG_HELP, ARG_VERSION, ARG_VERBOSE_ERRORS)
+            ARG_LOG_FILE, ARG_CULTURE, ARG_HELP, ARG_VERSION, ARG_VERBOSE_ERRORS, ARG_CHECK_FOR_UPDATES, ARG_UPDATE, ARG_UPDATE_NOTICE)
         {
             Validate = c => c.ValidateGeneralArgs()
         };
@@ -364,6 +371,82 @@ namespace pwiz.Skyline
             _out.WriteLine(Install.ProgramNameAndVersion);
             VersionPwiz();
         }
+        private void CheckForUpdate()
+        {
+            SetUpdateCommand(ARG_CHECK_FOR_UPDATES, updateNotice => updateNotice.CheckNow(_out));
+        }
+
+        private void Update()
+        {
+            SetUpdateCommand(ARG_UPDATE, updateNotice =>
+            {
+                // The download's progress is written as the progress of any other command is
+                updateNotice.BeginDownloadProgress = downloading =>
+                {
+                    _out.WriteLine(downloading);
+                    return new CommandProgressMonitor(_out, new ProgressStatus(string.Empty));
+                };
+                return updateNotice.Update(_out);
+            });
+        }
+
+        private void SetUpdateNotice(bool off)
+        {
+            SetUpdateCommand(ARG_UPDATE_NOTICE, updateNotice =>
+            {
+                updateNotice.SetOff(off, _out);
+                return true;
+            });
+        }
+
+        // A command about newer versions is run once the whole command line has been read,
+        // since it must be all there is on it
+        private Argument _updateArgument;
+        private Func<CommandLineUpdate, bool> _updateCommand;
+
+        private void SetUpdateCommand(Argument argument, Func<CommandLineUpdate, bool> command)
+        {
+            _updateArgument = argument;
+            _updateCommand = command;
+        }
+
+        /// <summary>
+        /// True for a line of a file of batch commands, where a command about newer versions
+        /// is refused: the lines after it would run while an installer replaced the program.
+        /// </summary>
+        public bool IsBatchLine { get; set; }
+
+        /// <summary>
+        /// A command about newer versions, which is only for an installed copy of the
+        /// command-line program. It is the whole run, and refused beside other arguments
+        /// rather than run without them, or with them while an installer replaces the
+        /// program. One that fails has reported its error, and ends the run as a failure.
+        /// </summary>
+        private bool RunUpdateCommand(Func<CommandLineUpdate, bool> command, IList<string> otherArguments)
+        {
+            if (otherArguments.Count > 0)
+            {
+                CommandLineUpdate.WriteNotAlone(_out, _updateArgument.ArgumentText, otherArguments);
+                UsageShown = false; // A failure, whatever came with it
+                return false;
+            }
+            if (IsBatchLine)
+            {
+                CommandLineUpdate.WriteNotInBatch(_out, _updateArgument.ArgumentText);
+                UsageShown = false; // A failure, whatever came with it
+                return false;
+            }
+            var updateNotice = CommandLineUpdateNotice.Installed;
+            if (updateNotice == null && !CommandLineUpdateNotice.IsCommandLineProgram)
+                CommandLineUpdate.WriteNotCommandLine(_out);
+            else if (updateNotice == null)
+                CommandLineUpdate.WriteNotInstalled(_out);
+            else if (!command(updateNotice))
+                return false;
+            UsageShown = true;  // Ends the run as a success, without the usage table
+            return false;
+        }
+
         private void VersionPwiz()
         {
             UsageShown = true;  // Keep from showing the full usage table
@@ -2795,9 +2878,17 @@ namespace pwiz.Skyline
             // The shared parser under the default grammar: Skyline's strict --name=value, which
             // ignores a bare word and refuses a value outside an argument's declared list.
             _seenArguments.Clear();
+            _updateCommand = null;
             var parser = new CommandLineParser<CommandArgs>(AllArguments);
             if (!parser.Parse(this, args))
                 return false;
+            if (_updateCommand != null)
+            {
+                // Not counting the screen width, which SkylineCmd adds itself at a terminal
+                return RunUpdateCommand(_updateCommand, parser.SeenArguments
+                    .Where(argument => !ReferenceEquals(argument, _updateArgument) && !ReferenceEquals(argument, ARG_INTERNAL_SCREEN_WIDTH))
+                    .Select(argument => argument.ArgumentText).ToArray());
+            }
             foreach (var seenArgument in parser.SeenArguments)
                 _seenArguments.Add(seenArgument);
 

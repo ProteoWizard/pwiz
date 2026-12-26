@@ -57,7 +57,7 @@ namespace pwiz.Skyline.Model.Lib
         public const string OSPREY_EXE = @"Osprey.exe";
 
         /// <summary>The compressed size of the Osprey package, stated before the download starts.</summary>
-        public const int OSPREY_DOWNLOAD_SIZE_MB = 150;
+        public const int OSPREY_DOWNLOAD_SIZE_MB = 180;
 
         // Osprey's TeamCity build. Tests, developer builds and master dailies download from it as
         // SkylineNightly downloads SkylineTester: the latest successful build on a designated branch,

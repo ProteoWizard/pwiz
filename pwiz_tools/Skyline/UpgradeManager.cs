@@ -115,7 +115,8 @@ namespace pwiz.Skyline
                     Debug.WriteLine($@"Failed to check for an update: {ex.Message}");
                     return;
                 }
-                MessageDlg.ShowWithException(ParentWindow,
+                // No manifest in the folder says nothing was released, rather than that the check failed
+                MessageDlg.ShowWithException(ParentWindow, Checker.GetNotPublishedText(ex) ??
                     Resources.UpgradeManager_updateCheck_Complete_Failed_attempting_to_check_for_an_upgrade_, ex);
                 // Show no upgrade found message to allow a user to turn off or on this checking
                 ShowUpgradeForm(null, false);
@@ -249,6 +250,9 @@ namespace pwiz.Skyline
                                 versionCurrent.Minor != versionAvailable.Minor;
             bool isRelease = versionAvailable.Build == 0;
 
+            // A later release of the same day has the same version, and only its commit to show
+            if (Equals(versionCurrent, versionAvailable))
+                return PublishedRelease.GetVersionText(versionAvailable, Checker.LastManifest?.Current.Commit, true);
             if (majorUpgrade && isRelease)
                 return string.Format(@"{0}.{1}", versionAvailable.Major, versionAvailable.Minor);
             return versionAvailable.ToString();
