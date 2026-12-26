@@ -335,6 +335,8 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
 
         private void comboIonMobilityLibrary_SelectedIndexChanged(object sender, EventArgs e)
         {
+            // <Add...> and <Edit Current...> measure ion mobilities with the window width as it has been typed
+            UpdateIonMobilityPeakWidthCalculator();
             if (!_driverIonMobilityLib.SelectedIndexChangedEvent(sender, e))
                 IonMobilityLibraryChanged();
         }
