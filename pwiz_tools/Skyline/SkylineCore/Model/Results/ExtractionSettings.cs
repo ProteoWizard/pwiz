@@ -53,6 +53,16 @@ namespace pwiz.Skyline.Model.Results
         }
 
         /// <summary>
+        /// The m/z that the window for an ion is centered on. It is not <paramref name="mz"/>, the one
+        /// Skyline calculated, when a library says exactly which m/z its search tool looked for. The other
+        /// methods here also take the calculated m/z.
+        /// </summary>
+        public virtual double GetTargetMz(double mz)
+        {
+            return mz;
+        }
+
+        /// <summary>
         /// The full width of the window around an ion of <paramref name="mz"/> that the corrected m/z
         /// values (<see cref="CorrectMz"/>) of a spectrum at <paramref name="retentionTime"/> minutes must be in.
         /// </summary>
@@ -80,8 +90,10 @@ namespace pwiz.Skyline.Model.Results
         public bool IsInWindow(double mz, double observedMz, double retentionTime)
         {
             double halfWidth = GetWidth(mz, retentionTime) / 2;
+            double targetMz = GetTargetMz(mz);
             double correctedMz = CorrectMz(observedMz, retentionTime);
-            return correctedMz >= mz - halfWidth && (IncludesMaxMz ? correctedMz <= mz + halfWidth : correctedMz < mz + halfWidth);
+            return correctedMz >= targetMz - halfWidth &&
+                   (IncludesMaxMz ? correctedMz <= targetMz + halfWidth : correctedMz < targetMz + halfWidth);
         }
 
         /// <summary>
@@ -90,7 +102,7 @@ namespace pwiz.Skyline.Model.Results
         /// </summary>
         public virtual ExtractionRange GetObservedRange(double mz, double retentionTime)
         {
-            return new ExtractionRange(mz, GetWidth(mz, retentionTime));
+            return new ExtractionRange(GetTargetMz(mz), GetWidth(mz, retentionTime));
         }
     }
 

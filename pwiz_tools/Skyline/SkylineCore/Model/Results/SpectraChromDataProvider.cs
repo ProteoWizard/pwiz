@@ -203,8 +203,11 @@ namespace pwiz.Skyline.Model.Results
 
             ExtractionSettings CreateExtractionSettings(int msLevel)
             {
-                if (true == fileParameters?.HasPrecursorExtractionParameters)
+                if (true == fileParameters?.HasPrecursorExtractionParameters ||
+                    true == fileParameters?.FindExtractionParameters(msLevel)?.UsesLibraryMzs)
+                {
                     return new LibraryPrecursorExtractionSettings(FileInfo.FilePath, library, fileParameters, msLevel);
+                }
                 return new LibraryExtractionSettings(FileInfo.FilePath, fileParameters?.FindExtractionParameters(msLevel), msLevel);
             }
         }
@@ -313,9 +316,8 @@ namespace pwiz.Skyline.Model.Results
             _precursorExtractionInfos.Clear();
             foreach (var filterPair in _filter.FilterPairs)
             {
-                var extractionInfo = ExtractionInfo.Create(
-                    ReferenceEquals(filterPair.Ms1Extraction, _ms1Extraction?.FileSettings) ? null : filterPair.Ms1Extraction,
-                    ReferenceEquals(filterPair.Ms2Extraction, _ms2Extraction?.FileSettings) ? null : filterPair.Ms2Extraction);
+                var extractionInfo = ExtractionInfo.CreateForPrecursor(filterPair.Ms1Extraction, filterPair.Ms2Extraction,
+                    _ms1Extraction?.FileSettings, _ms2Extraction?.FileSettings);
                 if (extractionInfo == null)
                     continue;
                 foreach (int productFilterId in filterPair.ProductFilterIds)

@@ -374,6 +374,7 @@ namespace pwiz.Osprey.Test
             Assert.IsTrue(parameters.Windows.All(window => tolerance == (ppm ? window.MzTolerancePpm : window.MzTolerance)));
             Assert.AreEqual(extractor, parameters.Extractor);
             Assert.AreEqual(true, parameters.Centroided);
+            Assert.AreEqual(true, parameters.UsesLibraryMzs);
         }
 
         /// <summary>

@@ -34,6 +34,7 @@ namespace pwiz.Skyline.Model.Results
     /// </summary>
     public sealed class LibraryExtractionSettings : ExtractionSettings
     {
+        private readonly LibraryMzs _libraryMzs;
         private readonly ExtractionParameters _parameters;
         private readonly double[] _mzs;
         private readonly double[] _retentionTimes;
@@ -47,7 +48,7 @@ namespace pwiz.Skyline.Model.Results
         /// does not say how wide the windows are, or has an extractor Skyline does not know.
         /// </summary>
         public LibraryExtractionSettings(MsDataFileUri filePath, ExtractionParameters parameters, int msLevel)
-            : this(CheckHasTolerance(filePath, parameters, msLevel), GetExtractor(filePath, parameters))
+            : this(CheckHasTolerance(filePath, parameters, msLevel), GetExtractor(filePath, parameters), null)
         {
         }
 
@@ -76,9 +77,10 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
-        private LibraryExtractionSettings(ExtractionParameters parameters, ChromExtractor extractor)
+        private LibraryExtractionSettings(ExtractionParameters parameters, ChromExtractor extractor, LibraryMzs libraryMzs)
         {
             _parameters = parameters;
+            _libraryMzs = libraryMzs;
             _mzs = parameters.Mzs?.ToArray() ?? Array.Empty<double>();
             _retentionTimes = parameters.RetentionTimes?.ToArray() ?? Array.Empty<double>();
             var firstWindow = parameters.Windows[0];
@@ -93,6 +95,29 @@ namespace pwiz.Skyline.Model.Results
 
         public override ChromExtractor Extractor { get; }
         public override bool IsHighAccuracy { get; }
+
+        /// <summary>Whether the search tool looked for exactly the m/z values that are in the library.</summary>
+        public bool UsesLibraryMzs
+        {
+            get { return _parameters.UsesLibraryMzs ?? false; }
+        }
+
+        /// <summary>The m/z values the library has for the ions of a precursor, or null to use the calculated ones.</summary>
+        public LibraryMzs LibraryMzs
+        {
+            get { return _libraryMzs; }
+        }
+
+        public LibraryExtractionSettings ChangeLibraryMzs(LibraryMzs libraryMzs)
+        {
+            return new LibraryExtractionSettings(_parameters, Extractor, libraryMzs);
+        }
+
+        /// <summary>Whether nothing but the <see cref="LibraryMzs"/> can be different.</summary>
+        public bool HasSameParameters(LibraryExtractionSettings other)
+        {
+            return ReferenceEquals(_parameters, other?._parameters);
+        }
 
         public override bool DependsOnRetentionTime
         {
@@ -109,10 +134,16 @@ namespace pwiz.Skyline.Model.Results
             get { return true; }
         }
 
+        public override double GetTargetMz(double mz)
+        {
+            return _libraryMzs?.FindMz(mz) ?? mz;
+        }
+
         public override double GetWidth(double mz, double retentionTime)
         {
-            double tolerance = Interpolate(_tolerances, mz, retentionTime);
-            return 2 * (IsHighAccuracy ? mz * tolerance / 1e6 : tolerance);
+            double targetMz = GetTargetMz(mz);
+            double tolerance = Interpolate(_tolerances, targetMz, retentionTime);
+            return 2 * (IsHighAccuracy ? targetMz * tolerance / 1e6 : tolerance);
         }
 
         /// <summary>
@@ -130,8 +161,9 @@ namespace pwiz.Skyline.Model.Results
         public override ExtractionRange GetObservedRange(double mz, double retentionTime)
         {
             double halfWidth = GetWidth(mz, retentionTime) / 2;
-            double min = FindObservedMz(mz - halfWidth, retentionTime);
-            double max = FindObservedMz(mz + halfWidth, retentionTime);
+            double targetMz = GetTargetMz(mz);
+            double min = FindObservedMz(targetMz - halfWidth, retentionTime);
+            double max = FindObservedMz(targetMz + halfWidth, retentionTime);
             return new ExtractionRange((min + max) / 2, max - min);
         }
 
@@ -151,6 +183,7 @@ namespace pwiz.Skyline.Model.Results
             return observedMz;
         }
 
+        /// <summary>Everything but the <see cref="LibraryMzs"/>, which <see cref="ExtractionInfo"/> stores separately.</summary>
         public ExtractionInfoProto.Types.Settings ToProto()
         {
             var proto = new ExtractionInfoProto.Types.Settings { Extractor = ToProto(Extractor) };
@@ -183,7 +216,7 @@ namespace pwiz.Skyline.Model.Results
                     MzTolerancePpm = window.MzTolerancePpm
                 }).ToArray()
             };
-            return new LibraryExtractionSettings(parameters, FromProto(proto.Extractor));
+            return new LibraryExtractionSettings(parameters, FromProto(proto.Extractor), null);
         }
 
         private static ExtractionInfoProto.Types.Extractor ToProto(ChromExtractor extractor)

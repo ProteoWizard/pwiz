@@ -28,10 +28,15 @@ namespace pwiz.Skyline.Model.Results
     /// </summary>
     public sealed class ExtractionInfo
     {
-        private ExtractionInfo(LibraryExtractionSettings ms1, LibraryExtractionSettings ms2)
+        private readonly LibraryMzs _ms1LibraryMzs;
+        private readonly LibraryMzs _ms2LibraryMzs;
+
+        private ExtractionInfo(LibraryExtractionSettings ms1, LibraryExtractionSettings ms2, LibraryMzs ms1LibraryMzs, LibraryMzs ms2LibraryMzs)
         {
             Ms1 = ms1;
             Ms2 = ms2;
+            _ms1LibraryMzs = ms1LibraryMzs;
+            _ms2LibraryMzs = ms2LibraryMzs;
         }
 
         /// <summary>
@@ -40,37 +45,72 @@ namespace pwiz.Skyline.Model.Results
         /// </summary>
         public static ExtractionInfo Create(ExtractionSettings ms1, ExtractionSettings ms2)
         {
+            return Create(ms1 as LibraryExtractionSettings, ms2 as LibraryExtractionSettings, null, null);
+        }
+
+        /// <summary>
+        /// What is different about a precursor from the settings of its file, or null if nothing is.
+        /// </summary>
+        public static ExtractionInfo CreateForPrecursor(ExtractionSettings ms1, ExtractionSettings ms2,
+            ExtractionSettings fileMs1, ExtractionSettings fileMs2)
+        {
             var ms1Library = ms1 as LibraryExtractionSettings;
             var ms2Library = ms2 as LibraryExtractionSettings;
-            return ms1Library == null && ms2Library == null ? null : new ExtractionInfo(ms1Library, ms2Library);
+            return Create(GetDifferent(ms1Library, fileMs1), GetDifferent(ms2Library, fileMs2), ms1Library?.LibraryMzs, ms2Library?.LibraryMzs);
+
+            static LibraryExtractionSettings GetDifferent(LibraryExtractionSettings settings, ExtractionSettings fileSettings)
+            {
+                return true == settings?.HasSameParameters(fileSettings as LibraryExtractionSettings) ? null : settings;
+            }
+        }
+
+        private static ExtractionInfo Create(LibraryExtractionSettings ms1, LibraryExtractionSettings ms2,
+            LibraryMzs ms1LibraryMzs, LibraryMzs ms2LibraryMzs)
+        {
+            if (ms1 == null && ms2 == null && ms1LibraryMzs == null && ms2LibraryMzs == null)
+                return null;
+            return new ExtractionInfo(ms1, ms2, ms1LibraryMzs, ms2LibraryMzs);
         }
 
         public LibraryExtractionSettings Ms1 { get; }
         public LibraryExtractionSettings Ms2 { get; }
 
-        /// <summary>The settings for chromatograms from one type of spectrum, or null if there are none here.</summary>
-        public ExtractionSettings GetSettings(ChromSource source)
+        /// <summary>
+        /// The settings for chromatograms from one type of spectrum, or null if there are none here or in
+        /// <paramref name="fileInfo"/>, which has what is the same for the whole file.
+        /// </summary>
+        public ExtractionSettings GetSettings(ChromSource source, ExtractionInfo fileInfo = null)
         {
             switch (source)
             {
                 case ChromSource.ms1:
                 case ChromSource.sim:
-                    return Ms1;
+                    return GetSettings(Ms1 ?? fileInfo?.Ms1, _ms1LibraryMzs);
                 case ChromSource.fragment:
-                    return Ms2;
+                    return GetSettings(Ms2 ?? fileInfo?.Ms2, _ms2LibraryMzs);
                 default:
                     return null;
             }
         }
 
+        private static ExtractionSettings GetSettings(LibraryExtractionSettings settings, LibraryMzs libraryMzs)
+        {
+            return libraryMzs == null ? settings : settings?.ChangeLibraryMzs(libraryMzs);
+        }
+
         public ExtractionInfoProto ToProto()
         {
-            return new ExtractionInfoProto { Ms1 = Ms1?.ToProto(), Ms2 = Ms2?.ToProto() };
+            return new ExtractionInfoProto
+            {
+                Ms1 = Ms1?.ToProto(), Ms2 = Ms2?.ToProto(),
+                Ms1LibraryMzs = _ms1LibraryMzs?.ToProto(), Ms2LibraryMzs = _ms2LibraryMzs?.ToProto()
+            };
         }
 
         public static ExtractionInfo FromProto(ExtractionInfoProto proto)
         {
-            return Create(LibraryExtractionSettings.FromProto(proto?.Ms1), LibraryExtractionSettings.FromProto(proto?.Ms2));
+            return Create(LibraryExtractionSettings.FromProto(proto?.Ms1), LibraryExtractionSettings.FromProto(proto?.Ms2),
+                LibraryMzs.FromProto(proto?.Ms1LibraryMzs), LibraryMzs.FromProto(proto?.Ms2LibraryMzs));
         }
     }
 }

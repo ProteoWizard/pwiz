@@ -28,8 +28,8 @@ using pwiz.Skyline.Model.Lib;
 namespace pwiz.Skyline.Model.Results
 {
     /// <summary>
-    /// <see cref="LibraryExtractionSettings"/> for a file whose library has parameters for
-    /// individual precursors. Only what <see cref="ForPrecursor"/> returns can be extracted with.
+    /// <see cref="LibraryExtractionSettings"/> for a file whose library has parameters or m/z values
+    /// for individual precursors. Only what <see cref="ForPrecursor"/> returns can be extracted with.
     /// </summary>
     public sealed class LibraryPrecursorExtractionSettings : ExtractionSettings
     {
@@ -37,6 +37,7 @@ namespace pwiz.Skyline.Model.Results
         private readonly Library _library;
         private readonly BlibFileParameters _fileParameters;
         private readonly int _msLevel;
+        private readonly LibraryExtractionSettings _fileSettings;
 
         public LibraryPrecursorExtractionSettings(MsDataFileUri filePath, Library library, BlibFileParameters fileParameters, int msLevel)
         {
@@ -46,12 +47,12 @@ namespace pwiz.Skyline.Model.Results
             _msLevel = msLevel;
             var parameters = fileParameters.FindExtractionParameters(msLevel);
             if (parameters != null)
-                FileSettings = new LibraryExtractionSettings(filePath, parameters, msLevel);
+                _fileSettings = new LibraryExtractionSettings(filePath, parameters, msLevel);
             IsHighAccuracy = new LibraryExtractionSettings(filePath, fileParameters.FindFirstExtractionParameters(msLevel), msLevel).IsHighAccuracy;
         }
 
         public override bool IsHighAccuracy { get; }
-        public override ExtractionSettings FileSettings { get; }
+        public override ExtractionSettings FileSettings { get { return _fileSettings; } }
 
         public override bool DependsOnRetentionTime
         {
@@ -74,7 +75,8 @@ namespace pwiz.Skyline.Model.Results
         }
 
         /// <summary>
-        /// The precursor's own settings, or those of the same precursor with another label type, or
+        /// With the m/z values the library has for the precursor, if the search tool looked for exactly
+        /// those: the precursor's own settings, or those of the same precursor with another label type, or
         /// <see cref="FileSettings"/>. Throws <see cref="MissingDataException"/> when there are none.
         /// </summary>
         public override ExtractionSettings ForPrecursor(SrmSettings settings, PeptideDocNode nodePep, TransitionGroupDocNode nodeGroup)
@@ -83,9 +85,31 @@ namespace pwiz.Skyline.Model.Results
                 .Where(id => id.HasValue)
                 .Select(id => _fileParameters.FindPrecursorExtractionParameters(_msLevel, id.Value))
                 .FirstOrDefault(found => found != null);
-            if (parameters != null)
-                return new LibraryExtractionSettings(_filePath, parameters, _msLevel);
-            return FileSettings ?? throw new NoLibraryExtractionException(_filePath, _msLevel, nodeGroup.GetLibKey(settings, nodePep));
+            var extractionSettings = parameters == null ? _fileSettings : new LibraryExtractionSettings(_filePath, parameters, _msLevel);
+            if (extractionSettings == null)
+                throw new NoLibraryExtractionException(_filePath, _msLevel, nodeGroup.GetLibKey(settings, nodePep));
+            var libraryMzs = extractionSettings.UsesLibraryMzs ? FindLibraryMzs(settings, nodePep, nodeGroup) : null;
+            return libraryMzs == null ? extractionSettings : extractionSettings.ChangeLibraryMzs(libraryMzs);
+        }
+
+        /// <summary>
+        /// The m/z values of the precursor itself: another label type, and what a decoy was made from,
+        /// have different ones.
+        /// </summary>
+        private LibraryMzs FindLibraryMzs(SrmSettings settings, PeptideDocNode nodePep, TransitionGroupDocNode nodeGroup)
+        {
+            if (nodeGroup.IsDecoy)
+                return null;
+            var key = nodeGroup.GetLibKey(settings, nodePep);
+            var tolerance = settings.TransitionSettings.Libraries.IonMatchMzTolerance;
+            if (_msLevel == 1)
+            {
+                double? precursorMz = _library.FindPrecursorMz(key);
+                return precursorMz.HasValue ? LibraryMzs.FromPrecursor(nodeGroup.PrecursorMz.Value, precursorMz.Value, tolerance) : null;
+            }
+            if (!_library.TryLoadSpectrum(key, out var spectrum) || spectrum.Peaks.Length == 0)
+                return null;
+            return LibraryMzs.FromPeaks(spectrum.Peaks.Select(peak => peak.Mz), tolerance);
         }
     }
 }

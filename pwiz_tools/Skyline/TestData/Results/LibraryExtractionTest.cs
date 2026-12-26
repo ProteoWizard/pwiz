@@ -208,6 +208,98 @@ namespace pwiz.SkylineTestData.Results
         }
 
         /// <summary>
+        /// Tests centering windows on the m/z values in a library instead of the calculated ones.
+        /// </summary>
+        [TestMethod]
+        public void TestLibraryExtractionLibraryMzs()
+        {
+            // The closest peak within the tolerance, or the calculated m/z if there is none
+            var peakMzs = LibraryMzs.FromPeaks(new[] { Y4_MZ + 0.03, Y3_MZ - 0.05, Y3_MZ + 0.02 }, new MzTolerance(0.1));
+            Assert.AreEqual(Y3_MZ + 0.02, peakMzs.FindMz(Y3_MZ));
+            Assert.AreEqual(Y4_MZ + 0.03, peakMzs.FindMz(Y4_MZ));
+            Assert.AreEqual(Y3_MZ + 0.5, peakMzs.FindMz(Y3_MZ + 0.5));
+            Assert.AreEqual(100, peakMzs.FindMz(100));
+            Assert.AreEqual(1000, peakMzs.FindMz(1000));
+            // Every isotope is moved by as much as the one in the library, unless that is too far away
+            var precursorMzs = LibraryMzs.FromPrecursor(PRECURSOR_MZ, PRECURSOR_MZ + 0.01, new MzTolerance(50, MzTolerance.Units.ppm));
+            Assert.AreEqual(PRECURSOR_MZ + 0.51, precursorMzs.FindMz(PRECURSOR_MZ + 0.5), 1e-9);
+            precursorMzs = LibraryMzs.FromPrecursor(PRECURSOR_MZ, PRECURSOR_MZ + 0.01, new MzTolerance(5, MzTolerance.Units.ppm));
+            Assert.AreEqual(PRECURSOR_MZ, precursorMzs.FindMz(PRECURSOR_MZ));
+
+            var parameters = new ExtractionParameters
+            {
+                Windows = new[] { new ExtractionParameters.ExtractionWindow { MzTolerancePpm = 20 } },
+                Extractor = ExtractionParameters.EXTRACTOR_CLOSEST_CENTROID
+            };
+            var spectrum = new MsDataSpectrum(new[] { Y3_MZ, Y3_MZ + 0.021, Y4_MZ, Y4_MZ + 0.028 }, new double[] { 1, 2, 3, 4 })
+            {
+                Precursors = ImmutableList<MsPrecursor>.Singleton(new MsPrecursor { PrecursorMz = new SignedMz(280.66) })
+            };
+            var calculated = CreateExtraction(parameters, 2);
+            CollectionAssert.AreEqual(new[] { 1f, 3f }, ExtractWith(calculated).Intensities);
+            var extracted = ExtractWith(calculated.ChangeLibraryMzs(peakMzs));
+            CollectionAssert.AreEqual(new[] { 2f, 4f }, extracted.Intensities);
+            // The calculated m/z values still identify the chromatograms, but mass errors are from the library's
+            Assert.AreEqual(Y3_MZ, extracted.ProductFilters[0].TargetMz.Value, 1e-6);
+            Assert.AreEqual(0.001 / Y3_MZ * 1e6, extracted.MassErrors[0], 0.01);
+            Assert.AreEqual(-0.002 / Y4_MZ * 1e6, extracted.MassErrors[1], 0.01);
+
+            ExtractedSpectrum ExtractWith(ExtractionSettings settings)
+            {
+                return new SpectrumFilter(DeserializeDocument(), null, null, null, null, null, false, null, null, settings)
+                    .Extract(0, new[] { spectrum }).Single();
+            }
+        }
+
+        /// <summary>
+        /// Tests that a .skyd file has the library m/z values of a precursor whose other settings are
+        /// those of the file.
+        /// </summary>
+        [TestMethod]
+        public void TestLibraryExtractionInfoLibraryMzs()
+        {
+            var fileMs1 = CreateExtraction(CreateParameters(3), 1);
+            var fileMs2 = CreateExtraction(CreateParameters(5), 2);
+            var fileInfo = ExtractionInfo.Create(fileMs1, fileMs2);
+            Assert.IsNull(ExtractionInfo.CreateForPrecursor(fileMs1, fileMs2, fileMs1, fileMs2));
+
+            var ms1 = fileMs1.ChangeLibraryMzs(LibraryMzs.FromPrecursor(PRECURSOR_MZ, PRECURSOR_MZ + 0.01, new MzTolerance(0.1)));
+            var ms2 = fileMs2.ChangeLibraryMzs(LibraryMzs.FromPeaks(new[] { Y3_MZ + 0.02, Y4_MZ + 0.01 }, new MzTolerance(100, MzTolerance.Units.ppm)));
+            var precursorInfo = RoundTrip(ExtractionInfo.CreateForPrecursor(ms1, ms2, fileMs1, fileMs2));
+            Assert.IsNull(precursorInfo.Ms1);
+            Assert.IsNull(precursorInfo.Ms2);
+            VerifySame(ms1, precursorInfo.GetSettings(ChromSource.ms1, fileInfo), PRECURSOR_MZ);
+            VerifySame(ms2, precursorInfo.GetSettings(ChromSource.fragment, fileInfo), Y3_MZ);
+            VerifySame(ms2, precursorInfo.GetSettings(ChromSource.fragment, fileInfo), Y4_MZ);
+
+            // A precursor with its own parameters as well
+            var ownMs2 = CreateExtraction(CreateParameters(7), 2).ChangeLibraryMzs(ms2.LibraryMzs);
+            precursorInfo = RoundTrip(ExtractionInfo.CreateForPrecursor(fileMs1, ownMs2, fileMs1, fileMs2));
+            VerifySame(fileMs1, precursorInfo.GetSettings(ChromSource.ms1, fileInfo), PRECURSOR_MZ);
+            VerifySame(ownMs2, precursorInfo.GetSettings(ChromSource.fragment, fileInfo), Y3_MZ);
+
+            ExtractionParameters CreateParameters(double tolerance)
+            {
+                return new ExtractionParameters { Windows = new[] { new ExtractionParameters.ExtractionWindow { MzTolerancePpm = tolerance } } };
+            }
+
+            ExtractionInfo RoundTrip(ExtractionInfo extractionInfo)
+            {
+                var stream = new MemoryStream();
+                new RawTimeIntensities(new[] { new TimeIntensities(new[] { 1f, 2 }, new[] { 3f, 4 }, null, null) }, null)
+                    .ChangeExtractionInfo(extractionInfo).WriteToStream(stream);
+                stream.Position = 0;
+                return RawTimeIntensities.ReadFromStream(stream).ExtractionInfo;
+            }
+
+            void VerifySame(ExtractionSettings expected, ExtractionSettings actual, double mz)
+            {
+                Assert.AreEqual(expected.GetTargetMz(mz), actual.GetTargetMz(mz));
+                Assert.AreEqual(expected.GetWidth(mz, 0), actual.GetWidth(mz, 0));
+            }
+        }
+
+        /// <summary>
         /// Tests that MS1 is skipped when the library only has parameters for MS2, and that the
         /// precursor is not extracted from MS2 instead.
         /// </summary>

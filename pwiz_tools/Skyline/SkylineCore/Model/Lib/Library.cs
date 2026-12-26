@@ -875,6 +875,12 @@ namespace pwiz.Skyline.Model.Lib
             return null;
         }
 
+        /// <summary>The precursor m/z the library has for <paramref name="key"/>, or null if it does not say.</summary>
+        public virtual double? FindPrecursorMz(LibKey key)
+        {
+            return null;
+        }
+
         /// <summary>
         /// If an explicit peak boundary has been set for any of the peptide sequences, then return 
         /// that peak boundary.

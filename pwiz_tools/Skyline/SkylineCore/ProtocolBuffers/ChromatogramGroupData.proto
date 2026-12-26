@@ -24,8 +24,17 @@ message ExtractionInfoProto {
 		// Values between those are interpolated linearly. An empty list counts as one value.
 		repeated Window windows = 4;
 	}
+	// The m/z values of a library spectrum, which windows are centered on instead of the product m/z.
+	message LibraryMzs {
+		repeated double peakMzs = 1; // The closest one within the tolerance is used
+		double tolerance = 2;
+		bool isTolerancePpm = 3;
+		double precursorMzShift = 4; // Added to the product m/z when there are no peakMzs
+	}
 	Settings ms1 = 1; // For chromatograms from MS1 and SIM spectra
 	Settings ms2 = 2; // For chromatograms from MS/MS spectra
+	LibraryMzs ms1LibraryMzs = 3; // Only for one precursor, and used with the settings above or those of the file
+	LibraryMzs ms2LibraryMzs = 4;
 }
 message ChromatogramGroupData {
 	message TimeList {

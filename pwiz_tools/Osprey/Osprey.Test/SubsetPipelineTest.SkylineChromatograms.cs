@@ -26,6 +26,7 @@ using System.Linq;
 using System.Xml.Linq;
 using System.Xml.Serialization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.BiblioSpec.IO;
 using pwiz.Common.CommandLine;
 using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Chromatography;
@@ -149,22 +150,21 @@ namespace pwiz.Osprey.Test
             var config = new OspreyConfig { FragmentTolerance = FragmentMassErrorWriter.SearchTolerance(ms2Calibration, configured) };
             var chromatogramSet = document.Settings.MeasuredResults.Chromatograms
                 .Single(set => set.MSDataFilePaths.Any(path => path.GetFileName() == Path.GetFileName(input)));
+            var reported = ReadReportedPrecursors(Path.Combine(workDir, BLIB_FILE));
+            Assert.AreNotEqual(0, reported.Count);
             var entriesByKey = entries.ToLookup(entry => (entry.Sequence, (int)entry.Charge));
 
             int pointCount = 0;
+            int comparedReported = 0;
             foreach (var nodePep in document.Molecules)
             {
                 foreach (var nodeGroup in nodePep.TransitionGroups)
                 {
                     var entry = entriesByKey[(nodePep.Peptide.Sequence, nodeGroup.PrecursorCharge)].First();
-                    // Libraries round their m/z values, and Skyline calculates its own. Different m/z values have
-                    // different windows, so extract with the same ones to compare the rest of the extraction.
-                    entry.PrecursorMz = nodeGroup.PrecursorMz.Value;
-                    entry.Fragments = entry.Fragments.Select(fragment =>
-                    {
-                        fragment.Mz = nodeGroup.Transitions.First(nodeTran => IsSameIon(fragment.Annotation, nodeTran.Transition)).Mz.Value;
-                        return fragment;
-                    }).ToArray();
+                    if (reported.Contains((entry.Sequence, entry.Charge)))
+                        comparedReported++;
+                    else
+                        UseCalculatedMzs(entry, nodeGroup);
                     config.Scoring = new ScoringSettings(entry.Fragments.Count, null, false, null, null, false);
                     var xics = TopFragmentExtractor.ExtractFragmentXics(entry, windowSpectra, times, 0, times.Length - 1, config);
                     var groupInfo = cache.LoadChromatogramInfos(nodePep, nodeGroup, 0.001f, chromatogramSet)
@@ -194,7 +194,28 @@ namespace pwiz.Osprey.Test
                     }
                 }
             }
+            Assert.AreEqual(reported.Count, comparedReported);
             return pointCount;
+        }
+
+        private static HashSet<(string, int)> ReadReportedPrecursors(string blibPath)
+        {
+            using var reader = new BlibReader(blibPath);
+            return reader.ReadSpectra(false).Select(spectrum => (spectrum.PeptideSeq, spectrum.PrecursorCharge)).ToHashSet();
+        }
+
+        /// <summary>
+        /// Osprey's library does not have the m/z values of a precursor that it did not report, so
+        /// Skyline uses those it calculates.
+        /// </summary>
+        private static void UseCalculatedMzs(LibraryEntry entry, TransitionGroupDocNode nodeGroup)
+        {
+            entry.PrecursorMz = nodeGroup.PrecursorMz.Value;
+            entry.Fragments = entry.Fragments.Select(fragment =>
+            {
+                fragment.Mz = nodeGroup.Transitions.First(nodeTran => IsSameIon(fragment.Annotation, nodeTran.Transition)).Mz.Value;
+                return fragment;
+            }).ToArray();
         }
 
         private static int ComparePoints(string name, TimeIntensities chromatogram, double[] times, double[] intensities,

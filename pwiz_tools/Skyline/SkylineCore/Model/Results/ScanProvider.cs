@@ -48,6 +48,12 @@ namespace pwiz.Skyline.Model.Results
         public IonMobilityFilter IonMobilityInfo;
         public Identity Id;  // ID of the associated TransitionDocNode
 
+        /// <summary>The m/z that the chromatogram was extracted for, which can be the one in a library instead of <see cref="ProductMz"/>.</summary>
+        public double TargetMz
+        {
+            get { return Extraction?.GetTargetMz(ProductMz.Value) ?? ProductMz.Value; }
+        }
+
         /// <summary>The m/z values that were extracted from a spectrum at <paramref name="retentionTime"/> minutes.</summary>
         public ExtractionRange GetExtractionRange(double retentionTime)
         {

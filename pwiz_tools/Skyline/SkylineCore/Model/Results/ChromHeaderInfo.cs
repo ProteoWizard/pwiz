@@ -2360,8 +2360,9 @@ namespace pwiz.Skyline.Model.Results
         /// </summary>
         public ExtractionSettings GetExtractionSettings(ChromSource source)
         {
-            return (TimeIntensitiesGroup as RawTimeIntensities)?.ExtractionInfo?.GetSettings(source) ??
-                   _chromatogramCache?.GetResultFileMetadata(Header.FileIndex)?.ExtractionInfo?.GetSettings(source);
+            var fileInfo = _chromatogramCache?.GetResultFileMetadata(Header.FileIndex)?.ExtractionInfo;
+            var precursorInfo = (TimeIntensitiesGroup as RawTimeIntensities)?.ExtractionInfo;
+            return precursorInfo == null ? fileInfo?.GetSettings(source) : precursorInfo.GetSettings(source, fileInfo);
         }
 
         public bool HasScore(Type scoreType)

@@ -1511,7 +1511,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 var labelBuilder = new StringBuilder(transition.Name);
                 if (massErrors != null && showMassError)
                 {
-                    var massError = SequenceMassCalc.GetPpm(transition.ProductMz, massErrors[i]);
+                    var massError = SequenceMassCalc.GetPpm(transition.TargetMz, massErrors[i]);
                     massError = Math.Round(massError, 1);
                     labelBuilder.AppendLine().Append(string.Format(Resources.GraphSpectrum_MassErrorFormat_ppm,
                         (massError > 0 ? @"+" : string.Empty), massError));
@@ -2150,7 +2150,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 var extractor = spectra[0].Centroided
                     ? transition.Extraction?.Extractor ?? ChromExtractor.summed
                     : ChromExtractor.summed;
-                var accumulator = new IntensityAccumulator(true, extractor, transition.ProductMz);
+                var accumulator = new IntensityAccumulator(true, extractor, transition.TargetMz);
                 for (int i = 0; i < mzs.Count; i++)
                 {
                     if (transition.IsInWindow(mzs[i], retentionTime))

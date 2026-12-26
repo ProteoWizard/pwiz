@@ -65,6 +65,11 @@ namespace pwiz.BiblioSpec.IO
         public bool? Centroided { get; init; }
         /// <summary>How the intensity was taken from the window: one of the <c>EXTRACTOR_</c> names.</summary>
         public string Extractor { get; init; }
+        /// <summary>
+        /// Whether the m/z values the tool looked for are exactly those in the library: the peaks of the
+        /// spectrum for MS/MS, and the precursor m/z for MS1. They are not when the peaks were observed.
+        /// </summary>
+        public bool? UsesLibraryMzs { get; init; }
         /// <summary>The m/z axis, ascending.</summary>
         public IReadOnlyList<double> Mzs { get; init; }
         /// <summary>The retention time axis in minutes, ascending.</summary>

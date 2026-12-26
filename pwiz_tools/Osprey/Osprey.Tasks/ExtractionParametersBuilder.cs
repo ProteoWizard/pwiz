@@ -35,7 +35,7 @@ namespace pwiz.Osprey.Tasks
     internal static class ExtractionParametersBuilder
     {
         /// <summary>Increase when the parameters written for the same search change.</summary>
-        public const int FORMAT_VERSION = 4;
+        public const int FORMAT_VERSION = 5;
 
         /// <summary>
         /// The parameters of every input, by run name, from the runs' calibration files. Throws
@@ -91,7 +91,7 @@ namespace pwiz.Osprey.Tasks
         private static ExtractionParameters CreateParameters(MzCalibrationResult calibration, double tolerance,
             ToleranceUnit toleranceUnit, string extractor)
         {
-            var parameters = new ExtractionParameters { Centroided = true, Extractor = extractor };
+            var parameters = new ExtractionParameters { Centroided = true, Extractor = extractor, UsesLibraryMzs = true };
             var offsetUnit = calibration.Calibrated ? MzCalibration.ParseUnit(calibration.Unit) : toleranceUnit;
             if (!calibration.Calibrated || !calibration.HasOffsetCurve)
                 return parameters with { Windows = new[] { CreateWindow(calibration.Calibrated ? calibration.Mean : 0.0) } };
