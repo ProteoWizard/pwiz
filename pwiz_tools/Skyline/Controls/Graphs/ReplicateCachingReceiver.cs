@@ -144,11 +144,6 @@ namespace pwiz.Skyline.Controls.Graphs
         public bool IsProcessing() => _receiver.IsProcessing();
 
         /// <summary>
-        /// Returns true if the underlying Receiver is waiting for a product, or has not yet handled it.
-        /// </summary>
-        public bool IsWaiting => _receiver.IsWaiting;
-
-        /// <summary>
         /// Removes stale cache entries using the cleanCache callback.
         /// Call this before TryGetCachedResult to ensure prior data is valid.
         /// </summary>

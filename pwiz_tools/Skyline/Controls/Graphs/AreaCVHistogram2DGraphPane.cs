@@ -58,7 +58,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public bool IsComplete
         {
-            get { return !_receiver.IsWaiting; }
+            get { return !_receiver.IsProcessing(); }
         }
 
 

@@ -699,7 +699,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public bool IsComplete
         {
-            get { return !_graphDataReceiver.IsWaiting && !_labelLayoutRunner.IsPending; }
+            get { return !_graphDataReceiver.IsProcessing() && !_labelLayoutRunner.IsPending; }
         }
 
         /// <summary>

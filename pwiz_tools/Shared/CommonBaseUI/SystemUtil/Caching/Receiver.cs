@@ -75,7 +75,7 @@ namespace pwiz.Common.SystemUtil.Caching
                     BeginInvoke(()=> {
                         _notificationPending = false;
                         // Nothing else can run on the event thread until the event has been handled
-                        if (!IsProcessing())
+                        if (_workOrder == null || Cache.GetResult(_workOrder) != null)
                             _isWaiting = false;
                         productAvailable();
                     });
@@ -209,20 +209,14 @@ namespace pwiz.Common.SystemUtil.Caching
             Dispose();
         }
 
-        public bool IsProcessing()
-        {
-            var resultSpec = _workOrder;
-            return resultSpec != null && null == Cache.GetResult(resultSpec);
-        }
-
         /// <summary>
         /// True from when <see cref="TryGetProduct"/> found that the product was not available yet, until
-        /// <see cref="ProductAvailable"/> is raised for it. Unlike <see cref="IsProcessing"/>, this is still true when
-        /// the product exists but the owner has not been told about it. Must be called on the event thread.
+        /// <see cref="ProductAvailable"/> is raised for it. This is still true when the product exists but the owner
+        /// has not been told about it. Must be called on the event thread.
         /// </summary>
-        public bool IsWaiting
+        public bool IsProcessing()
         {
-            get { return OwnerControl != null && (_isWaiting || _notificationPending); }
+            return OwnerControl != null && (_isWaiting || _notificationPending);
         }
 
         public WorkOrder CurrentWorkOrder

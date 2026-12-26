@@ -243,7 +243,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public bool IsComplete
         {
-            get { return _imputedBoundsReceiver?.IsWaiting != true; }
+            get { return _imputedBoundsReceiver?.IsProcessing() != true; }
         }
 
         public ImputedPeak ExemplaryPeak

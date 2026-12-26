@@ -134,7 +134,7 @@ namespace pwiz.Skyline.Controls
         /// </summary>
         public bool IsUpdatePending
         {
-            get { return _receiver?.IsWaiting == true; }
+            get { return _receiver?.IsProcessing() == true; }
         }
 
         public void InitializeTree(IDocumentUIContainer documentUIContainer)

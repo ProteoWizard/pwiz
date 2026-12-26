@@ -166,7 +166,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public bool IsComplete
         {
-            get { return !_calcListener.IsWaiting; }
+            get { return !_calcListener.IsProcessing(); }
         }
 
         protected override void InitFromData(GraphData graphData)

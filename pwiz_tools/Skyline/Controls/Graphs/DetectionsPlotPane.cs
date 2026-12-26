@@ -66,7 +66,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public bool IsComplete
         {
-            get { return !Receiver.IsWaiting; }
+            get { return !Receiver.IsProcessing(); }
         }
 
         public void UpdateProgressHandler()

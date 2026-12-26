@@ -99,7 +99,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public bool IsComplete
         {
-            get { return !_graphDataReceiver.IsWaiting; }
+            get { return !_graphDataReceiver.IsProcessing(); }
         }
 
         public override void HandleResizeEvent()
