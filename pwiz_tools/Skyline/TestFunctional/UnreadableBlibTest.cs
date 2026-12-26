@@ -16,8 +16,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-using System.Data.SQLite;
 using System.IO;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Alerts;
 using pwiz.SkylineTestUtil;
@@ -41,11 +41,11 @@ namespace pwiz.SkylineTestFunctional
             var blibPath = TestFilesDir.GetTestPath(blibFileName);
             var backupPath = TestFilesDir.GetTestPath("backup.blib");
             File.Copy(blibPath, backupPath);
-            var sqliteConnectionString = new SQLiteConnectionStringBuilder { DataSource = blibPath }.ToString();
+            var sqliteConnectionString = new SqliteConnectionStringBuilder { DataSource = blibPath, Pooling = false, ForeignKeys = false }.ToString();
 
             // Delete the "RefSpectra" table from the library, and make sure the user gets a helpful error
             // message when they try to open the document.
-            using (var connection = new SQLiteConnection(sqliteConnectionString))
+            using (var connection = new SqliteConnection(sqliteConnectionString))
             {
                 connection.Open();
                 using (var cmd = connection.CreateCommand())
@@ -63,7 +63,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Delete the "SpectrumSourceFiles" table and make sure the user gets a helpful error message again
             File.Copy(backupPath, blibPath, true);
-            using (var connection = new SQLiteConnection(sqliteConnectionString))
+            using (var connection = new SqliteConnection(sqliteConnectionString))
             {
                 connection.Open();
                 using (var cmd = connection.CreateCommand())

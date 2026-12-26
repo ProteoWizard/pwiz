@@ -63,11 +63,12 @@ namespace pwiz.SkylineTestData.Results
 
         /// <summary>
         /// Tests using the <see cref="StructSerializer{TItem}.DirectSerializer"/> to read and write
-        /// arrays using the <see cref="Skyline.Util.FastWrite"/> functions.
+        /// arrays using the <see cref="Skyline.Model.Util.FastWrite"/> functions.
         /// </summary>
         [TestMethod]
         public void TestDirectSerializer()
         {
+            RequireWindows(@"The direct serializer reads and writes with Win32 calls; elsewhere the managed path does the work");
             TestContext.EnsureTestResultsDir();
             var filePath = TestContext.GetTestResultsPath("TestDirectSerializerToDisk.bin");
             byte[] firstBytes = Encoding.UTF8.GetBytes("Beginning");

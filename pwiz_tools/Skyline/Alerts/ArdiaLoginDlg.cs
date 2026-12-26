@@ -23,10 +23,11 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 using System.Diagnostics;
 using Microsoft.Web.WebView2.Core;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util;
+using pwiz.Skyline.Model.Util.Extensions;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -808,7 +809,7 @@ namespace pwiz.Skyline.Alerts
             }
             catch (Exception e)
             {
-                Program.ReportException(e);
+                ProgramContext.ReportException(e);
             }
         }
 
@@ -873,7 +874,7 @@ namespace pwiz.Skyline.Alerts
             }
             catch (Exception e)
             {
-                Program.ReportException(e);
+                ProgramContext.ReportException(e);
             }
         }
 
@@ -1487,7 +1488,7 @@ namespace pwiz.Skyline.Alerts
 
                 //  Add exception here to make sure we report that navigation is invalid
 
-                if (Program.FunctionalTest)
+                if (ProgramContext.FunctionalTest)
                 {
                     throw new Exception(@$"ArdiaLoginDlg: WebView Navigation failed with HTTP status code {eventArgs.HttpStatusCode}, AbsolutePath: {webView.Source.AbsolutePath}");
                 }
@@ -1690,7 +1691,7 @@ namespace pwiz.Skyline.Alerts
             catch (Exception ex)
             {
                 // only throw automated login exceptions when testing: users can just log in manually
-                if (Program.FunctionalTest)
+                if (ProgramContext.FunctionalTest)
                     throw;
                 else
                     Console.Error.WriteLine(ex.ToString());

@@ -33,9 +33,10 @@ using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.ElementLocators;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.UtilUI;
+using pwiz.Skyline.Model.Util.Extensions;
 using SkylineTool;
 using System;
 using System.Collections;
@@ -251,7 +252,7 @@ namespace pwiz.Skyline.ToolsUI
             try
             {
                 var process = Process.GetProcessById(processId);
-                return Program.FunctionalTest ||
+                return ProgramContext.FunctionalTest ||
                        process.ProcessName.StartsWith(@"Skyline", StringComparison.OrdinalIgnoreCase);
             }
             catch (ArgumentException)
@@ -285,10 +286,7 @@ namespace pwiz.Skyline.ToolsUI
                                 break;
 
                             var responseJson = HandleRequestWatchingForDisconnect(pipe, requestBytes);
-                            var responseBytes = Encoding.UTF8.GetBytes(responseJson);
-                            pipe.Write(responseBytes, 0, responseBytes.Length);
-                            pipe.Flush();
-                            pipe.WaitForPipeDrain();
+                            SendResponse(pipe, responseJson);
                         }
                         catch (IOException)
                         {
@@ -302,6 +300,19 @@ namespace pwiz.Skyline.ToolsUI
                         Thread.Sleep(100); // Brief pause before retrying
                 }
             }
+        }
+
+        /// <summary>
+        /// Writes a response, which is compact JSON, and a newline after it, in one write. A client
+        /// reading in message mode gets one message and ignores the newline as whitespace. A client
+        /// reading in byte mode, as one on macOS or Linux must, knows the response ended at the newline.
+        /// </summary>
+        private static void SendResponse(PipeStream pipe, string responseJson)
+        {
+            var responseBytes = Encoding.UTF8.GetBytes(responseJson + '\n');
+            pipe.Write(responseBytes, 0, responseBytes.Length);
+            pipe.Flush();
+            pipe.WaitForPipeDrain();
         }
 
         /// <summary>
@@ -506,6 +517,32 @@ namespace pwiz.Skyline.ToolsUI
         public string GetProcessId()
         {
             return Process.GetCurrentProcess().Id.ToString();
+        }
+
+        public string StartMcpConnection(string alwaysAtStartup = null)
+        {
+            WriteConnectionInfo();
+            return GetMcpConnectionStatus(@"started", alwaysAtStartup);
+        }
+
+        /// <summary>
+        /// Saves whether Skyline connects to AI at startup, when <paramref name="alwaysAtStartup"/> is
+        /// "true" or "false", and returns the JSON the AI Connector reads.
+        /// </summary>
+        public static string GetMcpConnectionStatus(string status, string alwaysAtStartup)
+        {
+            if (bool.TryParse(alwaysAtStartup, out bool enable))
+            {
+                Settings.Default.EnableMcpAutoConnect = enable;
+                Settings.Default.Save();
+            }
+
+            return new JObject
+            {
+                [nameof(JsonToolConstants.JSON.status)] = status,
+                [nameof(JsonToolConstants.JSON.auto_connect)] = Settings.Default.EnableMcpAutoConnect,
+                [nameof(JsonToolConstants.JSON.version)] = Install.ProgramNameAndVersion
+            }.ToString(Newtonsoft.Json.Formatting.None);
         }
 
         public string[] GetSettingsListTypes()
@@ -1328,11 +1365,16 @@ namespace pwiz.Skyline.ToolsUI
                     itemName.SingleQuote(), listType));
             }
 
-            // MappedList.InsertItem handles upsert (removes existing key before inserting)
-            var addMethod = value.GetType().GetMethod(@"Add", new[] { itemType });
-            if (addMethod == null)
-                throw new InvalidOperationException(LlmInstruction.SpaceSeparate(@"No Add method found on:", value.GetType().Name));
-            addMethod.Invoke(value, new[] { item });
+            // Adding replaces any item with the same key
+            var changeAdd = typeof(JsonToolServer).GetMethod(nameof(ChangeAdd), BindingFlags.NonPublic | BindingFlags.Static);
+            // ReSharper disable once PossibleNullReferenceException
+            prop.SetValue(Settings.Default, changeAdd.MakeGenericMethod(itemType).Invoke(null, new[] { value, item }));
+        }
+
+        private static SettingsListBase<TItem> ChangeAdd<TItem>(SettingsListBase<TItem> list, TItem item)
+            where TItem : IKeyContainer<string>, IXmlSerializable
+        {
+            return list.ChangeItemsWith(items => items.Add(item));
         }
 
         public string[] GetSettingsListSelectedItems(string listType)
@@ -2294,7 +2336,7 @@ namespace pwiz.Skyline.ToolsUI
                     }
                     // Forced — dirty check is handled by the CLI layer
                     // before reaching this point via --discard-changes.
-                    mainWindow.NewDocument(true);
+                    mainWindow.NewDocument(true, SrmSettingsList.GetDefault());
                     if (skylineFile != null)
                     {
                         // Save empty document to set DocumentFilePath so subsequent

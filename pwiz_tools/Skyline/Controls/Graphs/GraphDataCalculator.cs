@@ -20,7 +20,7 @@ using System;
 using System.Threading;
 using pwiz.Common.Controls;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Graphs

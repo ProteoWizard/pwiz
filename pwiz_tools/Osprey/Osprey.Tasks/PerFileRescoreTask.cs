@@ -221,8 +221,8 @@ namespace pwiz.Osprey.Tasks
         // depends on it.
         //
         // Inputs are what a node rescoring its runs must be given, doc 00's "Boundary 2 -> 3"
-        // made checkable. Per run: the spectra cache Stage 6 streams its MS2 from (no data file -
-        // there is no mzML fallback), the run's stub scores parquet (its first-pass records and
+        // made checkable. Per run: its spectra (the spectra cache Stage 6 streams its MS2 from
+        // when there is one, else the data file, which it reads again), the run's stub scores parquet (its first-pass records and
         // protein-best column, which the run is rehydrated from), the calibration (mass
         // calibration is required; the RT calibration plans the run), the run's own
         // <stem>.1st-pass.model.json (the frozen model its moved rows are scored with) and, with
@@ -241,7 +241,7 @@ namespace pwiz.Osprey.Tasks
             if (config.InputFiles == null) yield break;
             foreach (var input in config.InputFiles)
             {
-                yield return SpectraCache.GetCachePath(input);
+                yield return ScoringTaskShared.SpectraSourcePath(input);
                 yield return ParquetScoreCache.GetScoresPath(input);
                 yield return CalibrationIO.CalibrationPathForInput(input, ArtifactPaths.ResolveOutputDir(input));
                 yield return FirstPassModelIO.RunModelPathFor(input);
@@ -342,6 +342,13 @@ namespace pwiz.Osprey.Tasks
                 // version. A term here would invalidate this task for a format that did not move,
                 // and invalidating FirstPassFDR costs a 5-hour Stage 5 re-run at 446 files.
                 + @";reconciliation=" + ctx.Config.Identity.ReconciliationParameterHash()
+                // The reconciliation file's format version, which moves whenever the planner
+                // gains an action (v5: WidenPeak). This task writes that file and rescores by
+                // it, so a run rescored under an earlier plan is not current. The daily build
+                // version in the base key already separates most builds; this term covers a
+                // same-day rebuild and an OSPREY_VERSION_OVERRIDE resume from Stage 6, where
+                // the reconciled parquets would otherwise keep the earlier plan's boundaries.
+                + @";reconfile=" + ReconciliationFile.CurrentFormatVersion
                 + OspreyEnvironment.Pass2QValueValidityKeySuffix(ctx.Config)
                 + OspreyEnvironment.TransferReconciliationValidityKeySuffix(ctx.Config)
                 + OspreyEnvironment.TrainSampleValidityKeySuffix()
@@ -1183,7 +1190,7 @@ namespace pwiz.Osprey.Tasks
             // parallel body so the actionable message survives (see RescoreOneFileStreamed).
             var loadErrors = new string[nTotalFiles];
 
-            // With --spectra-cache off, read the files ahead of the lanes that rescore them.
+            // Unless the run writes spectra caches, read the files ahead of the lanes that rescore them.
             var prefetchInputs = new List<string>(nTotalFiles);
             foreach (var perFile in perFileEntries)
             {
@@ -1191,7 +1198,8 @@ namespace pwiz.Osprey.Tasks
                 if (prefetchInput != null)
                     prefetchInputs.Add(prefetchInput);
             }
-            ScoringTaskShared.StartPrefetch(prefetchInputs, parallelism, ctx);
+            ScoringTaskShared.StartPrefetch(prefetchInputs, parallelism, ctx,
+                Math.Max(OspreyEnvironment.ReadAhead, OspreyEnvironment.RescoreReadAhead));
             try
             {
                 if (nTotalFiles == 1 || parallelism == 1)
@@ -2231,8 +2239,11 @@ namespace pwiz.Osprey.Tasks
                 var idx = kvp.Key.Index;
                 // Keep: planner omits these from the map by design,
                 // but stay defensive -- skip rather than crash.
-                if (!(kvp.Value is ReconcileAction.UseCwtPeak) && !(kvp.Value is ReconcileAction.ForcedIntegration))
+                if (!(kvp.Value is ReconcileAction.UseCwtPeak) && !(kvp.Value is ReconcileAction.ForcedIntegration) &&
+                    !(kvp.Value is ReconcileAction.WidenPeak))
+                {
                     continue;
+                }
                 var (apex, start, end) = CwtCandidateRecompute.OverrideBounds(kvp.Value);
                 if (!perFileReconTargets.TryGetValue(fileName, out var list))
                 {

@@ -23,8 +23,9 @@ using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.EditUI
 {
@@ -34,7 +35,7 @@ namespace pwiz.Skyline.EditUI
         {
             InitializeComponent();
 
-            Icon = Resources.Skyline;
+            Icon = ImageResources.Skyline;
         }
 
         public int ColorIndex { get; set; }
@@ -247,7 +248,7 @@ namespace pwiz.Skyline.EditUI
         {
             var rectangle = e.ClipRectangle;
             var colorIndex = toolStrip1.Items.IndexOf((ToolStripButton) sender);
-            e.Graphics.FillRectangle(Annotations.COLOR_BRUSHES[colorIndex], rectangle.X + 5, rectangle.Y + 5, rectangle.Width - 10, rectangle.Height - 10);
+            e.Graphics.FillRectangle(AnnotationBrushes.Get(Annotations.COLORS[colorIndex]), rectangle.X + 5, rectangle.Y + 5, rectangle.Width - 10, rectangle.Height - 10);
         }
 
         public void OkDialog()

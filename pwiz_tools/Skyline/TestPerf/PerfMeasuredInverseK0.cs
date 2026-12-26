@@ -35,7 +35,7 @@ using pwiz.Skyline.Model.IonMobility;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.SettingsUI.IonMobility;
-using pwiz.Skyline.Util.Extensions;
+using pwiz.Skyline.Model.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
 namespace TestPerf // Note: tests in the "TestPerf" namespace only run when the global RunPerfTests flag is set
@@ -63,7 +63,7 @@ namespace TestPerf // Note: tests in the "TestPerf" namespace only run when the 
         protected override void DoTest()
         {
             string skyFile = TestFilesDir.GetTestPath("tims_test.sky");
-            Program.ExtraRawFileSearchFolder = TestFilesDir.PersistentFilesDir;
+            ProgramContext.ExtraRawFileSearchFolder = TestFilesDir.PersistentFilesDir;
             var testPath = TestFilesDir.GetTestPath("local.sky");
 
             // Make sure that commandline loading employs 3-array IMS (should be quick if it does)

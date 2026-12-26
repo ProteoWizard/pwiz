@@ -154,12 +154,15 @@ namespace pwiz.Osprey.Tasks
 
         /// <summary>
         /// The (apex, start, end) boundaries the rescore scores <paramref name="action"/> at: a
-        /// re-picked candidate's own, or boundaries imputed around the expected RT.
+        /// re-picked candidate's own, a kept peak's widened ones, or boundaries imputed around the
+        /// expected RT.
         /// </summary>
         internal static (double Apex, double Start, double End) OverrideBounds(ReconcileAction action)
         {
             if (action is ReconcileAction.UseCwtPeak useCwt)
                 return (useCwt.ApexRt, useCwt.StartRt, useCwt.EndRt);
+            if (action is ReconcileAction.WidenPeak widen)
+                return (widen.ApexRt, widen.StartRt, widen.EndRt);
             var forced = (ReconcileAction.ForcedIntegration)action;
             return (forced.ExpectedRt, forced.ExpectedRt - forced.HalfWidth, forced.ExpectedRt + forced.HalfWidth);
         }
@@ -270,13 +273,10 @@ namespace pwiz.Osprey.Tasks
         {
             public Loaded(string inputFile, string fileName, PipelineContext ctx)
             {
-                // Stream this file's MS2 by isolation window from the .spectra.bin cache the
-                // original Stage 1-4 run wrote, instead of materializing the whole ~6 GB
-                // resident List<Spectrum>: build the seekable SpectraWindowIndex (MS1 + the
-                // isolation windows come from it too) and load each window on demand. Stage 6
-                // REQUIRES that cache; there is no mzML fallback -- a rescore without the cache
-                // is a deployment error, not a reason to re-read the 6 GB mzML
-                // (LoadSpectraForRescore throws).
+                // This file's spectra: streamed by isolation window from its .spectra.bin when
+                // the Stage 1-4 run wrote one (the seekable SpectraWindowIndex, MS1 and the
+                // isolation windows included, each window loaded on demand), else the data file
+                // read again in full. With neither on this node LoadSpectraForRescore throws.
                 Index = ScoringTaskShared.LoadSpectraForRescore(inputFile, fileName,
                     OspreyTasksResources.PerFileScoringTask_LoadJoinOnlyScores_Re_scoring, true, ctx);
                 Ms1Spectra = Index.Ms1Spectra.ToList();

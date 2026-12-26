@@ -66,7 +66,7 @@ namespace UniModCompiler
         private static readonly string INPUT_FILES_PATH = Path.Combine(PROJECT_PATH, "InputFiles");
         private static readonly string PWIZ_ROOT_PATH = Path.Combine(PROJECT_PATH, @"..\..\..\..\..");
         private static readonly string UNIMOD_FOLDER_PATH = Path.Combine(PWIZ_ROOT_PATH, @"pwiz\data\common");
-        private static readonly string OUTPUT_PATH = Path.Combine(PROJECT_PATH, @"..\..\..\Model\DocSettings\UniModData.cs");
+        private static readonly string OUTPUT_PATH = Path.Combine(PROJECT_PATH, @"..\..\..\SkylineCore\Model\DocSettings\UniModData.cs");
         private const string UNIMOD_OBO = "unimod.obo";
         private const string PROTEIN_PILOT_XML = "ProteinPilot.DataDictionary.xml";
 

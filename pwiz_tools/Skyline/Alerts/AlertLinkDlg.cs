@@ -19,7 +19,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using pwiz.Skyline.Util;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Alerts
 {
@@ -55,7 +55,7 @@ namespace pwiz.Skyline.Alerts
         {
             base.CreateHandle();
 
-            Text = Program.Name;
+            Text = ProgramContext.Name;
         }
 
         public string Message { get; private set; }
