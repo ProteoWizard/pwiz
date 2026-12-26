@@ -334,19 +334,27 @@ namespace pwiz.Skyline.Model.Results
         /// </summary>
         public static RawTimeIntensities FromSkyd(Skyd.SkydChromatogramGroup chromatograms)
         {
-            // The decoder gives chromatograms that share a time list the same array. Each such array becomes
-            // one array-backed list, as TimeIntensities stores its times, so that they share this one copy.
-            var timeLists = new Dictionary<float[], ArrayImmutableList<float>>(ReferenceEqualityComparer.Instance);
-            var timeIntensitiesList = chromatograms.Chromatograms.Select(chromatogram =>
+            // Chromatograms that share a time list or scan id list share one array; wrap each array once,
+            // because TimeIntensities copies an array it is given
+            var sharedTimes = new Dictionary<float[], ArrayImmutableList<float>>(ReferenceEqualityComparer.Instance);
+            var sharedScanIds = new Dictionary<int[], ImmutableList<int>>(ReferenceEqualityComparer.Instance);
+            var timeIntensitiesList = new List<TimeIntensities>();
+            foreach (var chromatogram in chromatograms.Chromatograms)
             {
-                if (!timeLists.TryGetValue(chromatogram.Times, out var times))
+                if (!sharedTimes.TryGetValue(chromatogram.Times, out var times))
                 {
                     times = ArrayImmutableList<float>.ValueOf(chromatogram.Times);
-                    timeLists.Add(chromatogram.Times, times);
+                    sharedTimes.Add(chromatogram.Times, times);
                 }
-                return new TimeIntensities(times, chromatogram.Intensities, chromatogram.MassErrors,
-                    chromatogram.ScanIds);
-            }).ToList();
+                ImmutableList<int> scanIds = null;
+                if (chromatogram.ScanIds != null && !sharedScanIds.TryGetValue(chromatogram.ScanIds, out scanIds))
+                {
+                    scanIds = ImmutableList.ValueOf(chromatogram.ScanIds);
+                    sharedScanIds.Add(chromatogram.ScanIds, scanIds);
+                }
+                timeIntensitiesList.Add(new TimeIntensities(times, chromatogram.Intensities,
+                    chromatogram.MassErrors, scanIds));
+            }
             InterpolationParams interpolationParams = null;
             if (chromatograms.InterpolatedNumPoints != 0)
             {

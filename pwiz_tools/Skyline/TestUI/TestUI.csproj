@@ -29,6 +29,8 @@
        healing resource-file sorting. Legacy csproj linked these to avoid
        building AssortResources as a separate project. -->
   <ItemGroup>
+    <!-- LocalizedResourcesTest checks translations against SkylineRunner's error detection -->
+    <Compile Include="..\Executables\SkylineRunner\ErrorChecker.cs" Link="SkylineRunner\ErrorChecker.cs" />
     <Compile Include="..\Executables\DevTools\AssortResources\CsProjFile.cs" Link="AssortResources\CsProjFile.cs" />
     <Compile Include="..\Executables\DevTools\AssortResources\ResourceAssorter.cs" Link="AssortResources\ResourceAssorter.cs" />
     <Compile Include="..\Executables\DevTools\AssortResources\ResourceFile.cs" Link="AssortResources\ResourceFile.cs" />

@@ -1113,6 +1113,15 @@ namespace pwiz.Skyline {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Using the search results {0} as the document library..
+        /// </summary>
+        public static string CommandLine_ImportSearchInternal_Using_the_search_results__0__as_the_document_library_ {
+            get {
+                return ResourceManager.GetString("CommandLine_ImportSearchInternal_Using_the_search_results__0__as_the_document_library_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Error: Failed to load {0}..
         /// </summary>
         public static string CommandLine_ImportSkyr_ {

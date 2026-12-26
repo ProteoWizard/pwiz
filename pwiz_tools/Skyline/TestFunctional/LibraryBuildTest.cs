@@ -69,6 +69,19 @@ namespace pwiz.SkylineTestFunctional
             CirtLibraryBuildTest();
         }
 
+        /// <summary>
+        /// BlibBuild reads Mascot .dat files only when it is built with Matrix Science's parser, which
+        /// takes agreeing to the vendor licenses. Without it a .dat file never gets a score type.
+        /// </summary>
+        private static bool HasMascotSupport
+        {
+            get
+            {
+                var dirBlibBuild = Path.GetDirectoryName(typeof(BlibBuild).Assembly.Location) ?? string.Empty;
+                return File.Exists(Path.Combine(dirBlibBuild, @"MascotShim.dll"));
+            }
+        }
+
         private void MainTest()
         {
             // Clean-up before running the test
@@ -144,7 +157,8 @@ namespace pwiz.SkylineTestFunctional
             BuildLibraryError("zero_charge.pep.XML", null);
             BuildLibraryError("truncated.pep.XML", null);
             BuildLibraryError("missing_mzxml.pep.XML", null, null, "could not find matches for the following");
-            BuildLibraryError("..\\mascot\\F027319.dat", null, 1e-12, "produced no spectra that passed");
+            if (HasMascotSupport)
+                BuildLibraryError("..\\mascot\\F027319.dat", null, 1e-12, "produced no spectra that passed");
             BuildLibraryError(TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.BiblioSpec, "mismatched-scan-numbers.pepXML"), null, null, "WARNING: Could not find native id");
             BuildLibraryError(TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.BiblioSpec, "mismatched-nativeid-format.mzid"), null, null, "WARNING: Mismatch between spectrum");
 
@@ -200,11 +214,14 @@ namespace pwiz.SkylineTestFunctional
             string libraryBaseName = _libraryName;
 
             // Test mascot parser
-            _libraryName = libraryBaseName + "mascot";
-            string libraryMascot = _libraryName + BiblioSpecLiteSpec.EXT;
-            BuildLibraryValid(TestFilesDir.GetTestPath("mascot"), new[] { "F027319.dat" },
-                true, false, false, 121, 4, false);
-            Assert.IsTrue(File.Exists(TestFilesDir.GetTestPath(libraryMascot)));
+            if (HasMascotSupport)
+            {
+                _libraryName = libraryBaseName + "mascot";
+                string libraryMascot = _libraryName + BiblioSpecLiteSpec.EXT;
+                BuildLibraryValid(TestFilesDir.GetTestPath("mascot"), new[] { "F027319.dat" },
+                    true, false, false, 121, 4, false);
+                Assert.IsTrue(File.Exists(TestFilesDir.GetTestPath(libraryMascot)));
+            }
 
             // Test successful builds
             _libraryName = libraryBaseName + "a";

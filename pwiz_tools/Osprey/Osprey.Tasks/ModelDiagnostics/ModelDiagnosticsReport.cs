@@ -30,6 +30,7 @@ using pwiz.Common.Pipeline;
 using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
+using pwiz.Osprey.FDR;
 using pwiz.Osprey.FDR.ModelDiagnostics;
 using pwiz.Osprey.IO;
 
@@ -84,13 +85,14 @@ namespace pwiz.Osprey.Tasks.ModelDiagnostics
         public const string EXT_PROTEIN_ENTRAPMENT = @"." + FdrScoresSidecar.LABEL_SECOND_PASS + @".protein-entrapment.json";
 
         /// <summary>Logged when no first-pass model views are available, so the Model tab has
-        /// nothing to show: the analysis's first-pass model, or a run's share of the feature
-        /// report in its first-pass FDR file, is missing or belongs to another analysis.</summary>
+        /// nothing to show: a run's own first-pass model file is missing, belongs to another
+        /// analysis, or was written before it carried the model's summary
+        /// (<see cref="RunModelSummary"/>).</summary>
         internal const string MODEL_NOT_RETRAINED_NOTE =
-            "The first-pass model's feature report is not available: the first-pass model or a " +
-            "run's first-pass FDR file is missing or from another analysis, so the Model tab has no " +
-            "feature table or per-feature distributions. Delete the .1st-pass.* intermediate files " +
-            "to rebuild them.";
+            "The first-pass models' feature report is not available: a run's first-pass model file " +
+            "is missing, from another analysis, or was written before it carried the model's summary, " +
+            "so the Model tab has no feature table or per-feature distributions. Scoring the runs " +
+            "again rebuilds them.";
 
         /// <summary>Logged for a gradient-boosted-tree first pass: the model was trained, but a tree
         /// ensemble has no coefficients for the contribution table to decompose.</summary>
@@ -169,15 +171,18 @@ namespace pwiz.Osprey.Tasks.ModelDiagnostics
 
         /// <summary>
         /// What the report says about its Model tab, or null when the tab is complete (a linear
-        /// model). A null <paramref name="modelView"/> means no model views are available; a tree
+        /// model, or the runs' own models with their summaries). A null
+        /// <paramref name="modelView"/> means no model views are available; a tree
         /// ensemble's were and it has no contribution table. Kept apart because the first note
-        /// tells the operator to clear sidecars and force a retrain, which for a fresh gbdt run
+        /// tells the operator to score the runs again, which for a fresh gbdt run
         /// would be both false and a wasted re-run.
         /// </summary>
         internal static string ModelTabNote(ModelDiagnosticsData.ModelView modelView)
         {
             if (modelView == null)
                 return MODEL_NOT_RETRAINED_NOTE;
+            if (modelView.ModelRuns != null)
+                return null;
             return modelView.ModelIsTreeEnsemble ? TREE_MODEL_NOTE : null;
         }
 
@@ -767,10 +772,51 @@ namespace pwiz.Osprey.Tasks.ModelDiagnostics
                 placement = onTargetProtein;
             if (nPTargetOnTargetProtein > 0)
             {
+                RecordHostProteins(libraryById, classByBaseId, onTargetProtein);
                 log.LogInfo(LogTag.ENTRAPMENT, string.Format(
                     OspreyTasksResources.ModelDiagnosticsReport_BuildClassificationFromLibrary__0__of__1__entrapment_peptides_sit_on_a_target_protein__the_model_diagnostics_report_splits_the_entrapment_FDP_by_protein_placement_,
                     nPTargetOnTargetProtein, nPTarget));
             }
+        }
+
+        /// <summary>
+        /// Records in <paramref name="placement"/> the host protein of every classified target
+        /// and of every entrapment precursor on a target protein, with each protein's count of
+        /// library target precursors: what the coverage-weighted FDP estimate reads. Only for a
+        /// library that carries entrapment on target proteins. A precursor listing several
+        /// proteins is held by the first, in the target count and the reported count alike.
+        /// </summary>
+        private static void RecordHostProteins(IReadOnlyDictionary<uint, LibraryEntry> libraryById,
+            Dictionary<uint, EntrapmentClass> classByBaseId, EntrapmentPlacement placement)
+        {
+            var indexByAccession = new Dictionary<string, int>(StringComparer.Ordinal);
+            var targetCounts = new List<int>();
+            foreach (var kv in libraryById)
+            {
+                var lib = kv.Value;
+                uint baseId = kv.Key & BASE_ID_MASK;
+                if (lib == null || EntrapmentLibraryClassifier.IsDecoySide(lib) ||
+                    lib.ProteinIds == null || lib.ProteinIds.Count == 0 || lib.ProteinIds[0] == null ||
+                    !classByBaseId.TryGetValue(baseId, out var cls))
+                {
+                    continue;
+                }
+                bool isTarget = cls == EntrapmentClass.Target;
+                if (!isTarget && !placement.IsOnTargetProtein(baseId))
+                    continue;
+                if (placement.HostProteinByBaseId.ContainsKey(baseId))
+                    continue;
+                if (!indexByAccession.TryGetValue(lib.ProteinIds[0], out int protein))
+                {
+                    protein = targetCounts.Count;
+                    indexByAccession.Add(lib.ProteinIds[0], protein);
+                    targetCounts.Add(0);
+                }
+                placement.HostProteinByBaseId.Add(baseId, protein);
+                if (isTarget)
+                    targetCounts[protein]++;
+            }
+            placement.TargetPrecursorsByProtein = targetCounts.ToArray();
         }
 
         /// <summary>

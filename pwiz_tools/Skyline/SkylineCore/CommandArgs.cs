@@ -186,6 +186,13 @@ namespace pwiz.Skyline
         /// </summary>
         private static CultureInfo GetKnownCulture(string name)
         {
+            // Off Windows .NET gets its cultures from ICU, which does not have the names .NET Framework
+            // used for Chinese, so a script passing one would get English text without a word about it.
+            if (!OperatingSystem.IsWindows() && name != null &&
+                DEPRECATED_CULTURE_NAMES.TryGetValue(name, out var currentName))
+            {
+                name = currentName;
+            }
             CultureInfo culture;
             try
             {
@@ -203,6 +210,13 @@ namespace pwiz.Skyline
             }
             return null;
         }
+
+        private static readonly Dictionary<string, string> DEPRECATED_CULTURE_NAMES =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                { @"zh-CHS", @"zh-Hans" },
+                { @"zh-CHT", @"zh-Hant" }
+            };
 
         private static string[] GetKnownCultureNames()
         {

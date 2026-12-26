@@ -136,20 +136,20 @@ namespace pwiz.Osprey.FDR
         /// <param name="nFeatures">The width of a feature vector.</param>
         public double[] TrainAndScore(string fileName, IReadOnlyList<uint> entryIds, IReadOnlyList<byte> charges,
             IReadOnlyList<bool> isDecoys, IReadOnlyList<double> coelutionSums, IReadOnlyList<string> peptides,
-            IReadOnlyList<double[]> featureRows, int nFeatures)
+            IReadOnlyList<FeatureRow> featureRows, int nFeatures)
         {
             return TrainAndScore(fileName, entryIds, charges, isDecoys, coelutionSums, peptides, featureRows, nFeatures,
                 out _);
         }
 
         /// <summary>
-        /// <see cref="TrainAndScore(string,IReadOnlyList{uint},IReadOnlyList{byte},IReadOnlyList{bool},IReadOnlyList{double},IReadOnlyList{string},IReadOnlyList{double[]},int)"/>,
+        /// <see cref="TrainAndScore(string,IReadOnlyList{uint},IReadOnlyList{byte},IReadOnlyList{bool},IReadOnlyList{double},IReadOnlyList{string},IReadOnlyList{FeatureRow},int)"/>,
         /// also returning what the run's second pass scores its moved rows with: the final model,
         /// the calibration map and the protein-best column with its floor. Null for a run with no rows.
         /// </summary>
         public double[] TrainAndScore(string fileName, IReadOnlyList<uint> entryIds, IReadOnlyList<byte> charges,
             IReadOnlyList<bool> isDecoys, IReadOnlyList<double> coelutionSums, IReadOnlyList<string> peptides,
-            IReadOnlyList<double[]> featureRows, int nFeatures, out RunFirstPassModel trained)
+            IReadOnlyList<FeatureRow> featureRows, int nFeatures, out RunFirstPassModel trained)
         {
             trained = null;
             int count = entryIds.Count;
@@ -178,7 +178,7 @@ namespace pwiz.Osprey.FDR
         /// when it is not null.</summary>
         private double[] TrainAndScore(TrainingProgress progress, string fileName, IReadOnlyList<uint> entryIds,
             IReadOnlyList<byte> charges, IReadOnlyList<bool> isDecoys, IReadOnlyList<double> coelutionSums,
-            IReadOnlyList<string> peptides, IReadOnlyList<double[]> featureRows, int nFeatures,
+            IReadOnlyList<string> peptides, IReadOnlyList<FeatureRow> featureRows, int nFeatures,
             out RunFirstPassModel trained)
         {
             int count = entryIds.Count;
@@ -245,7 +245,7 @@ namespace pwiz.Osprey.FDR
                         foreach (var entry in round2Rows)
                         {
                             var extended = new double[entry.Features.Length + 1];
-                            Array.Copy(entry.Features, extended, entry.Features.Length);
+                            entry.Features.CopyTo(extended, 0, entry.Features.Length);
                             extended[entry.Features.Length] = column[entry.ParquetIndex];
                             entry.Features = extended;
                         }
@@ -273,7 +273,7 @@ namespace pwiz.Osprey.FDR
 
             MemoryPhases.Next(ref memoryPhase[0], _log, @"model out-of-fold scoring " + fileName);
             var heldOutFoldByRow = HeldOutFoldByRow(entries, model.TrainEntryFolds, labels, ids, seqs);
-            Func<int, double[]> rowAt = r => PercolatorScorer.ResolveFeatureRow(featureRows, (uint)r, bestScores[r], nFeatures);
+            Func<int, FeatureRow> rowAt = r => PercolatorScorer.ResolveFeatureRow(featureRows, (uint)r, bestScores[r], nFeatures);
             int scoreFeatures = nFeatures;
             if (column != null)
             {
@@ -281,7 +281,7 @@ namespace pwiz.Osprey.FDR
                 rowAt = r =>
                 {
                     var extended = new double[nFeatures + 1];
-                    Array.Copy(rawRowAt(r), extended, nFeatures);
+                    rawRowAt(r).CopyTo(extended, 0, nFeatures);
                     extended[nFeatures] = column[r];
                     return extended;
                 };
@@ -291,7 +291,12 @@ namespace pwiz.Osprey.FDR
             PercolatorScorer.ScoreRowsWithModel(count, rowAt, model, scoreFeatures, scores, 0, _threads, heldOutFoldByRow);
             progress?.BeginStep(TrainingStep.safeguard);
             MemoryPhases.Next(ref memoryPhase[0], _log, @"model safeguard " + fileName);
-            int fallbackFeature = ChooseFallbackFeature(fileName, scores, labels, ids, featureRows, bestScores, nFeatures);
+            int fallbackFeature = ChooseFallbackFeature(fileName, scores, labels, ids, featureRows, bestScores, nFeatures,
+                out int modelPassing, out int[] featurePassing);
+            // What the report says of this run's model, taken while the run's rows are here: no
+            // later process has them (doc 00, P16).
+            var summary = SummarizeModel(labels, featureRows, bestScores, nFeatures, column, model, modelPassing,
+                featurePassing);
             if (fallbackFeature != RunFirstPassModel.NO_FALLBACK)
             {
                 for (int r = 0; r < count; r++)
@@ -324,8 +329,52 @@ namespace pwiz.Osprey.FDR
                 bestPerPrecursor.Length, entries.Count, trainSeconds, Seconds(columnTicks), scoreSeconds);
             Interlocked.Increment(ref _files);
             MemoryPhases.End(ref memoryPhase[0]);
-            trained = new RunFirstPassModel(model, threshold, denominator, column, columnFloor, fallbackFeature);
+            trained = new RunFirstPassModel(model, threshold, denominator, column, columnFloor, fallbackFeature)
+                .WithSummary(summary);
             return scores;
+        }
+
+        /// <summary>The rows one lane reduces at a time into a run's feature sums. Fixed, so the
+        /// sums, which are floating point, are the same at any thread count.</summary>
+        private const int SUMMARY_CHUNK_ROWS = 1 << 16;
+
+        /// <summary>
+        /// The run's <see cref="RunModelSummary"/>: every row's feature vector standardized by the
+        /// run's own model and reduced to class sums and histograms
+        /// (<see cref="FeatureSums"/>), with the safeguard's counts. Null when the model has no
+        /// standardizer for these features, which is a model that is not saved either.
+        /// </summary>
+        private RunModelSummary SummarizeModel(bool[] labels, IReadOnlyList<FeatureRow> featureRows, double[] bestScores,
+            int nFeatures, double[] column, PercolatorResults model, int modelPassing, int[] featurePassing)
+        {
+            int scoreFeatures = column != null ? nFeatures + 1 : nFeatures;
+            var standardizer = model.Standardizer;
+            if (standardizer == null || standardizer.NumFeatures != scoreFeatures)
+                return null;
+            int count = labels.Length;
+            int chunks = (count + SUMMARY_CHUNK_ROWS - 1) / SUMMARY_CHUNK_ROWS;
+            var shares = new FeatureSums[chunks];
+            OspreyParallel.For(0, chunks, _threads, c =>
+            {
+                var share = new FeatureContributions.Accumulator(scoreFeatures, true);
+                var featureBuf = new double[scoreFeatures];
+                int end = Math.Min(count, (c + 1) * SUMMARY_CHUNK_ROWS);
+                for (int r = c * SUMMARY_CHUNK_ROWS; r < end; r++)
+                {
+                    PercolatorScorer.ResolveFeatureRow(featureRows, (uint)r, bestScores[r], nFeatures)
+                        .CopyTo(featureBuf, 0, nFeatures);
+                    if (column != null)
+                        featureBuf[nFeatures] = column[r];
+                    standardizer.TransformSlice(featureBuf);
+                    share.Add(featureBuf, labels[r]);
+                }
+                shares[c] = share.ToFeatureSums();
+            });
+            // In chunk order, whichever lanes reduced them.
+            var total = new FeatureContributions.Accumulator(scoreFeatures, true);
+            foreach (var share in shares)
+                total.Add(share);
+            return new RunModelSummary(total.ToFeatureSums(), _trainConfig.TestFdr, modelPassing, featurePassing);
         }
 
         /// <summary>The [TIMING] line of the per-file models: their summed lane time by step.</summary>
@@ -352,7 +401,8 @@ namespace pwiz.Osprey.FDR
         /// precursors would then be lost to the experiment for a model a single feature beats.
         /// </summary>
         private int ChooseFallbackFeature(string fileName, double[] modelScores, bool[] labels, uint[] ids,
-            IReadOnlyList<double[]> featureRows, double[] bestScores, int nFeatures)
+            IReadOnlyList<FeatureRow> featureRows, double[] bestScores, int nFeatures,
+            out int modelTargets, out int[] featureTargets)
         {
             double testFdr = _trainConfig.TestFdr;
             // One competition over the run's rows for the model and every feature: the general
@@ -367,6 +417,8 @@ namespace pwiz.Osprey.FDR
                 passing[feat] = competition.CountPassingConservative(
                     r => PercolatorScorer.ResolveFeatureRow(featureRows, (uint)r, bestScores[r], nFeatures)[feat], testFdr);
             });
+            modelTargets = modelPassing;
+            featureTargets = passing;
             int bestFeature = PercolatorTrainer.BestSingleFeature(passing, out int bestPassing);
             bool fallBack = bestPassing > modelPassing;
             if (fallBack)
@@ -393,7 +445,7 @@ namespace pwiz.Osprey.FDR
         /// Nothing outside the file is read.
         /// </summary>
         private double[] OwnProteinBestColumn(PercolatorResults round1, IReadOnlyDictionary<uint, int> heldOutFoldByBaseId,
-            uint[] ids, bool[] labels, double[] bestScores, IReadOnlyList<double[]> featureRows, int nFeatures,
+            uint[] ids, bool[] labels, double[] bestScores, IReadOnlyList<FeatureRow> featureRows, int nFeatures,
             out double floor)
         {
             int count = ids.Length;
@@ -420,7 +472,7 @@ namespace pwiz.Osprey.FDR
         /// it. A copy per candidate held every row of the file twice (2.4 GB at 4.4M rows).
         /// </summary>
         private static PercolatorEntry NewEntry(string fileName, int r, bool[] labels, uint[] ids, string[] seqs,
-            IReadOnlyList<byte> charges, double[] bestScores, IReadOnlyList<double[]> featureRows, int nFeatures)
+            IReadOnlyList<byte> charges, double[] bestScores, IReadOnlyList<FeatureRow> featureRows, int nFeatures)
         {
             return new PercolatorEntry
             {

@@ -26,6 +26,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
+using pwiz.ProteowizardWrapper;
 using pwiz.Skyline;
 using pwiz.Skyline.Util;
 
@@ -41,6 +42,42 @@ namespace pwiz.SkylineTestUtil
             {
                 return !(ProgramContext.NoVendorReaders || (@"1").Equals(Environment.GetEnvironmentVariable(@"COR_ENABLE_PROFILING")));
             }
+        }
+
+        /// <summary>
+        /// For the vendors whose reader needs libraries that exist only for Windows (Agilent, Mobilion, Sciex
+        /// and Shimadzu). Elsewhere a test reads the mzML it keeps for when vendor readers are off.
+        /// </summary>
+        private static bool AllowWindowsVendorReaders
+        {
+            get { return AllowVendorReaders && OperatingSystem.IsWindows(); }
+        }
+
+        // The types of ProteoWizard's vendor readers, as MsDataFileImpl.GetFileExtensionsByType names them
+        private const string READER_AGILENT = @"Agilent MassHunter";
+        private const string READER_MOBILION = @"Mobilion MBI";
+        private const string READER_SCIEX = @"Sciex";
+        private const string READER_SHIMADZU = @"Shimadzu LCD";
+        private const string READER_THERMO = @"Thermo RAW";
+        private const string READER_WATERS = @"Waters RAW";
+
+        /// <summary>
+        /// True when this build of ProteoWizard can read Thermo raw files at all. Unlike
+        /// <see cref="CanImportThermoRaw"/>, which also says whether a test should use them now (not in
+        /// pass 0, not when profiling), this is only about what the build can do: it is false when
+        /// ProteoWizard was built without the vendor's libraries.
+        /// </summary>
+        public static bool CanReadThermoRaw
+        {
+            get { return MsDataFileImpl.IsReadSupported(READER_THERMO); }
+        }
+
+        /// <summary>
+        /// True when this build of ProteoWizard can read SCIEX wiff files at all (see <see cref="CanReadThermoRaw"/>)
+        /// </summary>
+        public static bool CanReadAbWiff
+        {
+            get { return MsDataFileImpl.IsReadSupported(READER_SCIEX); }
         }
 
         public static bool GetBoolValue(this TestContext testContext, string property, bool defaultValue)
@@ -177,7 +214,7 @@ namespace pwiz.SkylineTestUtil
                                 continue; 
                             }
                             if (IsPersistent(persistentFiles, zipEntry.FileName))
-                                zipEntry.Extract(persistentFilesDir, ExtractExistingFileAction.DoNotOverwrite);  // leave persistent files alone                        
+                                ExtractPersistentFile(zipEntry, persistentFilesDir);
                             else
                                 zipEntry.Extract(destDir, ExtractExistingFileAction.OverwriteSilently);
                         }
@@ -201,6 +238,26 @@ namespace pwiz.SkylineTestUtil
             {
                 throw new ApplicationException(string.Format(
                     "Test zip file {0} and test folder {1} do not exist", pathZip, dataFolderName));
+            }
+        }
+
+        /// <summary>
+        /// Extracts a file that stays in the downloads folder for later tests, leaving any existing one
+        /// alone. Tests running in parallel share that folder, and another one may extract the same file
+        /// while this one does. The file is renamed into place once complete, so the failed rename means
+        /// the other test's copy is ready to use. Checking for the file instead can get a stale answer
+        /// in a container.
+        /// </summary>
+        private static void ExtractPersistentFile(ZipEntry zipEntry, string persistentFilesDir)
+        {
+            const int hresultAlreadyExists = unchecked((int) 0x800700B7); // ERROR_ALREADY_EXISTS
+            try
+            {
+                zipEntry.Extract(persistentFilesDir, ExtractExistingFileAction.DoNotOverwrite);
+            }
+            catch (IOException x) when (x.HResult == hresultAlreadyExists)
+            {
+                Console.WriteLine(@"# Another test extracted {0}", zipEntry.FileName);
             }
         }
 
@@ -239,7 +296,7 @@ namespace pwiz.SkylineTestUtil
         {
             get
             {
-                return AllowVendorReaders;
+                return AllowVendorReaders && CanReadThermoRaw;
             }
         }
 
@@ -253,7 +310,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return AllowVendorReaders;
+                return AllowWindowsVendorReaders && MsDataFileImpl.IsReadSupported(READER_AGILENT);
             }
         }
 
@@ -267,7 +324,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return AllowVendorReaders;
+                return AllowWindowsVendorReaders && CanReadAbWiff;
             }
         }
 
@@ -281,7 +338,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return AllowVendorReaders;
+                return AllowWindowsVendorReaders && CanReadAbWiff;
             }
         }
 
@@ -295,7 +352,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return Environment.Is64BitProcess && AllowVendorReaders;
+                return Environment.Is64BitProcess && AllowWindowsVendorReaders && MsDataFileImpl.IsReadSupported(READER_MOBILION);
             }
         }
 
@@ -309,7 +366,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return !CommonApplicationSettings.Offscreen;    // currently leaks to process heap, so avoid it during nightly tests when offscreen
+                return OperatingSystem.IsWindows() && MsDataFileImpl.IsReadSupported(READER_SHIMADZU) && !CommonApplicationSettings.Offscreen;    // currently leaks to process heap, so avoid it during nightly tests when offscreen
             }
         }
 
@@ -323,7 +380,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return AllowVendorReaders;
+                return AllowVendorReaders && MsDataFileImpl.IsReadSupported(READER_WATERS);
             }
         }
 

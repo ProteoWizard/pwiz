@@ -19,25 +19,33 @@
  */
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Xml;
 using System.Xml.Serialization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.DataBinding;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Serialization;
-using pwiz.SkylineAlgorithms.Formats.Sky;
-using pwiz.SkylineAlgorithms.Formats.Zip;
+using pwiz.Skyline.RemoteReports;
+using pwiz.Skyline.RemoteReports.Sky;
+using pwiz.Skyline.RemoteReports.Zip;
 using pwiz.SkylineTestUtil;
+using SkypFile = pwiz.Skyline.RemoteReports.SkypFile;
+using Transition = pwiz.Skyline.Model.Databinding.Entities.Transition;
 
 namespace pwiz.SkylineTest
 {
     /// <summary>
-    /// Checks that SkylineAlgorithms reads a .sky document the way Skyline does, and finds the
-    /// entries of a zip from only the parts of it that it asks for.
+    /// Checks that RemoteReports reads a .sky document the way Skyline does, makes the same report
+    /// from it, and finds the entries of a zip from only the parts of it that it asks for.
     /// </summary>
     [TestClass]
     public class SkyDocumentReaderTest : AbstractUnitTest
@@ -89,6 +97,78 @@ namespace pwiz.SkylineTest
             Assert.AreNotEqual(0, counts.PrecursorPeaks);
             Assert.AreNotEqual(0, counts.TransitionPeaks);
             Assert.AreNotEqual(0, counts.EmptyTransitionPeaks);
+        }
+
+        /// <summary>
+        /// The rows read from a .sky.zip are those of the same report exported by Skyline, for the
+        /// documents with no small molecules, which RemoteReports leaves out.
+        /// </summary>
+        [TestMethod]
+        public void TestTransitionReport()
+        {
+            int documentCount = 0;
+            foreach (var skyFile in SKY_FILES)
+            {
+                var document = Deserialize(ReadZipEntry(skyFile.Zip, skyFile.Entry));
+                if (document.Molecules.Any(molecule => !molecule.IsProteomic))
+                    continue;
+                var skyBytes = Serialize(document);
+                VerifyReport(Deserialize(skyBytes), skyBytes, skyFile.Entry);
+                documentCount++;
+            }
+            Assert.IsTrue(documentCount > 1);
+        }
+
+        /// <summary>
+        /// A document that ends early gives its first rows and then the error, and a caller that
+        /// stops before the end is not left waiting for the threads that read the rest.
+        /// </summary>
+        [TestMethod]
+        public void TestTransitionReportEndsEarly()
+        {
+            var skyBytes = ReadZipEntry(SKY_FILES[0].Zip, SKY_FILES[0].Entry);
+            using (var truncatedReader = new SkyDocumentReader(new MemoryStream(skyBytes, 0, skyBytes.Length * 3 / 4)))
+            {
+                int peptideCount = 0;
+                AssertEx.ThrowsException<XmlException>(() =>
+                {
+                    foreach (var _ in new TransitionReportReader(truncatedReader).ReadPeptideRows())
+                        peptideCount++;
+                });
+                Assert.AreNotEqual(0, peptideCount);
+            }
+
+            using var stream = new SkyArchive(new MemoryStream(skyBytes), SKY_FILES[0].Entry).OpenSky();
+            using var reader = new SkyDocumentReader(stream);
+            Assert.IsNotNull(new TransitionReportReader(reader).ReadPeptideRows().First());
+        }
+
+        [TestMethod]
+        public void TestSkyArchiveWithoutDocument()
+        {
+            const string name = @"NoDocument.zip";
+            var zipBytes = MakeZip(zip => AddEntry(zip, @"Document.skyd", new byte[10], CompressionLevel.Optimal));
+            AssertEx.ThrowsException<InvalidDataException>(() => new SkyArchive(new MemoryStream(zipBytes), name).OpenSky(),
+                string.Format(RemoteReportsResources.SkyArchive__0__does_not_contain_a_Skyline_document, name));
+        }
+
+        [TestMethod]
+        public void TestRemoteReportsSkypFile()
+        {
+            const string name = @"Document.skyp";
+            const string address = @"https://example.com/_webdav/Folder/%40files/Document.sky.zip";
+            var skypFile = SkypFile.Read(new StringReader(CommonTextUtil.LineSeparate(address, @"FileSize:475831",
+                @"DownloadingUser:someone@example.com", @"Other:value")), name);
+            Assert.AreEqual(new Uri(address), skypFile.SkyZipUri);
+            Assert.AreEqual(475831, skypFile.FileSize);
+            Assert.AreEqual(@"someone@example.com", skypFile.DownloadingUser);
+
+            AssertEx.ThrowsException<InvalidDataException>(() => SkypFile.Read(new StringReader(string.Empty), name),
+                string.Format(RemoteReportsResources.SkypFile__0__does_not_contain_the_address_of_a_Skyline_document, name));
+            const string localPath = @"C:\Document.sky.zip";
+            AssertEx.ThrowsException<InvalidDataException>(() => SkypFile.Read(new StringReader(localPath), name),
+                string.Format(RemoteReportsResources.SkypFile__0__should_start_with_the_http_address_of_a_Skyline_document__but_starts_with___1__,
+                    name, localPath));
         }
 
         [TestMethod]
@@ -181,6 +261,92 @@ namespace pwiz.SkylineTest
             public int PrecursorPeaks;
             public int TransitionPeaks;
             public int EmptyTransitionPeaks;
+        }
+
+        private static void VerifyReport(SrmDocument document, byte[] skyBytes, string message)
+        {
+            // Skyline reads the acquired time from the .skyd
+            var columns = TransitionReportColumn.All.Where(column => column is not TransitionReportColumn<DateTime?>).ToList();
+            // Even in an invariant report, Skyline writes the mass of a neutral loss in FragmentIon with
+            // the decimal separator of the current culture
+            var expectedRows = LocalizationHelper.CallWithCulture(CultureInfo.InvariantCulture, () => ExportSkylineReport(document, columns));
+
+            var zipBytes = MakeZip(zip =>
+            {
+                AddEntry(zip, @"Document.skyd", new byte[1000], CompressionLevel.NoCompression);
+                AddEntry(zip, @"Document.sky", skyBytes, CompressionLevel.Optimal);
+            });
+            using var stream = new SkyArchive(new MemoryStream(zipBytes), message).OpenSky();
+            using var reader = new SkyDocumentReader(stream);
+            var actualRows = new TransitionReportReader(reader).ReadPeptideRows().SelectMany(rows => rows).ToList();
+
+            Assert.AreNotEqual(0, expectedRows.Count, message);
+            Assert.AreEqual(expectedRows.Count, actualRows.Count, message);
+            for (int iRow = 0; iRow < expectedRows.Count; iRow++)
+            {
+                for (int iColumn = 0; iColumn < columns.Count; iColumn++)
+                {
+                    VerifyValue(expectedRows[iRow][iColumn], columns[iColumn], actualRows[iRow],
+                        string.Format(@"{0} row {1} column {2}", message, iRow, columns[iColumn]));
+                }
+            }
+        }
+
+        private static void VerifyValue(object expected, TransitionReportColumn column, TransitionReportRow row, string message)
+        {
+            switch (column)
+            {
+                case TransitionReportColumn<string> stringColumn:
+                    Assert.AreEqual(NullIfEmpty(expected?.ToString()), NullIfEmpty(stringColumn.GetValue(row)), message);
+                    break;
+                case TransitionReportColumn<int?> intColumn:
+                    Assert.AreEqual(expected, intColumn.GetValue(row), message);
+                    break;
+                case TransitionReportColumn<bool?> boolColumn:
+                    Assert.AreEqual(expected, boolColumn.GetValue(row), message);
+                    break;
+                case TransitionReportColumn<double?> doubleColumn:
+                    var expectedDouble = expected == null ? (double?) null : Convert.ToDouble(expected);
+                    var actualDouble = doubleColumn.GetValue(row);
+                    // Skyline calculates the m/z that the document has rounded
+                    if (column.Name.EndsWith(@"Mz"))
+                        Assert.AreEqual(expectedDouble ?? 0, actualDouble ?? 0, 1e-6, message);
+                    else
+                        Assert.AreEqual(expectedDouble, actualDouble, message);
+                    break;
+                default:
+                    Assert.Fail(message);
+                    break;
+            }
+        }
+
+        private static IList<object[]> ExportSkylineReport(SrmDocument document, IEnumerable<TransitionReportColumn> columns)
+        {
+            var documentContainer = new MemoryDocumentContainer();
+            Assert.IsTrue(documentContainer.SetDocument(document, null));
+            var dataSchema = new SkylineDataSchema(documentContainer, DataSchemaLocalizer.INVARIANT);
+            var viewSpec = new ViewSpec().SetRowType(typeof(Transition)).SetSublistId(PropertyPath.Parse(@"Results!*"))
+                .SetColumns(columns.Select(column => new ColumnSpec(PropertyPath.Parse(column.PropertyPath))));
+            var exporter = new ValueExporter();
+            IProgressStatus status = new ProgressStatus();
+            RowFactories.GetRowFactories(CancellationToken.None, dataSchema)
+                .ExportReport(Stream.Null, viewSpec, null, exporter, new SilentProgressMonitor(), ref status);
+            return exporter.Rows;
+        }
+
+        /// <summary>Keeps the values of a report, rather than writing them.</summary>
+        private class ValueExporter : IReportExporter
+        {
+            public List<object[]> Rows { get; } = new List<object[]>();
+
+            public void Export(Stream stream, RowItemEnumerator rowItemEnumerator)
+            {
+                while (rowItemEnumerator.MoveNext())
+                {
+                    Rows.Add(rowItemEnumerator.ItemProperties
+                        .Select(property => property.GetValue(rowItemEnumerator.Current)).ToArray());
+                }
+            }
         }
 
         private static void VerifyDocument(SrmDocument document, byte[] skyBytes, string message, Counts counts)
@@ -336,7 +502,7 @@ namespace pwiz.SkylineTest
             }
         }
 
-        /// <summary>Each result of a node, with the key SkylineAlgorithms gives it, in document order.</summary>
+        /// <summary>Each result of a node, with the key RemoteReports gives it, in document order.</summary>
         private static IEnumerable<(SkyResultKey Key, TChromInfo ChromInfo)> ListResults<TChromInfo>(SrmDocument document, Results<TChromInfo> results)
             where TChromInfo : ChromInfo
         {

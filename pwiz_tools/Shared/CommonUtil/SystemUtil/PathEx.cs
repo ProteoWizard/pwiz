@@ -128,28 +128,7 @@ namespace pwiz.Common.SystemUtil
         /// </summary>
         public static FileInfo GetTargetFileInfo(string path)
         {
-            if (string.IsNullOrEmpty(path))
-                return null;
-            try
-            {
-                var info = new FileInfo(path);
-                if (!info.Exists)
-                    return null;
-                if ((info.Attributes & FileAttributes.ReparsePoint) == 0)
-                    return info;
-                // Null for a reparse point that is not a link (a cloud placeholder, a
-                // deduplicated file), whose own metadata already describes its content.
-                var target = info.ResolveLinkTarget(true) as FileInfo;
-                if (target == null)
-                    return info;
-                return target.Exists ? target : null;
-            }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
-                                      e is ArgumentException || e is NotSupportedException ||
-                                      e is System.Security.SecurityException)
-            {
-                return null;
-            }
+            return GetTargetInfo(path, p => new FileInfo(p));
         }
 
         /// <summary>
@@ -160,6 +139,55 @@ namespace pwiz.Common.SystemUtil
         public static long GetTargetFileLength(string path)
         {
             return GetTargetFileInfo(path)?.Length ?? 0;
+        }
+
+        /// <summary>
+        /// The local time of the last write to the file or directory that opening
+        /// <paramref name="path"/> would read, following symbolic links to their end. Use it
+        /// in place of <see cref="File.GetLastWriteTime(string)"/>, which reports when a link
+        /// was made rather than when its target changed.
+        /// <para>
+        /// A path with nothing to measure answers as <see cref="File.GetLastWriteTime(string)"/>
+        /// does, including the 1601 epoch for a missing file and its exceptions. So does a
+        /// link whose target cannot be reached.
+        /// </para>
+        /// </summary>
+        public static DateTime GetTargetLastWriteTime(string path)
+        {
+            // A vendor data folder (Bruker, Agilent, Waters) may be staged as a link to the folder.
+            FileSystemInfo target = GetTargetFileInfo(path);
+            target ??= GetTargetInfo(path, p => new DirectoryInfo(p));
+            return target?.LastWriteTime ?? File.GetLastWriteTime(path);
+        }
+
+        /// <summary>
+        /// The file or directory at the end of any chain of symbolic links from
+        /// <paramref name="path"/>, or null if there is none of that kind to measure.
+        /// </summary>
+        private static T GetTargetInfo<T>(string path, Func<string, T> createInfo) where T : FileSystemInfo
+        {
+            if (string.IsNullOrEmpty(path))
+                return null;
+            try
+            {
+                var info = createInfo(path);
+                if (!info.Exists)
+                    return null;
+                if ((info.Attributes & FileAttributes.ReparsePoint) == 0)
+                    return info;
+                // Null for a reparse point that is not a link (a cloud placeholder, a
+                // deduplicated file), whose own metadata already describes its content.
+                var target = info.ResolveLinkTarget(true) as T;
+                if (target == null)
+                    return info;
+                return target.Exists ? target : null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
+                                      e is ArgumentException || e is NotSupportedException ||
+                                      e is System.Security.SecurityException)
+            {
+                return null;
+            }
         }
 
         public static string GetCommonRoot(IEnumerable<string> paths)

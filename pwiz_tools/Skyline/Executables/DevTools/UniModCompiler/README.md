@@ -1,7 +1,7 @@
 # UniModCompiler
 
 Code generator that compiles protein modification definitions from UniMod and vendor-specific
-modification lists into Skyline's `Model/DocSettings/UniModData.cs` static data class.
+modification lists into Skyline's `SkylineCore/Model/DocSettings/UniModData.cs` static data class.
 
 ## Author
 
@@ -32,7 +32,7 @@ pwiz_tools/Skyline/Executables/DevTools/UniModCompiler/bin/Debug/net10.0-windows
 ```
 
 The tool takes no arguments; it finds the inputs and the output from its own location and
-overwrites `pwiz_tools/Skyline/Model/DocSettings/UniModData.cs`. Review the diff, then run
+overwrites `pwiz_tools/Skyline/SkylineCore/Model/DocSettings/UniModData.cs`. Review the diff, then run
 `TestUniMod` twice (the first run rewrites `Test/UniModStaticList.xml` and `Test/UniModHeavyList.xml`)
 and `TestUniModAgreesWithObo`.
 

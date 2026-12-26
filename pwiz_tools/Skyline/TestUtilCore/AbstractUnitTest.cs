@@ -136,6 +136,18 @@ namespace pwiz.SkylineTestUtil
         /// <summary>
         /// Controls whether or not certain machines run the often flaky TestToolService
         /// </summary>
+        /// <summary>
+        /// Ends the test as inconclusive, which a test run reports as skipped, anywhere but on
+        /// Windows. For a test of something only Windows has, like a vendor's data reader or a
+        /// program built only for Windows.
+        /// </summary>
+        /// <param name="reason">What the test needs that only Windows has</param>
+        protected static void RequireWindows(string reason)
+        {
+            if (!OperatingSystem.IsWindows())
+                Assert.Inconclusive(reason);
+        }
+
         protected bool SkipTestToolService => Environment.MachineName.Equals(@"BRENDANX-UW7");
         public const string MSG_SKIPPING_TEST_TOOL_SERVICE = @"AbstractUnitTest.SkipTestToolService is set for this machine, no test was actually performed";
 

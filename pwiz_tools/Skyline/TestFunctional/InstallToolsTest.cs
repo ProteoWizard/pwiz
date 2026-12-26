@@ -54,7 +54,7 @@ namespace pwiz.SkylineTestFunctional
 
             /* Running in a loop want to move the toolDir out of the way.
              */
-            using (new MovedDirectory(ToolDescriptionHelpers.GetToolsDirectory(), Skyline.Program.StressTest))
+            using (new MovedDirectory(ToolDescriptionHelpers.GetToolsDirectory(), Skyline.ProgramContext.StressTest))
             {
                 //WaitForCondition(2*1000, () => !Directory.Exists(ToolDescriptionHelpers.GetToolsDirectory()));
                 ClearAllTools();
@@ -69,7 +69,7 @@ namespace pwiz.SkylineTestFunctional
 
                 TestToolDirMacro();
 
-                if (!Skyline.Program.StressTest)
+                if (!Skyline.ProgramContext.StressTest)
                 {
                     /* This test creates TestArgsCollector.Dll a file that cannot be deleted in this instance of skyline
                      * after running the tool. */
@@ -95,7 +95,7 @@ namespace pwiz.SkylineTestFunctional
                 TestInvalidToolManifest();
 
                 ClearAllTools();
-                if (Skyline.Program.StressTest)
+                if (Skyline.ProgramContext.StressTest)
                 {
                     // If TestArgsCollector is run this will fail. Only run when looping.
                     AssertCleared();

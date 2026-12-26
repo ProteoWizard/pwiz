@@ -37,6 +37,11 @@ namespace pwiz.SkylineTestFunctional
         [TestMethod]
         public void TestReimportResults()
         {
+            // The data is Thermo's, with no mzML copy of it, so there is nothing to test when the
+            // Thermo reader is not available (a ProteoWizard built without vendor readers, or not on Windows)
+            if (!ExtensionTestContext.CanImportThermoRaw)
+                return;
+
             TestFilesZip = @"TestFunctional\ReimportResultsTest.zip";
             RunFunctionalTest();
         }

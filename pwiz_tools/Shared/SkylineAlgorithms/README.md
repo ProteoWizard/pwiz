@@ -1,4 +1,4 @@
-# ProteoWizard.SkylineAlgorithms
+# ProteoWizard.Skyline.Algorithms
 
 Algorithms from [Skyline](https://skyline.ms), in a library with no UI and no document model,
 for programs that need the same numbers Skyline gives:
@@ -9,13 +9,9 @@ for programs that need the same numbers Skyline gives:
   has written, and interpolating them the way Skyline does
 * The ratio of two chromatograms by correlating them, as RelEx did (MacCoss et al., Anal. Chem.
   2003, 75, 6912)
-* Reading a Skyline document (`.sky`) one peptide at a time: replicates and their annotations,
-  proteins, peptides, precursors, transitions and their peak areas, in either way Skyline saves
-  transitions
-* Finding the files in a zip (such as a `.sky.zip`) from only the parts of it they need, so a
-  program can read the `.sky` out of a `.sky.zip` on a web server without downloading the `.skyd`.
-  The library says which bytes to read; the program reads them, from disk or with HTTP Range
-  requests
+
+For reading a `.sky` document, see
+[ProteoWizard.Skyline.RemoteReports](https://www.nuget.org/packages/ProteoWizard.Skyline.RemoteReports).
 
 Targets .NET 10. The library uses no reflection or dynamic code, so it works with trimming
 and Native AOT.
@@ -49,41 +45,6 @@ foreach (var header in skyd.GroupHeaders)
     SkydChromatogramGroup group = skyd.ReadChromatograms(stream, header).Interpolate();
 }
 ```
-
-## Reading peak areas from a .sky file
-
-```csharp
-using pwiz.SkylineAlgorithms.Formats.Sky;
-
-using var reader = new SkyDocumentReader(File.OpenRead("MyDocument.sky"));
-IReadOnlyList<SkyReplicate> replicates = reader.Settings.Replicates;
-foreach (var entry in reader.ReadPeptides())
-{
-    SkyPeptide peptide = entry.Parse();     // may be called on other threads
-    foreach (var precursor in peptide.Precursors)
-    foreach (var peak in precursor.Peaks)
-    {
-        string replicate = replicates[peak.Key.ReplicateIndex].Name;
-        double? area = peak.Area;
-    }
-}
-```
-
-## Reading the .sky out of a .sky.zip on a web server
-
-```csharp
-using pwiz.SkylineAlgorithms.Formats.Zip;
-
-var directory = new ZipDirectoryReader(fileLength);
-while (directory.NextRange.HasValue)
-    directory.Supply(directory.NextRange.Value.Offset, ReadRange(directory.NextRange.Value));
-ZipEntry sky = directory.Entries.First(entry => entry.Name.EndsWith(".sky"));
-byte[] header = ReadRange(sky.GetLocalHeaderRange(0));
-Stream data = OpenRange(sky.GetDataRange(header));     // for example, HTTP Range requests
-using var reader = new SkyDocumentReader(sky.OpenDecompressed(data));
-```
-
-`ReadRange` and `OpenRange` are the program's own: the library does no I/O.
 
 ## The ratio of a peptide to its labeled standard
 

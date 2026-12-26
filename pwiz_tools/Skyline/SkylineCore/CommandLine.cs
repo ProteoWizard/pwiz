@@ -2612,23 +2612,40 @@ namespace pwiz.Skyline
             };
             var import = ImportPeptideSearch;
 
-            // Build library
-            var builder = import.GetLibBuilder(doc, commandArgs.Saving ? commandArgs.SaveFile : commandArgs.SkylineFile, commandArgs.IncludeAmbiguousMatches);
-            builder.PreferEmbeddedSpectra = commandArgs.PreferEmbeddedSpectra;
-            ImportPeptideSearch.ClosePeptideSearchLibraryStreams(doc);
-            _out.WriteLine(Resources.CommandLine_ImportSearch_Creating_spectral_library_from_files_);
-            foreach (var file in commandArgs.SearchResultsFiles)
-                _out.WriteLine(Path.GetFileName(file));
-            if (!builder.BuildLibrary(progressMonitor))
+            string docFilePath = commandArgs.Saving ? commandArgs.SaveFile : commandArgs.SkylineFile;
+            LibrarySpec docLibSpec;
+            if (IsDocumentLibrary(commandArgs.SearchResultsFiles, docFilePath))
             {
-                _out.WriteLine(SkylineResources.CommandLine_ImportSearchInternal_Error__Failed_to_build_the_spectral_library_);
-                return false;
+                // A search engine that writes the .blib Skyline reads (Osprey) writes it as the
+                // document library, so it joins the document the way a BlibBuild result does,
+                // with nothing to build.
+                string docLibPath = BiblioSpecLiteSpec.GetLibraryFileName(docFilePath);
+                ImportPeptideSearch.ClosePeptideSearchLibraryStreams(doc);
+                _out.WriteLine(SkylineResources.CommandLine_ImportSearchInternal_Using_the_search_results__0__as_the_document_library_,
+                    Path.GetFileName(docLibPath));
+                docLibSpec = new BiblioSpecLiteSpec(Path.GetFileNameWithoutExtension(docFilePath), docLibPath)
+                    .ChangeDocumentLibrary(true);
             }
+            else
+            {
+                // Build library
+                var builder = import.GetLibBuilder(doc, docFilePath, commandArgs.IncludeAmbiguousMatches);
+                builder.PreferEmbeddedSpectra = commandArgs.PreferEmbeddedSpectra;
+                ImportPeptideSearch.ClosePeptideSearchLibraryStreams(doc);
+                _out.WriteLine(Resources.CommandLine_ImportSearch_Creating_spectral_library_from_files_);
+                foreach (var file in commandArgs.SearchResultsFiles)
+                    _out.WriteLine(Path.GetFileName(file));
+                if (!builder.BuildLibrary(progressMonitor))
+                {
+                    _out.WriteLine(SkylineResources.CommandLine_ImportSearchInternal_Error__Failed_to_build_the_spectral_library_);
+                    return false;
+                }
 
-            if (!string.IsNullOrEmpty(builder.AmbiguousMatchesMessage))
-                _out.WriteLine(builder.AmbiguousMatchesMessage);
+                if (!string.IsNullOrEmpty(builder.AmbiguousMatchesMessage))
+                    _out.WriteLine(builder.AmbiguousMatchesMessage);
 
-            var docLibSpec = builder.LibrarySpec.ChangeDocumentLibrary(true);
+                docLibSpec = builder.LibrarySpec.ChangeDocumentLibrary(true);
+            }
 
             _out.WriteLine(SkylineResources.CommandLine_ImportSearch_Loading_library);
             var libraryManager = new LibraryManager();
@@ -2748,6 +2765,20 @@ namespace pwiz.Skyline
             return true;
         }
 
+
+        /// <summary>
+        /// True when the one search results file is the document library itself: the .blib named
+        /// after the document, beside it. Building a library from it would have BlibBuild read
+        /// the file it writes.
+        /// </summary>
+        private static bool IsDocumentLibrary(IList<string> searchResultsFiles, string docFilePath)
+        {
+            if (searchResultsFiles.Count != 1 || string.IsNullOrEmpty(docFilePath))
+                return false;
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            return string.Equals(Path.GetFullPath(searchResultsFiles[0]),
+                Path.GetFullPath(BiblioSpecLiteSpec.GetLibraryFileName(docFilePath)), comparison);
+        }
 
         private bool ImportDocuments(CommandArgs commandArgs)
         {

@@ -291,7 +291,8 @@ namespace pwiz.Skyline.Model.Lib
                 return false;
             // ReSharper disable once LocalizableElement
             string rawMessage = errorException.Message.Replace(@"ERROR: ", "");
-            var messageParts = Regex.Match(rawMessage, @"While searching .* results file '([^']+)'.*$\n(?:(.+)\n)+In any of the following directories\:(?:(.+)\n)+Run with the -E flag", RegexOptions.Multiline);
+            // A blank line of the message is empty where lines end in a line feed alone, as on Linux
+            var messageParts = Regex.Match(rawMessage, @"While searching .* results file '([^']+)'.*$\n(?:(.*)\n)+In any of the following directories\:(?:(.*)\n)+Run with the -E flag", RegexOptions.Multiline);
             if (!messageParts.Success)
                 throw new InvalidDataException(@"failed to parse filenames from BiblioSpec error message", errorException);
 

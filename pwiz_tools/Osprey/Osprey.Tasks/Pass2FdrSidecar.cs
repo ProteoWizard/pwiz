@@ -811,12 +811,12 @@ namespace pwiz.Osprey.Tasks
                 {
                     score = firstPass.Score;
                 }
-                else if (featuresByScoreIndex.TryGetValue(answer.ScoreIndex, out double[] rowFeatures))
+                else if (featuresByScoreIndex.TryGetValue(answer.ScoreIndex, out FeatureRow rowFeatures))
                 {
                     // Re-scored at new boundaries - or at its own: a rescore target whose new peak is
                     // its first-pass peak bit for bit, which the files cannot tell from an unmoved
                     // row, and whose score is then the run model's rather than the first pass's.
-                    score = runScorer.Score(answer.EntryId, rowFeatures);
+                    score = runScorer.Score(answer.EntryId, rowFeatures.AsArray());
                     rescoredRows++;
                     if (samePeak)
                         rescoredInPlace++;
@@ -1046,13 +1046,13 @@ namespace pwiz.Osprey.Tasks
         /// heavy fragment/XIC/CWT blobs), one file at a time, so the reload stays
         /// within the issue #4355 memory bound. (issue #4355)
         /// </summary>
-        internal static Dictionary<uint, double[]> LoadReconciledFeaturesByScoreIndex(
+        internal static Dictionary<uint, FeatureRow> LoadReconciledFeaturesByScoreIndex(
             string reconciledPath, PinFeatureSelection features)
         {
             var stubs = ParquetScoreCache.LoadFdrStubsFromParquet(reconciledPath);
             var featRows = ParquetScoreCache.LoadPinFeaturesFromParquet(reconciledPath, features);
             int n = Math.Min(stubs.Count, featRows.Count);
-            var map = new Dictionary<uint, double[]>(n);
+            var map = new Dictionary<uint, FeatureRow>(n);
             for (int i = 0; i < n; i++)
             {
                 if (stubs[i].ParquetIndex.HasValue)
