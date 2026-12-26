@@ -62,10 +62,10 @@ using pwiz.Skyline.Model.Util.Extensions;
 namespace pwiz.Skyline
 {
     /// <summary>
-    /// Runs a command line. The virtual members are what depends on where the command came from. Unless they are
-    /// overridden, a command works on its own copy of a document, and affects nothing else in the process.
+    /// Runs a command line. By default, this behaves as it should in a process which exists to run the command. The
+    /// init properties and the virtual members are what is different for a command which runs inside of Skyline.
     /// </summary>
-    public abstract class AbstractCommandLine : IDisposable
+    public class CommandLine : IDisposable
     {
         private CommandStatusWriter _out;
 
@@ -81,7 +81,7 @@ namespace pwiz.Skyline
         /// </summary>
         private bool _importedResults;
 
-        static AbstractCommandLine()
+        static CommandLine()
         {
             // CommandStatusWriter lives in PortableUtil (no .resx). Supply Skyline's full
             // error-line predicate as a lambda so the localized "Error:" prefix re-resolves
@@ -94,12 +94,28 @@ namespace pwiz.Skyline
                  message.StartsWith(Resources.CommandStatusWriter_WriteLine_Error_, StringComparison.CurrentCulture));
         }
 
-        protected AbstractCommandLine(CommandStatusWriter output, SrmDocument doc = null, string skylineFile = null)
+        public CommandLine() : this(new CommandStatusWriter(new StringWriter()))
+        {
+        }
+
+        public CommandLine(CommandStatusWriter output, SrmDocument doc = null, string skylineFile = null)
         {
             _out = output;
             _doc = _baselineDocument = doc;
             _skylineFile = skylineFile;
         }
+
+        /// <summary>
+        /// True if the process exists to run this command, so that the command may change things which affect the whole
+        /// process, such as its culture. False if other things are going on in the process.
+        /// </summary>
+        public bool OwnsProcess { get; init; } = true;
+
+        /// <summary>
+        /// True to write the usage instructions when the arguments did not ask for anything to be done, instead of only
+        /// saying so.
+        /// </summary>
+        public bool ShowUsageIfNothingDone { get; init; } = true;
 
         public SrmDocument Document { get { return _doc; } }
 
@@ -168,12 +184,12 @@ namespace pwiz.Skyline
             return true;
         }
 
-        /// <summary>
-        /// Called when the arguments did not ask for anything to be done.
-        /// </summary>
-        protected virtual void ReportNothingWasDone(CommandArgs commandArgs)
+        private void ReportNothingWasDone(CommandArgs commandArgs)
         {
-            _out.WriteLine(SkylineResources.CommandLine_ReportNothingWasDone_The_command_did_not_specify_anything_to_do_);
+            if (ShowUsageIfNothingDone)
+                commandArgs.Usage();
+            else
+                _out.WriteLine(SkylineResources.CommandLine_ReportNothingWasDone_The_command_did_not_specify_anything_to_do_);
         }
 
         // An export which is canceled just stops, so this has to be called before its file is committed.
@@ -257,7 +273,21 @@ namespace pwiz.Skyline
                 return ProgramContext.EXIT_CODE_FAILURE_TO_START;
             }
 
-            return ExecuteCommand(commandArgs);
+            if (!OwnsProcess || commandArgs.Culture == null)
+                return ExecuteCommand(commandArgs);
+
+            var originalCulture = LocalizationHelper.CurrentCulture;
+            var originalUICulture = LocalizationHelper.CurrentUICulture;
+            try
+            {
+                LocalizationHelper.CurrentCulture = LocalizationHelper.CurrentUICulture = commandArgs.Culture;
+                return ExecuteCommand(commandArgs);
+            }
+            finally
+            {
+                LocalizationHelper.CurrentCulture = originalCulture;
+                LocalizationHelper.CurrentUICulture = originalUICulture;
+            }
         }
 
         /// <summary>
@@ -1023,7 +1053,23 @@ namespace pwiz.Skyline
                 docTry.MoleculeTransitions.Count(t => !testTransitions.Contains(t.Id.GlobalIndex)));
         }
 
-        protected static string GetDeltaText(int prot, int allGroup, int pep, int allMol, int prec, int tran)
+        public static string RemovedText(int prot, int list, int pep, int mol, int prec, int tran)
+        {
+            string deltaText = GetDeltaText(prot, prot + list, pep, pep + mol, prec, tran);
+            if (deltaText == null)
+                return null;
+            return string.Format(SkylineResources.CommandLine_LogDocumentDelta_Removed___0_, deltaText);
+        }
+
+        public static string AddedText(int prot, int list, int pep, int mol, int prec, int tran)
+        {
+            string deltaText = GetDeltaText(prot, prot + list, pep, pep + mol, prec, tran);
+            if (deltaText == null)
+                return null;
+            return string.Format(SkylineResources.CommandLine_LogDocumentDelta_Added___0_, deltaText);
+        }
+
+        private static string GetDeltaText(int prot, int allGroup, int pep, int allMol, int prec, int tran)
         {
             var notInTestSet = new List<string>();
             AddDeltaText(notInTestSet, @"prot", prot);
@@ -4037,6 +4083,16 @@ namespace pwiz.Skyline
         }
 
         /// <summary>
+        /// Retrieve a list of Element Handlers from the document
+        /// </summary>
+        /// <returns>A list of Element Handlers</returns>
+        public static List<ElementHandler> GetAllHandlers(SrmDocument doc)
+        {
+            var schema = SkylineDataSchema.MemoryDataSchema(doc, DataSchemaLocalizer.INVARIANT);
+            return ElementHandler.GetElementHandlers(schema).ToList();
+        }
+
+        /// <summary>
         /// Associate a list of strings to object types in the annotation settings. If the list is null
         /// or empty, all handlers are returned.
         /// </summary>
@@ -4044,7 +4100,7 @@ namespace pwiz.Skyline
         /// <returns>A list of element handlers if all object type names are recognized, null if not</returns>
         private List<ElementHandler> ParseIncludeObject(List<string> objectNames)
         {
-            var handlers = CommandLine.GetAllHandlers(_doc);
+            var handlers = GetAllHandlers(_doc);
             if (objectNames.IsNullOrEmpty())
             {
                 return handlers;
@@ -4064,6 +4120,13 @@ namespace pwiz.Skyline
             }
 
             return elementHandlers;
+        }
+
+        public enum ResolveZipToolConflicts
+        {
+            terminate,
+            overwrite,
+            in_parallel
         }
 
         public bool ImportToolsFromZip(CommandArgs commandArgs)
@@ -4228,13 +4291,102 @@ namespace pwiz.Skyline
 
             foreach (var line in lines.Where(line => !string.IsNullOrWhiteSpace(line)))
             {
-                int exitCode = Run(CommandLine.ParseArgs(line));
+                int exitCode = Run(ParseArgs(line));
                 if (exitCode != ProgramContext.EXIT_CODE_SUCCESS)
                     return exitCode;
             }
             return ProgramContext.EXIT_CODE_SUCCESS;
         }
         
+        /// <summary>
+        ///  A method for parsing command line inputs to accept quotes arround strings and double quotes within those strings.
+        ///  See CommandLineTest.cs ConsoleParserTest() for specific examples of its behavior. 
+        /// </summary>
+        /// <param name="inputs"> string on inputs </param>
+        /// <returns> string[] of parsed commands </returns>
+        public static string[] ParseArgs(string inputs)
+        {            
+            List<string> output = new List<string>();
+            bool foundSingle = false;
+            string current = null; 
+            // Loop char by char through inputs building an ouput 
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                char c = inputs[i];
+                if (c == '"')
+                {
+                    // If you have not yet encountered a quote, its an open quote
+                    if (!foundSingle)
+                        foundSingle = true;
+                    // If you have already encountered a quote, it could be a close quote or escaped quote
+                    else
+                    {
+                        // In this case its an escaped quote
+                        if ((i < inputs.Length - 1) && inputs[i + 1] == '"')
+                        {
+                            current += c;
+                            i++;
+                        }
+                        // Its a close quote
+                        else
+                            foundSingle = false;
+                    }                   
+                }
+                // If not within a quote and the current string being built isn't blank, a space is a place to break.
+                else if (c == ' ' && !foundSingle && (!String.IsNullOrEmpty(current)))
+                {
+                    output.Add(current);
+                    current = null;
+                }   
+                else if (c != ' ' || (c == ' ' && foundSingle))
+                    current += c;
+
+                // Catch the corner case at the end of the string, make sure the last chunk is added to output array.
+                if (i == inputs.Length - 1 && (!String.IsNullOrEmpty(current)))
+                {
+                    output.Add(current);
+                }
+            }                
+            return output.ToArray();
+        }
+
+        /// <summary>
+        /// A method for joining an array of individual arguments to be passed to the command line to generate
+        /// the string that will ultimately be passed. If a argument has white space, it is surrounded by quotes.
+        /// If an empty (size 0) array is given, it returns string.Empty 
+        /// </summary>
+        /// <param name="arguments">The arguments to join</param>
+        /// <returns>The appropriately formatted command line argument string</returns>
+        public static string JoinArgs(string[] arguments)
+        {
+            if (!arguments.Any())
+            {
+                return string.Empty;
+            }
+            
+            StringBuilder commandLineArguments = new StringBuilder();
+            foreach (string argument in arguments)
+            {
+                // ReSharper disable LocalizableElement
+                if (argument == null)
+                {
+                     commandLineArguments.Append(" \"\"");
+                }
+                else if (argument.Contains(" ") || argument.Contains("\t") || argument.Equals(string.Empty))
+                {
+                    commandLineArguments.Append(" \"" + argument + "\"");
+
+                }
+                else
+                {
+                    commandLineArguments.Append(TextUtil.SEPARATOR_SPACE + argument);
+                }
+                // ReSharper restore LocalizableElement
+            }
+            commandLineArguments.Remove(0, 1);
+            return commandLineArguments.ToString();
+        }
+
         public bool ImportSkyr(CommandArgs commandArgs)
         {          
             if (!File.Exists(commandArgs.SkyrPath))
@@ -4963,167 +5115,6 @@ namespace pwiz.Skyline
                 }
                 return false;
             }
-        }
-    }
-
-    /// <summary>
-    /// Runs a command line in a process which exists to do that.
-    /// </summary>
-    public class CommandLine : AbstractCommandLine
-    {
-        public CommandLine(CommandStatusWriter output) : base(output)
-        {
-        }
-
-        public CommandLine() : this(new CommandStatusWriter(new StringWriter()))
-        {
-        }
-
-        /// <summary>
-        /// Applies --culture to every thread in the process while the command runs.
-        /// </summary>
-        protected override int ExecuteCommand(CommandArgs commandArgs)
-        {
-            var originalCulture = LocalizationHelper.CurrentCulture;
-            var originalUICulture = LocalizationHelper.CurrentUICulture;
-            try
-            {
-                if (commandArgs.Culture != null)
-                    LocalizationHelper.CurrentCulture = LocalizationHelper.CurrentUICulture = commandArgs.Culture;
-                return base.ExecuteCommand(commandArgs);
-            }
-            finally
-            {
-                LocalizationHelper.CurrentCulture = originalCulture;
-                LocalizationHelper.CurrentUICulture = originalUICulture;
-            }
-        }
-
-        protected override void ReportNothingWasDone(CommandArgs commandArgs)
-        {
-            commandArgs.Usage();
-        }
-
-        public static string RemovedText(int prot, int list, int pep, int mol, int prec, int tran)
-        {
-            string deltaText = GetDeltaText(prot, prot + list, pep, pep + mol, prec, tran);
-            if (deltaText == null)
-                return null;
-            return string.Format(SkylineResources.CommandLine_LogDocumentDelta_Removed___0_, deltaText);
-        }
-
-        public static string AddedText(int prot, int list, int pep, int mol, int prec, int tran)
-        {
-            string deltaText = GetDeltaText(prot, prot + list, pep, pep + mol, prec, tran);
-            if (deltaText == null)
-                return null;
-            return string.Format(SkylineResources.CommandLine_LogDocumentDelta_Added___0_, deltaText);
-        }
-
-        /// <summary>
-        /// Retrieve a list of Element Handlers from the document
-        /// </summary>
-        /// <returns>A list of Element Handlers</returns>
-        public static List<ElementHandler> GetAllHandlers(SrmDocument doc)
-        {
-            var schema = SkylineDataSchema.MemoryDataSchema(doc, DataSchemaLocalizer.INVARIANT);
-            return ElementHandler.GetElementHandlers(schema).ToList();
-        }
-
-        public enum ResolveZipToolConflicts
-        {
-            terminate,
-            overwrite,
-            in_parallel
-        }
-
-        /// <summary>
-        ///  A method for parsing command line inputs to accept quotes arround strings and double quotes within those strings.
-        ///  See CommandLineTest.cs ConsoleParserTest() for specific examples of its behavior. 
-        /// </summary>
-        /// <param name="inputs"> string on inputs </param>
-        /// <returns> string[] of parsed commands </returns>
-        public static string[] ParseArgs(string inputs)
-        {            
-            List<string> output = new List<string>();
-            bool foundSingle = false;
-            string current = null; 
-            // Loop char by char through inputs building an ouput 
-            for (int i = 0; i < inputs.Length; i++)
-            {
-                char c = inputs[i];
-                if (c == '"')
-                {
-                    // If you have not yet encountered a quote, its an open quote
-                    if (!foundSingle)
-                        foundSingle = true;
-                    // If you have already encountered a quote, it could be a close quote or escaped quote
-                    else
-                    {
-                        // In this case its an escaped quote
-                        if ((i < inputs.Length - 1) && inputs[i + 1] == '"')
-                        {
-                            current += c;
-                            i++;
-                        }
-                        // Its a close quote
-                        else
-                            foundSingle = false;
-                    }                   
-                }
-                // If not within a quote and the current string being built isn't blank, a space is a place to break.
-                else if (c == ' ' && !foundSingle && (!String.IsNullOrEmpty(current)))
-                {
-                    output.Add(current);
-                    current = null;
-                }   
-                else if (c != ' ' || (c == ' ' && foundSingle))
-                    current += c;
-
-                // Catch the corner case at the end of the string, make sure the last chunk is added to output array.
-                if (i == inputs.Length - 1 && (!String.IsNullOrEmpty(current)))
-                {
-                    output.Add(current);
-                }
-            }                
-            return output.ToArray();
-        }
-
-        /// <summary>
-        /// A method for joining an array of individual arguments to be passed to the command line to generate
-        /// the string that will ultimately be passed. If a argument has white space, it is surrounded by quotes.
-        /// If an empty (size 0) array is given, it returns string.Empty 
-        /// </summary>
-        /// <param name="arguments">The arguments to join</param>
-        /// <returns>The appropriately formatted command line argument string</returns>
-        public static string JoinArgs(string[] arguments)
-        {
-            if (!arguments.Any())
-            {
-                return string.Empty;
-            }
-            
-            StringBuilder commandLineArguments = new StringBuilder();
-            foreach (string argument in arguments)
-            {
-                // ReSharper disable LocalizableElement
-                if (argument == null)
-                {
-                     commandLineArguments.Append(" \"\"");
-                }
-                else if (argument.Contains(" ") || argument.Contains("\t") || argument.Equals(string.Empty))
-                {
-                    commandLineArguments.Append(" \"" + argument + "\"");
-
-                }
-                else
-                {
-                    commandLineArguments.Append(TextUtil.SEPARATOR_SPACE + argument);
-                }
-                // ReSharper restore LocalizableElement
-            }
-            commandLineArguments.Remove(0, 1);
-            return commandLineArguments.ToString();
         }
     }
 
