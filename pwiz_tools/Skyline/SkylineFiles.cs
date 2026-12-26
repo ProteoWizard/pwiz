@@ -2708,13 +2708,13 @@ namespace pwiz.Skyline
             {
                 longWaitDlg.Text = SkylineResources.SkylineWindow_ImportFiles_Import_Skyline_document_data;
                 longWaitDlg.PerformWork(this, 1000, longWaitBroker =>
-                    docNew = ImportFiles(docCurrent,
-                                         longWaitBroker,
-                                         filePaths,
-                                         resultsAction,
-                                         mergePeptides,
-                                         nodeSel != null ? nodeSel.Path : null,
-                                         out selectPath));
+                    docNew = docCurrent.ImportDocumentFiles(longWaitBroker,
+                                                            filePaths,
+                                                            resultsAction,
+                                                            mergePeptides,
+                                                            FindSpectralLibrary,
+                                                            nodeSel != null ? nodeSel.Path : null,
+                                                            out selectPath));
 
                 if (docNew == null || ReferenceEquals(docNew, docCurrent))
                     return;
@@ -2748,56 +2748,6 @@ namespace pwiz.Skyline
 
             if (selectPath != null)
                 SequenceTree.SelectedPath = selectPath;
-        }
-
-        private SrmDocument ImportFiles(SrmDocument docOrig,
-                                               ILongWaitBroker longWaitBroker,
-                                               IList<string> filePaths,
-                                               MeasuredResults.MergeAction resultsAction,
-                                               bool mergePeptides,
-                                               IdentityPath to,
-                                               out IdentityPath firstAdded)
-        {
-            firstAdded = null;
-
-            var docResult = docOrig;
-            int filesRead = 0;
-
-            // Add files in reverse order, so their nodes will end up in the right order.
-            IdentityPath first = null;
-            foreach (var filePath in filePaths)
-            {
-                if (longWaitBroker != null)
-                {
-                    if (longWaitBroker.IsCanceled || longWaitBroker.IsDocumentChanged(docOrig))
-                        return docOrig;
-                    longWaitBroker.ProgressValue = filesRead*100/filePaths.Count;
-                    longWaitBroker.Message = string.Format(Resources.SkylineWindow_ImportFiles_Importing__0__, Path.GetFileName(filePath));
-                }
-
-                using (var reader = new StreamReader(PathEx.SafePath(filePath)))
-                {
-                    IdentityPath firstAddedForFile, nextAdd;
-                    docResult = docResult.ImportDocumentXml(reader,
-                                                filePath,
-                                                resultsAction,
-                                                mergePeptides,
-                                                FindSpectralLibrary,
-                                                to,
-                                                out firstAddedForFile,
-                                                out nextAdd,
-                                                false);
-                    // Add the next document at the specified location
-                    to = nextAdd;
-                    // Store the first added node only for the first document
-                    if (first == null)
-                        first = firstAddedForFile;
-                }
-
-                filesRead++;
-            }
-            firstAdded = first;
-            return docResult;
         }
 
         public string FindSpectralLibrary(string libraryName, string fileName)

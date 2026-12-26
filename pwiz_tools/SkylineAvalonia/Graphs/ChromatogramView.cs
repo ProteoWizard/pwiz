@@ -28,6 +28,7 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.RetentionTimes.PeakImputation;
+using pwiz.Skyline.Model.Themes;
 using pwiz.Skyline.Model.Ui;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
@@ -334,6 +335,10 @@ internal sealed class ChromatogramView : GraphView
 
     // As ChromGraphItem.COLOR_IMPUTED_PEAK_SHADE
     private static readonly AvaloniaColor IMPUTED_PEAK_COLOR = new(30, 34, 139, 34);
+    // As ChromGraphItem.COLOR_ORIGINAL_PEAK_SHADE
+    private static readonly AvaloniaColor ORIGINAL_PEAK_COLOR = new(30, 138, 43, 226);
+    // As ChromGraphItem.AddPeakRawTimes: how far down the graph the marks begin, which end at the bottom
+    private const double RAW_TIME_TOP = 0.95;
 
     private double? _sharedIntensityMax;
 
@@ -365,7 +370,7 @@ internal sealed class ChromatogramView : GraphView
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, string.Join(@";", state.Selection), ReplicateName, Settings.Default.ShowTransitionGraphs,
-         Settings.Default.AutoZoomChromatogram);
+         Settings.Default.AutoZoomChromatogram, Settings.Default.ShowQuantitativeOnly);
 
     protected override void Offer(LiveReportState state)
     {
@@ -384,7 +389,8 @@ internal sealed class ChromatogramView : GraphView
             Transitions = CurrentTransitionDisplay,
             Transform = Transform,
             AllIonsExtractor = AllIonsExtractor,
-            SplitGraph = SplitGraph
+            SplitGraph = SplitGraph,
+            QuantitativeOnly = Settings.Default.ShowQuantitativeOnly
         };
         int replicateIndex = state.Document.Settings.MeasuredResults?.Chromatograms.ToList()
             .FindIndex(chromatograms => chromatograms.Name == ReplicateName) ?? -1;
@@ -567,6 +573,19 @@ internal sealed class ChromatogramView : GraphView
             annotations.Add(new GraphBox(imputedBounds.StartTime, 0, imputedBounds.EndTime, 1, CoordinateFrame.XDataYFraction,
                                          IMPUTED_PEAK_COLOR) { BehindData = true });
         }
+        if (Settings.Default.ShowOriginalPeak)
+        {
+            foreach (var bounds in pane.Curves.Select(curve => curve.OriginalPeakBounds).Where(bounds => bounds != null))
+            {
+                annotations.Add(new GraphBox(bounds.StartTime, 0, bounds.EndTime, 1, CoordinateFrame.XDataYFraction,
+                                             ORIGINAL_PEAK_COLOR) { BehindData = true });
+            }
+        }
+        if (Settings.Default.ChromShowRawTimes)
+        {
+            foreach (var curve in pane.Curves.Where(curve => curve.RawTimePeak != null))
+                AddRawTimes(annotations, curve);
+        }
         if (chromatograms.RetentionTimes is { } retentionTimes)
             AddRetentionTimes(annotations, retentionTimes, SelectedIdTime);
         plot.Add.Plottable(new AnnotationPlot(annotations.Where(a => a.BehindData)));
@@ -582,6 +601,7 @@ internal sealed class ChromatogramView : GraphView
             {
                 Color = ToAvalonia(curve.Color),
                 LineWidth = curve.IsSelected ? SelectedLineWidth : UnselectedLineWidth,
+                IsDotted = !curve.IsQuantitative,
             });
         }
         // Summed peptides are labeled at their peaks, with no legend, as in Skyline
@@ -619,6 +639,31 @@ internal sealed class ChromatogramView : GraphView
         plot.XLabel("Retention Time");
         plot.YLabel("Intensity");
         plot.Axes.Margins(bottom: 0);
+    }
+
+    /// <summary>
+    /// As ChromGraphItem.AddPeakRawTimes: a mark at each point measured within the peak and how many there are, or a
+    /// question mark where the results do not say when the points were measured.
+    /// </summary>
+    private static void AddRawTimes(List<GraphAnnotation> annotations, ChromatogramCurve curve)
+    {
+        var rawTimes = curve.Chromatogram.RawTimes;
+        bool hasTimes = rawTimes is { Count: > 0 };
+        var color = ToAvalonia(ColorScheme.ChromGraphItemSelected);
+        double endTime = curve.RawTimePeak.EndRetentionTime;
+        int count = 0;
+        if (hasTimes)
+        {
+            foreach (float time in rawTimes!.Where(time => time >= curve.RawTimePeak.StartRetentionTime && time <= endTime))
+            {
+                annotations.Add(new GraphLine(time, RAW_TIME_TOP, time, 1, CoordinateFrame.XDataYFraction, color, Dash: LineDash.Dash));
+                count++;
+            }
+            if (count == 0)
+                return;
+        }
+        annotations.Add(new GraphText(hasTimes ? " " + count.ToString(CultureInfo.CurrentCulture) : " ?", endTime, RAW_TIME_TOP,
+                                      CoordinateFrame.XDataYFraction, color, APEX_LABEL_FONT_SIZE, !hasTimes, TextAnchorX.Left));
     }
 
     /// <summary>
@@ -811,6 +856,7 @@ internal sealed class ChromatogramView : GraphView
         if (fullScan.IsEnabled && (fullScan.IsHighResPrecursor || fullScan.IsHighResProduct))
             options.Add(OptionItem("Mass Error", Settings.Default.ShowMassError, show => Settings.Default.ShowMassError = show));
         options.Add(OptionItem("Peak Boundaries", Settings.Default.ShowPeakBoundaries, show => Settings.Default.ShowPeakBoundaries = show));
+        options.Add(OptionItem("Original Peak", Settings.Default.ShowOriginalPeak, show => Settings.Default.ShowOriginalPeak = show));
         options.Add(OptionItem("Exemplary Peak", ImputedPeak.IsShown(_chromatograms.Document),
             show => Settings.Default.ShowExemplaryPeakBounds = show));
         options.Add(PeakTimesMenu());
@@ -854,6 +900,20 @@ internal sealed class ChromatogramView : GraphView
             peakTimes.Items.Add(ChoiceItem(header, Settings.Default.ShowRetentionTimesEnum == choice,
                 () => Settings.Default.ShowRetentionTimesEnum = choice));
         }
+        var threshold = new MenuItem
+        {
+            Header = "Above Threshold...", ToggleType = MenuItemToggleType.CheckBox,
+            IsChecked = Settings.Default.ShowRetentionTimesEnum == RETENTION_TIMES_THRESHOLD
+        };
+        threshold.Click += async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(this) is Window owner && await new ChromatogramRTThresholdDlg().ShowDialog<bool>(owner))
+                OnOptionsChanged();
+        };
+        // As ChromatogramContextMenu's, where None is the last of the choices of peaks
+        peakTimes.Items.Insert(peakTimes.Items.Count - 1, threshold);
+        peakTimes.Items.Add(new Separator());
+        peakTimes.Items.Add(OptionItem("Show Raw Times", Settings.Default.ChromShowRawTimes, show => Settings.Default.ChromShowRawTimes = show));
         return peakTimes;
     }
 
@@ -920,6 +980,8 @@ internal sealed class ChromatogramView : GraphView
                 () => Settings.Default.ShowTransitionGraphs = DISPLAY_TIC));
         }
         transitions.Items.Add(new Separator());
+        transitions.Items.Add(OptionItem("Only Quantitative", Settings.Default.ShowQuantitativeOnly,
+            show => Settings.Default.ShowQuantitativeOnly = show));
         transitions.Items.Add(OptionItem("Split Graph", SplitGraph, split => SplitGraph = split));
         return transitions;
     }

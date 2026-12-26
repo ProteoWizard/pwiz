@@ -533,9 +533,10 @@ internal sealed partial class MainWindow : Window
         var importFasta = new MenuItem { Header = "_FASTA..." };
         importFasta.Click += async (_, _) => await ImportFastaAsync();
         import.Items.Add(importFasta);
-        var importDocument = new MenuItem { Header = "_Document..." };
-        importDocument.Click += (_, _) => ImportDocument();
-        import.Items.Add(importDocument);
+        var fileCommands = new Menus.FileCommands(this);
+        import.Items.Add(fileCommands.ImportDocumentItem());
+        import.Items.Add(fileCommands.ImportAnnotationsItem());
+        import.Items.Add(fileCommands.ImportLayoutItem());
         file.Items.Add(import);
         var exportReport = new MenuItem { Header = "_Report..." };
         exportReport.Click += (_, _) => ShowExportReportDialog();
@@ -547,9 +548,12 @@ internal sealed partial class MainWindow : Window
         exportIsolationList.Click += (_, _) => ShowExportIsolationListDlg();
         export.Items.Add(exportIsolationList);
         export.Items.Add(exportReport);
+        export.Items.Add(fileCommands.ExportChromatogramsItem());
         var exportMProphetFeatures = new MenuItem { Header = "m_Prophet Features..." };
         exportMProphetFeatures.Click += (_, _) => ShowMProphetFeaturesDialog();
         export.Items.Add(exportMProphetFeatures);
+        export.Items.Add(fileCommands.ExportAnnotationsItem());
+        export.Items.Add(fileCommands.ExportLayoutItem());
         file.Items.Add(export);
         file.Items.Add(new Separator());
         var recentFilesSeparator = new Separator();
@@ -651,6 +655,7 @@ internal sealed partial class MainWindow : Window
         var libraryExplorer = new MenuItem { Header = "Library _Explorer" };
         libraryExplorer.Click += (_, _) => SettingsUI.ViewLibraryDlg.ShowFor(this);
         libraries.Items.Add(libraryExplorer);
+        new Menus.SpectrumIonMenu(() => Document, RefreshViews).AddTo(libraries);
         view.Items.Add(libraries);
         view.Items.Add(LiveReportItem("_Library Match", "GraphSpectrum:LibraryMatch", "Library Match",
                                       () => new GraphSpectrum()));
@@ -1481,69 +1486,6 @@ internal sealed partial class MainWindow : Window
             await MessageDialog.ShowAsync(this, TextUtil.LineSeparate(string.Format(CultureInfo.CurrentCulture,
                 SkylineResources.SkylineWindow_ImportPeakBoundariesFile_Failed_reading_the_file__0__, path), e.Message), AppName);
         }
-    }
-
-    /// <summary>
-    /// File > Import > Document..., as SkylineWindow.importDocumentMenuItem_Click and ImportFiles: the targets of
-    /// Skyline documents added after the selected target, as one change, selecting the first added. A document
-    /// with results, for which Skyline asks how to merge them, is not supported yet.
-    /// </summary>
-    private void ImportDocument()
-    {
-        if (Document == null)
-        {
-            _status.Text = "Open a Skyline document with File > Open.";
-            return;
-        }
-        FileDialogs.ShowOpenFileDialog(this, new FileDialogOptions
-        {
-            Title = "Import Skyline Document",
-            DefaultExt = SrmDocument.EXT,
-            Filter = TextUtil.FileDialogFiltersAll(SrmDocument.FILTER_DOC),
-        }).ContinueWith(task =>
-        {
-            if (task.IsCompletedSuccessfully && task.Result is { } path)
-                ImportDocumentFile(path);
-        }, TaskScheduler.FromCurrentSynchronizationContext());
-    }
-
-    private void ImportDocumentFile(string path)
-    {
-        if (Document is not { } docCurrent)
-            return;
-        if (MeasuredResults.HasResults(new[] { path }))
-        {
-            _ = MessageDialog.ShowAsync(this, "Importing a document with results is not supported yet.", AppName);
-            return;
-        }
-        SrmDocument docNew;
-        IdentityPath? firstAdded;
-        try
-        {
-            using var reader = new StreamReader(PathEx.SafePath(path));
-            docNew = docCurrent.ImportDocumentXml(reader, path, MeasuredResults.MergeAction.remove, false,
-                (_, _) => null, _tree.SelectedNode?.Path, out firstAdded, out _, false);
-        }
-        catch (Exception e)
-        {
-            _ = MessageDialog.ShowAsync(this, string.Format(CultureInfo.CurrentCulture, "Failed importing file {0}. {1}",
-                path, e.Message), AppName);
-            return;
-        }
-        if (ReferenceEquals(docNew, docCurrent))
-            return;
-        _documentWindow.ModifyDocument("Import Skyline document data", doc =>
-        {
-            docNew.ValidateResults();
-            if (!ReferenceEquals(doc, docCurrent))
-                throw new InvalidDataException("Unexpected document change during operation.");
-            return docNew;
-        }, docPair => pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateCountChangeEntry(
-            pwiz.Skyline.Model.AuditLog.MessageType.imported_doc, pwiz.Skyline.Model.AuditLog.MessageType.imported_docs,
-            docPair.NewDocumentType, new[] { pwiz.Skyline.Model.AuditLog.AuditLogPath.Create(path) }, 1,
-            pwiz.Skyline.Model.AuditLog.MessageArgs.DefaultSingular, null));
-        if (firstAdded != null)
-            _documentWindow.SelectedPath = firstAdded;
     }
 
     /// <summary>File > Import > FASTA..., as SkylineWindow.importFASTAMenuItem_Click.</summary>
@@ -2464,7 +2406,14 @@ internal sealed partial class MainWindow : Window
                 SetState(_state);
         });
         splitGraph.ToggleType = MenuItemToggleType.CheckBox;
+        var onlyQuantitative = CommandItem("Only _Quantitative", null, () =>
+        {
+            Settings.Default.ShowQuantitativeOnly = !Settings.Default.ShowQuantitativeOnly;
+            RefreshViews();
+        });
+        onlyQuantitative.ToggleType = MenuItemToggleType.CheckBox;
         transitions.Items.Add(new Separator());
+        transitions.Items.Add(onlyQuantitative);
         transitions.Items.Add(splitGraph);
         transitions.SubmenuOpened += (_, _) =>
         {
@@ -2481,8 +2430,16 @@ internal sealed partial class MainWindow : Window
                 item.Item.IsChecked = item.Display == Settings.Default.ShowTransitionGraphs;
             }
             splitGraph.IsChecked = ChromatogramView.SplitGraph;
+            onlyQuantitative.IsChecked = Settings.Default.ShowQuantitativeOnly;
         };
         return transitions;
+    }
+
+    // Draws the graphs and reports again after a change of the settings they are drawn by
+    private void RefreshViews()
+    {
+        if (_state != null)
+            SetState(_state);
     }
 
     private (MenuItem Item, string Display) AllIonsItem(string header, string display)

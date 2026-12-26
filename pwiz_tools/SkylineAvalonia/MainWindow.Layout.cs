@@ -640,25 +640,48 @@ internal sealed partial class MainWindow
         string? viewFile = path != null ? SkylineViewFile.GetViewFile(path) : null;
         if (viewFile != null && File.Exists(viewFile))
         {
-            try
-            {
-                ViewLayout layout;
-                using (var stream = File.OpenRead(viewFile))
-                    layout = ViewLayout.Read(stream);
-                LoadWindowLayout(layout, document);
+            // As SkylineWindow.UpdateGraphUI's message for a layout it cannot load
+            if (TryLoadLayoutFile(viewFile, document, "Rename or delete this file to restore the default layout."))
                 return;
-            }
-            catch (Exception x) when (x is IOException or InvalidDataException or UnauthorizedAccessException or System.Xml.XmlException)
-            {
-                // As SkylineWindow.UpdateGraphUI's message for a layout it cannot load
-                _ = MessageDialog.ShowAsync(this, string.Join(Environment.NewLine,
-                    string.Format("Failure attempting to load the window layout file {0}.", viewFile),
-                    "Rename or delete this file to restore the default layout.", x.Message), AppName);
-            }
         }
         _layoutPassengers.Clear();
         _summaryLabelLayouts.Clear();
         ShowNewChromatogramGraphs(null, document);
+    }
+
+    /// <summary>As SkylineWindow.ImportLayout: arranges the windows as a ".sky.view" file does, or says why it cannot.</summary>
+    public void ImportLayout(string viewFile, SrmDocument document)
+    {
+        TryLoadLayoutFile(viewFile, document, null);
+    }
+
+    /// <summary>As SkylineWindow.ExportLayout: writes the layout of the windows to a ".sky.view" file.</summary>
+    public void ExportLayout(string viewFile)
+    {
+        var layout = SaveWindowLayout();
+        using var stream = File.Create(viewFile);
+        layout.Write(stream);
+    }
+
+    // The windows open stay as they are when the file cannot be read
+    private bool TryLoadLayoutFile(string viewFile, SrmDocument document, string? advice)
+    {
+        try
+        {
+            ViewLayout layout;
+            using (var stream = File.OpenRead(viewFile))
+                layout = ViewLayout.Read(stream);
+            LoadWindowLayout(layout, document);
+            return true;
+        }
+        catch (Exception x) when (x is IOException or InvalidDataException or UnauthorizedAccessException or System.Xml.XmlException)
+        {
+            _ = MessageDialog.ShowAsync(this, string.Join(Environment.NewLine, new[]
+            {
+                string.Format("Failure attempting to load the window layout file {0}.", viewFile), advice, x.Message,
+            }.Where(line => line != null)), AppName);
+            return false;
+        }
     }
 
     /// <summary>As SkylineWindow.SaveLayout: writes the layout beside the document saved, so either Skyline shows it next time.</summary>
@@ -666,9 +689,7 @@ internal sealed partial class MainWindow
     {
         try
         {
-            var layout = SaveWindowLayout();
-            using var stream = File.Create(SkylineViewFile.GetViewFile(documentPath));
-            layout.Write(stream);
+            ExportLayout(SkylineViewFile.GetViewFile(documentPath));
         }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException)
         {

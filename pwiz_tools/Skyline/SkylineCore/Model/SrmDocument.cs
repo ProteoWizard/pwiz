@@ -1291,6 +1291,48 @@ namespace pwiz.Skyline.Model
                 settings.PeptideSettings.Modifications.ChangeHasHeavyModifications(hasHeavyModifications)));
         }
 
+        /// <summary>
+        /// Adds the targets, and the results as <paramref name="resultsAction"/> says, of Skyline document files after
+        /// the target at <paramref name="to"/>. Gives this document when canceled.
+        /// </summary>
+        public SrmDocument ImportDocumentFiles(ILongWaitBroker longWaitBroker,
+                                               IList<string> filePaths,
+                                               MeasuredResults.MergeAction resultsAction,
+                                               bool mergePeptides,
+                                               PeptideLibraries.FindLibrary findLibrary,
+                                               IdentityPath to,
+                                               out IdentityPath firstAdded)
+        {
+            firstAdded = null;
+
+            var docResult = this;
+            IdentityPath first = null;
+            for (int i = 0; i < filePaths.Count; i++)
+            {
+                var filePath = filePaths[i];
+                if (longWaitBroker != null)
+                {
+                    if (longWaitBroker.IsCanceled || longWaitBroker.IsDocumentChanged(this))
+                        return this;
+                    longWaitBroker.ProgressValue = i * 100 / filePaths.Count;
+                    longWaitBroker.Message = string.Format(Resources.SkylineWindow_ImportFiles_Importing__0__, Path.GetFileName(filePath));
+                }
+
+                using (var reader = new StreamReader(PathEx.SafePath(filePath)))
+                {
+                    docResult = docResult.ImportDocumentXml(reader, filePath, resultsAction, mergePeptides, findLibrary, to,
+                        out var firstAddedForFile, out var nextAdd, false);
+                    // Add the next document at the specified location
+                    to = nextAdd;
+                    // Store the first added node only for the first document
+                    if (first == null)
+                        first = firstAddedForFile;
+                }
+            }
+            firstAdded = first;
+            return docResult;
+        }
+
         public SrmDocument ImportDocumentXml(TextReader reader,
                                              string filePath,
                                              MeasuredResults.MergeAction resultsAction,

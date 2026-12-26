@@ -25,9 +25,11 @@ using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using pwiz.Common.Collections;
+using pwiz.Common.PeakFinding;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results.Spectra;
+using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Model.Themes;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util;
@@ -65,6 +67,9 @@ namespace pwiz.Skyline.Model.Results
         /// as a derivative. Summed step totals are always interpolated.
         /// </summary>
         public TransformChrom Transform { get; set; } = TransformChrom.raw;
+
+        /// <summary>Whether transitions that are not used for quantification are left out.</summary>
+        public bool QuantitativeOnly { get; set; }
 
         public GraphStatus Status { get; private set; }
 
@@ -252,6 +257,7 @@ namespace pwiz.Skyline.Model.Results
             for (int i = 0; i < curves.Count; i++)
             {
                 var curve = curves[i];
+                curve.IsQuantitative = transitions[i].IsQuantitative(Document.Settings);
                 if (curve.Chromatogram == null)
                     continue;
                 var labels = new List<ChromatogramPeakLabel>();
@@ -261,6 +267,7 @@ namespace pwiz.Skyline.Model.Results
                     // The integrated peak's dot-product is of interest only beside another peak's
                     AddPeakLabel(labels, curve, peak.StartRetentionTime, peak.EndRetentionTime, peak.MassError,
                         annotations.DotProducts != null ? annotations.BestDotProduct : 0, annotations, null);
+                    curve.OriginalPeakBounds = GetOriginalPeakBounds(curve.Chromatogram, peak);
                 }
                 var flags = annotations.GetAnnotationFlags(i);
                 for (int peakIndex = 0; peakIndex < flags.Length; peakIndex++)
@@ -274,6 +281,7 @@ namespace pwiz.Skyline.Model.Results
                 curve.PeakLabels = ImmutableList.ValueOf(labels);
                 if (curve.IsSelected)
                 {
+                    curve.RawTimePeak = annotations.QuantitativePeak ?? annotations.NonQuantitativePeak;
                     curve.ShadedPoints = ChromatogramPeakAnnotations.GetShadedPoints(curve.Chromatogram, annotations.BestPeak);
                     if (curve.ShadedPoints != null)
                     {
@@ -282,7 +290,23 @@ namespace pwiz.Skyline.Model.Results
                     }
                 }
             }
+            if (QuantitativeOnly)
+                curves.RemoveAll(curve => !curve.IsQuantitative);
             return curves;
+        }
+
+        /// <summary>
+        /// The boundaries of the peak chosen when the chromatogram was extracted, where the user has since given the
+        /// peak others, or null.
+        /// </summary>
+        private static PeakBounds GetOriginalPeakBounds(ChromatogramInfo chromatogram, TransitionChromInfo peak)
+        {
+            if (!peak.IsUserModified || chromatogram.BestPeakIndex < 0)
+                return null;
+            var originalPeak = chromatogram.GetPeak(chromatogram.BestPeakIndex);
+            if (originalPeak.StartTime == peak.StartRetentionTime && originalPeak.EndTime == peak.EndRetentionTime)
+                return null;
+            return new PeakBounds(originalPeak.StartTime, originalPeak.EndTime);
         }
 
         private static void AddPeakLabel(List<ChromatogramPeakLabel> labels, ChromatogramCurve curve, double startTime, double endTime,
@@ -834,8 +858,11 @@ namespace pwiz.Skyline.Model.Results
             ChromatogramGroupInfo groupInfo, float tolerance, Color color)
         {
             TimeIntensities sum = null;
+            bool anyQuantitative = group.Transitions.Any(transition => transition.IsQuantitative(Document.Settings));
             foreach (var transition in transitions)
             {
+                if (anyQuantitative && !transition.IsQuantitative(Document.Settings))
+                    continue;
                 var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, Transform)?.TimeIntensities;
                 if (timeIntensities == null)
                     continue;
@@ -961,6 +988,18 @@ namespace pwiz.Skyline.Model.Results
 
         /// <summary>The intensity up to which the shaded peak is background, or null when none is subtracted.</summary>
         public float? BackgroundLevel { get; set; }
+
+        /// <summary>Whether the transition is used for quantification, true for a curve of several.</summary>
+        public bool IsQuantitative { get; set; } = true;
+
+        /// <summary>
+        /// The boundaries of the peak chosen when the chromatogram was extracted, for the curve labeled with the
+        /// integrated peak where the user has moved it, else null.
+        /// </summary>
+        public PeakBounds OriginalPeakBounds { get; set; }
+
+        /// <summary>The integrated peak whose measured points can be marked, for the curve picked out, else null.</summary>
+        public RetentionTimeValues RawTimePeak { get; set; }
     }
 
     /// <summary>

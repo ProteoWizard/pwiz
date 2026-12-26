@@ -48,6 +48,12 @@ internal sealed class HelpMenu
         help.Items.Add(LinkItem("_Videos", @"https://skyline.ms/videos.url"));
         help.Items.Add(LinkItem("_Webinars", @"https://skyline.ms/webinars.url"));
         var documentation = new MenuItem { Header = "_Documentation" };
+        documentation.Items.Add(PageItem("_Reports", () => _mainWindow.Document is { } document
+            ? HelpDocumentation.WriteReports(document, _mainWindow.DocumentWindow, _mainWindow.ModeUI)
+            : null));
+        documentation.Items.Add(PageItem("_Command Line", HelpDocumentation.WriteCommandLine));
+        documentation.Items.Add(PageItem("_Keyboard Shortcuts",
+            () => help.Parent is Menu menu ? HelpDocumentation.WriteKeyboardShortcuts(menu) : null));
         documentation.Items.Add(LinkItem("_Other", @"https://skyline.ms/docs.url"));
         help.Items.Add(documentation);
         help.Items.Add(new Separator());
@@ -58,6 +64,25 @@ internal sealed class HelpMenu
         about.Click += (_, _) => _ = new AboutDlg().ShowDialog(_mainWindow);
         help.Items.Add(about);
         return help;
+    }
+
+    // Opens a page written when the item is chosen, which can fail to be
+    private MenuItem PageItem(string header, Func<string?> writePage)
+    {
+        var item = new MenuItem { Header = header };
+        item.Click += (_, _) =>
+        {
+            try
+            {
+                if (writePage() is { } path)
+                    OpenLink(_mainWindow, path);
+            }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException)
+            {
+                _ = MessageDialog.ShowAsync(_mainWindow, x.Message, MainWindow.AppName);
+            }
+        };
+        return item;
     }
 
     private MenuItem LinkItem(string header, string url)

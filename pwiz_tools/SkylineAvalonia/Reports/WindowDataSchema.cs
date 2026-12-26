@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using pwiz.Common.DataBinding;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
@@ -33,8 +34,8 @@ internal sealed class WindowDataSchema : SkylineDataSchema
 {
     private readonly ISkylineDocumentWindow _window;
 
-    public WindowDataSchema(SrmDocument document, ISkylineDocumentWindow window)
-        : base(Container(document), GetLocalizedSchemaLocalizer())
+    public WindowDataSchema(SrmDocument document, ISkylineDocumentWindow window, DataSchemaLocalizer? localizer = null)
+        : base(Container(document), localizer ?? GetLocalizedSchemaLocalizer())
     {
         _window = window;
     }

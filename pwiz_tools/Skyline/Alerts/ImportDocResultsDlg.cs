@@ -25,7 +25,7 @@ using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Alerts
 {
-    public partial class ImportDocResultsDlg : FormEx, IAuditLogModifier<ImportDocResultsDlg.ImportDocResultsSettings>
+    public partial class ImportDocResultsDlg : FormEx, IAuditLogModifier<ImportDocResultsSettings>
     {
         public ImportDocResultsDlg(bool canImportResults)
         {
@@ -38,55 +38,7 @@ namespace pwiz.Skyline.Alerts
 
         public ImportDocResultsSettings FormSettings
         {
-            get { return new ImportDocResultsSettings(this); }
-        }
-
-        public class ImportDocResultsSettings : AuditLogOperationSettings<ImportDocResultsSettings>, IAuditLogComparable
-        {
-            private readonly MeasuredResults.MergeAction _action;
-            private bool _mergeOverride;
- 
-            public ImportDocResultsSettings(ImportDocResultsDlg dlg) : this(dlg.Action, dlg.IsMergePeptides)
-            {
-            }
-
-            public ImportDocResultsSettings(MeasuredResults.MergeAction action, bool mergePeptides)
-            {
-                _action = action;
-                MergePeptides = mergePeptides;
-            }
-
-            [Track]
-            public bool Remove
-            {
-                get { return !_mergeOverride && _action == MeasuredResults.MergeAction.remove; }
-            }
-
-            [Track]
-            public bool MergeName
-            {
-                get { return !_mergeOverride && _action == MeasuredResults.MergeAction.merge_names; }
-            }
-
-            [Track]
-            public bool MergeOrder
-            {
-                get { return !_mergeOverride && _action == MeasuredResults.MergeAction.merge_indices; }
-            }
-
-            [Track]
-            public bool AddNew
-            {
-                get { return !_mergeOverride && _action == MeasuredResults.MergeAction.add; }
-            }
-
-            [Track(ignoreDefaultParent:true)]
-            public bool MergePeptides { get; private set; }
-
-            public object GetDefaultObject(ObjectInfo<object> info)
-            {
-                return new ImportDocResultsSettings(MeasuredResults.MergeAction.remove, false) {_mergeOverride = true};
-            }
+            get { return new ImportDocResultsSettings(Action, IsMergePeptides); }
         }
 
         public bool CanImportResults { get; private set; }

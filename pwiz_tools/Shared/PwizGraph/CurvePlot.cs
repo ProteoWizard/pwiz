@@ -52,6 +52,9 @@ public sealed class CurvePlot : IPlottable
     /// <summary>The width of the line or sticks in pixels.</summary>
     public float LineWidth { get; set; } = 1;
 
+    /// <summary>Whether the line is dotted rather than solid.</summary>
+    public bool IsDotted { get; set; }
+
     /// <summary>The color the area between the line and zero is filled with, or null for no fill.</summary>
     public AvaloniaColor? FillColor { get; set; }
 
@@ -130,6 +133,8 @@ public sealed class CurvePlot : IPlottable
             StrokeWidth = LineWidth,
             IsAntialias = true,
         };
+        using var dots = IsDotted ? SKPathEffect.CreateDash(new[] { LineWidth, LineWidth * 2 }, 0) : null;
+        paint.PathEffect = dots;
         rp.Canvas.DrawPath(path, paint);
     }
 
