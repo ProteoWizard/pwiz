@@ -58,7 +58,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
     public enum DisplayTypeChrom { single, precursors, products, all, total, base_peak, tic, qc }
 
-    public partial class GraphChromatogram : DockableFormEx, IGraphContainer
+    public partial class GraphChromatogram : DockableFormEx, IGraphContainer, IUpdatesAsynchronously
     {
         private Receiver<ImputedBoundsParameter, ImputedPeak> _imputedBoundsReceiver;
         private ImputedPeak _imputedPeak;
@@ -239,6 +239,11 @@ namespace pwiz.Skyline.Controls.Graphs
                     UpdateUI(false);
                 }
             }
+        }
+
+        public bool IsComplete
+        {
+            get { return _imputedBoundsReceiver?.IsProcessing() != true; }
         }
 
         public ImputedPeak ExemplaryPeak

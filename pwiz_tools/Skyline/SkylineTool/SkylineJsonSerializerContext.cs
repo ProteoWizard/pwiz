@@ -50,6 +50,7 @@ namespace SkylineTool
     [JsonSerializable(typeof(DocumentStatus))]
     [JsonSerializable(typeof(FormInfo[]))]
     [JsonSerializable(typeof(ImageBytesMetadata))]
+    [JsonSerializable(typeof(JobInfo[]))]
     [JsonSerializable(typeof(LocationEntry[]))]
     [JsonSerializable(typeof(ReportDocTopicDetail))]
     [JsonSerializable(typeof(ReportDocTopicSummary[]))]

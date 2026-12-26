@@ -1540,7 +1540,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
         }
 
-        // ILongWaitForm: the wizard is "busy" (and the connector's no-progress watchdog must not trip) while it
+        // ILongWaitForm: the wizard is "busy" (and the connector waits for it) while it
         // is driving a long-running background operation in its own progress display rather than a LongWaitDlg.
         public virtual bool IsBusy => false;
 

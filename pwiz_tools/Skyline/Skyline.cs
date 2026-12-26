@@ -528,8 +528,17 @@ namespace pwiz.Skyline
         {
             get
             {
-                return !DiscardChanges && _documentUI != null && _savedVersion != _documentUI.UserRevisionIndex;
+                return _documentUI != null && HasUnsavedChanges(_documentUI);
             }
+        }
+
+        /// <summary>
+        /// True if the document, which is or was in this window, differs from what was last opened or saved.
+        /// This can be called on any thread.
+        /// </summary>
+        public bool HasUnsavedChanges(SrmDocument document)
+        {
+            return !DiscardChanges && _savedVersion != document.UserRevisionIndex;
         }
 
         public bool IsClosing { get { return _closing; } }
@@ -1116,7 +1125,20 @@ namespace pwiz.Skyline
         {
             e.Cancel = false;
 
+            // The jobs are not stopped until after the offer to save, because the user can still cancel there
+            if (!AskToStopBackgroundJobs())
+            {
+                e.Cancel = true;
+                return;
+            }
+
             if (!CheckSaveDocument())
+            {
+                e.Cancel = true;
+                return;
+            }
+
+            if (!StopBackgroundJobs())
             {
                 e.Cancel = true;
                 return;
@@ -2855,6 +2877,68 @@ namespace pwiz.Skyline
             ShowImmediateWindow();
         }
 
+        private void runningJobsMenuItem_Click(object sender, EventArgs e)
+        {
+            ShowRunningJobsDlg();
+        }
+
+        private void statusGeneral_DoubleClick(object sender, EventArgs e)
+        {
+            ShowRunningJobsDlg();
+        }
+
+        public void ShowRunningJobsDlg()
+        {
+            using (var dlg = new RunningJobsDlg())
+            {
+                dlg.ShowDialog(this);
+            }
+        }
+
+        /// <summary>
+        /// Asks whether to stop the background jobs which are still running. Returns false to stay in Skyline.
+        /// </summary>
+        private bool AskToStopBackgroundJobs()
+        {
+            // Do not ask again about jobs which have already been asked to stop
+            var uncanceled = BackgroundJobs.Running.Where(job => !BackgroundJobs.IsCancelRequested(job.JobId)).ToArray();
+            if (uncanceled.Length == 0)
+            {
+                return true;
+            }
+
+            string message = uncanceled.Length == 1
+                ? string.Format(
+                    SkylineResources.SkylineWindow_AskToStopBackgroundJobs_Background_jobs_must_be_stopped_before_exiting___0__is_still_running__Do_you_want_to_stop_it_,
+                    uncanceled[0].Description)
+                : string.Format(
+                    SkylineResources.SkylineWindow_AskToStopBackgroundJobs_Background_jobs_must_be_stopped_before_exiting__Do_you_want_to_stop_the__0__jobs_that_are_still_running_,
+                    uncanceled.Length);
+            return MultiButtonMsgDlg.Show(this, message, MessageBoxButtons.OKCancel) == DialogResult.OK;
+        }
+
+        /// <summary>
+        /// Stops the background jobs, including any which start in the meantime, and waits for them to end. Returns false
+        /// to stay in Skyline because the user cancelled the wait.
+        /// </summary>
+        private bool StopBackgroundJobs()
+        {
+            if (!BackgroundJobs.CancelAll())
+            {
+                return true;
+            }
+            using var longWaitDlg = new LongWaitDlg();
+            longWaitDlg.Message = SkylineResources.SkylineWindow_WaitForBackgroundJobs_Waiting_for_background_jobs_to_end;
+            longWaitDlg.PerformWork(this, 500, (ILongWaitBroker broker) =>
+            {
+                while (!broker.IsCanceled && BackgroundJobs.CancelAll())
+                {
+                    Thread.Sleep(100);
+                }
+            });
+            return !longWaitDlg.IsCanceled;
+        }
+
         public void ShowImmediateWindow()
         {
             if (_immediateWindow != null)
@@ -4124,6 +4208,20 @@ namespace pwiz.Skyline
                 }
             }
             return statusGeneral.Text.Contains(start) && statusGeneral.Text.Contains(end);
+        }
+
+        /// <summary>
+        /// A copy of the progress which is being reported: what the status bar is showing, and everything queued behind it.
+        /// </summary>
+        public IProgressStatus[] ProgressStatuses
+        {
+            get
+            {
+                lock (_listProgress)
+                {
+                    return _listProgress.ToArray();
+                }
+            }
         }
 
         public int StatusBarHeight { get { return statusStrip.Height; } }

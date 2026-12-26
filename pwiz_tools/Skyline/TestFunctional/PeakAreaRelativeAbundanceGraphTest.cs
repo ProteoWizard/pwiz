@@ -60,7 +60,7 @@ namespace pwiz.SkylineTestFunctional
                 SkylineWindow.ShowPeakAreaRelativeAbundanceGraph();
             });
             var graphPane = FindGraphPane();
-            WaitForConditionUI(() => graphPane.IsComplete);
+            WaitForGraphs();
             RunUI(() =>
             {
                 Assert.IsNotNull(graphPane);
@@ -74,7 +74,7 @@ namespace pwiz.SkylineTestFunctional
                 // Verify that setting the targets to Proteins or Peptides produces the correct number of points
                 SkylineWindow.SetAreaProteinTargets(true);
             });
-            WaitForConditionUI(() => graphPane.IsComplete);
+            WaitForGraphs();
             RunUI(() =>
             {
                 Assert.AreEqual(48, graphPane.CurveList.Sum(curve => curve.NPts));
@@ -82,7 +82,7 @@ namespace pwiz.SkylineTestFunctional
                 Assert.AreEqual(0, graphPane.CachedNodeCount, "Switching to protein mode should trigger full calculation");
                 SkylineWindow.SetAreaProteinTargets(false);
             });
-            WaitForConditionUI(() => graphPane.IsComplete);
+            WaitForGraphs();
             RunUI(() =>
             {
                 Assert.AreEqual(125, graphPane.CurveList.Sum(curve => curve.NPts));
@@ -92,7 +92,7 @@ namespace pwiz.SkylineTestFunctional
                 // Verify that excluding peptide lists reduces the number of points
                 SkylineWindow.SetExcludePeptideListsFromAbundanceGraph(true);
             });
-            WaitForConditionUI(() => graphPane.IsComplete);
+            WaitForGraphs();
             RunUI(() =>
             {
                 Assert.AreEqual(45, graphPane.CurveList.Sum(curve => curve.NPts));
@@ -268,7 +268,7 @@ namespace pwiz.SkylineTestFunctional
 
             // === Test 1: Protein mode - delete a peptide, verify incremental update ===
             RunUI(() => SkylineWindow.SetAreaProteinTargets(true));
-            WaitForConditionUI(() => pane.IsComplete);
+            WaitForGraphs();
 
             int originalProteinCount = 0;
             RunUI(() =>
@@ -287,7 +287,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Delete the selected peptide
             RunUI(SkylineWindow.EditDelete);
-            WaitForConditionUI(() => pane.IsComplete);
+            WaitForGraphs();
 
             RunUI(() =>
             {
@@ -305,7 +305,7 @@ namespace pwiz.SkylineTestFunctional
 
             // === Test 2: Undo - verify incremental update restores protein ===
             RunUI(SkylineWindow.Undo);
-            WaitForConditionUI(() => pane.IsComplete);
+            WaitForGraphs();
 
             RunUI(() =>
             {
@@ -322,7 +322,7 @@ namespace pwiz.SkylineTestFunctional
 
             // === Test 3: Peptide mode - delete multiple disjoint peptides, verify incremental update ===
             RunUI(() => SkylineWindow.SetAreaProteinTargets(false));
-            WaitForConditionUI(() => pane.IsComplete);
+            WaitForGraphs();
 
             int originalPeptideCount = 0;
             const int peptidesToDelete = 4;
@@ -347,7 +347,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Delete the selected peptides
             RunUI(SkylineWindow.EditDelete);
-            WaitForConditionUI(() => pane.IsComplete);
+            WaitForGraphs();
 
             RunUI(() =>
             {
@@ -373,7 +373,7 @@ namespace pwiz.SkylineTestFunctional
                        GraphDataCachingReceiver.EndTrackCaching))
             {
                 RunUI(SkylineWindow.Undo);
-                WaitForConditionUI(() => pane.IsComplete);
+                WaitForGraphs();
                 undoCachedResults = GraphDataCachingReceiver.CachedSinceTracked.ToList();
             }
 
@@ -424,7 +424,6 @@ namespace pwiz.SkylineTestFunctional
                 SkylineWindow.Document.GetPathTo((int)SrmDocument.Level.Molecules, 0));
             RunUI(SkylineWindow.EditDelete);
             WaitForGraphs();
-            WaitForConditionUI(() => pane.IsComplete);
 
             RunUI(() =>
             {
@@ -441,7 +440,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Undo the delete so we have all peptides again (still in EQUALIZE_MEDIANS mode)
             RunUI(SkylineWindow.Undo);
-            WaitForConditionUI(() => pane.IsComplete);
+            WaitForGraphs();
 
             // === Test 5c: Change to GLOBAL_STANDARDS and add new global standard ===
             // The document has VVLSGSDATLAYSAFK already marked as a global standard.
@@ -462,7 +461,6 @@ namespace pwiz.SkylineTestFunctional
             FindNode("HLNGFSVPR");
             RunUI(() => SkylineWindow.SetStandardType(StandardType.GLOBAL_STANDARD));
             WaitForGraphs();
-            WaitForConditionUI(() => pane.IsComplete);
 
             RunUI(() =>
             {
@@ -477,7 +475,7 @@ namespace pwiz.SkylineTestFunctional
             // Undo both changes (global standard annotation and normalization method)
             RunUI(SkylineWindow.Undo);
             RunUI(SkylineWindow.Undo);
-            WaitForConditionUI(() => pane.IsComplete);
+            WaitForGraphs();
 
             // === Test 6: Reopen document - verify document ID change triggers full recalculation ===
             // This tests the "document identity changed" branch in CleanCacheForIncrementalUpdates
@@ -498,7 +496,7 @@ namespace pwiz.SkylineTestFunctional
 
                 // Get the new graph pane (old one was disposed when document closed)
                 pane = FindGraphPane();
-                WaitForConditionUI(() => pane.IsComplete);
+                WaitForGraphs();
                 reopenCachedResults = GraphDataCachingReceiver.CachedSinceTracked.ToList();
             }
 
@@ -559,7 +557,6 @@ namespace pwiz.SkylineTestFunctional
             });
             // Wait for graph update timer to fire, triggering the new calculation
             WaitForGraphs();
-            WaitForConditionUI(() => pane.IsComplete);
         }
     }
 }

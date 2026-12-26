@@ -34,7 +34,7 @@ using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Graphs
 {
-    public partial class GraphSummary : DockableFormEx, IUpdatable, IMultipleViewProvider
+    public partial class GraphSummary : DockableFormEx, IUpdatable, IMultipleViewProvider, IUpdatesAsynchronously
     {
         private const string FONT_FACE = "Arial";
 
@@ -287,6 +287,11 @@ namespace pwiz.Skyline.Controls.Graphs
                 graphControl.MasterPane.PaneList.Clear();
                 graphControl.MasterPane.PaneList.AddRange(value);
             }
+        }
+
+        public bool IsComplete
+        {
+            get { return GraphPanes.OfType<IUpdatesAsynchronously>().All(pane => pane.IsComplete); }
         }
 
         public bool TryGetGraphPane<TPane>(out TPane pane) where TPane : class

@@ -233,7 +233,6 @@ namespace pwiz.Common.SystemUtil.Caching
                     {
                         try
                         {
-                            Cache.IncrementWaitingCount();
                             object value = Key.Producer.ProduceResult(progressCallback, Key.WorkParameter,
                                 _dependencyResultValues);
                             NotifyResultAvailable(ProductionResult.Success(value));
@@ -242,27 +241,11 @@ namespace pwiz.Common.SystemUtil.Caching
                         {
                             NotifyResultAvailable(ProductionResult.Error(ex));
                         }
-                        finally
-                        {
-                            Cache.DecrementWaitingCount();
-                        }
                     });
                 }
             }
 
             public ProductionResult Result { get; private set; }
-
-            public bool HasPendingNotifications
-            {
-                get
-                {
-                    lock (Cache)
-                    {
-                        return _listeners.Any(listener => listener.HasPendingNotifications);
-                    }
-
-                }
-            }
 
             public void OnProductStatusChanged(WorkOrder key, int progress)
             {
@@ -285,29 +268,6 @@ namespace pwiz.Common.SystemUtil.Caching
             }
             
             public int ProgressValue { get; private set; }
-        }
-
-        public bool IsWaiting()
-        {
-            lock (this)
-            {
-                return _waitingCount != 0 || _entries.Values.Any(entry=>entry.HasPendingNotifications);
-            }
-        }
-
-        private int _waitingCount;
-        public int GetWaitingCount()
-        {
-            return _waitingCount;
-        }
-        public void IncrementWaitingCount()
-        {
-            Interlocked.Increment(ref _waitingCount);
-        }
-
-        public void DecrementWaitingCount()
-        {
-            Interlocked.Decrement(ref _waitingCount);
         }
     }
 }

@@ -641,7 +641,7 @@ namespace pwiz.SkylineTestUtil
         public static void CheckFullScanSelection(string graphName, double x, double y, PaneKey? paneKey = null, double? titleTime = null)
         {
             var graphChromatogram = GetGraphChrom(graphName);
-            WaitForConditionUI(() => SkylineWindow.GraphFullScan != null && SkylineWindow.GraphFullScan.IsLoaded);
+            WaitForConditionUI(() => SkylineWindow.GraphFullScan != null && SkylineWindow.GraphFullScan.IsComplete);
             if (titleTime.HasValue)
             {
                 // Good idea to check the title for a tutorial screenshot

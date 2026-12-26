@@ -23,12 +23,13 @@ using System.Globalization;
 using System.Windows.Forms;
 using pwiz.Common.SystemUtil.Caching;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.UtilUI;
 using ZedGraph;
 using Settings = pwiz.Skyline.Controls.Graphs.DetectionsGraphController.Settings;
 
 namespace pwiz.Skyline.Controls.Graphs
 {
-    public abstract class DetectionsPlotPane : SummaryReplicateGraphPane
+    public abstract class DetectionsPlotPane : SummaryReplicateGraphPane, IUpdatesAsynchronously
     {
         protected Receiver<DetectionPlotData.WorkOrderParam, DetectionPlotData> Receiver;
 
@@ -61,6 +62,11 @@ namespace pwiz.Skyline.Controls.Graphs
 
             Receiver = DetectionPlotData.PRODUCER.RegisterCustomer(graphSummary, OnResultsAvailable);
             Receiver.ProgressChange += UpdateProgressHandler;
+        }
+
+        public bool IsComplete
+        {
+            get { return !Receiver.IsProcessing(); }
         }
 
         public void UpdateProgressHandler()

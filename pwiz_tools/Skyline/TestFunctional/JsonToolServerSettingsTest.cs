@@ -23,6 +23,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Collections;
 using pwiz.Skyline;
@@ -59,7 +60,7 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => SkylineWindow.SetUIMode(SrmDocument.DOCUMENT_TYPE.proteomic));
 
             string testGuid = @"test-" + Guid.NewGuid();
-            var server = new JsonToolServer(testGuid);
+            var server = new JsonToolServer(new JsonRpcDispatcher(testGuid), CancellationToken.None);
 
             TestSettingsLists(server);
             TestAddSettingsListItem(server);

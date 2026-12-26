@@ -23,6 +23,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline;
@@ -48,7 +49,8 @@ namespace pwiz.SkylineTestUtil
         /// The running JSON tool service -- the same <see cref="IJsonToolService"/> an external MCP client
         /// drives. Call <see cref="StartToolService"/> once (e.g. at the top of DoTest) before using it.
         /// </summary>
-        protected IJsonToolService McpConnector => Program.MainJsonToolServer;
+        protected IJsonToolService McpConnector =>
+            new JsonToolServer(Program.MainJsonRpcDispatcher, CancellationToken.None);
 
         /// <summary>
         /// Starts the in-process JSON tool service (idempotent) and publishes its connection-*.json discovery
@@ -66,7 +68,7 @@ namespace pwiz.SkylineTestUtil
                 // grabbing a form image while working out how to drive a step.
                 Settings.Default.AllowMcpScreenCapture = true;
                 Program.StartToolService();
-                Program.MainJsonToolServer.WriteConnectionInfo();
+                Program.MainJsonRpcDispatcher.WriteConnectionInfo();
             });
         }
 

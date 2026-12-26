@@ -1,6 +1,5 @@
 using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.Skyline.Controls;
-using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
 using SkylineTool;
 using System;
@@ -107,10 +106,6 @@ namespace pwiz.Skyline.ToolsUI
         /// the caller, who must drive it. A transient one is ridden through -- waiting for it is the right thing to
         /// do, because it will finish on its own.</para></summary>
         public abstract bool IsTransient { get; }
-        /// <summary>Whether this is a progress form actively reporting work in flight (an
-        /// <see cref="ILongWaitForm"/> mid-operation). It is what tells the message-loop watchdog that a wait is
-        /// getting somewhere -- work IS advancing -- rather than stuck; false for a native dialog.</summary>
-        public abstract bool IsProgressing { get; }
         /// <summary>The detailed message this form shows when it blocks the UI: a managed form's composed alert
         /// text (CommonFormEx.DetailedMessage) else its caption; a native dialog's message-body text else its
         /// caption. Read on the owning UI thread for a managed form.</summary>

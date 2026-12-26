@@ -28,6 +28,8 @@ namespace pwiz.Skyline.UtilUI
     /// <summary>
     /// Wrapper around LongWaitDlg which allows running cancellable actions on the event thread.
     /// The LongWaitDlg gets created and displayed on a background thread.
+    /// <para>While the action occupies the main window's thread it is also one of the <see cref="BackgroundJobs"/>,
+    /// so that it can be cancelled without that thread, which nothing else can use until the action ends.</para>
     /// </summary>
     public class LongOperationRunner
     {
@@ -64,6 +66,7 @@ namespace pwiz.Skyline.UtilUI
         private void RunOnThisThread(Action<ILongWaitBroker> performWork)
         {
             LongWaitDlg longWaitDlg = null;
+            string jobDescription = null;
             ProgressWaitBroker progressWaitBroker;
             AutoResetEvent dlgCreated = new AutoResetEvent(false);
             AutoResetEvent workFinished = new AutoResetEvent(false);
@@ -75,6 +78,7 @@ namespace pwiz.Skyline.UtilUI
                     using (longWaitDlg = new BackgroundThreadLongWaitDlg())
                     {
                         InitLongWaitDlg(longWaitDlg);
+                        jobDescription = longWaitDlg.Text;
                         longWaitDlg.ShowInTaskbar = true;
                         if (ParentControl != null)
                         {
@@ -105,6 +109,13 @@ namespace pwiz.Skyline.UtilUI
             dlgCreated.Dispose();
             try
             {
+                // Only on the main window's thread: from any other, reporting the job could wait for that thread
+                bool isMainThread = Program.MainWindow is { InvokeRequired: false };
+                using var job = isMainThread ? BackgroundJobs.Start(jobDescription) : null;
+                if (job != null)
+                {
+                    longWaitDlg.ReportToJob(job);
+                }
                 performWork(longWaitDlg);
             }
             finally

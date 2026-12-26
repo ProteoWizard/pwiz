@@ -34,7 +34,7 @@ using ZedGraph;
 
 namespace pwiz.Skyline.Controls.GroupComparison
 {
-    public partial class FoldChangeForm : DockableFormEx
+    public partial class FoldChangeForm : DockableFormEx, IUpdatesAsynchronously
     {
         private IDocumentUIContainer _documentContainer;
         private string _groupComparisonName;

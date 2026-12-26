@@ -562,6 +562,8 @@ namespace pwiz.Skyline.Model
                 using (var saver = new FileSaver(SharedPath))
                 {
                     zip.Save(saver.SafeName, SrmDocumentSharing_SaveProgress);
+                    if (ProgressMonitor.IsCanceled)
+                        throw new OperationCanceledException();
                     ProgressMonitor.UpdateProgress(_progressStatus.Complete());
                     saver.Commit(null);
                 }

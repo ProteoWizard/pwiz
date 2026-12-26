@@ -20,6 +20,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.Skyline.Model.Util.Extensions;
@@ -95,9 +96,15 @@ namespace pwiz.Skyline.ToolsUI
                     ? new NativeTextBox(fileNameEdit, CancellationToken, @"File name")
                     : child;
             }
-            var addressBar = FindDescendant(ADDRESS_BAR_CLASS, ADDRESS_BAR_ID);
-            if (addressBar != IntPtr.Zero)
-                yield return new NativeAddressBar(addressBar, CancellationToken);
+            var addressBar = FindAddressBar();
+            if (addressBar != null)
+                yield return addressBar;
+        }
+
+        private NativeAddressBar FindAddressBar()
+        {
+            var hwnd = FindDescendant(ADDRESS_BAR_CLASS, ADDRESS_BAR_ID);
+            return hwnd == IntPtr.Zero ? null : new NativeAddressBar(hwnd, CancellationToken);
         }
 
         /// <summary>
@@ -161,6 +168,46 @@ namespace pwiz.Skyline.ToolsUI
         public ActionResult Accept()
         {
             return PerformAction(() => UiActions.Click.InvokeNow(AcceptButton, null));
+        }
+
+        /// <summary>Accepts by clicking the commit button. A posted Enter is NOT reliable here: on the multiselect Open
+        /// dialog a single typed file name raises the combo's autocomplete drop-down, which swallows the Enter. OkDialog
+        /// SENDS the click on the dialog's own thread and waits for the dialog to close -- so a click that raises a
+        /// nested modal (an overwrite prompt, an error) blocks there, counted, rather than pinning the pipe thread.
+        ///
+        /// <para>A dialog which holds a folder goes to that folder, and one which holds nothing does nothing. Neither
+        /// closes, so this does not wait for that.</para></summary>
+        public override ActionResult DismissWithAcceptButton()
+        {
+            string fileName = CallFunction(GetFileName)?.Trim(' ', '"');
+            if (!string.IsNullOrEmpty(fileName) && !IsFolder(fileName))
+                return OkDialog(AcceptButton.ClickNow);
+
+            var result = Accept();
+            if (!result.Completed)
+                return result;
+            return new ActionResult
+            {
+                Completed = false,
+                Message = new LlmInstruction(
+                    @"The dialog is still open, because its file name was blank or a folder. If it was a folder, the dialog now shows that folder. Set the name of a file and accept the dialog again."),
+                FormId = FormId
+            };
+        }
+
+        /// <summary>Whether the name is a folder, either a full path or relative to the folder that the dialog is
+        /// showing. The address bar has a name instead of a path for a place such as "This PC", and then a relative
+        /// name is not recognized.</summary>
+        private bool IsFolder(string fileName)
+        {
+            string currentFolder = FindAddressBar()?.GetValueNow() as string ?? string.Empty;
+            string path = System.IO.Path.Combine(currentFolder, fileName);
+            return System.IO.Path.IsPathRooted(path) && Directory.Exists(path);
+        }
+
+        private string GetFileName()
+        {
+            return new NativeTextBox(FindFileNameEdit(), CancellationToken).GetValueNow() as string;
         }
 
         protected NativeButton AcceptButton => RequireButton(IDOK, CommitButtonDescription);

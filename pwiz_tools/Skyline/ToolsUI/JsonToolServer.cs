@@ -17,22 +17,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Newtonsoft.Json.Serialization;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Controls;
 using pwiz.Common.DataBinding.Layout;
 using pwiz.Common.SystemUtil;
-using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.ElementLocators;
-using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.UtilUI;
@@ -44,439 +40,44 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.IO.Pipes;
 using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Xml;
 using System.Xml.Serialization;
-using JSON_RPC = SkylineTool.JsonToolConstants.JSON_RPC;
 
 namespace pwiz.Skyline.ToolsUI
 {
     /// <summary>
-    /// JSON named pipe server hosted inside the Skyline process.
-    /// Replaces the connector's JsonPipeServer by dispatching directly
-    /// to ToolService methods without BinaryFormatter serialization.
+    /// Handles one request from a tool. <see cref="JsonRpcDispatcher"/> creates one of these for each request.
     /// </summary>
-    public class JsonToolServer : IJsonToolService, IDisposable
+    public class JsonToolServer : IJsonToolService
     {
+        private readonly JsonRpcDispatcher _dispatcher;
+        // Cancelled when the client disconnects
+        private readonly CancellationToken _cancellationToken;
+        private readonly ToolLog _log;
 
-        /// <summary>
-        /// Shared Newtonsoft.Json settings configured with snake_case naming.
-        /// Used for POCO serialization/deserialization in the dispatch layer so
-        /// PascalCase C# properties map to snake_case JSON keys.
-        /// </summary>
-        private static readonly JsonSerializerSettings _snakeCaseSettings =
-            new JsonSerializerSettings
-            {
-                ContractResolver = new DefaultContractResolver
-                {
-                    NamingStrategy = new SnakeCaseNamingStrategy()
-                }
-            };
-
-        // JSON-RPC 2.0 request/response POCOs for typed deserialization
-
-        private class JsonRpcRequest
+        /// <param name="dispatcher">The dispatcher whose connection <see cref="StartMcpConnection"/> makes known to the
+        /// AI Connector.</param>
+        /// <param name="cancellationToken">Cancelled when nobody is waiting for the response any more.</param>
+        /// <param name="log">Where to write diagnostics, or null if the request did not ask for them.</param>
+        public JsonToolServer(JsonRpcDispatcher dispatcher, CancellationToken cancellationToken,
+            ToolLog log = null)
         {
-            [JsonProperty(nameof(JSON_RPC.method))]
-            public string Method { get; set; }
-            [JsonProperty(nameof(JSON_RPC.@params))]
-            public JToken[] Params { get; set; }
-            [JsonProperty(nameof(JSON_RPC.id))]
-            public int Id { get; set; }
-            [JsonProperty(nameof(JSON_RPC._log))]
-            public bool Log { get; set; }
-        }
-
-        private class JsonRpcResponse
-        {
-            [JsonProperty(nameof(JSON_RPC.jsonrpc))]
-            public string Jsonrpc { get; set; } = JsonToolConstants.JSONRPC_VERSION;
-            [JsonProperty(nameof(JSON_RPC.result))]
-            public object Result { get; set; }
-            [JsonProperty(nameof(JSON_RPC.error))]
-            public JsonRpcError Error { get; set; }
-            [JsonProperty(nameof(JSON_RPC.id))]
-            public int Id { get; set; }
-            [JsonProperty(nameof(JSON_RPC._log), NullValueHandling = NullValueHandling.Ignore)]
-            public string Log { get; set; }
-
-            // JSON-RPC 2.0: result present only on success, error present only on failure
-            public bool ShouldSerializeResult() { return Error == null; }
-            public bool ShouldSerializeError() { return Error != null; }
-        }
-
-        private class JsonRpcError
-        {
-            [JsonProperty(nameof(JSON_RPC.code))]
-            public int Code { get; set; }
-            [JsonProperty(nameof(JSON_RPC.message))]
-            public string Message { get; set; }
-        }
-
-        private class JsonRpcException : Exception
-        {
-            public int Code { get; }
-            public JsonRpcException(int code, string message) : base(message) { Code = code; }
-        }
-
-        private readonly string _pipeName;
-        private readonly Thread _serverThread;
-        private readonly Dictionary<string, MethodInfo> _methods;
-        private volatile bool _stopping;
-        private ToolLog _currentLog;
-
-        // ===== Client-disconnect cancellation =====
-
-        // The cancellation of the request being served ON THIS THREAD. Thread-local, not one field for the server,
-        // because the server assumes it is called in a multi-threaded way: several clients may be in flight at once,
-        // and cancelling one must not touch the others. Each request installs its own source (and disposes it when it
-        // finishes); everything the request builds -- every UiElement -- carries the token, so the whole call tree can
-        // be abandoned when that one client disconnects.
-        private static readonly ThreadLocal<CancellationTokenSource> _requestCancellation =
-            new ThreadLocal<CancellationTokenSource>();
-
-        /// <summary>The cancellation of the request being served on the calling thread, or
-        /// <see cref="CancellationToken.None"/> when the caller is not a request (in-process, no client to
-        /// disconnect). Every IJsonToolService method here reads this FIRST and hands it to whatever it builds, so
-        /// the token travels with the work instead of being looked up from a static deep inside it.
-        ///
-        /// <para>PRIVATE on purpose, and it must stay that way: it is only meaningful on the thread serving the
-        /// request. Read from anywhere else -- a UI thread, a worker a verb spun up -- it quietly returns None, and
-        /// the work it guards would silently become uncancellable. Only the verbs below may read it; everything
-        /// deeper takes the token as a parameter.</para></summary>
-        private static CancellationToken RequestCancellation =>
-            _requestCancellation.Value?.Token ?? CancellationToken.None;
-
-        // How often the watchdog peeks the pipe while a request is in flight: free enough to run continuously, quick
-        // enough that a client which gave up does not wait noticeably for the server to notice it is gone.
-        private const int DISCONNECT_POLL_MILLIS = 200;
-
-        public string PipeName { get { return _pipeName; } }
-
-        /// <summary>
-        /// The JSON server stands alone: it needs no <see cref="ToolService"/> (the legacy BinaryFormatter
-        /// service), only the name the two of them derive their pipe names from -- so it can be started by
-        /// itself, before the main window exists (see Program.StartToolService).
-        /// </summary>
-        public JsonToolServer(string toolServiceName)
-        {
-            _pipeName = JsonToolConstants.GetJsonPipeName(toolServiceName);
-            _serverThread = new Thread(ServerLoop) { IsBackground = true };
-
-            // Build method dictionary from IJsonToolService interface, mapped to
-            // implementations on this class. Supports typed parameters and return values.
-            _methods = typeof(IJsonToolService).GetMethods()
-                .ToDictionary(m => m.Name, m => GetType().GetMethod(m.Name,
-                    m.GetParameters().Select(p => p.ParameterType).ToArray()));
-        }
-
-        public void Start()
-        {
-            _serverThread.Start();
-        }
-
-        public void Dispose()
-        {
-            _stopping = true;
-            // Connect to unblock WaitForConnection, then close
-            try
-            {
-                using var client = new NamedPipeClientStream(@".", _pipeName, PipeDirection.InOut);
-                client.Connect(500);
-            }
-            catch
-            {
-                // Expected when shutting down
-            }
-            DeleteConnectionInfo();
-        }
-
-        public void WriteConnectionInfo()
-        {
-            string dir = JsonToolConstants.GetConnectionDirectory();
-            Directory.CreateDirectory(dir);
-            var info = new
-            {
-                pipe_name = _pipeName,
-                process_id = Process.GetCurrentProcess().Id,
-                connected_at = DateTime.UtcNow.ToString(@"o"),
-                skyline_version = Install.ProgramNameAndVersion
-            };
-            File.WriteAllText(JsonToolConstants.GetConnectionFilePath(_pipeName),
-                JsonConvert.SerializeObject(info, Newtonsoft.Json.Formatting.Indented));
-
-            // Clean up stale files from dead instances
-            CleanupStaleConnectionFiles(dir);
-        }
-
-        private void DeleteConnectionInfo()
-        {
-            try
-            {
-                string path = JsonToolConstants.GetConnectionFilePath(_pipeName);
-                if (File.Exists(path))
-                    File.Delete(path);
-            }
-            catch
-            {
-                // Ignore cleanup errors
-            }
-        }
-
-        private static void CleanupStaleConnectionFiles(string dir)
-        {
-            foreach (string file in Directory.GetFiles(dir,
-                JsonToolConstants.CONNECTION_FILE_PREFIX + @"*" + JsonToolConstants.CONNECTION_FILE_EXT))
-            {
-                try
-                {
-                    string json = File.ReadAllText(file);
-                    var obj = JsonConvert.DeserializeAnonymousType(json, new { process_id = 0 });
-                    int pid = obj.process_id;
-                    if (!IsSkylineProcess(pid))
-                        File.Delete(file);
-                }
-                catch
-                {
-                    // Ignore parse/access errors
-                }
-            }
-        }
-
-        private static bool IsSkylineProcess(int processId)
-        {
-            try
-            {
-                var process = Process.GetProcessById(processId);
-                return ProgramContext.FunctionalTest ||
-                       process.ProcessName.StartsWith(@"Skyline", StringComparison.OrdinalIgnoreCase);
-            }
-            catch (ArgumentException)
-            {
-                return false;
-            }
-        }
-
-        private void ServerLoop()
-        {
-            while (!_stopping)
-            {
-                try
-                {
-                    using var pipe = new NamedPipeServerStream(
-                        _pipeName,
-                        PipeDirection.InOut,
-                        1,
-                        PipeTransmissionMode.Message);
-                    pipe.WaitForConnection();
-                    if (_stopping)
-                        break;
-
-                    // Handle requests on this connection until client disconnects
-                    while (pipe.IsConnected && !_stopping)
-                    {
-                        try
-                        {
-                            var requestBytes = ReadAllBytes(pipe);
-                            if (requestBytes.Length == 0)
-                                break;
-
-                            var responseJson = HandleRequestWatchingForDisconnect(pipe, requestBytes);
-                            SendResponse(pipe, responseJson);
-                        }
-                        catch (IOException)
-                        {
-                            break; // Client disconnected
-                        }
-                    }
-                }
-                catch (Exception)
-                {
-                    if (!_stopping)
-                        Thread.Sleep(100); // Brief pause before retrying
-                }
-            }
+            _dispatcher = dispatcher;
+            _cancellationToken = cancellationToken;
+            _log = log;
         }
 
         /// <summary>
-        /// Writes a response, which is compact JSON, and a newline after it, in one write. A client
-        /// reading in message mode gets one message and ignores the newline as whitespace. A client
-        /// reading in byte mode, as one on macOS or Linux must, knows the response ended at the newline.
+        /// Writes a diagnostic line to the log, if the request asked for one.
         /// </summary>
-        private static void SendResponse(PipeStream pipe, string responseJson)
+        private void Log(string message)
         {
-            var responseBytes = Encoding.UTF8.GetBytes(responseJson + '\n');
-            pipe.Write(responseBytes, 0, responseBytes.Length);
-            pipe.Flush();
-            pipe.WaitForPipeDrain();
+            _log?.Write(message);
         }
-
-        /// <summary>
-        /// Serves one request with a fresh cancellation, watching the pipe for the whole call so a client that gives
-        /// up and disconnects abandons it. Without this the server thread stays parked in a long verb (a document
-        /// load riding its LongWaitDlg) and -- being the single instance's only thread -- nothing else can get in,
-        /// not even the request that would cancel the dialog.
-        /// </summary>
-        private string HandleRequestWatchingForDisconnect(NamedPipeServerStream pipe, byte[] requestBytes)
-        {
-            using var cancellation = new CancellationTokenSource();
-            // The watchdog runs on ANOTHER thread, so it is given the source directly rather than reading it below.
-            var watchdog = new Thread(() => WatchForDisconnect(pipe, cancellation))
-            {
-                Name = @"JsonToolServerDisconnectWatchdog-" + _pipeName,
-                IsBackground = true
-            };
-            watchdog.Start();
-            try
-            {
-                // Publish it for this thread: the verbs read it (RequestCancellation) and hand it to every element
-                // they build. Set and cleared inside the try/finally, so a verb that throws leaves nothing behind.
-                _requestCancellation.Value = cancellation;
-                return HandleRequest(requestBytes);
-            }
-            finally
-            {
-                _requestCancellation.Value = null;
-                // Cancelling is ALSO how the watchdog is told the request is over -- on every path, not just a
-                // disconnect. Nothing reads the token by now (the call has returned), so cancelling it costs nothing
-                // and saves a second signal. Then WAIT for the watchdog before the source is disposed: it may be in
-                // the middle of cancelling, and cancelling a disposed source throws, on a thread with no one to catch it.
-                cancellation.Cancel();
-                watchdog.Join();
-            }
-        }
-
-        // Peeks the pipe until the client goes away (abandoning the request) or the request ends -- which the request
-        // thread signals by cancelling the source, so this parks on the token itself and wakes the moment either
-        // happens. Takes the source as an argument: it runs on its own thread, so it cannot read the request thread's
-        // thread-local.
-        private static void WatchForDisconnect(NamedPipeServerStream pipe, CancellationTokenSource cancellation)
-        {
-            while (!cancellation.Token.WaitHandle.WaitOne(DISCONNECT_POLL_MILLIS))
-            {
-                if (IsClientConnected(pipe))
-                    continue;
-                cancellation.Cancel();
-                return;
-            }
-        }
-
-        // Reliable "client still connected" check for a server thread busy in a verb (no read in progress).
-        // NamedPipeServerStream.IsConnected does not detect a disconnect without I/O, so peek the pipe --
-        // PeekNamedPipe returns false once the client has closed its end.
-        private static bool IsClientConnected(NamedPipeServerStream pipe)
-        {
-            try
-            {
-                if (!pipe.IsConnected)
-                    return false;
-                var handle = pipe.SafePipeHandle;
-                if (handle.IsInvalid || handle.IsClosed)
-                    return false;
-                return Kernel32.PeekNamedPipe(handle.DangerousGetHandle(),
-                    IntPtr.Zero, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-            }
-            catch (Exception)
-            {
-                return false; // A dead handle is a dead client
-            }
-        }
-
-        public string HandleRequest(byte[] requestBytes)
-        {
-            int id = 0;
-            try
-            {
-                string json = Encoding.UTF8.GetString(requestBytes);
-                var request = JsonConvert.DeserializeObject<JsonRpcRequest>(json);
-                if (request?.Method == null)
-                {
-                    return SerializeError(
-                        new JsonRpcException(JsonToolConstants.ERROR_INVALID_REQUEST,
-                            @"Invalid JSON-RPC request: missing method"),
-                        id, JsonToolConstants.ERROR_INVALID_REQUEST);
-                }
-                id = request.Id;
-                JToken[] args = request.Params ?? Array.Empty<JToken>();
-
-                _currentLog = request.Log ? new ToolLog() : null;
-
-                try
-                {
-                    object result = Dispatch(request.Method, args);
-                    return SerializeResult(result, id);
-                }
-                finally
-                {
-                    _currentLog = null;
-                }
-            }
-            catch (JsonReaderException ex)
-            {
-                return SerializeError(ex, id, JsonToolConstants.ERROR_PARSE);
-            }
-            catch (TargetInvocationException ex) when (ex.InnerException != null)
-            {
-                return SerializeError(ex.InnerException, id, GetErrorCode(ex.InnerException));
-            }
-            catch (Exception ex)
-            {
-                return SerializeError(ex, id, GetErrorCode(ex));
-            }
-        }
-
-        /// <summary>
-        /// Writes a diagnostic line to the request-scoped log, if logging is enabled.
-        /// No-op when logging is not active -- safe to call unconditionally.
-        /// </summary>
-        protected void Log(string message)
-        {
-            _currentLog?.Write(message);
-        }
-
-        private object Dispatch(string method, JToken[] args)
-        {
-            if (!_methods.TryGetValue(method, out var methodInfo))
-            {
-                throw new JsonRpcException(JsonToolConstants.ERROR_METHOD_NOT_FOUND,
-                    LlmInstruction.SpaceSeparate(@"Unknown method:", method));
-            }
-
-            var parameters = methodInfo.GetParameters();
-            int requiredCount = parameters.Count(p => !p.HasDefaultValue);
-            if (args.Length < requiredCount)
-            {
-                throw new JsonRpcException(JsonToolConstants.ERROR_INVALID_PARAMS,
-                    LlmInstruction.Format(@"{0} requires at least {1} argument(s)",
-                        method, requiredCount.ToString()));
-            }
-
-            var invokeArgs = new object[parameters.Length];
-            for (int i = 0; i < parameters.Length; i++)
-            {
-                if (i >= args.Length)
-                    invokeArgs[i] = parameters[i].DefaultValue;
-                else
-                    invokeArgs[i] = ConvertArg(args[i], parameters[i].ParameterType);
-            }
-
-            return methodInfo.Invoke(this, invokeArgs);
-        }
-
-        private static object ConvertArg(JToken token, Type targetType)
-        {
-            if (token == null || token.Type == JTokenType.Null)
-                return null;
-            if (targetType == typeof(string))
-                return token.Type == JTokenType.String ? token.Value<string>() : token.ToString();
-            return token.ToObject(targetType, _snakeCaseSerializer);
-        }
-
-        private static readonly JsonSerializer _snakeCaseSerializer = JsonSerializer.Create(_snakeCaseSettings);
 
         // 0-arg methods
 
@@ -519,9 +120,71 @@ namespace pwiz.Skyline.ToolsUI
             return Process.GetCurrentProcess().Id.ToString();
         }
 
+        // --- Jobs ---
+
+        public JobInfo[] GetRunningJobs()
+        {
+            return BackgroundJobs.Running.Select(job => new JobInfo
+            {
+                Id = job.JobId.ToString(),
+                Description = job.Description,
+                Message = job.Message,
+                PercentComplete = job.PercentComplete,
+                CancelRequested = BackgroundJobs.IsCancelRequested(job.JobId)
+            }).ToArray();
+        }
+
+        public ActionResult CancelJob(string jobId)
+        {
+            if (!Guid.TryParse(jobId, out var id))
+            {
+                throw new ArgumentException(LlmInstruction.Format(
+                    @"{0} is not a job id. Job ids come from get_running_jobs.", (jobId ?? string.Empty).SingleQuote()));
+            }
+
+            if (BackgroundJobs.Cancel(id))
+                return new ActionResult { Completed = true };
+
+            // Not an error, because the job most likely finished after the caller listed it
+            return new ActionResult
+            {
+                Completed = false,
+                Message = LlmInstruction.Format(
+                    @"No job {0} is running. It has most likely already finished.", jobId.SingleQuote())
+            };
+        }
+
+        /// <summary>
+        /// Forwards the progress of a job to the SkylineWindow, and is cancelled when the job is.
+        /// </summary>
+        private class JobProgressMonitor : IProgressMonitor
+        {
+            private readonly IProgressMonitor _progressMonitor;
+            private readonly CancellationToken _cancellationToken;
+
+            public JobProgressMonitor(IProgressMonitor progressMonitor, CancellationToken cancellationToken)
+            {
+                _progressMonitor = progressMonitor;
+                _cancellationToken = cancellationToken;
+            }
+
+            public bool IsCanceled => _cancellationToken.IsCancellationRequested;
+
+            public UpdateProgressResponse UpdateProgress(IProgressStatus status)
+            {
+                // A final status would end the job, but the operation may still have work to do: the exporter reports
+                // Complete before the file is committed.
+                if (!status.IsFinal)
+                    _progressMonitor.UpdateProgress(status);
+                return IsCanceled ? UpdateProgressResponse.cancel : UpdateProgressResponse.normal;
+            }
+
+            public bool HasUI => _progressMonitor.HasUI;
+        }
+
         public string StartMcpConnection(string alwaysAtStartup = null)
         {
-            WriteConnectionInfo();
+            _dispatcher.WriteConnectionInfo();
             return GetMcpConnectionStatus(@"started", alwaysAtStartup);
         }
 
@@ -595,7 +258,7 @@ namespace pwiz.Skyline.ToolsUI
 
         public string GetUiMode()
         {
-            return DialogWatcher.CallFunction(IntPtr.Zero, ()=>ActiveModeUiForm?.ModeUI.ToString(), RequestCancellation);
+            return DialogWatcher.CallFunction(IntPtr.Zero, ()=>ActiveModeUiForm?.ModeUI.ToString(), _cancellationToken);
         }
 
         public void SetUiMode(string mode)
@@ -615,7 +278,7 @@ namespace pwiz.Skyline.ToolsUI
                 }
 
                 ActiveModeUiForm.SetUIMode(docType);
-            }, RequestCancellation);
+            }, _cancellationToken);
         }
 
         public UndoRedoEntry[] GetUndoRedo()
@@ -944,12 +607,12 @@ namespace pwiz.Skyline.ToolsUI
 
         private StandaloneWindow ResolveForm(string formId)
         {
-            return JsonUiService.ResolveForm(formId, _requestCancellation.Value?.Token ?? CancellationToken.None);
+            return JsonUiService.ResolveForm(formId, _cancellationToken);
         }
 
         private ActionResult InvokeOnMainWindow(Action<SkylineStandaloneForm> action)
         {
-            return JsonUiService.InvokeOnMainWindow(action, RequestCancellation);
+            return JsonUiService.InvokeOnMainWindow(action, _cancellationToken);
         }
 
         private T CallOnMainWindow<T>(Func<SkylineStandaloneForm, T> function)
@@ -975,7 +638,7 @@ namespace pwiz.Skyline.ToolsUI
                 }
 
                 action(form);
-            }, RequestCancellation);
+            }, _cancellationToken);
         }
 
         private TResult CallOnForm<TForm, TResult>(string formId, Func<TForm, TResult> func)
@@ -1002,7 +665,7 @@ namespace pwiz.Skyline.ToolsUI
 
         public FormInfo[] GetOpenForms()
         {
-            return JsonUiService.GetOpenForms(RequestCancellation);
+            return JsonUiService.GetOpenForms(_cancellationToken);
         }
 
         public ControlInfo[] GetControls(string formId)
@@ -1125,38 +788,38 @@ namespace pwiz.Skyline.ToolsUI
 
         public string GetGraphData(string formId, string filePath = null)
         {
-            WaitForGraphs();
+            WaitForGraph(formId);
             return CallOnForm<StandaloneForm, string>(formId, form => form.FindGraph().GetData(filePath));
         }
 
         public string GetGraphImage(string formId, string filePath = null)
         {
-            WaitForGraphs();
+            WaitForGraph(formId);
             return CallOnForm<StandaloneForm, string>(formId, form => form.FindGraph().GetImage(filePath));
         }
 
         public ImageBytesMetadata GetGraphImageBytes(string formId)
         {
-            WaitForGraphs();
+            WaitForGraph(formId);
             return CallOnForm<StandaloneForm, ImageBytesMetadata>(formId, form => form.FindGraph().GetImageBytes());
         }
 
-        private const int GRAPH_POLL_MILLIS = 50;
-        private const int GRAPH_WAIT_MAX_MILLIS = 10000;
-
-        // The graphs redraw a moment after the selection or the view changes -- on a timer, and then with their
-        // data calculated in the background -- so a graph read at once can still show what was there before
-        // (e.g. the previous peptide's peak areas across 40 replicates). Wait for them first, as a test's
-        // WaitForGraphs does. Called off the UI thread, which is released between polls.
-        private static void WaitForGraphs()
+        // Graphs are redrawn a moment after the selection or the view changes, so a graph which was read at once could
+        // still show the previous peptide.
+        private void WaitForGraph(string formId)
         {
-            var mainWindow = Program.MainWindow;
-            if (mainWindow == null)
+            var form = (ResolveForm(formId) as StandaloneForm)?.Form as DockableFormEx;
+            if (form == null)
                 return;
-            for (int waited = 0;
-                 waited < GRAPH_WAIT_MAX_MILLIS && mainWindow.Invoke((Func<bool>) (() => mainWindow.IsGraphUpdatePending));
-                 waited += GRAPH_POLL_MILLIS)
-                Thread.Sleep(GRAPH_POLL_MILLIS);
+            var mainWindow = JsonUiService.RequireMainWindow();
+            EnsureCompleted(DialogWatcher.WaitUntil(mainWindow,
+                () => IsUpToDate(mainWindow, form), _cancellationToken));
+        }
+
+        // Whether the form shows the current selection and view, and has nothing left to do in the background
+        private static bool IsUpToDate(SkylineWindow mainWindow, DockableFormEx form)
+        {
+            return !mainWindow.IsUpdatePending(form) && (form as IUpdatesAsynchronously)?.IsComplete != false;
         }
 
         // The geometry verbs go through the graph's UiActions, so what each one MEANS lives in one place and is
@@ -1185,38 +848,36 @@ namespace pwiz.Skyline.ToolsUI
         public ActionResult ShowFullScan(double retentionTime, string replicateName = null, string transitionLocator = null)
         {
             JsonUiService.PrepareFullScan(replicateName, transitionLocator);
-            WaitForGraphs();
-            var result = InvokeOnMainWindow(mainWindow =>
-                JsonUiService.ShowFullScan(mainWindow.SkylineWindow, retentionTime, transitionLocator));
+            var mainWindow = JsonUiService.RequireMainWindow();
+            var result = DialogWatcher.WaitUntil(mainWindow,
+                () => !IsChromatogramUpdatePending(mainWindow), _cancellationToken);
             if (!result.Completed)
                 return result;
-            result.Message = WaitForFullScan()
-                ? JsonUiService.InvokeOnUiThread(() => JsonUiService.DescribeFullScan(Program.MainWindow))
-                : LlmInstruction.Format(
-                    @"The Full-Scan graph was sent to the scan at {0} minutes and is still loading it after {1} seconds. Skyline finishes on its own, so carry on: read the graph with skyline_get_form_image or skyline_get_graph_image on 'GraphFullScan:Full Scan' in a few seconds, and again if it still shows 'Loading...'.",
-                    retentionTime, FULL_SCAN_WAIT_MAX_MILLIS / 1000);
+            result = DialogWatcher.PerformAction(mainWindow,
+                () => JsonUiService.ShowFullScan(mainWindow, retentionTime, transitionLocator), _cancellationToken);
+            if (!result.Completed)
+                return result;
+            // The chromatogram gets its selection circle only after the spectrum has loaded
+            result = DialogWatcher.WaitUntil(mainWindow,
+                () => mainWindow.GraphFullScan?.IsComplete != false && !IsChromatogramUpdatePending(mainWindow),
+                _cancellationToken);
+            if (!result.Completed)
+                return result;
+            // WaitUntil does not report a message about the spectrum which was shown before the wait began
+            var messageDlg = DialogWatcher.GetOpenModals(_cancellationToken)
+                .FirstOrDefault(modal => modal.IsModal && !modal.IsTransient);
+            if (messageDlg != null)
+                return new ActionResult { Completed = false, Message = messageDlg.DetailedMessage, FormId = messageDlg.FormId };
+            result.Message = JsonUiService.InvokeOnUiThread(() =>
+                JsonUiService.DescribeFullScan(mainWindow, retentionTime));
             return result;
         }
 
-        // Short, and well inside the MCP call timeout: an LLM blocked on the UI cannot tell its user what is going on,
-        // so a slow load returns "issued, still loading" for the LLM to poll rather than holding the call.
-        private const int FULL_SCAN_WAIT_MAX_MILLIS = 10000;
-
-        // The click loads the spectrum in the background (seconds for ion mobility data), and only then does the
-        // chromatogram draw the selection circle, so a graph read at once shows "Loading..." and no circle. Waits
-        // for both, as a test's CheckFullScanSelection does, and returns false when the spectrum has not loaded in time.
-        private static bool WaitForFullScan()
+        // Whether the chromatogram which a full scan is clicked on is still to be redrawn
+        private static bool IsChromatogramUpdatePending(SkylineWindow mainWindow)
         {
-            var mainWindow = Program.MainWindow;
-            if (mainWindow == null)
-                return false;
-            bool IsLoaded() => mainWindow.Invoke((Func<bool>) (() => mainWindow.GraphFullScan?.IsLoaded ?? false));
-            for (int waited = 0; waited < FULL_SCAN_WAIT_MAX_MILLIS && !IsLoaded(); waited += GRAPH_POLL_MILLIS)
-                Thread.Sleep(GRAPH_POLL_MILLIS);
-            if (!IsLoaded())
-                return false;
-            WaitForGraphs();
-            return true;
+            var graphChrom = mainWindow.GetGraphChrom(mainWindow.SelectedGraphChromName);
+            return graphChrom != null && !IsUpToDate(mainWindow, graphChrom);
         }
 
         // Both find the control the way set_value does (by the label/type GetControls reports). InvokeNow gates
@@ -1240,14 +901,14 @@ namespace pwiz.Skyline.ToolsUI
 
         public string GetFormImage(string formId, string filePath = null)
         {
-            WaitForGraphs();
-            return JsonUiService.GetFormImage(formId, filePath, RequestCancellation);
+            WaitForGraph(formId);
+            return JsonUiService.GetFormImage(formId, filePath, _cancellationToken);
         }
 
         public ImageBytesMetadata GetFormImageBytes(string formId)
         {
-            WaitForGraphs();
-            return JsonUiService.GetFormImageBytes(formId, RequestCancellation);
+            WaitForGraph(formId);
+            return JsonUiService.GetFormImageBytes(formId, _cancellationToken);
         }
 
         // Multi-arg methods
@@ -1266,10 +927,15 @@ namespace pwiz.Skyline.ToolsUI
             string[] columns, ReportFilter[] filter, bool includeMaxLength, string culture)
         {
             ValidateWindow(offset, count);
+            using var job = BackgroundJobs.Start(string.Format(ToolsUIResources.JsonToolServer_ExportReport_Exporting_report___0__,
+                reportName));
+            // Rows are of no use to anyone after the caller has disconnected
+            using var cancellation =
+                CancellationTokenSource.CreateLinkedTokenSource(job.CancellationToken, _cancellationToken);
             var localizer = ParseCulture(culture);
             var document = Program.MainWindow.Document;
             var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, Program.MainWindow.ModeUI);
-            var rowFactories = RowFactories.GetRowFactories(CancellationToken.None, dataSchema);
+            var rowFactories = RowFactories.GetRowFactories(cancellation.Token, dataSchema);
 
             var viewName = FindReportViewName(reportName);
             var viewSpecList = Settings.Default.PersistedViews.GetViewSpecList(viewName.GroupId);
@@ -1280,17 +946,22 @@ namespace pwiz.Skyline.ToolsUI
                 viewSpec = ApplyFilterToNamedReport(viewSpec, filter, dataSchema);
 
             return MaterializeReportRows(viewSpec, layout, rowFactories, dataSchema,
-                offset, count, includeMaxLength, columns, reportName, localizer);
+                offset, count, includeMaxLength, columns, reportName, localizer, job.Status, cancellation.Token);
         }
 
         public ReportRowsResult GetReportFromDefinitionRows(ReportDefinition definition,
             int offset, int count, bool includeMaxLength, string culture)
         {
             ValidateWindow(offset, count);
+            using var job = BackgroundJobs.Start(string.Format(ToolsUIResources.JsonToolServer_ExportReport_Exporting_report___0__,
+                definition.Name ?? JsonToolConstants.DEFAULT_REPORT_NAME));
+            // Rows are of no use to anyone after the caller has disconnected
+            using var cancellation =
+                CancellationTokenSource.CreateLinkedTokenSource(job.CancellationToken, _cancellationToken);
             var localizer = ParseCulture(culture);
             var document = Program.MainWindow.Document;
             var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, Program.MainWindow.ModeUI);
-            var rowFactories = RowFactories.GetRowFactories(CancellationToken.None, dataSchema);
+            var rowFactories = RowFactories.GetRowFactories(cancellation.Token, dataSchema);
 
             var viewSpecLayout = ResolveReportDefinition(definition, dataSchema);
             var viewSpec = viewSpecLayout.ViewSpec;
@@ -1298,7 +969,7 @@ namespace pwiz.Skyline.ToolsUI
 
             string reportName = viewSpec.Name ?? JsonToolConstants.DEFAULT_REPORT_NAME;
             return MaterializeReportRows(viewSpec, layout, rowFactories, dataSchema,
-                offset, count, includeMaxLength, null, reportName, localizer);
+                offset, count, includeMaxLength, null, reportName, localizer, job.Status, cancellation.Token);
         }
 
         public string GetSettingsListItem(string listType, string itemName)
@@ -1462,58 +1133,83 @@ namespace pwiz.Skyline.ToolsUI
         private ReportMetadata ExportNamedReport(string reportName, string filePath, DataSchemaLocalizer localizer)
         {
             Log(string.Format(@"Exporting named report '{0}'", reportName));
-            var document = Program.MainWindow.Document;
-            var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, Program.MainWindow.ModeUI);
-            var rowFactories = RowFactories.GetRowFactories(CancellationToken.None, dataSchema);
-
-            var viewName = FindReportViewName(reportName);
-            string ext = Path.GetExtension(filePath);
-            var exporter = ReportExporters.ForFilenameExtension(localizer, ext, TextUtil.EXT_CSV);
-
-            DirectoryEx.CreateForFilePath(filePath);
-
-            using (var saver = new FileSaver(filePath, true))
+            using var job = BackgroundJobs.Start(string.Format(ToolsUIResources.JsonToolServer_ExportReport_Exporting_report___0__,
+                reportName));
+            try
             {
-                if (!saver.CanSave())
-                    throw new IOException(LlmInstruction.SpaceSeparate(@"Cannot write to", filePath));
-                IProgressStatus status = new ProgressStatus(string.Empty);
-                rowFactories.ExportReport(saver.Stream, viewName, exporter,
-                    Program.MainWindow, ref status);
-                saver.Commit();
-            }
+                var document = Program.MainWindow.Document;
+                var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, Program.MainWindow.ModeUI);
+                var rowFactories = RowFactories.GetRowFactories(job.CancellationToken, dataSchema);
 
-            return BuildReportMetadata(filePath, reportName);
+                var viewName = FindReportViewName(reportName);
+                string ext = Path.GetExtension(filePath);
+                var exporter = ReportExporters.ForFilenameExtension(localizer, ext, TextUtil.EXT_CSV);
+
+                DirectoryEx.CreateForFilePath(filePath);
+
+                using (var saver = new FileSaver(filePath, true))
+                {
+                    if (!saver.CanSave())
+                        throw new IOException(LlmInstruction.SpaceSeparate(@"Cannot write to", filePath));
+                    IProgressStatus status = job.Status;
+                    rowFactories.ExportReport(saver.Stream, viewName, exporter,
+                        new JobProgressMonitor(Program.MainWindow, job.CancellationToken), ref status);
+                    // A cancelled export stops part way through the file, so it must not be committed
+                    job.CancellationToken.ThrowIfCancellationRequested();
+                    saver.Commit();
+                }
+
+                return BuildReportMetadata(filePath, reportName);
+            }
+            catch (Exception x) when (_cancellationToken.IsCancellationRequested && !job.IsCancellationRequested)
+            {
+                // The caller has disconnected and will not see the error, so show it to the user
+                job.Failed(x);
+                throw;
+            }
         }
 
         private ReportMetadata ExportJsonDefinitionReport(ReportDefinition definition, string filePath, DataSchemaLocalizer localizer)
         {
-            var document = Program.MainWindow.Document;
-            var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, Program.MainWindow.ModeUI);
-
-            var viewSpecLayout = ResolveReportDefinition(definition, dataSchema);
-            var viewSpec = viewSpecLayout.ViewSpec;
-            var layout = GetReportLayout(definition, viewSpecLayout);
-
-            var rowFactories = RowFactories.GetRowFactories(CancellationToken.None, dataSchema);
-
-            string ext = Path.GetExtension(filePath);
-            var exporter = ReportExporters.ForFilenameExtension(localizer, ext, TextUtil.EXT_CSV);
-
-            DirectoryEx.CreateForFilePath(filePath);
-
-            using (var saver = new FileSaver(filePath, true))
+            using var job = BackgroundJobs.Start(string.Format(ToolsUIResources.JsonToolServer_ExportReport_Exporting_report___0__,
+                definition.Name ?? JsonToolConstants.DEFAULT_REPORT_NAME));
+            try
             {
-                if (!saver.CanSave())
-                    throw new IOException(LlmInstruction.SpaceSeparate(@"Cannot write to", filePath));
-                IProgressStatus status = new ProgressStatus(string.Empty);
-                rowFactories.ExportReport(saver.Stream, viewSpec, layout, exporter,
-                    Program.MainWindow, ref status);
-                saver.Commit();
-            }
+                var document = Program.MainWindow.Document;
+                var dataSchema = SkylineDataSchema.MemoryDataSchema(document, localizer, Program.MainWindow.ModeUI);
 
-            Log(string.Format(@"Exported report to {0}", filePath));
-            string reportName = viewSpec.Name ?? JsonToolConstants.DEFAULT_REPORT_NAME;
-            return BuildReportMetadata(filePath, reportName);
+                var viewSpecLayout = ResolveReportDefinition(definition, dataSchema);
+                var viewSpec = viewSpecLayout.ViewSpec;
+                var layout = GetReportLayout(definition, viewSpecLayout);
+
+                var rowFactories = RowFactories.GetRowFactories(job.CancellationToken, dataSchema);
+
+                string ext = Path.GetExtension(filePath);
+                var exporter = ReportExporters.ForFilenameExtension(localizer, ext, TextUtil.EXT_CSV);
+
+                DirectoryEx.CreateForFilePath(filePath);
+
+                using (var saver = new FileSaver(filePath, true))
+                {
+                    if (!saver.CanSave())
+                        throw new IOException(LlmInstruction.SpaceSeparate(@"Cannot write to", filePath));
+                    IProgressStatus status = job.Status;
+                    rowFactories.ExportReport(saver.Stream, viewSpec, layout, exporter,
+                        new JobProgressMonitor(Program.MainWindow, job.CancellationToken), ref status);
+                    job.CancellationToken.ThrowIfCancellationRequested();
+                    saver.Commit();
+                }
+
+                Log(string.Format(@"Exported report to {0}", filePath));
+                string reportName = viewSpec.Name ?? JsonToolConstants.DEFAULT_REPORT_NAME;
+                return BuildReportMetadata(filePath, reportName);
+            }
+            catch (Exception x) when (_cancellationToken.IsCancellationRequested && !job.IsCancellationRequested)
+            {
+                // The caller has disconnected and will not see the error, so show it to the user
+                job.Failed(x);
+                throw;
+            }
         }
 
         private static DataSchemaLocalizer ParseCulture(string culture)
@@ -1799,7 +1495,8 @@ namespace pwiz.Skyline.ToolsUI
         private ReportRowsResult MaterializeReportRows(ViewSpec viewSpec, ViewLayout layout,
             RowFactories rowFactories, SkylineDataSchema dataSchema,
             int offset, int count, bool includeMaxLength, string[] requestedColumns,
-            string reportName, DataSchemaLocalizer localizer)
+            string reportName, DataSchemaLocalizer localizer, JobProgressStatus job,
+            CancellationToken cancellationToken)
         {
             if (!rowFactories.TryGetRowSource(viewSpec.RowSource, out var rowSource, out var rowSourceType))
             {
@@ -1819,11 +1516,11 @@ namespace pwiz.Skyline.ToolsUI
             {
                 if (RowFactories.CanStreamRows(layout))
                 {
-                    enumerator = viewInfo.GetStreamingRowItemEnumerator(CancellationToken.None, rowSource);
+                    enumerator = viewInfo.GetStreamingRowItemEnumerator(cancellationToken, rowSource);
                 }
                 if (enumerator == null)
                 {
-                    bindingListSource = new BindingListSource(CancellationToken.None);
+                    bindingListSource = new BindingListSource(cancellationToken);
                     if (layout != null)
                         bindingListSource.ApplyLayout(layout);
                     bindingListSource.SetView(viewInfo, rowSource);
@@ -1833,6 +1530,7 @@ namespace pwiz.Skyline.ToolsUI
                     };
                 }
                 layout?.ApplyFormats(enumerator.ColumnFormats);
+                enumerator.SetProgressMonitor(new JobProgressMonitor(Program.MainWindow, cancellationToken), job);
 
                 // Total can come from two cheap sources:
                 //  - non-streaming: BindingListSource has materialized the rows already
@@ -1847,13 +1545,19 @@ namespace pwiz.Skyline.ToolsUI
                                   ?? enumerator.Length;
                 if (totalLong.HasValue)
                     knownTotal = totalLong.Value > int.MaxValue ? int.MaxValue : (int)totalLong.Value;
-                return BuildReportRowsResult(enumerator, localizer, offset, count,
+                var result = BuildReportRowsResult(enumerator, localizer, offset, count,
                     includeMaxLength, requestedColumns, reportName, knownTotal);
+                // A cancelled read has only some of the rows
+                cancellationToken.ThrowIfCancellationRequested();
+                return result;
             }
             finally
             {
+                // These can be null if an exception was thrown above
+                // ReSharper disable ConstantConditionalAccessQualifier
                 enumerator?.Dispose();
                 bindingListSource?.Dispose();
+                // ReSharper restore ConstantConditionalAccessQualifier
             }
         }
 
@@ -2126,51 +1830,6 @@ namespace pwiz.Skyline.ToolsUI
             throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Report not found:", reportName));
         }
 
-        private string SerializeResult(object result, int id)
-        {
-            var response = new JsonRpcResponse
-            {
-                Result = result,
-                Id = id,
-                Log = _currentLog?.HasContent == true ? _currentLog.ToString() : null,
-            };
-            return JsonConvert.SerializeObject(response, _snakeCaseSettings);
-        }
-
-        private string SerializeError(Exception ex, int id, int code)
-        {
-            var response = new JsonRpcResponse
-            {
-                Error = new JsonRpcError { Code = code, Message = ex.Message },
-                Id = id,
-                Log = _currentLog?.HasContent == true ? _currentLog.ToString() : null,
-            };
-            return JsonConvert.SerializeObject(response);
-        }
-
-        private static int GetErrorCode(Exception ex)
-        {
-            if (ex is JsonRpcException rpcEx)
-                return rpcEx.Code;
-            if (ex is ArgumentException || ex is FormatException)
-                return JsonToolConstants.ERROR_INVALID_PARAMS;
-            return JsonToolConstants.ERROR_INTERNAL;
-        }
-
-        private static byte[] ReadAllBytes(PipeStream stream)
-        {
-            var memoryStream = new MemoryStream();
-            do
-            {
-                var buffer = new byte[65536];
-                int count = stream.Read(buffer, 0, buffer.Length);
-                if (count == 0)
-                    return memoryStream.ToArray();
-                memoryStream.Write(buffer, 0, count);
-            } while (!stream.IsMessageComplete);
-            return memoryStream.ToArray();
-        }
-
         private static string SerializeSettingsToFile(SrmSettings settings, string filePath)
         {
             DirectoryEx.CreateForFilePath(filePath);
@@ -2196,216 +1855,59 @@ namespace pwiz.Skyline.ToolsUI
             // could not run yet.
             JsonUiService.RequireMainWindow();
 
-            // Refuse while a modal dialog blocks the main window. A command modifies the document through the
-            // SkylineWindow, and DialogWatcher would post it onto the UI thread where the open modal's own message
-            // loop pumps it -- running it re-entrantly under, say, an open Peptide Settings dialog. The transient
-            // LongWaitDlg of a command still running after its client disconnected counts here too, keeping commands
-            // one-at-a-time: cancel that one (drive its progress dialog) or wait for it before starting another.
-            var blockingModals = DialogWatcher.GetOpenModals(RequestCancellation);
+            // If the client disconnects, only this wait ends. The command goes on under its LongWaitDlg.
+            return DialogWatcher.CallFunction(IntPtr.Zero, () =>
+            {
+                // If a command ran while a dialog was open, it would change the document underneath that dialog, because the
+                // dialog's message loop runs what is posted to the UI thread. The LongWaitDlg of another command counts too, so
+                // commands run one at a time.
+                VerifyNoOpenDialog();
+
+                var capture = new StringWriter();
+                string argsDisplay = string.Join(@" ", args.Select(CommandArgs.HidePassword));
+                TextWriter output = silent ? capture : JsonUiService.CreateImmediateWindowTee(capture, argsDisplay);
+                bool finished = false;
+                using (var longWaitDlg = new LongWaitDlg())
+                {
+                    longWaitDlg.Text = ToolsUIResources.ToolService_RunCommand_Run_command;
+                    longWaitDlg.Message = argsDisplay;
+                    var skylineWindow = Program.MainWindow;
+                    // The user can cancel the command, but it goes on if the client disconnects
+                    using var commandLine = new ToolServiceCommandLine(skylineWindow, new CommandStatusWriter(output),
+                        longWaitDlg.CancellationToken);
+
+                    // The document change lock cannot be held while this runs, because the threads which load and save the
+                    // document need it
+                    longWaitDlg.PerformWork(skylineWindow, 500, broker =>
+                    {
+                        commandLine.LongWaitBroker = broker;
+                        commandLine.Run(args);
+                        // Run may return normally after a cancel, with an error in the output
+                        finished = !broker.IsCanceled;
+                    });
+                    if (finished)
+                    {
+                        commandLine.UpdateSkylineWindowDocument(null);
+                    }
+                    else
+                    {
+                        capture.WriteLine(new LlmInstruction(
+                            @"The command was canceled. Changes which it had not saved or put in the document were discarded."));
+                    }
+                }
+
+                return capture.ToString();
+            }, _cancellationToken);
+        }
+
+        private void VerifyNoOpenDialog()
+        {
+            var blockingModals = DialogWatcher.GetOpenModals(_cancellationToken);
             if (blockingModals.Count > 0)
             {
                 throw new InvalidOperationException(LlmInstruction.Format(
                     @"Cannot run a command while a dialog is open ({0}). Close it, or cancel a running command through its progress dialog, before running a command.",
                     string.Join(@"; ", blockingModals.Select(m => m.DetailedMessage))));
-            }
-
-            var capture = new StringWriter();
-            string argsDisplay = string.Join(@" ", args);
-            TextWriter output;
-
-            if (silent)
-                output = capture;
-            else
-                output = JsonUiService.CreateImmediateWindowTee(capture, argsDisplay);
-
-            var docBefore = Program.MainWindow.Document;
-            var docFilePath = Program.MainWindow.DocumentFilePath;
-
-            // Run the command on a LongWaitDlg's background thread (so the user sees Skyline is busy and can cancel),
-            // driven from this pipe thread by DialogWatcher.CallFunction: it returns the captured output when the
-            // command finishes, throws if the command leaves an interactive dialog open (EnsureCompleted), and -- if
-            // the client disconnects first (the MCP drops the pipe after ~30s) -- abandons only the WAIT, throwing to
-            // free the pipe while the command keeps running under its dialog for the model to cancel by hand.
-            return DialogWatcher.CallFunction(IntPtr.Zero, () =>
-            {
-                SrmDocument docAfter = null;
-                using (var longWaitDlg = new LongWaitDlg())
-                {
-                    longWaitDlg.Text = ToolsUIResources.ToolService_RunCommand_Run_command;
-                    longWaitDlg.Message = argsDisplay;
-
-                    // PerformWork runs the command on its own background thread while pumping the modal here; the
-                    // broker it hands back drives the dialog's progress and reports its Cancel to the command.
-                    longWaitDlg.PerformWork(Program.MainWindow, 500, broker =>
-                    {
-                        var commandLine = new CommandLine(new CommandStatusWriter(output), docBefore, docFilePath)
-                        {
-                            LongWaitBroker = broker,
-                            // Document operations go through SkylineWindow UI, so --in/--new/--save/--out show
-                            // LongWaitDlg progress and update DocumentFilePath and clean state. Cancellation is the
-                            // dialog's Cancel button, NOT the client disconnect -- the command must outlive the drop.
-                            DocumentOperations = new SkylineWindowDocumentOperations(longWaitDlg.CancellationToken)
-                        };
-                        commandLine.Run(args, true);
-                        // Set only after Run returns: a cancel throws out of here, leaving docAfter null so nothing
-                        // is applied to the document below.
-                        docAfter = commandLine.Document;
-                    });
-                }
-
-                // If the command modified the document, apply it back to SkylineWindow as a single undo record with a
-                // RunCommand audit log entry. We are on the UI thread here (CallFunction posted us), so modify directly.
-                // Skip if the host already has the current doc (from --in/--new/--save/--out going through
-                // SkylineWindowDocumentOperations).
-                if (docAfter != null &&
-                    !ReferenceEquals(docAfter, docBefore) &&
-                    !ReferenceEquals(docAfter, Program.MainWindow.Document))
-                {
-                    Program.MainWindow.ModifyDocument(
-                        ToolsUIResources.ToolService_RunCommand_Run_command,
-                        doc => docAfter,
-                        docPair => AuditLogEntry.CreateSimpleEntry(
-                            MessageType.ran_command_line,
-                            docPair.NewDocumentType, args));
-                    Program.MainWindow.Document.Settings.UpdateLists(Program.MainWindow.DocumentFilePath);
-                }
-
-                return capture.ToString();
-            }, RequestCancellation);
-        }
-
-        /// <summary>
-        /// <see cref="IDocumentOperations"/> implementation that delegates to
-        /// SkylineWindow UI methods, providing LongWaitDlg progress and proper
-        /// DocumentFilePath/clean-state management.
-        /// </summary>
-        // Note the command itself must stay OFF the UI thread: it waits here for the background loaders, and a
-        // loader reports progress with a blocking Invoke to the UI thread.
-        private class SkylineWindowDocumentOperations : IDocumentOperations
-        {
-            private readonly CancellationToken _cancellationToken;
-
-            public SkylineWindowDocumentOperations(CancellationToken cancellationToken)
-            {
-                _cancellationToken = cancellationToken;
-            }
-
-            /// <summary>
-            /// Runs <paramref name="action"/> on the main window through the dialog-watch, so a step that raises a
-            /// dialog -- an --in whose raw files have moved puts up MissingFileDlg -- does not hold the pipe
-            /// server's one thread while it is up. The dialog becomes the error this throws (there is no
-            /// ActionResult to return through <see cref="IDocumentOperations"/>), which leaves the server free to
-            /// take the request that dismisses it.
-            /// </summary>
-            private void InvokeOnMainWindow(Action<SkylineWindow> action)
-            {
-                DialogWatcher.EnsureCompleted(JsonUiService.InvokeOnMainWindow(
-                    standaloneWindow => action(standaloneWindow.SkylineWindow), _cancellationToken));
-            }
-
-            public bool Dirty
-            {
-                get
-                {
-                    bool dirty = false;
-                    InvokeOnMainWindow(mainWindow => dirty = mainWindow.Dirty);
-                    return dirty;
-                }
-            }
-
-            public SrmDocument OpenDocument(string skylineFile)
-            {
-                bool success = false;
-                InvokeOnMainWindow(mainWindow =>
-                {
-                    success = mainWindow.OpenDocumentFilePath(skylineFile);
-                });
-                if (!success)
-                    return null;
-                return WaitForDocumentLoaded();
-            }
-
-            public SrmDocument NewDocument(string skylineFile, bool overwrite)
-            {
-                InvokeOnMainWindow(mainWindow =>
-                {
-                    if (skylineFile != null && overwrite)
-                    {
-                        FileEx.SafeDelete(skylineFile);
-                        FileEx.SafeDelete(Path.ChangeExtension(skylineFile, ChromatogramCache.EXT));
-                    }
-                    // Forced — dirty check is handled by the CLI layer
-                    // before reaching this point via --discard-changes.
-                    mainWindow.NewDocument(true, SrmSettingsList.GetDefault());
-                    if (skylineFile != null)
-                    {
-                        // Save empty document to set DocumentFilePath so subsequent
-                        // --save commands know the correct path
-                        mainWindow.SaveDocument(skylineFile);
-                    }
-                });
-                return WaitForDocumentLoaded();
-            }
-
-            /// <summary>
-            /// Wait for background loaders to finish so that the document returned
-            /// to <see cref="CommandLine"/> is fully loaded, matching the contract
-            /// of the command-line <see cref="IDocumentOperations"/> implementation.
-            /// Without this wait, background loading can advance the MainWindow document
-            /// past the snapshot returned here, causing stale-document undo entries.
-            /// </summary>
-            private static SrmDocument WaitForDocumentLoaded()
-            {
-                var doc = Program.MainWindow.Document;
-                if (doc.IsLoaded)
-                    return doc;
-
-                using (var loaded = new ManualResetEventSlim())
-                {
-                    EventHandler<DocumentChangedEventArgs> handler = (s, e) =>
-                    {
-                        if (Program.MainWindow.Document.IsLoaded)
-                            loaded.Set();
-                    };
-                    ((IDocumentContainer)Program.MainWindow).Listen(handler);
-                    try
-                    {
-                        // Re-check after subscribing to avoid missed-signal race
-                        if (!Program.MainWindow.Document.IsLoaded)
-                            loaded.Wait(TimeSpan.FromMinutes(5));
-                    }
-                    finally
-                    {
-                        ((IDocumentContainer)Program.MainWindow).Unlisten(handler);
-                    }
-                }
-                return Program.MainWindow.Document;
-            }
-
-            public bool SaveDocument(SrmDocument doc, string saveFile)
-            {
-                bool success = false;
-                InvokeOnMainWindow(mainWindow =>
-                {
-                    // Apply any in-memory modifications (from --refine, etc.) before saving
-                    var currentDoc = mainWindow.Document;
-                    if (!ReferenceEquals(doc, currentDoc))
-                    {
-                        mainWindow.ModifyDocument(
-                            ToolsUIResources.ToolService_RunCommand_Run_command,
-                            d => doc,
-                            docPair => AuditLogEntry.CreateSimpleEntry(
-                                MessageType.ran_command_line,
-                                docPair.NewDocumentType, string.Empty));
-                    }
-                    // Use no-arg SaveDocument when path is null (--save without --in),
-                    // which falls back to the window's current DocumentFilePath
-                    if (string.IsNullOrEmpty(saveFile))
-                        success = mainWindow.SaveDocument();
-                    else
-                        success = mainWindow.SaveDocument(saveFile);
-                });
-                return success;
             }
         }
 
@@ -2555,10 +2057,9 @@ namespace pwiz.Skyline.ToolsUI
         }
 
         /// <summary>
-        /// Request-scoped diagnostic log. When enabled, tool methods can append
-        /// timestamped lines that are returned to the caller in the response JSON.
+        /// The timestamped lines which the methods write while they handle a request, for the response.
         /// </summary>
-        private class ToolLog
+        public class ToolLog
         {
             private readonly StringBuilder _sb = new StringBuilder();
             private readonly Stopwatch _stopwatch = Stopwatch.StartNew();

@@ -809,7 +809,7 @@ namespace pwiz.Skyline.Controls.Databinding
                 BindingListSource.ClusteringSpec, DataGridView.ReportColorScheme);
         }
 
-        public bool ShowHeatMap()
+        public void ShowHeatMap()
         {
             var formGroup = FormGroup.FromControl(this);
             var heatMap = formGroup.SiblingForms.OfType<HeatMapGraph>().FirstOrDefault();
@@ -818,17 +818,15 @@ namespace pwiz.Skyline.Controls.Databinding
                 heatMap.OwnerGridForm = DataboundGridForm;
                 heatMap.RefreshData();
                 heatMap.Activate();
-                return true;
+                return;
             }
             heatMap = new HeatMapGraph
             {
                 SkylineWindow = DataSchemaSkylineWindow,
                 OwnerGridForm = DataboundGridForm,
             };
-            heatMap.RefreshData();
-
             formGroup.ShowSibling(heatMap);
-            return true;
+            heatMap.RefreshData();
         }
 
         private void boundDataGridView_DataBindingComplete(object sender, DataGridViewBindingCompleteEventArgs e)

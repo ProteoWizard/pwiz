@@ -43,6 +43,29 @@ namespace SkylineTool
         /// </summary>
         string GetProcessId();
 
+        // --- Jobs ---
+
+        /// <summary>
+        /// Returns the background jobs which Skyline is working on: calls to this service from any connection, including
+        /// ones whose caller has disconnected, operations the user sent to the background with "Run in Background", and
+        /// operations which keep Skyline from responding until they end, such as pasting many rows into a grid. While one
+        /// of those is running, <see cref="GetOpenForms"/> waits for it, but this and <see cref="CancelJob"/> do not.
+        ///
+        /// <para>Other work, such as importing results or building a library, is not reported and cannot be cancelled
+        /// here.</para>
+        /// </summary>
+        JobInfo[] GetRunningJobs();
+
+        /// <summary>
+        /// Asks a running job to stop. The job stops at its next cancellation check, so it can still be in
+        /// <see cref="GetRunningJobs"/> after this returns.
+        ///
+        /// <para><see cref="ActionResult.Completed"/> is false when no job has that id, which usually means that it had
+        /// already finished.</para>
+        /// </summary>
+        /// <param name="jobId">The <see cref="JobInfo.Id"/> of the job to stop.</param>
+        ActionResult CancelJob(string jobId);
+
         /// <summary>
         /// Writes the connection file that advertises this Skyline to MCP servers, and returns
         /// JSON with "status" ("started"), "auto_connect" (whether Skyline connects at startup)
@@ -249,6 +272,8 @@ namespace SkylineTool
         /// <summary>
         /// Runs command-line arguments against the Skyline instance (same syntax as
         /// SkylineCmd). Output is echoed to Skyline's Immediate Window.
+        /// <para>Commands run one at a time: another one is refused while one is running or while a dialog is
+        /// open.</para>
         /// </summary>
         /// <param name="args">Pre-parsed command-line arguments.</param>
         /// <returns>Command output text.</returns>
@@ -483,7 +508,9 @@ namespace SkylineTool
         /// without keying on a localized "OK" caption -- then waits until the dialog has closed and any work the
         /// accept resumes has finished. The <see cref="ActionResult.Completed"/> flag is true only when the
         /// connector knew which action opened the dialog and that action has finished; false (with a note in
-        /// <see cref="ActionResult.Message"/>) when it cannot confirm that.
+        /// <see cref="ActionResult.Message"/>) when it cannot confirm that. A form which stays open, such
+        /// as a wizard which goes on to its next page, also reports false, naming the form, once it has finished any
+        /// work and is waiting for the user.
         /// </summary>
         /// <param name="formId">Form identifier from <see cref="GetOpenForms"/>.</param>
         ActionResult DismissWithAcceptButton(string formId);
@@ -576,8 +603,9 @@ namespace SkylineTool
         /// Shows the Full-Scan graph for the scan at a retention time, as clicking the selected precursor's
         /// chromatogram at that time would, and marks the scan with the selection circle on the chromatogram.
         /// The circle is on the chromatogram of the given transition, or of the transition most intense at that
-        /// time, and the Full-Scan graph zooms to that transition. Waits a few seconds for the spectrum to load;
-        /// the result's Message then describes what is shown, or says it is still loading, for the caller to poll.
+        /// time, and the Full-Scan graph zooms to that transition. Returns once the spectrum has loaded, and
+        /// the result's Message then describes what is shown. When it cannot be loaded, the result names the dialog
+        /// that says why.
         /// </summary>
         /// <param name="retentionTime">Measured retention time, in minutes.</param>
         /// <param name="replicateName">Replicate to show; null for the active replicate.</param>
