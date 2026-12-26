@@ -14,7 +14,11 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>pwiz.Common</RootNamespace>
     <AssemblyName>pwiz.Common</AssemblyName>
-    <RuntimeIdentifiers>win;win-x64;win-x86</RuntimeIdentifiers>
+    <!-- Only where the build machine is Windows: a project that lists runtime identifiers is
+         built for the one its referrer is published for, and a Linux publish of SkylineCmd then
+         asks for a runtime pack this list does not have. Without the list the project is built
+         once, for any runtime. -->
+    <RuntimeIdentifiers Condition="'$(OS)' == 'Windows_NT'">win;win-x64;win-x86</RuntimeIdentifiers>
     <Company>University of Washington</Company>
     <Product>Common</Product>
     <AssemblyTitle>Common</AssemblyTitle>

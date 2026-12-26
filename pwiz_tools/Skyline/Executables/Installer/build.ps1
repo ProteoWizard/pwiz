@@ -67,6 +67,13 @@ Unsigned when omitted.
 .PARAMETER SignCertFile
 The public certificate (.crt) of that key.
 
+.PARAMETER LinuxPackageDir
+A folder holding Skyline[-daily]-<version>-linux-x64.zip, the SkylineCmd package that
+package-linux.sh makes on a Linux build of the same commit. It is checked (the version of
+this build, an executable SkylineCmd, no Windows files) and copied beside the installers
+under this build's product name, so that it is released with them. A Linux package is
+never built here: BlibBuild, BlibFilter and the vendor libraries follow the build machine.
+
 .USAGE
     pwsh -File pwiz_tools/Skyline/Executables/Installer/build.ps1
     pwsh -File pwiz_tools/Skyline/Executables/Installer/build.ps1 -Official `
@@ -81,7 +88,8 @@ param(
     [ValidatePattern('^[A-Za-z0-9]*$')] [string] $TestName,
     [string] $Commit,
     [string] $SignKeyAlias,
-    [string] $SignCertFile
+    [string] $SignCertFile,
+    [string] $LinuxPackageDir
 )
 $ErrorActionPreference = 'Stop'
 
@@ -404,6 +412,37 @@ $setupName      = "$productName-Setup-$appVersion"
 $lightSetupName = "$productName-NoNetRuntime-Setup-$appVersion"
 Invoke-Iscc -OutputBaseFilename $setupName -StageDir $privateStageDir
 Invoke-Iscc -OutputBaseFilename $lightSetupName -StageDir $stagingDir -ExtraDefines @('/DNoNetRuntime')
+
+# The SkylineCmd package of the Linux build of this commit, released with the installers.
+# The build is named for its channel, never for a test: a test build renames the file, and
+# the folder inside it keeps the channel's name.
+if ($LinuxPackageDir) {
+    $linuxSuffix = "-$appVersion-linux-x64"
+    $linuxFound = @(Get-ChildItem -LiteralPath $LinuxPackageDir -Filter '*-linux-x64.zip' -File -ErrorAction SilentlyContinue)
+    $linuxExpected = "$appName$linuxSuffix.zip"
+    if ($linuxFound.Count -ne 1 -or $linuxFound[0].Name -ne $linuxExpected) {
+        throw "Expected $linuxExpected alone in $LinuxPackageDir, found: $(($linuxFound | ForEach-Object Name) -join ', ')"
+    }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $linuxZip = [System.IO.Compression.ZipFile]::OpenRead($linuxFound[0].FullName)
+    try {
+        # Unix permissions are the high 16 bits; 0x49 is execute for anyone
+        foreach ($program in 'SkylineCmd', 'BlibBuild', 'BlibFilter') {
+            $entry = $linuxZip.GetEntry("$appName$linuxSuffix/$program")
+            if (-not $entry -or (($entry.ExternalAttributes -shr 16) -band 0x49) -eq 0) {
+                throw "$linuxExpected has no executable ${program}: it was not built on Linux"
+            }
+        }
+        $windowsFiles = @($linuxZip.Entries | Where-Object { $_.Name -in 'timsdata.dll', 'MassLynxRaw.dll', 'baf2sql_c.dll' -or $_.Name -like '*.exe' })
+        if ($windowsFiles) { throw "$linuxExpected carries Windows files: $(($windowsFiles | ForEach-Object Name) -join ', ')" }
+        if (-not ($linuxZip.Entries | Where-Object { $_.Name -eq 'libtimsdata.so' })) {
+            throw "$linuxExpected has no Linux vendor libraries (libtimsdata.so is missing)"
+        }
+    }
+    finally { $linuxZip.Dispose() }
+    Copy-Item -LiteralPath $linuxFound[0].FullName -Destination (Join-Path $OutputDir "$productName$linuxSuffix.zip") -Force
+    Write-Host "==> $productName$linuxSuffix.zip from $LinuxPackageDir" -ForegroundColor Cyan
+}
 
 # 7. Record what was built, and report.
 #    Only a product named in letters, digits and hyphens can be released on TeamCity; a
