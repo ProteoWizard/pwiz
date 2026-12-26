@@ -460,7 +460,8 @@ namespace pwiz.CarafeSharp.Proteome
         }
 
         /// <summary>
-        /// Step 2b: decoys the Osprey way, unique against every real target plus every
+        /// Step 2b: decoys the Osprey way (swapped by default, reversed under
+        /// <c>-reverse_decoys</c>), unique against every real target plus every
         /// entrapment peptide (entrapment is target-side in Osprey), but not against other
         /// decoys, as in Osprey.
         /// </summary>
@@ -481,11 +482,14 @@ namespace pwiz.CarafeSharp.Proteome
             if (!_settings.AddDecoys)
                 return;
             bool gate = _settings.SimilarityGate;
+            Func<string, ISet<string>, ISet<string>, bool, string> generate = _settings.SwapDecoys
+                ? EntrapmentSequences.GenerateSwapDecoy
+                : EntrapmentSequences.GenerateReverseDecoy;
             foreach (var quartet in quartets)
             {
-                quartet.Decoy = EntrapmentSequences.GenerateReverseDecoy(quartet.Target, targetSideSet, targetSideSetIl, gate);
+                quartet.Decoy = generate(quartet.Target, targetSideSet, targetSideSetIl, gate);
                 if (_settings.AddEntrapment && quartet.PTarget != null)
-                    quartet.PDecoy = EntrapmentSequences.GenerateReverseDecoy(quartet.PTarget, targetSideSet, targetSideSetIl, gate);
+                    quartet.PDecoy = generate(quartet.PTarget, targetSideSet, targetSideSetIl, gate);
             }
         }
 

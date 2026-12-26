@@ -150,7 +150,8 @@ namespace pwiz.CarafeSharp.Test
                 foreach (var build in BUILDS)
                 {
                     string outputFolder = Path.Combine(folder, build.Name);
-                    var result = Build(build.Arguments, targets, foreign, outputFolder);
+                    // Carafe reverses its decoys; CarafeSharp swaps two residues unless told otherwise.
+                    var result = Build(build.Arguments + @" --reverse-decoys", targets, foreign, outputFolder);
                     Assert.IsTrue(result.KeptQuartets > 0, build.Name);
                     string fastaSha = Sha256File(Path.Combine(outputFolder, @"peptides.fasta"));
                     // Carafe wrote FDRBench's five columns; the entrapment_method column is cut first.

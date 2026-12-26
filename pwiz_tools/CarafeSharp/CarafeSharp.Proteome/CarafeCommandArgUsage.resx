@@ -163,6 +163,9 @@
   <data name="_no_similarity_gate" xml:space="preserve">
     <value>Keep the entrapment peptides that are near-copies of their own targets. For audit comparison only: the resulting library should not be searched.</value>
   </data>
+  <data name="_reverse_decoys" xml:space="preserve">
+    <value>Make decoys by Carafe's reversal of each peptide instead of exchanging its 2nd and penultimate residues, Osprey's default. For comparison with Carafe's output.</value>
+  </data>
   <data name="_ignore_pairing_errors" xml:space="preserve">
     <value>Write the pairing manifest even when it fails its integrity checks.</value>
   </data>

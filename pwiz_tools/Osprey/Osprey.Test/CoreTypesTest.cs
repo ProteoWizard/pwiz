@@ -459,7 +459,7 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(10.0, config.FragmentTolerance.Tolerance, TOLERANCE);
             Assert.AreEqual(ToleranceUnit.Ppm, config.FragmentTolerance.Unit);
             Assert.AreEqual(ResolutionMode.HRAM, config.ResolutionMode);
-            Assert.AreEqual(DecoyMethod.Reverse, config.DecoyMethod);
+            Assert.AreEqual(DecoyMethod.Swap, config.DecoyMethod);
             Assert.IsTrue(config.PrefilterEnabled);
             Assert.AreEqual(0.01, config.ExperimentFdr, TOLERANCE);
             Assert.AreEqual(FdrClassifier.LinearSvm, config.FdrClassifier);

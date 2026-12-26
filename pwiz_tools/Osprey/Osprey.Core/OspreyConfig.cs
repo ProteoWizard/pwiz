@@ -158,8 +158,11 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public double ReconciliationCompactionFdr { get; set; } = 0.01;
 
+        /// <summary>The decoy generation method when none is set.</summary>
+        public const DecoyMethod DEFAULT_DECOY_METHOD = DecoyMethod.Swap;
+
         /// <summary>Decoy generation method.</summary>
-        public DecoyMethod DecoyMethod { get; set; } = DecoyMethod.Reverse;
+        public DecoyMethod DecoyMethod { get; set; } = DEFAULT_DECOY_METHOD;
 
         /// <summary>
         /// Whether library already contains decoys. When true (or when
@@ -742,7 +745,13 @@ namespace pwiz.Osprey.Core
     {
         Reverse,
         Shuffle,
-        FromLibrary
+        FromLibrary,
+        /// <summary>
+        /// Exchange the 2nd and penultimate residues (the positions DIA-NN mutates), keeping
+        /// the composition and so the precursor m/z. The default: on SEA-AD, 82 files, it read
+        /// 1.36% entrapment FDP at q 1% against 2.34% for <see cref="Reverse"/>.
+        /// </summary>
+        Swap
     }
 
     /// <summary>
@@ -759,7 +768,8 @@ namespace pwiz.Osprey.Core
                 {
                     OspreyCoreResources.DecoyMethodExtension_LOCALIZED_VALUES_reverse_sequence,
                     OspreyCoreResources.DecoyMethodExtension_LOCALIZED_VALUES_shuffled_sequence,
-                    OspreyCoreResources.DecoyMethodExtension_LOCALIZED_VALUES_library_supplied
+                    OspreyCoreResources.DecoyMethodExtension_LOCALIZED_VALUES_library_supplied,
+                    OspreyCoreResources.DecoyMethodExtension_LOCALIZED_VALUES_swapped_sequence
                 };
             }
         }

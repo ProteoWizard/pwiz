@@ -88,6 +88,15 @@ namespace pwiz.Osprey.Core {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to swapped-sequence.
+        /// </summary>
+        public static string DecoyMethodExtension_LOCALIZED_VALUES_swapped_sequence {
+            get {
+                return ResourceManager.GetString("DecoyMethodExtension_LOCALIZED_VALUES_swapped_sequence", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to First-pass FDR file lanes: {0} (limited by {1}; {2} threads, {3:F1} GB free, {4:F1} GB per lane, {5} files).
         /// </summary>
         public static string FdrLaneResolver_Resolve_First_pass_FDR_file_lanes___0___limited_by__1____2__threads___3__GB_free___4__GB_per_lane___5__files_ {

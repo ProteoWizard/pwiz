@@ -134,7 +134,9 @@ namespace pwiz.CarafeSharp.Proteome
             {
                 return;
             }
-            string method = EntrapmentSequences.ReversePreservingCterm(targetSequence) == decoySequence ? @"reverse" : @"cycle";
+            string method = EntrapmentSequences.IsSwapOf(targetSequence, decoySequence) ? @"swap"
+                : EntrapmentSequences.ReversePreservingCterm(targetSequence) == decoySequence ? @"reverse"
+                : @"cycle";
             var decoyBuckets = BucketByChargeAndMods(decoys).ToDictionary(b => b.Key, b => b.Value, StringComparer.Ordinal);
             foreach (var bucket in BucketByChargeAndMods(targets))
             {
