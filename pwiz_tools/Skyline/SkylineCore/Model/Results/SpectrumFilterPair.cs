@@ -40,7 +40,7 @@ namespace pwiz.Skyline.Model.Results
         private double _minTime;
         private double _maxTime;
         public SpectrumFilterPair(PrecursorTextId precursorTextId, Color peptideColor, int id, double? minTime, double? maxTime,
-            bool highAccQ1, bool highAccQ3)
+            ExtractionSettings ms1Extraction, ExtractionSettings ms2Extraction)
         {
             Id = id;
             ChromatogramGroupId = precursorTextId.ChromatogramGroupId;
@@ -65,8 +65,8 @@ namespace pwiz.Skyline.Model.Results
             IonMobilityInfo = precursorTextId.IonMobility;
             MinIonMobilityValue = IonMobilityInfo.IsEmpty ? null : IonMobilityInfo.IonMobility.Mobility - (IonMobilityInfo.IonMobilityExtractionWindowWidth??0)/2;
             MaxIonMobilityValue = IonMobilityInfo.IsEmpty ? null : MinIonMobilityValue + (IonMobilityInfo.IonMobilityExtractionWindowWidth ?? 0);
-            HighAccQ1 = highAccQ1;
-            HighAccQ3 = highAccQ3;
+            Ms1Extraction = ms1Extraction;
+            Ms2Extraction = ms2Extraction;
 
             Ms1ProductFilters = SimProductFilters = Ms2ProductFilters = EMPTY_FILTERS;
 
@@ -84,8 +84,10 @@ namespace pwiz.Skyline.Model.Results
 
         public int Id { get; private set; }
         public ChromExtractor Extractor { get; private set; }
-        public bool HighAccQ1 { get; private set; }
-        public bool HighAccQ3 { get; private set; }
+        /// <summary>How to extract from MS1 spectra. Null for a chromatogram of whole spectra, or when they are skipped.</summary>
+        public ExtractionSettings Ms1Extraction { get; }
+        /// <summary>How to extract from MS/MS spectra, or null when they are skipped.</summary>
+        public ExtractionSettings Ms2Extraction { get; }
         public ChromatogramGroupId ChromatogramGroupId { get; }
         public Predicate<SpectrumMetadata> SpectrumMetadataPredicate { get; }
 
@@ -116,20 +118,20 @@ namespace pwiz.Skyline.Model.Results
 
         public string ScanDescriptionFilter { get; set; }
 
-        public int AddQ1FilterValues(IEnumerable<SignedMz> filterValues, Func<double, double> getFilterWindow)
+        public int AddQ1FilterValues(IEnumerable<SignedMz> filterValues)
         {
 
             int filterCount = AddFilterValues(MergeFilters(Ms1ProductFilters, filterValues.Select(mz => new SpectrumFilterValues(mz, 0))).Distinct(),
-                getFilterWindow, filters => Ms1ProductFilters = filters);
+                Ms1Extraction, filters => Ms1ProductFilters = filters);
             // Make complete copies for SIM scans. Some day these may be different.
-            SimProductFilters = Ms1ProductFilters.Select(f => new SpectrumProductFilter(f.TargetMz, f.FilterWidth, 0)).ToArray();
+            SimProductFilters = Ms1ProductFilters.Select(f => f.ChangeHighEnergyIonMobilityOffset(0)).ToArray();
             return filterCount * 2;
         }
 
-        public int AddQ3FilterValues(IEnumerable<SpectrumFilterValues> filterValues, Func<double, double> getFilterWindow)
+        public int AddQ3FilterValues(IEnumerable<SpectrumFilterValues> filterValues)
         {
             return AddFilterValues(MergeFilters(Ms2ProductFilters, filterValues).Distinct(),
-                getFilterWindow, filters => Ms2ProductFilters = filters);
+                Ms2Extraction, filters => Ms2ProductFilters = filters);
         }
 
         private static IEnumerable<SpectrumFilterValues> MergeFilters(IEnumerable<SpectrumProductFilter> existing, IEnumerable<SpectrumFilterValues> added)
@@ -140,11 +142,13 @@ namespace pwiz.Skyline.Model.Results
         }
 
         private int AddFilterValues(IEnumerable<SpectrumFilterValues> filterValues,
-                                            Func<double, double> getFilterWindow,
+                                            ExtractionSettings extraction,
                                             Action<SpectrumProductFilter[]> setFilters)
         {
             var arrayFilters = filterValues.OrderBy(mz => mz)
-                .Select(mz => new SpectrumProductFilter(mz.mz, getFilterWindow(mz.mz), mz.ionMobilityHighEnergyOffsetLow, mz.ionMobilityHighEnergyOffsetHigh))
+                .Select(mz => new SpectrumProductFilter(mz.mz, extraction.GetWidth(mz.mz, 0), mz.ionMobilityHighEnergyOffsetLow, mz.ionMobilityHighEnergyOffsetHigh,
+                    mz.mz.ChangeMz(extraction.GetTargetMz(mz.mz))))
+                .OrderBy(filter => filter.WindowMz) // The library may not have ions in the same order
                 .ToArray();
             setFilters(arrayFilters);
             return arrayFilters.Length;
@@ -153,7 +157,7 @@ namespace pwiz.Skyline.Model.Results
         public ExtractedSpectrum FilterQ1SpectrumList(MsDataSpectrum[] spectra, bool isSimSpectra = false)
         {
             var filters = isSimSpectra ? SimProductFilters : Ms1ProductFilters;
-            return FilterSpectrumList(spectra, filters, HighAccQ1, false);
+            return FilterSpectrumList(spectra, filters, Ms1Extraction, false);
         }
 
         public ExtractedSpectrum FilterQ3SpectrumList(MsDataSpectrum[] spectra, bool useIonMobilityHighEnergyOffset)
@@ -185,9 +189,9 @@ namespace pwiz.Skyline.Model.Results
                                                             !spectrum.Metadata.ScanWindowLowerLimit.HasValue ||
                                                             !spectrum.Metadata.ScanWindowUpperLimit.HasValue ||
                                                             (Ms2ProductFilters.Any() &&
-                                                             spectrum.Metadata.ScanWindowLowerLimit < Ms2ProductFilters.Last().TargetMz &&
-                                                             spectrum.Metadata.ScanWindowUpperLimit > Ms2ProductFilters.First().TargetMz));
-            return FilterSpectrumList(filteredSpectra.ToArray(), Ms2ProductFilters, HighAccQ3, useIonMobilityHighEnergyOffset);
+                                                             spectrum.Metadata.ScanWindowLowerLimit < Ms2ProductFilters.Last().WindowMz &&
+                                                             spectrum.Metadata.ScanWindowUpperLimit > Ms2ProductFilters.First().WindowMz));
+            return FilterSpectrumList(filteredSpectra.ToArray(), Ms2ProductFilters, Ms2Extraction, useIonMobilityHighEnergyOffset);
         }
 
         /// <summary>
@@ -202,14 +206,19 @@ namespace pwiz.Skyline.Model.Results
         /// trying to measure ions per injection, basically).
         /// </summary>
         private ExtractedSpectrum FilterSpectrumList(MsDataSpectrum[] spectra,
-            SpectrumProductFilter[] productFilters, bool highAcc, bool useIonMobilityHighEnergyOffset)
+            SpectrumProductFilter[] productFilters, ExtractionSettings extraction, bool useIonMobilityHighEnergyOffset)
         {
-
             if (HasIonMobilityFAIMS() && spectra.All(s => !Equals(IonMobilityInfo.IonMobility, s.IonMobility)))
             {
                 return null; // No compensation voltage match
             }
 
+            // Not the extractor of the ExtractedSpectrum, which identifies the chromatogram and is the same for every MS level
+            var extractor = extraction?.Extractor ?? Extractor;
+            bool highAcc = true == extraction?.IsHighAccuracy;
+            var correction = Q1 != 0 && true == extraction?.HasMzCorrection ? extraction : null;
+            bool includeMaxMz = true == extraction?.IncludesMaxMz;
+            var spectrumFilters = productFilters; // With the widths for the retention time of the spectrum
             int targetCount = 1;
             if (Q1 == 0)
                 highAcc = false;    // No mass error for all-ions extraction
@@ -223,6 +232,12 @@ namespace pwiz.Skyline.Model.Results
             float[] extractedIntensities = new float[targetCount];
             float[] massErrors = highAcc ? new float[targetCount] : null;
             double[] meanErrors = highAcc ? new double[targetCount] : null;
+            double[] closestDistances = null;
+            if (extractor == ChromExtractor.closest_centroid)
+            {
+                closestDistances = new double[targetCount];
+                Array.Fill(closestDistances, double.MaxValue);
+            }
             bool[] hasScanWindowCoverage = null; // Lazily initialized when narrow scan windows are detected
 
             int spectrumCount = 0;
@@ -259,6 +274,11 @@ namespace pwiz.Skyline.Model.Results
                     rtCount++;
                     lastRT = rt;
                 }
+                if (true == extraction?.DependsOnRetentionTime)
+                {
+                    spectrumFilters = productFilters
+                        .Select(filter => filter.ChangeFilterWidth(extraction.GetWidth(filter.TargetMz, rt))).ToArray();
+                }
 
                 // Filter on scan polarity
                 if (Q1.IsNegative != spectrum.NegativeCharge)
@@ -275,8 +295,8 @@ namespace pwiz.Skyline.Model.Results
                 // It's not unusual for mzarray and centerArray to have no overlap, esp. with ion mobility data
                 if (Q1 != 0)
                 {
-                    var lastProductFilter = productFilters[targetCount - 1];
-                    if (lastProductFilter.TargetMz.Value + lastProductFilter.FilterWidth/2 < mzArray[0])
+                    var lastProductFilter = spectrumFilters[targetCount - 1];
+                    if (lastProductFilter.WindowMz.Value + lastProductFilter.FilterWidth/2 < CorrectMz(correction, mzArray[0], rt))
                         continue;
                 }
 
@@ -292,7 +312,7 @@ namespace pwiz.Skyline.Model.Results
                 int iPeak = 0;
                 for (int targetIndex = 0; targetIndex < targetCount; targetIndex++)
                 {
-                    var productFilter = productFilters[targetIndex];
+                    var productFilter = spectrumFilters[targetIndex];
                     // In this context HighEnergyIonMobilityValue* may represent the effect of higher CE,
                     // or it may reflect the use of the information found in DIA PASEF window group tables
                     // Ensure uncombined IM spectra are within range
@@ -316,10 +336,10 @@ namespace pwiz.Skyline.Model.Results
                     {
                         if (hasScanWindowCoverage == null)
                             hasScanWindowCoverage = new bool[targetCount];
-                        double scanWindowStart = productFilter.TargetMz - productFilter.FilterWidth / 2;
-                        double scanWindowEnd = productFilter.TargetMz + productFilter.FilterWidth / 2;
-                        if (scanWindowEnd < spectrum.Metadata.ScanWindowLowerLimit.Value ||
-                            scanWindowStart > spectrum.Metadata.ScanWindowUpperLimit.Value)
+                        double scanWindowStart = productFilter.WindowMz - productFilter.FilterWidth / 2;
+                        double scanWindowEnd = productFilter.WindowMz + productFilter.FilterWidth / 2;
+                        if (scanWindowEnd < CorrectMz(correction, spectrum.Metadata.ScanWindowLowerLimit.Value, rt) ||
+                            scanWindowStart > CorrectMz(correction, spectrum.Metadata.ScanWindowUpperLimit.Value, rt))
                             continue;
                         hasScanWindowCoverage[targetIndex] = true;
                     }
@@ -333,12 +353,16 @@ namespace pwiz.Skyline.Model.Results
                     double targetMz = 0, endFilter = double.MaxValue;
                     if (Q1 != 0)
                     {
-                        targetMz = productFilter.TargetMz;
+                        targetMz = productFilter.WindowMz;
                         double filterWindow = productFilter.FilterWidth;
                         double startFilter = targetMz - filterWindow / 2;
-                        endFilter = startFilter + filterWindow;
+                        endFilter = includeMaxMz ? targetMz + filterWindow / 2 : startFilter + filterWindow;
 
-                        if (iPeak < peakCount)
+                        if (correction != null)
+                        {
+                            iPeak = FindFirstPeak(mzArray, iPeak, peakCount, startFilter, correction, rt);
+                        }
+                        else if (iPeak < peakCount)
                         {
                             iPeak = Array.BinarySearch(mzArray, iPeak, peakCount - iPeak, startFilter);
                             if (iPeak < 0)
@@ -355,15 +379,21 @@ namespace pwiz.Skyline.Model.Results
                     // TODO:(bspratt) for full frame diaPASEF MS2, try not sorting - make IM the initial binary search range (and deal with mz that rolls over)
 
                     // Add the intensity values of all peaks that pass the filter
-                    var accumulator = new IntensityAccumulator(highAcc, Extractor, targetMz)
+                    var accumulator = new IntensityAccumulator(highAcc, extractor, targetMz)
                     {
                         TotalIntensity = extractedIntensities[targetIndex], // Start with the value from the previous spectrum, if any
                         MeanMassError = highAcc ? meanErrors[targetIndex] : 0
                     };
+                    if (closestDistances != null)
+                        accumulator.ClosestDistance = closestDistances[targetIndex];
 
                     var isMs2DiaPasefWithoutPrecursorIM = spectrum.WindowGroup > 0 && !MinIonMobilityValue.HasValue;
-                    for (int iNext = iPeak; iNext < peakCount && mzArray[iNext] < endFilter; iNext++)
+                    for (int iNext = iPeak; iNext < peakCount; iNext++)
                     {
+                        double correctedMz = CorrectMz(correction, mzArray[iNext], rt);
+                        if (includeMaxMz ? correctedMz > endFilter : correctedMz >= endFilter)
+                            break;
+
                         // Avoid adding points that are not within the allowed ion mobility range
                         // In the case of full-frame MS2 DiaPASEF this also enforces mz range
                         var im = imsArray == null ? spectrum.IonMobility?.Mobility : imsArray[iNext];
@@ -385,13 +415,14 @@ namespace pwiz.Skyline.Model.Results
                                 continue;
                             }
                         }
-                        accumulator.AddPoint(mzArray[iNext], intensityArray[iNext]);
+                        accumulator.AddPoint(mzArray[iNext], correctedMz, intensityArray[iNext]);
                     }
                     extractedIntensities[targetIndex] = (float) accumulator.TotalIntensity;
                     if (meanErrors != null)
                         meanErrors[targetIndex] = accumulator.MeanMassError;
+                    if (closestDistances != null)
+                        closestDistances[targetIndex] = accumulator.ClosestDistance;
                 }
-                
             }
             if (spectrumCount == 0)
             {
@@ -400,12 +431,12 @@ namespace pwiz.Skyline.Model.Results
             if (meanErrors != null)
             {
                 for (int i = 0; i < targetCount; i++)
-                    massErrors[i] = (float)SequenceMassCalc.GetPpm(productFilters[i].TargetMz, meanErrors[i]);
+                    massErrors[i] = (float)SequenceMassCalc.GetPpm(productFilters[i].WindowMz, meanErrors[i]);
             }
 
             // If we summed across spectra of different retention times, scale per
             // unique retention time (but not per ion mobility value)
-            if (Extractor == ChromExtractor.summed && rtCount > 1)
+            if (extractor == ChromExtractor.summed && rtCount > 1)
             {
                 float scale = (float)(1.0 / rtCount);
                 for (int i = 0; i < targetCount; i++)
@@ -425,6 +456,33 @@ namespace pwiz.Skyline.Model.Results
             if (hasScanWindowCoverage != null && hasScanWindowCoverage.Any(c => !c))
                 result.HasScanWindowCoverage = hasScanWindowCoverage;
             return result;
+        }
+
+        /// <param name="correction">The settings to correct with, or null when there is no correction</param>
+        /// <param name="mz">The observed m/z</param>
+        /// <param name="retentionTime">The retention time of the spectrum</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static double CorrectMz(ExtractionSettings correction, double mz, double retentionTime)
+        {
+            return correction == null ? mz : correction.CorrectMz(mz, retentionTime);
+        }
+
+        /// <summary>
+        /// Returns the index of the first peak from <paramref name="start"/> whose corrected m/z is at least
+        /// <paramref name="minMz"/>. Only a few of the peaks are corrected, since there can be very many
+        /// precursors for each spectrum.
+        /// </summary>
+        private static int FindFirstPeak(double[] mzs, int start, int end, double minMz, ExtractionSettings correction, double retentionTime)
+        {
+            while (start < end)
+            {
+                int middle = start + (end - start) / 2;
+                if (CorrectMz(correction, mzs[middle], retentionTime) < minMz)
+                    start = middle + 1;
+                else
+                    end = middle;
+            }
+            return start;
         }
 
         public int CompareTo(SpectrumFilterPair other)
@@ -717,26 +775,46 @@ namespace pwiz.Skyline.Model.Results
         {
         }
 
-        public SpectrumProductFilter(SignedMz targetMz, double filterWidth, double? highEnergyIonMobilityValueOffsetLow = null, double? highEnergyIonMobilityValueOffsetHigh = null)
+        public SpectrumProductFilter(SignedMz targetMz, double filterWidth, double? highEnergyIonMobilityValueOffsetLow = null, double? highEnergyIonMobilityValueOffsetHigh = null,
+            SignedMz? windowMz = null)
         {
             TargetMz = targetMz;
+            WindowMz = windowMz ?? targetMz;
             FilterWidth = filterWidth;
             HighEnergyIonMobilityValueOffsetLow = highEnergyIonMobilityValueOffsetLow ?? 0; // Shift lower edge of window
             HighEnergyIonMobilityValueOffsetHigh= highEnergyIonMobilityValueOffsetHigh ?? HighEnergyIonMobilityValueOffsetLow; // Shift upper edge of window
         }
 
+        /// <summary>The calculated m/z, which identifies the chromatogram.</summary>
         public SignedMz TargetMz { get; private set; }
+        /// <summary>What the window is centered on (<see cref="ExtractionSettings.GetTargetMz"/>).</summary>
+        public SignedMz WindowMz { get; private set; }
+        /// <summary>The width at the start of the run, when it depends on retention time.</summary>
         public double FilterWidth { get; private set; }
         public int FilterId { get; set; }
         public double HighEnergyIonMobilityValueOffsetLow { get; set; }
         public double HighEnergyIonMobilityValueOffsetHigh { get; set; }
+
+        public SpectrumProductFilter ChangeFilterWidth(double filterWidth)
+        {
+            return new SpectrumProductFilter(TargetMz, filterWidth, HighEnergyIonMobilityValueOffsetLow, HighEnergyIonMobilityValueOffsetHigh, WindowMz)
+            {
+                FilterId = FilterId
+            };
+        }
+
+        /// <summary>A copy, without the <see cref="FilterId"/>.</summary>
+        public SpectrumProductFilter ChangeHighEnergyIonMobilityOffset(double offset)
+        {
+            return new SpectrumProductFilter(TargetMz, FilterWidth, offset, offset, WindowMz);
+        }
 
 
         #region object overrides
 
         protected bool Equals(SpectrumProductFilter other)
         {
-            return TargetMz.Equals(other.TargetMz) && FilterWidth.Equals(other.FilterWidth) &&
+            return TargetMz.Equals(other.TargetMz) && WindowMz.Equals(other.WindowMz) && FilterWidth.Equals(other.FilterWidth) &&
                    FilterId == other.FilterId && 
                    Equals(HighEnergyIonMobilityValueOffsetLow, other.HighEnergyIonMobilityValueOffsetLow) &&
                    Equals(HighEnergyIonMobilityValueOffsetHigh, other.HighEnergyIonMobilityValueOffsetHigh);
@@ -755,6 +833,7 @@ namespace pwiz.Skyline.Model.Results
             unchecked
             {
                 var hashCode = TargetMz.GetHashCode();
+                hashCode = (hashCode*397) ^ WindowMz.GetHashCode();
                 hashCode = (hashCode*397) ^ FilterWidth.GetHashCode();
                 hashCode = (hashCode*397) ^ FilterId;
                 hashCode = (hashCode * 397) ^ HighEnergyIonMobilityValueOffsetLow.GetHashCode();

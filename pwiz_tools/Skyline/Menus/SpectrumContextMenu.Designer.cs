@@ -40,6 +40,7 @@ namespace pwiz.Skyline.Menus
             this.ranksContextMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.scoreContextMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.massErrorToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.calibratedMzContextMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.ionMzValuesContextMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.observedMzValuesContextMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.duplicatesContextMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -123,6 +124,12 @@ namespace pwiz.Skyline.Menus
             this.massErrorToolStripMenuItem.Name = "massErrorToolStripMenuItem";
             resources.ApplyResources(this.massErrorToolStripMenuItem, "massErrorToolStripMenuItem");
             this.massErrorToolStripMenuItem.Click += new System.EventHandler(this.massErrorToolStripMenuItem_Click);
+            //
+            // calibratedMzContextMenuItem
+            //
+            this.calibratedMzContextMenuItem.Name = "calibratedMzContextMenuItem";
+            resources.ApplyResources(this.calibratedMzContextMenuItem, "calibratedMzContextMenuItem");
+            this.calibratedMzContextMenuItem.Click += new System.EventHandler(this.calibratedMzContextMenuItem_Click);
             // 
             // ionMzValuesContextMenuItem
             // 
@@ -236,6 +243,7 @@ namespace pwiz.Skyline.Menus
             this.ranksContextMenuItem,
             this.scoreContextMenuItem,
             this.massErrorToolStripMenuItem,
+            this.calibratedMzContextMenuItem,
             this.ionMzValuesContextMenuItem,
             this.observedMzValuesContextMenuItem,
             this.duplicatesContextMenuItem,
@@ -277,6 +285,7 @@ namespace pwiz.Skyline.Menus
         private System.Windows.Forms.ToolStripMenuItem ranksContextMenuItem;
         private System.Windows.Forms.ToolStripMenuItem scoreContextMenuItem;
         private System.Windows.Forms.ToolStripMenuItem massErrorToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem calibratedMzContextMenuItem;
         private System.Windows.Forms.ToolStripMenuItem ionMzValuesContextMenuItem;
         private System.Windows.Forms.ToolStripMenuItem observedMzValuesContextMenuItem;
         private System.Windows.Forms.ToolStripMenuItem duplicatesContextMenuItem;

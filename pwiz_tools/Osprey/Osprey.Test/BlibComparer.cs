@@ -63,6 +63,11 @@ namespace pwiz.Osprey.Test
             new Projection(@"ProteinsQValue", 1, @"SELECT accession, QValue FROM Proteins"),
             new Projection(@"SpectrumSourceFiles", 1,
                 @"SELECT fileName, idFileName, cutoffScore, workflowType FROM SpectrumSourceFiles"),
+            // Each value of the JSON by itself, so that numbers are compared as numbers.
+            new Projection(@"ExtractionParameters", 3,
+                @"SELECT s.fileName, p.msLevel, v.fullkey, v.atom FROM ParameterSets p " +
+                @"JOIN SpectrumSourceFiles s ON p.SpectrumSourceId = s.id, " +
+                @"json_tree(p.parameters) v WHERE p.parameterType = 'ExtractionParameters' AND v.atom IS NOT NULL"),
             // Without the validity stamp (ArtifactStamp.PARQUET_KEY) and the command line
             // (OspreyBlibWriter.KEY_COMMAND), both spelled out because the regression harness
             // compiles this file alone: the stamp records which task, build and key wrote the

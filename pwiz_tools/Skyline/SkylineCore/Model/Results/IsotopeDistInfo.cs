@@ -88,8 +88,9 @@ namespace pwiz.Skyline.Model.Results
             // peaks
             // CONSIDER: Mass accuracy information is not calculated here
             var key = new PrecursorTextId(signedQ1FilterValues[monoMassIndex], null, null, null, null, ChromExtractor.summed);
-            var filter = new SpectrumFilterPair(key, PeptideDocNode.UNKNOWN_COLOR, 0, null, null, false, false);
-            filter.AddQ1FilterValues(signedQ1FilterValues, calcFilterWindow);
+            var filter = new SpectrumFilterPair(key, PeptideDocNode.UNKNOWN_COLOR, 0, null, null,
+                new CenteredExtractionSettings(calcFilterWindow, false), null);
+            filter.AddQ1FilterValues(signedQ1FilterValues);
 
             var expectedSpectrum = filter.FilterQ1SpectrumList(new[] { new MsDataSpectrum
             { Mzs = massDistribution.Keys.ToArray(), Intensities = massDistribution.Values.ToArray(), NegativeCharge = (adduct.AdductCharge < 0) } });

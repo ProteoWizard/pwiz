@@ -241,6 +241,24 @@ namespace pwiz.Skyline.Model {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Center of the m/z range extracted from this spectrum for the transition whose chromatogram was clicked..
+        /// </summary>
+        internal static string Description_ExtractionWindowTargetMz {
+            get {
+                return ResourceManager.GetString("Description_ExtractionWindowTargetMz", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Full width of the m/z range extracted from this spectrum for the transition whose chromatogram was clicked..
+        /// </summary>
+        internal static string Description_ExtractionWindowWidth {
+            get {
+                return ResourceManager.GetString("Description_ExtractionWindowWidth", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to File name and potentially full path to the file that was the source of the spectrum..
         /// </summary>
         internal static string Description_FileName {
@@ -516,6 +534,24 @@ namespace pwiz.Skyline.Model {
         internal static string dotp {
             get {
                 return ResourceManager.GetString("dotp", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Extraction Window Target m/z.
+        /// </summary>
+        internal static string ExtractionWindowTargetMz {
+            get {
+                return ResourceManager.GetString("ExtractionWindowTargetMz", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Extraction Window Width.
+        /// </summary>
+        internal static string ExtractionWindowWidth {
+            get {
+                return ResourceManager.GetString("ExtractionWindowWidth", resourceCulture);
             }
         }
         

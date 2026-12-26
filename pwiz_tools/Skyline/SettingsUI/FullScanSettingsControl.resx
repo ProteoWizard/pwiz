@@ -179,14 +179,14 @@
   </data>
   <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
   <data name="groupBoxRetentionTimeToKeep.Location" type="System.Drawing.Point, System.Drawing">
-    <value>17, 380</value>
+    <value>17, 388</value>
   </data>
   <data name="groupBoxRetentionTimeToKeep.Size" type="System.Drawing.Size, System.Drawing">
     <value>326, 97</value>
   </data>
   <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
   <data name="groupBoxRetentionTimeToKeep.TabIndex" type="System.Int32, mscorlib">
-    <value>4</value>
+    <value>5</value>
   </data>
   <data name="groupBoxRetentionTimeToKeep.Text" xml:space="preserve">
     <value>Retention time filtering</value>
@@ -1303,7 +1303,7 @@
     <value>96, 13</value>
   </data>
   <data name="lblPrecursorCharges.TabIndex" type="System.Int32, mscorlib">
-    <value>5</value>
+    <value>6</value>
   </data>
   <data name="lblPrecursorCharges.Text" xml:space="preserve">
     <value>Precursor charges:</value>
@@ -1330,7 +1330,7 @@
     <value>76, 20</value>
   </data>
   <data name="textPrecursorCharges.TabIndex" type="System.Int32, mscorlib">
-    <value>6</value>
+    <value>7</value>
   </data>
   <data name="textPrecursorCharges.Visible" type="System.Boolean, mscorlib">
     <value>False</value>
@@ -1357,13 +1357,13 @@
     <value>NoControl</value>
   </data>
   <data name="cbHighSelectivity.Location" type="System.Drawing.Point, System.Drawing">
-    <value>17, 351</value>
+    <value>17, 367</value>
   </data>
   <data name="cbHighSelectivity.Size" type="System.Drawing.Size, System.Drawing">
     <value>166, 17</value>
   </data>
   <data name="cbHighSelectivity.TabIndex" type="System.Int32, mscorlib">
-    <value>2</value>
+    <value>3</value>
   </data>
   <data name="cbHighSelectivity.Text" xml:space="preserve">
     <value>Use high-selectivity extraction</value>
@@ -1384,6 +1384,42 @@ Checked uses single resolution for extraction width for hgher selectivity in com
   <data name="&gt;&gt;cbHighSelectivity.ZOrder" xml:space="preserve">
     <value>1</value>
   </data>
+  <data name="cbUseLibraryExtractionParameters.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="cbUseLibraryExtractionParameters.ImeMode" type="System.Windows.Forms.ImeMode, System.Windows.Forms">
+    <value>NoControl</value>
+  </data>
+  <data name="cbUseLibraryExtractionParameters.Location" type="System.Drawing.Point, System.Drawing">
+    <value>17, 348</value>
+  </data>
+  <data name="cbUseLibraryExtractionParameters.Size" type="System.Drawing.Size, System.Drawing">
+    <value>195, 17</value>
+  </data>
+  <data name="cbUseLibraryExtractionParameters.TabIndex" type="System.Int32, mscorlib">
+    <value>2</value>
+  </data>
+  <data name="cbUseLibraryExtractionParameters.Text" xml:space="preserve">
+    <value>Use extraction settings from library</value>
+  </data>
+  <data name="cbUseLibraryExtractionParameters.ToolTip" xml:space="preserve">
+    <value>Extract chromatograms the way the search tool did, using the settings that the spectral library
+has for each data file instead of the mass analyzer settings.
+Data files which the library does not have settings for cannot be imported.
+Precursor chromatograms are not extracted if the library only has settings for MS/MS.</value>
+  </data>
+  <data name="&gt;&gt;cbUseLibraryExtractionParameters.Name" xml:space="preserve">
+    <value>cbUseLibraryExtractionParameters</value>
+  </data>
+  <data name="&gt;&gt;cbUseLibraryExtractionParameters.Type" xml:space="preserve">
+    <value>System.Windows.Forms.CheckBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;cbUseLibraryExtractionParameters.Parent" xml:space="preserve">
+    <value>$this</value>
+  </data>
+  <data name="&gt;&gt;cbUseLibraryExtractionParameters.ZOrder" xml:space="preserve">
+    <value>7</value>
+  </data>
   <data name="usercontrolIonMobilityFiltering.Location" type="System.Drawing.Point, System.Drawing">
     <value>17, 532</value>
   </data>
@@ -1391,7 +1427,7 @@ Checked uses single resolution for extraction width for hgher selectivity in com
     <value>365, 140</value>
   </data>
   <data name="usercontrolIonMobilityFiltering.TabIndex" type="System.Int32, mscorlib">
-    <value>3</value>
+    <value>4</value>
   </data>
   <data name="&gt;&gt;usercontrolIonMobilityFiltering.Name" xml:space="preserve">
     <value>usercontrolIonMobilityFiltering</value>

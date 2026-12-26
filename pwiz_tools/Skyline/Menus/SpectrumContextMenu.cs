@@ -77,6 +77,11 @@ namespace pwiz.Skyline.Menus
                 menuStrip.Items.Insert(iInsert++, massErrorToolStripMenuItem);
                 massErrorToolStripMenuItem.Checked = set.ShowFullScanMassError;
             }
+            if (control is GraphFullScan { HasMzCalibration: true })
+            {
+                calibratedMzContextMenuItem.Checked = set.ShowCalibratedMz;
+                menuStrip.Items.Insert(iInsert++, calibratedMzContextMenuItem);
+            }
             lockYaxisContextMenuItem.Checked = set.LockYAxis;
             menuStrip.Items.Insert(iInsert++, lockYaxisContextMenuItem);
             menuStrip.Items.Insert(iInsert++, toolStripSeparator14);
@@ -206,6 +211,11 @@ namespace pwiz.Skyline.Menus
         {
             Settings.Default.ShowFullScanMassError = !Settings.Default.ShowFullScanMassError;
             SkylineWindow.UpdateSpectrumGraph(false);
+        }
+
+        private void calibratedMzContextMenuItem_Click(object sender, EventArgs e)
+        {
+            SkylineWindow.SetShowCalibratedMz(!Settings.Default.ShowCalibratedMz);
         }
 
         private void observedMzValuesContextMenuItem_Click(object sender, EventArgs e)

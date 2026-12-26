@@ -1694,6 +1694,9 @@
   <data name="File_ScoreThreshold" xml:space="preserve">
     <value>Score threshold</value>
   </data>
+  <data name="TransitionFullScan_UseLibraryExtractionParameters" xml:space="preserve">
+    <value>Use extraction settings from library</value>
+  </data>
   <data name="TransitionFullScan_IgnoreSimScans" xml:space="preserve">
     <value>Ignore SIM scans</value>
   </data>

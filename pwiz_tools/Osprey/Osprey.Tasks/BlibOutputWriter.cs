@@ -29,6 +29,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
+using pwiz.BiblioSpec.IO;
 using pwiz.Common.Pipeline;
 using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Core;
@@ -71,6 +72,7 @@ namespace pwiz.Osprey.Tasks
             Dictionary<(string, string), double[]> sharedBounds,
             List<PassingObservation> passingEntries,
             Dictionary<(string, byte), (bool AnyPassesRunFdr, string BestRunFile, int NRuns)> precursorFacts,
+            IReadOnlyDictionary<string, IReadOnlyList<BlibParameterSet>> fileParameters,
             ArtifactStamp stamp)
         {
             double fdrThreshold = config.RunFdr; // run-level threshold for ID-line semantics
@@ -81,7 +83,7 @@ namespace pwiz.Osprey.Tasks
                 writer.AddSearchGlobalColumns();
                 writer.BeginBatch();
 
-                var sourceFileIds = CreateSourceFiles(writer, config, fileNames, fdrThreshold);
+                var sourceFileIds = CreateSourceFiles(writer, config, fileNames, fdrThreshold, fileParameters);
 
                 var blibEntries = bestByPrecursor.Values.ToList();
                 var spectra = PrepareSpectra(blibEntries, libraryById, config.NThreads);
@@ -213,7 +215,8 @@ namespace pwiz.Osprey.Tasks
         // source"; the mzML file is the spectrum source.
         private static Dictionary<string, long> CreateSourceFiles(
             OspreyBlibWriter writer, OspreyConfig config,
-            IReadOnlyList<string> fileNames, double fdrThreshold)
+            IReadOnlyList<string> fileNames, double fdrThreshold,
+            IReadOnlyDictionary<string, IReadOnlyList<BlibParameterSet>> fileParameters)
         {
             string libraryIdName = Path.GetFileName(config.LibrarySource.Path);
             // The data files, on every route. A Stage 7 node used to be handed parquets and
@@ -234,8 +237,9 @@ namespace pwiz.Osprey.Tasks
                 // fail the whole blib over it.
                 if (!sourcePathByName.TryGetValue(fileName, out string sourcePath))
                     sourcePath = fileName + SpectrumFileReader.EXT_MZML;
+                fileParameters.TryGetValue(fileName, out var parameters);
                 sourceFileIds[fileName] = writer.AddSourceFile(
-                    sourcePath, libraryIdName, fdrThreshold);
+                    sourcePath, libraryIdName, fdrThreshold, parameters);
             }
             return sourceFileIds;
         }

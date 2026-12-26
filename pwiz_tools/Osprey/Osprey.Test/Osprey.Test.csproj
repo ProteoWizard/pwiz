@@ -40,6 +40,8 @@
     <ProjectReference Include="..\Osprey.Scoring\Osprey.Scoring.csproj" />
     <ProjectReference Include="..\Osprey.FDR\Osprey.FDR.csproj" />
     <ProjectReference Include="..\Osprey\Osprey.csproj" />
+    <!-- Skyline without its user interface, to compare its chromatograms with Osprey's -->
+    <ProjectReference Include="..\..\Skyline\SkylineCore\SkylineCore.csproj" />
   </ItemGroup>
 
 </Project>

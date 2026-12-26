@@ -95,6 +95,19 @@ namespace pwiz.Skyline.Controls.Graphs
         private bool _zoomYAxis;
         private readonly MsDataFileScanHelper _msDataFileScanHelper;
         private LibraryRankedSpectrumInfo _rmis;
+        /// <summary>
+        /// For the transitions whose chromatogram has the intensity of only one centroid from each
+        /// spectrum, the m/z of that centroid in the displayed scan, or null if there was none.
+        /// </summary>
+        private readonly Dictionary<TransitionFullScanInfo, double?> _selectedMzs = new Dictionary<TransitionFullScanInfo, double?>();
+        /// <summary>
+        /// The transition that each of the displayed peaks was extracted for, by the m/z it is displayed at.
+        /// </summary>
+        private readonly Dictionary<double, TransitionFullScanInfo> _extractedTransitions = new Dictionary<double, TransitionFullScanInfo>();
+        /// <summary>
+        /// The settings that correct the m/z values in the graph, or null if they are displayed as they were observed.
+        /// </summary>
+        private ExtractionSettings _displayedCalibration;
 
         // Most recent SpectrumGraphItem created by RankScan; carries ruler state
         // (HoveredSeriesKey, PinnedSeriesKeys, SrmSettings) for the active scan.
@@ -1154,6 +1167,9 @@ namespace pwiz.Skyline.Controls.Graphs
 
             if(!toolStripButtonShowAnnotations.Checked)
                 _rmis = null;
+            _selectedMzs.Clear();
+            _extractedTransitions.Clear();
+            UpdateDisplayedCalibration();
 
             bool hasIonMobilityDimension = _msDataFileScanHelper.MsDataSpectra.Length > 1 ||
                                            _msDataFileScanHelper.MsDataSpectra.First().IonMobilities != null;
@@ -1194,7 +1210,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 }
 
                 _heatMapPane.ShowHeatMap = showHeatmap;
-                double retentionTime = _msDataFileScanHelper.MsDataSpectra[0].RetentionTime ?? _msDataFileScanHelper.ScanProvider.Times[_msDataFileScanHelper.ScanIndex];
+                double retentionTime = GetScanRetentionTime();
                 string titleText = string.Format(Resources.GraphFullScan_CreateGraph__0_____1_F2__min_, _msDataFileScanHelper.FileName, retentionTime);
 
                 if (showStick && showHeatmap)
@@ -1388,21 +1404,77 @@ namespace pwiz.Skyline.Controls.Graphs
                 if (!_showIonSeriesAnnotations)
                     AddTransitionLabels(GraphPane, massErrors);
 
-                double retentionTime = _msDataFileScanHelper.MsDataSpectra[0].RetentionTime ?? _msDataFileScanHelper.ScanProvider.Times[_msDataFileScanHelper.ScanIndex];
+                double retentionTime = GetScanRetentionTime();
                 SetScanTitle(string.Format(Resources.GraphFullScan_CreateGraph__0_____1_F2__min_, _msDataFileScanHelper.FileName, retentionTime));
 
                 FireSelectedScanChanged(retentionTime);
             }
         }
 
+        private double GetScanRetentionTime()
+        {
+            return _msDataFileScanHelper.MsDataSpectra?.FirstOrDefault()?.RetentionTime ??
+                   _msDataFileScanHelper.ScanProvider.Times[_msDataFileScanHelper.ScanIndex];
+        }
+
+        /// <summary>Whether the library had a mass calibration for the displayed scan.</summary>
+        public bool HasMzCalibration
+        {
+            get { return _msDataFileScanHelper.MsDataSpectra != null && FindMzCalibration() != null; }
+        }
+
+        private ExtractionSettings FindMzCalibration()
+        {
+            var currentTransition = _msDataFileScanHelper.CurrentTransition;
+            return _msDataFileScanHelper.ScanProvider.Transitions.Where(TransitionAppliesToScan)
+                .OrderBy(transition => ReferenceEquals(transition, currentTransition) ? 0 : 1)
+                .Select(transition => transition.Extraction)
+                .FirstOrDefault(extraction => true == extraction?.HasMzCorrection);
+        }
+
+        private void UpdateDisplayedCalibration()
+        {
+            var calibration = Settings.Default.ShowCalibratedMz ? FindMzCalibration() : null;
+            if (ReferenceEquals(calibration, _displayedCalibration))
+                return;
+            _displayedCalibration = calibration;
+            _heatMapData = null;
+        }
+
+        /// <summary>Where the graph displays an m/z of the scan.</summary>
+        private double GetDisplayedMz(double observedMz)
+        {
+            return _displayedCalibration?.CorrectMz(observedMz, GetScanRetentionTime()) ?? observedMz;
+        }
+
+        /// <summary>Where the graph displays the m/z values that the transition's chromatogram was extracted from.</summary>
+        private ExtractionRange GetExtractionRange(TransitionFullScanInfo transition)
+        {
+            var range = transition.GetExtractionRange(GetScanRetentionTime());
+            if (_displayedCalibration == null)
+                return range;
+            double min = GetDisplayedMz(range.Min);
+            double max = GetDisplayedMz(range.Max);
+            return new ExtractionRange((min + max) / 2, max - min);
+        }
+
+        /// <summary>Whether the transition's chromatogram includes the intensity at <paramref name="mz"/> in the displayed scan.</summary>
+        private bool IsExtracted(TransitionFullScanInfo transition, double mz)
+        {
+            if (!TransitionAppliesToScan(transition) || !transition.IsInWindow(mz, GetScanRetentionTime()))
+                return false;
+            return !_selectedMzs.TryGetValue(transition, out var selectedMz) || selectedMz == mz;
+        }
+
         private BoxObj CreateExtractionBox(TransitionFullScanInfo transition)
         {
+            var range = GetExtractionRange(transition);
             var color1 = GraphHelper.Blend(GetTransitionColor(transition), Color.White, 0.60);
             var color2 = GraphHelper.Blend(GetTransitionColor(transition), Color.White, 0.95);
             var extractionBox = new BoxObj(
-                transition.ProductMz - transition.ExtractionWidth.Value / 2,
+                range.Min,
                 0.0,
-                transition.ExtractionWidth.Value,
+                range.Width,
                 1.0,
                 Color.Transparent,
                 transition.Color,
@@ -1413,7 +1485,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 Fill = new Fill(color1, color2, 90),
                 IsClippedToChartRect = true,
             };
-            extractionBox.Tag = new ExtractionBoxInfo(transition.ProductMz, transition.ExtractionWidth.Value);
+            extractionBox.Tag = new ExtractionBoxInfo(range.Center, range.Width);
             return extractionBox;
         }
 
@@ -1439,13 +1511,13 @@ namespace pwiz.Skyline.Controls.Graphs
                 var labelBuilder = new StringBuilder(transition.Name);
                 if (massErrors != null && showMassError)
                 {
-                    var massError = SequenceMassCalc.GetPpm(transition.ProductMz, massErrors[i]);
+                    var massError = SequenceMassCalc.GetPpm(transition.TargetMz, massErrors[i]);
                     massError = Math.Round(massError, 1);
                     labelBuilder.AppendLine().Append(string.Format(Resources.GraphSpectrum_MassErrorFormat_ppm,
                         (massError > 0 ? @"+" : string.Empty), massError));
                 }
 
-                var label = new TextObj(labelBuilder.ToString(), transition.ProductMz, 0.02, CoordType.XScaleYChartFraction,
+                var label = new TextObj(labelBuilder.ToString(), GetExtractionRange(transition).Center, 0.02, CoordType.XScaleYChartFraction,
                     AlignH.Center, AlignV.Top)
                 {
                     ZOrder = ZOrder.D_BehindAxis,
@@ -1489,7 +1561,7 @@ namespace pwiz.Skyline.Controls.Graphs
                             mobilityValue = _msDataFileScanHelper.ScanProvider.SonarBinToPrecursorMz((int)mobilityValue) ?? 0;
                             Assume.AreNotEqual(mobilityValue,0, @"unexpected bin number in SONAR data");
                         }
-                        points.Add(new Point3D(scan.Mzs[j],  mobilityValue, scan.Intensities[j]));
+                        points.Add(new Point3D(GetDisplayedMz(scan.Mzs[j]),  mobilityValue, scan.Intensities[j]));
                     }
                 }
                 _heatMapData = new HeatMapData(points,
@@ -1608,6 +1680,13 @@ namespace pwiz.Skyline.Controls.Graphs
                         }
                         if(imAndCss.HasCollisionalCrossSection)
                             spectrumProperties.CCS = imAndCss.CollisionalCrossSectionSqA.Value.ToString(Formats.CCS);
+                    }
+                    // Another scan type than that of the chromatogram which was clicked on may have been chosen
+                    var extractionRange = GetExtractionRange(transition);
+                    if (TransitionAppliesToScan(transition) && extractionRange.Width > 0)
+                    {
+                        spectrumProperties.ExtractionWindowTargetMz = extractionRange.Center.ToString(Formats.Mz);
+                        spectrumProperties.ExtractionWindowWidth = extractionRange.Width.ToString(Formats.Mz);
                     }
                 }
                 if (hasIonMobilityDimension)
@@ -1749,17 +1828,21 @@ namespace pwiz.Skyline.Controls.Graphs
             var isNegative = (_precursor.DocNode.Id as TransitionGroup)?.PrecursorAdduct.AdductCharge < 0;
             var signedQ1FilterValues = docTransitions.Select(q => q.Key).ToList();
             var key = new PrecursorTextId(_precursor.DocNode.PrecursorMz, null, null, null, null, ChromExtractor.summed);
-            var filter = new SpectrumFilterPair(key, PeptideDocNode.UNKNOWN_COLOR, 0, null, null, false, false);
-            filter.AddQ1FilterValues(signedQ1FilterValues, mz =>
+            var libraryExtraction = transitions.FirstOrDefault(t => t.Source == _msDataFileScanHelper.Source &&
+                ReferenceEquals((t.Id as Transition)?.Group, _precursor.DocNode.Id))?.Extraction;
+            var extraction = libraryExtraction ?? new CenteredExtractionSettings(mz =>
             {
                 docTransitions.TryGetValue(new SignedMz(mz, isNegative), out var transitionFullScanInfo);
                 return transitionFullScanInfo?.ExtractionWidth ??
                        document.Settings.TransitionSettings.FullScan.GetProductFilterWindow(mz);
-            });
+            }, false);
+            var filter = new SpectrumFilterPair(key, PeptideDocNode.UNKNOWN_COLOR, 0, null, null, extraction, null);
+            filter.AddQ1FilterValues(signedQ1FilterValues);
 
             // extract peak intensities for the document fragments from the current spectrum
             var expectedSpectrum = filter.FilterQ1SpectrumList(new[] { new MsDataSpectrum
-                { Mzs = _peaks.Select(p => p.Mz).ToArray(), Intensities = _peaks.Select(p => (double)p.Intensity).ToArray(), NegativeCharge = isNegative } });
+                { Mzs = _peaks.Select(p => p.Mz).ToArray(), Intensities = _peaks.Select(p => (double)p.Intensity).ToArray(), NegativeCharge = isNegative,
+                    RetentionTime = GetScanRetentionTime() } });
 
             // expectedSpectrum to docTransitions join
             var thisSpectrumHash = Enumerable.Range(0, expectedSpectrum.ProductFilters.Length)
@@ -1978,7 +2061,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
                 if (nodePath != null) // Make sure user hasn't removed node since last update
                 {
-                    var graphItem = RankScan(mzs, intensities, _documentContainer.DocumentUI.Settings,
+                    var graphItem = RankScan(mzs.Select(GetDisplayedMz).ToArray(), intensities, _documentContainer.DocumentUI.Settings,
                         nodePath.Precursor, nodePath.Transition);
                 }
             }
@@ -2055,21 +2138,48 @@ namespace pwiz.Skyline.Controls.Graphs
                 }
             }
 
+            var transitions = _msDataFileScanHelper.ScanProvider.Transitions;
+            double retentionTime = GetScanRetentionTime();
+            var accumulators = new IntensityAccumulator[transitions.Length];
+            for (int iTransition = 0; iTransition < transitions.Length; iTransition++)
+            {
+                var transition = transitions[iTransition];
+                if (!TransitionAppliesToScan(transition))
+                    continue;
+                // One point of a profile spectrum does not say where the peak is
+                var extractor = spectra[0].Centroided
+                    ? transition.Extraction?.Extractor ?? ChromExtractor.summed
+                    : ChromExtractor.summed;
+                var accumulator = new IntensityAccumulator(true, extractor, transition.TargetMz);
+                for (int i = 0; i < mzs.Count; i++)
+                {
+                    if (transition.IsInWindow(mzs[i], retentionTime))
+                    {
+                        double correctedMz = transition.Extraction?.CorrectMz(mzs[i], retentionTime) ?? mzs[i];
+                        accumulator.AddPoint(mzs[i], correctedMz, intensities[i]);
+                    }
+                }
+                accumulators[iTransition] = accumulator;
+                if (extractor != ChromExtractor.summed)
+                    _selectedMzs[transition] = accumulator.SelectedMz;
+            }
+
+            var displayedMzs = mzs.Select(GetDisplayedMz).ToArray();
             for (int i = 0; i < mzs.Count; i++)
             {
-                double mz = mzs[i];
+                double displayedMz = displayedMzs[i];
                 double intensity = intensities[i];
-                allPointList.Add(mz, intensity);
+                allPointList.Add(displayedMz, intensity);
                 var assignedPointList = defaultPointList;
-                for (int j = 0; j < _msDataFileScanHelper.ScanProvider.Transitions.Length; j++)
+                for (int j = 0; j < transitions.Length; j++)
                 {
-                    var transition = _msDataFileScanHelper.ScanProvider.Transitions[j];
-                    if (!TransitionAppliesToScan(transition) || !transition.MatchMz(mz))
+                    if (!IsExtracted(transitions[j], mzs[i]))
                         continue;
                     assignedPointList = pointLists[j];
+                    _extractedTransitions[displayedMz] = transitions[j];
                     break;
                 }
-                assignedPointList.Add(mz, intensity);
+                assignedPointList.Add(displayedMz, intensity);
             }
 
             GraphSpectrum.SpectrumNodeSelection selection = null;
@@ -2088,7 +2198,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
                 if (nodePath != null) // Make sure user hasn't removed node since last update
                 {
-                    var graphItem = RankScan(mzs, intensities, _documentContainer.DocumentUI.Settings, nodePath.Precursor,
+                    var graphItem = RankScan(displayedMzs, intensities, _documentContainer.DocumentUI.Settings, nodePath.Precursor,
                         selectionMatch ? selection.NodeTran : null);
                     if (IsStickPlotVisible)
                     {
@@ -2139,26 +2249,7 @@ namespace pwiz.Skyline.Controls.Graphs
             targetPane.SetScale(CreateGraphics());
 
             if (Settings.Default.ShowFullScanMassError)
-            {
-                massErrors = new double[_msDataFileScanHelper.ScanProvider.Transitions.Length];
-
-                //create and initialize a map of transition,accumulator pairs
-                var meanErrorsMap =
-                    new Dictionary<ReferenceValue<Identity>, IntensityAccumulator>(_msDataFileScanHelper.ScanProvider.Transitions.Length);
-                _msDataFileScanHelper.ScanProvider.Transitions
-                    .ForEach(t => meanErrorsMap.Add(t.Id,
-                        new IntensityAccumulator(true, ChromExtractor.summed, t.ProductMz)));
-
-                for (int i = 0; i < mzs.Count; i++)     //accumulate errors for each spectrum point
-                {
-                    _msDataFileScanHelper.ScanProvider.Transitions.ToList()
-                        .FindAll(t => TransitionAppliesToScan(t) && t.MatchMz(mzs[i]))
-                        .ForEach(t => meanErrorsMap[t.Id].AddPoint(mzs[i], intensities[i]));
-                }
-                //move results to the output array
-                for (int i = 0; i < _msDataFileScanHelper.ScanProvider.Transitions.Length; i++)
-                    massErrors[i] = meanErrorsMap[_msDataFileScanHelper.ScanProvider.Transitions[i].Id].MeanMassError;
-            }
+                massErrors = accumulators.Select(accumulator => accumulator?.MeanMassError ?? 0).ToArray();
         }
 
         private static double FindMinMz(MsDataSpectrum[] spectra, int[] indices)
@@ -3074,8 +3165,8 @@ namespace pwiz.Skyline.Controls.Graphs
                     var tr = transitions[t];
                     if (!TransitionAppliesToScan(tr) || !tr.ExtractionWidth.HasValue)
                         continue;
-                    double halfWidth = tr.ExtractionWidth.Value / 2;
-                    intervals.Add((tr.ProductMz.Value - halfWidth, tr.ProductMz.Value + halfWidth, t));
+                    var range = GetExtractionRange(tr);
+                    intervals.Add((range.Min, range.Max, t));
                     perTransition[t] = new Dictionary<float, double>();
                 }
 
@@ -3731,11 +3822,9 @@ namespace pwiz.Skyline.Controls.Graphs
 
             // In non-annotation mode, show the transition name when the peak falls within a transition's
             // extraction window — but skip it when the Matched Ions section already names the same ion.
-            if (!_showIonSeriesAnnotations && !hasMatchedIons && _msDataFileScanHelper.ScanProvider != null)
+            if (!_showIonSeriesAnnotations && !hasMatchedIons)
             {
-                var matchedTransition = _msDataFileScanHelper.ScanProvider.Transitions.FirstOrDefault(
-                    t => TransitionAppliesToScan(t) && t.MatchMz(mz));
-                if (matchedTransition != null)
+                if (_extractedTransitions.TryGetValue(mz, out var matchedTransition))
                     table.AddDetailRow(GraphsResources.GraphFullScan_ToolTip_Transition, matchedTransition.Name, rt);
             }
             // Show matched ion info whenever available (explains ion-series coloring in annotation mode,

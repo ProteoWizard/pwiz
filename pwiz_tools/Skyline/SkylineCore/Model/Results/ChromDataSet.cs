@@ -1399,7 +1399,8 @@ namespace pwiz.Skyline.Model.Results
             if (useRawTimes)
             {
                 var rawTimeIntensities = new RawTimeIntensities(_listChromData.Select(chromData => chromData.RawTimeIntensities),
-                    InterpolationParams);
+                    InterpolationParams)
+                    .ChangeExtractionInfo(_listChromData.Select(chromData => chromData.ExtractionInfo).FirstOrDefault(info => info != null));
                 if (TimeIntervals != null)
                 {
                     rawTimeIntensities = rawTimeIntensities.ChangeTimeIntervals(TimeIntervals);

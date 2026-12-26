@@ -2,6 +2,40 @@ syntax = "proto3";
 import "google/protobuf/wrappers.proto";
 option csharp_namespace = "pwiz.Skyline.Model.Results.ProtoBuf";
 option java_package = "org.labkey.targetedms.parser.proto";
+// Where the chromatograms were extracted from, when a spectral library said where to look.
+// Otherwise, every window was centered on the product m/z and had the width in the ChromTransition.
+message ExtractionInfoProto {
+	enum Extractor {
+		EXTRACTOR_SUMMED = 0;
+		EXTRACTOR_BASE_PEAK = 1;
+		EXTRACTOR_CLOSEST_CENTROID = 2;
+	}
+	message Window {
+		google.protobuf.DoubleValue mzOffset = 1; // Center of the window minus the product m/z
+		google.protobuf.DoubleValue mzOffsetPpm = 2;
+		google.protobuf.DoubleValue mzTolerance = 3; // Half of the width of the window
+		google.protobuf.DoubleValue mzTolerancePpm = 4;
+	}
+	message Settings {
+		Extractor extractor = 1;
+		repeated double mzs = 2;
+		repeated double retentionTimes = 3;
+		// One for each combination of retention time and m/z, ordered by retention time and then m/z.
+		// Values between those are interpolated linearly. An empty list counts as one value.
+		repeated Window windows = 4;
+	}
+	// The m/z values of a library spectrum, which windows are centered on instead of the product m/z.
+	message LibraryMzs {
+		repeated double peakMzs = 1; // The closest one within the tolerance is used
+		double tolerance = 2;
+		bool isTolerancePpm = 3;
+		double precursorMzShift = 4; // Added to the product m/z when there are no peakMzs
+	}
+	Settings ms1 = 1; // For chromatograms from MS1 and SIM spectra
+	Settings ms2 = 2; // For chromatograms from MS/MS spectra
+	LibraryMzs ms1LibraryMzs = 3; // Only for one precursor, and used with the settings above or those of the file
+	LibraryMzs ms2LibraryMzs = 4;
+}
 message ChromatogramGroupData {
 	message TimeList {
 		repeated float times = 1;
@@ -31,6 +65,7 @@ message ChromatogramGroupData {
 	double interpolatedDelta = 7;
 	bool inferZeroes = 9;
 	TimeIntervals timeIntervals = 10;
+	ExtractionInfoProto extractionInfo = 11; // Only what is different from the ResultFileMetaDataProto
 }
 message ResultFileMetaDataProto {
 	message SpectrumMetadata {
@@ -70,6 +105,7 @@ message ResultFileMetaDataProto {
 	repeated string scanDescriptions = 3;
 	repeated string analyzers = 4;
 	repeated ScanWindow scanWindows = 5;
+	ExtractionInfoProto extractionInfo = 6; // For chromatograms which do not have their own
 }
 message ChromatogramGroupIdsProto {
 	enum FilterOperation {

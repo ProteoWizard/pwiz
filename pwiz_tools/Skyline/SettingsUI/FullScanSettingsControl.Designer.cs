@@ -76,6 +76,7 @@ namespace pwiz.Skyline.SettingsUI
             this.textPrecursorCharges = new System.Windows.Forms.TextBox();
             this.toolTip = new System.Windows.Forms.ToolTip(this.components);
             this.cbHighSelectivity = new System.Windows.Forms.CheckBox();
+            this.cbUseLibraryExtractionParameters = new System.Windows.Forms.CheckBox();
             this.usercontrolIonMobilityFiltering = new pwiz.Skyline.SettingsUI.IonMobility.IonMobilityFilteringUserControl();
             this.groupBoxRetentionTimeToKeep.SuspendLayout();
             this.flowLayoutPanelUseSchedulingWindow.SuspendLayout();
@@ -390,6 +391,14 @@ namespace pwiz.Skyline.SettingsUI
             this.toolTip.SetToolTip(this.cbHighSelectivity, resources.GetString("cbHighSelectivity.ToolTip"));
             this.cbHighSelectivity.UseVisualStyleBackColor = true;
             // 
+            // cbUseLibraryExtractionParameters
+            // 
+            resources.ApplyResources(this.cbUseLibraryExtractionParameters, "cbUseLibraryExtractionParameters");
+            this.cbUseLibraryExtractionParameters.Name = "cbUseLibraryExtractionParameters";
+            this.toolTip.SetToolTip(this.cbUseLibraryExtractionParameters, resources.GetString("cbUseLibraryExtractionParameters.ToolTip"));
+            this.cbUseLibraryExtractionParameters.UseVisualStyleBackColor = true;
+            this.cbUseLibraryExtractionParameters.CheckedChanged += new System.EventHandler(this.cbUseLibraryExtractionParameters_CheckedChanged);
+            // 
             // usercontrolIonMobilityFiltering
             // 
             this.usercontrolIonMobilityFiltering.IonMobilityFilterResolvingPower = null;
@@ -410,6 +419,7 @@ namespace pwiz.Skyline.SettingsUI
             this.Controls.Add(this.groupBoxRetentionTimeToKeep);
             this.Controls.Add(this.groupBoxMS1);
             this.Controls.Add(this.groupBoxMS2);
+            this.Controls.Add(this.cbUseLibraryExtractionParameters);
             this.Name = "FullScanSettingsControl";
             this.groupBoxRetentionTimeToKeep.ResumeLayout(false);
             this.groupBoxRetentionTimeToKeep.PerformLayout();
@@ -474,6 +484,7 @@ namespace pwiz.Skyline.SettingsUI
         private System.Windows.Forms.Label labelPrecursorPPM;
         private System.Windows.Forms.Label labelProductPPM;
         private System.Windows.Forms.CheckBox cbHighSelectivity;
+        private System.Windows.Forms.CheckBox cbUseLibraryExtractionParameters;
         private IonMobility.IonMobilityFilteringUserControl usercontrolIonMobilityFiltering;
     }
 }

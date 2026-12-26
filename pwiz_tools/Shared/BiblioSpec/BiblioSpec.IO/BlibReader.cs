@@ -64,6 +64,7 @@ namespace pwiz.BiblioSpec.IO
         public const string TABLE_SPECTRUM_SOURCE_FILES = BlibSchema.TABLE_SPECTRUM_SOURCE_FILES;
         public const string TABLE_SCORE_TYPES = BlibSchema.TABLE_SCORE_TYPES;
         public const string TABLE_RETENTION_TIMES = BlibSchema.TABLE_RETENTION_TIMES;
+        public const string TABLE_PARAMETER_SETS = BlibSchema.TABLE_PARAMETER_SETS;
 
         /// <summary>
         /// The ion mobility columns of the schemas before <see cref="BlibSchema.MinVersionImsUnits"/>,
@@ -180,6 +181,58 @@ namespace pwiz.BiblioSpec.IO
                 }
             }
             return files;
+        }
+
+        /// <summary>Every parameter set in the library; empty in a library without the table.</summary>
+        public IReadOnlyList<BlibParameterSet> ReadParameterSets()
+        {
+            return ReadParameterSets(new WhereClause());
+        }
+
+        /// <summary>
+        /// The parameter sets that apply to the source file <paramref name="sourceFileId"/> or to
+        /// precursors in it, or null when there are none.
+        /// </summary>
+        public BlibFileParameters ReadFileParameters(long sourceFileId)
+        {
+            var where = new WhereClause();
+            where.Add(@"(SpectrumSourceId = @id OR SpectrumSourceId IS NULL)", @"@id", sourceFileId);
+            var parameterSets = ReadParameterSets(where);
+            return parameterSets.Count == 0 ? null : new BlibFileParameters(parameterSets);
+        }
+
+        private List<BlibParameterSet> ReadParameterSets(WhereClause where)
+        {
+            var parameterSets = new List<BlibParameterSet>();
+            if (!HasTable(TABLE_PARAMETER_SETS))
+                return parameterSets;
+            var sql = new StringBuilder(@"SELECT * FROM ParameterSets");
+            where.AppendTo(sql);
+            sql.Append(@" ORDER BY id");
+            using var command = BlibSqlite.Command(_connection, sql.ToString());
+            where.Bind(command);
+            using var reader = command.ExecuteReader();
+            var ordinals = Enumerable.Range(0, reader.FieldCount).ToDictionary(reader.GetName, StringComparer.OrdinalIgnoreCase);
+            int id = ordinals[@"id"];
+            int sourceFileId = ordinals[@"SpectrumSourceId"];
+            int refSpectraId = ordinals[@"RefSpectraId"];
+            int msLevel = ordinals[@"msLevel"];
+            int parameterType = ordinals[@"parameterType"];
+            int json = ordinals[@"parameters"];
+            var unknownConditions = ordinals.Values.Except(new[] { id, sourceFileId, refSpectraId, msLevel, parameterType, json }).ToArray();
+            while (reader.Read())
+            {
+                // A set with a condition that is not known here would be applied to what it is not for
+                if (!unknownConditions.All(reader.IsDBNull))
+                    continue;
+                parameterSets.Add(new BlibParameterSet(GetString(reader, parameterType), GetString(reader, json))
+                {
+                    SpectrumSourceId = reader.IsDBNull(sourceFileId) ? null : reader.GetInt64(sourceFileId),
+                    RefSpectraId = reader.IsDBNull(refSpectraId) ? null : reader.GetInt64(refSpectraId),
+                    MsLevel = GetInt32(reader, msLevel)
+                });
+            }
+            return parameterSets;
         }
 
         /// <summary>

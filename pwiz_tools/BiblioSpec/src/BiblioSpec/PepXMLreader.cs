@@ -13,6 +13,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
+using pwiz.BiblioSpec.IO;
 
 namespace Pwiz.Tools.BiblioSpec;
 
@@ -66,6 +67,15 @@ public class PepXMLreader : BuildParser
 
     // cpp parity: PepXMLreader.h:88-89.
     private WorkflowType _workflowType = WorkflowType.Dda;
+    // How far off MSFragger found each precursor of the current run to be in ppm, and how far from there it looked
+    private readonly Dictionary<PSM, double> _precursorMzOffsets = new();
+    private double? _precursorMzOffset;
+    private double _precursorTolerance;
+    private bool _isPrecursorToleranceInDaltons; // Too wide to extract chromatograms with
+    // MSFragger does not write how far off it found the fragments, so that is measured in the spectra
+    private MzErrorCurve _fragmentMzErrors = new();
+    private double _fragmentTolerance;
+    private bool _isFragmentToleranceInDaltons;
     private PsmScoreType _scoreType = PsmScoreType.PeptideProphetSomething;
 
     // cpp parity: PepXMLreader.h:92.
@@ -433,6 +443,22 @@ public class PepXMLreader : BuildParser
             {
                 _workflowType = paramValue == "0" ? WorkflowType.Dda : WorkflowType.Dia;
             }
+            else if (paramName == "precursor_true_tolerance")
+            {
+                _precursorTolerance = GetDoubleAttrValueOr("value", 0);
+            }
+            else if (paramName == "precursor_true_units")
+            {
+                _isPrecursorToleranceInDaltons = paramValue == "0";
+            }
+            else if (paramName == "fragment_mass_tolerance")
+            {
+                _fragmentTolerance = GetDoubleAttrValueOr("value", 0);
+            }
+            else if (paramName == "fragment_mass_units")
+            {
+                _isFragmentToleranceInDaltons = paramValue == "0";
+            }
         }
         else if (IsElement("search_summary", name))
         {
@@ -727,6 +753,7 @@ public class PepXMLreader : BuildParser
 
         _charge = GetIntRequiredAttrValue("assumed_charge", minCharge, 20);
         _ionMobility = GetDoubleAttrValueOr("ion_mobility", 0.0);
+        _precursorMzOffset = GetPrecursorMzOffset();
 
         // cpp parity: PepXMLreader.cpp:355 — MSFragger + ion_mobility requires *calibrated/uncalibrated MGF/mzML.
         if (_analysisType == Analysis.MsFragger || _parentAnalysisType == Analysis.MsFragger)
@@ -743,6 +770,116 @@ public class PepXMLreader : BuildParser
                         "*_uncalibrated file is preferred because the peaks have not been deisotoped.");
                 }
             }
+        }
+    }
+
+    /// <summary>MSFragger writes the mass of a precursor before and after it corrected it.</summary>
+    private double? GetPrecursorMzOffset()
+    {
+        double observed = GetDoubleAttrValueOr("uncalibrated_precursor_neutral_mass", 0);
+        double corrected = GetDoubleAttrValueOr("precursor_neutral_mass", 0);
+        if (observed <= 0 || corrected <= 0 || _charge <= 0)
+            return null;
+        return (observed - corrected) / (corrected + _charge * AminoAcidMasses.ProtonMass) * 1E6;
+    }
+
+    /// <summary>Whether to write where to look for the precursors of the current run.</summary>
+    private bool HasPrecursorWindow => IsMsFragger && _precursorTolerance > 0 && !_isPrecursorToleranceInDaltons;
+
+    private bool IsMsFragger => _analysisType == Analysis.MsFragger || _parentAnalysisType == Analysis.MsFragger;
+
+    /// <summary>Writes where to look for the precursor of an MSFragger spectrum.</summary>
+    protected override void OnSpectrumInserted(PSM psm, SpecData spectrum, int refSpectraId, long fileId)
+    {
+        if (IsMsFragger && _fragmentTolerance > 0 && !_isFragmentToleranceInDaltons)
+            AddFragmentMzErrors(psm, spectrum);
+        if (!HasPrecursorWindow)
+            return;
+        double? offset = _precursorMzOffsets.TryGetValue(psm, out var psmOffset) ? psmOffset : null;
+        BlibMaker.Writer.AddParameterSet(new BlibParameterSet(CreatePrecursorParameters(offset))
+        {
+            SpectrumSourceId = fileId, RefSpectraId = refSpectraId, MsLevel = 1
+        });
+    }
+
+    private ExtractionParameters CreatePrecursorParameters(double? offsetPpm)
+    {
+        return new ExtractionParameters
+        {
+            Windows = new[]
+            {
+                new ExtractionParameters.ExtractionWindow
+                {
+                    MzOffsetPpm = offsetPpm.HasValue ? Math.Round(offsetPpm.Value, 3) : null,
+                    MzTolerancePpm = _precursorTolerance
+                }
+            }
+        };
+    }
+
+    /// <summary>
+    /// Writes where to look for the fragments of an MSFragger run, and for the precursors that it
+    /// identified in other runs.
+    /// </summary>
+    private void AddRunExtractionParameters(string specFileName)
+    {
+        int fileId = BlibMaker.GetFileId(BlibUtils.GetAbsoluteFilePath(specFileName), BlibMaker.GetCutoffScore());
+        if (fileId < 0)
+            return;
+        if (HasPrecursorWindow)
+        {
+            AddExtractionParameters(fileId, CreatePrecursorParameters(
+                _precursorMzOffsets.Count == 0 ? null : MzErrorCurve.Median(_precursorMzOffsets.Values)), 1);
+        }
+        if (_fragmentTolerance <= 0)
+            return;
+        if (_isFragmentToleranceInDaltons)
+        {
+            AddExtractionParameters(fileId, new ExtractionParameters
+            {
+                Windows = new[] { new ExtractionParameters.ExtractionWindow { MzTolerance = _fragmentTolerance } }
+            }, 2);
+        }
+        // The spectra of a calibrated file do not show how far off the original ones were
+        else if (!Path.GetFileNameWithoutExtension(specFileName).EndsWith("_calibrated", StringComparison.OrdinalIgnoreCase))
+        {
+            AddExtractionParameters(fileId, _fragmentMzErrors.CreateParameters(_fragmentTolerance), 2);
+        }
+    }
+
+    /// <summary>
+    /// Compares the singly charged b and y ions of a peptide with the most intense peaks near them.
+    /// </summary>
+    private void AddFragmentMzErrors(PSM psm, SpecData spectrum)
+    {
+        if (spectrum.NumPeaks <= 0 || spectrum.Mzs == null || spectrum.Intensities == null)
+            return;
+        var residueMasses = psm.UnmodSeq.Select(aa => _aaMass[aa]).ToArray();
+        foreach (var mod in psm.Mods)
+            residueMasses[Math.Clamp(mod.Position, 1, residueMasses.Length) - 1] += mod.DeltaMass;
+        double bMz = AminoAcidMasses.ProtonMass;
+        double yMz = residueMasses.Sum() + H2OMass + AminoAcidMasses.ProtonMass;
+        for (int i = 0; i < residueMasses.Length - 1; i++)
+        {
+            bMz += residueMasses[i];
+            yMz -= residueMasses[i];
+            AddFragmentMzError(bMz);
+            AddFragmentMzError(yMz);
+        }
+
+        void AddFragmentMzError(double mz)
+        {
+            // Wider than the tolerance, which is for after the correction
+            double maxError = mz * 2 * _fragmentTolerance / 1E6;
+            int peak = Array.BinarySearch(spectrum.Mzs, 0, spectrum.NumPeaks, mz - maxError);
+            int best = -1;
+            for (peak = peak < 0 ? ~peak : peak; peak < spectrum.NumPeaks && spectrum.Mzs[peak] <= mz + maxError; peak++)
+            {
+                if (best < 0 || spectrum.Intensities[peak] > spectrum.Intensities[best])
+                    best = peak;
+            }
+            if (best >= 0)
+                _fragmentMzErrors.Add(mz, spectrum.Mzs[best] - mz);
         }
     }
 
@@ -904,8 +1041,17 @@ public class PepXMLreader : BuildParser
 
         if (!_isScoreLookup)
         {
+            string specFileName = GetSpecFileName();
             BuildTables(_scoreType, string.Empty, showSpecProgress: true, _workflowType);
+            if (IsMsFragger)
+                AddRunExtractionParameters(specFileName);
         }
+        _precursorMzOffsets.Clear();
+        _precursorTolerance = 0;
+        _isPrecursorToleranceInDaltons = false;
+        _fragmentMzErrors = new MzErrorCurve();
+        _fragmentTolerance = 0;
+        _isFragmentToleranceInDaltons = false;
 
         // cpp parity: PepXMLreader.cpp:510 — reset for the next msms_run_summary.
         _massType = 1;
@@ -953,6 +1099,8 @@ public class PepXMLreader : BuildParser
             Psms.Add(CurPsm);
             if (_analysisType == Analysis.SpectrumMill)
                 _precursorMap[CurPsm] = _precursorMz;
+            if (_precursorMzOffset.HasValue)
+                _precursorMzOffsets[CurPsm] = _precursorMzOffset.Value;
             CurPsm = null;
         }
 
