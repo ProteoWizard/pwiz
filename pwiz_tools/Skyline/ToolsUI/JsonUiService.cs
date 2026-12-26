@@ -496,6 +496,12 @@ namespace pwiz.Skyline.ToolsUI
             if (builder == null)
                 throw new ArgumentException(new LlmInstruction(@"This graph has no context menu."));
             var centerPoint = new System.Drawing.Point(zedGraph.Width / 2, zedGraph.Height / 2);
+            // The center of a graph split into panes can fall between them, where a menu lacks the items of a pane
+            if (zedGraph.MasterPane.PaneList.Count > 0 && zedGraph.MasterPane.FindPane(centerPoint) == null)
+            {
+                var rect = zedGraph.MasterPane.PaneList[0].Rect;
+                centerPoint = System.Drawing.Point.Round(new System.Drawing.PointF(rect.X + rect.Width / 2, rect.Y + rect.Height / 2));
+            }
             // menuStrip is the control's reused ContextMenuStrip, so it may still hold items from a previous
             // populate or a prior real right-click; empty it first (as ZedGraph's own contextMenuStrip1_Opening
             // does) before the builder repopulates it.
@@ -571,19 +577,30 @@ namespace pwiz.Skyline.ToolsUI
         /// <see cref="LongOperationRunner"/>).</para></summary>
         public static FormInfo[] GetOpenForms(CancellationToken cancellationToken = default)
         {
-            FormInfo[] openForms = null;
+            return GetOpenWindows(cancellationToken).Select(window => window.Value).ToArray();
+        }
+
+        /// <summary>The windows <see cref="GetOpenForms"/> lists, each with its description.</summary>
+        internal static KeyValuePair<StandaloneWindow, FormInfo>[] GetOpenWindows(CancellationToken cancellationToken)
+        {
+            KeyValuePair<StandaloneWindow, FormInfo>[] openWindows = null;
             var asyncResult = Program.MainWindow?.BeginInvoke(() =>
             {
-                openForms = StandaloneWindow.GetTopLevelWindows(cancellationToken).Concat(GetDockedForms(cancellationToken))
-                    .Select(form => form.GetFormInfo()).ToArray();
+                openWindows = DescribeWindows(StandaloneWindow.GetTopLevelWindows(cancellationToken)
+                    .Concat(GetDockedForms(cancellationToken)));
             });
             if (asyncResult == null)
-                return StandaloneWindow.GetTopLevelWindows(cancellationToken).Select(form => form.GetFormInfo()).ToArray();
+                return DescribeWindows(StandaloneWindow.GetTopLevelWindows(cancellationToken));
 
             WaitHandle.WaitAny(new[] { asyncResult.AsyncWaitHandle, cancellationToken.WaitHandle });
             cancellationToken.ThrowIfCancellationRequested();
-            Assume.IsNotNull(openForms);
-            return openForms;
+            Assume.IsNotNull(openWindows);
+            return openWindows;
+        }
+
+        private static KeyValuePair<StandaloneWindow, FormInfo>[] DescribeWindows(IEnumerable<StandaloneWindow> windows)
+        {
+            return windows.Select(window => new KeyValuePair<StandaloneWindow, FormInfo>(window, window.GetFormInfo())).ToArray();
         }
 
         /// <summary>Resolves a formId to the window it addresses -- a managed form (StandaloneForm) or a native

@@ -312,8 +312,9 @@ namespace TestPerf
             TakeScreenshot(transitionSettings, 20);
 
             Completed(transitionSettings.ClickButton(FULL_SCAN_TAB));
-            Completed(transitionSettings.SetValue(UiName == UI_WINFORMS ? "radioUseSchedulingWindow" : "Use only scans near predicted RT, within", true.ToString()));
-            Completed(transitionSettings.SetValue(UiName == UI_WINFORMS ? "tbxTimeAroundPrediction" : "minutes of predicted RT", Format(RETENTION_TIME_FILTER_MINUTES)));
+            // In WinForms the radio button has no text, and "Use only scans within" names the one box of minutes it enables
+            Completed(transitionSettings.SetValue(UiName == UI_WINFORMS ? "RadioButton[1]" : "Use only scans near predicted RT, within", true.ToString()));
+            Completed(transitionSettings.SetValue(UiName == UI_WINFORMS ? "Use only scans within" : "minutes of predicted RT", Format(RETENTION_TIME_FILTER_MINUTES)));
             TakeScreenshot(transitionSettings, 21);
             Completed(transitionSettings.DismissWithAcceptButton());
             WaitForCondition(() => !ReferenceEquals(document, App.Document), message: @"Expecting the transition settings to change");

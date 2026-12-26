@@ -134,8 +134,8 @@ namespace pwiz.Skyline.ToolsUI
         public IUiWindow MainWindow => GetWindow(JsonUiService.InvokeOnUiThread(() => JsonUiService.GetFormId(Window)));
 
         public IList<IUiWindow> OpenWindows =>
-            JsonUiService.GetOpenForms(_cancellationToken)
-                .Select(form => (IUiWindow)new WinFormsUiWindow(form.Id, _cancellationToken, form)).ToList();
+            JsonUiService.GetOpenWindows(_cancellationToken)
+                .Select(window => (IUiWindow)new WinFormsUiWindow(window.Value.Id, _cancellationToken, window.Value, window.Key as StandaloneForm)).ToList();
 
         public IUiWindow GetWindow(string formId) => new WinFormsUiWindow(formId, _cancellationToken);
 
@@ -208,23 +208,31 @@ namespace pwiz.Skyline.ToolsUI
         // What the form was when it was listed, if it was
         private readonly FormInfo _listed;
 
-        public WinFormsUiWindow(string formId, CancellationToken cancellationToken, FormInfo listed = null)
+        public WinFormsUiWindow(string formId, CancellationToken cancellationToken, FormInfo listed = null, StandaloneForm form = null)
         {
             FormId = formId;
             _cancellationToken = cancellationToken;
             _listed = listed;
+            _form = form;
+            // The form is the root of the path of each of its controls, as ResolveForm records it
+            if (form != null)
+                form.Path = new UiElementPath(null, formId, null, @"Form");
         }
 
         public string FormId { get; }
 
-        // The form last found with the id. Its title, which is part of its id, can change while it is open: the
+        // The form listed or last found with the id. Its title, which is part of its id, can change while it is open: the
         // Document Grid takes the name of its report once the report is ready.
         private StandaloneForm _form;
 
         private StandaloneWindow Resolve()
         {
-            if (_form is { Form: { IsDisposed: false } } && JsonUiService.TryResolveForm(FormId, _cancellationToken) == null)
-                return _form;
+            if (_form is { Form: { IsDisposed: false } })
+            {
+                var found = JsonUiService.TryResolveForm(FormId, _cancellationToken);
+                if (found == null || found is StandaloneForm foundForm && ReferenceEquals(foundForm.Form, _form.Form))
+                    return _form;
+            }
             var window = JsonUiService.ResolveForm(FormId, _cancellationToken);
             _form = window as StandaloneForm;
             return window;

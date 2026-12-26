@@ -538,7 +538,8 @@ namespace TestPerf
             Completed(editGroupComparison.SetValue("Value to compare against", "B"));
             Completed(editGroupComparison.SetValue("Identity annotation (for technical replicates)", BIO_REPLICATE));
             Completed(editGroupComparison.ClickButton("Advanced >>"));
-            Completed(editGroupComparison.SetValue("tbxQValueCutoff", Format(0.01)));
+            // In WinForms only the title of its group box names the text box
+            Completed(editGroupComparison.SetValue(UiName == UI_WINFORMS ? "TextBox[2]" : "tbxQValueCutoff", Format(0.01)));
             TakeScreenshot(editGroupComparison, 27);
             Completed(editGroupComparison.DismissWithAcceptButton());
 

@@ -49,6 +49,7 @@ namespace pwiz.SkylineTestUtil
                 if (test.TestFilesZipPaths != null)
                     TestFilesZipPaths = test.TestFilesZipPaths;
                 TestFilesPersistent = test.TestFilesPersistent;
+                TestFilesZipExtractHere = test.TestFilesZipExtractHere;
             }
 
             public void Run()
