@@ -615,6 +615,15 @@ namespace pwiz.Common.CommonResources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Error: This copy of {0} is a version-specific installation, which cannot be updated to a newer version in place. To install {1} beside it, download {2}.
+        /// </summary>
+        public static string CommandLineUpdate_Update_Error__This_copy_of__0__is_a_version_specific_installation__which_cannot_be_updated_to_a_newer_version_in_place__To_install__1__beside_it__download__2_ {
+            get {
+                return ResourceManager.GetString("CommandLineUpdate_Update_Error__This_copy_of__0__is_a_version_specific_installation__which_cannot_be_updated_to_a_newer_version_in_place__To_install__1__beside_it__download__2_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Error: This copy of {0} was not installed by its installer and cannot upgrade itself. Download {1}.
         /// </summary>
         public static string CommandLineUpdate_Update_Error__This_copy_of__0__was_not_installed_by_its_installer_and_cannot_upgrade_itself__Download__1_ {

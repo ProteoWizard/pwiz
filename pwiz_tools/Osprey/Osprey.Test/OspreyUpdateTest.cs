@@ -66,18 +66,6 @@ namespace pwiz.Osprey.Test
             Assert.IsTrue(OspreyUpdate.IsVersionSpecific(versioned, CURRENT_VERSION));
             Assert.IsFalse(OspreyUpdate.IsVersionSpecific(versioned, NEWER_VERSION));
             Assert.IsFalse(OspreyUpdate.IsVersionSpecific(new UninstallRegistry.Entry(), CURRENT_VERSION));
-            // The newer version goes beside one in a folder named for its version
-            string parent = Path.Combine(Path.GetTempPath(), @"tools");
-            Assert.AreEqual(Path.Combine(parent, @"Osprey " + NEWER_VERSION),
-                OspreyUpdate.GetSiblingFolder(Path.Combine(parent, @"Osprey " + CURRENT_VERSION), CURRENT_VERSION, NEWER_VERSION));
-            Assert.IsNull(OspreyUpdate.GetSiblingFolder(Path.Combine(parent, @"Osprey"), CURRENT_VERSION, NEWER_VERSION));
-            // And is installed with the optional tasks chosen for this one, none included
-            string versionedFolder = Path.Combine(parent, @"Osprey " + CURRENT_VERSION);
-            string withTasks = OspreyUpdate.GetVersionSpecificArguments(versionedFolder, CURRENT_VERSION, NEWER_VERSION, @"addtopath");
-            StringAssert.Contains(withTasks, Path.Combine(parent, @"Osprey " + NEWER_VERSION));
-            StringAssert.EndsWith(withTasks, @"=""addtopath""");
-            StringAssert.EndsWith(OspreyUpdate.GetVersionSpecificArguments(versionedFolder, CURRENT_VERSION, NEWER_VERSION, string.Empty), @"=""""");
-            Assert.AreNotEqual(withTasks, OspreyUpdate.GetVersionSpecificArguments(versionedFolder, CURRENT_VERSION, NEWER_VERSION, null));
         }
 
         [TestMethod]
@@ -180,13 +168,11 @@ namespace pwiz.Osprey.Test
 
                 // The published installer of this publisher is run, the way this copy was installed
                 checker.Trusted = true;
-                update.GetInstallerArguments = published => @"/TEST=" + published;
                 output = Run(Program.EXIT_CODE_SUCCESS, updateArgument);
                 StringAssert.Contains(output, string.Format(MessageResources.CommandLineUpdate_Update_Downloading__0_, installerName));
                 StringAssert.Contains(output, string.Format(MessageResources.CommandLineUpdate_Update_Installing__0___1_,
                     OspreyUpdate.PRODUCT_NAME, NEWER_VERSION));
                 Assert.AreEqual(Path.Combine(folder, installerName), checker.InstallerRun);
-                Assert.AreEqual(@"/TEST=" + NEWER_VERSION, checker.InstallerArguments);
                 string asksText = string.Format(MessageResources.CommandLineUpdate_Update_Windows_asks_for_administrator_rights_to_install_it__because_this_copy_of__0__was_installed_for_all_users_, OspreyUpdate.PRODUCT_NAME);
                 Assert.IsFalse(output.Contains(asksText));
 
@@ -200,6 +186,18 @@ namespace pwiz.Osprey.Test
                 // and the message names what else it found
                 StringAssert.Contains(RunArguments(Program.EXIT_CODE_FAILURE_TO_START, updateArgument, OspreyCommandArgs.ARG_NO_PREFILTER.ArgumentText),
                     CommandLineUpdate.GetNotAloneText(updateArgument, new[] { OspreyCommandArgs.ARG_NO_PREFILTER.ArgumentText }));
+
+                // A version-specific installation is not replaced: it is told where the newer
+                // installer is, by the notice and when asked to upgrade, and nothing is run
+                update.IsVersionSpecific = true;
+                checker.InstallerRun = null;
+                StringAssert.Contains(GetNotice(update), INSTALL_URL + installerName);
+                Assert.IsFalse(GetNotice(update).Contains(upgradeCommand));
+                StringAssert.Contains(Run(Program.EXIT_CODE_RAN_WITH_ERRORS, updateArgument), string.Format(
+                    MessageResources.CommandLineUpdate_Update_Error__This_copy_of__0__is_a_version_specific_installation__which_cannot_be_updated_to_a_newer_version_in_place__To_install__1__beside_it__download__2_,
+                    OspreyUpdate.PRODUCT_NAME, NEWER_VERSION, INSTALL_URL + installerName));
+                Assert.IsNull(checker.InstallerRun);
+                update.IsVersionSpecific = false;
 
                 // A version already installed beside this one is neither installed again nor told of
                 string besideFolder = Path.Combine(folder, @"beside");
@@ -367,7 +365,7 @@ namespace pwiz.Osprey.Test
             public bool Trusted { get; set; }
             public List<string> RunningPrograms { get; }
             public Version InstallerDownloaded { get; private set; }
-            public string InstallerRun { get; private set; }
+            public string InstallerRun { get; set; }
 
             public string InstallerSha256
             {

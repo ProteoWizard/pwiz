@@ -37,9 +37,9 @@ namespace pwiz.Osprey
     /// the server anything. The arguments answer any copy that asks.
     ///
     /// A copy the installer put where it runs is upgraded by the installer, in the way it was
-    /// installed: for one user or for all, and a version-specific installation by installing
-    /// the newer version beside it. A copy unpacked from a zip file, as every Linux copy is,
-    /// is told where the newer zip file is.
+    /// installed: for one user or for all. A version-specific installation is not replaced:
+    /// it is told where the newer installer is, for its user to install beside it. A copy
+    /// unpacked from a zip file, as every Linux copy is, is told where the newer zip file is.
     /// </summary>
     internal static class OspreyUpdate
     {
@@ -54,11 +54,7 @@ namespace pwiz.Osprey
         private const string RID_WINDOWS = "win-x64";
         private const string RID_LINUX = "linux-x64";
         private const string ZIP_EXTENSION = ".zip";
-        // The installer's arguments for a version-specific installation (InstallType.iss)
-        private const string INSTALL_TYPE_VERSIONED = "/INSTALLTYPE=versioned";
-        private const string INSTALL_DIR_FORMAT = "/DIR=\"{0}\"";
         private const string UNINSTALL_KEY_SUFFIX = "_is1";
-        private const string INSTALL_TASKS_FORMAT = "/TASKS=\"{0}\"";
 
         private static CommandLineUpdate _current;
 
@@ -163,18 +159,11 @@ namespace pwiz.Osprey
             }
             else
             {
-                // The newer version goes beside this one, which stays as it is: in a folder
-                // named as this one is when this one is named for its version, and with the
-                // optional tasks chosen for this one, since the installer finds no earlier
-                // choice under the newer version's own registration and would take them all.
-                update.GetInstallerArguments = published =>
-                    GetVersionSpecificArguments(folder, version, published, installation.SelectedTasks);
-                // Once it is there, it is neither installed again nor told of
+                // The newer version goes beside this one, which stays as it is, so the user
+                // runs its installer and chooses again how it is installed
+                update.IsVersionSpecific = true;
+                // Once it is there, it is not told of
                 update.FindInstalledVersion = published => FindVersionSpecificFolder(installation, version, published);
-                // Only a later commit of this version replaces the files of this folder
-                update.GetRunningPrograms = () => Equals(checker.LastManifest?.Version, version)
-                    ? CommandLineUpdate.FindProgramsRunningFrom(folder)
-                    : Array.Empty<string>();
             }
             return update;
         }
@@ -212,17 +201,6 @@ namespace pwiz.Osprey
                    installation.KeyName.EndsWith(@"_" + version + UNINSTALL_KEY_SUFFIX, StringComparison.OrdinalIgnoreCase);
         }
 
-        internal static string GetVersionSpecificArguments(string folder, Version version, Version published, string selectedTasks)
-        {
-            string arguments = INSTALL_TYPE_VERSIONED;
-            string siblingFolder = GetSiblingFolder(folder, version, published);
-            if (siblingFolder != null)
-                arguments += @" " + string.Format(INSTALL_DIR_FORMAT, siblingFolder);
-            if (selectedTasks != null)
-                arguments += @" " + string.Format(INSTALL_TASKS_FORMAT, selectedTasks);
-            return arguments;
-        }
-
         /// <summary>
         /// Where the version-specific installation of the published version is, registered
         /// as the running one is but for the version in its key, or null when there is none.
@@ -236,19 +214,6 @@ namespace pwiz.Osprey
                 .Where(entry => string.Equals(entry.KeyName, publishedKeyName, StringComparison.OrdinalIgnoreCase))
                 .Select(entry => UninstallRegistry.NormalizeFolder(entry.InstallLocation))
                 .FirstOrDefault(installedFolder => installedFolder != null);
-        }
-
-        /// <summary>
-        /// The folder beside the given one named for the published version as the given one
-        /// is for the running version, or null when it is not named for its version.
-        /// </summary>
-        internal static string GetSiblingFolder(string folder, Version version, Version published)
-        {
-            string name = Path.GetFileName(folder);
-            string parent = Path.GetDirectoryName(folder);
-            if (string.IsNullOrEmpty(name) || parent == null || !name.EndsWith(version.ToString(), StringComparison.Ordinal))
-                return null;
-            return Path.Combine(parent, name.Substring(0, name.Length - version.ToString().Length) + published);
         }
 
         /// <summary>

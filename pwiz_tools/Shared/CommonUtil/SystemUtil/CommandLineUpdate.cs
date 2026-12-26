@@ -94,6 +94,14 @@ namespace pwiz.Common.SystemUtil
         public bool CanRunInstaller { get; set; }
 
         /// <summary>
+        /// True for a copy installed to be kept beside other versions, which a newer version
+        /// does not replace. Like a copy no installer installed, it is told where the newer
+        /// one is: its user chose to install each version, and chooses again how the newer
+        /// one is installed.
+        /// </summary>
+        public bool IsVersionSpecific { get; set; }
+
+        /// <summary>
         /// The name of the published file a copy that cannot run the installer is sent to,
         /// for a version. The installer's when null.
         /// </summary>
@@ -113,12 +121,6 @@ namespace pwiz.Common.SystemUtil
         /// release of one day is published under another name. None when null.
         /// </summary>
         public string DownloadPlatform { get; set; }
-
-        /// <summary>
-        /// The arguments of the product's own installer that keep the kind of installation
-        /// this one is, for the version being installed. None when null.
-        /// </summary>
-        public Func<Version, string> GetInstallerArguments { get; set; }
 
         /// <summary>
         /// The folder a version is already installed in, for a product whose versions can be
@@ -214,6 +216,12 @@ namespace pwiz.Common.SystemUtil
                     _checker.ProductName, newerVersion, installedFolder);
                 return true;
             }
+            if (IsVersionSpecific)
+            {
+                writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__This_copy_of__0__is_a_version_specific_installation__which_cannot_be_updated_to_a_newer_version_in_place__To_install__1__beside_it__download__2_,
+                    _checker.ProductName, GetVersionText(newer), GetDownloadUri(newer).AbsoluteUri);
+                return false;
+            }
             if (!CanRunInstaller)
             {
                 writer.WriteLine(MessageResources.CommandLineUpdate_Update_Error__This_copy_of__0__was_not_installed_by_its_installer_and_cannot_upgrade_itself__Download__1_,
@@ -277,8 +285,6 @@ namespace pwiz.Common.SystemUtil
                 {
                     try
                     {
-                        if (GetInstallerArguments != null)
-                            _checker.InstallerArguments = GetInstallerArguments(newerVersion);
                         _checker.RunInstaller(installerPath);
                     }
                     catch (Exception x)
@@ -425,7 +431,7 @@ namespace pwiz.Common.SystemUtil
             // A copy that cannot upgrade itself is told where the newer one is
             writer.WriteLine(MessageResources.CommandLineUpdate_WriteAvailable_To_upgrade_from__0____1_,
                 PublishedRelease.GetVersionText(_checker.CurrentVersion, _checker.CurrentCommit, IsSameVersion(newer)),
-                CanRunInstaller ? GetCommand(UpdateArgument) : GetDownloadUri(newer).AbsoluteUri);
+                CanRunInstaller && !IsVersionSpecific ? GetCommand(UpdateArgument) : GetDownloadUri(newer).AbsoluteUri);
         }
 
         /// <summary>
@@ -453,6 +459,9 @@ namespace pwiz.Common.SystemUtil
 
         private Uri GetDownloadUri(PublishedRelease newer)
         {
+            // A version-specific installation is installed beside by the installer
+            if (IsVersionSpecific)
+                return _checker.GetPublishedUri(_checker.GetInstallerFileName(newer));
             string fileName = DownloadPlatform == null
                 ? null
                 : newer.GetFileName(PublishedFile.KIND_ZIP, DownloadPlatform, false);

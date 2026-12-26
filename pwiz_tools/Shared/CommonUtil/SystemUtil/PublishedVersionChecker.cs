@@ -193,12 +193,6 @@ namespace pwiz.Common.SystemUtil
         public bool CurrentUserInstallation { get; set; }
 
         /// <summary>
-        /// Arguments of the product's own installer that keep the kind of installation this
-        /// one is, or null when it has none.
-        /// </summary>
-        public string InstallerArguments { get; set; }
-
-        /// <summary>
         /// A version's installer is ProductName-Setup-version.exe, which carries its own .NET
         /// runtime, or ProductName-NoNetRuntime-Setup-version.exe, which needs one installed.
         /// The current release's installer is the one the manifest last downloaded names for
@@ -269,8 +263,6 @@ namespace pwiz.Common.SystemUtil
         {
             string arguments = @"/SILENT /SUPPRESSMSGBOXES /NORESTART " +
                                (CurrentUserInstallation ? @"/CURRENTUSER" : @"/ALLUSERS");
-            if (!string.IsNullOrEmpty(InstallerArguments))
-                arguments += @" " + InstallerArguments;
             if (!string.IsNullOrEmpty(moreArguments))
                 arguments += @" " + moreArguments;
             Process.Start(new ProcessStartInfo(installerPath, arguments) { UseShellExecute = true });
