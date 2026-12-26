@@ -69,7 +69,6 @@ namespace TestPerf
         private const string GROUP_COMPARISON_NAME = "By Condition";
         private const string EXAMPLE_PROTEIN = "sp|P63284|CLPB_ECOLI";
         private const string EXAMPLE_PEPTIDE = "LPQVEGTGGDVQPSQDLVR";
-        private const int IRT_STANDARD_COUNT = 11;
         private const int LOAD_WAIT_MILLIS = 10 * 60 * 1000;
         private const int IMPORT_WAIT_MILLIS = 40 * 60 * 1000;
 
@@ -77,6 +76,14 @@ namespace TestPerf
         private class InstrumentValues
         {
             public string TypeName;
+            /// <summary>The folder of the data and the name of its ZIP file, when not named for the tutorial.</summary>
+            public string DataName;
+            public string FileExtension = DataSourceUtil.EXT_MZML;
+            public string SearchFile = "interact.pep.xml";
+            public IrtStandard IrtStandard = IrtStandard.BIOGNOSYS_11;
+            public int IrtStandardCount = 11;
+            public bool HasOxidation = true;
+            public bool HasIonMobility;
             public string[] DiaFiles;
             public string IsolationSchemeName;
             public string IsolationSchemeFile;
@@ -168,20 +175,75 @@ namespace TestPerf
             });
         }
 
+        [TestMethod, NoParallelTesting(TestExclusionReason.VENDOR_FILE_LOCKING)] // Bruker wants exclusive read access to raw data
+        public void TestDiaPasefTutorialPortable()
+        {
+            RunTest(new InstrumentValues
+            {
+                TypeName = "PASEF",
+                DataName = "DIA-PASEF-small",
+                FileExtension = DataSourceUtil.EXT_AGILENT_BRUKER_D,
+                SearchFile = Path.Combine("out", "interact.pep.xml"),
+                IrtStandard = IrtStandard.AUTO,
+                IrtStandardCount = 15,
+                HasOxidation = false,
+                HasIonMobility = true,
+                DiaFiles = new[]
+                {
+                    "A210331_bcc_1180_lfqbA_17min_dia_200ng", "A210331_bcc_1181_lfqbB_17min_dia_200ng", "A210331_bcc_1182_lfqbA_17min_dia_200ng",
+                    "A210331_bcc_1183_lfqbB_17min_dia_200ng", "A210331_bcc_1184_lfqbA_17min_dia_200ng", "A210331_bcc_1185_lfqbB_17min_dia_200ng",
+                },
+                IsolationSchemeName = "diaPASEF (24 fixed)",
+                IsolationSchemeFile = "diaPASEF_24fix.csv",
+                IsolationSchemeSeparator = TextUtil.SEPARATOR_TSV,
+                FrozenProgress = new ImportProgressFreeze(20, "00:00:11", 1.8e5f, new Dictionary<string, int>
+                {
+                    { "A210331_bcc_1180", 44 }, { "A210331_bcc_1181", 44 }, { "A210331_bcc_1182", 42 },
+                }),
+                FullScanTime = 10.79,
+                LibraryPeptideCount = 6028,
+                IrtSlope = 8.765,
+                IrtIntercept = -54.858,
+                FinalTargetCounts = new[] { 12, 75, 83, 498 },
+                ScoringModelCoefficients = new[] { -0.5426, -2.3112, 7.5216, 6.0391, -0.1598, 0.642, 0.8686, -0.3133 },
+                MassErrorStats = new[]
+                {
+                    new[] { 3.9, 1.94 }, new[] { 3.76, 2.25 }, new[] { 3.8, 1.76 }, new[] { 3.62, 2.34 },
+                    new[] { 4.05, 1.65 }, new[] { 4.44, 1.71 }, new[] { 3.74, 1.83 },
+                },
+                DiffPeptideCounts = new[] { 42, 7, 8, 12 },
+                UnpolishedProteins = 9,
+                PolishedProteins = 10,
+            });
+        }
+
         private void RunTest(InstrumentValues values)
         {
             _values = values;
             TutorialName = RootName;
-            TestFilesZipPaths = new[] { string.Format(@"https://skyline.ms/tutorials/{0}.zip", RootName) };
-            TestFilesPersistent = new[] { Path.Combine(RootName, "DDA_search"), Path.Combine(RootName, "DIA") };
+            TestFilesZipPaths = new[] { string.Format(@"https://skyline.ms/tutorials/{0}.zip", DataName) };
+            TestFilesPersistent = new[] { Path.Combine(DataName, "DDA_search"), Path.Combine(DataName, "DIA") };
             RunSkylineAppTest();
         }
 
         private string RootName => "DIA-" + _values.TypeName;
 
+        private string DataName => _values.DataName ?? RootName;
+
         private IUiWindow MainWindow => App.MainWindow;
 
-        private string GetTestPath(string relativePath) => TestFilesDirs[0].GetTestPath(Path.Combine(RootName, relativePath));
+        /// <summary>
+        /// The number of a screenshot of the QE and TTOF tutorials in this one: the PASEF tutorial also shows the choice
+        /// of the number of standards, third, and the ion mobility heat map, after the full scan zoomed.
+        /// </summary>
+        private int Shot(int number)
+        {
+            if (_values.HasIonMobility && number > 22)
+                number++;
+            return _values.IrtStandard.IsAuto && number > 2 ? number + 1 : number;
+        }
+
+        private string GetTestPath(string relativePath) => TestFilesDirs[0].GetTestPath(Path.Combine(DataName, relativePath));
 
         private static string Format(IFormattable value) => value.ToString(null, CultureInfo.CurrentCulture);
 
@@ -207,14 +269,15 @@ namespace TestPerf
         private void ImportPeptideSearch()
         {
             var wizard = Opened(App.ClickMainMenuItem("File > Import > Peptide Search..."), WIZARD);
-            TakeScreenshot(wizard, 1);
+            TakeScreenshot(wizard, Shot(1));
             BuildLibrary(wizard);
             ChooseResultsFiles(wizard);
 
             WaitForCondition(() => IsOnPage(wizard, "Add Modifications", "Select / deselect all"), message: @"Expecting the modifications page");
             var modifications = wizard.GetOptions(MODIFICATIONS_LIST);
-            Assert.AreEqual(1, modifications.Length, string.Join(@" | ", modifications));
-            StringAssert.StartsWith(modifications[0], @"Oxidation (M) = ");
+            Assert.AreEqual(_values.HasOxidation ? 1 : 0, modifications.Length, string.Join(@" | ", modifications));
+            if (_values.HasOxidation)
+                StringAssert.StartsWith(modifications[0], @"Oxidation (M) = ");
             Completed(wizard.ClickButton(NEXT));
 
             ChangeTransitionSettings(wizard);
@@ -225,16 +288,26 @@ namespace TestPerf
         private void BuildLibrary(IUiWindow wizard)
         {
             var addFiles = Opened(wizard.ClickButton("Add Files..."), "Dialog");
-            Completed(addFiles.SetValue("File name", GetTestPath(Path.Combine("DDA_search", "interact.pep.xml"))));
+            Completed(addFiles.SetValue("File name", GetTestPath(Path.Combine("DDA_search", _values.SearchFile))));
             Completed(addFiles.DismissWithAcceptButton());
-            Completed(wizard.SetValue("iRT standard peptides", IrtStandard.BIOGNOSYS_11.Name));
+            Completed(wizard.SetValue("iRT standard peptides", _values.IrtStandard.Name));
             Completed(wizard.ClickButton("DIA"));
             WaitForCondition(() => IsEnabled(wizard, NEXT), LOAD_WAIT_MILLIS, @"Expecting the score types to be read");
             Assert.AreEqual(0.95, double.Parse(Rows(wizard).Single()[2], CultureInfo.CurrentCulture));
             Assert.AreEqual(false.ToString(), wizard.GetValue("Include ambiguous matches"));
-            TakeScreenshot(wizard, 2);
+            TakeScreenshot(wizard, Shot(2));
 
             wizard.ClickButton(NEXT);
+            if (_values.IrtStandard.IsAuto)
+            {
+                // How many of the peptides the runs share to use as standards
+                WaitForCondition(() => App.OpenWindows.Any(window => window.FormId.StartsWith("AddIrtStandardsDlg:")), LOAD_WAIT_MILLIS,
+                    @"Expecting the library to be built");
+                var addIrtStandards = FindWindow("AddIrtStandardsDlg");
+                Completed(addIrtStandards.SetValue("Peptide count", Format(_values.IrtStandardCount)));
+                TakeScreenshot(addIrtStandards, 3);
+                addIrtStandards.DismissWithAcceptButton();
+            }
             WaitForCondition(() => App.OpenWindows.Any(window => window.FormId.StartsWith("AddIrtPeptidesDlg:")), LOAD_WAIT_MILLIS,
                 @"Expecting the library to be built");
             var addIrtPeptides = FindWindow("AddIrtPeptidesDlg");
@@ -242,13 +315,13 @@ namespace TestPerf
             AssertTextShown(texts, _values.LibraryPeptideCount + @" new peptides will be added");
             AssertTextShown(texts, @"1 run was successfully converted");
             var run = Rows(addIrtPeptides, "dataGridView").Single();
-            Assert.AreEqual(Format(IRT_STANDARD_COUNT), run[1]);
+            Assert.AreEqual(Format(_values.IrtStandardCount), run[1]);
             StringAssert.Contains(run[2], Format(_values.IrtSlope));
             StringAssert.Contains(run[2], Format(Math.Abs(_values.IrtIntercept)));
             Assert.AreEqual(Resources.AddIrtPeptidesDlg_AddIrtPeptidesDlg_Success, run.Last());
-            TakeScreenshot(addIrtPeptides, 3);
+            TakeScreenshot(addIrtPeptides, Shot(3));
             var regression = Shown(() => addIrtPeptides.ClickCell("dataGridView", run.Length - 1, 0), "GraphRegression");
-            TakeScreenshot(regression, 4);
+            TakeScreenshot(regression, Shot(4));
             Completed(regression.DismissWithCancelButton());
             var recalibrate = OpenedNext(addIrtPeptides.DismissWithAcceptButton(), "MultiButtonMsgDlg");
             var answered = recalibrate.DismissWithButton("No");
@@ -271,10 +344,10 @@ namespace TestPerf
         {
             var openDataSource = Opened(wizard.ClickButton("Browse..."), "OpenDataSourceDialog");
             ChooseFiles(openDataSource, _values.DiaFiles);
-            TakeScreenshot(openDataSource, 5);
+            TakeScreenshot(openDataSource, Shot(5));
             Completed(openDataSource.ClickButton("Open"));
             WaitForCondition(() => IsEnabled(wizard, NEXT), message: @"Expecting the results files");
-            TakeScreenshot(wizard, 6);
+            TakeScreenshot(wizard, Shot(6));
             // The part of the names the files share
             var removePrefix = OpenedNext(wizard.ClickButton(NEXT), "ImportResultsNameDlg");
             Completed(removePrefix.DismissWithAcceptButton());
@@ -286,7 +359,7 @@ namespace TestPerf
             Completed(openDataSource.ClickButton("Open"));
             var files = openDataSource.GetOptions(LIST_BOX);
             Completed(openDataSource.SetValue(LIST_BOX, TextUtil.LineSeparate(names.Select(name =>
-                files.Single(file => string.Equals(file, name + DataSourceUtil.EXT_MZML, StringComparison.OrdinalIgnoreCase))))));
+                files.Single(file => string.Equals(file, name + _values.FileExtension, StringComparison.OrdinalIgnoreCase))))));
         }
 
         private void ChangeTransitionSettings(IUiWindow wizard)
@@ -301,7 +374,7 @@ namespace TestPerf
             Assert.AreEqual(TransitionFilter.EndFragmentFinder.LAST_ION.Label, wizard.GetValue("Product ions to"));
             Assert.AreEqual(Format(0.05), wizard.GetValue("Ion match tolerance"));
             Assert.AreEqual(Format(6), wizard.GetValue("Pick"));
-            TakeScreenshot(wizard, 7);
+            TakeScreenshot(wizard, Shot(7));
             Completed(wizard.ClickButton(NEXT));
         }
 
@@ -311,6 +384,8 @@ namespace TestPerf
             Assert.AreEqual(FullScanPrecursorIsotopes.None.GetLocalizedString(), wizard.GetValue("Isotope peaks included"));
             Assert.AreEqual(TransitionFullScan.MassAnalyzerToString(FullScanMassAnalyzerType.centroided), wizard.GetValue("Product mass analyzer"));
             Completed(wizard.SetValue("Mass Accuracy", Format(20)));
+            if (_values.HasIonMobility)
+                Assert.AreEqual(Format(30), wizard.GetValue("Resolving power"));
 
             var isolationScheme = Opened(wizard.SetValue("Isolation scheme", "<Add...>"), "EditIsolationSchemeDlg");
             Completed(isolationScheme.SetValue("Name", _values.IsolationSchemeName));
@@ -330,13 +405,13 @@ namespace TestPerf
                 for (int column = 0; column < expectedWindows[row].Length; column++)
                     Assert.AreEqual(expectedWindows[row][column], double.Parse(windows[row][column], CultureInfo.CurrentCulture), 0.01, @"Row {0}", row);
             }
-            TakeScreenshot(isolationScheme, 8);
+            TakeScreenshot(isolationScheme, Shot(8));
             var windowsGraph = Shown(() => isolationScheme.ClickButton("Graph..."), "DiaIsolationWindowsGraphForm");
-            TakeScreenshot(windowsGraph, 9);
+            TakeScreenshot(windowsGraph, Shot(9));
             Completed(windowsGraph.DismissWithCancelButton());
             Completed(isolationScheme.DismissWithAcceptButton());
             Assert.AreEqual(_values.IsolationSchemeName, wizard.GetValue("Isolation scheme"));
-            TakeScreenshot(wizard, 10);
+            TakeScreenshot(wizard, Shot(10));
             Completed(wizard.ClickButton(NEXT));
         }
 
@@ -350,7 +425,7 @@ namespace TestPerf
             Completed(fastaDialog.DismissWithAcceptButton());
             Completed(wizard.SetValue("Decoy generation method", DecoyGeneration.SHUFFLE_SEQUENCE));
             Completed(wizard.SetValue("Automatically train mProphet model", true.ToString()));
-            TakeScreenshot(wizard, 11);
+            TakeScreenshot(wizard, Shot(11));
 
             wizard.ClickButton(FINISH);
             WaitForCondition(() => App.OpenWindows.Any(window => window.FormId.StartsWith(ASSOCIATE_PROTEINS + ":")), LOAD_WAIT_MILLIS,
@@ -359,7 +434,7 @@ namespace TestPerf
             WaitForCondition(() => IsEnabled(associateProteins, "OK"), LOAD_WAIT_MILLIS, @"Expecting the protein association");
             var texts = associateProteins.GetTexts();
             Assert.IsTrue(texts.Any(text => HasCounts(text, _values.FinalTargetCounts)), string.Join(@" | ", texts));
-            TakeScreenshot(associateProteins, 12);
+            TakeScreenshot(associateProteins, Shot(12));
             if (IsTakingScreenshots)
                 App.FreezeImportProgress(_values.FrozenProgress);
             associateProteins.DismissWithAcceptButton();
@@ -368,7 +443,7 @@ namespace TestPerf
             try
             {
                 WaitForCondition(() => App.IsImportProgressFrozen, message: @"Expecting the import progress to hold still");
-                TakeScreenshot(FindWindow(IMPORT_PROGRESS_WINDOW), 13);
+                TakeScreenshot(FindWindow(IMPORT_PROGRESS_WINDOW), Shot(13));
             }
             finally
             {
@@ -386,7 +461,7 @@ namespace TestPerf
                 .Select(weight => double.Parse(weight, CultureInfo.CurrentCulture)).ToArray();
             Assert.AreEqual(string.Join(@"|", _values.ScoringModelCoefficients.Select(weight => weight.ToString(@"F04", CultureInfo.InvariantCulture))),
                 string.Join(@"|", weights.Select(weight => weight.ToString(@"F04", CultureInfo.InvariantCulture))));
-            TakeScreenshot(editModel, 14);
+            TakeScreenshot(editModel, Shot(14));
             Completed(editModel.DismissWithAcceptButton());
             WaitForDocumentLoaded(IMPORT_WAIT_MILLIS);
             Assert.AreEqual(6, App.Document.Settings.TransitionSettings.Libraries.MinIonCount);
@@ -396,8 +471,8 @@ namespace TestPerf
             Assert.AreEqual(_values.DiaFiles.Length, replicateNames.Count);
             for (int i = 0; i < replicateNames.Count; i++)
                 StringAssert.Contains(_values.DiaFiles[i], replicateNames[i]);
-            Assert.AreEqual(IRT_STANDARD_COUNT, App.Document.PeptideGroups.First().PeptideCount);
-            Assert.AreEqual(_values.LibraryPeptideCount + IRT_STANDARD_COUNT,
+            Assert.AreEqual(_values.IrtStandardCount, App.Document.PeptideGroups.First().PeptideCount);
+            Assert.AreEqual(_values.LibraryPeptideCount + _values.IrtStandardCount,
                 App.Document.Settings.PeptideSettings.Libraries.Libraries[0].LibraryDetails.UniquePeptideCount);
             if (App.OpenWindows.Any(window => window.FormId.StartsWith(IMPORT_PROGRESS_WINDOW + ":")))
                 Completed(FindWindow(IMPORT_PROGRESS_WINDOW).DismissWithCancelButton());
@@ -419,7 +494,7 @@ namespace TestPerf
                 }
                 Completed(defineAnnotation.CheckItem("Applies to", AnnotationDef.AnnotationTargetPluralName(AnnotationDef.AnnotationTarget.replicate), true));
                 if (name == CONDITION)
-                    TakeScreenshot(defineAnnotation, 15);
+                    TakeScreenshot(defineAnnotation, Shot(15));
                 Completed(defineAnnotation.DismissWithAcceptButton());
             }
             foreach (var name in new[] { CONDITION, BIO_REPLICATE })
@@ -439,7 +514,7 @@ namespace TestPerf
                 Assert.AreEqual(i % 2 == 0 ? "A" : "B", chromatogramSets[i].Annotations.GetAnnotation(CONDITION));
                 Assert.AreEqual(Format(i / 2 + 1), chromatogramSets[i].Annotations.GetAnnotation(BIO_REPLICATE));
             }
-            TakeScreenshot(DocumentGrid, 16, 564, 312);
+            TakeScreenshot(DocumentGrid, Shot(16), 564, 312);
             Completed(DocumentGrid.DismissWithCancelButton());
         }
 
@@ -460,10 +535,10 @@ namespace TestPerf
             Assert.AreEqual(EXAMPLE_PROTEIN, ((PeptideGroupDocNode)App.Document.FindNode(App.SelectedPath)).Name);
             ShowPeakAreaReplicateComparison();
             Completed(App.ClickMainMenuItem("View > Retention Times > Replicate Comparison"));
-            TakeScreenshot(MainWindow, 19, 1226, 900);
+            TakeScreenshot(MainWindow, Shot(19), 1226, 900);
             FindTarget(EXAMPLE_PEPTIDE);
             AssertPeptideSelected(EXAMPLE_PEPTIDE);
-            TakeScreenshot(MainWindow, 20, 1226, 900);
+            TakeScreenshot(MainWindow, Shot(20), 1226, 900);
             Completed(App.ClickMainMenuItem("View > Auto-Zoom > Best Peak"));
             TakeCoverScreenshot();
         }
@@ -472,15 +547,21 @@ namespace TestPerf
         {
             App.SelectedResultsIndex = 0;
             string replicateName = App.Document.Settings.MeasuredResults.Chromatograms[0].Name;
-            TakeScreenshot(App.OpenWindows.First(window => window.FormId == "GraphChromatogram:" + replicateName), 21, 485, 322);
+            TakeScreenshot(App.OpenWindows.First(window => window.FormId == "GraphChromatogram:" + replicateName), Shot(21), 485, 322);
             App.ShowFullScan(_values.FullScanTime, null);
             var fullScan = FindWindow("GraphFullScan");
             SetPressed(fullScan, "Zoom to Selection", true);
-            var zoomed = fullScan.GetGraphPanes().Single();
-            Assert.AreNotEqual(0, zoomed.Curves.Count);
-            TakeScreenshot(fullScan, 22, 725, 454);
+            Assert.IsTrue(fullScan.GetGraphPanes().Any(pane => pane.Curves.Count > 0));
+            TakeScreenshot(fullScan, Shot(22), 725, 454);
+            if (_values.HasIonMobility)
+            {
+                // Only the heat map of m/z and ion mobility, without the spectrum above it
+                Assert.IsTrue(App.Document.Settings.TransitionSettings.IonMobilityFiltering.UseSpectralLibraryIonMobilityValues);
+                SetPressed(fullScan, "Show Summed Spectrum", false);
+                TakeScreenshot(fullScan, Shot(22) + 1, 725, 454);
+            }
             SetPressed(fullScan, "Zoom to Selection", false);
-            TakeScreenshot(fullScan, 23, 725, 454);
+            TakeScreenshot(fullScan, Shot(23), 725, 454);
             Completed(fullScan.DismissWithCancelButton());
         }
 
@@ -488,8 +569,10 @@ namespace TestPerf
         {
             Completed(App.ClickMainMenuItem("View > Mass Errors > Histogram"));
             IUiWindow MassErrors() => App.OpenWindows.Single(window => window.FormId.StartsWith(@"GraphSummary:") && window.FormId.Contains(@"Mass Error"));
+            if (_values.HasIonMobility)
+                Completed(MassErrors().ClickMenuItem(null, "Points > Targets at 1% FDR")); // A poor scoring peak is an outlier
             VerifyMassErrors(MassErrors(), 0);
-            TakeScreenshot(MassErrors(), 24, 632, 456);
+            TakeScreenshot(MassErrors(), Shot(24), 632, 456);
             Completed(MassErrors().ClickMenuItem(null, "Replicates > Single"));
             for (int i = 0; i < _values.DiaFiles.Length; i++)
             {
@@ -520,11 +603,11 @@ namespace TestPerf
         {
             Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Regression", "Score To Run")));
             IUiWindow Regression() => App.OpenWindows.Single(window => window.FormId.StartsWith(@"GraphSummary:") && window.FormId.Contains(@"Score To Run"));
-            WaitForCondition(() => Regression().GetGraphPanes().Single().Curves.Any(curve => curve.X.Count >= IRT_STANDARD_COUNT), LOAD_WAIT_MILLIS,
+            WaitForCondition(() => Regression().GetGraphPanes().Single().Curves.Any(curve => curve.X.Count >= _values.IrtStandardCount), LOAD_WAIT_MILLIS,
                 @"Expecting the regression");
-            TakeScreenshot(Regression(), 25, 728, 527);
+            TakeScreenshot(Regression(), Shot(25), 728, 527);
             Completed(Regression().ClickMenuItem(null, "Plot > Residuals"));
-            TakeScreenshot(Regression(), 26, 728, 527);
+            TakeScreenshot(Regression(), Shot(26), 728, 527);
             Completed(Regression().ClickMenuItem(null, "Plot > Correlation"));
             Completed(Regression().DismissWithCancelButton());
         }
@@ -540,12 +623,12 @@ namespace TestPerf
             Completed(editGroupComparison.ClickButton("Advanced >>"));
             // In WinForms only the title of its group box names the text box
             Completed(editGroupComparison.SetValue(UiName == UI_WINFORMS ? "TextBox[2]" : "tbxQValueCutoff", Format(0.01)));
-            TakeScreenshot(editGroupComparison, 27);
+            TakeScreenshot(editGroupComparison, Shot(27));
             Completed(editGroupComparison.DismissWithAcceptButton());
 
             Completed(App.ClickMainMenuItem(TreePath("View", "Live Reports", "Group Comparisons", GROUP_COMPARISON_NAME)));
-            WaitForCondition(() => Rows(ComparisonGrid).Length > IRT_STANDARD_COUNT, message: @"Expecting the fold changes");
-            TakeScreenshot(ComparisonGrid, 28, 520, 415);
+            WaitForCondition(() => Rows(ComparisonGrid).Length > _values.IrtStandardCount, message: @"Expecting the fold changes");
+            TakeScreenshot(ComparisonGrid, Shot(28), 520, 415);
             FormatVolcanoPlot();
             CompareProteins();
         }
@@ -558,7 +641,7 @@ namespace TestPerf
         {
             Completed(ComparisonGrid.ClickButton("Volcano Plot"));
             WaitForPointCounts(_values.DiffPeptideCounts[0]);
-            TakeScreenshot(VolcanoPlot, 29, 584, 401);
+            TakeScreenshot(VolcanoPlot, Shot(29), 584, 401);
 
             var formatting = Opened(VolcanoPlot.ClickMenuItem(null, "Formatting..."), "VolcanoPlotFormattingDlg");
             var organisms = new[] { ("ECOLI", Color.FromArgb(128, 0, 255)), ("YEAS", Color.FromArgb(255, 128, 0)), ("HUMAN", Color.FromArgb(0, 128, 0)) };
@@ -569,18 +652,18 @@ namespace TestPerf
                 Completed(createExpression.SetValue("Match", ColumnCaptions.ProteinName));
                 Completed(createExpression.SetValue("Regular expression", organism));
                 if (row == 0)
-                    TakeScreenshot(createExpression, 30);
+                    TakeScreenshot(createExpression, Shot(30));
                 Completed(createExpression.DismissWithAcceptButton());
                 Completed(formatting.SetCurrentCellAddress(null, Array.IndexOf(Header(formatting), "RGB"), row));
                 Completed(formatting.SetGridText(null, string.Join(@", ", color.R, color.G, color.B)));
             }
-            TakeScreenshot(formatting, 31);
+            TakeScreenshot(formatting, Shot(31));
             Completed(formatting.DismissWithButton("OK"));
             var organismCounts = _values.DiffPeptideCounts.Skip(1).ToArray();
             WaitForPointCounts(organismCounts);
             CollectionAssert.AreEqual(organisms.Select(organism => organism.Item2.ToArgb()).ToArray(),
                 App.Document.Settings.DataSettings.GroupComparisonDefs.Single().ColorRows.Select(rule => rule.Color.ToArgb()).ToArray());
-            TakeScreenshot(VolcanoPlot, 32, 584, 401);
+            TakeScreenshot(VolcanoPlot, Shot(32), 584, 401);
 
             // The standards belong to no organism
             int rowCount = Rows(ComparisonGrid).Length;
@@ -605,7 +688,7 @@ namespace TestPerf
             Completed(ComparisonGrid.ClickButton("Bar Graph"));
             WaitForBarCount(Rows(ComparisonGrid).Length);
             Completed(ComparisonGrid.ClickMenuItem(ColumnCaptions.FoldChangeResult, "Sort Ascending"));
-            TakeScreenshot(BarGraph, 33, 776, 497);
+            TakeScreenshot(BarGraph, Shot(33), 776, 497);
 
             var settings = Shown(() => ComparisonGrid.ClickButton("Settings"), "EditGroupComparisonDlg");
             Completed(settings.ClickButton("Protein"));
@@ -613,7 +696,7 @@ namespace TestPerf
             WaitForBarCount(_values.UnpolishedProteins);
             Completed(settings.SetValue("Summary method", SummarizationMethod.MEDIANPOLISH.ToString()));
             WaitForBarCount(_values.PolishedProteins);
-            TakeScreenshot(BarGraph, 34, 776, 497);
+            TakeScreenshot(BarGraph, Shot(34), 776, 497);
             Completed(settings.DismissWithCancelButton());
             App.SaveDocument(App.DocumentFilePath);
         }

@@ -44,7 +44,7 @@ internal sealed class IonMobilityFilteringUserControl : UserControl
     private const string EDIT_CURRENT = "<Edit current...>";
     private const string EDIT_LIST = "<Edit list...>";
     // What Skyline suggests when filtering is on and the document has no resolving power
-    private const double DEFAULT_RESOLVING_POWER = 30;
+    public const double DEFAULT_RESOLVING_POWER = 30;
 
     private readonly SrmDocument _document;
     private readonly string? _documentFilePath;

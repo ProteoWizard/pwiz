@@ -20,6 +20,7 @@
 
 using pwiz.Skyline.Model.Irt;
 using pwiz.SkylineAvalonia.SettingsUI;
+using pwiz.SkylineAvalonia.SettingsUI.IonMobility;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -85,6 +86,9 @@ internal abstract class PeptideSearchWizardDlg : Window
     protected readonly TextBox _timeAroundMs2IdsText = new() { Width = 50 };
     protected readonly RadioButton _useSchedulingWindow = new() { Content = "Use only scans near predicted RT, within", GroupName = "RetentionTime" };
     protected readonly TextBox _timeAroundPrediction = new() { Width = 50 };
+    protected readonly TextBox _ionMobilityResolvingPower = new() { Width = 90 };
+    // Shown only when the library built has ion mobilities to filter by
+    private bool _hasIonMobilities;
 
     protected readonly ComboBox _enzyme = new() { MinWidth = 220 };
     protected readonly ComboBox _maxMissedCleavages = new() { MinWidth = 60 };
@@ -206,6 +210,10 @@ internal abstract class PeptideSearchWizardDlg : Window
             ? _precursorAnalyzer.SelectedItem
             : TransitionFullScan.MassAnalyzerToString(fullScan.ProductMassAnalyzer);
         UpdateProductAnalyzerType();
+        _hasIonMobilities = _importPeptideSearch.DocLib != null && PeptideLibraries.HasIonMobilities(_importPeptideSearch.DocLib, null);
+        double resolvingPower = _document.Settings.TransitionSettings.IonMobilityFiltering.FilterWindowWidthCalculator?.ResolvingPower ?? 0;
+        _ionMobilityResolvingPower.Text = (resolvingPower == 0 ? IonMobilityFilteringUserControl.DEFAULT_RESOLVING_POWER : resolvingPower)
+            .ToString(CultureInfo.CurrentCulture);
         if (WorkflowType == Workflow.dia && _isolationSchemeDriver == null)
         {
             _isolationSchemeDriver = new IsolationSchemeComboDriver(this, _isolationScheme, fullScan.IsolationScheme);
@@ -295,6 +303,11 @@ internal abstract class PeptideSearchWizardDlg : Window
             panel.Children.Add(Row(Field("Acquisition method:", _acquisitionMethod), Field("Product mass analyzer:", _productAnalyzer)));
             var productRes = Field(_productResLabel, _productRes);
             panel.Children.Add(WorkflowType == Workflow.dia ? Row(Field("Isolation scheme:", _isolationScheme), productRes) : productRes);
+        }
+        if (_hasIonMobilities)
+        {
+            panel.Children.Add(new TextBlock { Text = "Ion mobility filtering", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 10, 0, 0) });
+            panel.Children.Add(Field("Resolving power:", _ionMobilityResolvingPower));
         }
         panel.Children.Add(new TextBlock { Text = "Retention time filtering", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 10, 0, 0) });
         panel.Children.Add(_keepAllTime);
@@ -435,6 +448,17 @@ internal abstract class PeptideSearchWizardDlg : Window
             return ShowError(x.Message, _precursorAnalyzer);
         }
 
+        // As IonMobilityFilteringUserControl.ShowOnlyResolvingPowerControls: the ion mobilities of the library are used
+        var ionMobilityFiltering = transitionSettings.IonMobilityFiltering;
+        if (_hasIonMobilities)
+        {
+            if (!TryParseDouble(_ionMobilityResolvingPower, "Resolving power", double.Epsilon, double.MaxValue, out double resolvingPower))
+                return false;
+            ionMobilityFiltering = new TransitionIonMobilityFiltering(ionMobilityFiltering.IonMobilityLibrary, true,
+                new IonMobilityWindowWidthCalculator(IonMobilityWindowWidthCalculator.IonMobilityWindowWidthType.resolving_power, resolvingPower, 0, 0, 0));
+            Helpers.AssignIfEquals(ref ionMobilityFiltering, transitionSettings.IonMobilityFiltering);
+        }
+
         var filter = transitionSettings.Filter;
         if (precursorCharges != null)
             filter = filter.ChangePeptidePrecursorCharges(precursorCharges);
@@ -445,7 +469,7 @@ internal abstract class PeptideSearchWizardDlg : Window
         var prediction = transitionSettings.Prediction.ChangePrecursorMassType(precursorMassType);
         Helpers.AssignIfEquals(ref prediction, transitionSettings.Prediction);
         var settingsNew = new TransitionSettings(prediction, filter, libraries, transitionSettings.Integration,
-            transitionSettings.Instrument, fullScan, transitionSettings.IonMobilityFiltering);
+            transitionSettings.Instrument, fullScan, ionMobilityFiltering);
         Helpers.AssignIfEquals(ref settingsNew, transitionSettings);
         if (!ReferenceEquals(settingsNew, transitionSettings))
             _document = _document.ChangeSettings(_document.Settings.ChangeTransitionSettings(settingsNew));
