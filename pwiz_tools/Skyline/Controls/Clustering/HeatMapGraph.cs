@@ -470,6 +470,7 @@ namespace pwiz.Skyline.Controls.Clustering
             protected override void ResultsUnavailable()
             {
                 GraphPane.Title.IsVisible = false;
+                GraphPane.GraphObjList.Clear();
                 HeatMapGraph._columnDendrogramScale.Update(null);
                 HeatMapGraph._rowDendrogramScale.Update(null);
                 base.ResultsUnavailable();

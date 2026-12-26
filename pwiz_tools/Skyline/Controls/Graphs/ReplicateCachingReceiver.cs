@@ -77,6 +77,8 @@ namespace pwiz.Skyline.Controls.Graphs
         private readonly ConcurrentDictionary<int, CompletionListener> _pendingListeners = new ConcurrentDictionary<int, CompletionListener>();
         private object _cachedSettings;
         private int _currentCacheKey = int.MinValue;
+        // Whether the last request was answered from _localCache. The Receiver may still be processing an earlier one.
+        private bool _isCacheHit;
 
         // Exception from background completion listener, to be thrown on UI thread
         private Exception _pendingException;
@@ -139,9 +141,9 @@ namespace pwiz.Skyline.Controls.Graphs
         public int GetProgressValue() => _receiver.GetProgressValue();
 
         /// <summary>
-        /// Returns true if the underlying Receiver is currently processing.
+        /// Returns true if the last product requested from <see cref="TryGetProduct"/> is still being processed.
         /// </summary>
-        public bool IsProcessing() => _receiver.IsProcessing();
+        public bool IsProcessing() => !_isCacheHit && _receiver.IsProcessing();
 
         /// <summary>
         /// Removes stale cache entries using the cleanCache callback.
@@ -294,12 +296,15 @@ namespace pwiz.Skyline.Controls.Graphs
                 if (ReferenceEquals(entry.Document, document))
                 {
                     // Exact cache hit: same document, same replicate
+                    _isCacheHit = true;
                     result = entry.Result;
                     return true;
                 }
                 // Entry from older document version is kept for incremental updates
                 // via TryGetCachedResultWithDocument
             }
+
+            _isCacheHit = false;
 
             // If switching to a different replicate while calculation is in progress,
             // keep the old calculation running so its result gets cached
@@ -358,6 +363,7 @@ namespace pwiz.Skyline.Controls.Graphs
         public void ClearCache()
         {
             _localCache.Clear();
+            _isCacheHit = false;
             _cachedSettings = null;
             _currentCacheKey = int.MinValue;
             _reportedException = null;  // Allow new errors to be reported

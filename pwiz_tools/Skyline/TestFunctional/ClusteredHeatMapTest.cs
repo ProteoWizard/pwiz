@@ -80,7 +80,6 @@ namespace pwiz.SkylineTestFunctional
             heatMap = ShowDialog<HeatMapGraph>(()=>documentGrid.DataboundGridControl.ShowHeatMap());
             WaitForConditionUI(() => null != heatMap.GraphResults);
             Assert.AreEqual(6, heatMap.GraphResults.ColumnGroups.Count);
-            VerifyCompleteWithoutResults(documentGrid, heatMap, input => heatMap.ClusterInput = input);
             OkDialog(heatMap, heatMap.Close);
 
             var groupComparisonPcaPlot = FindOpenForm<PcaPlot>();
@@ -88,7 +87,7 @@ namespace pwiz.SkylineTestFunctional
             var pcaPlot = ShowDialog<PcaPlot>(() => documentGrid.DataboundGridControl.ShowPcaPlot());
             RunUI(() => pcaPlot.PcaChoiceValue = new PcaPlot.PcaChoice(0, 1, 0));
             WaitForConditionUI(() => pcaPlot.IsComplete);
-            VerifyCompleteWithoutResults(documentGrid, pcaPlot, input => pcaPlot.ClusterInput = input);
+            VerifyCompleteWithoutResults(documentGrid.DataboundGridControl, pcaPlot, input => pcaPlot.ClusterInput = input);
             OkDialog(pcaPlot, pcaPlot.Close);
             VerifyGroupComparisonCompleteAfterFailure();
         }
@@ -97,12 +96,12 @@ namespace pwiz.SkylineTestFunctional
         /// Verifies that a graph is complete, and no longer shows its old data, both when there is nothing
         /// to cluster and when the calculation fails.
         /// </summary>
-        private void VerifyCompleteWithoutResults(DocumentGridForm documentGrid, DataboundGraph graph, Action<ClusterInput> setInput)
+        private void VerifyCompleteWithoutResults(DataboundGridControl grid, DataboundGraph graph, Action<ClusterInput> setInput)
         {
-            var dataSchema = documentGrid.BindingListSource.ViewInfo.DataSchema;
+            var dataSchema = grid.BindingListSource.ViewInfo.DataSchema;
             RunUI(() => setInput(new ClusterInput(dataSchema, ReportResults.EMPTY, null, null)));
             WaitForConditionUI(() => graph.IsComplete);
-            RunUI(() => Assert.AreEqual(0, graph.GraphControl.GraphPane.CurveList.Count));
+            RunUI(() => VerifyGraphIsEmpty(graph));
 
             RunUI(graph.RefreshData);
             WaitForConditionUI(() => graph.IsComplete);
@@ -114,8 +113,14 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() =>
             {
                 Assert.IsTrue(graph.IsComplete);
-                Assert.AreEqual(0, graph.GraphControl.GraphPane.CurveList.Count);
+                VerifyGraphIsEmpty(graph);
             });
+        }
+
+        private static void VerifyGraphIsEmpty(DataboundGraph graph)
+        {
+            Assert.AreEqual(0, graph.GraphControl.GraphPane.CurveList.Count);
+            Assert.AreEqual(0, graph.GraphControl.GraphPane.GraphObjList.Count);
         }
 
         private void VerifyGroupComparisonCompleteAfterFailure()
@@ -162,6 +167,15 @@ namespace pwiz.SkylineTestFunctional
                 ViewGroup.BUILT_IN.Id.ViewName("Clustered"));
             Assert.AreEqual(expectedHeatMapTitle, heatMap.TabText);
             var expectedPointCount = heatMap.GraphControl.GraphPane.CurveList.OfType<ClusteredHeatMapItem>().First().Points.Count;
+            RunUI(() =>
+            {
+                var point = heatMap.GraphResults.Points.First(p => p.IdentityPath != null && p.ReplicateName != null);
+                SkylineWindow.SelectPathAndReplicate(point.IdentityPath, point.ReplicateName);
+                Assert.AreNotEqual(0, heatMap.GraphControl.GraphPane.GraphObjList.Count);
+            });
+            VerifyCompleteWithoutResults(grid.DataboundGridControl, heatMap, input => heatMap.ClusterInput = input);
+            RunUI(heatMap.RefreshData);
+            WaitForConditionUI(() => heatMap.IsComplete);
             var filePath = SkylineWindow.DocumentFilePath;
             RunUI(()=>
             {

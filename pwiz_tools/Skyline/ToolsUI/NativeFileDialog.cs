@@ -96,9 +96,15 @@ namespace pwiz.Skyline.ToolsUI
                     ? new NativeTextBox(fileNameEdit, CancellationToken, @"File name")
                     : child;
             }
-            var addressBar = FindDescendant(ADDRESS_BAR_CLASS, ADDRESS_BAR_ID);
-            if (addressBar != IntPtr.Zero)
-                yield return new NativeAddressBar(addressBar, CancellationToken);
+            var addressBar = FindAddressBar();
+            if (addressBar != null)
+                yield return addressBar;
+        }
+
+        private NativeAddressBar FindAddressBar()
+        {
+            var hwnd = FindDescendant(ADDRESS_BAR_CLASS, ADDRESS_BAR_ID);
+            return hwnd == IntPtr.Zero ? null : new NativeAddressBar(hwnd, CancellationToken);
         }
 
         /// <summary>
@@ -174,8 +180,7 @@ namespace pwiz.Skyline.ToolsUI
         public override ActionResult DismissWithAcceptButton()
         {
             string fileName = CallFunction(GetFileName)?.Trim(' ', '"');
-            bool isFolder = System.IO.Path.IsPathRooted(fileName) && Directory.Exists(fileName);
-            if (!string.IsNullOrEmpty(fileName) && !isFolder)
+            if (!string.IsNullOrEmpty(fileName) && !IsFolder(fileName))
                 return OkDialog(AcceptButton.ClickNow);
 
             var result = Accept();
@@ -188,6 +193,16 @@ namespace pwiz.Skyline.ToolsUI
                     @"The dialog is still open, because its file name was blank or a folder. If it was a folder, the dialog now shows that folder. Set the name of a file and accept the dialog again."),
                 FormId = FormId
             };
+        }
+
+        /// <summary>Whether the name is a folder, either a full path or relative to the folder that the dialog is
+        /// showing. The address bar has a name instead of a path for a place such as "This PC", and then a relative
+        /// name is not recognized.</summary>
+        private bool IsFolder(string fileName)
+        {
+            string currentFolder = FindAddressBar()?.GetValueNow() as string ?? string.Empty;
+            string path = System.IO.Path.Combine(currentFolder, fileName);
+            return System.IO.Path.IsPathRooted(path) && Directory.Exists(path);
         }
 
         private string GetFileName()
