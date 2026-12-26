@@ -107,7 +107,7 @@ public sealed class PointLabelPlot : IPlottable, IRenderLast
 
         var dataRect = rp.DataRect;
         var placed = new List<SKRect>();
-        foreach (int i in LocalMaxima(points, start, end).OrderByDescending(i => points.Y[i]).Take(MAX_CANDIDATES))
+        foreach (int i in LocalMaxima(points, start, end).OrderByDescending(i => Math.Abs(points.Y[i])).Take(MAX_CANDIDATES))
         {
             if (placed.Count >= MAX_LABELS)
                 break;
@@ -119,8 +119,10 @@ public sealed class PointLabelPlot : IPlottable, IRenderLast
             float py = Axes.GetPixelY(points.Y[i]);
             // A label of a point near either side moves in to fit, still above its point
             float left = Math.Clamp(px - text.Width / 2, dataRect.Left, Math.Max(dataRect.Left, dataRect.Right - text.Width));
-            var rect = SKRect.Create(left, py - text.Height - 2, text.Width, text.Height);
-            if (rect.Right > dataRect.Right || rect.Top < dataRect.Top - OVERHANG ||
+            // A stick below zero has its label under it
+            float top = points.Y[i] < 0 ? py + 2 : py - text.Height - 2;
+            var rect = SKRect.Create(left, top, text.Width, text.Height);
+            if (rect.Right > dataRect.Right || rect.Top < dataRect.Top - OVERHANG || rect.Bottom > dataRect.Bottom ||
                 placed.Any(r => r.IntersectsWith(rect)))
             {
                 continue;
@@ -141,7 +143,7 @@ public sealed class PointLabelPlot : IPlottable, IRenderLast
         for (int i = start; i < end; ++i)
         {
             double y = points.Y[i];
-            if (y <= 0)
+            if (_isSticks ? y == 0 : y <= 0)
                 continue;
             if (!_isSticks && (i > 0 && points.Y[i - 1] > y || i + 1 < points.Count && points.Y[i + 1] > y))
                 continue;

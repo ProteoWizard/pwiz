@@ -882,8 +882,29 @@ internal sealed class ChromatogramView : GraphView
             if (locked)
                 _sharedIntensityMax = null;
         }));
+        options.Add(AutoZoomMenu());
         options.Add(OptionItem("Synchronize Zooming", Settings.Default.AutoZoomAllChromatograms,
             synchronize => Settings.Default.AutoZoomAllChromatograms = synchronize));
+    }
+
+    /// <summary>As ChromatogramContextMenu's Auto-zoom X-axis, whose last two choices need a retention time predictor.</summary>
+    private MenuItem AutoZoomMenu()
+    {
+        var autoZoom = new MenuItem { Header = "Auto-zoom X-axis" };
+        bool hasRt = _chromatograms!.Document.Settings.PeptideSettings.Prediction.RetentionTime != null;
+        foreach (var (header, choice, needsRt) in new[]
+                 {
+                     ("None", AUTO_ZOOM_NONE, false),
+                     ("Best Peak", AUTO_ZOOM_PEAK, false),
+                     ("Retention Time Window", AUTO_ZOOM_WINDOW, true),
+                     ("Both", AUTO_ZOOM_BOTH, true),
+                 })
+        {
+            var item = ChoiceItem(header, Settings.Default.AutoZoomChromatogram == choice, () => Settings.Default.AutoZoomChromatogram = choice);
+            item.IsEnabled = !needsRt || hasRt;
+            autoZoom.Items.Add(item);
+        }
+        return autoZoom;
     }
 
     /// <summary>As ChromatogramContextMenu's Retention Times: which peaks are labeled.</summary>

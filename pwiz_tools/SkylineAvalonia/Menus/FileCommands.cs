@@ -30,6 +30,7 @@ using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
 using pwiz.Skyline.Model.Esp;
 using pwiz.Skyline.Model.Files;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
@@ -55,6 +56,10 @@ internal sealed class FileCommands
         _mainWindow = mainWindow;
     }
 
+    public MenuItem ImportAssayLibraryItem() => Item("A_ssay Library...", ImportAssayLibrary);
+
+    public MenuItem ImportTransitionListItem() => Item("_Transition List...", ImportTransitionList);
+
     public MenuItem ImportDocumentItem() => Item("_Document...", ImportDocuments);
 
     public MenuItem ImportAnnotationsItem() => Item("_Annotations...", ImportAnnotations);
@@ -79,6 +84,88 @@ internal sealed class FileCommands
                 _mainWindow.ShowStatus("Open a Skyline document with File > Open.");
         };
         return item;
+    }
+
+    /// <summary>
+    /// As SkylineWindow.ImportAssayLibrary: the targets of an assay library, with a library of its iRT values and
+    /// intensities named for the document, which must have been saved to have a name.
+    /// </summary>
+    private async Task ImportAssayLibrary(SrmDocument document)
+    {
+        string title = SkylineResources.SkylineWindow_importAssayLibraryMenuItem_Click_Import_Assay_Library;
+        if (await ShowOpenListDialog(title, SkylineResources.SkylineWindow_importAssayLibraryMenuItem_Click_Assay_Library) is not { } path)
+            return;
+        if (_mainWindow.DocumentFilePath == null &&
+            (!await MultiButtonMsgDlg.ShowOkCancel(_mainWindow,
+                 SkylineResources.SkylineWindow_ImportAssayLibrary_You_must_save_the_Skyline_document_in_order_to_import_an_assay_library_) ||
+             !await _mainWindow.SaveAsAsync()))
+        {
+            return;
+        }
+        var assayLibrary = new DocumentAssayLibrary(_mainWindow.DocumentFilePath);
+        if (File.Exists(assayLibrary.FilePath) && !await MultiButtonMsgDlg.ShowOkCancel(_mainWindow, string.Format(CultureInfo.CurrentCulture,
+                SkylineResources.SkylineWindow_ImportAssayLibrary_There_is_an_existing_library_with_the_same_name__0__as_the_document_library_to_be_created__Overwrite_,
+                assayLibrary.Name)))
+        {
+            return;
+        }
+        await ReadFile(path, () =>
+        {
+            assayLibrary.Delete();
+            _mainWindow.ImportMassList(new MassListInputs(path), title, true);
+        });
+    }
+
+    /// <summary>What an assay library must have and <paramref name="import"/> does not, or null when it has it all.</summary>
+    public static string? GetMissingFromAssayLibrary(TransitionListImport import)
+    {
+        var missing = new List<string>();
+        if (import.IrtPeptides.Count == 0)
+        {
+            missing.Add(TextUtil.LineSeparate(SkylineResources.SkylineWindow_ImportMassList_The_file_does_not_contain_iRTs__Valid_column_names_for_iRTs_are_,
+                TextUtil.LineSeparate(ColumnIndices.IrtColumnNames)));
+        }
+        if (import.LibrarySpectra.Count == 0)
+        {
+            missing.Add(TextUtil.LineSeparate(SkylineResources.SkylineWindow_ImportMassList_The_file_does_not_contain_intensities__Valid_column_names_for_intensities_are_,
+                TextUtil.LineSeparate(ColumnIndices.LibraryColumnNames)));
+        }
+        return missing.Count == 0 ? null : TextUtil.LineSeparate(missing);
+    }
+
+    /// <summary>As SkylineWindow.ImportMassList: the targets of a transition list in a file.</summary>
+    private async Task ImportTransitionList(SrmDocument document)
+    {
+        string? path = await ShowOpenListDialog(SkylineResources.SkylineWindow_importMassListMenuItem_Click_Import_Transition_List_title,
+            Resources.SkylineWindow_importMassListMenuItem_Click_Transition_List);
+        if (path != null)
+        {
+            await ReadFile(path, () => _mainWindow.ImportMassList(new MassListInputs(path),
+                SkylineResources.SkylineWindow_importMassListMenuItem_Click_Import_transition_list));
+        }
+    }
+
+    private Task<string?> ShowOpenListDialog(string title, string fileType)
+    {
+        return _mainWindow.FileDialogs.ShowOpenFileDialog(_mainWindow, new FileDialogOptions
+        {
+            Title = title,
+            DefaultExt = TextUtil.EXT_CSV,
+            Filter = TextUtil.FileDialogFiltersAll(TextUtil.FileDialogFilter(fileType, TextUtil.EXT_CSV, TextUtil.EXT_TSV)),
+        });
+    }
+
+    private async Task ReadFile(string path, Action read)
+    {
+        try
+        {
+            read();
+        }
+        catch (Exception x)
+        {
+            await ShowMessage(string.Format(CultureInfo.CurrentCulture,
+                Resources.SkylineWindow_ImportFastaFile_Failed_reading_the_file__0__1__, path, x.Message));
+        }
     }
 
     /// <summary>

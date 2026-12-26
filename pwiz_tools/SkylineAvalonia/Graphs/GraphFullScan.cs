@@ -99,8 +99,16 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
         _spectrumPane = new Pane(this, WriteSpectrum);
         _heatMapPane = new Pane(this, WriteHeatMap);
         _mobilogramPane = new Pane(this, _ => { });
-        _spectrumPane.XRangeChanged += (_, e) => _heatMapPane.FollowZoom(e);
-        _heatMapPane.XRangeChanged += (_, e) => _spectrumPane.FollowZoom(e);
+        _spectrumPane.XRangeChanged += (_, e) =>
+        {
+            _heatMapPane.FollowZoom(e);
+            MzRangeChanged?.Invoke();
+        };
+        _heatMapPane.XRangeChanged += (_, e) =>
+        {
+            _spectrumPane.FollowZoom(e);
+            MzRangeChanged?.Invoke();
+        };
 
         _previous = NewButton<Button>("\u25C0", "Previous scan", () => ChangeScan(-1));
         _next = NewButton<Button>("\u25B6", "Next scan", () => ChangeScan(1));
@@ -247,12 +255,32 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
             LoadScan(false);
     }
 
+    /// <summary>Raised when the user zooms along the m/z axis, for the graphs which share its range.</summary>
+    public event Action? MzRangeChanged;
+
+    /// <summary>Gives the m/z range another graph shows, which a scan is first shown with, or null for none to share.</summary>
+    public Func<(double Min, double Max)?>? SharedMzRange { get; set; }
+
+    /// <summary>Whether another graph shows a spectrum whose m/z range this one could share.</summary>
+    public Func<bool>? CanSynchronizeMz { get; set; }
+
+    /// <summary>The m/z range shown, or null when no scan is.</summary>
+    public (double Min, double Max)? MzRange => ShownPanes.FirstOrDefault(pane => pane != _mobilogramPane && pane.HasPlot)?.VisibleXRange();
+
+    public void SetMzRange((double Min, double Max) range)
+    {
+        _spectrumPane.ZoomTo(range.Min, range.Max, false);
+        _heatMapPane.ZoomTo(range.Min, range.Max, false);
+    }
+
     private void LoadScan(bool resetZoom)
     {
         if (resetZoom)
         {
             _spectrumPane.ForgetZoom();
             _heatMapPane.ForgetZoom();
+            if (SharedMzRange?.Invoke() is { } range)
+                SetMzRange(range);
         }
         int scanId = _scanHelper.GetScanIndex();
         if (scanId < 0)
@@ -459,7 +487,7 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
                 IsSticks = true,
                 Color = isTransition ? ToAvalonia(transitions[i].Color) : Avalonia.Media.Colors.Gray,
                 LineWidth = isTransition ? 2 : 1,
-                LegendText = isTransition ? transitions[i].Name : string.Empty
+                LegendText = isTransition ? transitions[i].Name.Replace("\r", string.Empty) : string.Empty
             });
         }
         AddTransitionLabels(plot, Settings.Default.ShowFullScanMassError ? _spectra.GetMeanMzs(mzs, intensities) : null);
@@ -504,7 +532,7 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
             var line = plot.Add.ScatterLine(curve.Points.Select(point => -point.Value).ToArray(), curve.Points.Select(point => (double)point.Key).ToArray(),
                 ScottPlot.Color.FromColor(curve.Color));
             line.LineWidth = Settings.Default.ChromatogramLineWidth;
-            line.LegendText = curve.Name ?? string.Empty;
+            line.LegendText = curve.Name?.Replace("\r", string.Empty) ?? string.Empty;
         }
         AddFilterBand(plot);
         plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic
@@ -681,6 +709,17 @@ internal sealed class GraphFullScan : DockPanel, ILiveReport, IGraphHost, IDispo
 
         protected override void Offer(LiveReportState state)
         {
+        }
+
+        protected override void AddOptions(IList<MenuItem> options)
+        {
+            if (_owner.CanSynchronizeMz?.Invoke() != true || ReferenceEquals(this, _owner._mobilogramPane))
+                return;
+            options.Add(OptionItem("Synchronize m/z Scale", Settings.Default.SyncMZScale, value =>
+            {
+                Settings.Default.SyncMZScale = value;
+                _owner.MzRangeChanged?.Invoke();
+            }));
         }
 
         protected override void WriteData(TextWriter writer) => _writeData(writer);

@@ -24,6 +24,7 @@ using Pwiz.Graph;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util;
+using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 
@@ -49,6 +50,10 @@ internal abstract class DetectionsView : GraphView
     protected static string TargetName => Peptides ? PEPTIDE : PRECURSOR;
 
     protected Detections? Data { get; private set; }
+
+    protected override float FontSizeSetting => Settings.Default.AreaFontSize;
+
+    protected override Window CreatePropertiesDlg() => new DetectionPropertiesDlg(Data?.ReplicateNames.Count ?? Settings.Default.DetectionsRepCount);
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, Settings.Default.DetectionsQValueCutoff, Settings.Default.DetectionsTargetType,

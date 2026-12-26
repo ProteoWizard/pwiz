@@ -22,11 +22,15 @@ using System.Globalization;
 using Avalonia.Controls;
 using Pwiz.Graph;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util;
+using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
+using SkylineCoreResources = pwiz.Skyline.SkylineResources;
 
 namespace pwiz.SkylineAvalonia.Graphs;
 
@@ -44,7 +48,13 @@ internal abstract class AreaCVView : GraphView
     // The bin widths offered, in percent
     private static readonly double[] BIN_WIDTHS = { 0.5, 1.0, 1.5, 2.0 };
 
+    // As AreaGraphController.GroupByGroup and GroupByAnnotation, shared by the CV graphs: the replicates whose areas
+    // the CVs are of, all of them, those of one value, or for no value each value on its own
+    private static string? _groupBy;
+    private static object? _groupByAnnotation;
+
     private SrmDocument? _document;
+    private ISkylineDocumentWindow? _skylineWindow;
 
     protected AreaCVGraphData? Data { get; private set; }
     /// <summary>What a CV is multiplied by to be shown: 100 for percentages, 1 for decimals.</summary>
@@ -59,7 +69,11 @@ internal abstract class AreaCVView : GraphView
     private static AreaCVTransitions TransitionChoice => Helpers.ParseEnum(Settings.Default.AreaCVTransitions, AreaCVTransitions.all);
     private static AreaCVMsLevel MsLevel => Helpers.ParseEnum(Settings.Default.AreaCVMsLevel, AreaCVMsLevel.products);
 
-    private AreaCVGraphData.AreaCVGraphSettings CreateSettings()
+    protected override float FontSizeSetting => Settings.Default.AreaFontSize;
+
+    protected override Window CreatePropertiesDlg() => new AreaCVPropertiesDlg(GraphType == GraphTypeSummary.histogram2d);
+
+    private AreaCVGraphData.AreaCVGraphSettings CreateSettings(SrmDocument document)
     {
         var normalizeOption = Settings.Default.AreaNormalizeOption;
         if (normalizeOption == NormalizeOption.MAXIMUM || normalizeOption == NormalizeOption.TOTAL)
@@ -67,25 +81,28 @@ internal abstract class AreaCVView : GraphView
         double toDecimal = 1 / DisplayFactor;
         // Counting the best N transitions is not offered here, so "count" falls back to all of them
         var transitions = TransitionChoice == AreaCVTransitions.count ? AreaCVTransitions.all : TransitionChoice;
-        return new AreaCVGraphData.AreaCVGraphSettings(GraphType, normalizeOption, null, null, Decoys,
+        return new AreaCVGraphData.AreaCVGraphSettings(GraphType, normalizeOption,
+            ReplicateValue.FromPersistedString(document.Settings, _groupBy), _groupByAnnotation, Decoys,
             Settings.Default.AreaCVQValueCutoff, Settings.Default.AreaCVCVCutoff * toDecimal, MINIMUM_DETECTIONS,
             Settings.Default.AreaCVHistogramBinWidth * toDecimal, MsLevel, transitions, 0);
     }
 
     protected override object OfferKey(LiveReportState state) =>
-        (state.Document, CreateSettings(), Settings.Default.AreaCVShowMedianCV, Settings.Default.AreaCVShowCVCutoff,
-         Settings.Default.AreaCVLogScale);
+        (state.Document, CreateSettings(state.Document), Settings.Default.AreaCVShowMedianCV, Settings.Default.AreaCVShowCVCutoff,
+         (Settings.Default.AreaCVLogScale, Settings.Default.AreaCVMaxCV, Settings.Default.AreaCVMaxFrequency,
+          Settings.Default.AreaCVMinLog10Area, Settings.Default.AreaCVMaxLog10Area));
 
     protected override void Offer(LiveReportState state)
     {
         Data = null;
         _document = state.Document;
+        _skylineWindow = state.DataSchema.SkylineWindow;
         if (!state.Document.Settings.HasResults)
         {
             ShowMessage("The document has no results.");
             return;
         }
-        var data = new AreaCVGraphData(new NormalizedValueCalculator(state.Document), CreateSettings());
+        var data = new AreaCVGraphData(new NormalizedValueCalculator(state.Document), CreateSettings(state.Document));
         if (!data.IsValid || data.Data.Count == 0)
         {
             ShowMessage("Not enough data");
@@ -114,7 +131,11 @@ internal abstract class AreaCVView : GraphView
     protected override void AddOptions(IList<MenuItem> options)
     {
         if (_document != null)
+        {
             options.Add(NormalizedToMenu(_document, false));
+            if (GroupReplicatesMenu(_document) is { } groupBy)
+                options.Add(groupBy);
+        }
 
         var points = new MenuItem { Header = "Points" };
         points.Items.Add(ChoiceItem("Targets", !Decoys, () => Settings.Default.AreaCVPointsType = "targets"));
@@ -149,6 +170,58 @@ internal abstract class AreaCVView : GraphView
         options.Add(OptionItem("Show CV Cutoff", Settings.Default.AreaCVShowCVCutoff,
             value => Settings.Default.AreaCVShowCVCutoff = value));
         options.Add(OptionItem("Show Decimals", Settings.Default.AreaCVShowDecimals, SetShowDecimals));
+        var removeAboveCutoff = new MenuItem { Header = "Remove Above CV Cutoff", IsEnabled = Data != null };
+        removeAboveCutoff.Click += (_, _) => RemoveAboveCVCutoff();
+        options.Add(removeAboveCutoff);
+    }
+
+    /// <summary>
+    /// Group Replicates By, as the CV graphs' menu and toolbar: a replicate annotation, and one of its values, or null
+    /// for a document without any.
+    /// </summary>
+    private MenuItem? GroupReplicatesMenu(SrmDocument document)
+    {
+        var replicateValues = ReplicateValue.GetGroupableReplicateValues(document).ToList();
+        if (replicateValues.Count == 0)
+            return null;
+        var menu = new MenuItem { Header = "Group Replicates By" };
+        menu.Items.Add(ChoiceItem("All Replicates", _groupBy == null, () => (_groupBy, _groupByAnnotation) = (null, null)));
+        foreach (var replicateValue in replicateValues)
+        {
+            string persisted = replicateValue.ToPersistedString();
+            var values = new MenuItem { Header = replicateValue.Title.Replace("_", "__") };
+            values.Items.Add(ChoiceItem("All", _groupBy == persisted && _groupByAnnotation == null,
+                () => (_groupBy, _groupByAnnotation) = (persisted, null)));
+            foreach (var value in AnnotationHelper.GetPossibleAnnotations(document, replicateValue).Where(value => value != null))
+            {
+                values.Items.Add(ChoiceItem(value.ToString() ?? string.Empty, _groupBy == persisted && Equals(value, _groupByAnnotation),
+                    () => (_groupBy, _groupByAnnotation) = (persisted, value)));
+            }
+            menu.Items.Add(values);
+        }
+        return menu;
+    }
+
+    /// <summary>
+    /// Remove Above CV Cutoff, as SkylineWindow.RemoveAboveCVCutoff: deletes the precursors the graph does not show below
+    /// the cutoff, those its q value cutoff leaves out included.
+    /// </summary>
+    private void RemoveAboveCVCutoff()
+    {
+        if (Data is not { } data || _skylineWindow == null)
+            return;
+        double cutoff = Settings.Default.AreaCVCVCutoff / DisplayFactor;
+        var ids = data.Data.Where(d => d.CV < cutoff).SelectMany(d => d.PeptideAnnotationPairs)
+            .Select(pair => pair.TransitionGroup.Id.GlobalIndex).ToHashSet();
+        int nodeCount = 0;
+        _skylineWindow.ModifyDocument(SkylineCoreResources.SkylineWindow_RemoveAboveCVCutoff_Remove_peptides_above_CV_cutoff, doc =>
+        {
+            var setRemove = AreaCVRefinementData.IndicesToRemove(doc, ids);
+            nodeCount = setRemove.Count;
+            return (SrmDocument)doc.RemoveAll(setRemove, null, (int)SrmDocument.Level.Molecules);
+        }, docPair => AuditLogEntry.CreateSimpleEntry(
+            nodeCount == 1 ? MessageType.removed_peptide_above_cutoff : MessageType.removed_peptides_above_cutoff,
+            docPair.OldDocumentType, nodeCount, cutoff * 100));
     }
 
     /// <summary>
@@ -208,7 +281,8 @@ internal sealed class AreaCVHistogramView : AreaCVView
         plot.XLabel(CVTitle);
         plot.YLabel("Frequency");
         plot.Axes.Margins(bottom: 0);
-        double maxX = data.MaxCV * Factor + binWidth;
+        double maxX = double.IsNaN(Settings.Default.AreaCVMaxCV) ? data.MaxCV * Factor + binWidth : Settings.Default.AreaCVMaxCV;
+        YAxisMax = double.IsNaN(Settings.Default.AreaCVMaxFrequency) ? null : Settings.Default.AreaCVMaxFrequency;
         FullXRangeProvider = () => (0, maxX);
         ShowPlot();
     }

@@ -67,7 +67,12 @@ internal sealed class AreaCVHistogram2DView : AreaCVView
         // The CV axis starts from zero, with room for the squares of the lowest bin
         plot.Add.Marker(left, 0, MarkerShape.None, 0, Colors.Transparent);
         plot.Axes.Margins(bottom: 0.02);
+        if (!double.IsNaN(Settings.Default.AreaCVMinLog10Area))
+            left = Settings.Default.AreaCVMinLog10Area;
+        if (!double.IsNaN(Settings.Default.AreaCVMaxLog10Area))
+            right = Settings.Default.AreaCVMaxLog10Area;
         FullXRangeProvider = () => (left, right);
+        YAxisMax = double.IsNaN(Settings.Default.AreaCVMaxCV) ? null : Settings.Default.AreaCVMaxCV;
         ShowPlot();
     }
 

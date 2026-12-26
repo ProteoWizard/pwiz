@@ -349,7 +349,7 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
                 using var commandLine = new MainWindowCommandLine(_mainWindow, document, path,
                     new CommandStatusWriter(output), job.CancellationToken)
                 {
-                    LongWaitBroker = new CommandProgress(job)
+                    LongWaitBroker = new MainWindowCommandLine.JobProgress(job)
                 };
                 try
                 {
@@ -388,27 +388,6 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
         {
             throw new InvalidOperationException(LlmInstruction.Format(
                 @"Cannot run a command while a dialog is open ({0}). Close it first.", string.Join(@"; ", titles)));
-        }
-    }
-
-    /// <summary>Shows how far a command has got as the progress of its job, and cancels it when the job is.</summary>
-    private sealed class CommandProgress : IProgressMonitor
-    {
-        private readonly BackgroundJob _job;
-
-        public CommandProgress(BackgroundJob job)
-        {
-            _job = job;
-        }
-
-        public bool IsCanceled => _job.IsCancellationRequested;
-
-        public bool HasUI => true;
-
-        public UpdateProgressResponse UpdateProgress(IProgressStatus status)
-        {
-            _job.UpdateProgress(status.Message, status.PercentComplete);
-            return IsCanceled ? UpdateProgressResponse.cancel : UpdateProgressResponse.normal;
         }
     }
 

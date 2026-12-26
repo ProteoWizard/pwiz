@@ -42,12 +42,14 @@ internal sealed class MassListLibraryImport
 {
     private readonly MainWindow _mainWindow;
     private readonly TransitionListImport _import;
+    private readonly bool _isAssayLibrary;
     private readonly List<SpectrumMzInfo> _librarySpectra;
     private RetentionTimeRegression? _retentionTime;
     private BiblioSpecLiteSpec? _librarySpec;
 
-    public MassListLibraryImport(MainWindow mainWindow, TransitionListImport import, SrmDocument document)
+    public MassListLibraryImport(MainWindow mainWindow, TransitionListImport import, SrmDocument document, bool isAssayLibrary)
     {
+        _isAssayLibrary = isAssayLibrary;
         _mainWindow = mainWindow;
         _import = import;
         _librarySpectra = import.LibrarySpectra.ToList();
@@ -60,10 +62,13 @@ internal sealed class MassListLibraryImport
     /// <summary>True when a library was made of the intensities.</summary>
     public bool IsLibraryCreated => _librarySpec != null;
 
-    /// <summary>Makes the offers the transition list calls for. False when the user cancels the import at one.</summary>
+    /// <summary>
+    /// Makes the offers a transition list calls for, or adds the iRT values and the library of an assay library, which
+    /// are what it is imported for. False when the user cancels the import.
+    /// </summary>
     public async Task<bool> OfferAsync()
     {
-        return await OfferIrtsAsync() && await OfferLibraryAsync();
+        return await (_isAssayLibrary ? AddAssayLibraryIrtsAsync() : OfferIrtsAsync()) && await OfferLibraryAsync();
     }
 
     /// <summary>Adds the calculator and the library to the user's settings lists, once the document has them.</summary>
@@ -113,15 +118,62 @@ internal sealed class MassListLibraryImport
                 dbIrtPeptides.ForEach(peptide => peptide.Standard = standards.Contains(peptide.ModifiedTarget));
         }
 
+        return await AddIrtPeptidesAsync(document, dbIrtPeptides, calcIrt.DatabasePath);
+    }
+
+    /// <summary>
+    /// Makes the document's assay library an iRT calculator of the iRT values imported, whose standards are the ones its
+    /// peptides match or else those chosen in a <see cref="ChooseIrtStandardPeptidesDlg"/>.
+    /// </summary>
+    private async Task<bool> AddAssayLibraryIrtsAsync()
+    {
+        var assayLibrary = new DocumentAssayLibrary(_mainWindow.DocumentFilePath);
+        var dbIrtPeptides = _import.IrtPeptides
+            .Select(rt => new DbIrtPeptide(rt.PeptideSequence, rt.RetentionTime, false, TimeSource.scan)).ToList();
+        var document = Document;
+        var matchingStandards = IrtStandard.BestMatch(_librarySpectra);
+        if (matchingStandards.Count == 1)
+        {
+            IrtPeptidePicker.SetStandards(dbIrtPeptides, matchingStandards[0]);
+        }
+        else
+        {
+            var dlg = new ChooseIrtStandardPeptidesDlg(document, _mainWindow.ModeUI, dbIrtPeptides, _import.PeptideGroups)
+            {
+                FileDialogs = _mainWindow.FileDialogs
+            };
+            if (await dlg.ShowDialog<ChosenIrtStandards?>(_mainWindow) is not { } standards)
+                return false;
+            bool rescale = standards.IsOtherScale && await MultiButtonMsgDlg.ShowYesNo(_mainWindow,
+                SkylineResources.SkylineWindow_ImportMassListIrts_The_standard_peptides_do_not_appear_to_be_on_the_iRT_C18_scale__Would_you_like_to_recalibrate_them_to_this_scale_);
+            document = standards.Document;
+            standards.UpdateLists(_librarySpectra, dbIrtPeptides, rescale);
+        }
+        try
+        {
+            IrtDb.CreateIrtDb(assayLibrary.FilePath);
+        }
+        catch (Exception e)
+        {
+            await MessageDialog.ShowAsync(_mainWindow, e.Message, MainWindow.AppName);
+            return false;
+        }
+        document = ImportAssayLibraryHelper.ChangeIrtCalculator(document, new RCalcIrt(assayLibrary.Name, assayLibrary.FilePath));
+        return await AddIrtPeptidesAsync(document, dbIrtPeptides, assayLibrary.FilePath);
+    }
+
+    // Adds the peptides to the database of the document's calculator, asking about those it has with other values
+    private async Task<bool> AddIrtPeptidesAsync(SrmDocument document, List<DbIrtPeptide> dbIrtPeptides, string databasePath)
+    {
         dbIrtPeptides = DbIrtPeptide.MakeUnique(dbIrtPeptides);
-        var oldPeptides = File.Exists(calcIrt.DatabasePath)
-            ? IrtDb.GetIrtDb(calcIrt.DatabasePath).ReadPeptides().ToList()
+        var oldPeptides = File.Exists(databasePath)
+            ? IrtDb.GetIrtDb(databasePath).ReadPeptides().ToList()
             : new List<DbIrtPeptide>();
         DbIrtPeptide.FindNonConflicts(oldPeptides, dbIrtPeptides, null, out var conflicts);
         bool overwriteExisting = false;
         if (conflicts.Any())
         {
-            answer = await MultiButtonMsgDlg.ShowYesNoCancel(_mainWindow, TextUtil.LineSeparate(
+            var answer = await MultiButtonMsgDlg.ShowYesNoCancel(_mainWindow, TextUtil.LineSeparate(
                     string.Format(CultureInfo.CurrentCulture,
                         Resources.SkylineWindow_ImportMassList_The_iRT_calculator_already_contains__0__of_the_imported_peptides_, conflicts.Count),
                     conflicts.Count == 1
@@ -132,11 +184,11 @@ internal sealed class MassListLibraryImport
                 return false;
             overwriteExisting = answer == MessageResult.No;
         }
-        document = await PerformWorkAsync(progressMonitor => document.AddIrtPeptides(dbIrtPeptides, overwriteExisting, progressMonitor));
-        if (document == null)
+        var docNew = await PerformWorkAsync(progressMonitor => document.AddIrtPeptides(dbIrtPeptides, overwriteExisting, progressMonitor));
+        if (docNew == null)
             return false;
-        Document = document;
-        _retentionTime = document.Settings.PeptideSettings.Prediction.RetentionTime;
+        Document = docNew;
+        _retentionTime = docNew.Settings.PeptideSettings.Prediction.RetentionTime;
         return true;
     }
 
@@ -144,11 +196,14 @@ internal sealed class MassListLibraryImport
     {
         if (_librarySpectra.Count == 0)
             return true;
-        var answer = await MultiButtonMsgDlg.ShowYesNoCancel(_mainWindow,
-            Resources.SkylineWindow_ImportMassList_The_transition_list_appears_to_contain_spectral_library_intensities___Create_a_document_library_from_these_intensities_,
-            SkylineResources.SkylineWindow_ImportMassList__Create___, SkylineResources.SkylineWindow_ImportMassList__Skip);
-        if (answer != MessageResult.Yes)
-            return answer == MessageResult.No;
+        if (!_isAssayLibrary)
+        {
+            var answer = await MultiButtonMsgDlg.ShowYesNoCancel(_mainWindow,
+                Resources.SkylineWindow_ImportMassList_The_transition_list_appears_to_contain_spectral_library_intensities___Create_a_document_library_from_these_intensities_,
+                SkylineResources.SkylineWindow_ImportMassList__Create___, SkylineResources.SkylineWindow_ImportMassList__Skip);
+            if (answer != MessageResult.Yes)
+                return answer == MessageResult.No;
+        }
 
         // The library is named for the document, so the document must have a name
         if (_mainWindow.DocumentFilePath == null &&
@@ -161,10 +216,11 @@ internal sealed class MassListLibraryImport
 
         var assayLibrary = new DocumentAssayLibrary(_mainWindow.DocumentFilePath);
         int indexOldLibrary = assayLibrary.IndexInDocument(Document);
-        bool libraryExists = File.Exists(assayLibrary.FilePath);
+        // The file of an assay library is there already, made for its iRT values
+        bool libraryExists = !_isAssayLibrary && File.Exists(assayLibrary.FilePath);
         if (libraryExists && indexOldLibrary == -1)
         {
-            answer = await MultiButtonMsgDlg.ShowYesNoCancel(_mainWindow, string.Format(CultureInfo.CurrentCulture,
+            var answer = await MultiButtonMsgDlg.ShowYesNoCancel(_mainWindow, string.Format(CultureInfo.CurrentCulture,
                     Resources.SkylineWindow_ImportMassList_There_is_an_existing_library_with_the_same_name__0__as_the_document_library_to_be_created___Overwrite_this_library_or_skip_import_of_library_intensities_,
                     assayLibrary.Name),
                 SkylineResources.SkylineWindow_ImportMassList__Overwrite, SkylineResources.SkylineWindow_ImportMassList__Skip);

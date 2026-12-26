@@ -22,7 +22,6 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
-using pwiz.Skyline.Model.Proteome;
 
 namespace pwiz.SkylineAvalonia;
 
@@ -42,20 +41,29 @@ internal sealed class TargetNode : INotifyPropertyChanged
     private readonly SrmSettings _settings;
     private IReadOnlyList<PeptideTextRun>? _textRuns;
 
-    private TargetNode(SrmSettings settings, IdentityPath parentPath, DocNode docNode, string text, Bitmap? icon)
+    // The peptide or molecule the node is, or is under, whose best replicate it may show
+    private readonly PeptideDocNode? _nodePep;
+    private string? _text;
+
+    private TargetNode(SrmSettings settings, TargetDisplay display, IdentityPath parentPath, DocNode docNode, PeptideDocNode? nodePep, Bitmap? icon)
     {
+        Display = display;
+        _nodePep = nodePep;
         _settings = settings;
         Path = new IdentityPath(parentPath, docNode.Id);
         DocNode = docNode;
-        Text = text;
         Icon = icon;
     }
 
     /// <summary>Where the node is in the document, as Skyline's selection names it.</summary>
     public IdentityPath Path { get; }
     public DocNode DocNode { get; }
-    public string Text { get; }
+    /// <summary>What the node shows of the results of its document, shared by all the nodes of the document.</summary>
+    public TargetDisplay Display { get; }
+    public string Text => _text ??= Display.GetText(DocNode, _nodePep);
     public Bitmap? Icon { get; }
+    /// <summary>The mark for how many of the node's peaks were found, or null for none to show.</summary>
+    public Bitmap? PeakIcon => Display.GetPeakIcon(DocNode, _nodePep);
 
     /// <summary>The text as the tree draws it: a peptide's modified amino acids are told from the rest.</summary>
     public IReadOnlyList<PeptideTextRun> TextRuns => _textRuns ??= DocNode is PeptideDocNode { IsProteomic: true } nodePep
@@ -105,6 +113,18 @@ internal sealed class TargetNode : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    /// <summary>Shows the results <see cref="Display"/> now names, in this node and those made under it.</summary>
+    public void RefreshResults()
+    {
+        _text = null;
+        _textRuns = null;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Text)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TextRuns)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PeakIcon)));
+        foreach (var child in _children ?? Array.Empty<TargetNode>())
+            child.RefreshResults();
+    }
+
     /// <summary>Collapses the nodes from this one down which are at a depth, counted from 1 for a protein, or deeper.</summary>
     public void CollapseFromDepth(int depth)
     {
@@ -129,51 +149,52 @@ internal sealed class TargetNode : INotifyPropertyChanged
 
     public static IReadOnlyList<TargetNode> ForDocument(SrmDocument document)
     {
-        return document.MoleculeGroups.Select(group => ForGroup(document.Settings, IdentityPath.ROOT, group)).ToList();
+        var display = new TargetDisplay(document);
+        return document.MoleculeGroups.Select(group => ForGroup(document.Settings, display, group)).ToList();
     }
 
-    private static TargetNode ForGroup(SrmSettings settings, IdentityPath parent, PeptideGroupDocNode group)
+    private static TargetNode ForGroup(SrmSettings settings, TargetDisplay display, PeptideGroupDocNode group)
     {
         string icon = group.IsDecoy ? "ProteinDecoy"
             : !group.IsProteomic ? "MoleculeList"
             : group.IsPeptideList ? "PeptideList"
             : "Protein";
         // As PeptideGroupTreeNode: named by name, accession, preferred name or gene, as View > Proteins chooses
-        return new TargetNode(settings, parent, group, ProteinMetadataManager.ProteinModalDisplayText(group), NodeIcons.Get(icon));
+        return new TargetNode(settings, display, IdentityPath.ROOT, group, null, NodeIcons.Get(icon));
     }
 
-    private static TargetNode ForMolecule(SrmSettings settings, IdentityPath parent, PeptideDocNode molecule)
+    private TargetNode ForMolecule(PeptideDocNode molecule)
     {
         string icon = !molecule.IsProteomic ? "Molecule"
             : molecule.IsDecoy ? "PeptideDecoy"
             : molecule.HasLibInfo ? "PeptideLib"
             : "Peptide";
-        return new TargetNode(settings, parent, molecule,PeptideDocNode.GetLabel(molecule, string.Empty), NodeIcons.Get(icon));
+        return new TargetNode(_settings, Display, Path, molecule, molecule, NodeIcons.Get(icon));
     }
 
-    private static TargetNode ForPrecursor(SrmSettings settings, IdentityPath parent, TransitionGroupDocNode precursor)
+    private TargetNode ForPrecursor(TransitionGroupDocNode precursor)
     {
         string icon = precursor.IsDecoy ? "TransitionGroupDecoy"
             : precursor.HasLibInfo ? "TransitionGroupLib"
             : "TransitionGroup";
-        return new TargetNode(settings, parent, precursor,TransitionGroupDocNode.GetLabel(precursor.TransitionGroup, precursor.PrecursorMz, string.Empty), NodeIcons.Get(icon));
+        return new TargetNode(_settings, Display, Path, precursor, _nodePep, NodeIcons.Get(icon));
     }
 
-    private static TargetNode ForTransition(SrmSettings settings, IdentityPath parent, TransitionDocNode transition)
+    private TargetNode ForTransition(TransitionDocNode transition)
     {
         string icon = transition.IsDecoy ? "FragmentDecoy"
             : transition.HasLibInfo ? "FragmentLib"
             : "Fragment";
-        return new TargetNode(settings, parent, transition,TransitionDocNode.GetLabel(transition, string.Empty), NodeIcons.Get(icon));
+        return new TargetNode(_settings, Display, Path, transition, _nodePep, NodeIcons.Get(icon));
     }
 
     private IReadOnlyList<TargetNode> CreateChildren()
     {
         return DocNode switch
         {
-            PeptideGroupDocNode group => group.Molecules.Select(node => ForMolecule(_settings, Path, node)).ToList(),
-            PeptideDocNode molecule => molecule.TransitionGroups.Select(node => ForPrecursor(_settings, Path, node)).ToList(),
-            TransitionGroupDocNode precursor => precursor.Transitions.Select(node => ForTransition(_settings, Path, node)).ToList(),
+            PeptideGroupDocNode group => group.Molecules.Select(ForMolecule).ToList(),
+            PeptideDocNode molecule => molecule.TransitionGroups.Select(ForPrecursor).ToList(),
+            TransitionGroupDocNode precursor => precursor.Transitions.Select(ForTransition).ToList(),
             _ => Array.Empty<TargetNode>(),
         };
     }

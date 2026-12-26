@@ -258,7 +258,8 @@ internal sealed class FormControls
             case ITextValueControl valueControl:
                 return valueControl.ValueText;
             case TextBox textBox:
-                return textBox.Text;
+                // What a password box hides from the user stays hidden
+                return textBox.PasswordChar != default ? null : textBox.Text;
             case ComboBox comboBox:
                 return comboBox.SelectedItem == null ? null : ItemText(comboBox.SelectedItem);
             case CheckedListBox checkedListBox:

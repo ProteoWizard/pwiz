@@ -444,13 +444,16 @@ internal abstract class GraphView : PlotView, ILiveReport
     private const string ORDER_DOCUMENT = "document";
     private const string ORDER_TIME = "time";
 
+    /// <summary>Whether the replicates are ordered by when they were acquired, where no annotation orders them.</summary>
+    protected static bool OrderedByTime => Settings.Default.ReplicateOrderEnum == ORDER_TIME;
+
     /// <summary>
     /// The order and grouping of replicates that Order and Group By chose, which the replicate
     /// comparison graphs all share, or null to show each replicate in document order.
     /// </summary>
     protected static ReplicateGrouping? CurrentGrouping(SrmDocument document) =>
         ReplicateGrouping.FromPersistedStrings(document, Settings.Default.GroupByReplicateAnnotation,
-            Settings.Default.OrderByReplicateAnnotation, Settings.Default.ReplicateOrderEnum == ORDER_TIME);
+            Settings.Default.OrderByReplicateAnnotation, OrderedByTime);
 
     /// <summary>The settings that change how replicates are ordered and grouped, for a view's offer key.</summary>
     protected static object GroupingKey() =>
@@ -464,7 +467,7 @@ internal abstract class GraphView : PlotView, ILiveReport
     protected MenuItem ReplicateOrderMenu(SrmDocument document)
     {
         var orderBy = CurrentGrouping(document)?.OrderBy;
-        bool byTime = Settings.Default.ReplicateOrderEnum == ORDER_TIME;
+        bool byTime = OrderedByTime;
         var order = new MenuItem { Header = "Order" };
         order.Items.Add(ChoiceItem("Document", orderBy == null && !byTime, () => OrderReplicates(ORDER_DOCUMENT, null)));
         order.Items.Add(ChoiceItem("Acquired Time", orderBy == null && byTime, () => OrderReplicates(ORDER_TIME, null)));
@@ -486,6 +489,22 @@ internal abstract class GraphView : PlotView, ILiveReport
         options.Add(GroupByMenu(document));
         if (offerCv && CurrentGrouping(document)?.GroupBy != null)
             options.Add(OptionItem("CV Values", Settings.Default.ShowPeptideCV, value => Settings.Default.ShowPeptideCV = value));
+    }
+
+    /// <summary>
+    /// Group By for a graph that keeps a grouping of its own: each replicate, or groups of them by the annotation or
+    /// replicate property chosen, given in its persisted form.
+    /// </summary>
+    protected MenuItem GroupByMenu(SrmDocument document, string? currentPersisted, Action<string?> setGroupBy)
+    {
+        var groupBy = new MenuItem { Header = "Group By" };
+        groupBy.Items.Add(ChoiceItem("Replicate", string.IsNullOrEmpty(currentPersisted), () => setGroupBy(null)));
+        foreach (var value in ReplicateValue.GetGroupableReplicateValues(document))
+        {
+            var persisted = value.ToPersistedString();
+            groupBy.Items.Add(ChoiceItem(value.Title, persisted == currentPersisted, () => setGroupBy(persisted)));
+        }
+        return groupBy;
     }
 
     private static void OrderReplicates(string order, string? orderByAnnotation)

@@ -24,7 +24,10 @@ using Avalonia.Interactivity;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Irt;
+using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.EditUI;
+using pwiz.SkylineAvalonia.Menus;
 
 namespace pwiz.SkylineAvalonia;
 
@@ -51,13 +54,31 @@ internal sealed class TargetsContextMenu
         if (document == null)
             return menu;
         var selected = _tree.SelectedNodes;
+        if (selected.Count > 0)
+        {
+            menu.Items.Add(Item("Cut", (_, _) => _mainWindow.TargetsClipboard.Cut()));
+            menu.Items.Add(Item("Copy", (_, _) => _mainWindow.TargetsClipboard.Copy()));
+        }
+        menu.Items.Add(Item("Paste", (_, _) => _mainWindow.TargetsClipboard.Paste()));
+        if (selected.Count > 0)
+        {
+            menu.Items.Add(Item("Delete", (_, _) => _mainWindow.DeleteSelectedTargets()));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(ExpandSelectionMenu());
+        }
         // As SequenceTree.CanPickChildren, for the children picked here
         if (selected.Count == 1 && PopupPickList.CanPick(selected[0].DocNode))
             menu.Items.Add(Item("Pick Children", (_, _) => _mainWindow.ShowPickChildren()));
-        if (selected.Count > 0)
-            menu.Items.Add(Item("Delete", (_, _) => _mainWindow.DeleteSelectedTargets()));
+        if (selected.Count == 1 && MoleculeCommands.GetAddText(document, selected[0].Path) is { } addText)
+            menu.Items.Add(Item(addText, async (_, _) => await new MoleculeCommands(_mainWindow).Add(selected[0].Path)));
         if (selected.Any(node => node.DocNode is PeptideDocNode { IsDecoy: false }))
             menu.Items.Add(StandardTypeMenu(document, selected));
+        // Not for a precursor ion of a molecule, which its settings make
+        if (selected.Count == 1 && selected[0].Path.Length > (int)SrmDocument.Level.Molecules &&
+            !(selected[0].DocNode is TransitionDocNode nodeTran && nodeTran.Transition.IsPrecursor() && nodeTran.Transition.IsCustom()))
+        {
+            menu.Items.Add(Item("Modify...", async (_, _) => await _mainWindow.ModifySelected()));
+        }
         // As TreeNodeContextMenu's editSpectrumFilterContextMenuItem: shown when the selection holds precursors
         if (_mainWindow.SelectedPaths.Any(path => document.FindNode(path) != null &&
                 document.EnumeratePathsAtLevel(path, SrmDocument.Level.TransitionGroups).Any()))
@@ -65,6 +86,12 @@ internal sealed class TargetsContextMenu
             menu.Items.Add(Item("Edit Spectrum Filter...", (_, _) => EditSpectrumFilterDlg.EditSpectrumFilter(_mainWindow)));
         }
         AddQuantitativeItems(menu, selected);
+        if (selected.Count > 0)
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Edit Note", (_, _) => _mainWindow.EditNote()));
+        }
+        AddResultsItems(menu, document);
         return menu;
     }
 
@@ -92,6 +119,69 @@ internal sealed class TargetsContextMenu
         menu.Items.Clear();
         if (_mainWindow.Document is { } document)
             AddStandardTypeItems(menu, document, _tree.SelectedNodes);
+    }
+
+    // As TreeNodeContextMenu: Ratios To, for a choice of standards, and Replicates
+    private void AddResultsItems(ContextMenu menu, SrmDocument document)
+    {
+        var settings = document.Settings;
+        if (!settings.HasResults)
+            return;
+        menu.Items.Add(new Separator());
+        var modifications = settings.PeptideSettings.Modifications;
+        var standardTypes = modifications.RatioInternalStandardTypes;
+        if (settings.HasGlobalStandardArea || standardTypes.Count > 1 && modifications.HasHeavyModifications)
+        {
+            var ratios = new MenuItem { Header = "Ratios To" };
+            foreach (var standardType in standardTypes)
+                ratios.Items.Add(RatioItem(standardType.Title, NormalizeOption.FromIsotopeLabelType(standardType)));
+            if (settings.HasGlobalStandardArea)
+                ratios.Items.Add(RatioItem("Global Standards", NormalizeOption.GLOBAL_STANDARDS));
+            menu.Items.Add(ratios);
+        }
+        var replicates = new MenuItem { Header = "Replicates" };
+        replicates.Items.Add(CheckedItem("Single", !_tree.ShowBestReplicate, () => _tree.ShowBestReplicate = false));
+        replicates.Items.Add(CheckedItem("Best", _tree.ShowBestReplicate, () =>
+        {
+            _tree.ShowBestReplicate = true;
+            // Make sure the best replicate of the current peptide is the one chosen
+            var path = _tree.SelectedNodes.FirstOrDefault()?.Path;
+            if (path?.Length > (int)SrmDocument.Level.Molecules &&
+                document.FindNode(path.GetPathTo((int)SrmDocument.Level.Molecules)) is PeptideDocNode { BestResult: >= 0 } nodePep)
+            {
+                _mainWindow.SelectReplicate(nodePep.BestResult);
+            }
+        }));
+        menu.Items.Add(replicates);
+    }
+
+    private MenuItem RatioItem(string header, NormalizeOption normalizeOption)
+    {
+        return CheckedItem(header, Equals(_tree.NormalizeOption, normalizeOption), () =>
+        {
+            Settings.Default.AreaNormalizeOption = normalizeOption;
+            _tree.NormalizeOption = normalizeOption;
+            _mainWindow.RefreshViews();
+        });
+    }
+
+    private static MenuItem CheckedItem(string header, bool isChecked, Action choose)
+    {
+        var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.Radio, IsChecked = isChecked };
+        item.Click += (_, _) => choose();
+        return item;
+    }
+
+    // As TreeNodeContextMenu's expandSelectionContextMenuItem: how deep the selected nodes are shown
+    private MenuItem ExpandSelectionMenu()
+    {
+        bool isProteomic = _mainWindow.ModeUI == SrmDocument.DOCUMENT_TYPE.proteomic;
+        var menu = new MenuItem { Header = "Expand Selection" };
+        menu.Items.Add(Item("None", (_, _) => _mainWindow.ExpandSelection(0)));
+        menu.Items.Add(Item(isProteomic ? "Protein" : "Molecule List", (_, _) => _mainWindow.ExpandSelection(1)));
+        menu.Items.Add(Item(isProteomic ? "Peptide" : "Molecule", (_, _) => _mainWindow.ExpandSelection(2)));
+        menu.Items.Add(Item("Precursor", (_, _) => _mainWindow.ExpandSelection(3)));
+        return menu;
     }
 
     // As setStandardTypeContextMenuItem_DropDownOpening: a check by the type all the selected peptides have

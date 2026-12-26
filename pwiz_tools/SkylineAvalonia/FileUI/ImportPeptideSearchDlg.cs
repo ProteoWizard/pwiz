@@ -87,21 +87,6 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
     private readonly ListBox _unmatched = new() { Height = 80, MinWidth = 520 };
     private List<StaticMod> _matchedMods = new();
 
-    // Transition settings page
-    private readonly TextBox _precursorCharges = new() { Width = 120 };
-    private readonly TextBox _ionCharges = new() { Width = 120 };
-    private readonly TextBox _ionTypes = new() { Width = 120 };
-    private readonly ComboBox _rangeFrom = new() { MinWidth = 160 };
-    private readonly ComboBox _rangeTo = new() { MinWidth = 160 };
-    private readonly TextBox _tolerance = new() { Width = 80 };
-    private readonly ComboBox _toleranceUnits = new() { MinWidth = 80 };
-    private readonly TextBox _ionCount = new() { Width = 60 };
-    private readonly TextBox _minIonCount = new() { Width = 60 };
-    private readonly TextBox _minMz = new() { Width = 80 };
-    private readonly TextBox _maxMz = new() { Width = 80 };
-
-    private readonly CheckBox _exclusionUseDiaWindow = new() { Content = "Use DIA precursor window for exclusion" };
-
     // FASTA page
     private readonly TextBox _fastaFile = new() { MinWidth = 420 };
     private readonly ComboBox _decoyMethod = new()
@@ -111,9 +96,13 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
     private readonly TextBox _numDecoys = new() { Width = 60, IsEnabled = false, Text = 1.ToString(CultureInfo.CurrentCulture) };
     private readonly CheckBox _autoTrain = new() { Content = "Automatically train mProphet model", IsEnabled = false };
 
-    public ImportPeptideSearchDlg(MainWindow mainWindow, ResultsMemoryDocumentContainer container, string documentPath)
+    public ImportPeptideSearchDlg(MainWindow mainWindow, ResultsMemoryDocumentContainer container, string documentPath,
+        Workflow workflow = Workflow.dda)
         : base(mainWindow, container, documentPath, "Import Peptide Search")
     {
+        _workflowPrm.IsChecked = workflow == Workflow.prm;
+        _workflowDia.IsChecked = workflow == Workflow.dia;
+        _workflowDda.IsChecked = workflow == Workflow.dda;
         _searchFiles.FilesChanged += (_, _) =>
         {
             if (CurrentPage == Pages.spectra_page)
@@ -530,126 +519,6 @@ internal sealed class ImportPeptideSearchDlg : PeptideSearchWizardDlg
         var newSettings = _importPeptideSearch.AddModifications(_document, newMods);
         _document = _document.ChangeSettings(newSettings);
         _document.Settings.UpdateDefaultModifications(true, true);
-    }
-
-    #endregion
-
-    #region Transition settings page
-
-    /// <summary>
-    /// As TransitionSettingsControl.Initialize for the PRM and DIA workflows: the settings
-    /// <see cref="ImportPeptideSearch.GetWorkflowTransitionSettings"/> gives them.
-    /// </summary>
-    private void InitializeTransitionSettings()
-    {
-        var settings = _document.Settings.TransitionSettings;
-        if (WorkflowType != Workflow.dda)
-            settings = ImportPeptideSearch.GetWorkflowTransitionSettings(settings, WorkflowType == Workflow.dia);
-        SetTransitionFields(settings);
-    }
-
-    // As TransitionSettingsControl.SetFields
-    private void SetTransitionFields(TransitionSettings settings)
-    {
-        var culture = CultureInfo.CurrentCulture;
-        _precursorCharges.Text = string.Join(@", ", settings.Filter.PeptidePrecursorCharges.Select(adduct => adduct.ToString()));
-        _ionCharges.Text = string.Join(@", ", settings.Filter.PeptideProductCharges.Select(adduct => adduct.ToString()));
-        _ionTypes.Text = TransitionFilter.ToStringIonTypes(settings.Filter.PeptideIonTypes, true);
-        _toleranceUnits.ItemsSource = new[] { "m/z", "ppm" };
-        _toleranceUnits.SelectedIndex = (int)settings.Libraries.IonMatchMzTolerance.Unit;
-        _tolerance.Text = settings.Libraries.IonMatchMzTolerance.Value.ToString(culture);
-        _minIonCount.Text = settings.Libraries.MinIonCount != 0 ? settings.Libraries.MinIonCount.ToString(culture) : string.Empty;
-        _ionCount.Text = settings.Libraries.IonCount.ToString(culture);
-        _rangeFrom.ItemsSource = TransitionFilter.GetStartFragmentFinderLabels().ToList();
-        _rangeTo.ItemsSource = TransitionFilter.GetEndFragmentFinderLabels().ToList();
-        if (settings.Libraries.Pick == TransitionLibraryPick.all)
-        {
-            _rangeFrom.SelectedIndex = 0;
-            _rangeTo.SelectedIndex = 0;
-        }
-        else
-        {
-            _rangeFrom.SelectedItem = settings.Filter.FragmentRangeFirst.Label;
-            _rangeTo.SelectedItem = settings.Filter.FragmentRangeLast.Label;
-        }
-        _minMz.Text = settings.Instrument.MinMz.ToString(culture);
-        _maxMz.Text = settings.Instrument.MaxMz.ToString(culture);
-        _exclusionUseDiaWindow.IsChecked = settings.Filter.ExclusionUseDIAWindow;
-    }
-
-    private Control CreateTransitionSettingsPage()
-    {
-        var panel = new StackPanel { Margin = new Thickness(12), Spacing = 3 };
-        panel.Children.Add(Row(Field("Precursor charges:", _precursorCharges), Field("Ion charges:", _ionCharges),
-            Field("Ion types:", _ionTypes)));
-        panel.Children.Add(Row(Field("Product ions from:", _rangeFrom), Field("Product ions to:", _rangeTo)));
-        panel.Children.Add(Row(Field("Min m/z:", _minMz), Field("Max m/z:", _maxMz)));
-        panel.Children.Add(Row(Field("Ion match tolerance:", _tolerance), Field("Ion match tolerance unit:", _toleranceUnits)));
-        panel.Children.Add(Row(Field("Pick:", _ionCount), Field("min product ions", _minIonCount)));
-        if (WorkflowType == Workflow.dia)
-            panel.Children.Add(_exclusionUseDiaWindow);
-        return panel;
-    }
-
-    /// <summary>As TransitionSettingsControl.GetTransitionSettings and ImportPeptideSearchDlg.UpdateTransitionSettings.</summary>
-    private bool UpdateTransitionSettings()
-    {
-        var settings = _document.Settings.TransitionSettings;
-        var precursorCharges = ParseCharges(_precursorCharges, TransitionGroup.MIN_PRECURSOR_CHARGE, TransitionGroup.MAX_PRECURSOR_CHARGE);
-        if (precursorCharges == null)
-            return false;
-        var productCharges = ParseCharges(_ionCharges, Transition.MIN_PRODUCT_CHARGE, Transition.MAX_PRODUCT_CHARGE);
-        if (productCharges == null)
-            return false;
-        var ionTypes = TransitionFilter.ParseTypes(_ionTypes.Text ?? string.Empty, Array.Empty<IonType>()).Distinct().ToArray();
-        if (ionTypes.Length == 0)
-            return ShowError("Ion types must contain a comma separated list of ion types a, b, c, x, y, z and p (for precursor).", _ionTypes);
-        var measuredIons = settings.Libraries.Pick == TransitionLibraryPick.all ? new List<MeasuredIon>() : settings.Filter.MeasuredIons.ToList();
-        var filter = new TransitionFilter(precursorCharges, productCharges, ionTypes,
-            settings.Filter.SmallMoleculePrecursorAdducts, settings.Filter.SmallMoleculeFragmentAdducts, settings.Filter.SmallMoleculeIonTypes,
-            TransitionFilter.GetStartFragmentNameFromLabel(_rangeFrom.SelectedItem as string ?? settings.Filter.FragmentRangeFirst.Label),
-            TransitionFilter.GetEndFragmentNameFromLabel(_rangeTo.SelectedItem as string ?? settings.Filter.FragmentRangeLast.Label),
-            measuredIons, settings.Filter.PrecursorMzWindow, WorkflowType == Workflow.dia && _exclusionUseDiaWindow.IsChecked == true,
-            settings.Filter.AutoSelect);
-        Helpers.AssignIfEquals(ref filter, settings.Filter);
-
-        var units = (MzTolerance.Units)Math.Max(0, _toleranceUnits.SelectedIndex);
-        if (!TryParseDouble(_tolerance, "Ion match tolerance", TransitionLibraries.MIN_MATCH_TOLERANCE,
-                TransitionLibraries.GetMaxMatchTolerance(units), out double tolerance))
-            return false;
-        int minIonCount = 0;
-        if (!string.IsNullOrEmpty(_minIonCount.Text) &&
-            !TryParseInt(_minIonCount, "Min product ions", 0, TransitionLibraries.MAX_ION_COUNT, out minIonCount))
-            return false;
-        if (!TryParseInt(_ionCount, "Product ions", TransitionLibraries.MIN_ION_COUNT, TransitionLibraries.MAX_ION_COUNT, out int ionCount))
-            return false;
-        if (minIonCount > ionCount)
-        {
-            return ShowError(string.Format(CultureInfo.CurrentCulture,
-                "Library ion count value {0} must not be less than min ion count value {1}.", ionCount, minIonCount), _ionCount);
-        }
-        if (!TryParseInt(_minMz, "Min m/z", TransitionInstrument.MIN_MEASUREABLE_MZ, TransitionInstrument.MAX_MEASURABLE_MZ, out int minMz) ||
-            !TryParseInt(_maxMz, "Max m/z", TransitionInstrument.MIN_MEASUREABLE_MZ, TransitionInstrument.MAX_MEASURABLE_MZ, out int maxMz))
-            return false;
-        if (minMz > maxMz)
-        {
-            return ShowError(string.Format(CultureInfo.CurrentCulture,
-                "Max m/z {0} must not be less than min m/z {1}.", maxMz, minMz), _maxMz);
-        }
-        var instrument = new TransitionInstrument(minMz, maxMz, settings.Instrument.IsDynamicMin,
-            settings.Instrument.MzMatchTolerance, settings.Instrument.MaxTransitions,
-            settings.Instrument.MaxInclusions, settings.Instrument.MinTime, settings.Instrument.MaxTime);
-        Helpers.AssignIfEquals(ref instrument, settings.Instrument);
-        var libraries = new TransitionLibraries(new MzTolerance(tolerance, units), minIonCount, ionCount, TransitionLibraryPick.filter);
-        Helpers.AssignIfEquals(ref libraries, settings.Libraries);
-        var settingsNew = new TransitionSettings(settings.Prediction, filter, libraries, settings.Integration, instrument,
-            settings.FullScan, settings.IonMobilityFiltering);
-        Helpers.AssignIfEquals(ref settingsNew, settings);
-        if (!ReferenceEquals(settingsNew, settings))
-            _document = _document.ChangeSettings(_document.Settings.ChangeTransitionSettings(settingsNew));
-        if (!settingsNew.Filter.PeptideIonTypes.Contains(IonType.precursor))
-            _precursorIsotopes.SelectedItem = FullScanPrecursorIsotopes.None.GetLocalizedString();
-        return true;
     }
 
     #endregion

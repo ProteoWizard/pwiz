@@ -90,7 +90,7 @@ public sealed class CurvePlot : IPlottable
             min -= pad;
             max += pad;
         }
-        return new AxisLimits(min, max, 0, MaxY(double.MinValue, double.MaxValue));
+        return new AxisLimits(min, max, MinY(double.MinValue, double.MaxValue), MaxY(double.MinValue, double.MaxValue));
     }
 
     /// <summary>The highest point between two X values, or 0 when there is none.</summary>
@@ -100,6 +100,15 @@ public sealed class CurvePlot : IPlottable
         for (int i = Points.LowerBound(x0); i < Points.Count && Points.X[i] <= x1; ++i)
             max = Math.Max(max, Points.Y[i]);
         return max;
+    }
+
+    /// <summary>The lowest point between two X values, or 0 when none is below it.</summary>
+    public double MinY(double x0, double x1)
+    {
+        double min = 0;
+        for (int i = Points.LowerBound(x0); i < Points.Count && Points.X[i] <= x1; ++i)
+            min = Math.Min(min, Points.Y[i]);
+        return min;
     }
 
     /// <inheritdoc/>
@@ -143,28 +152,29 @@ public sealed class CurvePlot : IPlottable
         var path = new SKPath();
         float baseline = Axes.GetPixelY(0);
         int column = int.MinValue;
-        double columnMax = 0;
+        double columnMin = 0, columnMax = 0;
         for (int i = start; i < end; ++i)
         {
             int px = (int)Math.Floor(Axes.GetPixelX(Points.X[i]));
             if (px != column)
             {
-                AddStick(path, column, baseline, columnMax);
+                AddStick(path, column, baseline, columnMin, columnMax);
                 column = px;
-                columnMax = 0;
+                columnMin = columnMax = 0;
             }
+            columnMin = Math.Min(columnMin, Points.Y[i]);
             columnMax = Math.Max(columnMax, Points.Y[i]);
         }
-        AddStick(path, column, baseline, columnMax);
+        AddStick(path, column, baseline, columnMin, columnMax);
         return path;
     }
 
-    private void AddStick(SKPath path, int column, float baseline, double y)
+    private void AddStick(SKPath path, int column, float baseline, double min, double max)
     {
         if (column == int.MinValue)
             return;
-        path.MoveTo(column + 0.5f, baseline);
-        path.LineTo(column + 0.5f, Axes.GetPixelY(y));
+        path.MoveTo(column + 0.5f, min < 0 ? Axes.GetPixelY(min) : baseline);
+        path.LineTo(column + 0.5f, Axes.GetPixelY(max));
     }
 
     private SKPath LinePath(int start, int end)

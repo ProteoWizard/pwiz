@@ -53,6 +53,7 @@ internal sealed partial class MainWindow
         (DockLayoutWindowType.PeakAreas, GraphTypeSummary.histogram, "GraphSummary:PeakAreaCVHistogram"),
         (DockLayoutWindowType.PeakAreas, GraphTypeSummary.histogram2d, "GraphSummary:PeakAreaCVHistogram2D"),
         (DockLayoutWindowType.PeakAreas, GraphTypeSummary.abundance, "GraphSummary:PeakAreaRelativeAbundance"),
+        (DockLayoutWindowType.PeakAreas, GraphTypeSummary.abundance_comparison, "GraphSummary:PeakAreaAbundanceComparison"),
         (DockLayoutWindowType.MassErrors, GraphTypeSummary.replicate, "GraphSummary:MassErrorReplicate"),
         (DockLayoutWindowType.MassErrors, GraphTypeSummary.peptide, "GraphSummary:MassErrorPeptide"),
         (DockLayoutWindowType.MassErrors, GraphTypeSummary.histogram, "GraphSummary:MassErrorHistogram"),
@@ -64,6 +65,7 @@ internal sealed partial class MainWindow
     /// <summary>The windows that keep nothing but their kind, by id.</summary>
     private const string RESULTS_GRID_ID = "LiveResultsGrid";
     private const string DOCUMENT_GRID_ID = "DocumentGridForm";
+    private const string IMMEDIATE_WINDOW_ID = "ImmediateWindow";
 
     private static readonly (DockLayoutWindowType Type, string Id)[] SIMPLE_WINDOWS =
     {
@@ -71,6 +73,7 @@ internal sealed partial class MainWindow
         (DockLayoutWindowType.ResultsGrid, RESULTS_GRID_ID),
         (DockLayoutWindowType.DocumentGrid, DOCUMENT_GRID_ID),
         (DockLayoutWindowType.AuditLog, "AuditLogForm"),
+        (DockLayoutWindowType.Immediate, IMMEDIATE_WINDOW_ID),
         (DockLayoutWindowType.CandidatePeaks, "CandidatePeakForm"),
         (DockLayoutWindowType.Calibration, "CalibrationForm:CalibrationCurve"),
     };

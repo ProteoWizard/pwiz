@@ -241,6 +241,9 @@ internal sealed class PeptideSettingsUI : Window
     /// <summary>The container of the document, whose library manager builds a library.</summary>
     public ResultsMemoryDocumentContainer? DocumentContainer { get; init; }
 
+    /// <summary>The window whose options Koina's predictions follow.</summary>
+    public MainWindow? MainWindow { get; init; }
+
     private void LoadDigestion()
     {
         _enzyme.ItemsSource = WithName(Settings.Default.EnzymeList.Select(enzyme => enzyme.GetKey()), _peptideSettings.Enzyme.GetKey());
@@ -1062,7 +1065,7 @@ internal sealed class PeptideSettingsUI : Window
     {
         // Libraries built for full-scan filtering can have important retention time information, and the redundant
         // libraries are more likely to be desirable for showing spectra
-        var dlg = new BuildLibraryDlg(_document)
+        var dlg = new BuildLibraryDlg(MainWindow!, _document)
         {
             FileDialogs = FileDialogs,
             KeepRedundant = _document.Settings.TransitionSettings.FullScan.IsEnabled,
@@ -1087,8 +1090,41 @@ internal sealed class PeptideSettingsUI : Window
         LibrariesChanged();
     }
 
+    /// <summary>
+    /// As PeptideSettingsUI.CompleteLibraryBuild: calibrates the library's retention times to the standard, and offers a
+    /// predictor which uses them. The library is of use without them, so giving up on them is not an error.
+    /// </summary>
+    private async Task AddIrts(LibraryManager libraryManager, LibrarySpec librarySpec, IrtStandard standard)
+    {
+        Library? library = null;
+        try
+        {
+            var broker = new ProgressWaitBroker(monitor =>
+            {
+                library = libraryManager.TryGetLibrary(librarySpec) ??
+                          libraryManager.LoadLibrary(librarySpec, () => new DefaultFileLoadMonitor(monitor));
+                foreach (var stream in library?.ReadStreams ?? Array.Empty<IPooledStream>())
+                    stream.CloseStream();
+            });
+            if (!await LongWaitDlg.PerformWork(this, "Loading library", "Loading library", broker.PerformWork))
+                return;
+        }
+        catch (Exception x)
+        {
+            await MessageDlg.Show(this, x.Message);
+            return;
+        }
+        if (library == null || await LibraryIrts.AddIrts(this, library, librarySpec, standard) == null)
+            return;
+        if (await new AddRetentionTimePredictorDlg(librarySpec.Name, librarySpec.FilePath).ShowDialog<RetentionTimeRegression?>(this) is not { } predictor)
+            return;
+        Settings.Default.RTScoreCalculatorList = Settings.Default.RTScoreCalculatorList.ChangeAdd((RCalcIrt)predictor.Calculator);
+        Settings.Default.RetentionTimeList = Settings.Default.RetentionTimeList.ChangeAdd(predictor);
+        LoadRetentionTimes(predictor.Name);
+    }
+
     /// <summary>As PeptideSettingsUI.BuildLibrary. Returns false when canceled or, after saying why, when it failed.</summary>
-    private async Task<bool> BuildLibrary(BiblioSpecLiteBuilder builder)
+    private async Task<bool> BuildLibrary(ILibraryBuilder builder)
     {
         var container = DocumentContainer!;
         var libraryManager = container.LibraryManager;
@@ -1111,9 +1147,12 @@ internal sealed class PeptideSettingsUI : Window
             {
                 if (!string.IsNullOrEmpty(buildState.ExtraMessage))
                     await MessageDlg.Show(this, buildState.ExtraMessage);
+                if (buildState.IrtStandard is { IsEmpty: false })
+                    await AddIrts(libraryManager, buildState.LibrarySpec, buildState.IrtStandard);
                 return true;
             }
-            if (!BiblioSpecLiteBuilder.IsLibraryMissingExternalSpectraError(error, out var spectrumFiles, out var directories, out var resultsFile))
+            if (builder is not BiblioSpecLiteBuilder biblioSpecBuilder ||
+                !BiblioSpecLiteBuilder.IsLibraryMissingExternalSpectraError(error, out var spectrumFiles, out var directories, out var resultsFile))
             {
                 await MessageDlg.Show(this, error.Message);
                 return false;
@@ -1127,7 +1166,7 @@ internal sealed class PeptideSettingsUI : Window
                 "Embedded", "Retry");
             if (answer == MessageResult.Cancel)
                 return false;
-            builder.PreferEmbeddedSpectra = answer == MessageResult.Yes;
+            biblioSpecBuilder.PreferEmbeddedSpectra = answer == MessageResult.Yes;
         }
     }
 

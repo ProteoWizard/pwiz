@@ -20,6 +20,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Alerts;
 
 namespace pwiz.SkylineAvalonia;
@@ -46,6 +47,10 @@ internal sealed class App : Application
                 GetOwner = () => mainWindow,
                 GetDocument = () => mainWindow.State?.Document,
             }.Install();
+            // As Program.Main of Skyline, which shows it unless it is told what to open
+            if (desktop.Args?.Length is null or 0 && Settings.Default.ShowStartupForm)
+                mainWindow.Opened += (_, _) => _ = mainWindow.ShowStartPage();
+            mainWindow.Opened += (_, _) => mainWindow.CheckForToolUpdates();
             desktop.MainWindow = mainWindow;
         }
         base.OnFrameworkInitializationCompleted();

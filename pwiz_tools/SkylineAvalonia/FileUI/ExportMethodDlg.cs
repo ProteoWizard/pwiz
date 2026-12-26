@@ -22,13 +22,17 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Platform.Storage;
 using Pwiz.Gui.Dialogs;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.SkylineAvalonia.Alerts;
+using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.Tools;
 
 namespace pwiz.SkylineAvalonia.FileUI;
@@ -39,9 +43,8 @@ namespace pwiz.SkylineAvalonia.FileUI;
 /// whether to write one list, one per protein, or several of a most number of transitions, whether proteins
 /// may be split between lists, what to optimize, the method type, and the dwell time or run duration for
 /// the instruments that take one. OK asks for the file to write, writes the list, and closes the dialog
-/// with true; Cancel gives false. Skyline's checks of the collision energy against the instrument, of the
-/// retention time standards and of compensation voltages, its choice of how to schedule, and its triggered
-/// methods are not here. For File > Export > Isolation List (Export Isolation List) it offers the instruments
+/// with true; Cancel gives false. Skyline's checks of compensation voltages and its triggered methods are not
+/// here. For File > Export > Method it offers the instruments with methods, and asks for a template. For File > Export > Isolation List (Export Isolation List) it offers the instruments
 /// that take an isolation list and writes one, as Skyline's does.
 /// </summary>
 internal sealed class ExportMethodDlg : Window
@@ -64,6 +67,8 @@ internal sealed class ExportMethodDlg : Window
     private readonly TextBox _dwellTime = new() { Width = 100, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBox _runLength = new() { Width = 100, HorizontalAlignment = HorizontalAlignment.Left };
 
+    private readonly TextBox _templateFile = new() { Name = "textTemplateFile" };
+
     private readonly ExportFileType _fileType;
 
     public ExportMethodDlg(MainWindow mainWindow, SrmDocument document, ExportFileType fileType = ExportFileType.List)
@@ -71,7 +76,12 @@ internal sealed class ExportMethodDlg : Window
         _mainWindow = mainWindow;
         _document = document;
         _fileType = fileType;
-        Title = fileType == ExportFileType.IsolationList ? "Export Isolation List" : "Export Transition List";
+        Title = fileType switch
+        {
+            ExportFileType.IsolationList => "Export Isolation List",
+            ExportFileType.Method => "Export Method",
+            _ => "Export Transition List"
+        };
         // As the mode helper of Skyline's dialogs: "molecule lists" for proteins in the small molecule interface
         _protein.Content = Helpers.PeptideToMoleculeTextMapper.Translate((string)_protein.Content!, mainWindow.ModeUI);
         _ignoreProteins.Content = Helpers.PeptideToMoleculeTextMapper.Translate((string)_ignoreProteins.Content!, mainWindow.ModeUI);
@@ -81,9 +91,14 @@ internal sealed class ExportMethodDlg : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
-        var instrumentTypes = fileType == ExportFileType.IsolationList
-            ? ExportInstrumentType.ISOLATION_LIST_TYPES
-            : ExportInstrumentType.TRANSITION_LIST_TYPES;
+        var instrumentTypes = fileType switch
+        {
+            ExportFileType.IsolationList => ExportInstrumentType.ISOLATION_LIST_TYPES,
+            // The templates of waters_connect are on its server, which this dialog cannot browse
+            ExportFileType.Method => ExportInstrumentType.METHOD_TYPES
+                .Where(type => type != ExportInstrumentType.WATERS_XEVO_TQ_WATERS_CONNECT).ToArray(),
+            _ => ExportInstrumentType.TRANSITION_LIST_TYPES
+        };
         _instrument.ItemsSource = instrumentTypes;
         _instrument.SelectedItem = InitialInstrumentType(document, instrumentTypes);
 
@@ -108,6 +123,7 @@ internal sealed class ExportMethodDlg : Window
         {
             UpdateMethodTypes(MethodType);
             UpdateControls();
+            UpdateTemplateFile();
         };
         _methodType.SelectionChanged += (_, _) => UpdateControls();
         _single.IsCheckedChanged += (_, _) => UpdateControls();
@@ -129,9 +145,21 @@ internal sealed class ExportMethodDlg : Window
         panel.Children.Add(_dwellLabel);
         panel.Children.Add(_dwellTime);
         panel.Children.Add(_runLength);
+        if (fileType == ExportFileType.Method)
+        {
+            UpdateTemplateFile();
+            var browse = new Button { Name = "btnBrowseTemplate", Content = "Browse...", Margin = new Thickness(6, 0, 0, 0) };
+            browse.Click += async (_, _) => await BrowseTemplate();
+            var templateRow = new DockPanel();
+            DockPanel.SetDock(browse, PanelDock.Right);
+            templateRow.Children.Add(browse);
+            templateRow.Children.Add(_templateFile);
+            AddField(panel, "Template file:", templateRow);
+            templateRow.HorizontalAlignment = HorizontalAlignment.Stretch;
+        }
 
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
-        ok.Click += (_, _) => OkDialog();
+        ok.Click += async (_, _) => await OkDialog();
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
         cancel.Click += (_, _) => Close(false);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(8) };
@@ -245,7 +273,7 @@ internal sealed class ExportMethodDlg : Window
     /// As ExportMethodDlg.ValidateSettings for a transition list: the properties to export with, or null
     /// after saying what is wrong.
     /// </summary>
-    private ExportProperties? GetExportProperties()
+    private ExportDlgProperties? GetExportProperties()
     {
         var fullScan = _document.Settings.TransitionSettings.FullScan;
         var properties = new ExportDlgProperties
@@ -369,62 +397,241 @@ internal sealed class ExportMethodDlg : Window
     }
 
     /// <summary>
-    /// As ExportMethodDlg.OkDialog for a transition list: asks how to schedule when there is a choice, then for
-    /// the file, and writes it.
+    /// As ExportMethodDlg.OkDialog: checks the template and the settings against the instrument, asks how to schedule
+    /// when there is a choice, then for the file, and writes it.
     /// </summary>
-    private void OkDialog()
+    private async Task OkDialog()
     {
+        if (_fileType == ExportFileType.Method && GetTemplateError() is { } templateError)
+        {
+            ShowError(templateError, _templateFile);
+            return;
+        }
+        if (GetAnalyzerError() is { } analyzerError)
+        {
+            ShowError(analyzerError, _instrument);
+            return;
+        }
+        if (!_document.HasAllRetentionTimeStandards() &&
+            !await MultiButtonMsgDlg.ShowOkCancel(this, TextUtil.LineSeparate(
+                "The document does not contain all of the retention time standard peptides.",
+                "You will not be able to use retention time prediction with acquired results.",
+                "Are you sure you want to continue?")))
+        {
+            return;
+        }
         var properties = GetExportProperties();
         if (properties == null)
             return;
-        if (properties.MethodType == ExportMethodType.Standard || !ExportProperties.HasMultipleSchedulingOptions(_document))
-        {
-            ChooseFileAndExport(properties);
+        if (await MatchInstrument(_document) is not { } document)
             return;
-        }
-        new SchedulingOptionsDlg(_document).ShowDialog<SchedulingOptionsDlg.Choice?>(this).ContinueWith(task =>
+        if (properties.MethodType != ExportMethodType.Standard && ExportProperties.HasMultipleSchedulingOptions(_document))
         {
-            if (task.Result is not { } choice)
+            if (await new SchedulingOptionsDlg(_document).ShowDialog<SchedulingOptionsDlg.Choice?>(this) is not { } choice)
                 return;
             properties.SchedulingAlgorithm = choice.Algorithm;
             properties.SchedulingReplicateNum = choice.ReplicateNum;
-            ChooseFileAndExport(properties);
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+        await ChooseFileAndExport(properties, document);
     }
 
-    private void ChooseFileAndExport(ExportProperties properties)
+    /// <summary>What is wrong with the template of a method, or null for one that can be used.</summary>
+    private string? GetTemplateError()
+    {
+        if (IsDia && InstrumentType is ExportInstrumentType.AGILENT_TOF or ExportInstrumentType.ABI_TOF or ExportInstrumentType.THERMO_LTQ)
+            return string.Format("Export of DIA method is not supported for {0}.", InstrumentType);
+        var template = _templateFile.Text;
+        if (string.IsNullOrEmpty(template))
+            return "A template file is required to export a method.";
+        if (IsTemplateFolder ? !Directory.Exists(template) : !File.Exists(template))
+            return string.Format("The template file {0} does not exist.", template);
+        return GetTemplateFolderError(template);
+    }
+
+    /// <summary>What is wrong with a folder that is to be the template of a method, or null.</summary>
+    private string? GetTemplateFolderError(string folder)
+    {
+        return InstrumentType switch
+        {
+            ExportInstrumentType.AGILENT6400 when !AgilentMethodExporter.IsAgilentMethodPath(folder) => string.Format(
+                "The folder {0} does not appear to contain an Agilent QQQ method template. The folder is expected to have a .m extension, and contain the file qqqacqmethod.xsd.",
+                folder),
+            ExportInstrumentType.AGILENT_MASSHUNTER_12_METHOD when !AgilentUltivoMethodExporter.IsMethodPath(folder) => string.Format(
+                "The folder {0} does not appear to contain an Agilent MassHunter 12 method template. The folder is expected to have a .m extension.",
+                folder),
+            ExportInstrumentType.BRUKER_TOF when !BrukerMethodExporter.IsBrukerMethodPath(folder) => string.Format(
+                "The folder {0} does not appear to contain a Bruker TOF method template. The folder is expected to have a .m extension, and contain the file submethods.xml.",
+                folder),
+            _ => null
+        };
+    }
+
+    private bool IsTemplateFolder => InstrumentType is ExportInstrumentType.AGILENT6400 or
+        ExportInstrumentType.AGILENT_MASSHUNTER_12_METHOD or ExportInstrumentType.BRUKER_TOF;
+
+    private bool IsDia
+    {
+        get
+        {
+            var fullScan = _document.Settings.TransitionSettings.FullScan;
+            return fullScan.IsEnabledMsMs && fullScan.AcquisitionMethod == FullScanAcquisitionMethod.DIA;
+        }
+    }
+
+    /// <summary>Shows the template last used for the instrument.</summary>
+    private void UpdateTemplateFile()
+    {
+        _templateFile.Text = Settings.Default.ExportMethodTemplateList.TryGetValue(InstrumentType, out var template)
+            ? template.FilePath
+            : string.Empty;
+    }
+
+    private async Task BrowseTemplate()
+    {
+        const string title = "Method Template";
+        if (IsTemplateFolder)
+        {
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title });
+            if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder)
+                return;
+            if (GetTemplateFolderError(folder) is { } error)
+                ShowError(error, _templateFile);
+            else
+                _templateFile.Text = folder;
+            return;
+        }
+        var ext = ExportInstrumentType.MethodExtension(InstrumentType);
+        var path = await _mainWindow.FileDialogs.ShowOpenFileDialog(this, new FileDialogOptions
+        {
+            Title = title,
+            FileName = _templateFile.Text,
+            Filter = TextUtil.FileDialogFilterAll(string.Format("{0} Method", InstrumentType), ext),
+        });
+        if (path != null)
+            _templateFile.Text = path;
+    }
+
+    /// <summary>What is wrong with the full-scan settings for the instrument, or null.</summary>
+    private string? GetAnalyzerError()
+    {
+        var fullScan = _document.Settings.TransitionSettings.FullScan;
+        if (IsDia && fullScan.IsolationScheme.FromResults)
+            return "The DIA isolation list must have prespecified windows.";
+        (FullScanMassAnalyzerType Type, string Name) analyzer;
+        switch (InstrumentType)
+        {
+            case ExportInstrumentType.AGILENT_TOF:
+            case ExportInstrumentType.ABI_TOF:
+            case ExportInstrumentType.ABI_7600:
+                analyzer = (FullScanMassAnalyzerType.tof, "TOF");
+                break;
+            case ExportInstrumentType.THERMO_Q_EXACTIVE:
+                analyzer = (FullScanMassAnalyzerType.orbitrap, "Orbitrap");
+                break;
+            default:
+                return null;
+        }
+        if (!InstrumentTypeSettings.CheckAnalyzer(fullScan.IsEnabledMs, fullScan.PrecursorMassAnalyzer, analyzer.Type))
+            return string.Format("The precursor mass analyzer type is not set to {0} in Transition Settings (under the Full Scan tab).", analyzer.Name);
+        if (!InstrumentTypeSettings.CheckAnalyzer(fullScan.IsEnabledMsMs, fullScan.ProductMassAnalyzer, analyzer.Type))
+            return string.Format("The product mass analyzer type is not set to {0} in Transition Settings (under the Full Scan tab).", analyzer.Name);
+        return null;
+    }
+
+    /// <summary>
+    /// The document to export for the instrument: with its collision energy and declustering potential replaced by the
+    /// defaults of the instrument if they are for another and the user says to, or null when the user cancels.
+    /// </summary>
+    private async Task<SrmDocument?> MatchInstrument(SrmDocument document)
     {
         var instrumentType = InstrumentType;
-        bool isolationList = _fileType == ExportFileType.IsolationList;
-        var ext = isolationList
-            ? ExportInstrumentType.IsolationListExtension(instrumentType)
-            : ExportInstrumentType.TransitionListExtension(instrumentType);
-        _mainWindow.FileDialogs.ShowSaveFileDialog(this, new FileDialogOptions
+        if (ExportInstrumentType.IsFullScanInstrumentType(instrumentType))
+        {
+            if (!Equals(document.Settings.TransitionSettings.Prediction.OptimizedMethodType, OptimizedMethodType.Transition))
+                return document;
+            if (!await MultiButtonMsgDlg.ShowOkCancel(this, TextUtil.LineSeparate(
+                    "The transition prediction settings for this document are set to use optimized values by transition.",
+                    "Using optimized values by transition is invalid for this instrument type. Would you like to use optimized values by precursor instead?")))
+            {
+                return null;
+            }
+            return document.ChangeSettings(document.Settings.ChangeTransitionPrediction(
+                predict => predict.ChangeOptimizedMethodType(OptimizedMethodType.Precursor)));
+        }
+        var prediction = document.Settings.TransitionSettings.Prediction;
+        var ceName = prediction.CollisionEnergy?.Name;
+        // The software of a timsTOF puts the collision energy in its methods
+        var ceNameDefault = Equals(instrumentType, ExportInstrumentType.BRUKER_TIMSTOF)
+            ? CollisionEnergyList.ELEMENT_NONE
+            : instrumentType.Split(' ')[0];
+        bool ceInSynch = InstrumentTypeSettings.IsInSynchPredictor(ceName, ceNameDefault);
+        var dpName = prediction.DeclusteringPotential?.Name;
+        var dpNameDefault = instrumentType == ExportInstrumentType.ABI ? instrumentType.Split(' ')[0] : null;
+        bool dpInSynch = dpNameDefault == null || InstrumentTypeSettings.IsInSynchPredictor(dpName, dpNameDefault);
+        bool ceMismatch = !ceInSynch && Settings.Default.CollisionEnergyList.Keys.Any(name => name.StartsWith(ceNameDefault, StringComparison.Ordinal));
+        bool dpMismatch = !dpInSynch && Settings.Default.DeclusterPotentialList.Keys.Any(name => name.StartsWith(dpNameDefault!, StringComparison.Ordinal));
+        if (!ceMismatch && !dpMismatch)
+            return document;
+        var lines = new List<string>
+        {
+            string.Format("The settings for this document do not match the instrument type {0}:", instrumentType),
+            string.Empty
+        };
+        if (!ceInSynch)
+            lines.Add("Collision Energy: " + ceName);
+        if (!dpInSynch)
+            lines.Add("Declustering Potential: " + (dpName ?? "None"));
+        lines.Add(string.Empty);
+        lines.Add("Would you like to use the defaults instead?");
+        return await MultiButtonMsgDlg.ShowYesNoCancel(this, TextUtil.LineSeparate(lines)) switch
+        {
+            MessageResult.Yes => InstrumentTypeSettings.ChangeDocument(document, ceNameDefault, dpNameDefault),
+            MessageResult.No => document,
+            _ => null
+        };
+    }
+
+    private async Task ChooseFileAndExport(ExportDlgProperties properties, SrmDocument document)
+    {
+        var instrumentType = InstrumentType;
+        var (ext, fileKind) = _fileType switch
+        {
+            ExportFileType.IsolationList => (ExportInstrumentType.IsolationListExtension(instrumentType), "Isolation List"),
+            ExportFileType.Method => (ExportInstrumentType.MethodExtension(instrumentType), "Method"),
+            _ => (ExportInstrumentType.TransitionListExtension(instrumentType), "Transition List")
+        };
+        var path = await _mainWindow.FileDialogs.ShowSaveFileDialog(this, new FileDialogOptions
         {
             Title = Title,
             DefaultExt = ext,
-            Filter = TextUtil.FileDialogFilterAll(isolationList ? "Isolation List" : "Transition List", ext),
-        }).ContinueWith(task =>
-        {
-            if (task.IsCompletedSuccessfully && task.Result is { } path)
-                Export(properties, instrumentType, path);
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+            Filter = TextUtil.FileDialogFilterAll(fileKind, ext),
+        });
+        if (path != null)
+            await Export(properties, document, instrumentType, path);
     }
 
-    private void Export(ExportProperties properties, string instrumentType, string path)
+    private async Task Export(ExportDlgProperties properties, SrmDocument document, string instrumentType, string path)
     {
+        var template = _fileType == ExportFileType.Method ? _templateFile.Text : null;
         try
         {
-            properties.ExportFile(instrumentType, _fileType, path, _document, null);
+            var export = new ProgressWaitBroker(progressMonitor =>
+            {
+                properties.ProgressMonitor = progressMonitor;
+                properties.ExportFile(instrumentType, _fileType, path, document, template);
+            });
+            bool completed = await LongWaitDlg.PerformWork(this, Title!, "Exporting...", export.PerformWork);
+            if (!completed)
+                return;
         }
         catch (Exception e)
         {
-            _ = MessageDialog.ShowAsync(this, string.Join(Environment.NewLine, "An error occurred attempting to export.", e.Message), MainWindow.AppName);
+            await MessageDialog.ShowAsync(this, string.Join(Environment.NewLine, "An error occurred attempting to export.", e.Message), MainWindow.AppName);
             return;
         }
         Settings.Default.ExportDirectory = Path.GetDirectoryName(path);
         Settings.Default.ExportInstrumentType = instrumentType;
-        Settings.Default.ExportCEPredictorName = _document.Settings.TransitionSettings.Prediction.CollisionEnergy?.Name;
+        Settings.Default.ExportCEPredictorName = document.Settings.TransitionSettings.Prediction.CollisionEnergy?.Name;
         Settings.Default.ExportMethodStrategy = properties.ExportStrategy.ToString();
         Settings.Default.ExportIgnoreProteins = properties.IgnoreProteins;
         if (properties.ExportStrategy == ExportStrategy.Buckets)
@@ -434,6 +641,11 @@ internal sealed class ExportMethodDlg : Window
             Settings.Default.ExportMethodDwellTime = properties.DwellTime;
         if (_runLength.IsVisible)
             Settings.Default.ExportMethodRunLength = properties.RunLength;
+        if (template != null)
+        {
+            Settings.Default.ExportMethodTemplateList =
+                Settings.Default.ExportMethodTemplateList.ChangeValue(new MethodTemplateFile(instrumentType, template));
+        }
         Close(true);
     }
 
@@ -443,12 +655,14 @@ internal sealed class ExportMethodDlg : Window
         _ = MessageDialog.ShowAsync(this, message, MainWindow.AppName);
     }
 
-    /// <summary>Export properties whose export runs where it is asked for, without showing progress.</summary>
+    /// <summary>Export properties whose export runs where it is asked for.</summary>
     private sealed class ExportDlgProperties : ExportProperties
     {
+        public IProgressMonitor ProgressMonitor { get; set; } = new SilentProgressMonitor();
+
         public override void PerformLongExport(Action<IProgressMonitor> performExport)
         {
-            performExport(new SilentProgressMonitor());
+            performExport(ProgressMonitor);
         }
     }
 }

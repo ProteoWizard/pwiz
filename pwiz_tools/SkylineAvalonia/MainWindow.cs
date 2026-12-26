@@ -41,6 +41,7 @@ using pwiz.Skyline;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
+using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Find;
@@ -51,6 +52,7 @@ using pwiz.Skyline.Model.Lists;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Scoring;
+using pwiz.Skyline.Model.Serialization;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Model.Ui;
 using pwiz.Skyline.Model.Util;
@@ -89,8 +91,13 @@ internal sealed partial class MainWindow : Window
 
     /// <summary>The right-click menu of the Targets tree.</summary>
     internal TargetsContextMenu TargetsMenu { get; }
+    internal Menus.TargetsClipboard TargetsClipboard => _targetsClipboard;
 
     internal TargetTree TargetTree => _tree;
+
+    /// <summary>Asks the Tool Store which installed tools have updates.</summary>
+    public void CheckForToolUpdates() => _toolsMenu.CheckForUpdates();
+
     private readonly StackPanel _summary = new() { Margin = new Thickness(12), Spacing = 4 };
     private readonly Grid _properties = new() { Margin = new Thickness(8), ColumnDefinitions = new ColumnDefinitions("Auto,*") };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 2) };
@@ -135,16 +142,18 @@ internal sealed partial class MainWindow : Window
     private ImportProgressFreeze? _pendingImportFreeze;
     private readonly AvaloniaJsonRpcDispatcher _toolDispatcher;
     private readonly MainDocumentWindow _documentWindow;
-    private readonly MenuItem _toolsMenu = new() { Header = "_Tools" };
+    private readonly Menus.ToolsMenu _toolsMenu;
     private readonly MenuItem _undoItem = new() { Header = "_Undo" };
     private readonly MenuItem _redoItem = new() { Header = "_Redo" };
     private readonly MenuItem _peptideSettingsItem = new() { Header = "_Peptide Settings..." };
+    private readonly MenuItem _modifyTargetItem = new() { Header = "_Modify Peptide..." };
     private const string UNDO_REDO_LIST_CLASS = "undoRedoList";
     private readonly SplitButton _undoButton =CreateUndoRedoButton("Undo", "Edit_Undo");
     private readonly SplitButton _redoButton = CreateUndoRedoButton("Redo", "Edit_Redo");
     private readonly DocumentHistory _history = new();
     // The user revision of the document as last opened or saved, which tells whether it has unsaved changes
     private int _savedRevisionIndex;
+    private DocumentFormat _savedDocumentFormat = DocumentFormat.CURRENT;
     private bool _settingReplicates;
     private bool _closeConfirmed;
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -152,6 +161,7 @@ internal sealed partial class MainWindow : Window
     public MainWindow(string? startupPath)
     {
         _integrationMenu = new Menus.IntegrationMenu(this);
+        _toolsMenu = new Menus.ToolsMenu(this, () => _state, () => _shiftHeld);
         _refineMenu = new Menus.RefineMenu(this);
         _targetsClipboard = new Menus.TargetsClipboard(this, _tree);
         Title = AppName;
@@ -453,9 +463,35 @@ internal sealed partial class MainWindow : Window
             SetState(_state);
     }
 
+    /// <summary>View > User Interface, which chooses as the button at the end of the toolbar does.</summary>
+    private MenuItem CreateUserInterfaceMenu()
+    {
+        var userInterface = new MenuItem { Header = "U_ser Interface" };
+        var items = new[]
+        {
+            (Mode: SrmDocument.DOCUMENT_TYPE.proteomic, Header: "_Proteomics"),
+            (Mode: SrmDocument.DOCUMENT_TYPE.small_molecules, Header: "_Molecule"),
+            (Mode: SrmDocument.DOCUMENT_TYPE.mixed, Header: "Mi_xed")
+        }.Select(choice =>
+        {
+            var item = new MenuItem { Header = choice.Header, ToggleType = MenuItemToggleType.Radio };
+            item.Click += (_, _) => SetModeUI(choice.Mode);
+            return (choice.Mode, Item: item);
+        }).ToList();
+        foreach (var (_, item) in items)
+            userInterface.Items.Add(item);
+        userInterface.SubmenuOpened += (_, _) =>
+        {
+            foreach (var (mode, item) in items)
+                item.IsChecked = mode == _modeUI;
+        };
+        return userInterface;
+    }
+
     private void ShowModeUI()
     {
         // As SkylineWindow, whose menu names the settings for the targets of the interface
+        _modifyTargetItem.Header = _modeUI == SrmDocument.DOCUMENT_TYPE.small_molecules ? "_Modify Molecule..." : "_Modify Peptide...";
         _peptideSettingsItem.Header = _modeUI == SrmDocument.DOCUMENT_TYPE.small_molecules
             ? "_Molecule Settings..."
             : "_Peptide Settings...";
@@ -500,8 +536,14 @@ internal sealed partial class MainWindow : Window
         var exit = new MenuItem { Header = "E_xit" };
         exit.Click += (_, _) => Close();
         var file = new MenuItem { Header = "_File" };
+        var start = new MenuItem { Header = "S_tart..." };
+        start.Click += async (_, _) => await ShowStartPage();
+        file.Items.Add(start);
         file.Items.Add(newDocument);
         file.Items.Add(open);
+        var shareCommands = new Menus.ShareCommands(this);
+        var panoramaCommands = new Menus.PanoramaCommands(this, shareCommands);
+        file.Items.Add(panoramaCommands.OpenItem());
         // As SkylineWindow.openContainingFolderMenuItem_Click: Explorer opens the saved document's folder with it selected
         var openContainingFolder = new MenuItem { Header = "Open _containing folder" };
         openContainingFolder.Click += (_, _) =>
@@ -514,11 +556,19 @@ internal sealed partial class MainWindow : Window
         file.Items.Add(new Separator());
         file.Items.Add(save);
         file.Items.Add(saveAs);
+        file.Items.Add(shareCommands.ShareItem());
+        file.Items.Add(panoramaCommands.UploadItem());
         file.Items.Add(new Separator());
         var runPeptideSearch = new MenuItem { Header = "_Run Peptide Search..." };
         runPeptideSearch.Click += (_, _) => ShowRunPeptideSearchDlg();
         var search = new MenuItem { Header = "Searc_h" };
         search.Items.Add(runPeptideSearch);
+        var diannSearch = new MenuItem { Header = "_DIA-NN Search..." };
+        diannSearch.Click += (_, _) => ShowRunPeptideSearchDlg(directDiaSearchEngine: SearchEngine.DIANN);
+        search.Items.Add(diannSearch);
+        var featureDetection = new MenuItem { Header = "_Feature Detection..." };
+        featureDetection.Click += (_, _) => ShowRunPeptideSearchDlg(isFeatureDetection: true);
+        search.Items.Add(featureDetection);
         file.Items.Add(search);
         var importResults = new MenuItem { Header = "_Results..." };
         importResults.Click += (_, _) => ImportResults();
@@ -528,12 +578,14 @@ internal sealed partial class MainWindow : Window
         importPeakBoundaries.Click += async (_, _) => await ImportPeakBoundariesAsync();
         import.Items.Add(importPeakBoundaries);
         var importPeptideSearch = new MenuItem { Header = "_Peptide Search..." };
-        importPeptideSearch.Click += (_, _) => ShowImportPeptideSearchDlg();
+        importPeptideSearch.Click += (_, _) => ShowImportPeptideSearchDlg(FileUI.PeptideSearchWizardDlg.Workflow.dda);
         import.Items.Add(importPeptideSearch);
         var importFasta = new MenuItem { Header = "_FASTA..." };
         importFasta.Click += async (_, _) => await ImportFastaAsync();
         import.Items.Add(importFasta);
         var fileCommands = new Menus.FileCommands(this);
+        import.Items.Add(fileCommands.ImportAssayLibraryItem());
+        import.Items.Add(fileCommands.ImportTransitionListItem());
         import.Items.Add(fileCommands.ImportDocumentItem());
         import.Items.Add(fileCommands.ImportAnnotationsItem());
         import.Items.Add(fileCommands.ImportLayoutItem());
@@ -542,11 +594,14 @@ internal sealed partial class MainWindow : Window
         exportReport.Click += (_, _) => ShowExportReportDialog();
         var export = new MenuItem { Header = "_Export" };
         var exportTransitionList = new MenuItem { Header = "_Transition List..." };
-        exportTransitionList.Click += (_, _) => ShowExportTransitionListDlg();
+        exportTransitionList.Click += (_, _) => ShowExportMethodDlg(ExportFileType.List);
         export.Items.Add(exportTransitionList);
         var exportIsolationList = new MenuItem { Header = "_Isolation List..." };
         exportIsolationList.Click += (_, _) => ShowExportIsolationListDlg();
         export.Items.Add(exportIsolationList);
+        var exportMethod = new MenuItem { Header = "_Method..." };
+        exportMethod.Click += (_, _) => ShowExportMethodDlg(ExportFileType.Method);
+        export.Items.Add(exportMethod);
         export.Items.Add(exportReport);
         export.Items.Add(fileCommands.ExportChromatogramsItem());
         var exportMProphetFeatures = new MenuItem { Header = "m_Prophet Features..." };
@@ -592,7 +647,8 @@ internal sealed partial class MainWindow : Window
         setStandardType.Items.Add(new MenuItem { Header = "None" });
         setStandardType.SubmenuOpened += (_, _) => TargetsMenu.FillStandardTypeMenu(setStandardType);
         edit.Items.Add(setStandardType);
-        edit.Items.Add(CommandItem("_Modify Peptide...", null, ModifyPeptide));
+        _modifyTargetItem.Click += async (_, _) => await ModifySelected();
+        edit.Items.Add(_modifyTargetItem);
         edit.Items.Add(CommandItem("Uni_que Peptides...", null, () => _ = ShowUniquePeptidesDlg()));
         edit.Items.Add(CommandItem("Edit Spectrum Fi_lter...", null, () => EditUI.EditSpectrumFilterDlg.EditSpectrumFilter(this)));
         edit.Items.Add(new Separator());
@@ -684,6 +740,8 @@ internal sealed partial class MainWindow : Window
             showToolBar.IsChecked = _toolbar.IsVisible;
             showStatusBar.IsChecked = _statusBar.IsVisible;
         };
+        view.Items.Add(CreateUserInterfaceMenu());
+        view.Items.Add(new Separator());
         view.Items.Add(showToolBar);
         view.Items.Add(showStatusBar);
 
@@ -708,7 +766,8 @@ internal sealed partial class MainWindow : Window
         settings.SubmenuOpened += (_, _) => integrateAll.IsChecked = IsIntegrateAll;
         settings.Items.Add(integrateAll);
         menu.Items.Add(settings);
-        menu.Items.Add(CreateToolsMenu());
+        menu.Items.Add(_toolsMenu.CreateMenu(LiveReportItem("_Immediate Window", IMMEDIATE_WINDOW_ID, "Immediate Window",
+            _toolsMenu.CreateImmediateWindow)));
         menu.Items.Add(new Menus.HelpMenu(this).CreateMenu());
         return menu;
     }
@@ -809,7 +868,7 @@ internal sealed partial class MainWindow : Window
     /// on Insert the proteins or peptides listed go into the document, as one change, and the first protein,
     /// or the protein or peptide list the peptides went into, is selected.
     /// </summary>
-    private void ShowPasteDlg(EditUI.PasteDlg.TABS tab)
+    public void ShowPasteDlg(EditUI.PasteDlg.TABS tab)
     {
         if (Document == null)
             CreateNewDocument();
@@ -856,16 +915,16 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// File > Export > Transition List, as SkylineWindow.ShowExportMethodDialog for a transition list.
+    /// File > Export > Transition List and Method, as SkylineWindow.ShowExportMethodDialog.
     /// </summary>
-    private void ShowExportTransitionListDlg()
+    private void ShowExportMethodDlg(ExportFileType fileType)
     {
         if (Document is not { } document || document.MoleculeTransitionCount == 0)
         {
             _ = MessageDialog.ShowAsync(this, "The document must contain targets for which to export a method.", AppName);
             return;
         }
-        _ = new FileUI.ExportMethodDlg(this, document).ShowDialog<bool>(this);
+        _ = new FileUI.ExportMethodDlg(this, document, fileType).ShowDialog<bool>(this);
     }
 
     /// <summary>
@@ -896,7 +955,7 @@ internal sealed partial class MainWindow : Window
             _status.Text = "Open a Skyline document with File > Open.";
             return;
         }
-        var dlg = new SettingsUI.PeptideSettingsUI(document, ModeUI) { FileDialogs = FileDialogs, DocumentContainer = DocumentContainer };
+        var dlg = new SettingsUI.PeptideSettingsUI(document, ModeUI) { FileDialogs = FileDialogs, DocumentContainer = DocumentContainer, MainWindow = this };
         dlg.ShowDialog<pwiz.Skyline.Model.DocSettings.PeptideSettings?>(this).ContinueWith(task =>
         {
             var peptideSettings = task.Result;
@@ -1021,46 +1080,10 @@ internal sealed partial class MainWindow : Window
         return true;
     }
 
-    /// <summary>
-    /// Tools: the external tools installed in this Skyline, which include the AI Connector once it is
-    /// installed, and installing one from its zip file. Rebuilt each time it opens.
-    /// </summary>
-    private MenuItem CreateToolsMenu()
+    /// <summary>Tools > Immediate Window.</summary>
+    public void ShowImmediateWindow()
     {
-        _toolsMenu.Items.Add(new MenuItem());   // Lets the menu open; replaced on opening
-        _toolsMenu.SubmenuOpened += (_, _) => FillToolsMenu(_shiftHeld);
-        return _toolsMenu;
-    }
-
-    private void FillToolsMenu(bool showHiddenTools)
-    {
-        _toolsMenu.Items.Clear();
-        foreach (var tool in Settings.Default.ToolList.Where(tool => showHiddenTools || !tool.Hidden))
-        {
-            var item = new MenuItem { Header = tool.DisplayTitle };
-            var toolDescription = tool;
-            item.Click += (_, _) => RunTool(toolDescription);
-            _toolsMenu.Items.Add(item);
-        }
-        if (_toolsMenu.Items.Count > 0)
-            _toolsMenu.Items.Add(new Separator());
-        var install = new MenuItem { Header = "_Install Tool from File..." };
-        install.Click += (_, _) => InstallToolFromFile();
-        _toolsMenu.Items.Add(install);
-    }
-
-    private void RunTool(ToolDescription tool)
-    {
-        // Off the UI thread: the tool may need a .NET runtime downloaded first
-        var state = _state!;
-        var launcher = new ToolLauncher(() => state);
-        var progressMonitor = new StatusBarProgressMonitor(this);
-        Task.Run(() => launcher.Run(tool, progressMonitor)).ContinueWith(task =>
-        {
-            _status.Text = task.Exception == null
-                ? "Started " + tool.DisplayTitle
-                : "Failed to start " + tool.DisplayTitle + ": " + task.Exception.GetBaseException().Message;
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+        ShowLiveReport(IMMEDIATE_WINDOW_ID, "Immediate Window", _toolsMenu.CreateImmediateWindow);
     }
 
     /// <summary>File > Export > Report..., as Skyline's ShowExportReportDialog.</summary>
@@ -1204,7 +1227,7 @@ internal sealed partial class MainWindow : Window
     /// File > Import > Peptide Search..., as SkylineWindow.ShowImportPeptideSearchDlg: the wizard needs a saved
     /// document, since the library it builds and the results it imports go beside its file.
     /// </summary>
-    private void ShowImportPeptideSearchDlg()
+    public void ShowImportPeptideSearchDlg(FileUI.PeptideSearchWizardDlg.Workflow workflow)
     {
         if (Document == null || DocumentContainer is not { } container)
             return;
@@ -1213,23 +1236,24 @@ internal sealed partial class MainWindow : Window
             _ = MessageDialog.ShowAsync(this, "You must save this document before importing a peptide search.", AppName);
             return;
         }
-        new FileUI.ImportPeptideSearchDlg(this, container, documentPath) { FileDialogs = FileDialogs }.ShowDialog(this);
+        new FileUI.ImportPeptideSearchDlg(this, container, documentPath, workflow) { FileDialogs = FileDialogs }.ShowDialog(this);
     }
 
     /// <summary>
     /// File > Search > Run Peptide Search, as SkylineWindow.ShowRunPeptideSearchDlg: the search, its library and its
-    /// results go beside the saved document's file.
+    /// results go beside the saved document's file. Its DIA-NN Search starts with that engine chosen, and its Feature
+    /// Detection finds features rather than peptides.
     /// </summary>
-    private void ShowRunPeptideSearchDlg()
+    private void ShowRunPeptideSearchDlg(bool isFeatureDetection = false, SearchEngine? directDiaSearchEngine = null)
     {
         if (Document == null || DocumentContainer is not { } container)
             return;
         if (DocumentFilePath is not { } documentPath)
-            _ = MessageDialog.ShowAsync(this, "You must save this document before running a peptide search.", AppName);
+            _ = MessageDialog.ShowAsync(this, "You must save this document before " + (isFeatureDetection ? "performing feature detection." : "running a peptide search."), AppName);
         else if (!Document.IsLoaded)
-            _ = MessageDialog.ShowAsync(this, "The document must be fully loaded before running a peptide search.", AppName);
+            _ = MessageDialog.ShowAsync(this, "The document must be fully loaded before " + (isFeatureDetection ? "performing feature detection." : "running a peptide search."), AppName);
         else
-            new FileUI.RunPeptideSearchDlg(this, container, documentPath) { FileDialogs = FileDialogs }.ShowDialog(this);
+            new FileUI.RunPeptideSearchDlg(this, container, documentPath, isFeatureDetection, directDiaSearchEngine) { FileDialogs = FileDialogs }.ShowDialog(this);
     }
 
     /// <summary>
@@ -1340,7 +1364,7 @@ internal sealed partial class MainWindow : Window
     /// Edit > Insert > Transition List, as Skyline's: waits for a transition list to be pasted, then imports it
     /// as <see cref="ImportMassList"/> does.
     /// </summary>
-    private void ShowInsertTransitionListDlg()
+    public void ShowInsertTransitionListDlg()
     {
         if (Document == null)
             CreateNewDocument();
@@ -1364,9 +1388,9 @@ internal sealed partial class MainWindow : Window
     /// on OK adds its targets to the document after the selected one, as one change, and selects the first
     /// added. For new molecules whose transitions the document's settings would choose otherwise, it offers
     /// that, as SkylineWindow.HandleSmallMoleculeAutomanage does. For iRT values and library intensities in the
-    /// list, it makes the offers of <see cref="FileUI.MassListLibraryImport"/>.
+    /// list, it makes the offers of <see cref="FileUI.MassListLibraryImport"/>, or for an assay library adds them unasked.
     /// </summary>
-    internal async void ImportMassList(MassListInputs inputs, string description)
+    internal async void ImportMassList(MassListInputs inputs, string description, bool isAssayLibrary = false)
     {
         if (Document is not { } docCurrent)
             return;
@@ -1383,7 +1407,7 @@ internal sealed partial class MainWindow : Window
         }
         if (importer == null)
             return;
-        var dlg = new FileUI.ImportTransitionListColumnSelectDlg(importer, docCurrent, insertPath);
+        var dlg = new FileUI.ImportTransitionListColumnSelectDlg(importer, docCurrent, insertPath, isAssayLibrary);
         if (await dlg.ShowDialog<FileUI.TransitionListImport?>(this) is not { } import || ReferenceEquals(import.Document, docCurrent))
             return;
         var docNew = import.Document;
@@ -1398,13 +1422,19 @@ internal sealed partial class MainWindow : Window
             if (answer != MessageResult.No)
                 docNew = offer.ManagedDocument;
         }
-        var libraryImport = new FileUI.MassListLibraryImport(this, import, docNew);
+        if (isAssayLibrary && Menus.FileCommands.GetMissingFromAssayLibrary(import) is { } missing)
+        {
+            _ = MessageDialog.ShowAsync(this, missing, AppName);
+            return;
+        }
+        var libraryImport = new FileUI.MassListLibraryImport(this, import, docNew, isAssayLibrary);
         if (await libraryImport.OfferAsync())
-            AddMassList(import, libraryImport, docCurrent, description);
+            AddMassList(import, libraryImport, docCurrent, description, inputs.InputFilename, isAssayLibrary);
     }
 
     /// <summary>The document with an imported transition list's targets, as one change, and the first added selected.</summary>
-    private void AddMassList(FileUI.TransitionListImport import, FileUI.MassListLibraryImport libraryImport, SrmDocument docCurrent, string description)
+    private void AddMassList(FileUI.TransitionListImport import, FileUI.MassListLibraryImport libraryImport, SrmDocument docCurrent, string description,
+        string? inputPath, bool isAssayLibrary)
     {
         var docNew = libraryImport.Document;
         if (!ReferenceEquals(Document, docCurrent))
@@ -1420,16 +1450,22 @@ internal sealed partial class MainWindow : Window
                     docPair.NewDoc.MoleculeTransitionCount - docPair.OldDoc.MoleculeTransitionCount),
                 string.Format(SkylineResources.SkylineWindow_ImportMassList_Columns_identified_as__0_,
                     TextUtil.ToCsvLine(import.ColumnTypes.Select(columnType => "'" + columnType + "'"))),
-                import.ListText,
+                // The text of a file may be too much for the audit log
+                string.IsNullOrEmpty(inputPath) ? import.ListText : null,
             };
             var entryCreators = new pwiz.Skyline.Model.AuditLog.AuditLogEntryCreatorList();
-            if (libraryImport.IsLibraryCreated)
+            if (libraryImport.IsLibraryCreated && !isAssayLibrary)
             {
                 entryCreators.Add(new pwiz.Skyline.Model.AuditLog.MessageInfo(
                     pwiz.Skyline.Model.AuditLog.MessageType.imported_spectral_library_intensities, docPair.NewDocumentType));
             }
-            return pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSingleMessageEntry(
-                new pwiz.Skyline.Model.AuditLog.MessageInfo(pwiz.Skyline.Model.AuditLog.MessageType.imported_transition_list, docPair.NewDocumentType),
+            var messageInfo = string.IsNullOrEmpty(inputPath)
+                ? new pwiz.Skyline.Model.AuditLog.MessageInfo(pwiz.Skyline.Model.AuditLog.MessageType.imported_transition_list, docPair.NewDocumentType)
+                : new pwiz.Skyline.Model.AuditLog.MessageInfo(isAssayLibrary
+                        ? pwiz.Skyline.Model.AuditLog.MessageType.imported_assay_library_from_file
+                        : pwiz.Skyline.Model.AuditLog.MessageType.imported_transition_list_from_file,
+                    docPair.NewDocumentType, pwiz.Skyline.Model.AuditLog.AuditLogPath.Create(inputPath));
+            return pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSingleMessageEntry(messageInfo,
                 TextUtil.LineSeparate(extraInfo.Where(info => !string.IsNullOrEmpty(info)))).Merge(docPair, entryCreators);
         });
         libraryImport.UpdateSettingsLists();
@@ -1489,7 +1525,7 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>File > Import > FASTA..., as SkylineWindow.importFASTAMenuItem_Click.</summary>
-    private async Task ImportFastaAsync()
+    public async Task ImportFastaAsync()
     {
         if (Document == null)
         {
@@ -1878,8 +1914,17 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Edit > Modify Peptide, as SkylineWindow.ModifyPeptide for a peptide: its modifications, chosen in an
-    /// <see cref="EditPepModsDlg"/>. A small molecule is not modified here.
+    /// Edit > Modify, as EditMenu.modifyPeptideMenuItem_Click: the selected small molecule, precursor or product ion,
+    /// or the peptide the selected node is or is in.
+    /// </summary>
+    internal async Task ModifySelected()
+    {
+        if (_tree.SelectedNode is { } node && !await new Menus.MoleculeCommands(this).Modify(node.Path))
+            ModifyPeptide();
+    }
+
+    /// <summary>
+    /// As SkylineWindow.ModifyPeptide for a peptide: its modifications, chosen in an <see cref="EditPepModsDlg"/>.
     /// </summary>
     private void ModifyPeptide()
     {
@@ -1951,6 +1996,26 @@ internal sealed partial class MainWindow : Window
             Settings.Default.SequenceTreeExpandPeptides = true;
         if (depth >= 3)
             Settings.Default.SequenceTreeExpandPrecursors = true;
+    }
+
+    /// <summary>Expand Selection of the Targets tree, for depths as those of Edit > Expand All, and 0 to collapse.</summary>
+    internal void ExpandSelection(int depth)
+    {
+        int count = _tree.SelectedNodes.Sum(node => CountDescendants(node.DocNode, node.Depth, depth));
+        if (count > MAX_PEPTIDE_EXPANSION)
+        {
+            _ = MessageDialog.ShowAsync(this, string.Format(CultureInfo.CurrentCulture,
+                "Expanding the selection would show {0} targets, which exceeds the limit of {1}.", count, MAX_PEPTIDE_EXPANSION), AppName);
+            return;
+        }
+        _tree.ExpandSelection(depth);
+    }
+
+    private static int CountDescendants(DocNode docNode, int nodeDepth, int depth)
+    {
+        return nodeDepth >= depth || docNode is not DocNodeParent parent
+            ? 0
+            : parent.Children.Sum(child => 1 + CountDescendants(child, nodeDepth + 1, depth));
     }
 
     // As TreeViewMS's text factors
@@ -2028,7 +2093,7 @@ internal sealed partial class MainWindow : Window
     /// Edit > Edit Note, as SkylineWindow.EditNote: the note, color and annotations an <see cref="EditNoteDlg"/>
     /// gives the selected targets, as one change of the document.
     /// </summary>
-    private void EditNote()
+    internal void EditNote()
     {
         if (Document is not { } document || _tree.SelectedNode is not { } selectedNode)
             return;
@@ -2245,39 +2310,6 @@ internal sealed partial class MainWindow : Window
             ShowResultsGrid();
     }
 
-    private void InstallToolFromFile()
-    {
-        FileDialogs.ShowOpenFileDialog(this, new FileDialogOptions
-        {
-            Filter = TextUtil.FileDialogFiltersAll(TextUtil.FileDialogFilter("Zip Files", ToolDescription.EXT_INSTALL)),
-        }).ContinueWith(task =>
-        {
-            if (task.Result is not { } path)
-                return;
-            (IList<ToolDescription> Tools, IList<string> Messages) installed;
-            try
-            {
-                installed = new ZipToolInstaller().Install(path);
-            }
-            catch (Exception e)
-            {
-                _status.Text = "Failed to install " + Path.GetFileName(path) + ": " + e.Message;
-                return;
-            }
-            string installedText = installed.Messages.Count > 0
-                ? string.Join(" ", installed.Messages)
-                : "Installed " + Path.GetFileName(path);
-            _status.Text = installedText;
-            var progressMonitor = new StatusBarProgressMonitor(this);
-            Task.Run(() => ZipToolInstaller.UpdateDotNetRuntimes(installed.Tools, progressMonitor)).ContinueWith(update =>
-            {
-                _status.Text = update.Exception == null
-                    ? installedText
-                    : installedText + " The .NET runtime it needs could not be downloaded (" +
-                      update.Exception.GetBaseException().Message + "). Skyline will try again when you run the tool.";
-            }, TaskScheduler.FromCurrentSynchronizationContext());
-        }, TaskScheduler.FromCurrentSynchronizationContext());
-    }
     /// <summary>View > Live Reports, with Skyline's items in Skyline's order.</summary>
     private MenuItem CreateLiveReportsMenu()
     {
@@ -2310,6 +2342,8 @@ internal sealed partial class MainWindow : Window
                                            "Peak Areas - CV 2D Histogram", () => new AreaCVHistogram2DView()));
         peakAreas.Items.Add(LiveReportItem("Relative _Abundance", "GraphSummary:PeakAreaRelativeAbundance",
                                            "Peak Areas - Relative Abundance", () => new RelativeAbundanceView()));
+        peakAreas.Items.Add(LiveReportItem("Relative Abundance _Comparison", "GraphSummary:PeakAreaAbundanceComparison",
+                                           "Peak Areas - Relative Abundance Comparison", () => new AbundanceComparisonView()));
         return peakAreas;
     }
 
@@ -2435,8 +2469,8 @@ internal sealed partial class MainWindow : Window
         return transitions;
     }
 
-    // Draws the graphs and reports again after a change of the settings they are drawn by
-    private void RefreshViews()
+    /// <summary>Draws the graphs and reports again after a change of the settings they are drawn by.</summary>
+    public void RefreshViews()
     {
         if (_state != null)
             SetState(_state);
@@ -2620,6 +2654,26 @@ internal sealed partial class MainWindow : Window
                 chromatogram.SelectedSpectrum = SelectedSpectrum;
                 _chromatogramGraphs.Add(dockable);
             }
+            // As SkylineWindow.SynchMzScaleToolStripMenuItemClick: the spectra which can share an m/z range
+            if (view is GraphSpectrum { Graph: LibraryMatchView libraryMatch })
+            {
+                libraryMatch.CanSynchronizeMz = () => FullScanGraph != null;
+                libraryMatch.MzRangeChanged += () =>
+                {
+                    if (Settings.Default.SyncMZScale && libraryMatch.MzRange is { } range)
+                        FullScanGraph?.SetMzRange(range);
+                };
+            }
+            if (view is GraphFullScan fullScan)
+            {
+                fullScan.CanSynchronizeMz = () => LibraryMatchGraph != null;
+                fullScan.SharedMzRange = () => Settings.Default.SyncMZScale ? LibraryMatchGraph?.MzRange : null;
+                fullScan.MzRangeChanged += () =>
+                {
+                    if (Settings.Default.SyncMZScale && fullScan.MzRange is { } range)
+                        LibraryMatchGraph?.SetMzRange(range);
+                };
+            }
             if (view is GroupComparisonView groupComparison)
             {
                 groupComparison.ShowGraphRequested += ShowFoldChangeBarGraph;
@@ -2718,6 +2772,9 @@ internal sealed partial class MainWindow : Window
         if (_liveReports.TryGetValue(FULL_SCAN_GRAPH, out var entry))
             _factory.CloseDockable(entry.Dockable);
     }
+
+    private LibraryMatchView? LibraryMatchGraph =>
+        _liveReports.Values.Select(entry => entry.View).OfType<GraphSpectrum>().FirstOrDefault()?.Graph as LibraryMatchView;
 
     /// <summary>The Full Scan window, or null when it is not open.</summary>
     public GraphFullScan? FullScanGraph =>
@@ -3217,6 +3274,7 @@ internal sealed partial class MainWindow : Window
     private void SetState(LiveReportState state)
     {
         _state = state;
+        _tree.ReplicateIndex = state.ReplicateIndex;
         UpdateNodeCounts(state.Document, state.Selection.FirstOrDefault());
         // The chromatogram graphs mark the spectrum the Library Match view shows, so it is updated first
         _liveReports.Values.Select(entry => entry.View).OfType<GraphSpectrum>().FirstOrDefault()?.Update(state);
@@ -3265,7 +3323,7 @@ internal sealed partial class MainWindow : Window
 
     private sealed record RecentFile(string Path);
 
-    private async Task OpenWithDialogAsync()
+    public async Task OpenWithDialogAsync()
     {
         if (!await ConfirmDiscardChangesAsync())
             return;
@@ -3279,6 +3337,13 @@ internal sealed partial class MainWindow : Window
                 SrmDocumentSharing.FILTER_SHARING),
         });
         if (path != null)
+            await OpenAsync(path);
+    }
+
+    /// <summary>Opens a document in place of the one open, unless the user keeps its changes.</summary>
+    public async Task OpenFileAsync(string path)
+    {
+        if (await ConfirmDiscardChangesAsync())
             await OpenAsync(path);
     }
 
@@ -3345,6 +3410,9 @@ internal sealed partial class MainWindow : Window
     /// <summary>True when the document has changes since it was opened or saved. UI thread only.</summary>
     public bool Dirty => Document != null && Document.UserRevisionIndex != _savedRevisionIndex;
 
+    /// <summary>The format of the document's file, or null when the document has changes or no file. UI thread only.</summary>
+    public DocumentFormat? GetFileFormatOnDisk() => !Dirty && DocumentFilePath != null ? _savedDocumentFormat : null;
+
     /// <summary>What Undo and Redo would take back or make again, as the JSON tool service lists them. UI thread only.</summary>
     public DocumentHistory History => _history;
 
@@ -3364,6 +3432,7 @@ internal sealed partial class MainWindow : Window
         UpdateModeUI(document, path != null);
         _history.Clear();
         _savedRevisionIndex = document.UserRevisionIndex;
+        _savedDocumentFormat = document.FormatVersion;
         _tree.Roots = nodes;
         ShowProperties(null);
         SetReplicates(document);
@@ -3629,13 +3698,18 @@ internal sealed partial class MainWindow : Window
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
-    private async Task NewDocumentAsync()
+    /// <summary>File > New. Gives false when the user keeps the changes of the document open.</summary>
+    public async Task<bool> NewDocumentAsync()
     {
         if (!await ConfirmDiscardChangesAsync())
-            return;
+            return false;
         CreateNewDocument();
         _status.Text = "New document";
+        return true;
     }
+
+    /// <summary>File > Start: the page of recent files, ways to start a document and tutorials.</summary>
+    public Task ShowStartPage() => new StartPage(this).ShowDialog(this);
 
     /// <summary>
     /// Where the background proteome manager looks up protein details it cannot read from a protein's
@@ -3687,7 +3761,7 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>Saves the document to its file, or asks for one for a document never saved. False if not saved.</summary>
-    private async Task<bool> SaveAsync()
+    public async Task<bool> SaveAsync()
     {
         if (Document == null)
             return false;
@@ -3744,6 +3818,7 @@ internal sealed partial class MainWindow : Window
         Dispatcher.UIThread.Invoke(() =>
         {
             _savedRevisionIndex = saved.UserRevisionIndex;
+            _savedDocumentFormat = DocumentFormat.CURRENT;
             if (_documentContainer != null)
             {
                 _documentContainer.DocumentFilePath = path;
@@ -3779,7 +3854,7 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>Asks whether to save unsaved changes before they would be lost; false to keep them open.</summary>
-    private async Task<bool> ConfirmDiscardChangesAsync()
+    public async Task<bool> ConfirmDiscardChangesAsync()
     {
         if (!Dirty)
             return true;

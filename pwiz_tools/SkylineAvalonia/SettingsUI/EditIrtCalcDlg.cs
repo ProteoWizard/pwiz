@@ -43,9 +43,8 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 /// Edit iRT Calculator, as Skyline's EditIrtCalcDlg: the name, the iRT database file, created or opened, the
 /// standard peptides, chosen from the iRT standards or calibrated from the document's results, and the other
 /// peptides with their iRT values, each a grid the user can type or paste into. OK saves the peptides to the
-/// database and closes with the calculator, or null when cancelled. Recalibrating the standards (Edit current),
-/// Choose Standards, Add Results, Spectral Library and iRT Database, and the redundant values' histories are not
-/// here yet.
+/// database and closes with the calculator, or null when cancelled. Choose Standards, adding an iRT database and
+/// the redundant values' histories are not here yet.
 /// </summary>
 internal sealed class EditIrtCalcDlg : Window
 {
@@ -224,7 +223,7 @@ internal sealed class EditIrtCalcDlg : Window
                 if (chosen == ADD_ITEM)
                     AddStandard();
                 else
-                    ShowError("Editing the current iRT standard is not supported yet.");
+                    EditCurrentStandard();
             });
             return;
         }
@@ -237,27 +236,76 @@ internal sealed class EditIrtCalcDlg : Window
     }
 
     /// <summary>
-    /// Calibrate, as EditIrtCalcDlg.Calibrate: with no other peptides yet, a new standard calibrated from the results.
+    /// Calibrate, as EditIrtCalcDlg.Calibrate: with no other peptides yet, a new standard calibrated from the results,
+    /// and otherwise the current one recalibrated, with the other peptides.
     /// </summary>
     private void Calibrate()
     {
         if (_libraryPeptides.Count == 0)
             AddStandard();
         else
-            ShowError("Recalibrating the iRT standard is not supported yet.");
+            EditCurrentStandard();
     }
 
-    /// <summary>A new standard from a <see cref="CalibrateIrtDlg"/>, added to the iRT standards and chosen.</summary>
-    private void AddStandard()
+    /// <summary>
+    /// A new standard, added to the iRT standards and chosen: from a <see cref="CalibrateIrtDlg"/>, or the peptides
+    /// already in the calculator, which a <see cref="UseCurrentCalculatorDlg"/> offers when they are no known standard.
+    /// </summary>
+    private async void AddStandard()
     {
-        new CalibrateIrtDlg(_document, StandardList.ToList()).ShowDialog<IrtStandard?>(this).ContinueWith(task =>
+        if (_standardPeptides.Count > 0 && SelectedStandard is { IsEmpty: true })
         {
-            if (task.Result is not { } standard)
+            var choice = await new UseCurrentCalculatorDlg(StandardList).ShowDialog<NewIrtStandardChoice?>(this);
+            if (choice == null)
                 return;
-            Settings.Default.IrtStandardList = (IrtStandardList)Settings.Default.IrtStandardList.ChangeItemsWith(items => items.Add(standard));
-            LoadStandards(standard.GetKey());
-            SetStandardPeptides(standard.Peptides);
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+            if (choice.CurrentPeptidesName is { } name)
+            {
+                AddStandard(new IrtStandard(name, null, null, _standardPeptides));
+                return;
+            }
+        }
+        if (await new CalibrateIrtDlg(_document, StandardList.ToList()).ShowDialog<IrtStandard?>(this) is { } standard)
+            AddStandard(standard);
+    }
+
+    private void AddStandard(IrtStandard standard)
+    {
+        Settings.Default.IrtStandardList = (IrtStandardList)Settings.Default.IrtStandardList.ChangeItemsWith(items => items.Add(standard));
+        LoadStandards(standard.GetKey());
+        SetStandardPeptides(standard.Peptides);
+    }
+
+    /// <summary>
+    /// As comboStandards_SelectedIndexChanged for Edit current: recalibrates the standard chosen and the other peptides
+    /// with it. A built-in standard stays as it is, and a copy is recalibrated.
+    /// </summary>
+    private async void EditCurrentStandard()
+    {
+        if (SelectedStandard is not { } current)
+            return;
+        var standards = StandardList;
+        bool isCopy = IrtStandard.ALL.Any(standard => Equals(standard.Name, current.Name));
+        var edit = !isCopy ? current : new IrtStandard(
+            Helpers.GetUniqueName(current.Name, standards.Select(standard => standard.Name).ToArray()), null, null, _standardPeptides);
+        var edited = await new CalibrateIrtDlg(_document, standards.ToList(), edit, _libraryPeptides).ShowDialog<IrtStandard?>(this);
+        if (edited == null)
+            return;
+        ShowPeptides(_gridLibrary, _libraryPeptides);
+        if (isCopy)
+        {
+            AddStandard(edited);
+            return;
+        }
+        Settings.Default.IrtStandardList = (IrtStandardList)Settings.Default.IrtStandardList.ChangeItemsWith(items =>
+        {
+            int index = items.IndexOf(current);
+            if (index >= 0)
+                items[index] = edited;
+            else
+                items.Add(edited);
+        });
+        LoadStandards(edited.GetKey());
+        SetStandardPeptides(edited.Peptides);
     }
 
     private void SetStandardPeptides(IEnumerable<DbIrtPeptide> peptides)

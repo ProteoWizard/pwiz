@@ -69,11 +69,11 @@ internal sealed class ImportTransitionListColumnSelectDlg : Window
     private readonly CheckBox _associateProteins = new() { Content = "Associate proteins" };
     private bool _updating;
 
-    public ImportTransitionListColumnSelectDlg(MassListImporter importer, SrmDocument document, IdentityPath? insertPath)
+    public ImportTransitionListColumnSelectDlg(MassListImporter importer, SrmDocument document, IdentityPath? insertPath, bool isAssayLibrary = false)
     {
         _document = document;
-        _selections = new TransitionListColumnSelections(importer, document, insertPath, false);
-        Title = "Import Transition List: Identify Columns";
+        _selections = new TransitionListColumnSelections(importer, document, insertPath, isAssayLibrary);
+        Title = isAssayLibrary ? "Import Assay Library: Identify Columns" : "Import Transition List: Identify Columns";
         Width = 777;
         Height = 424;
         MinWidth = 520;

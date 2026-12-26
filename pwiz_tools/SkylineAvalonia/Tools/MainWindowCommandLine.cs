@@ -169,4 +169,25 @@ internal sealed class MainWindowCommandLine : CommandLine
             _cancellationToken.WaitHandle.WaitOne(LOADED_POLL_MILLIS);
         }
     }
+
+    /// <summary>Shows how far a command has got as the progress of its job, and cancels it when the job is.</summary>
+    public sealed class JobProgress : IProgressMonitor
+    {
+        private readonly BackgroundJob _job;
+
+        public JobProgress(BackgroundJob job)
+        {
+            _job = job;
+        }
+
+        public bool IsCanceled => _job.IsCancellationRequested;
+
+        public bool HasUI => true;
+
+        public UpdateProgressResponse UpdateProgress(IProgressStatus status)
+        {
+            _job.UpdateProgress(status.Message, status.PercentComplete);
+            return IsCanceled ? UpdateProgressResponse.cancel : UpdateProgressResponse.normal;
+        }
+    }
 }

@@ -31,6 +31,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Results;
 using pwiz.SkylineAvalonia.Controls;
 
 namespace pwiz.SkylineAvalonia;
@@ -49,6 +50,9 @@ internal sealed class TargetTree : UserControl
     private readonly ListBox _list = new() { SelectionMode = SelectionMode.Multiple };
     private readonly AvaloniaList<TargetNode> _rows = new();
     private IReadOnlyList<TargetNode> _roots = Array.Empty<TargetNode>();
+    private int _replicateIndex;
+    private bool _showBestReplicate;
+    private NormalizeOption? _normalizeOption;
     // Over the row of the node being renamed
     private readonly TextBox _rename = new()
     {
@@ -140,10 +144,57 @@ internal sealed class TargetTree : UserControl
         get => _roots;
         set
         {
+            // As SequenceTree: another document starts with the ratios to its first standard
+            if (value.Count > 0 && (_roots.Count == 0 || !ReferenceEquals(value[0].Display.DocumentId, _roots[0].Display.DocumentId)))
+                _normalizeOption = null;
             _roots = value;
             _rows.Clear();
             _rows.AddRange(value);
+            ChangeDisplay();
         }
+    }
+
+    /// <summary>The replicate whose results the nodes show, unless they show the best of each peptide.</summary>
+    public int ReplicateIndex
+    {
+        get => _replicateIndex;
+        set
+        {
+            _replicateIndex = value;
+            ChangeDisplay();
+        }
+    }
+
+    /// <summary>Whether the nodes show the results of the best replicate of each peptide.</summary>
+    public bool ShowBestReplicate
+    {
+        get => _showBestReplicate;
+        set
+        {
+            _showBestReplicate = value;
+            ChangeDisplay();
+        }
+    }
+
+    /// <summary>What the ratios of the nodes are to. One the tree cannot show is ignored.</summary>
+    public NormalizeOption? NormalizeOption
+    {
+        get => _roots.Count > 0 ? _roots[0].Display.NormalizeOption : _normalizeOption;
+        set
+        {
+            if (!TargetDisplay.IsSupported(value))
+                return;
+            _normalizeOption = value;
+            ChangeDisplay();
+        }
+    }
+
+    private void ChangeDisplay()
+    {
+        if (_roots.Count == 0 || !_roots[0].Display.Change(_replicateIndex, _showBestReplicate, _normalizeOption))
+            return;
+        foreach (var root in _roots)
+            root.RefreshResults();
     }
 
     /// <summary>
@@ -330,6 +381,28 @@ internal sealed class TargetTree : UserControl
             root.ExpandToDepth(depth);
         ShowExpandedRows();
         Select(selected);
+    }
+
+    /// <summary>
+    /// Shows the selected nodes down to a depth, as SequenceTree.ExpandSelection, so 0 collapses them, 1 shows the
+    /// peptides of the proteins, 2 the precursors and 3 the transitions. The nodes shown are selected with them.
+    /// </summary>
+    public void ExpandSelection(int depth)
+    {
+        var selected = SelectedNodes.ToHashSet();
+        foreach (var node in SelectedNodes.OrderByDescending(node => node.Depth))
+        {
+            if (node.Depth >= depth)
+            {
+                node.IsExpanded = false;
+                continue;
+            }
+            node.ExpandToDepth(depth);
+            node.CollapseFromDepth(depth + 1);
+            selected.UnionWith(VisibleDescendants(node));
+        }
+        ShowExpandedRows();
+        Select(_rows.Where(selected.Contains).ToList());
     }
 
     private void ShowExpandedRows()
@@ -603,6 +676,14 @@ internal sealed class TargetTree : UserControl
                 ToolTip.SetTip(panel, tip);
         });
         panel.Children.Add(expanderSlot);
+        // The mark for the peaks found, which takes no room in a document without results
+        panel.Children.Add(new Image
+        {
+            Width = 16,
+            Height = 16,
+            [!Image.SourceProperty] = new Binding(nameof(TargetNode.PeakIcon)),
+            [!IsVisibleProperty] = new Binding(nameof(TargetNode.PeakIcon)) { Converter = Avalonia.Data.Converters.ObjectConverters.IsNotNull },
+        });
         panel.Children.Add(new Image { Width = 16, Height = 16, [!Image.SourceProperty] = new Binding(nameof(TargetNode.Icon)) });
         // The text, with Skyline's triangle at its top right corner when the node has annotations
         panel.Children.Add(new AnnotatedText

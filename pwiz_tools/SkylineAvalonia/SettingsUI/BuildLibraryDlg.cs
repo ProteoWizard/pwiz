@@ -23,6 +23,9 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using pwiz.BiblioSpec;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model.Irt;
+using pwiz.Skyline.Model.Koina.Models;
+using pwiz.Skyline.Model.Koina;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Util;
@@ -31,14 +34,15 @@ using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Alerts;
 using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.Tools;
+using pwiz.SkylineAvalonia.ToolsUI;
 
 namespace pwiz.SkylineAvalonia.SettingsUI;
 
 /// <summary>
-/// Names a new spectral library and chooses the search results it is built from, as Skyline's BuildLibraryDlg with
-/// the Files data source: first its name and output path, then its input files, each with its score type and
-/// threshold. Finish closes with true and gives the <see cref="Builder"/>, or the library file the user chose to add
-/// as it is; Cancel closes with false. The Koina and Carafe sources, iRT standards and Add Directory are not here yet.
+/// Names a new spectral library and chooses what it is built from, as Skyline's BuildLibraryDlg: first its name,
+/// output path and data source. For search results its input files follow, each with its score type and threshold;
+/// Koina predicts the spectra of the document's precursors. Finish closes with true and gives the <see cref="Builder"/>, or the library file the user chose to add
+/// as it is; Cancel closes with false. The Carafe source and Add Directory are not here yet.
 /// </summary>
 internal sealed class BuildLibraryDlg : Window
 {
@@ -46,6 +50,7 @@ internal sealed class BuildLibraryDlg : Window
     private const string FINISH_TEXT = "Finish";
 
     private readonly SrmDocument _document;
+    private readonly MainWindow _mainWindow;
 
     private readonly TextBox _name = new() { Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBox _path = new() { Width = 400 };
@@ -53,6 +58,16 @@ internal sealed class BuildLibraryDlg : Window
     private readonly CheckBox _keepRedundant = new() { Content = "Keep redundant library", IsChecked = Settings.Default.LibraryKeepRedundant };
     private readonly CheckBox _includeAmbiguousMatches = new() { Content = "Include ambiguous matches" };
     private readonly CheckBox _filter = new() { Content = "Filter for document peptides" };
+
+    private readonly RadioButton _filesSource = new() { Content = "Files", GroupName = "DataSource", IsChecked = true };
+    private readonly RadioButton _koinaSource = new() { Content = "Koina", GroupName = "DataSource" };
+    private readonly ComboBox _collisionEnergy = new()
+    {
+        Name = "ceCombo", ItemsSource = ToolOptionsUI.CollisionEnergies, SelectedItem = Settings.Default.KoinaNCE, MinWidth = 80,
+    };
+    private readonly ComboBox _irtStandards = new() { MinWidth = 220 };
+    private readonly StackPanel _filesOptions = new() { Spacing = 3 };
+    private readonly StackPanel _koinaOptions = new() { Spacing = 3, IsVisible = false };
 
     private readonly BuildLibraryGridView _grid = new();
 
@@ -65,12 +80,13 @@ internal sealed class BuildLibraryDlg : Window
     private string _lastUpdatedFileName = string.Empty;
     private string _lastUpdatedLibName = string.Empty;
 
-    public BuildLibraryDlg(SrmDocument document)
+    public BuildLibraryDlg(MainWindow mainWindow, SrmDocument document)
     {
+        _mainWindow = mainWindow;
         _document = document;
         Title = "Build Library";
         Width = 560;
-        Height = 400;
+        Height = 460;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
@@ -82,12 +98,13 @@ internal sealed class BuildLibraryDlg : Window
         _filter.IsVisible = document.PeptideCount > 0;
         _filter.IsChecked = document.PeptideCount > 0 && Settings.Default.LibraryFilterDocumentPeptides;
 
+        _koinaSource.IsCheckedChanged += async (_, _) => await UpdateDataSource();
         _propertiesPage = CreatePropertiesPage();
         _filesPage = CreateFilesPage();
         _filesPage.IsVisible = false;
 
         _previous.Click += (_, _) => ShowPage(false);
-        _next.Click += (_, _) => OkWizardPage();
+        _next.Click += async (_, _) => await OkWizardPage();
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
         cancel.Click += (_, _) => Close(false);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(8) };
@@ -109,7 +126,7 @@ internal sealed class BuildLibraryDlg : Window
     public FileDialogs FileDialogs { get; set; } = new();
 
     /// <summary>Builds the library as chosen, once closed with Finish.</summary>
-    public BiblioSpecLiteBuilder? Builder { get; private set; }
+    public ILibraryBuilder? Builder { get; private set; }
 
     /// <summary>A file which is a library already, which the user chose to add rather than build one.</summary>
     public string? AddLibraryFile { get; private set; }
@@ -132,12 +149,51 @@ internal sealed class BuildLibraryDlg : Window
         panel.Children.Add(_name);
         panel.Children.Add(new TextBlock { Text = "Output path:", Margin = new Thickness(0, 6, 0, 0) });
         panel.Children.Add(pathRow);
-        panel.Children.Add(new TextBlock { Text = "Action:", Margin = new Thickness(0, 6, 0, 0) });
-        panel.Children.Add(_action);
-        panel.Children.Add(_keepRedundant);
-        panel.Children.Add(_includeAmbiguousMatches);
-        panel.Children.Add(_filter);
+        panel.Children.Add(new TextBlock { Text = "Data source:", Margin = new Thickness(0, 6, 0, 0) });
+        var sources = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        sources.Children.Add(_filesSource);
+        sources.Children.Add(_koinaSource);
+        panel.Children.Add(sources);
+        _filesOptions.Children.Add(new TextBlock { Text = "Action:", Margin = new Thickness(0, 6, 0, 0) });
+        _filesOptions.Children.Add(_action);
+        _filesOptions.Children.Add(_keepRedundant);
+        _filesOptions.Children.Add(_includeAmbiguousMatches);
+        _filesOptions.Children.Add(_filter);
+        panel.Children.Add(_filesOptions);
+        _koinaOptions.Children.Add(new TextBlock { Text = "NCE:", Margin = new Thickness(0, 6, 0, 0) });
+        _koinaOptions.Children.Add(_collisionEnergy);
+        var settings = new Button { Content = "Koina Settings...", Margin = new Thickness(0, 6, 0, 0) };
+        settings.Click += async (_, _) => await new ToolOptionsUI(_mainWindow, true).ShowDialog(this);
+        _koinaOptions.Children.Add(settings);
+        panel.Children.Add(_koinaOptions);
+        panel.Children.Add(new TextBlock { Text = "iRT standard peptides:", Margin = new Thickness(0, 6, 0, 0) });
+        panel.Children.Add(_irtStandards);
+        LoadIrtStandards(true);
         return panel;
+    }
+
+    private IrtStandard ChosenIrtStandard => _irtStandards.SelectedItem as IrtStandard ?? IrtStandard.EMPTY;
+
+    // As BuildLibraryDlg.dataSourceRadioButton_CheckedChanged: only search results can tell which standard was used
+    private void LoadIrtStandards(bool includeAuto)
+    {
+        var chosen = ChosenIrtStandard;
+        var standards = Settings.Default.IrtStandardList.Where(standard => !standard.IsAuto).ToList();
+        if (includeAuto)
+            standards.Insert(Math.Min(1, standards.Count), IrtStandard.AUTO);
+        _irtStandards.ItemsSource = standards;
+        _irtStandards.SelectedItem = standards.FirstOrDefault(standard => Equals(standard, chosen)) ?? standards.FirstOrDefault(standard => standard.IsEmpty);
+    }
+
+    private async Task UpdateDataSource()
+    {
+        bool koina = _koinaSource.IsChecked == true;
+        _filesOptions.IsVisible = !koina;
+        _koinaOptions.IsVisible = koina;
+        _next.Content = koina ? FINISH_TEXT : NEXT_TEXT;
+        LoadIrtStandards(!koina);
+        if (koina)
+            await ToolOptionsUI.CheckKoinaSettings(this, _mainWindow);
     }
 
     private Control CreateFilesPage()
@@ -308,11 +364,50 @@ internal sealed class BuildLibraryDlg : Window
         _next.IsEnabled = !_filesPage.IsVisible || _grid.IsReady;
     }
 
-    private async void OkWizardPage()
+    /// <summary>
+    /// As BuildLibraryDlg.CreateKoinaBuilder: predicts every precursor of the document's peptides which are not decoys.
+    /// Returns null after saying what is wrong.
+    /// </summary>
+    private async Task<ILibraryBuilder?> CreateKoinaBuilder(string name, string outputPath)
+    {
+        var precursors = _document.Peptides.Where(nodePep => !nodePep.IsDecoy)
+            .SelectMany(nodePep => nodePep.TransitionGroups.Select(nodeGroup => (Peptide: nodePep, Precursor: nodeGroup))).ToList();
+        if (precursors.Count == 0)
+        {
+            await MessageDlg.Show(this,
+                pwiz.Skyline.Properties.Resources.BuildLibraryDlg_ValidateBuilder_Add_peptide_precursors_to_the_document_to_build_a_library_from_Koina_predictions_);
+            return null;
+        }
+        await ToolOptionsUI.CheckKoinaSettings(this, _mainWindow);
+        if (!KoinaHelpers.KoinaSettingsValid)
+            return null;
+        try
+        {
+            return new KoinaLibraryBuilder(_document, name, outputPath, () => true, ChosenIrtStandard,
+                precursors.Select(precursor => precursor.Peptide).ToArray(), precursors.Select(precursor => precursor.Precursor).ToArray(),
+                (int)_collisionEnergy.SelectedItem!);
+        }
+        catch (Exception x)
+        {
+            await MessageDlg.Show(this, x.Message);
+            return null;
+        }
+    }
+
+    private async Task OkWizardPage()
     {
         var outputPath = ValidateProperties();
         if (outputPath == null)
             return;
+        if (_koinaSource.IsChecked == true)
+        {
+            Builder = await CreateKoinaBuilder(_name.Text!.Trim(), outputPath);
+            if (Builder == null)
+                return;
+            Settings.Default.LibraryDirectory = Path.GetDirectoryName(outputPath);
+            Close(true);
+            return;
+        }
         if (!_filesPage.IsVisible)
         {
             ShowPage(true);
@@ -331,6 +426,7 @@ internal sealed class BuildLibraryDlg : Window
             KeepRedundant = KeepRedundant,
             ScoreThresholdsByFile = thresholdsByFile,
             Id = Helpers.MakeId(name),
+            IrtStandard = ChosenIrtStandard,
         };
         Settings.Default.LibraryDirectory = Path.GetDirectoryName(outputPath);
         Settings.Default.LibraryKeepRedundant = KeepRedundant;

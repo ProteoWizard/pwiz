@@ -211,7 +211,7 @@ public class PlotView : Panel
         if (FixedYRange is (double fixedBottom, double fixedTop))
             Plot.Axes.SetLimitsY(fixedBottom, fixedTop);
         else if (FitYToVisibleCurves)
-            Plot.Axes.SetLimitsY(0, VisibleYMax(x0, x1));
+            Plot.Axes.SetLimitsY(VisibleYMin(x0, x1), VisibleYMax(x0, x1));
         else if (VisibleBarsYRange(x0, x1) is (double bottom, double top))
             Plot.Axes.SetLimitsY(bottom, top);
         else
@@ -403,6 +403,12 @@ public class PlotView : Panel
             return;
         await using var stream = await file.OpenWriteAsync();
         await stream.WriteAsync(bytes);
+    }
+
+    private double VisibleYMin(double x0, double x1)
+    {
+        return Plot.GetPlottables().OfType<CurvePlot>().Where(c => c.IsVisible)
+            .Select(c => c.MinY(x0, x1)).DefaultIfEmpty(0).Min() * Y_HEADROOM;
     }
 
     private double VisibleYMax(double x0, double x1)
@@ -633,6 +639,12 @@ public class PlotView : Panel
             save.Click += async (_, _) => await SaveImageAsync();
             menu.Items.Add(copy);
             menu.Items.Add(save);
+            if (XRange != null)
+            {
+                var zoomOut = new MenuItem { Header = "Zoom Out" };
+                zoomOut.Click += (_, _) => Unzoom();
+                menu.Items.Add(zoomOut);
+            }
         }
         ExtendContextMenu?.Invoke(menu);
         return menu;
