@@ -25,6 +25,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
+using pwiz.Skyline;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.FileUI;
 using pwiz.Skyline.FileUI.PeptideSearch;
@@ -109,7 +110,7 @@ namespace pwiz.SkylineTestFunctional
 
         private void RunOspreySearches(string ospreyExe)
         {
-            bool hasPackage = TryGetLatestBuildOnTeamCity(out var package);
+            VerifyLatestBuildOnTeamCity();
             PrepareDocument(TestFilesDir.GetTestPath("OspreySearchTest.sky"));
 
             string fastaFilepath = TestFilesDir.GetTestPath("stellar-subset-proteins.fasta");
@@ -119,8 +120,7 @@ namespace pwiz.SkylineTestFunctional
             string workDir = OspreyHelpers.GetWorkDirectory(SkylineWindow.DocumentFilePath);
 
             var dlg = OpenWizardOnSearchSettingsPage(diaFilePaths, fastaFilepath);
-            if (hasPackage)
-                VerifyInstallGate(dlg, package);
+            VerifyInstallGate(dlg);
             OspreyTestUtil.RegisterOsprey(ospreyExe);
 
             // The first run: the library is predicted from the FASTA, with entrapment peptides
@@ -622,62 +622,159 @@ namespace pwiz.SkylineTestFunctional
 
         /// <summary>
         /// The install gate: with Osprey registered at a path that does not exist, leaving the search
-        /// settings page, which chose Osprey, offers the download, and canceling it stays on the page. A developer
-        /// build, as the tests run, offers the latest successful master build; a release the pinned
-        /// one. On TeamCity that package is the one EnsureOsprey just installed in the Tools folder,
-        /// which the gate would register again instead of offering, so it is moved aside for the check.
+        /// settings page, which chose Osprey, offers to download the package the release's manifest
+        /// lists, naming its version and size, and canceling stays on the page. The release folder
+        /// is a test's own, so the gate is checked with or without a network. The package is then
+        /// installed from that folder: checked against the manifest, unpacked in the Tools folder
+        /// in place of an older package, and registered.
         /// </summary>
-        private static void VerifyInstallGate(RunPeptideSearchDlg dlg, FileDownloadInfo package)
+        private void VerifyInstallGate(RunPeptideSearchDlg dlg)
         {
             const string bogusPath = @"C:\__osprey_not_installed__\Osprey.exe";
-            OspreyTestUtil.RegisterOsprey(bogusPath);
-            AssertEx.IsFalse(OspreyHelpers.UsesPinnedPackage);
-            string packageDir = Path.GetDirectoryName(package.ToolPath);
-            string asideDir = packageDir + @"-aside";
-            bool packageInstalled = Directory.Exists(packageDir);
-            if (packageInstalled)
-                Directory.Move(packageDir, asideDir);
+            var version = new Version(OspreyHelpers.OSPREY_VERSION);
+            var checker = new TestPackageChecker(TestFilesDir.GetTestPath(@"OspreyRelease"), version);
+            var createCheckerBefore = OspreyPackage.CreateChecker;
+            string toolsDir = ToolDescriptionHelpers.GetToolsDirectory();
+            string packageDir = Path.Combine(toolsDir, OspreyPackage.GetFolderName(version));
+            string olderDir = Path.Combine(toolsDir, OspreyPackage.GetFolderName(new Version(1, 0, 0, 0)));
+            OspreyPackage.CreateChecker = () => checker;
             try
             {
+                OspreyTestUtil.RegisterOsprey(bogusPath);
                 var downloadPrompt = ShowDialog<MultiButtonMsgDlg>(() => dlg.ClickNextButton());
-                AssertEx.Contains(downloadPrompt.Message, OspreyHelpers.GetPackageVersion(package));
+                AssertEx.AreEqual(string.Format(
+                    SkylineResources.SkylineWindow_EnsureOspreyInstalled_Osprey__0__is_not_installed__Skyline_can_download_it__about__1__MB__to_its_Tools_folder_,
+                    PublishedRelease.GetVersionText(version, TestPackageChecker.COMMIT, true), TestPackageChecker.SIZE_MB), downloadPrompt.Message);
                 OkDialog(downloadPrompt, downloadPrompt.BtnCancelClick);
                 RunUI(() => AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.dda_search_settings_page, dlg.CurrentPage));
+
+                // A file other than the one the manifest lists is not unpacked
+                checker.PublishedSha256 = new string('0', 64);
+                var unpublished = OspreyPackage.Find(null);
+                AssertEx.AreEqual(checker.ZipName, unpublished.ZipName);
+                AssertEx.IsFalse(unpublished.IsInstalled);
+                AssertEx.ThrowsException<IOException>(() => unpublished.Install(new SilentProgressMonitor()));
+                AssertEx.IsFalse(Directory.Exists(packageDir));
+
+                // The listed file is, in place of an older package, and is the Osprey Skyline runs
+                checker.PublishedSha256 = null;
+                var package = OspreyPackage.Find(version);
+                Directory.CreateDirectory(olderDir);
+                RunUI(() => package.Install(new SilentProgressMonitor()));
+                AssertEx.IsTrue(package.IsInstalled);
+                AssertEx.FileExists(package.ToolPath);
+                AssertEx.IsFalse(Directory.Exists(olderDir));
+                AssertEx.AreEqual(package.ToolPath, OspreyHelpers.OspreyBinary);
+                AssertEx.IsTrue(OspreyPackage.IsPackagePath(package.ToolPath));
+                AssertEx.IsFalse(OspreyPackage.IsPackagePath(bogusPath));
+
+                // A release the manifest does not list is not found
+                AssertEx.ThrowsException<IOException>(() => OspreyPackage.Find(new Version(1, 0, 0, 0)));
             }
             finally
             {
-                if (packageInstalled)
-                    Directory.Move(asideDir, packageDir);
+                OspreyPackage.CreateChecker = createCheckerBefore;
+                if (Directory.Exists(packageDir))
+                    Directory.Delete(packageDir, true);
+                if (Directory.Exists(olderDir))
+                    Directory.Delete(olderDir, true);
+            }
+        }
+
+        /// <summary>
+        /// A release folder with one Osprey release in it: a manifest that lists the package
+        /// without a .NET runtime, and that package, a zip file of one folder with a stand-in
+        /// Osprey.exe.
+        /// </summary>
+        private class TestPackageChecker : PublishedVersionChecker
+        {
+            public const string COMMIT = "0123456789abcdef0123456789abcdef01234567";
+            public const int SIZE_MB = 137;
+            private const string INSTALL_URL = "https://osprey.test/installers/";
+            private const long SIZE_BYTES = 136500000;
+
+            private readonly string _folder;
+            private readonly Version _version;
+
+            public TestPackageChecker(string folder, Version version)
+                : base(OspreyPackage.PRODUCT_NAME, INSTALL_URL, null)
+            {
+                _folder = folder;
+                _version = version;
+                NoNetRuntime = true;
+                Directory.CreateDirectory(folder);
+                string stageDir = Path.Combine(folder, @"stage");
+                string programDir = Path.Combine(stageDir, OspreyPackage.GetFolderName(version));
+                Directory.CreateDirectory(programDir);
+                File.WriteAllText(Path.Combine(programDir, OspreyHelpers.OSPREY_EXE), ZipName);
+                System.IO.Compression.ZipFile.CreateFromDirectory(stageDir, ZipPath);
+            }
+
+            public string ZipName
+            {
+                get
+                {
+                    return OspreyPackage.PRODUCT_NAME + NO_NET_RUNTIME_INFIX + @"-" + _version + @"-" + OspreyPackage.PLATFORM + @".zip";
+                }
+            }
+
+            /// <summary>
+            /// The SHA-256 the manifest gives the package, or null for the one it has.
+            /// </summary>
+            public string PublishedSha256 { get; set; }
+
+            private string ZipPath { get { return Path.Combine(_folder, ZipName); } }
+
+            protected override string DownloadManifestText()
+            {
+                string sha256;
+                using (var stream = File.OpenRead(ZipPath))
+                {
+                    sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
+                }
+                // The package with a runtime is listed first, as a release does, and is not the one taken
+                return string.Format(CultureInfo.InvariantCulture,
+                    @"{{ ""format"": 1, ""product"": ""{0}"", ""version"": ""{1}"", ""commit"": ""{2}"", ""releases"": [ " +
+                    @"{{ ""version"": ""{1}"", ""commit"": ""{2}"", ""files"": [ " +
+                    @"{{ ""name"": ""{0}-{1}-{3}.zip"", ""kind"": ""zip"", ""platform"": ""{3}"" }}, " +
+                    @"{{ ""name"": ""{4}"", ""kind"": ""zip"", ""platform"": ""{3}"", ""runtime"": ""none"", ""size"": {5}, ""sha256"": ""{6}"" }} ] }} ] }}",
+                    OspreyPackage.PRODUCT_NAME, _version, COMMIT, OspreyPackage.PLATFORM, ZipName, SIZE_BYTES, PublishedSha256 ?? sha256);
+            }
+
+            public override string DownloadPublishedFile(IProgressMonitor progressMonitor, string fileName)
+            {
+                AssertEx.AreEqual(ZipName, fileName);
+                // Under its own name, which is how the manifest lists it
+                string downloaded = Path.Combine(Directory.CreateDirectory(Path.Combine(_folder, @"downloaded")).FullName, fileName);
+                File.Copy(ZipPath, downloaded, true);
+                return downloaded;
             }
         }
 
         /// <summary>
         /// The TeamCity resolution is checked on every run, whichever Osprey the test then uses: the
         /// latest successful build names a versioned win-x64 zip and its artifact URL answers a HEAD
-        /// request, without downloading the package. False when TeamCity does not answer, which leaves
-        /// the searches to test but not what Skyline offers to download.
+        /// request, without downloading the package. Nothing is checked when TeamCity does not
+        /// answer, which the console then says.
         /// </summary>
-        private static bool TryGetLatestBuildOnTeamCity(out FileDownloadInfo downloadInfo)
+        private static void VerifyLatestBuildOnTeamCity()
         {
-            downloadInfo = default;
+            FileDownloadInfo downloadInfo;
             try
             {
                 downloadInfo = OspreyHelpers.GetLatestBuildDownloadInfo();
             }
             catch (NetworkRequestException x) when (OspreyPackageTestUtil.IsServerUnavailable(x))
             {
-                return false;
+                Console.WriteLine(@"# TeamCity did not answer, so the Osprey build tests download was not checked: " + x.Message);
+                return;
             }
             AssertEx.IsTrue(downloadInfo.Filename.StartsWith(@"Osprey-") && downloadInfo.Filename.EndsWith(@"-win-x64"),
                 @"unexpected Osprey package name " + downloadInfo.Filename);
-            // The version the prompt names is the folder name's middle: the pinned package's is the pinned version
-            AssertEx.AreEqual(OspreyHelpers.OSPREY_VERSION, OspreyHelpers.GetPackageVersion(OspreyHelpers.OspreyDownloadInfo));
-            AssertEx.AreEqual(@"Osprey-" + OspreyHelpers.GetPackageVersion(downloadInfo) + @"-win-x64", downloadInfo.Filename);
             AssertEx.AreEqual(Path.Combine(ToolDescriptionHelpers.GetToolsDirectory(), downloadInfo.Filename, OspreyHelpers.OSPREY_EXE),
                 downloadInfo.ToolPath);
             using var client = new HttpClientWithProgress();
             AssertEx.IsTrue(client.Head(downloadInfo.DownloadUrl), @"no artifact at " + downloadInfo.DownloadUrl);
-            return true;
         }
     }
 }

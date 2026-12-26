@@ -33,66 +33,94 @@ namespace pwiz.Skyline.SettingsUI
     /// <summary>
     /// The one install of Osprey that Skyline's two library predictions share: the Osprey Search
     /// wizard, and Build Library's AlphaPeptDeep source, which has Osprey predict the document's
-    /// precursors. Osprey is Skyline's own tool - one zip, one pinned version, no licence - so the
-    /// gate is a confirmation naming the download size and a progress dialog, not a dialog of its own.
+    /// precursors. Osprey is Skyline's own tool - one zip from its release on skyline.ms, no
+    /// licence - so the gate is a confirmation naming the download size and a progress dialog,
+    /// not a dialog of its own.
     /// </summary>
     public static class OspreyInstaller
     {
+        // A master daily or developer build looks for a newer release once in a session, the
+        // first time Osprey is needed
+        private static bool _lookedForNewer;
+
         /// <summary>
-        /// Returns true once Osprey is installed: already present (the pinned package in the Tools
-        /// folder, or a registered search tool path), or downloaded now with the user's consent.
+        /// Returns true once Osprey is installed: an Osprey a user registered, the package this
+        /// build installs already in the Tools folder, or that package downloaded now with the
+        /// user's consent. A build that takes the newest release (OspreyHelpers.UsesPinnedPackage)
+        /// offers one newer than the package it has, and goes on with the one it has when the
+        /// user declines or skyline.ms does not answer.
         /// </summary>
         public static bool EnsureInstalled(Control parent)
         {
             DropStaleRegistration();
-            if (File.Exists(OspreyHelpers.OspreyBinary))
+            string registered = OspreyHelpers.OspreyBinary;
+            bool hasOsprey = File.Exists(registered);
+            // An Osprey that Skyline did not download is its user's choice, and stays
+            if (hasOsprey && !OspreyPackage.IsPackagePath(registered))
+                return true;
+            if (hasOsprey && !IsNewerWanted(registered))
                 return true;
 
-            // The package this build installs: the pinned one, or for a daily or developer build the
-            // last successful master build, which is a request to TeamCity (OspreyHelpers.UsesPinnedPackage)
-            var package = default(FileDownloadInfo);
+            OspreyPackage package = null;
             try
             {
                 using (var longWaitDlg = new LongWaitDlg(allowCancel: false))
                 {
                     longWaitDlg.Message = SkylineResources.OspreyInstaller_EnsureInstalled_Looking_for_the_latest_Osprey_build;
-                    longWaitDlg.PerformWork(parent, 500, () => package = OspreyHelpers.GetPackageDownloadInfo());
+                    longWaitDlg.PerformWork(parent, 500, () => package = OspreyPackage.Find(OspreyHelpers.PinnedVersion));
                 }
             }
             catch (Exception x)
             {
+                // The package Skyline has still runs
+                if (hasOsprey)
+                    return true;
                 MessageDlg.ShowWithException(parent, SkylineResources.SkylineWindow_EnsureOspreyInstalled_Failed_to_download_Osprey_, x);
                 return false;
             }
-            // Installed already with its registration lost: registered again rather than downloaded again
-            if (File.Exists(package.ToolPath))
+            _lookedForNewer = true;
+            // Installed already, with its registration lost or pointing at an older package
+            if (package.IsInstalled)
             {
-                OspreyHelpers.RegisterPackage(package);
+                package.Register();
                 return true;
             }
 
-            var choice = MultiButtonMsgDlg.Show(parent,
-                string.Format(SkylineResources.SkylineWindow_EnsureOspreyInstalled_Osprey__0__is_not_installed__Skyline_can_download_it__about__1__MB__to_its_Tools_folder_,
-                    OspreyHelpers.GetPackageVersion(package), OspreyHelpers.OSPREY_DOWNLOAD_SIZE_MB),
-                SkylineResources.SkylineWindow_EnsureOspreyInstalled_Download);
+            int sizeMb = package.DownloadSizeMb ?? OspreyHelpers.OSPREY_DOWNLOAD_SIZE_MB;
+            string message = hasOsprey
+                ? string.Format(SkylineResources.OspreyInstaller_EnsureInstalled_Osprey__0__is_available__Skyline_has__1___Skyline_can_download_it__about__2__MB__to_its_Tools_folder_,
+                    package.VersionText, OspreyPackage.GetInstalledVersionText(registered), sizeMb)
+                : string.Format(SkylineResources.SkylineWindow_EnsureOspreyInstalled_Osprey__0__is_not_installed__Skyline_can_download_it__about__1__MB__to_its_Tools_folder_,
+                    package.VersionText, sizeMb);
+            var choice = MultiButtonMsgDlg.Show(parent, message, SkylineResources.SkylineWindow_EnsureOspreyInstalled_Download);
             if (choice != DialogResult.OK)
-                return false;
+                return hasOsprey;
 
             try
             {
                 using (var longWaitDlg = new LongWaitDlg())
                 {
                     longWaitDlg.Text = SkylineResources.SkylineWindow_EnsureOspreyInstalled_Downloading_Osprey;
-                    longWaitDlg.PerformWork(parent, 500, broker =>
-                        SimpleFileDownloader.DownloadRequiredFiles(new[] { package }, broker));
+                    longWaitDlg.PerformWork(parent, 500, broker => package.Install(broker));
                 }
             }
             catch (Exception x)
             {
                 MessageDlg.ShowWithException(parent, SkylineResources.SkylineWindow_EnsureOspreyInstalled_Failed_to_download_Osprey_, x);
-                return false;
+                return hasOsprey;
             }
             return File.Exists(OspreyHelpers.OspreyBinary);
+        }
+
+        /// <summary>
+        /// Whether to ask skyline.ms for another package than the one Skyline has: the pinned
+        /// one when this build pins a release and has another, else the newest, once in a session.
+        /// </summary>
+        private static bool IsNewerWanted(string registered)
+        {
+            if (OspreyHelpers.UsesPinnedPackage)
+                return !string.Equals(registered, OspreyHelpers.OspreyDefaultBinary, StringComparison.OrdinalIgnoreCase);
+            return !_lookedForNewer;
         }
 
         /// <summary>

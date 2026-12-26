@@ -49,26 +49,27 @@ namespace pwiz.Skyline.Model.Lib
     /// </summary>
     public static class OspreyHelpers
     {
-        // The pinned Osprey build. The release zip unpacks to a folder of this name in the Tools
-        // folder, as the DIA-NN zip does; a developer or a test points Skyline at a local build
-        // through the registered search tool path instead (Settings > Search Tools).
-        public const string OSPREY_VERSION = @"26.1.1.296";
-        public static readonly string OSPREY_FILENAME = $@"Osprey-{OSPREY_VERSION}-win-x64";
+        // The pinned Osprey release: the version a Skyline release, and the FEATURE COMPLETE
+        // dailies of its branch, download. Its package unpacks to a folder named for the version
+        // in the Tools folder, as the DIA-NN zip does; a developer or a test points Skyline at a
+        // local build through the registered search tool path instead (Settings > Search Tools).
+        public const string OSPREY_VERSION = @"26.1.2.360";
+        public static readonly string OSPREY_FILENAME = OspreyPackage.GetFolderName(new Version(OSPREY_VERSION));
         public const string OSPREY_EXE = @"Osprey.exe";
 
-        /// <summary>The compressed size of the Osprey package, stated before the download starts.</summary>
-        public const int OSPREY_DOWNLOAD_SIZE_MB = 180;
+        /// <summary>
+        /// The compressed size of the Osprey package, stated before the download starts when
+        /// the release's manifest does not give the size of the file.
+        /// </summary>
+        public const int OSPREY_DOWNLOAD_SIZE_MB = 140;
 
-        // Osprey's TeamCity build. Tests, developer builds and master dailies download from it as
-        // SkylineNightly downloads SkylineTester: the latest successful build on a designated branch,
-        // found through the REST API, which the Osprey project opens to guest access. A release and
-        // its FEATURE COMPLETE dailies install the pinned package, the TeamCity build that produced
-        // OSPREY_VERSION, addressed by build id; the release process sets the pin and keeps (pins)
-        // that build on the server, since an unpinned build is cleaned up (release-guide.md).
+        // Osprey's TeamCity build, which only tests download from, as SkylineNightly downloads
+        // SkylineTester: the build of the commit under test, or the latest successful build on a
+        // designated branch, found through the REST API, which the Osprey project opens to guest
+        // access. Skyline itself downloads a release from skyline.ms (OspreyPackage).
         public const string TEAMCITY_SERVER = @"https://teamcity.labkey.org";
         public const string TEAMCITY_BUILD_TYPE = @"ProteoWizard_OspreyWindowsNet";
         public const string TEAMCITY_BRANCH = @"master";
-        public const string OSPREY_BUILD_ID = @"4234706";
         private const string OSPREY_ZIP_SUFFIX = @"-win-x64.zip";
 
         public static string OspreyDirectory => Path.Combine(ToolDescriptionHelpers.GetToolsDirectory(), OSPREY_FILENAME);
@@ -83,54 +84,28 @@ namespace pwiz.Skyline.Model.Lib
             Settings.Default.SearchToolList.GetToolArgsOrDefault(SearchToolType.Osprey, string.Empty);
 
         /// <summary>
-        /// Where the pinned package is downloaded from: the artifact of the TeamCity build that made
-        /// it, until Osprey has a release site.
-        /// </summary>
-        public static readonly Uri OSPREY_DOWNLOAD_URL = GetArtifactUrl(OSPREY_BUILD_ID, OSPREY_FILENAME + @".zip");
-
-        public static FileDownloadInfo OspreyDownloadInfo => CreateDownloadInfo(OSPREY_FILENAME, OSPREY_DOWNLOAD_URL);
-
-        public static FileDownloadInfo[] FilesToDownload => new[] { OspreyDownloadInfo };
-
-        /// <summary>
-        /// Whether this build installs the pinned package: a release (build 0) and the FEATURE COMPLETE
+        /// Whether this build installs the pinned release: a release (build 0) and the FEATURE COMPLETE
         /// dailies of a release branch (build 9), whose pin is set when the branch is cut
-        /// (release-guide.md). A master daily and a developer build take the last successful master
-        /// build instead, found when Osprey is first needed, so the development line never updates
-        /// the pin by hand and a daily built after an Osprey change gets the Osprey it was built with.
+        /// (release-guide.md). A master daily and a developer build take the newest Osprey release
+        /// instead, found when Osprey is first needed, so the development line never updates
+        /// the pin by hand.
         /// </summary>
         public static bool UsesPinnedPackage => !Install.IsDeveloperInstall && (Install.Build == 0 || Install.Build == 9);
 
         /// <summary>
-        /// The package this build installs: the pinned one, or the latest successful master build,
-        /// which asks TeamCity (<see cref="GetLatestBuildDownloadInfo"/>) and throws when it cannot.
+        /// The Osprey release this build installs, or null for the newest one.
         /// </summary>
-        public static FileDownloadInfo GetPackageDownloadInfo()
-        {
-            return UsesPinnedPackage ? OspreyDownloadInfo : GetLatestBuildDownloadInfo();
-        }
-
-        /// <summary>The version in a package's folder name, Osprey-&lt;version&gt;-win-x64, for the user.</summary>
-        public static string GetPackageVersion(FileDownloadInfo package)
-        {
-            const string prefix = @"Osprey-";
-            string suffix = OSPREY_ZIP_SUFFIX.Substring(0, OSPREY_ZIP_SUFFIX.Length - 4);
-            string name = package.Filename;
-            if (name.StartsWith(prefix) && name.EndsWith(suffix) && name.Length > prefix.Length + suffix.Length)
-                return name.Substring(prefix.Length, name.Length - prefix.Length - suffix.Length);
-            return name;
-        }
+        public static Version PinnedVersion => UsesPinnedPackage ? new Version(OSPREY_VERSION) : null;
 
         /// <summary>
-        /// Registers an installed package as the Osprey Skyline runs, as its download would have, in
-        /// place of any earlier registration: for a package found in the Tools folder after its
-        /// registration was lost.
+        /// Registers the executable of a package in the Tools folder as the Osprey Skyline runs,
+        /// in place of any earlier registration.
         /// </summary>
-        public static void RegisterPackage(FileDownloadInfo package)
+        public static void RegisterPackage(string toolPath)
         {
             // Adding a tool replaces any with the same key
             Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeAdd(
-                new SearchTool(package.ToolType, package.ToolPath, package.ToolExtraArgs, package.InstallPath, true));
+                new SearchTool(SearchToolType.Osprey, toolPath, OspreyArgs, ToolDescriptionHelpers.GetToolsDirectory(), true));
         }
 
         /// <summary>
@@ -660,6 +635,10 @@ namespace pwiz.Skyline.Model.Lib
                 UseShellExecute = false
             };
             pr.ChangeTmpDirEnvironmentVariableToNonUnicodePath(psi);
+            // The package Skyline downloads has no .NET runtime of its own: it runs on Skyline's,
+            // or on one downloaded now for a Skyline that has none to share
+            if (!new ToolDotNetRuntimes().PrepareToStart(psi, progressMonitor))
+                throw new OperationCanceledException();
 
             status = status.ChangeMessage(string.Format(
                 Resources.EncyclopeDiaHelpers_GenerateLibrary_Running_command___0___1_,
