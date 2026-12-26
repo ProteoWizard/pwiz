@@ -178,12 +178,6 @@
   <data name="StatementCompletionForm_AddDescription_List_view_item_already_has_a_description" xml:space="preserve">
     <value>List view item already has a description</value>
   </data>
-  <data name="StatementCompletionTextBox_CreateListViewItems_Alternative_Names" xml:space="preserve">
-    <value>Alternative Names:</value>
-  </data>
-  <data name="StatementCompletionTextBox_CreateListViewItems_Descriptions" xml:space="preserve">
-    <value>Descriptions:</value>
-  </data>
   <data name="UndoRedoList_GetLabelText_Redo__0__Actions" xml:space="preserve">
     <value>Redo {0} Actions</value>
   </data>

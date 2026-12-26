@@ -66,7 +66,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
             DataPropertyName = @"ScoreThreshold",
             HeaderText = PeptideSearchResources.BuildLibraryGridView__colThreshold_Score_Threshold,
-            ReadOnly = true,
             AutoSizeMode = DataGridViewAutoSizeColumnMode.DisplayedCells
         };
 
@@ -82,7 +81,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 Columns.Clear();
                 AddColumns(new[] { _colFile, _colScoreType, _colThreshold });
 
-                DataBindingComplete += (sender, e) => Sort(_colFile, ListSortDirection.Ascending);
+                DataBindingComplete += (sender, e) =>
+                {
+                    Sort(_colFile, ListSortDirection.Ascending);
+                    UpdateReadOnly();
+                };
                 UserDeletingRow += OnUserDeletingRow;
                 RowPrePaint += OnRowPrePaint;
                 CellPainting += OnCellPainting;
@@ -163,7 +166,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                         Exception getScoreTypesException = null;
                         try
                         {
-                            scoreTypes = GetScoreTypes(detectSet, token);
+                            scoreTypes = LibraryInputFiles.GetScoreTypes(detectSet, token);
                         }
                         catch (Exception x)
                         {
@@ -260,28 +263,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
                     var probCorrect = scoreType.ProbabilityType == ScoreType.EnumProbabilityType.probability_correct;
                     var probIncorrect = scoreType.ProbabilityType == ScoreType.EnumProbabilityType.probability_incorrect;
-                    var threshold = pair.Value;
-                    var thresholdIsMin = threshold.Equals(scoreType.ValidRange.Min);
-                    var thresholdIsMax = threshold.Equals(scoreType.ValidRange.Max);
-                    string warning = null;
-                    if ((probCorrect && thresholdIsMax) || (probIncorrect && thresholdIsMin))
-                    {
-                        warning = string.Format(
-                            PeptideSearchResources.BuildLibraryGridView_GetThresholds_Score_threshold__0__for__1__will_only_include_identifications_with_perfect_scores_,
-                            threshold, scoreType);
-                    }
-                    else if ((probCorrect && thresholdIsMin) || (probIncorrect && thresholdIsMax))
-                    {
-                        warning = string.Format(
-                            PeptideSearchResources.BuildLibraryGridView_GetThresholds_Score_threshold__0__for__1__will_include_all_identifications_,
-                            threshold, scoreType);
-                    }
-                    else if (threshold < scoreType.SuggestedRange.Min || threshold > scoreType.SuggestedRange.Max)
-                    {
-                        warning = string.Format(
-                            PeptideSearchResources.BuildLibraryGridView_GetThresholds_Score_threshold__0__for__1__is_unusually_permissive_,
-                            threshold, scoreType);
-                    }
+                    var warning = GetWarningText(LibraryInputFiles.CheckScoreThreshold(scoreType, pair.Value), pair.Value, scoreType);
 
                     if (!string.IsNullOrEmpty(warning))
                     {
@@ -316,24 +298,25 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             return true;
         }
 
-        private Dictionary<string, ScoreTypesResult> GetScoreTypes(ICollection<string> files, CancellationToken cancellationToken)
+        private static string GetWarningText(LibraryInputFiles.ScoreThresholdCheck check, double threshold, ScoreType scoreType)
         {
-            var blibBuild = new BlibBuild(null, files.ToArray());
-            IProgressStatus status = new ProgressStatus();
-            // A cancelable progress monitor lets teardown kill the BlibBuild subprocess (ProcessRunner honors
-            // IsCanceled), so its stdin temp file is cleaned up (BlibBuild.GetScoreTypes deletes it in a finally).
-            var results = blibBuild.GetScoreTypes(new SilentProgressMonitor(cancellationToken), ref status, out _);
-            if (results == null)
-                return null;   // canceled, or BlibBuild produced no score types
-
-            // Match input/output files
-            var filesByLength = files.OrderByDescending(s => s.Length).ToArray();
-            var resultsTmp = new Dictionary<string, ScoreTypesResult>();
-            foreach (var pair in results)
-                resultsTmp[filesByLength.First(f => f.EndsWith(pair.Key))] = pair.Value;
-            results = resultsTmp;
-
-            return results;
+            switch (check)
+            {
+                case LibraryInputFiles.ScoreThresholdCheck.only_perfect_scores:
+                    return string.Format(
+                        PeptideSearchResources.BuildLibraryGridView_GetThresholds_Score_threshold__0__for__1__will_only_include_identifications_with_perfect_scores_,
+                        threshold, scoreType);
+                case LibraryInputFiles.ScoreThresholdCheck.all_identifications:
+                    return string.Format(
+                        PeptideSearchResources.BuildLibraryGridView_GetThresholds_Score_threshold__0__for__1__will_include_all_identifications_,
+                        threshold, scoreType);
+                case LibraryInputFiles.ScoreThresholdCheck.unusually_permissive:
+                    return string.Format(
+                        PeptideSearchResources.BuildLibraryGridView_GetThresholds_Score_threshold__0__for__1__is_unusually_permissive_,
+                        threshold, scoreType);
+                default:
+                    return null;
+            }
         }
 
         // The background score-type detection the FilePaths setter starts when files are added. Tracked so the
@@ -479,7 +462,18 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 }
             }
 
+            UpdateReadOnly();
             FilesChanged?.Invoke(this, null);
+        }
+
+        // Only the threshold of a score type which allows it can be changed
+        private void UpdateReadOnly()
+        {
+            foreach (DataGridViewRow row in Rows)
+            {
+                if (row.DataBoundItem is File file)
+                    row.Cells[_colThreshold.Index].ReadOnly = !file.CanSetScore || file.HasScoreTypeError;
+            }
         }
 
         public void Remove(IEnumerable<File> files)
@@ -570,7 +564,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 var scoreType = file.ScoreType;
                 var threshold = file.ScoreThreshold;
 
-                cell.ReadOnly = !file.CanSetScore || file.HasScoreTypeError;
                 cell.ErrorText = scoreType == null || (threshold.HasValue && scoreType.ValidRange.Min <= threshold && threshold <= scoreType.ValidRange.Max)
                     ? null
                     : string.Format(

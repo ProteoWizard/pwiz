@@ -57,6 +57,7 @@ public sealed class AnnotationPlot : IPlottable, IRenderLast
     public void Render(RenderPack rp)
     {
         _drawnText.Clear();
+        _drawnTags.Clear();
         foreach (var annotation in Annotations.Where(a => a.ClipToPlot))
             Draw(rp, annotation);
     }
@@ -75,6 +76,9 @@ public sealed class AnnotationPlot : IPlottable, IRenderLast
     {
         switch (annotation)
         {
+            case GraphBox box:
+                DrawBox(rp, box);
+                break;
             case GraphLine line:
                 DrawLine(rp, line);
                 break;
@@ -82,6 +86,14 @@ public sealed class AnnotationPlot : IPlottable, IRenderLast
                 DrawText(rp, text);
                 break;
         }
+    }
+
+    private void DrawBox(RenderPack rp, GraphBox box)
+    {
+        var (ax, ay) = ToPixel(rp.DataRect, box.Frame, box.X1, box.Y1);
+        var (bx, by) = ToPixel(rp.DataRect, box.Frame, box.X2, box.Y2);
+        using var paint = new SKPaint { Color = CurvePlot.ToSkia(box.Color) };
+        rp.Canvas.DrawRect(new SKRect(Math.Min(ax, bx), Math.Min(ay, by), Math.Max(ax, bx), Math.Max(ay, by)), paint);
     }
 
     private void DrawLine(RenderPack rp, GraphLine line)
@@ -106,6 +118,15 @@ public sealed class AnnotationPlot : IPlottable, IRenderLast
 
     // Where text that is left out when it overlaps was drawn in this rendering
     private readonly List<SKRect> _drawnText = new();
+    // Where text that can be clicked was drawn in this rendering
+    private readonly List<(SKRect Bounds, object Tag)> _drawnTags = new();
+
+    /// <summary>The tag of the text last drawn at a point in data units, or null when there is none with a tag.</summary>
+    public object? FindTag(double x, double y)
+    {
+        float px = Axes.GetPixelX(x), py = Axes.GetPixelY(y);
+        return _drawnTags.LastOrDefault(drawn => drawn.Bounds.Contains(px, py)).Tag;
+    }
 
     private void DrawText(RenderPack rp, GraphText text)
     {
@@ -123,13 +144,15 @@ public sealed class AnnotationPlot : IPlottable, IRenderLast
             TextAnchorY.Center => py - formatted.Height / 2,
             _ => py - formatted.Height - 2,
         };
+        var bounds = SKRect.Create(left, top, formatted.Width, formatted.Height);
         if (text.OmitIfOverlapping)
         {
-            var bounds = SKRect.Create(left, top, formatted.Width, formatted.Height);
             if (_drawnText.Any(drawn => drawn.IntersectsWith(bounds)))
                 return;
             _drawnText.Add(bounds);
         }
+        if (text.Tag != null)
+            _drawnTags.Add((bounds, text.Tag));
         if (text.WhiteBackground)
         {
             using var background = new SKPaint { Color = SKColors.White };

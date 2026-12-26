@@ -36,7 +36,6 @@ namespace pwiz.Skyline.Controls.GroupComparison
 {
     public partial class VolcanoPlotFormattingDlg : FormEx, ColorGrid<MatchRgbHexColor>.IColorGridOwner
     {
-        private readonly object[] _foldChangeRows;
         private readonly Action<IEnumerable<MatchRgbHexColor>> _updateGraph;
         private readonly BindingList<MatchRgbHexColor> _bindingList;
 
@@ -73,12 +72,8 @@ namespace pwiz.Skyline.Controls.GroupComparison
             InitializeComponent();
             _initializing = true;
             HasFoldChangeResults = hasFoldChangeResults;
-            AnyMolecules = document.HasSmallMolecules;
-            AnyProteomic = document.IsEmptyOrHasPeptides;
-            PerProtein = perProtein;
-            Document = document;
+            ExpressionBuilder = new MatchExpressionBuilder(document, perProtein, foldChangeRows);
 
-            _foldChangeRows = foldChangeRows;
             _updateGraph = updateGraph;
 
             _bindingList = new BindingList<MatchRgbHexColor>(colorRows.Select(row=>row.Clone()).ToList());
@@ -342,11 +337,8 @@ namespace pwiz.Skyline.Controls.GroupComparison
 
         public SummaryRelativeAbundanceGraphPane RelativeAbundanceGraph { get; private set; }
 
-        public bool AnyProteomic { get; set; }
-        public bool AnyMolecules { get; set; }
-        public bool PerProtein { get; set; }
+        public MatchExpressionBuilder ExpressionBuilder { get; }
         public bool HasFoldChangeResults { get; set; }
-        public SrmDocument Document { get; set; }
 
         private void SetExpressionMinimumWidth()
         {
@@ -533,7 +525,7 @@ namespace pwiz.Skyline.Controls.GroupComparison
             if (row >= 0 && row < regexColorRowGrid1.DataGridView.RowCount)
             {
                 using (var createMatchExpression =
-                    new CreateMatchExpressionDlg(this, _foldChangeRows, _bindingList[row]))
+                    new CreateMatchExpressionDlg(this, _bindingList[row]))
                 {
                     if (createMatchExpression.ShowDialog(this) == DialogResult.OK)
                     {
@@ -554,52 +546,9 @@ namespace pwiz.Skyline.Controls.GroupComparison
             DialogResult = DialogResult.Cancel;
         }
 
-        private static MatchOption DisplayModeToMatchOption(ProteinMetadataManager.ProteinDisplayMode displayMode)
-        {
-            switch (displayMode)
-            {
-                case ProteinMetadataManager.ProteinDisplayMode.ByName:
-                    return MatchOption.ProteinName;
-                case ProteinMetadataManager.ProteinDisplayMode.ByAccession:
-                    return MatchOption.ProteinAccession;
-                case ProteinMetadataManager.ProteinDisplayMode.ByPreferredName:
-                    return MatchOption.ProteinPreferredName;
-                case ProteinMetadataManager.ProteinDisplayMode.ByGene:
-                    return MatchOption.ProteinGene;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(displayMode), displayMode, null);
-            }
-        }
-
         public MatchExpression GetDefaultMatchExpression(string regex)
         {
-            MatchOption? matchOption = null;
-            if (PerProtein)
-            {
-                if (AnyProteomic)
-                {
-                    matchOption = DisplayModeToMatchOption(SequenceTree.ProteinsDisplayMode);
-                }
-                else if (AnyMolecules)
-                {
-                    matchOption = MatchOption.MoleculeGroupName;
-                }
-            }
-            else
-            {
-                if (AnyProteomic)
-                {
-                    matchOption = MatchOption.PeptideSequence;
-                }
-                else if (AnyMolecules)
-                {
-                    matchOption = MatchOption.MoleculeName;
-                }
-            }
-
-            return matchOption.HasValue
-                ? new MatchExpression(regex, new[] {matchOption.Value})
-                : new MatchExpression(regex, new MatchOption[] { });
+            return ExpressionBuilder.GetDefaultMatchExpression(regex, SequenceTree.ProteinsDisplayMode);
         }
 
         private void regexColorRowGrid1_OnCellValueChanged(object sender, DataGridViewCellEventArgs e)

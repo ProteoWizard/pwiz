@@ -670,20 +670,13 @@ namespace pwiz.Skyline
             do
             {
                 docCurrent = DocumentUI;
-                docNew = docCurrent.ChangeSettings(docCurrent.Settings.ChangePeptideIntegration(i => i.ChangePeakScoringModel(newModel)));
-                var resultsHandler = new MProphetResultsHandler(docNew, newModel);
+                docNew = docCurrent;
                 using (var longWaitDlg = new LongWaitDlg())
                 {
                     longWaitDlg.Text = Resources.ReintegrateDlg_OkDialog_Reintegrating;
                     try
                     {
-                        longWaitDlg.PerformWork(this, 1000, pm =>
-                        {
-                            resultsHandler.ScoreFeatures(pm);
-                            if (resultsHandler.IsMissingScores())
-                                throw new InvalidDataException(Resources.ImportPeptideSearchManager_LoadBackground_The_current_peak_scoring_model_is_incompatible_with_one_or_more_peptides_in_the_document_);
-                            docNew = resultsHandler.ChangePeaks(pm);
-                        });
+                        longWaitDlg.PerformWork(this, 1000, pm => docNew = AutoTrainManager.ReintegrateWithModel(docCurrent, newModel, pm));
                         if (longWaitDlg.IsCanceled)
                             return;
                     }
@@ -696,7 +689,6 @@ namespace pwiz.Skyline
                         return;
                     }
                 }
-                docNew = docNew.ChangeSettings(Document.Settings.ChangePeptideIntegration(i => i.ChangePeakScoringModel(newModel)));
             } while (!SetDocument(docNew, docCurrent));
         }
 
@@ -2017,18 +2009,7 @@ namespace pwiz.Skyline
             IEnumerable<SrmSettings> listNew = Settings.Default.SrmSettingsList.EditList(this, null);
             if (listNew != null)
             {
-                SrmSettingsList list = Settings.Default.SrmSettingsList;
-                SrmSettings settingsDefault = list[0];
-                SrmSettings settingsCurrent = DocumentUI.Settings;
-                list = list.ChangeItems(new[] { settingsDefault }.Concat(listNew)); // Add back default settings.
-                if (!list.TryGetValue(settingsCurrent.GetKey(), out _))
-                {
-                    // If the current settings were removed, then make
-                    // them the default, and use them to avoid a shift
-                    // to some random settings values.
-                    list = list.ChangeItemAt(0, settingsCurrent.MakeSavable(SrmSettingsList.DefaultName));
-                }
-                Settings.Default.SrmSettingsList = list;
+                Settings.Default.SrmSettingsList = Settings.Default.SrmSettingsList.ChangeSaved(listNew, DocumentUI.Settings);
             }
         }
 
@@ -2244,12 +2225,8 @@ namespace pwiz.Skyline
             editSettingsMenuItem.Enabled = enable;
             shareSettingsMenuItem.Enabled = enable;
 
-            // Add the true default settings, as these can be useful for getting everyone using the
-            // same settings in an instructional context
-            var listItems = new List<SrmSettings> { SrmSettingsList.GetDefault() };
-            listItems.AddRange(list.Skip(1));
             int i = 0;
-            foreach (var settings in listItems)
+            foreach (var settings in list.GetChoices())
             {
                 ToolStripMenuItem item = menu.DropDownItems[i] as ToolStripMenuItem;
                 if (item == null || settings.Name != item.Name)
@@ -2330,24 +2307,7 @@ namespace pwiz.Skyline
                             break;
                     }
                 }
-                // For extra safety, make sure the settings do not contain Library
-                // instances.  Saved settings should always have null Libraries, and
-                // use the LibraryManager to get the right libraries for the library
-                // spec's.
-                var settingsNew = _settings;
-                var lib = _settings.PeptideSettings.Libraries;
-                if (lib != null)
-                {
-                    foreach (var library in lib.Libraries)
-                    {
-                        if (library != null)
-                        {
-                            settingsNew = _settings.ChangePeptideSettings(_settings.PeptideSettings.ChangeLibraries(
-                                _settings.PeptideSettings.Libraries.ChangeLibraries(new Library[lib.Libraries.Count])));
-                            break;
-                        }
-                    }
-                }
+                var settingsNew = SrmSettingsList.ClearLibraries(_settings);
                 if (_skyline.ChangeSettings(settingsNew, true))
                 {
                     settingsNew.UpdateLists(_skyline.DocumentFilePath);
@@ -2372,29 +2332,9 @@ namespace pwiz.Skyline
         /// </summary>
         public void ResetInitialAuditLogEntry()
         {
-            var doc = Document;
-            if (!doc.Settings.DataSettings.AuditLogging)
+            var cleanDoc = AuditLogEntry.ResetInitialEntry(Document, ModeUI);
+            if (ReferenceEquals(cleanDoc, Document))
                 return;
-
-            // Only reset when the document has no content
-            if (doc.Children.Count > 0)
-                return;
-
-            var entries = doc.AuditLog.AuditLogEntries;
-            // Check that we have entries and the oldest one is start_log_existing_doc.
-            // Walk to the oldest entry (just before ROOT).
-            if (entries.IsRoot)
-                return;
-            var oldest = entries;
-            while (!oldest.Parent.IsRoot)
-                oldest = oldest.Parent;
-            if (oldest.UndoRedo?.Type != MessageType.start_log_existing_doc)
-                return;
-
-            // Strip the entire audit log and recompute the initial entry
-            var cleanDoc = doc.ChangeAuditLog(AuditLogEntry.ROOT);
-            var entry = AuditLogEntry.GetAuditLoggingStartExistingDocEntry(cleanDoc, ModeUI);
-            cleanDoc = entry?.AppendEntryToDocument(cleanDoc) ?? cleanDoc;
 
             ModifyDocument(SkylineResources.SkylineWindow_ResetDefaultSettings_Reset_default_settings,
                 d => cleanDoc, AuditLogEntry.SkipChange);
@@ -2482,12 +2422,7 @@ namespace pwiz.Skyline
             // Edited settings always use the default name.  Saved settings
             // by nature have never been changed.  The way to store settings
             // other than to the default name is SaveSettings().
-            string defaultName = SrmSettingsList.DefaultName;
-            // MakeSavable will also remove any results information
-            Settings.Default.SrmSettingsList = Settings.Default.SrmSettingsList.ChangeItemAt(0, settings.MakeSavable(defaultName));
-            // Document must have the same name as the saved version.
-            if (!Equals(settings.Name, defaultName))
-                settings = (SrmSettings)settings.ChangeName(defaultName);
+            Settings.Default.SrmSettingsList = Settings.Default.SrmSettingsList.StoreCurrent(ref settings);
             return settings;
         }
 
@@ -3273,195 +3208,10 @@ namespace pwiz.Skyline
                 if (!string.IsNullOrEmpty(labelText))
                 {
                     // CONSIDER: Careful with document access outside ModifyDocument delegate
-                    var document = DocumentUI;
-                    var settings = document.Settings;
-                    var backgroundProteome = settings.PeptideSettings.BackgroundProteome;
-                    FastaSequence fastaSequence = null;
-                    Target peptideSequence = null;
-                    var proteomic = ModeUI != SrmDocument.DOCUMENT_TYPE.small_molecules; // FUTURE(bspratt) be smarter for small mol re predictive typing etc
-
-                    if (proteomic && !backgroundProteome.IsNone)
-                    {
-                        int ichPeptideSeparator = labelText.IndexOf(FastaSequence.PEPTIDE_SEQUENCE_SEPARATOR,
-                                                                    StringComparison.Ordinal);
-                        string proteinName;
-                        if (ichPeptideSeparator >= 0)
-                        {
-                            // TODO(nicksh): If they've selected a single peptide, then see if the protein has already
-                            // been added, and, if so, just add the single peptide to the existing protein.
-                            peptideSequence = new Target(labelText.Substring(0, ichPeptideSeparator));
-                            proteinName = labelText.Substring(ichPeptideSeparator +
-                                                              FastaSequence.PEPTIDE_SEQUENCE_SEPARATOR.Length);
-                        }
-                        else
-                        {
-                            proteinName = labelText;
-                        }
-                        fastaSequence = backgroundProteome.GetFastaSequence(proteinName);
-                    }
-                    string peptideGroupName = null;
-                    string modifyMessage;
-                    PeptideGroupDocNode oldPeptideGroupDocNode = null;
-                    PeptideGroup peptideGroup = null;
-                    List<PeptideDocNode> peptideDocNodes = new List<PeptideDocNode>();
-                    ModificationMatcher matcher = null;
-                    var isExSequence = false;
-                    if (fastaSequence != null)
-                    {
-                        if (peptideSequence == null)
-                            modifyMessage = string.Format(SkylineResources.SkylineWindow_sequenceTree_AfterNodeEdit_Add__0__, fastaSequence.DisplayName);
-                        else
-                        {
-                            modifyMessage = string.Format(SkylineResources.SkylineWindow_sequenceTree_AfterNodeEdit_Add__0__, peptideSequence);
-                            oldPeptideGroupDocNode = document.FindPeptideGroup(fastaSequence);
-                            if (oldPeptideGroupDocNode != null)
-                            {
-                                // Use the FastaSequence already in the document.
-                                fastaSequence = (FastaSequence)oldPeptideGroupDocNode.Id;
-                                foreach (PeptideDocNode peptideDocNode in oldPeptideGroupDocNode.Children)
-                                {
-                                    // If the peptide has already been added to this protein, there
-                                    // is nothing to do.
-                                    // CONSIDER: Should statement completion not show already added peptides?
-                                    if (Equals(peptideDocNode.Peptide.Target, peptideSequence))
-                                    {
-                                        e.Node.Text = EmptyNode.TEXT_EMPTY;
-                                        SequenceTree.Focus();
-                                        return;
-                                    }
-                                    peptideDocNodes.Add(peptideDocNode);
-                                }
-                            }
-                        }
-                        peptideGroupName = fastaSequence.Name;
-                        peptideGroup = fastaSequence;
-                        if (peptideSequence == null)
-                        {
-                            peptideDocNodes.AddRange(fastaSequence.CreateFullPeptideDocNodes(settings, true, null));
-                        }
-                        else
-                        {
-                            peptideDocNodes.Add(fastaSequence.CreateFullPeptideDocNode(settings, peptideSequence));
-                        }
-                        peptideDocNodes.Sort(FastaSequence.ComparePeptides);
-                    }
-                    else
-                    {
-                        modifyMessage = string.Format(SkylineResources.SkylineWindow_sequenceTree_AfterNodeEdit_Add__0__,labelText);
-                        isExSequence = proteomic && FastaSequence.IsExSequence(labelText) &&
-                                            FastaSequence.StripModifications(labelText).Length >= 
-                                            settings.PeptideSettings.Filter.MinPeptideLength;
-                        if (isExSequence)
-                        {
-                            int countGroups = document.Children.Count;
-                            if (countGroups > 0)
-                            {
-                                oldPeptideGroupDocNode = (PeptideGroupDocNode)document.Children[countGroups - 1];
-                                if (oldPeptideGroupDocNode.IsNonProteomic || // Don't add a peptide to a small molecule list
-                                    !oldPeptideGroupDocNode.IsPeptideList)   // Only add peptides to peptide lists, not proteins
-                                    oldPeptideGroupDocNode = null;
-                            }
-
-                            if (oldPeptideGroupDocNode == null)
-                            {
-                                peptideGroupName = document.GetPeptideGroupId(true);
-                                peptideGroup = new PeptideGroup();
-                            }
-                            else
-                            {
-                                peptideGroupName = oldPeptideGroupDocNode.Name;
-                                peptideGroup = oldPeptideGroupDocNode.PeptideGroup;
-                                foreach (PeptideDocNode peptideDocNode in oldPeptideGroupDocNode.Children)
-                                    peptideDocNodes.Add(peptideDocNode);
-                            }
-                            try
-                            {
-                                matcher = new ModificationMatcher();
-                                matcher.CreateMatches(settings, new List<string> { labelText }, Settings.Default.StaticModList, Settings.Default.HeavyModList);
-                                           var strNameMatches = matcher.FoundMatches;
-                                if (!string.IsNullOrEmpty(strNameMatches))
-                                {
-                                    if (DialogResult.Cancel == MultiButtonMsgDlg.Show(
-                                        this,
-                                        string.Format(TextUtil.LineSeparate(SkylineResources.SkylineWindow_sequenceTree_AfterLabelEdit_Would_you_like_to_use_the_Unimod_definitions_for_the_following_modifications,string.Empty,
-                                            strNameMatches)), Resources.OK))
-                                    {
-                                        e.Node.Text = EmptyNode.TEXT_EMPTY;
-                                        e.Node.EnsureVisible();
-                                        return;
-                                    }
-                                }
-                                var peptideGroupDocNode = new PeptideGroupDocNode(peptideGroup, Annotations.EMPTY, peptideGroupName, null,
-                                    new[] {matcher.GetModifiedNode(labelText)}, peptideSequence == null);
-                                peptideDocNodes.AddRange(peptideGroupDocNode.ChangeSettings(settings, SrmSettingsDiff.ALL).Molecules);
-                            }
-                            catch (FormatException)
-                            {
-                                isExSequence = false;
-                                matcher = null;
-                            }
-                        }
-                        if(!isExSequence)
-                        {
-                            peptideGroupName = labelText;
-                            peptideGroup = new PeptideGroup();
-                        }
-                    }
-
-                    PeptideGroupDocNode newPeptideGroupDocNode;
-                    if (oldPeptideGroupDocNode == null)
-                    {
-                        // Add a new peptide list or protein to the end of the document
-                        newPeptideGroupDocNode = new PeptideGroupDocNode(peptideGroup, Annotations.EMPTY, peptideGroupName, null,
-                            peptideDocNodes.ToArray(), peptideSequence == null);
-                        ModifyDocument(modifyMessage, doc =>
-                        {
-                            var docNew = (SrmDocument) doc.Add(newPeptideGroupDocNode.ChangeSettings(doc.Settings, SrmSettingsDiff.ALL));
-                            if (matcher != null)
-                            {
-                                var pepModsNew = matcher.GetDocModifications(docNew);
-                                docNew = docNew.ChangeSettings(docNew.Settings.ChangePeptideModifications(mods => pepModsNew));
-                                docNew.Settings.UpdateDefaultModifications(false);
-                            }
-                            return docNew;
-                        }, docPair =>
-                        {
-                            var type = fastaSequence != null
-                                ? MessageType.added_new_peptide_group_from_background_proteome
-                                : MessageType.added_new_peptide_group;
-
-                            var entry = AuditLogEntry.DiffDocNodes(MessageType.none, docPair, true);
-
-                            return AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(type, docPair.NewDocumentType, peptideGroupName), labelText).Merge(entry);
-                        });
-                    }
-                    else
-                    {
-                        // Add peptide to existing protein
-                        newPeptideGroupDocNode = new PeptideGroupDocNode(oldPeptideGroupDocNode.PeptideGroup,
-                            oldPeptideGroupDocNode.Annotations, oldPeptideGroupDocNode.ProteinMetadata,
-                            peptideDocNodes.ToArray(), false);
-                        ModifyDocument(modifyMessage, doc =>
-                        {
-                            var docNew = (SrmDocument) doc.ReplaceChild(newPeptideGroupDocNode);
-                            if (matcher != null)
-                            {
-                                var pepModsNew = matcher.GetDocModifications(docNew);
-                                docNew = docNew.ChangeSettings(docNew.Settings.ChangePeptideModifications(mods => pepModsNew));
-                                docNew.Settings.UpdateDefaultModifications(false);
-                            }
-                            return docNew;
-                        }, docPair =>
-                        {
-                            var type = fastaSequence != null
-                                ? MessageType.added_peptides_to_peptide_group_from_background_proteome
-                                : MessageType.added_peptides_to_peptide_group;
-
-                            var entry = AuditLogEntry.DiffDocNodes(MessageType.none, docPair, true);
-
-                            return AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(type, docPair.NewDocumentType, peptideGroupName), labelText).Merge(entry);
-                        });
-                    }
+                    var newTarget = NewTargetText.Parse(DocumentUI, labelText, ModeUI != SrmDocument.DOCUMENT_TYPE.small_molecules,
+                        message => DialogResult.Cancel != MultiButtonMsgDlg.Show(this, message, Resources.OK));
+                    if (newTarget != null)
+                        ModifyDocument(newTarget.Description, newTarget.AddTo, newTarget.CreateAuditLogEntry);
                 }
                 e.Node.Text = EmptyNode.TEXT_EMPTY;
                 e.Node.EnsureVisible();

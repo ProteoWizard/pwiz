@@ -16,8 +16,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+using System.IO;
 using pwiz.Common.PeakFinding;
+using pwiz.CommonMsData;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
 {
@@ -35,5 +38,32 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
         }
 
         public SourcedPeak ExemplaryPeak { get; }
+
+        /// <summary>
+        /// Whether graphs show where the boundaries of the best scoring peak would be: as the user chose, or, until then,
+        /// when the document has peak imputation settings.
+        /// </summary>
+        public static bool IsShown(SrmDocument document)
+        {
+            return Settings.Default.ShowExemplaryPeakBounds ?? document.Settings.PeptideSettings.Imputation.HasImputation;
+        }
+
+        /// <summary>True if the best scoring peak is the one in this file of a replicate.</summary>
+        public bool IsExemplaryReplicate(ChromatogramSet chromatogramSet, MsDataFileUri filePath)
+        {
+            var peakSource = ExemplaryPeak?.Source;
+            if (peakSource == null)
+                return false;
+
+            if (string.IsNullOrEmpty(peakSource.LibraryName))
+            {
+                if (chromatogramSet.Name != peakSource.ReplicateName)
+                    return false;
+                if (chromatogramSet.FileCount <= 1)
+                    return true;
+            }
+
+            return Path.GetFileName(peakSource.FilePath) == filePath.GetFileName();
+        }
     }
 }

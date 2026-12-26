@@ -52,6 +52,9 @@ public sealed class CurvePlot : IPlottable
     /// <summary>The width of the line or sticks in pixels.</summary>
     public float LineWidth { get; set; } = 1;
 
+    /// <summary>The color the area between the line and zero is filled with, or null for no fill.</summary>
+    public AvaloniaColor? FillColor { get; set; }
+
     /// <summary>The curve's entry in the legend, or null for none.</summary>
     public string? LegendText { get; set; }
 
@@ -110,6 +113,16 @@ public sealed class CurvePlot : IPlottable
             return;
 
         using var path = IsSticks ? StickPath(start, end) : LinePath(start, end);
+        if (FillColor is { } fillColor && !IsSticks)
+        {
+            float baseline = Axes.GetPixelY(0);
+            using var area = new SKPath(path);
+            area.LineTo(path.LastPoint.X, baseline);
+            area.LineTo(path.GetPoint(0).X, baseline);
+            area.Close();
+            using var fill = new SKPaint { Color = ToSkia(fillColor), IsAntialias = true };
+            rp.Canvas.DrawPath(area, fill);
+        }
         using var paint = new SKPaint
         {
             Color = ToSkia(Color),

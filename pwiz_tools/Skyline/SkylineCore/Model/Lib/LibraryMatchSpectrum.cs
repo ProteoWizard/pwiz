@@ -25,11 +25,12 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using pwiz.Common.Collections;
+using pwiz.CommonMsData;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
-using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util;
 using pwiz.Skyline.Model.Util.Extensions;
+using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.Model.Lib
 {
@@ -64,6 +65,18 @@ namespace pwiz.Skyline.Model.Lib
         /// <summary>The library and precursor the spectrum is, as the graph's title names them.</summary>
         public string Title { get; private set; }
 
+        /// <summary>The precursors a selected peptide offers a choice of, one for each charge state with a spectrum.</summary>
+        public ImmutableList<TransitionGroupDocNode> Precursors { get; private set; } = ImmutableList<TransitionGroupDocNode>.EMPTY;
+
+        /// <summary>The spectra offered for the precursor, as <see cref="GetSpectra"/> lists them.</summary>
+        public ImmutableList<SpectrumDisplayInfo> Spectra { get; private set; } = ImmutableList<SpectrumDisplayInfo>.EMPTY;
+
+        /// <summary>The adduct of the precursor the user chose for a peptide, or null for its first.</summary>
+        public Adduct ChosenAdduct { get; set; }
+
+        /// <summary>The spectrum the user chose, by its <see cref="SpectrumDisplayInfo.Identity"/>, or null for the best.</summary>
+        public string ChosenSpectrum { get; set; }
+
         public PeptideDocNode Peptide { get; private set; }
         public TransitionGroupDocNode Precursor { get; private set; }
         public SpectrumDisplayInfo Spectrum { get; private set; }
@@ -73,13 +86,15 @@ namespace pwiz.Skyline.Model.Lib
         public ImmutableList<LibraryMatchPeak> Peaks { get; private set; }
 
         /// <summary>
-        /// Finds the best library spectrum of the selected precursor, or of the selected peptide's
-        /// first precursor, and matches and ranks its peaks.
+        /// Finds the library spectra of the selected precursor, or of the one chosen for the selected peptide,
+        /// and matches and ranks the peaks of the spectrum chosen, or of the best when it is not among them.
         /// </summary>
         public void Calculate(IdentityPath selectedPath)
         {
             Peaks = ImmutableList<LibraryMatchPeak>.EMPTY;
             Spectrum = null;
+            Spectra = ImmutableList<SpectrumDisplayInfo>.EMPTY;
+            Precursors = ImmutableList<TransitionGroupDocNode>.EMPTY;
             RankedSpectrum = null;
             var settings = Document.Settings;
             var libraries = settings.PeptideSettings.Libraries;
@@ -95,14 +110,21 @@ namespace pwiz.Skyline.Model.Lib
             }
             var selection = GraphSelection.Create(Document, selectedPath);
             Peptide = selection?.Peptide;
-            Precursor = selection?.Precursor ?? Peptide?.TransitionGroups.FirstOrDefault();
+            Precursor = selection?.Precursor;
+            if (Precursor == null && Peptide != null)
+            {
+                Precursors = ImmutableList.ValueOf(GetChargeGroups(Peptide, true));
+                Precursor = Precursors.FirstOrDefault(p => Equals(p.PrecursorAdduct, ChosenAdduct)) ??
+                            Precursors.FirstOrDefault() ?? Peptide.TransitionGroups.FirstOrDefault();
+            }
             if (Precursor == null)
             {
                 Status = GraphStatus.NoSelection;
                 return;
             }
 
-            Spectrum = GetSpectra(settings, Peptide, Precursor).FirstOrDefault();
+            Spectra = GetSpectra(settings, Peptide, Precursor);
+            Spectrum = Spectra.FirstOrDefault(s => s.Identity == ChosenSpectrum) ?? Spectra.FirstOrDefault();
             if (Spectrum == null)
             {
                 Status = GraphStatus.NoSpectrum;
@@ -137,25 +159,136 @@ namespace pwiz.Skyline.Model.Lib
             Status = GraphStatus.Ok;
         }
 
-        // The spectra of every charge and label type of the peptide are evidence for each of its
-        // precursors, the exact precursor first, as Skyline lists them
-        private static IEnumerable<SpectrumDisplayInfo> GetSpectra(SrmSettings settings, PeptideDocNode peptide,
-            TransitionGroupDocNode precursor)
+        /// <summary>
+        /// The spectra the graph offers for a precursor of a peptide, the best of each library first. All charges and
+        /// label types of a peptide are evidence for each of its precursors, so the spectra of all of them are
+        /// listed, the exact precursor first. For a document with full-scan results the spectra of each replicate
+        /// follow, in order of file and time.
+        /// </summary>
+        public static ImmutableList<SpectrumDisplayInfo> GetSpectra(SrmSettings settings, PeptideDocNode nodePep,
+            TransitionGroupDocNode nodeGroup)
         {
-            var lookupTarget = peptide.SourceUnmodifiedTarget;
-            var lookupMods = peptide.SourceExplicitMods;
-            if (peptide.Peptide.IsCustomMolecule)
-            {
-                return settings.GetBestSpectra(lookupTarget, precursor.PrecursorAdduct, lookupMods)
-                    .Select(spectrum => new SpectrumDisplayInfo(spectrum, precursor));
-            }
+            var lookupTarget = nodePep.SourceUnmodifiedTarget;
+            var lookupMods = nodePep.SourceExplicitMods;
             var libraries = settings.PeptideSettings.Libraries;
-            return settings.GetLibraryPrecursors(lookupTarget, lookupMods, precursor.PrecursorAdduct, true)
-                .OrderBy(p => p.IsPrecursor(precursor) ? 0 : 1)
-                .ThenBy(p => p.Adduct.AdductCharge == precursor.PrecursorCharge ? 0 : 1)
+            // Showing redundant spectra is only supported for full-scan filtering when
+            // the document has results files imported.
+            bool showRedundant = (settings.TransitionSettings.FullScan.IsEnabled || libraries.HasMidasLibrary) &&
+                                 settings.HasResults;
+            if (nodePep.Peptide.IsCustomMolecule)
+            {
+                var exactSpectra = settings.GetBestSpectra(lookupTarget, nodeGroup.PrecursorAdduct, lookupMods)
+                    .Select(s => new SpectrumDisplayInfo(s, nodeGroup)).ToList();
+                if (showRedundant)
+                {
+                    TryAddRedundantSpectra(() => AddRedundantSpectra(settings, nodeGroup, exactSpectra,
+                        settings.GetRedundantSpectra(nodePep.Peptide, lookupTarget, nodeGroup.PrecursorAdduct,
+                            nodeGroup.LabelType, lookupMods), nodeGroup.PrecursorAdduct));
+                }
+                return ImmutableList<SpectrumDisplayInfo>.ValueOf(exactSpectra);
+            }
+
+            var libraryPrecursors = settings.GetLibraryPrecursors(lookupTarget, lookupMods, nodeGroup.PrecursorAdduct, true)
+                .OrderBy(p => p.IsPrecursor(nodeGroup) ? 0 : 1)
+                .ThenBy(p => p.Adduct.AdductCharge == nodeGroup.PrecursorCharge ? 0 : 1)
                 .ThenBy(p => p.Adduct.AdductCharge)
-                .SelectMany(p => libraries.GetSpectra(p.Key, p.LabelType, true)
-                    .Select(spectrum => new SpectrumDisplayInfo(spectrum, precursor, null, p.Adduct)));
+                .ToList();
+            var spectra = libraryPrecursors.SelectMany(p => libraries.GetSpectra(p.Key, p.LabelType, true)
+                .Select(s => new SpectrumDisplayInfo(s, nodeGroup, null, p.Adduct))).ToList();
+            if (showRedundant)
+            {
+                TryAddRedundantSpectra(() =>
+                {
+                    foreach (var precursor in libraryPrecursors)
+                    {
+                        AddRedundantSpectra(settings, nodeGroup, spectra,
+                            libraries.GetSpectra(precursor.Key, precursor.LabelType, false), precursor.Adduct);
+                    }
+                });
+            }
+            return ImmutableList<SpectrumDisplayInfo>.ValueOf(spectra);
+        }
+
+        // Without its redundant spectra, a library still has its best ones to show
+        private static void TryAddRedundantSpectra(Action addSpectra)
+        {
+            try
+            {
+                addSpectra();
+            }
+            catch (Exception)
+            {
+                // ignored
+            }
+        }
+
+        /// <summary>
+        /// Adds the spectra of one library precursor in each replicate, sorted by file and time.
+        /// </summary>
+        private static void AddRedundantSpectra(SrmSettings settings, TransitionGroupDocNode nodeGroup,
+            IList<SpectrumDisplayInfo> spectra, IEnumerable<SpectrumInfoLibrary> spectrumInfos, Adduct adduct)
+        {
+            var spectraRedundant = new List<SpectrumDisplayInfo>();
+            var dictReplicateNameFiles = new Dictionary<string, HashSet<string>>();
+            foreach (var spectrumInfo in spectrumInfos)
+            {
+                var matchingFile = settings.MeasuredResults.FindMatchingMSDataFile(MsDataFileUri.Parse(spectrumInfo.FilePath));
+                if (matchingFile == null)
+                    continue;
+
+                var replicateName = matchingFile.Chromatograms.Name;
+                spectraRedundant.Add(new SpectrumDisplayInfo(spectrumInfo, nodeGroup, replicateName,
+                    matchingFile.FilePath, matchingFile.FileOrder, spectrumInfo.RetentionTime, false, adduct));
+
+                // Include the best spectrum twice, once displayed in the normal
+                // way and once displayed with its replicate and retention time.
+                if (spectrumInfo.IsBest)
+                {
+                    var iBest = spectra.IndexOf(s =>
+                        s.IsBest &&
+                        Equals(s.Name, spectrumInfo.Name) &&
+                        Equals(s.LabelType, spectrumInfo.LabelType) &&
+                        s.Adduct.AdductCharge == adduct.AdductCharge);
+                    if (iBest != -1)
+                    {
+                        spectra[iBest] = new SpectrumDisplayInfo(spectra[iBest].SpectrumInfo, nodeGroup,
+                            replicateName, matchingFile.FilePath, 0, spectrumInfo.RetentionTime, true, adduct);
+                    }
+                }
+
+                if (!dictReplicateNameFiles.TryGetValue(replicateName, out var setFiles))
+                {
+                    setFiles = new HashSet<string>();
+                    dictReplicateNameFiles.Add(replicateName, setFiles);
+                }
+
+                setFiles.Add(spectrumInfo.FilePath);
+            }
+
+            // Determine if replicate name is sufficient to uniquely identify the file
+            foreach (var spectrumInfo in spectraRedundant)
+            {
+                var replicateName = spectrumInfo.ReplicateName;
+                if (replicateName != null && dictReplicateNameFiles[replicateName].Count < 2)
+                    spectrumInfo.IsReplicateUnique = true;
+            }
+            spectraRedundant.Sort();
+            foreach (var spectrumInfo in spectraRedundant)
+                spectra.Add(spectrumInfo);
+        }
+
+        /// <summary>The first precursor of each charge state of a peptide, only those with library info when required.</summary>
+        public static IEnumerable<TransitionGroupDocNode> GetChargeGroups(PeptideDocNode nodePep, bool requireLibInfo)
+        {
+            var adducts = new HashSet<Adduct>();
+            foreach (var nodeGroup in nodePep.TransitionGroups)
+            {
+                if (requireLibInfo && !nodeGroup.HasLibInfo)
+                    continue;
+
+                if (adducts.Add(nodeGroup.TransitionGroup.PrecursorAdduct))
+                    yield return nodeGroup;
+            }
         }
 
         private void RankSpectrum(SrmSettings settings, PeptideDocNode peptide, TransitionGroupDocNode precursor,

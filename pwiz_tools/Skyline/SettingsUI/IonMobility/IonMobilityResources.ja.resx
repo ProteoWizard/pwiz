@@ -130,30 +130,6 @@
   <data name="CollisionalCrossSectionGridViewDriver_AddSpectralLibrary_The_library__0__does_not_contain_ion_mobility_information_" xml:space="preserve">
     <value>ライブラリ{0}にはイオン移動度情報が含まれていません。</value>
   </data>
-  <data name="CollisionalCrossSectionGridViewDriver_ProcessDriftTimes_Reading_ion_mobility_data_from__0__" xml:space="preserve">
-    <value>{0}からイオン移動度データの読み取り中。</value>
-  </data>
-  <data name="CollisionalCrossSectionGridViewDriver_ProcessIonMobilityValues_Reading_ion_mobility_information" xml:space="preserve">
-    <value>イオン移動度情報の読み取り中</value>
-  </data>
-  <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_Invalid_number_format__0__for_collisional_cross_section_on_line__1__" xml:space="preserve">
-    <value>{1}行目の衝突断面積に対する無効な数値形式{0}。</value>
-  </data>
-  <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_Invalid_number_format__0__for_ion_mobility_on_line__1__" xml:space="preserve">
-    <value>{1}行目のイオン移動度が無効な数値形式{0}です。</value>
-  </data>
-  <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_Supported_units_include___0_" xml:space="preserve">
-    <value>サポートされる単位：{0}</value>
-  </data>
-  <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_collisional_cross_section__0__must_be_greater_than_zero_on_line__1__" xml:space="preserve">
-    <value>{1}行目の衝突断面積{0}は0より大きくなければなりません。</value>
-  </data>
-  <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_ion_mobility_value___0___on_line__1__must_be_greater_than_zero" xml:space="preserve">
-    <value>{1}行目のイオン移動度値「{0}」は0より大きい必要があります</value>
-  </data>
-  <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_Unrecognized_ion_mobility_units___0___on_line__1_" xml:space="preserve">
-    <value>{1}行目のイオン移動度単位「{0}」が認識できません</value>
-  </data>
   <data name="EditIonMobilityLibraryDlg_btnBrowseDb_Click_Are_you_sure_you_want_to_open_a_new_ion_mobility_library_file___Any_changes_to_the_current_library_will_be_lost_" xml:space="preserve">
     <value>本当に新しいイオン移動度ライブラリファイルを開きますか？  現在のライブラリへの変更はすべて失われます。</value>
   </data>

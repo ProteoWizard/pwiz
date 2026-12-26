@@ -109,6 +109,9 @@ namespace pwiz.Skyline.Model.Results
         /// <summary>The retention time of the peak's apex, or null.</summary>
         public double? PeakApexTime { get; private set; }
 
+        /// <summary>The predicted and identification times to mark for the precursors shown, or null for none.</summary>
+        public RetentionTimeIndicators RetentionTimes { get; private set; }
+
         /// <summary>Which of a precursor's transitions show: all, the MS1 or product ones, or their sum.</summary>
         public TransitionDisplay Transitions { get; set; }
 
@@ -131,6 +134,7 @@ namespace pwiz.Skyline.Model.Results
             PrecursorPaths = ImmutableList<IdentityPath>.EMPTY;
             Panes = ImmutableList<ChromatogramPane>.EMPTY;
             PeakStartTime = PeakEndTime = PeakApexTime = null;
+            RetentionTimes = null;
             FilePath = null;
             var measuredResults = Document.Settings.MeasuredResults;
             if (measuredResults == null || replicateIndex < 0 || replicateIndex >= measuredResults.Chromatograms.Count)
@@ -163,6 +167,7 @@ namespace pwiz.Skyline.Model.Results
                 : precursors.Length > 1;
             var panes = new List<PaneBuilder>();
             var precursorPaths = new List<IdentityPath>();
+            bool isSrm = false;
             int countLabelTypes = Document.Settings.PeptideSettings.Modifications.CountLabelTypes;
             for (int iGroup = 0; iGroup < precursors.Length; iGroup++)
             {
@@ -176,6 +181,7 @@ namespace pwiz.Skyline.Model.Results
                 if (groupInfo == null)
                     continue;
                 FilePath = groupInfo.FilePath;
+                isSrm = groupInfo.CachedFile.IsSrm;
                 var fileId = chromatogramSet.FindFile(groupInfo);
                 var groupChromInfo = group.GetChromInfo(replicateIndex, fileId);
                 AddPeak(groupChromInfo);
@@ -186,7 +192,10 @@ namespace pwiz.Skyline.Model.Results
                 var transitions = Transitions.GetTransitions(Document.Settings, group);
                 IEnumerable<ChromatogramCurve> curves;
                 if (selectedTransition != null && Transitions == TransitionDisplay.Single)
-                    curves = GetStepCurves(selectedTransition, groupPath, groupInfo, tolerance, chromatogramSet.OptimizationFunction);
+                {
+                    curves = AnnotatePeaks(GetStepCurves(selectedTransition, groupPath, groupInfo, tolerance, chromatogramSet.OptimizationFunction),
+                        group, groupInfo, replicateIndex, fileId, chromatogramSet.OptimizationFunction?.StepCount ?? 0);
+                }
                 else if (precursor != null && Transitions == TransitionDisplay.Single && chromatogramSet.OptimizationFunction != null)
                 {
                     curves = GetStepTotalCurves(group, groupPath, groupInfo, tolerance, chromatogramSet.OptimizationFunction,
@@ -196,11 +205,12 @@ namespace pwiz.Skyline.Model.Results
                 {
                     if (SplitGraph && !groupsInSeparatePanes)
                     {
-                        AddSplitTransitionCurves(panes, group, groupPath, groupInfo, tolerance, selectedTransition, groupChromInfo);
+                        AddSplitTransitionCurves(panes, group, groupPath, groupInfo, tolerance, selectedTransition, groupChromInfo,
+                            replicateIndex, fileId);
                         continue;
                     }
-                    curves = GetTransitionCurves(transitions, groupPath, groupInfo, tolerance, selectedTransition,
-                        GetColorOffset(group, Transitions));
+                    curves = AnnotatePeaks(GetTransitionCurves(transitions, groupPath, groupInfo, tolerance, selectedTransition,
+                        GetColorOffset(group, Transitions)), group, groupInfo, replicateIndex, fileId, 0);
                 }
                 else
                 {
@@ -221,7 +231,91 @@ namespace pwiz.Skyline.Model.Results
             Panes = ImmutableList.ValueOf(panes.Select(pane => pane.ToPane()));
             Curves = ImmutableList.ValueOf(Panes.SelectMany(pane => pane.Curves));
             PrecursorPaths = ImmutableList.ValueOf(precursorPaths);
+            RetentionTimes = GetRetentionTimes(chromatogramSet, isSrm);
             Status = GraphStatus.Ok;
+        }
+
+        /// <summary>
+        /// Labels the peaks of the curves of a precursor's transitions, or of the steps of one, that share a pane, and
+        /// shades the integrated peak of the curve picked out.
+        /// </summary>
+        private List<ChromatogramCurve> AnnotatePeaks(IEnumerable<ChromatogramCurve> transitionCurves, TransitionGroupDocNode group,
+            ChromatogramGroupInfo groupInfo, int replicateIndex, ChromFileInfoId fileId, int stepCount)
+        {
+            var curves = transitionCurves.ToList();
+            if (curves.Count == 0)
+                return curves;
+            var transitions = curves.Select(curve => (TransitionDocNode) group.FindNode(curve.IdentityPath.Child)).ToList();
+            var chromatograms = curves.Select(curve => curve.Chromatogram).ToList();
+            var annotations = new ChromatogramPeakAnnotations(Document.Settings, group, replicateIndex, fileId,
+                groupInfo.NumPeaks, transitions, stepCount, chromatograms);
+            for (int i = 0; i < curves.Count; i++)
+            {
+                var curve = curves[i];
+                if (curve.Chromatogram == null)
+                    continue;
+                var labels = new List<ChromatogramPeakLabel>();
+                if (i == annotations.BestPeakIndex)
+                {
+                    var peak = annotations.BestPeak;
+                    // The integrated peak's dot-product is of interest only beside another peak's
+                    AddPeakLabel(labels, curve, peak.StartRetentionTime, peak.EndRetentionTime, peak.MassError,
+                        annotations.DotProducts != null ? annotations.BestDotProduct : 0, annotations, null);
+                }
+                var flags = annotations.GetAnnotationFlags(i);
+                for (int peakIndex = 0; peakIndex < flags.Length; peakIndex++)
+                {
+                    if (!flags[peakIndex])
+                        continue;
+                    var peak = curve.Chromatogram.GetPeak(peakIndex);
+                    AddPeakLabel(labels, curve, peak.StartTime, peak.EndTime, peak.MassError,
+                        annotations.DotProducts?[peakIndex] ?? 0, annotations, peakIndex);
+                }
+                curve.PeakLabels = ImmutableList.ValueOf(labels);
+                if (curve.IsSelected)
+                {
+                    curve.ShadedPoints = ChromatogramPeakAnnotations.GetShadedPoints(curve.Chromatogram, annotations.BestPeak);
+                    if (curve.ShadedPoints != null)
+                    {
+                        curve.BackgroundLevel = ChromatogramPeakAnnotations.GetBackgroundLevel(Document.Settings,
+                            curve.Chromatogram, annotations.BestPeak);
+                    }
+                }
+            }
+            return curves;
+        }
+
+        private static void AddPeakLabel(List<ChromatogramPeakLabel> labels, ChromatogramCurve curve, double startTime, double endTime,
+            float? massError, double dotProduct, ChromatogramPeakAnnotations annotations, int? peakIndex)
+        {
+            int index = ChromatogramPeakAnnotations.FindMaxIndex(curve.Times, curve.Intensities, startTime, endTime);
+            if (index < 0)
+                return;
+            labels.Add(new ChromatogramPeakLabel(curve.Times[index], curve.Intensities[index], massError, dotProduct,
+                annotations.IsIsotopeDotProduct,
+                peakIndex.HasValue ? IonMobilityFilter.EMPTY : curve.Chromatogram.GetIonMobilityFilter(), peakIndex));
+        }
+
+        /// <summary>
+        /// The time to pick a labeled peak of a curve by. Where an optimized parameter was measured at several steps,
+        /// the peak is picked at its time in the middle step.
+        /// </summary>
+        public double GetPickTime(ChromatogramCurve curve, ChromatogramPeakLabel label)
+        {
+            if ((curve.OptimizationStep ?? 0) == 0 || !label.PeakIndex.HasValue)
+                return label.Time;
+            var mainCurve = Curves.FirstOrDefault(c => c.OptimizationStep == 0 && Equals(c.IdentityPath, curve.IdentityPath));
+            return mainCurve?.Chromatogram?.GetPeak(label.PeakIndex.Value).RetentionTime ?? label.Time;
+        }
+
+        private RetentionTimeIndicators GetRetentionTimes(ChromatogramSet chromatogramSet, bool isSrm)
+        {
+            var peptides = PrecursorPaths.Select(path => (PeptideDocNode) Document.FindNode(path.Parent)).ToList();
+            var precursors = PrecursorPaths.Select(path => (TransitionGroupDocNode) Document.FindNode(path)).ToList();
+            var retentionTimes = new RetentionTimeIndicators(Document, chromatogramSet, FilePath, peptides, precursors);
+            retentionTimes.FindPredictedTime();
+            retentionTimes.FindIdTimes(isSrm);
+            return retentionTimes;
         }
 
         // As GraphHelper's PaneKey: a pane of a precursor's charge, label type and spectrum filter, or of the MS1 or
@@ -244,7 +338,8 @@ namespace pwiz.Skyline.Model.Results
         /// product transitions in another, as far as the Transitions choice shows them.
         /// </summary>
         private void AddSplitTransitionCurves(List<PaneBuilder> panes, TransitionGroupDocNode group, IdentityPath groupPath,
-            ChromatogramGroupInfo groupInfo, float tolerance, TransitionDocNode selectedTransition, TransitionGroupChromInfo groupChromInfo)
+            ChromatogramGroupInfo groupInfo, float tolerance, TransitionDocNode selectedTransition, TransitionGroupChromInfo groupChromInfo,
+            int replicateIndex, ChromFileInfoId fileId)
         {
             var display = Transitions;
             if ((display == TransitionDisplay.Precursors || display == TransitionDisplay.Products) &&
@@ -256,15 +351,16 @@ namespace pwiz.Skyline.Model.Results
             if (display != TransitionDisplay.Products)
             {
                 AddToPane(panes, PRECURSORS_PANE,
-                    GetTransitionCurves(precursorTransitions, groupPath, groupInfo, tolerance, selectedTransition, 0),
+                    AnnotatePeaks(GetTransitionCurves(precursorTransitions, groupPath, groupInfo, tolerance, selectedTransition, 0),
+                        group, groupInfo, replicateIndex, fileId, 0),
                     groupPath, groupChromInfo);
             }
             if (display != TransitionDisplay.Precursors)
             {
                 // The product ions keep the colors they have beside the precursor ions
                 AddToPane(panes, PRODUCTS_PANE,
-                    GetTransitionCurves(group.GetMsMsTransitions(true), groupPath, groupInfo, tolerance, selectedTransition,
-                        precursorTransitions.Count),
+                    AnnotatePeaks(GetTransitionCurves(group.GetMsMsTransitions(true), groupPath, groupInfo, tolerance, selectedTransition,
+                        precursorTransitions.Count), group, groupInfo, replicateIndex, fileId, 0),
                     groupPath, groupChromInfo);
             }
         }
@@ -400,6 +496,7 @@ namespace pwiz.Skyline.Model.Results
             PrecursorPaths = ImmutableList<IdentityPath>.EMPTY;
             Panes = ImmutableList<ChromatogramPane>.EMPTY;
             PeakStartTime = PeakEndTime = PeakApexTime = null;
+            RetentionTimes = null;
             FilePath = null;
             var measuredResults = Document.Settings.MeasuredResults;
             if (measuredResults == null || replicateIndex < 0 || replicateIndex >= measuredResults.Chromatograms.Count)
@@ -489,6 +586,7 @@ namespace pwiz.Skyline.Model.Results
             PrecursorPaths = ImmutableList<IdentityPath>.EMPTY;
             Panes = ImmutableList<ChromatogramPane>.EMPTY;
             PeakStartTime = PeakEndTime = PeakApexTime = null;
+            RetentionTimes = null;
             FilePath = null;
             var measuredResults = Document.Settings.MeasuredResults;
             if (measuredResults == null || replicateIndex < 0 || replicateIndex >= measuredResults.Chromatograms.Count)
@@ -595,13 +693,18 @@ namespace pwiz.Skyline.Model.Results
             foreach (var transition in transitions)
             {
                 var color = colors[iColor++ % colors.Count];
-                var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, Transform)?.TimeIntensities;
+                var chromatogramInfo = groupInfo.GetTransitionInfo(transition, tolerance, Transform);
+                var timeIntensities = chromatogramInfo?.TimeIntensities;
                 if (timeIntensities == null)
                     continue;
                 bool isSelected = ReferenceEquals(transition, selectedTransition);
                 yield return new ChromatogramCurve(GraphNodeStyle.GetTitle(transition),
                     isSelected ? ColorScheme.ChromGraphItemSelected : color,
-                    new IdentityPath(groupPath, transition.Id), isSelected, timeIntensities);
+                    new IdentityPath(groupPath, transition.Id), isSelected, timeIntensities)
+                {
+                    Chromatogram = chromatogramInfo,
+                    ScanName = TransitionFullScanInfo.GetName(transition)
+                };
             }
         }
 
@@ -616,14 +719,68 @@ namespace pwiz.Skyline.Model.Results
             string title = GraphNodeStyle.GetTitle(transition);
             if (regression == null)
             {
-                var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, Transform)?.TimeIntensities;
-                if (timeIntensities != null)
-                    yield return new ChromatogramCurve(title, ColorScheme.ChromGraphItemSelected, path, true, timeIntensities);
+                var chromatogramInfo = groupInfo.GetTransitionInfo(transition, tolerance, Transform);
+                if (chromatogramInfo?.TimeIntensities != null)
+                {
+                    yield return new ChromatogramCurve(title, ColorScheme.ChromGraphItemSelected, path, true, chromatogramInfo.TimeIntensities)
+                    {
+                        Chromatogram = chromatogramInfo,
+                        ScanName = TransitionFullScanInfo.GetName(transition)
+                    };
+                }
                 yield break;
             }
             var steps = groupInfo.GetAllTransitionInfo(transition, tolerance, regression, Transform);
             for (int step = -regression.StepCount; step <= regression.StepCount; step++)
-                yield return StepCurve(title, path, step, regression.StepCount, steps.GetChromatogramForStep(step)?.TimeIntensities);
+            {
+                var chromatogramInfo = steps.GetChromatogramForStep(step);
+                var curve = StepCurve(title, path, step, regression.StepCount, chromatogramInfo?.TimeIntensities);
+                curve.Chromatogram = chromatogramInfo;
+                curve.ScanName = TransitionFullScanInfo.GetName(transition);
+                curve.OptimizationStep = step;
+                yield return curve;
+            }
+        }
+
+        /// <summary>
+        /// The scan measured nearest a time on a curve, with the other transitions shown beside it, as clicking the
+        /// chromatogram there shows it. Null for a curve that is not of one transition, as a sum of several is not.
+        /// </summary>
+        public ChromatogramScan FindScan(ChromatogramCurve curve, double time, string documentFilePath)
+        {
+            if (curve.Chromatogram == null || curve.Times.Count == 0)
+                return null;
+            // The transitions of a single precursor are all shown, whichever pane they are in
+            var curves = PrecursorPaths.Count == 1 ? Curves : Panes.First(pane => pane.Curves.Contains(curve)).Curves;
+            if (curve.OptimizationStep.HasValue)
+                curves = ImmutableList.Singleton(curve);
+            var transitions = curves.Where(c => c.Chromatogram != null)
+                .Select(c => TransitionFullScanInfo.Create(c.IdentityPath.Child, c.ScanName, c.Chromatogram, c.Color)).ToList();
+            int transitionIndex = transitions.FindIndex(transition => ReferenceEquals(transition.Id, curve.IdentityPath.Child));
+            if (curve.OptimizationStep.HasValue)
+                transitions.AddRange(GetOtherTransitionsAtStep(curve));
+            double measuredTime = time;
+            if (curve.Chromatogram.TimeIntervals == null)
+            {
+                var interpolated = curve.Chromatogram.GetInterpolatedTimeIntensities();
+                measuredTime = interpolated.Times[interpolated.IndexOfNearestTime((float)time)];
+            }
+            var scanProvider = new ScanProvider(documentFilePath, FilePath, curve.Chromatogram.Source, curve.Chromatogram.Times,
+                transitions.ToArray(), Document.Settings.MeasuredResults);
+            return new ChromatogramScan(scanProvider, transitionIndex,
+                MsDataFileScanHelper.FindScanIndex(curve.Chromatogram, measuredTime), curve.OptimizationStep);
+        }
+
+        private IEnumerable<TransitionFullScanInfo> GetOtherTransitionsAtStep(ChromatogramCurve curve)
+        {
+            var measuredResults = Document.Settings.MeasuredResults;
+            if (!measuredResults.TryGetChromatogramSet(ReplicateName, out var chromatogramSet, out _))
+                return Enumerable.Empty<TransitionFullScanInfo>();
+            var group = (TransitionGroupDocNode)Document.FindNode(curve.IdentityPath.Parent);
+            var transition = (TransitionDocNode)Document.FindNode(curve.IdentityPath);
+            return TransitionFullScanInfo.GetOtherTransitionsAtStep(curve.Chromatogram.GroupInfo, group, transition,
+                (float)Document.Settings.TransitionSettings.Instrument.MzMatchTolerance, chromatogramSet.OptimizationFunction,
+                curve.OptimizationStep.Value, curve.Color);
         }
 
         /// <summary>
@@ -727,6 +884,43 @@ namespace pwiz.Skyline.Model.Results
         public double? PeakApexTime { get; }
     }
 
+    /// <summary>A peak labeled on a curve, at the most intense point of the curve within it.</summary>
+    public class ChromatogramPeakLabel
+    {
+        public ChromatogramPeakLabel(double time, double intensity, float? massError, double dotProduct, bool isIsotopeDotProduct,
+            IonMobilityFilter ionMobilityFilter, int? peakIndex)
+        {
+            Time = time;
+            Intensity = intensity;
+            MassError = massError;
+            DotProduct = dotProduct;
+            IsIsotopeDotProduct = isIsotopeDotProduct;
+            IonMobilityFilter = ionMobilityFilter;
+            PeakIndex = peakIndex;
+        }
+
+        public double Time { get; }
+        public double Intensity { get; }
+        public float? MassError { get; }
+
+        /// <summary>The dot-product to show with the peak, or 0 for none.</summary>
+        public double DotProduct { get; }
+        public bool IsIsotopeDotProduct { get; }
+        public IonMobilityFilter IonMobilityFilter { get; }
+
+        /// <summary>Which of the peaks found in the chromatogram this is, or null for the integrated peak.</summary>
+        public int? PeakIndex { get; }
+
+        public bool IsIntegrated => !PeakIndex.HasValue;
+
+        /// <summary>The label's text, with the mass error when the user chose to see it.</summary>
+        public string GetText()
+        {
+            return ChromatogramPeakAnnotations.FormatPeakLabel(Time, Settings.Default.ShowMassError ? MassError : null,
+                DotProduct, IsIsotopeDotProduct, IonMobilityFilter);
+        }
+    }
+
     /// <summary>One chromatogram: intensity against retention time.</summary>
     public class ChromatogramCurve
     {
@@ -749,5 +943,47 @@ namespace pwiz.Skyline.Model.Results
 
         /// <summary>Where to label the curve with its <see cref="Label"/> at its peak, or null for no label on the graph.</summary>
         public double? LabelTime { get; set; }
+
+        /// <summary>The chromatogram the curve shows, or null when it is a sum of several.</summary>
+        public ChromatogramInfo Chromatogram { get; set; }
+
+        /// <summary>The name of the curve's transition in a full-scan graph.</summary>
+        public string ScanName { get; set; }
+
+        /// <summary>The step of the optimized parameter the curve was measured at, or null when it is not one of several.</summary>
+        public int? OptimizationStep { get; set; }
+
+        /// <summary>The peaks labeled on this curve, the integrated peak first when it is one of them.</summary>
+        public ImmutableList<ChromatogramPeakLabel> PeakLabels { get; set; } = ImmutableList<ChromatogramPeakLabel>.EMPTY;
+
+        /// <summary>The points of the integrated peak whose area is shaded, or null for none.</summary>
+        public TimeIntensities ShadedPoints { get; set; }
+
+        /// <summary>The intensity up to which the shaded peak is background, or null when none is subtracted.</summary>
+        public float? BackgroundLevel { get; set; }
+    }
+
+    /// <summary>
+    /// A scan a chromatogram was extracted from, and what a full-scan graph needs to show it.
+    /// </summary>
+    public class ChromatogramScan
+    {
+        public ChromatogramScan(IScanProvider scanProvider, int transitionIndex, int scanIndex, int? optimizationStep)
+        {
+            ScanProvider = scanProvider;
+            TransitionIndex = transitionIndex;
+            ScanIndex = scanIndex;
+            OptimizationStep = optimizationStep;
+        }
+
+        public IScanProvider ScanProvider { get; }
+
+        /// <summary>The transition whose chromatogram was clicked, among those of the scan provider.</summary>
+        public int TransitionIndex { get; }
+
+        /// <summary>The scan's place in the chromatogram, or -1 when the results do not say which scans they came from.</summary>
+        public int ScanIndex { get; }
+
+        public int? OptimizationStep { get; }
     }
 }

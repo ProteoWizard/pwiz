@@ -120,6 +120,44 @@ namespace pwiz.Skyline.Model
         }
 
         /// <summary>
+        /// The document with the peak found at a time in a precursor's chromatograms, or in those of one transition,
+        /// integrated in place of the peak integrated now. The files whose integration is synchronized with this one,
+        /// and the other precursors of the peptide whose retention times match, get the same bounds.
+        /// <paramref name="getAlignment"/> is as for <see cref="GetSynchronizedChanges"/>.
+        /// </summary>
+        public static SrmDocument PickPeak(SrmDocument document, IdentityPath groupPath, string nameSet, MsDataFileUri filePath,
+            Identity transitionId, double measuredTime, Func<MsDataFileUri, AlignmentFunction> getAlignment)
+        {
+            document = document.ChangePeak(groupPath, nameSet, filePath, transitionId, measuredTime, UserSet.TRUE);
+
+            var activeTransitionGroup = (TransitionGroupDocNode) document.FindNode(groupPath);
+            var activeChromInfo = TransitionGroupDocNode.FindChromInfo(document, activeTransitionGroup, nameSet, filePath);
+
+            document = ChangePeakBounds(document, GetSynchronizedChanges(document, new PeakBoundsChange(groupPath, null, nameSet, filePath,
+                activeChromInfo.StartRetentionTime.GetValueOrDefault(), activeChromInfo.EndRetentionTime.GetValueOrDefault(), null),
+                getAlignment));
+
+            if (activeTransitionGroup.RelativeRT != RelativeRT.Matching)
+                return document;
+            var peptide = (PeptideDocNode) document.FindNode(groupPath.Parent);
+            // See if there are any other transition groups that should have their peak bounds set to the same value
+            foreach (var transitionGroup in peptide.TransitionGroups)
+            {
+                if (transitionGroup.RelativeRT != RelativeRT.Matching)
+                    continue;
+                var matchingGroupPath = new IdentityPath(groupPath.Parent, transitionGroup.TransitionGroup);
+                if (Equals(matchingGroupPath, groupPath) ||
+                    TransitionGroupDocNode.FindChromInfo(document, transitionGroup, nameSet, filePath) == null)
+                {
+                    continue;
+                }
+                document = document.ChangePeak(matchingGroupPath, nameSet, filePath, null,
+                    activeChromInfo.StartRetentionTime, activeChromInfo.EndRetentionTime, UserSet.TRUE, activeChromInfo.Identified, true);
+            }
+            return document;
+        }
+
+        /// <summary>
         /// The document with the peak of a precursor, or of one of its transitions when <paramref name="nodeTran"/> is
         /// given, removed in a file of a replicate, and in every other file of the replicates whose integration is
         /// synchronized with it, when it is.

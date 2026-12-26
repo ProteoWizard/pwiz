@@ -14,12 +14,15 @@
     <UseWindowsForms>true</UseWindowsForms>
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>MSGraphControl.snk</AssemblyOriginatorKeyFile>
+    <!-- CommonUtil has no strong name, which only .NET Framework would mind -->
+    <NoWarn>$(NoWarn);CS8002</NoWarn>
     <Company>University of Washington</Company>
     <Copyright>Copyright (c) University of Washington 2026</Copyright>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\CommonUtil\CommonUtil.csproj" />
     <ProjectReference Include="..\zedgraph\ZedGraph.csproj" />
   </ItemGroup>
 

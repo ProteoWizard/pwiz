@@ -93,6 +93,16 @@ public abstract record GraphAnnotation(CoordinateFrame Frame, Color Color)
 public sealed record GraphLine(double X1, double Y1, double X2, double Y2, CoordinateFrame Frame, Color Color,
                                double Width = 1, LineDash Dash = LineDash.Solid) : GraphAnnotation(Frame, Color);
 
+/// <summary>A filled rectangle, without an outline.</summary>
+/// <param name="X1">The X of one side.</param>
+/// <param name="Y1">The Y of the side at the top or the bottom.</param>
+/// <param name="X2">The X of the opposite side.</param>
+/// <param name="Y2">The Y of the opposite side.</param>
+/// <param name="Frame">How the coordinates are measured.</param>
+/// <param name="Color">The color it is filled with.</param>
+public sealed record GraphBox(double X1, double Y1, double X2, double Y2, CoordinateFrame Frame, Color Color)
+    : GraphAnnotation(Frame, Color);
+
 /// <summary>Text, of one or more lines, lined up on the side it is anchored by, or centered.</summary>
 /// <param name="Text">The text, its lines separated by newlines.</param>
 /// <param name="X">The X of the point the text is placed at.</param>
@@ -114,4 +124,7 @@ public sealed record GraphText(string Text, double X, double Y, CoordinateFrame 
     /// as ZedGraph leaves out the labels of crowded peaks: put the most important first.
     /// </summary>
     public bool OmitIfOverlapping { get; init; }
+
+    /// <summary>What the text stands for, for text that can be clicked, else null.</summary>
+    public object? Tag { get; init; }
 }

@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using System;
 using System.Collections.Generic;
 
 namespace pwiz.Skyline.Model.Ui
@@ -51,5 +52,11 @@ namespace pwiz.Skyline.Model.Ui
         /// show no progress.
         /// </summary>
         public IDictionary<string, int> FileProgress { get; }
+
+        /// <summary>The time shown for a file's error, or null for when it failed.</summary>
+        public DateTime? ErrorTime { get; set; }
+
+        /// <summary>A folder left out of the paths in a file's error, or null to show them whole.</summary>
+        public string ErrorFolder { get; set; }
     }
 }

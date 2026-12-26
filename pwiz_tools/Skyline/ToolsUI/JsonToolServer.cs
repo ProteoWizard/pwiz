@@ -389,7 +389,7 @@ namespace pwiz.Skyline.ToolsUI
         }
 
         // Whether the chromatogram which a full scan is clicked on is still to be redrawn
-        private static bool IsChromatogramUpdatePending(SkylineWindow mainWindow)
+        internal static bool IsChromatogramUpdatePending(SkylineWindow mainWindow)
         {
             var graphChrom = mainWindow.GetGraphChrom(mainWindow.SelectedGraphChromName);
             return graphChrom != null && !IsUpToDate(mainWindow, graphChrom);

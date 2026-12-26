@@ -425,34 +425,17 @@ namespace pwiz.Skyline.Controls.Graphs
             if (!results.TryGetChromatogramSet(_nameChromatogramSet, out var chromSet, out _))
                 yield break;
 
-            foreach (var nodeTran in clickedItem.TransitionGroupNode.Transitions)
+            foreach (var info in TransitionFullScanInfo.GetOtherTransitionsAtStep(ChromGroupInfo, clickedItem.TransitionGroupNode,
+                         clickedItem.TransitionNode, (float)settings.TransitionSettings.Instrument.MzMatchTolerance,
+                         chromSet.OptimizationFunction, clickedItem.OptimizationStep.Value, clickedCurve.Color))
             {
-                if (ReferenceEquals(nodeTran, clickedItem.TransitionNode))
-                    continue;
-
-                var optStepChroms = ChromGroupInfo.GetAllTransitionInfo(nodeTran,
-                    (float)settings.TransitionSettings.Instrument.MzMatchTolerance, chromSet.OptimizationFunction, TransformChrom.raw);
-
-                var chromInfo = optStepChroms.GetChromatogramForStep(clickedItem.OptimizationStep.Value);
-                if (chromInfo != null)
-                    yield return MakeTransitionFullScanInfo(nodeTran.Id, new FullScanInfo(chromInfo, nodeTran), clickedCurve.Color);
+                yield return info;
             }
         }
 
         private TransitionFullScanInfo MakeTransitionFullScanInfo(Identity transitionId, FullScanInfo fullScanInfo, Color color)
         {
-            return new TransitionFullScanInfo
-            {
-                Name = fullScanInfo.ScanName,
-                Source = fullScanInfo.ChromInfo.Source,
-                TimeIntensities = fullScanInfo.ChromInfo.TimeIntensities,
-                Color = color,
-                PrecursorMz = fullScanInfo.ChromInfo.PrecursorMz,
-                ProductMz = fullScanInfo.ChromInfo.ProductMz,
-                ExtractionWidth = fullScanInfo.ChromInfo.ExtractionWidth,
-                IonMobilityInfo = fullScanInfo.ChromInfo.GetIonMobilityFilter(),
-                Id = transitionId
-            };
+            return TransitionFullScanInfo.Create(transitionId, fullScanInfo.ScanName, fullScanInfo.ChromInfo, color);
         }
 
         [Browsable(true)]
@@ -1125,7 +1108,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
                     foreach (var chromGraphItem in _graphHelper.ListPrimaryGraphItems())
                     {
-                        SetRetentionTimeIndicators(chromGraphItem.Value, settings, chromatograms, nodePeps, nodeGroups);
+                        SetRetentionTimeIndicators(chromGraphItem.Value, settings, nodePeps, nodeGroups);
                     }
                 }
 
@@ -1362,7 +1345,7 @@ namespace pwiz.Skyline.Controls.Graphs
             for (int i = 0; i < numPeaks; i++)
             {
                 // Exclude any peaks between the boundaries of the chosen peak.
-                annotationFlags[i] = !IntersectPeaks(info.GetPeak(i), tranPeakInfo);
+                annotationFlags[i] = !ChromatogramPeakAnnotations.IntersectPeaks(info.GetPeak(i), tranPeakInfo);
             }
             var graphItem = new ChromGraphItem(nodeGroup,
                                                nodeTranSelected,
@@ -1442,149 +1425,14 @@ namespace pwiz.Skyline.Controls.Graphs
                 }
             }
 
-            bool anyQuantitative = displayTrans.Any(IsQuantitative);
-            int bestPeakTran = -1;
-            TransitionChromInfo tranPeakInfo = null;
-            float maxPeakHeight = float.MinValue;
-            int numPeaks = chromGroupInfo.NumPeaks;
-            var maxPeakTrans = new int[numPeaks];
-            var maxPeakHeights = new float[numPeaks];
-            for (int i = 0; i < numPeaks; i++)
-                maxPeakHeights[i] = float.MinValue;
             var transform = Transform;
-            // Prepare arrays of values for library dot-product
-            double[] expectedIntensities = null;
-            double[][] peakAreas = null;
-            bool isShowingMs = displayTrans.Any(nodeTran => nodeTran.IsMs1);
-            bool isShowingMsMs = displayTrans.Any(nodeTran => !nodeTran.IsMs1);
-            bool isFullScanMs = DocumentUI.Settings.TransitionSettings.FullScan.IsEnabledMs && isShowingMs;
-            if ((isFullScanMs && !isShowingMsMs && nodeGroup.HasIsotopeDist) ||
-                (!isFullScanMs && nodeGroup.HasLibInfo))
-            {
-                expectedIntensities = new double[numTrans];
-                peakAreas = new double[numPeaks][];
-                for (int i = 0; i < numPeaks; i++)
-                    peakAreas[i] = new double[numTrans];
-            }
+            foreach (var info in arrayChromInfo)
+                info?.Transform(transform);
 
-            // Find the transition with the maximum peak height for the best peak
-            for (int i = 0; i < numTrans; i++)
-            {
-                var nodeTran = displayTrans[i];
-                int step = (numSteps > 0 ? i - numSteps : 0);
-                var transitionChromInfo = GetTransitionChromInfo(nodeTran, _chromIndex, fileId, step);
-                if (transitionChromInfo == null)
-                    continue;
-                bool quantitative = IsQuantitative(nodeTran);
-                if (quantitative || !anyQuantitative)
-                {
-                    if (maxPeakHeight < transitionChromInfo.Height)
-                    {
-                        maxPeakHeight = transitionChromInfo.Height;
-                        bestPeakTran = i;
-                        tranPeakInfo = transitionChromInfo;
-                    }
-                }
-
-                if (quantitative)
-                {
-                    bestQuantitativePeak = RetentionTimeValues.Merge(bestQuantitativePeak, RetentionTimeValues.FromTransitionChromInfo(transitionChromInfo));
-                }
-                else
-                {
-                    bestNonQuantitativePeak = RetentionTimeValues.Merge(bestNonQuantitativePeak, RetentionTimeValues.FromTransitionChromInfo(transitionChromInfo));
-                }
-            }
-
-            for (int i = 0; i < numTrans; i++)
-            {
-                var nodeTran = displayTrans[i];
-                if (IsQuantitative(nodeTran))
-                {
-
-                    // Store library intensities for dot-product
-                    if (expectedIntensities != null)
-                    {
-                        if (isFullScanMs)
-                            expectedIntensities[i] = nodeTran.HasDistInfo ? nodeTran.IsotopeDistInfo.Proportion : 0;
-                        else
-                            expectedIntensities[i] = nodeTran.HasLibInfo ? nodeTran.LibInfo.Intensity : 0;
-                    }
-                }
-
-                var info = arrayChromInfo[i];
-                if (info == null)
-                    continue;
-
-                // Apply any active transform
-                info.Transform(transform);
-                if (!IsQuantitative(nodeTran))
-                {
-                    continue;
-                }
-
-                for (int j = 0; j < numPeaks; j++)
-                {
-                    var peak = info.GetPeak(j);
-
-                    // Exclude any peaks between the boundaries of the chosen peak.
-                    if (IntersectPeaks(peak, tranPeakInfo))
-                        continue;
-
-                    // Store peak intensity for dot-product
-                    if (peakAreas != null)
-                        peakAreas[j][i] = peak.Area;
-
-                    // Keep track of which transition has the max height for each peak
-                    if (maxPeakHeights[j] < peak.Height)
-                    {
-                        maxPeakHeights[j] = peak.Height;
-                        maxPeakTrans[j] = i;
-                    }
-                }
-            }
-
-            // Calculate library dot-products, if possible
-            double[] dotProducts = null;
-            double bestProduct = 0;
-            int minProductTrans = isFullScanMs
-                                        ? TransitionGroupDocNode.MIN_DOT_PRODUCT_MS1_TRANSITIONS
-                                        : TransitionGroupDocNode.MIN_DOT_PRODUCT_TRANSITIONS;
-            if (peakAreas != null && numTrans >= minProductTrans)
-            {
-                var tranGroupChromInfo = GetTransitionGroupChromInfo(nodeGroup, fileId, _chromIndex);
-                double? dotProduct = null;
-                if (tranGroupChromInfo != null)
-                {
-                    dotProduct = isFullScanMs
-                                        ? tranGroupChromInfo.IsotopeDotProduct
-                                        : tranGroupChromInfo.LibraryDotProduct;
-                }
-                if (dotProduct.HasValue)
-                {
-                    bestProduct = dotProduct.Value;
-
-                    var statExpectedIntensities = new Statistics(expectedIntensities);
-                    for (int i = 0; i < peakAreas.Length; i++)
-                    {
-                        var statPeakAreas = new Statistics(peakAreas[i]);
-                        double dotProductCurrent = statPeakAreas.NormalizedContrastAngleSqrt(statExpectedIntensities);
-                        // Only show products that are greater than the best peak product,
-                        // and by enough to be a significant improvement.  Also the library product
-                        // on the group node is stored as a float, which means the version
-                        // hear calculated as a double can be larger, but really represent
-                        // the same number.
-                        if (dotProductCurrent > bestProduct &&
-                            dotProductCurrent > 0.5 &&
-                            dotProductCurrent - bestProduct > 0.05)
-                        {
-                            if (dotProducts == null)
-                                dotProducts = new double[numPeaks];
-                            dotProducts[i] = dotProductCurrent;
-                        }
-                    }
-                }
-            }
+            var annotations = new ChromatogramPeakAnnotations(DocumentUI.Settings, nodeGroup, _chromIndex, fileId,
+                chromGroupInfo.NumPeaks, displayTrans, numSteps, arrayChromInfo);
+            bestQuantitativePeak = RetentionTimeValues.Merge(bestQuantitativePeak, annotations.QuantitativePeak);
+            bestNonQuantitativePeak = RetentionTimeValues.Merge(bestNonQuantitativePeak, annotations.NonQuantitativePeak);
 
             // Create graph items
             int iColor = 0;
@@ -1632,9 +1480,7 @@ namespace pwiz.Skyline.Controls.Graphs
                     color = COLORS_LIBRARY[(iColor + colorOffset) % COLORS_LIBRARY.Count];
                 }
 
-                TransitionChromInfo tranPeakInfoGraph = null;
-                if (bestPeakTran == i)
-                    tranPeakInfoGraph = tranPeakInfo;
+                var tranPeakInfoGraph = annotations.BestPeakIndex == i ? annotations.BestPeak : null;
 
                 var fullScanInfo = new FullScanInfo(info, nodeTran);
                 if (fullScanInfo.ChromInfo != null && fullScanInfo.ChromInfo.ExtractionWidth > 0)
@@ -1661,10 +1507,10 @@ namespace pwiz.Skyline.Controls.Graphs
                     info,
                     tranPeakInfoGraph,
                     timeRegressionFunction,
-                    GetAnnotationFlags(i, maxPeakTrans, maxPeakHeights),
-                    dotProducts,
-                    bestProduct,
-                    isFullScanMs,
+                    annotations.GetAnnotationFlags(i),
+                    annotations.DotProducts,
+                    annotations.BestDotProduct,
+                    annotations.IsIsotopeDotProduct,
                     false,
                     rawTimeInfo,
                     step,
@@ -1679,7 +1525,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 _graphHelper.AddChromatogram(graphPaneKey, graphItem);
                 if (isSelected)
                 {
-                    ShadeGraph(tranPeakInfo,info,timeRegressionFunction,dotProducts,bestProduct,isFullScanMs,step,fontSize,width,dashStyle,fullScanInfo,graphPaneKey);
+                    ShadeGraph(annotations, info, timeRegressionFunction, step, fontSize, width, dashStyle, fullScanInfo, graphPaneKey);
                 }
                 iColor++;
             }
@@ -1694,24 +1540,12 @@ namespace pwiz.Skyline.Controls.Graphs
             }
         }
 
-        private void ShadeGraph(TransitionChromInfo tranPeakInfo, ChromatogramInfo chromatogramInfo,
-            AlignmentFunction timeRegressionFunction, double[] dotProducts, double bestProduct, bool isFullScanMs,
-            int? step, float fontSize, int width, DashStyle dashStyle, FullScanInfo fullScanInfo, PaneKey graphPaneKey)
+        private void ShadeGraph(ChromatogramPeakAnnotations annotations, ChromatogramInfo chromatogramInfo,
+            AlignmentFunction timeRegressionFunction, int? step, float fontSize, int width, DashStyle dashStyle, FullScanInfo fullScanInfo, PaneKey graphPaneKey)
         {
-            if (tranPeakInfo == null || chromatogramInfo == null || tranPeakInfo.IsEmpty)
+            var peakTimeIntensities = ChromatogramPeakAnnotations.GetShadedPoints(chromatogramInfo, annotations.BestPeak);
+            if (peakTimeIntensities == null)
                 return; // Nothing to shade
-            if (chromatogramInfo.TransformChrom.IsDerivative())
-            {
-                // Shading underneath the derivative transforms does not make sense
-                return;
-            }
-            float end = tranPeakInfo.EndRetentionTime;
-            float start = tranPeakInfo.StartRetentionTime;
-
-            var peakTimeIntensities = chromatogramInfo.TimeIntensities.InterpolateTime(start).InterpolateTime(end)
-                .Truncate(start, end);
-            if (peakTimeIntensities.NumPoints == 0)
-                return;
 
             // Add peak area shading
             var infoPeakShade = new ChromatogramInfo(peakTimeIntensities.Times.ToArray(), peakTimeIntensities.Intensities.ToArray());
@@ -1722,9 +1556,9 @@ namespace pwiz.Skyline.Controls.Graphs
                 null,
                 timeRegressionFunction,
                 new bool[0],
-                dotProducts,
-                bestProduct,
-                isFullScanMs,
+                annotations.DotProducts,
+                annotations.BestDotProduct,
+                annotations.IsIsotopeDotProduct,
                 false,
                 null,
                 step,
@@ -1744,13 +1578,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 lineItem.Line.Fill = new Fill(Color.FromArgb(fillAlpha, lineItem.Color));
             }
 
-            float? backgroundLevel = null;
-            if (PeakIntegrator.HasBackgroundSubtraction(
-                    DocumentUI.Settings.TransitionSettings.FullScan.AcquisitionMethod, chromatogramInfo.TimeIntervals,
-                    chromatogramInfo.Source))
-            {
-                backgroundLevel = chromatogramInfo.GetBackgroundLevel(start, end);
-            }
+            var backgroundLevel = ChromatogramPeakAnnotations.GetBackgroundLevel(DocumentUI.Settings, chromatogramInfo, annotations.BestPeak);
             if (backgroundLevel.HasValue)
             {
                 // Add peak background shading
@@ -1764,9 +1592,9 @@ namespace pwiz.Skyline.Controls.Graphs
                     null,
                     timeRegressionFunction,
                     new bool[0],
-                    dotProducts,
-                    bestProduct,
-                    isFullScanMs,
+                    annotations.DotProducts,
+                    annotations.BestDotProduct,
+                    annotations.IsIsotopeDotProduct,
                     false,
                     null,
                     step,
@@ -1928,7 +1756,7 @@ namespace pwiz.Skyline.Controls.Graphs
                     if (peak.IsForcedIntegration)
                         continue;
 
-                    if (IntersectPeaks(peak, tranPeakInfo))
+                    if (ChromatogramPeakAnnotations.IntersectPeaks(peak, tranPeakInfo))
                         maxPeakHeights[j] = 0;
                 }
             }
@@ -1962,7 +1790,7 @@ namespace pwiz.Skyline.Controls.Graphs
                                                        graphData.InfoPrimary,
                                                        tranPeakInfoGraph,
                                                        timeRegressionFunction,
-                                                       GetAnnotationFlags(i, maxPeakData, maxPeakHeights),
+                                                       ChromatogramPeakAnnotations.GetAnnotationFlags(i, maxPeakData, maxPeakHeights),
                                                        null,
                                                        0,
                                                        false,
@@ -2338,12 +2166,10 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private void SetRetentionTimeIndicators(ChromGraphItem chromGraphPrimary,
                                                 SrmSettings settings,
-                                                ChromatogramSet chromatograms,
                                                 PeptideDocNode[] nodePeps,
                                                 TransitionGroupDocNode[] nodeGroups)
         {
-            SetRetentionTimePredictedIndicator(chromGraphPrimary, settings, chromatograms,
-                nodePeps);
+            SetRetentionTimePredictedIndicator(chromGraphPrimary, nodePeps, nodeGroups);
             SetRetentionTimeIdIndicators(chromGraphPrimary, settings,
                 nodePeps, nodeGroups);
             ShowImputedPeakBounds(chromGraphPrimary, nodePeps);
@@ -2351,7 +2177,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private void ShowImputedPeakBounds(ChromGraphItem chromGraphPrimary, PeptideDocNode[] nodePeps)
         {
-            if (!ChromatogramContextMenu.IsShowImputedPeak(DocumentUI))
+            if (!ImputedPeak.IsShown(DocumentUI))
             {
                 return;
             }
@@ -2374,226 +2200,101 @@ namespace pwiz.Skyline.Controls.Graphs
             if (true == _imputedBoundsReceiver?.TryGetProduct(parameter, out var imputedBounds))
             {
                 chromGraphPrimary.ImputedBounds = imputedBounds?.PeakBounds;
-                if (IsExemplaryReplicate(chromatogramSet, chromGraphPrimary.Chromatogram.FilePath, imputedBounds?.ExemplaryPeak?.Source))
+                if (true == imputedBounds?.IsExemplaryReplicate(chromatogramSet, chromGraphPrimary.Chromatogram.FilePath))
                 {
                     Messages.Add(GraphsResources.GraphChromatogram_ShowImputedPeakBounds_Exemplary_Replicate);
                 }
             }
         }
 
-        private bool IsExemplaryReplicate(ChromatogramSet chromatogramSet, MsDataFileUri filePath, PeakSource peakSource)
+        private RetentionTimeIndicators CreateRetentionTimeIndicators(IList<PeptideDocNode> nodePeps,
+            IList<TransitionGroupDocNode> nodeGroups)
         {
-            if (peakSource == null)
-            {
-                return false;
-            }
-
-            if (string.IsNullOrEmpty(peakSource.LibraryName))
-            {
-                if (chromatogramSet.Name == peakSource.ReplicateName)
-                {
-                    if (chromatogramSet.FileCount <= 1)
-                    {
-                        return true;
-                    }
-                }
-                else
-                {
-                    return false;
-                }
-            }
-
-            return Path.GetFileName(peakSource.FilePath) == filePath.GetFileName();
+            var document = _documentContainer.DocumentUI;
+            document.Settings.MeasuredResults.TryGetChromatogramSet(_nameChromatogramSet, out var chromatogramSet, out _);
+            return new RetentionTimeIndicators(document, chromatogramSet, FilePath, nodePeps, nodeGroups);
         }
 
-        private static void SetRetentionTimePredictedIndicator(ChromGraphItem chromGraphPrimary,
-                                                               SrmSettings settings,
-                                                               ChromatogramSet chromatograms,
-                                                               PeptideDocNode[] nodePeps)
+        /// <summary>
+        /// Sets the predicted retention time on the first graph item to make line, label and shading show.
+        /// </summary>
+        private void SetRetentionTimePredictedIndicator(ChromGraphItem chromGraphPrimary, IList<PeptideDocNode> nodePeps,
+            IList<TransitionGroupDocNode> nodeGroups)
         {
-            // Set predicted retention time on the first graph item to make
-            // line, label and shading show.
-            var regression = settings.PeptideSettings.Prediction.RetentionTime;
-            if (regression != null && Settings.Default.ShowRetentionTimePred)
-            {
-                var nodePep = nodePeps?.FirstOrDefault();
-                if (nodePep != null)
-                {
-                    var modSeq = settings.GetModifiedSequence(nodePep.SourceUnmodifiedTarget, IsotopeLabelType.light, nodePep.ExplicitMods);
-                    var fileId = chromatograms.FindFile(chromGraphPrimary.Chromatogram.GroupInfo);
-                    double? predictedRT = regression.GetRetentionTime(modSeq, fileId);
-                    double window = regression.TimeWindow;
-                    chromGraphPrimary.RetentionPrediction = predictedRT;
-                    chromGraphPrimary.RetentionWindow = window;
-                }
-            }
-            if (nodePeps != null && nodePeps.Any() && nodePeps.All(np => Equals(np.ExplicitRetentionTime, nodePeps[0].ExplicitRetentionTime)))
-            {
-                chromGraphPrimary.RetentionExplicit = nodePeps[0].ExplicitRetentionTime;
-            }
-            else
-            {
-                chromGraphPrimary.RetentionExplicit = null;
-            }
+            var indicators = CreateRetentionTimeIndicators(nodePeps, nodeGroups);
+            indicators.FindPredictedTime();
+            chromGraphPrimary.RetentionPrediction = indicators.PredictedTime;
+            chromGraphPrimary.RetentionWindow = indicators.PredictedWindow;
+            chromGraphPrimary.RetentionExplicit = indicators.ExplicitTime;
         }
 
-
+        /// <summary>
+        /// Sets any MS/MS IDs on the first graph item.
+        /// </summary>
         private void SetRetentionTimeIdIndicators(ChromGraphItem chromGraphPrimary,
                                                   SrmSettings settings,
                                                   IList<PeptideDocNode> nodePeps,
                                                   IList<TransitionGroupDocNode> nodeGroups)
         {
-            bool fullScan = settings.TransitionSettings.FullScan.IsEnabled &&
-                            !chromGraphPrimary.Chromatogram.GroupInfo.CachedFile.IsSrm;
-            if (fullScan)
+            var indicators = CreateRetentionTimeIndicators(nodePeps, nodeGroups);
+            bool isSrm = chromGraphPrimary.Chromatogram.GroupInfo.CachedFile.IsSrm;
+            indicators.FindIdTimes(isSrm);
+            if (indicators.IsWaitingForLibraries)
+                Messages.Add(GraphsResources.GraphChromatogram_SetRetentionTimeIdIndicators_Libraries_are_still_loading);
+            if (indicators.IsWaitingForAlignment)
+                Messages.Add(GraphsResources.GraphChromatogram_SetRetentionTimeIdIndicators_Waiting_for_retention_time_alignment);
+            if (indicators.IdTimes.Count > 0)
             {
-                if (!settings.PeptideSettings.Libraries.IsLoaded)
-                {
-                    if (Settings.Default.ShowPeptideIdTimes || Settings.Default.ShowAlignedPeptideIdTimes ||
-                        Settings.Default.ShowUnalignedPeptideIdTimes)
-                    {
-                        Messages.Add(GraphsResources.GraphChromatogram_SetRetentionTimeIdIndicators_Libraries_are_still_loading);
-                    }
-                    return;
-                }
-
-                if (Settings.Default.ShowAlignedPeptideIdTimes &&
-                    !DocumentRetentionTimes.IsLoaded(_documentContainer.DocumentUI))
-                {
-                    Messages.Add(GraphsResources.GraphChromatogram_SetRetentionTimeIdIndicators_Waiting_for_retention_time_alignment);
-                }
+                chromGraphPrimary.RetentionMsMs = indicators.IdTimes.Select(idTime => idTime.Time).ToArray();
+                chromGraphPrimary.RetentionMsMsLabels = indicators.IdTimes.Select(GetIdLabel).ToArray();
             }
-            // Set any MS/MS IDs on the first graph item also
-            if (settings.PeptideSettings.Libraries.IsLoaded && 
-                (fullScan || settings.PeptideSettings.Libraries.HasMidasLibrary))
-            {
-                if (Settings.Default.ShowPeptideIdTimes)
-                {
-                    var listTimes = new List<double>();
-                    var listLabels = new List<string>();
-                    foreach (var nodePep in nodePeps.Distinct())
-                    {
-                        var nodeGroupsPep = nodeGroups.Where((_, iGroup) => ReferenceEquals(nodePeps[iGroup], nodePep)).ToList();
-                        AddIdTimes(settings, nodePep, nodeGroupsPep, listTimes, listLabels);
-                    }
-                    var selectedSpectrum = _stateProvider.SelectedSpectrum;
-                    if (selectedSpectrum != null && Equals(FilePath, selectedSpectrum.FilePath))
-                    {
-                        chromGraphPrimary.SelectedRetentionMsMs = selectedSpectrum.RetentionTime;
-                    }
-                    if (listTimes.Count > 0)
-                    {
-                        chromGraphPrimary.RetentionMsMs = listTimes.ToArray();
-                        chromGraphPrimary.RetentionMsMsLabels = listLabels.ToArray();
-                    }
+            if (indicators.AlignedIdTimes.Count > 0)
+                chromGraphPrimary.AlignedRetentionMsMs = indicators.AlignedIdTimes.ToArray();
+            if (indicators.UnalignedIdTimes.Count > 0)
+                chromGraphPrimary.UnalignedRetentionMsMs = indicators.UnalignedIdTimes.ToArray();
 
-                    if (settings.PeptideSettings.Libraries.HasMidasLibrary && _stateProvider.SelectedNode != null)
-                    {
-                        PeptideDocNode nodePep = null;
-                        TransitionGroupDocNode nodeTranGroup = null;
-                        switch (_stateProvider.SelectedNode)
-                        {
-                            case TransitionGroupTreeNode treeNodeTranGroup:
-                                nodePep = treeNodeTranGroup.PepNode;
-                                nodeTranGroup = treeNodeTranGroup.DocNode;
-                                break;
-                            case TransitionTreeNode treeNodeTran:
-                                nodePep = treeNodeTran.PepNode;
-                                nodeTranGroup = treeNodeTran.TransitionGroupNode;
-                                break;
-                        }
-
-                        if (nodePep != null && nodeTranGroup != null)
-                        {
-                            var libKey = new LibKey(nodePep.ChromatogramTarget, nodeTranGroup.PrecursorAdduct);
-                            chromGraphPrimary.MidasRetentionMsMs = settings.PeptideSettings.Libraries.MidasLibraries
-                                .SelectMany(lib => lib.GetSpectraByPeptide(chromGraphPrimary.Chromatogram.FilePath, libKey))
-                                .Select(s => s.RetentionTime).ToArray();
-                        }
-                    }
-                }
-
-                settings.MeasuredResults.TryGetChromatogramSet(_nameChromatogramSet, out var chromatogramSet, out _);
-                var targets = nodePeps.SelectMany(settings.GetTargets).Distinct().ToList();
-                if (Settings.Default.ShowAlignedPeptideIdTimes)
-                {
-                    var listTimes = new List<double>(settings.GetAlignedRetentionTimes(chromatogramSet, FilePath, targets));
-                    if (listTimes.Count > 0)
-                    {
-                        var sortedTimes = listTimes.Distinct().ToArray();
-                        Array.Sort(sortedTimes);
-                        chromGraphPrimary.AlignedRetentionMsMs = sortedTimes;
-                    }
-                }
-                if (Settings.Default.ShowUnalignedPeptideIdTimes)
-                {
-                    var precursorMzs = nodeGroups.Select(nodeGroup => nodeGroup.PrecursorMz).ToArray();
-                    var listTimes = new List<double>(settings.GetRetentionTimesNotAlignedTo(chromatogramSet, FilePath, targets, precursorMzs));
-                    if (listTimes.Count > 0)
-                    {
-                        var sortedTimes = listTimes.Distinct().ToArray();
-                        Array.Sort(sortedTimes);
-                        chromGraphPrimary.UnalignedRetentionMsMs = sortedTimes;
-                    }
-                }
-            }
-        }
-
-        /// <summary>
-        /// Adds the IDs of every library precursor of a peptide, since all are pooled as evidence for each
-        /// of its precursors, labeling those that are not one of its displayed precursors. Small molecules
-        /// show only the IDs of the displayed precursors, whose adducts may share a charge.
-        /// </summary>
-        private void AddIdTimes(SrmSettings settings, PeptideDocNode nodePep, IList<TransitionGroupDocNode> nodeGroups,
-            List<double> listTimes, List<string> listLabels)
-        {
-            if (!nodePep.IsProteomic)
-            {
-                foreach (var nodeGroup in nodeGroups)
-                {
-                    if (settings.TryGetRetentionTimes(nodePep, nodeGroup.PrecursorAdduct, FilePath, out _, out var retentionTimes))
-                    {
-                        listTimes.AddRange(retentionTimes);
-                        listLabels.AddRange(retentionTimes.Select(_ => GraphsResources.ChromGraphItem_AddAnnotations_ID));
-                    }
-                }
+            bool showIdTimes = settings.PeptideSettings.Libraries.IsLoaded && Settings.Default.ShowPeptideIdTimes &&
+                               (settings.TransitionSettings.FullScan.IsEnabled && !isSrm || settings.PeptideSettings.Libraries.HasMidasLibrary);
+            if (!showIdTimes)
                 return;
-            }
 
-            foreach (var precursorIdTimes in settings.GetPrecursorIdTimes(nodePep, FilePath))
+            var selectedSpectrum = _stateProvider.SelectedSpectrum;
+            if (selectedSpectrum != null && Equals(FilePath, selectedSpectrum.FilePath))
             {
-                string label = GetIdLabel(precursorIdTimes.Precursor, nodeGroups);
-                listTimes.AddRange(precursorIdTimes.Times);
-                listLabels.AddRange(precursorIdTimes.Times.Select(_ => label));
+                chromGraphPrimary.SelectedRetentionMsMs = selectedSpectrum.RetentionTime;
+            }
+
+            if (settings.PeptideSettings.Libraries.HasMidasLibrary && _stateProvider.SelectedNode != null)
+            {
+                PeptideDocNode nodePep = null;
+                TransitionGroupDocNode nodeTranGroup = null;
+                switch (_stateProvider.SelectedNode)
+                {
+                    case TransitionGroupTreeNode treeNodeTranGroup:
+                        nodePep = treeNodeTranGroup.PepNode;
+                        nodeTranGroup = treeNodeTranGroup.DocNode;
+                        break;
+                    case TransitionTreeNode treeNodeTran:
+                        nodePep = treeNodeTran.PepNode;
+                        nodeTranGroup = treeNodeTran.TransitionGroupNode;
+                        break;
+                }
+
+                if (nodePep != null && nodeTranGroup != null)
+                {
+                    var libKey = new LibKey(nodePep.ChromatogramTarget, nodeTranGroup.PrecursorAdduct);
+                    chromGraphPrimary.MidasRetentionMsMs = settings.PeptideSettings.Libraries.MidasLibraries
+                        .SelectMany(lib => lib.GetSpectraByPeptide(chromGraphPrimary.Chromatogram.FilePath, libKey))
+                        .Select(s => s.RetentionTime).ToArray();
+                }
             }
         }
 
-        /// <summary>
-        /// Returns "ID" for the IDs of a displayed precursor, and otherwise adds the charge and,
-        /// when it is not displayed, the label type of the precursor that was identified,
-        /// e.g. "ID +++" or "ID ++ (light)".
-        /// </summary>
-        private static string GetIdLabel(LibraryPrecursor precursor, IList<TransitionGroupDocNode> nodeGroups)
+        private static string GetIdLabel(RetentionTimeIndicators.IdTime idTime)
         {
-            string idText = GraphsResources.ChromGraphItem_AddAnnotations_ID;
-            if (nodeGroups.Any(precursor.IsPrecursor))
-                return idText;
-
-            string chargeText = Transition.GetChargeIndicator(precursor.Adduct);
-            var labelType = precursor.LabelType;
-            if (nodeGroups.Any(nodeGroup => Equals(labelType, nodeGroup.LabelType)))
-                return TextUtil.SpaceSeparate(idText, chargeText);
-            return TextUtil.SpaceSeparate(idText, chargeText, string.Format(@"({0})", labelType));
-        }
-
-        private static bool IntersectPeaks(ChromPeak peak, TransitionChromInfo chromInfo)
-        {
-            if (chromInfo == null)
-                return false;
-
-            // Allow start and end to share the same time, but nothing more.
-            return Math.Min(chromInfo.EndRetentionTime, peak.EndTime) -
-                   Math.Max(chromInfo.StartRetentionTime, peak.StartTime) > 0;
+            return idTime.PrecursorDescription.Length == 0
+                ? GraphsResources.ChromGraphItem_AddAnnotations_ID
+                : TextUtil.SpaceSeparate(GraphsResources.ChromGraphItem_AddAnnotations_ID, idTime.PrecursorDescription);
         }
 
         private static TransitionChromInfo GetTransitionChromInfo(TransitionDocNode nodeTran,
@@ -2610,23 +2311,6 @@ namespace pwiz.Skyline.Controls.Graphs
             {
                 if (ReferenceEquals(tranChromInfo.FileId, fileId) && tranChromInfo.OptimizationStep == step)
                     return tranChromInfo;
-            }
-            return null;
-        }
-
-        private static TransitionGroupChromInfo GetTransitionGroupChromInfo(TransitionGroupDocNode nodeGroup,
-                                                                            ChromFileInfoId fileId,
-                                                                            int indexChrom)
-        {
-            if (!nodeGroup.HasResults || indexChrom >= nodeGroup.Results.Count)
-                return null;
-            var tranGroupChromInfoList = nodeGroup.Results[indexChrom];
-            if (tranGroupChromInfoList.IsEmpty)
-                return null;
-            foreach (var tranGroupChromInfo in tranGroupChromInfoList)
-            {
-                if (ReferenceEquals(tranGroupChromInfo.FileId, fileId))
-                    return tranGroupChromInfo;
             }
             return null;
         }
@@ -2910,14 +2594,6 @@ namespace pwiz.Skyline.Controls.Graphs
             _nodeGroups = nodeGroups;
             _groupPaths = groupPaths;
             return false;
-        }
-
-        private static bool[] GetAnnotationFlags(int iTran, int[] maxPeakTrans, float[] maxPeakHeights)
-        {
-            var flags = new bool[maxPeakTrans.Length];
-            for (int i = 0; i < maxPeakTrans.Length; i++)
-                flags[i] = (iTran == maxPeakTrans[i] && maxPeakHeights[i] > 0);
-            return flags;
         }
 
         protected override string GetPersistentString()

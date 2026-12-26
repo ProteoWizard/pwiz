@@ -175,12 +175,6 @@
   <data name="StatementCompletionForm_AddDescription_List_view_item_already_has_a_description" xml:space="preserve">
     <value>リストビューアイテムには既に説明があります</value>
   </data>
-  <data name="StatementCompletionTextBox_CreateListViewItems_Alternative_Names" xml:space="preserve">
-    <value>別名：</value>
-  </data>
-  <data name="StatementCompletionTextBox_CreateListViewItems_Descriptions" xml:space="preserve">
-    <value>表記：</value>
-  </data>
   <data name="UndoRedoList_GetLabelText_Redo__0__Actions" xml:space="preserve">
     <value>{0}動作をやり直し</value>
   </data>

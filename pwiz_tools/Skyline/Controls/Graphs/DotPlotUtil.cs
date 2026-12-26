@@ -87,20 +87,6 @@ namespace pwiz.Skyline.Controls.Graphs
             }
         }
 
-        public static bool HasOutline(PointSymbol pointSymbol)
-        {
-            return pointSymbol == PointSymbol.Circle || pointSymbol == PointSymbol.Square ||
-                   pointSymbol == PointSymbol.Triangle || pointSymbol == PointSymbol.TriangleDown ||
-                   pointSymbol == PointSymbol.Diamond;
-        }
-
-        public static bool IsOutlineVariant(PointSymbol pointSymbol)
-        {
-            return pointSymbol == PointSymbol.OutlineCircle || pointSymbol == PointSymbol.OutlineSquare ||
-                   pointSymbol == PointSymbol.OutlineTriangle || pointSymbol == PointSymbol.OutlineTriangleDown ||
-                   pointSymbol == PointSymbol.OutlineDiamond;
-        }
-
         public static float PointSizeToFloat(PointSize pointSize)
         {
             //return 12.0f + 2.0f * ((int) pointSize - 2);
@@ -223,50 +209,6 @@ namespace pwiz.Skyline.Controls.Graphs
         {
             var docNode = peptide ?? (SkylineDocNode)protein;
             return skylineWindow != null && GetSelectedPath(skylineWindow, docNode.IdentityPath) != null;
-        }
-
-        /// <summary>
-        /// Resolves per-trait formatting for a single data point by scanning the ordered rule list.
-        /// Each trait (color, symbol, size) is set by the <em>last</em> matching rule that explicitly
-        /// provides that trait, so a rule lower in the list overrides an earlier one (CSS-cascade model).
-        /// <c>Labeled</c> is an order-independent OR: any matching rule with <c>Labeled=true</c> enables
-        /// labeling, and a later rule's <c>Labeled=false</c> cannot turn it back off.
-        /// Returns <c>null</c> when no rule contributes any trait — the caller should add the point
-        /// to the default "other" collection rather than a matched curve.
-        /// </summary>
-        public static (Color? color, PointSymbol? symbol, PointSize? size, bool labeled, int lastRuleIndex)?
-            ResolvePointFormat(IList<MatchRgbHexColor> colorRows, Func<MatchRgbHexColor, bool> matches)
-        {
-            Color? resolvedColor = null;
-            PointSymbol? resolvedSymbol = null;
-            PointSize? resolvedSize = null;
-            var resolvedLabeled = false;
-            var lastRuleIndex = -1;
-
-            for (var i = 0; i < colorRows.Count; i++)
-            {
-                var rule = colorRows[i];
-                if (!matches(rule))
-                    continue;
-
-                var contributed = false;
-                if (rule.Color != Color.Empty)
-                    { resolvedColor = rule.Color; contributed = true; }
-                if (rule.PointSymbol.HasValue)
-                    { resolvedSymbol = rule.PointSymbol; contributed = true; }
-                if (rule.PointSize.HasValue)
-                    { resolvedSize = rule.PointSize; contributed = true; }
-                if (rule.Labeled)
-                    { resolvedLabeled = true; contributed = true; }
-
-                if (contributed)
-                    lastRuleIndex = i;
-            }
-
-            if (lastRuleIndex < 0)
-                return null;
-
-            return (resolvedColor, resolvedSymbol, resolvedSize, resolvedLabeled, lastRuleIndex);
         }
     }
 }

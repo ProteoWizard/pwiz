@@ -200,6 +200,24 @@ namespace pwiz.Skyline.Model.Proteome {
             }
         }
         /// <summary>
+        ///   Looks up a localized string similar to Alternative Names:.
+        /// </summary>
+        public static string StatementCompletionItem_Alternative_Names {
+            get {
+                return ResourceManager.GetString("StatementCompletionItem_Alternative_Names", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Descriptions:.
+        /// </summary>
+        public static string StatementCompletionItem_Descriptions {
+            get {
+                return ResourceManager.GetString("StatementCompletionItem_Descriptions", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to An error occurred while trying to process the file {0}..
         /// </summary>
         public static string ViewLibraryDlg_EnsureDigested_An_error_occurred_while_trying_to_process_the_file__0__ {

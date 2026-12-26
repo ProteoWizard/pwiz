@@ -29,7 +29,7 @@ using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.Model
 {
-    class IsolationSchemeReader
+    public class IsolationSchemeReader
     {
         private readonly MsDataFileUri[] _dataSources;
 

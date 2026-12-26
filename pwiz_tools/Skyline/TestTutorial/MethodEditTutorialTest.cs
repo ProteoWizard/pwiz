@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 
+using pwiz.Skyline.Model.Proteome;
 using System;
 using System.IO;
 using System.Collections.Generic;

@@ -40,7 +40,6 @@ namespace pwiz.Skyline.SettingsUI
 {
     public partial class EditPeakScoringModelDlg : FormEx, IMultipleViewProvider
     {
-        private const int HISTOGRAM_BAR_COUNT = 20;
         private readonly Color _targetColor = Color.DarkBlue;
         private readonly Color _decoyColor = Color.OrangeRed;
         private readonly Color _secondBestColor = Color.Gold;
@@ -408,17 +407,6 @@ namespace pwiz.Skyline.SettingsUI
             return _peakScoringModel.PeakFeatureCalculators[GetUnsortedIndex(index)].IsReversedScore ^ (weight.Value < 0);
         }
 
-        private static void ProcessScores(double score, ref double min, ref double max, ref int countUnknownScores)
-        {
-            if (TargetDecoyGenerator.IsUnknown(score))
-                countUnknownScores++;
-            else
-            {
-                min = Math.Min(min, score);
-                max = Math.Max(max, score);
-            }
-        }
-
         #region Graphs
 
         /// <summary>
@@ -502,16 +490,12 @@ namespace pwiz.Skyline.SettingsUI
             }
 
             // Get binned scores for targets and decoys.
-            HistogramGroup modelHistograms;
-            HistogramGroup pHistograms;
-            HistogramGroup qHistograms;
-            PointPairList piZeroLine;
-            GetPoints(-1, out modelHistograms, out pHistograms, out qHistograms, out piZeroLine);
+            var histograms = GetHistograms(null);
+            var modelHistograms = histograms.Scores;
+            var pHistograms = histograms.PValues;
+            var qHistograms = histograms.QValues;
             bool hasUnknownScores = modelHistograms.HasUnknownScores;
             bool allUnknownScores = modelHistograms.AllUnknownScores;
-            var targetPoints = modelHistograms.BinGroups[0];
-            var decoyPoints = modelHistograms.BinGroups[1];
-            var secondBestPoints = modelHistograms.BinGroups[2];
             var min = modelHistograms.Min;
             var max = modelHistograms.Max;
             var minQ = qHistograms.Min;
@@ -539,59 +523,21 @@ namespace pwiz.Skyline.SettingsUI
             }
 
             // Add bar graphs.
-            if (decoyCheckBox.Checked)
-                graphPane.AddBar(SettingsUIResources.EditPeakScoringModelDlg_UpdateModelGraph_Decoys, decoyPoints, _decoyColor);
-            if (secondBestCheckBox.Checked)
-                graphPane.AddBar(SettingsUIResources.EditPeakScoringModelDlg_UpdateModelGraph_Second_best_peaks, secondBestPoints, _secondBestColor);
-            graphPane.AddBar(SettingsUIResources.EditPeakScoringModelDlg_UpdateModelGraph_Targets, targetPoints, _targetColor);
-
-            // Add bar graphs for p values.
-            if (decoyCheckBox.Checked)
-                graphPaneP.AddBar(SettingsUIResources.EditPeakScoringModelDlg_UpdateModelGraph_Decoys, pHistograms.BinGroups[1], _decoyColor);
-            if (secondBestCheckBox.Checked)
-                graphPaneP.AddBar(SettingsUIResources.EditPeakScoringModelDlg_UpdateModelGraph_Second_best_peaks, pHistograms.BinGroups[2], _secondBestColor);
-            graphPaneP.AddBar(SettingsUIResources.EditPeakScoringModelDlg_UpdateModelGraph_Targets, pHistograms.BinGroups[0], _targetColor);
-
-            // Add bar graph for q values.
-            graphPaneQ.AddBar(SettingsUIResources.EditPeakScoringModelDlg_UpdateModelGraph_Targets, qHistograms.BinGroups[0], _targetColor);
+            AddBars(graphPane, modelHistograms);
+            AddBars(graphPaneP, pHistograms);
+            graphPaneQ.AddBar(SettingsUIResources.EditPeakScoringModelDlg_UpdateModelGraph_Targets, GetPoints(qHistograms.BinGroups[0]), _targetColor);
+            // Line showing the expected nulls
+            var piZeroLine = new PointPairList {{-0.1, histograms.ExpectedNulls}, {1.1, histograms.ExpectedNulls}};
             var piZeroCurve = new LineItem(SettingsUIResources.EditPeakScoringModelDlg_UpdateModelGraph_Pi_zero__expected_nulls_, piZeroLine, Color.Black, SymbolType.None, 3);
             graphPaneP.CurveList.Add(piZeroCurve);
 
             // Graph normal curve if the model is trained and at least some composite scores are valid
-            if (_peakScoringModel.Parameters != null && !allUnknownScores)
+            var normalCurve = GetPoints(histograms.GetNormalCurve(_peakScoringModel));
+            if (normalCurve.Count > 0)
             {
-                // Calculate scale value for normal curve by calculating area of decoy histogram.
-                double yScaleDecoy = GetTrapezoidalArea(decoyPoints.Select(p => p.Y));
-                double yScaleSecondBest = GetTrapezoidalArea(secondBestPoints.Select(p => p.Y));
-                double yScale = 0;
-                if (_peakScoringModel.UsesDecoys && _peakScoringModel.UsesSecondBest)
-                    yScale = (yScaleDecoy + yScaleSecondBest) / 2.0;
-                else if (_peakScoringModel.UsesSecondBest)
-                    yScale = yScaleSecondBest;
-                else if (_peakScoringModel.UsesDecoys)
-                    yScale = yScaleDecoy;
-                if (yScale == 0)
-                {
-                    // If no decoys, use target points to scale the normal curve
-                    // as if there were an equal number of targets and decoys
-                    yScale = GetTrapezoidalArea(targetPoints.Select(p => p.Y));
-                }
-                double binWidth = (max - min)/HISTOGRAM_BAR_COUNT;
-                yScale *= binWidth;
-
                 // Expand graph range to accomodate the norm curve.
                 min = Math.Min(min, -4);
                 max = Math.Max(max, 4);
-
-                // Calculate points on the normal curve.
-                PointPairList normalCurve = new PointPairList();
-                double xStep = binWidth/8;
-                for (double x = min; x < max; x += xStep)
-                {
-                    double norm = Statistics.DNorm(x);
-                    double y = norm*yScale;
-                    normalCurve.Add(x, y);
-                }
 
                 // Add normal curve to graph behind the histograms.
                 Color color;
@@ -635,17 +581,21 @@ namespace pwiz.Skyline.SettingsUI
             tabControl1.Refresh();
         }
 
-        private static double GetTrapezoidalArea(IEnumerable<double> heights)
+        private void AddBars(GraphPane graphPane, ScoreHistogramGroup histograms)
         {
-            double area = 0;
-            double previousHeight = 0;
-            foreach (var height in heights)
-            {
-                // Add trapezoidal area.
-                area += Math.Max(previousHeight, height) - Math.Abs(previousHeight - height) / 2;
-                previousHeight = height;
-            }
-            return area;
+            if (decoyCheckBox.Checked)
+                graphPane.AddBar(SettingsUIResources.EditPeakScoringModelDlg_UpdateModelGraph_Decoys, GetPoints(histograms.BinGroups[PeakScoreHistograms.DECOYS]), _decoyColor);
+            if (secondBestCheckBox.Checked)
+                graphPane.AddBar(SettingsUIResources.EditPeakScoringModelDlg_UpdateModelGraph_Second_best_peaks, GetPoints(histograms.BinGroups[PeakScoreHistograms.SECOND_BEST]), _secondBestColor);
+            graphPane.AddBar(SettingsUIResources.EditPeakScoringModelDlg_UpdateModelGraph_Targets, GetPoints(histograms.BinGroups[PeakScoreHistograms.TARGETS]), _targetColor);
+        }
+
+        private static PointPairList GetPoints(IEnumerable<ScoreHistogramBin> bins)
+        {
+            var points = new PointPairList();
+            foreach (var bin in bins)
+                points.Add(bin.Center, bin.Count);
+            return points;
         }
 
         private static void ScaleGraph(GraphPane graphPane, double min, double max, bool hasUnknownScores)
@@ -655,7 +605,7 @@ namespace pwiz.Skyline.SettingsUI
                 min -= 1;
                 max += 1;
             }
-            graphPane.XAxis.Scale.Min = min - (max - min) / HISTOGRAM_BAR_COUNT;
+            graphPane.XAxis.Scale.Min = min - (max - min) / PeakScoreHistograms.BAR_COUNT;
             graphPane.XAxis.Scale.Max = max;
             if (hasUnknownScores)
             {
@@ -688,19 +638,11 @@ namespace pwiz.Skyline.SettingsUI
             var graphPane = zedGraphSelectedCalculator.GraphPane;
             ClearGraphPane(graphPane);
 
-            HistogramGroup modelHistograms;
-            GetPoints(_selectedCalculator, out modelHistograms, out _, out _, out _);
-            var targetPoints = modelHistograms.BinGroups[0];
-            var decoyPoints = modelHistograms.BinGroups[1];
-            var secondBestPoints = modelHistograms.BinGroups[2];
+            var modelHistograms = GetHistograms(_selectedCalculator).Scores;
             _hasUnknownScores = modelHistograms.HasUnknownScores;
             _allUnknownScores = modelHistograms.AllUnknownScores;
             toolStripFind.Visible = _hasUnknownScores && !_allUnknownScores;
-            if (decoyCheckBox.Checked)
-                graphPane.AddBar(SettingsUIResources.EditPeakScoringModelDlg_UpdateModelGraph_Decoys, decoyPoints, _decoyColor);
-            if (secondBestCheckBox.Checked)
-                graphPane.AddBar(SettingsUIResources.EditPeakScoringModelDlg_UpdateModelGraph_Second_best_peaks, secondBestPoints, _secondBestColor);
-            graphPane.AddBar(SettingsUIResources.EditPeakScoringModelDlg_UpdateModelGraph_Targets, targetPoints, _targetColor);
+            AddBars(graphPane, modelHistograms);
 
             ScaleGraph(graphPane, modelHistograms.Min, modelHistograms.Max, _hasUnknownScores);
 
@@ -754,200 +696,11 @@ namespace pwiz.Skyline.SettingsUI
         }
 
         /// <summary>
-        /// Get graph points for the selected calculator.
+        /// Gets the histograms of a calculator's scores, or of the composite scores when it is null or -1.
         /// </summary>
-        /// <param name="selectedCalculator">Calculator index or -1 to get graph points for the composite scoring model.</param>
-        /// <param name="scoreHistograms">Histogram group containing model score histograms for targets, decoys, and second best peaks</param>
-        /// <param name="pValueHistograms">Histogram group containing p-value histograms for targets, decoys, and second best peaks</param>
-        /// <param name="qValueHistograms">Histogram group containing q-value histograms for targets, decoys, and second best peaks</param>
-        /// <param name="piZeroLine">Line showing the expected nulls, for display in p-value plot</param>
-        public void GetPoints(
-            int selectedCalculator, 
-            out HistogramGroup scoreHistograms,
-            out HistogramGroup pValueHistograms,
-            out HistogramGroup qValueHistograms,
-            out PointPairList piZeroLine)
+        public PeakScoreHistograms GetHistograms(int? calculatorIndex)
         {
-            var modelParameters = _peakScoringModel.IsTrained ? _peakScoringModel.Parameters : new LinearModelParams(_peakScoringModel.PeakFeatureCalculators.Count);
-            LinearModelParams calculatorParameters = selectedCalculator == -1
-                ? modelParameters
-                : TargetDecoyGenerator.CreateParametersSelect(_peakScoringModel, selectedCalculator);
-
-            var targetScores = new List<double>(_targetDecoyGenerator.TargetCount);
-            var decoyScores = new List<double>(_targetDecoyGenerator.DecoyCount);
-            var secondBestScores = new List<double>(_targetDecoyGenerator.TargetCount);
-            if (selectedCalculator == -1)
-            {
-                _targetDecoyGenerator.GetScores(calculatorParameters, targetScores, decoyScores, secondBestScores);
-            }
-            else
-            {
-                _targetDecoyGenerator.GetScoresForCalculator(selectedCalculator, targetScores, decoyScores, secondBestScores);
-            }
-
-            // Evaluate each score on the best peak according to that score (either individual calculator or composite)
-            var scoreGroups = new List<List<double>> {targetScores, decoyScores, secondBestScores};
-            scoreHistograms = new HistogramGroup(scoreGroups);
-            if (selectedCalculator == -1)
-            {
-                var pValueGroups = scoreGroups.Select(group => 
-                                                  group.Select(score => 1 - Statistics.PNorm(score)).ToList()).ToList();
-                // Compute q values for targets only
-                var pStats = new Statistics(pValueGroups[0]);
-                var qValueGroup = pStats.Qvalues(MProphetPeakScoringModel.DEFAULT_R_LAMBDA, MProphetPeakScoringModel.PI_ZERO_MIN).ToList();
-                var qValueGroups = new[] {qValueGroup};
-                
-                pValueHistograms = new HistogramGroup(pValueGroups);
-                qValueHistograms = new HistogramGroup(qValueGroups);
-
-                // Proportion of expected nulls
-                double piZero = pStats.PiZero(MProphetPeakScoringModel.DEFAULT_R_LAMBDA);
-                // Enforced minimum for piZero
-                piZero = Math.Max(piZero, MProphetPeakScoringModel.PI_ZERO_MIN);
-                // Density of expected nulls
-                double nullDensity = piZero * targetScores.Count / HISTOGRAM_BAR_COUNT;
-                piZeroLine = new PointPairList {{-0.1, nullDensity}, {1.1, nullDensity}};
-            }
-            else
-            {
-                pValueHistograms = qValueHistograms = null;
-                piZeroLine = null;
-            }
-        }
-
-        public class HistogramGroup
-        {
-            public double Min { get; private set; }
-            public double Max { get; private set; }
-            public bool AllUnknownScores { get; private set; }
-            public bool HasUnknownScores { get; private set; }
-            public IList<PointPairList> BinGroups { get; private set; }
-
-            public HistogramGroup(ICollection<List<double>> scoreGroups)
-            {
-                var histogramList = scoreGroups.Select(scoreGroup => new HistogramData(scoreGroup)).ToList();
-
-                double binWidth = InitBinGroups(histogramList);
-
-                HasUnknownScores = histogramList.Sum(histogram => histogram.CountUnknowns) > 0;
-                if (HasUnknownScores)
-                {
-                    Max += (Max - Min) * 0.2;
-                    for (int i = 0; i < scoreGroups.Count; ++i)
-                    {
-                        BinGroups[i].Add(new PointPair(Max, histogramList[i].CountUnknowns));
-                    }
-
-                    Max += binWidth;
-                }
-            }
-
-            private double InitBinGroups(IList<HistogramData> histogramList, double? min = null)
-            {
-                Min = min ?? histogramList.Select(histogram => histogram.Min).Min();
-                Max = histogramList.Select(histogram => histogram.Max).Max();
-                BinGroups = histogramList.Select(group => new PointPairList()).ToList();
-                double binWidth = (Max - Min) / HISTOGRAM_BAR_COUNT;
-                AllUnknownScores = histogramList.All(histogram => histogram.Scores.Count == histogram.CountUnknowns);
-                if (AllUnknownScores)
-                {
-                    Min = -1;
-                    Max = 1;
-                    binWidth = 2.0 / HISTOGRAM_BAR_COUNT;
-                }
-                else
-                {
-                    double minTemp = Min;
-                    BinGroups = histogramList
-                        .Select(histogram => histogram.ComputeHistogram(minTemp, binWidth, HISTOGRAM_BAR_COUNT)).ToList();
-
-                    int minVisibleBinIndex = GetMinVisibleBinIndex();
-                    if (minVisibleBinIndex > 0)
-                        return InitBinGroups(histogramList, Min + binWidth * minVisibleBinIndex);
-                }
-
-                return binWidth;
-            }
-
-            private int GetMinVisibleBinIndex()
-            {
-                const double minPercentOfMax = 0.0001;
-                double maxBar = BinGroups.SelectMany(g => g).Max(p => p.Y);
-                return BinGroups.Select(g => g.IndexOf(p => p.Y / maxBar >= minPercentOfMax)).Min();
-            }
-
-            protected bool Equals(HistogramGroup other)
-            {
-                return Min.Equals(other.Min) && 
-                    Max.Equals(other.Max) && 
-                    AllUnknownScores.Equals(other.AllUnknownScores) && 
-                    HasUnknownScores.Equals(other.HasUnknownScores) && 
-                    ArrayUtil.EqualsDeep(BinGroups, other.BinGroups);
-            }
-
-            public override bool Equals(object obj)
-            {
-                if (ReferenceEquals(null, obj)) return false;
-                if (ReferenceEquals(this, obj)) return true;
-                if (obj.GetType() != GetType()) return false;
-                return Equals((HistogramGroup) obj);
-            }
-
-            public override int GetHashCode()
-            {
-                unchecked
-                {
-                    int hashCode = Min.GetHashCode();
-                    hashCode = (hashCode*397) ^ Max.GetHashCode();
-                    hashCode = (hashCode*397) ^ AllUnknownScores.GetHashCode();
-                    hashCode = (hashCode*397) ^ HasUnknownScores.GetHashCode();
-                    hashCode = (hashCode*397) ^ (BinGroups != null ? BinGroups.GetHashCode() : 0);
-                    return hashCode;
-                }
-            }
-        }
-
-        private class HistogramData
-        {
-            public double Min { get; private set; }
-            public double Max { get; private set; }
-            public int CountUnknowns { get; private set; }
-            public IList<double> Scores { get; private set; }
-
-            public HistogramData(IList<double> scores)
-            {
-                Scores = scores;
-                int countUnknowns = 0;
-                double min = float.MaxValue;
-                double max = float.MinValue;
-                foreach (var score in scores)
-                    ProcessScores(score, ref min, ref max, ref countUnknowns);
-                Min = min;
-                Max = max;
-                CountUnknowns = countUnknowns;
-            }
-
-            public PointPairList ComputeHistogram(double min, double binWidth, int barCount)
-            {
-                var listBins = new PointPairList();
-                for (int i = 0; i < barCount; i++)
-                {
-                    listBins.Add(new PointPair(min + i * binWidth + binWidth / 2, 0));
-                    if (binWidth.Equals(0))
-                    {
-                        binWidth = 1; // prevent divide by zero below for a single bin
-                        break;
-                    }
-                }
-                foreach (var score in Scores)
-                {
-                    if (TargetDecoyGenerator.IsUnknown(score))
-                        continue;
-                    int bin = Math.Max(0, Math.Min(listBins.Count - 1, (int)((score - min) / binWidth)));
-                    listBins[bin].Y++;
-                }
-                return listBins;
-            }
+            return new PeakScoreHistograms(_peakScoringModel, _targetDecoyGenerator, calculatorIndex == -1 ? null : calculatorIndex);
         }
 
         #endregion

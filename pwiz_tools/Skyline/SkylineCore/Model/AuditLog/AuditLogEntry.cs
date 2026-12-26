@@ -881,6 +881,30 @@ namespace pwiz.Skyline.Model.AuditLog
         }
         */
 
+        /// <summary>
+        /// A document without content whose audit log starts with the entry an existing document starts one with, with
+        /// a log of that entry alone, made from its current settings. Any other document is returned as it is.
+        /// </summary>
+        public static SrmDocument ResetInitialEntry(SrmDocument doc, SrmDocument.DOCUMENT_TYPE defaultDocumentType)
+        {
+            // Only reset when the document has no content
+            if (!doc.Settings.DataSettings.AuditLogging || doc.Children.Count > 0)
+                return doc;
+
+            var oldest = doc.AuditLog.AuditLogEntries;
+            if (oldest.IsRoot)
+                return doc;
+            while (!oldest.Parent.IsRoot)
+                oldest = oldest.Parent;
+            if (oldest.UndoRedo?.Type != MessageType.start_log_existing_doc)
+                return doc;
+
+            // Strip the entire audit log and recompute the initial entry
+            var cleanDoc = doc.ChangeAuditLog(ROOT);
+            var entry = GetAuditLoggingStartExistingDocEntry(cleanDoc, defaultDocumentType);
+            return entry?.AppendEntryToDocument(cleanDoc) ?? cleanDoc;
+        }
+
         public static AuditLogEntry GetAuditLoggingStartExistingDocEntry(SrmDocument doc, SrmDocument.DOCUMENT_TYPE defaultDocumentType)
         {
             // Don't want to have these entries in tests (except for the AuditLogSaving test which actually tests this type of entry)

@@ -17,42 +17,38 @@
  * limitations under the License.
  */
 
+using pwiz.Skyline.Model.Util.Extensions;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
-using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 using pwiz.Skyline.Controls.Graphs;
-using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.UtilUI;
-using pwiz.Skyline.Model.Util.Extensions;
 
 namespace pwiz.Skyline.Controls.GroupComparison
 {
     public partial class 
         CreateMatchExpressionDlg : ModeUIInvariantFormEx // Dialog has explicit logic for handling UI modes
     {
-        private readonly object[] _foldChangeRows;
         private readonly bool _allowUpdateGrid;
         private readonly VolcanoPlotFormattingDlg _formattingDlg;
         private CancellationTokenSource _cancellationTokenSource;
-        private IList<StringWrapper> _filteredRows;
+        private IList<MatchedRow> _filteredRows;
 
         public CreateMatchExpressionDlg() // for designer
         {
             InitializeComponent();
         }
 
-        public CreateMatchExpressionDlg(VolcanoPlotFormattingDlg formattingDlg, object[] foldChangeRows, MatchRgbHexColor rgbHexColor)
+        public CreateMatchExpressionDlg(VolcanoPlotFormattingDlg formattingDlg, MatchRgbHexColor rgbHexColor)
         {
             InitializeComponent();
 
             _formattingDlg = formattingDlg;
-            _foldChangeRows = foldChangeRows;
 
             PopulateComboBoxes();
 
@@ -78,72 +74,16 @@ namespace pwiz.Skyline.Controls.GroupComparison
 
         private void PopulateComboBoxes()
         {
-            // Match
-            AddComboBoxItems(matchComboBox, new MatchOptionStringPair(null, GroupComparisonStrings.CreateMatchExpression_PopulateComboBoxes_None));
-
-            if (_formattingDlg.AnyProteomic)
-            {
-                AddComboBoxItems(matchComboBox,
-                    new MatchOptionStringPair(MatchOption.ProteinName,
-                        GroupComparisonStrings.CreateMatchExpression_PopulateComboBoxes_Protein_Name),
-                    new MatchOptionStringPair(MatchOption.ProteinAccession,
-                        GroupComparisonStrings.CreateMatchExpression_PopulateComboBoxes_Protein_Accession),
-                    new MatchOptionStringPair(MatchOption.ProteinPreferredName,
-                        GroupComparisonStrings.CreateMatchExpression_PopulateComboBoxes_Protein_Preferred_Name),
-                    new MatchOptionStringPair(MatchOption.ProteinGene,
-                        GroupComparisonStrings.CreateMatchExpression_PopulateComboBoxes_Protein_Gene));
-            }
-
-            if (_formattingDlg.PerProtein)
-            {
-                if (_formattingDlg.AnyMolecules)
-                {
-                    AddComboBoxItems(matchComboBox,
-                        new MatchOptionStringPair(MatchOption.MoleculeGroupName,
-                            GroupComparisonStrings.CreateMatchExpression_PopulateComboBoxes_Molecule_List_Name));
-                }
-            }
-            else
-            {
-                if (_formattingDlg.AnyProteomic)
-                {
-                    AddComboBoxItems(matchComboBox,
-                        new MatchOptionStringPair(MatchOption.PeptideSequence, GroupComparisonStrings.CreateMatchExpression_PopulateComboBoxes_Peptide_Sequence),
-                        new MatchOptionStringPair(MatchOption.PeptideModifiedSequence, GroupComparisonStrings.CreateMatchExpression_PopulateComboBoxes_Peptide_Modified_Sequence));
-                }
-
-                if (_formattingDlg.AnyMolecules)
-                {
-                    AddComboBoxItems(matchComboBox,
-                        new MatchOptionStringPair(MatchOption.MoleculeName,
-                            ColumnCaptions.MoleculeName),
-                        new MatchOptionStringPair(MatchOption.CAS,
-                            ColumnCaptions.CAS),
-                        new MatchOptionStringPair(MatchOption.HMDB,
-                            ColumnCaptions.HMDB),
-                        new MatchOptionStringPair(MatchOption.InChiKey,
-                            ColumnCaptions.InChiKey));
-                }
-            }
-
-            // Fold Change
-            AddComboBoxItems(foldChangeComboBox,
-                new MatchOptionStringPair(null, GroupComparisonStrings.CreateMatchExpression_PopulateComboBoxes_None),
-                new MatchOptionStringPair(MatchOption.BelowLeftCutoff, GroupComparisonStrings.CreateMatchExpression_PopulateComboBoxes_Below_left_cutoff),
-                new MatchOptionStringPair(MatchOption.AboveRightCutoff, GroupComparisonStrings.CreateMatchExpression_PopulateComboBoxes_Above_right_cutoff));
-
-            // PValue
-            AddComboBoxItems(pValueComboBox,
-                new MatchOptionStringPair(null, GroupComparisonStrings.CreateMatchExpression_PopulateComboBoxes_None),
-                new MatchOptionStringPair(MatchOption.BelowPValueCutoff, GroupComparisonStrings.CreateMatchExpression_PopulateComboBoxes_Below),
-                new MatchOptionStringPair(MatchOption.AbovePValueCutoff, GroupComparisonStrings.CreateMatchExpression_PopulateComboBoxes_Above));
+            AddComboBoxItems(matchComboBox, _formattingDlg.ExpressionBuilder.GetNameOptions());
+            AddComboBoxItems(foldChangeComboBox, MatchExpressionBuilder.GetFoldChangeOptions());
+            AddComboBoxItems(pValueComboBox, MatchExpressionBuilder.GetPValueOptions());
         }
 
-        private void AddComboBoxItems(ComboBox comboBox, params MatchOptionStringPair[] items)
+        private void AddComboBoxItems(ComboBox comboBox, IEnumerable<MatchOptionStringPair> items)
         {
             comboBox.ValueMember = @"MatchOption";
             comboBox.DisplayMember = @"DisplayString";
-            comboBox.Items.AddRange(items);
+            comboBox.Items.AddRange(items.Cast<object>().ToArray());
         }
 
         private void SetSelectedItems(MatchRgbHexColor rgbHexColor)
@@ -160,38 +100,7 @@ namespace pwiz.Skyline.Controls.GroupComparison
 
         private static MatchOptionStringPair GetSelectedItem(ComboBox comboBox, IEnumerable<MatchOption> matchOptions)
         {
-            var items = comboBox.Items.Cast<MatchOptionStringPair>().ToArray();
-            return GetMatchOptionStringPair(items, matchOptions);
-        }
-
-        public static MatchOptionStringPair GetMatchOptionStringPair(MatchOptionStringPair[] items,
-            IEnumerable<MatchOption> matchOptions)
-        {
-
-            foreach (var m in matchOptions)
-            {
-                var item = items.FirstOrDefault(p => p.MatchOption.HasValue && p.MatchOption.Value == m);
-                if (item != null)
-                    return item;
-            }
-
-            return items[0]; // None
-        }
-
-        public class MatchOptionStringPair
-        {
-            public MatchOptionStringPair(MatchOption? matchOption, string displayString)
-            {
-                MatchOption = matchOption;
-                DisplayString = displayString;
-            }
-
-            // These are actually used by the combo box
-            // ReSharper disable once MemberCanBePrivate.Local
-            public MatchOption? MatchOption { get; set; }
-            // ReSharper disable once UnusedAutoPropertyAccessor.Local
-            // ReSharper disable once MemberCanBePrivate.Local
-            public string DisplayString { get; set; }
+            return MatchOptionStringPair.Find(comboBox.Items.Cast<MatchOptionStringPair>().ToList(), matchOptions);
         }
 
         public void OkDialog()
@@ -219,18 +128,6 @@ namespace pwiz.Skyline.Controls.GroupComparison
             return new MatchExpression(regExpr, matchOptions);
         }
 
-        private class StringWrapper
-        {
-            public StringWrapper(string str)
-            {
-                Value = str;
-            }
-
-            // ReSharper disable once MemberCanBePrivate.Local
-            // ReSharper disable once UnusedAutoPropertyAccessor.Local
-            public string Value { get; set; }
-        }
-
         private void UpdateGrid(MatchExpression validForExpr)
         {
             if (!_allowUpdateGrid)
@@ -249,43 +146,7 @@ namespace pwiz.Skyline.Controls.GroupComparison
                 return;
             }
 
-            if (_filteredRows != null)
-            {
-                bindingSource1.DataSource = new BindingList<StringWrapper>(_filteredRows);
-                _filteredRows = null;
-            }
-            else
-            {
-                bindingSource1.DataSource = new BindingList<StringWrapper>(_foldChangeRows.Select(row =>
-                    RowToString(expr, row)).ToArray());
-            }
-        }
-
-        private StringWrapper RowToString(MatchExpression expr, object obj)
-        {
-            return new StringWrapper(expr.GetDisplayString(_formattingDlg.Document, GetProtein(obj), GetPeptide(obj)) ??
-                                     TextUtil.EXCEL_NA);
-        }
-
-        private static Protein GetProtein(object obj)
-        {
-            var myType = obj.GetType();
-            IList<PropertyInfo> props = new List<PropertyInfo>(myType.GetProperties());
-            return props.Select(prop => prop.GetValue(obj, null)).Where(propValue => propValue is Protein).Cast<Protein>().FirstOrDefault();
-        }
-
-        private static Peptide GetPeptide(object obj)
-        {
-            var myType = obj.GetType();
-            IList<PropertyInfo> props = new List<PropertyInfo>(myType.GetProperties());
-            return props.Select(prop => prop.GetValue(obj, null)).Where(propValue => propValue is Peptide).Cast<Peptide>().FirstOrDefault();
-        }
-
-        private static FoldChangeResult GetFoldChangeResult(object obj)
-        {
-            var myType = obj.GetType();
-            IList<PropertyInfo> props = new List<PropertyInfo>(myType.GetProperties());
-            return props.Select(prop => prop.GetValue(obj, null)).Where(propValue => propValue is FoldChangeResult).Cast<FoldChangeResult>().FirstOrDefault();
+            bindingSource1.DataSource = new BindingList<MatchedRow>(_filteredRows);
         }
 
         private void FilterRows()
@@ -297,7 +158,6 @@ namespace pwiz.Skyline.Controls.GroupComparison
                 _cancellationTokenSource.Cancel();
 
             _cancellationTokenSource = new CancellationTokenSource();
-            _filteredRows = null;
             var expr = GetCurrentMatchExpression();
             if (expr.IsRegexValid())
             {
@@ -305,12 +165,12 @@ namespace pwiz.Skyline.Controls.GroupComparison
 
                 ActionUtil.RunAsync(() =>
                 {
-                    GetFilteredRows(_cancellationTokenSource.Token, _foldChangeRows, expr);
+                    GetFilteredRows(_cancellationTokenSource.Token, expr);
                 });
             }
             else
             {
-                _filteredRows = new List<StringWrapper>();
+                _filteredRows = new List<MatchedRow>();
                 UpdateGrid(expr);
             }
         }
@@ -320,27 +180,17 @@ namespace pwiz.Skyline.Controls.GroupComparison
             FilterRows();
         }
 
-        private void GetFilteredRows(CancellationToken canellationToken, IEnumerable<object> objs, MatchExpression expr)
+        private void GetFilteredRows(CancellationToken cancellationToken, MatchExpression expr)
         {
-            IList<StringWrapper> filteredRows = new List<StringWrapper>();
-
-            foreach (var obj in objs)
-            {
-                if (expr.Matches(_formattingDlg.Document, GetProtein(obj), GetPeptide(obj),
-                    GetFoldChangeResult(obj), FoldChangeVolcanoPlot.CutoffSettings))
-                {
-                    filteredRows.Add(RowToString(expr, obj));
-                }
-
-                if (canellationToken.IsCancellationRequested)
-                    return;
-            }
+            var filteredRows = _formattingDlg.ExpressionBuilder.GetMatchingRows(expr, FoldChangeVolcanoPlot.CutoffSettings, cancellationToken);
+            if (filteredRows == null)
+                return;
 
             try
             {
                 _formattingDlg.BeginInvoke(() =>
                 {
-                    if (!canellationToken.IsCancellationRequested)
+                    if (!cancellationToken.IsCancellationRequested)
                     {
                         _filteredRows = filteredRows;
                         Cursor = Cursors.Default;
@@ -373,10 +223,7 @@ namespace pwiz.Skyline.Controls.GroupComparison
         {
             if (e.ColumnIndex == nameColumn.Index && e.RowIndex >= 0)
             {
-                var row = _foldChangeRows[e.RowIndex];
-                _formattingDlg.Select(_formattingDlg.PerProtein
-                    ? GetProtein(row).IdentityPath
-                    : GetPeptide(row).IdentityPath);
+                _formattingDlg.Select(((MatchedRow) bindingSource1[e.RowIndex]).IdentityPath);
             }
         }
         private void enterListButton_Click(object sender, EventArgs e)

@@ -70,6 +70,38 @@ namespace pwiz.Skyline.Model.Databinding
                     deletedNodePaths.Select(i => AuditLogEntry.GetNodeName(docPair.OldDoc, docPair.OldDoc.FindNode(i)).ToString()), deletedNodePaths.Count));
         }
 
+        /// <summary>
+        /// Deletes the targets a user selected in the tree of targets. Unlike the deletion of the rows of a grid, a parent left with
+        /// no children stays, and the transitions of a precursor are deleted from its other isotope label types too.
+        /// </summary>
+        public static void DeleteSelectedNodes(ISkylineDocumentWindow window, string description, IEnumerable<IdentityPath> selectedPaths)
+        {
+            var selected = selectedPaths.ToHashSet();
+            // A target whose parent is deleted goes with it
+            var pathsByParent = selected.Where(path => !selected.Contains(path.Parent)).ToLookup(path => path.Parent);
+            window.ModifyDocument(description,
+                doc =>
+                {
+                    bool canSynchSiblings = !doc.Settings.PeptideSettings.Quantification.SimpleRatios;
+                    foreach (var paths in pathsByParent)
+                    {
+                        var removeIds = paths.Select(path => path.Child.GlobalIndex).ToHashSet();
+                        var parent = doc.FindNode(paths.Key);
+                        if (canSynchSiblings && parent is TransitionGroupDocNode)
+                            doc = (SrmDocument) doc.RemoveAllSynched(paths.Key.Parent, paths.Key.Child, removeIds);
+                        else if (parent != null)
+                            doc = (SrmDocument) doc.RemoveAll(paths.Key, removeIds);
+                    }
+                    return doc;
+                },
+                docPair =>
+                {
+                    var names = pathsByParent.SelectMany(paths => paths).Select(docPair.OldDoc.FindNode).Where(node => node != null)
+                        .Select(node => AuditLogEntry.GetNodeName(docPair.OldDoc, node).ToString()).ToList();
+                    return AuditLogEntry.CreateDeleteNodesEntry(docPair, names, names.Count);
+                });
+        }
+
         private static SrmDocument DeleteNodes(SrmDocument document, HashSet<IdentityPath> identityPathsToDelete, out List<IdentityPath> deletedPaths)
         {
             var newDocument = (SrmDocument)DeleteChildren(document, IdentityPath.ROOT, identityPathsToDelete, out deletedPaths);

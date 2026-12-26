@@ -252,24 +252,6 @@ namespace pwiz.Skyline.Controls {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Alternative Names:.
-        /// </summary>
-        public static string StatementCompletionTextBox_CreateListViewItems_Alternative_Names {
-            get {
-                return ResourceManager.GetString("StatementCompletionTextBox_CreateListViewItems_Alternative_Names", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Descriptions:.
-        /// </summary>
-        public static string StatementCompletionTextBox_CreateListViewItems_Descriptions {
-            get {
-                return ResourceManager.GetString("StatementCompletionTextBox_CreateListViewItems_Descriptions", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Redo {0} Actions.
         /// </summary>
         public static string UndoRedoList_GetLabelText_Redo__0__Actions {

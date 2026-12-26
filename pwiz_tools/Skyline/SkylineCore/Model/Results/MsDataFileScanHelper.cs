@@ -288,6 +288,39 @@ namespace pwiz.Skyline.Model.Results
             return result;
         }
 
+        /// <summary>
+        /// Moves to the next scan of the chromatogram, or, when <paramref name="delta"/> is -1, the previous one.
+        /// Returns false when there is none, or no scan is loaded.
+        /// </summary>
+        public bool ChangeScan(int delta)
+        {
+            if (MsDataSpectra == null)
+                return false;
+            if (ScanIndex + delta < 0 || ScanIndex + delta >= ScanProvider.Times.Count)
+                return false;
+
+            var sourceScanIds = TimeIntensities.ScanIds;
+            int scanId = sourceScanIds[ScanIndex];
+            while ((delta < 0 && ScanIndex > 0) || (delta > 0 && ScanIndex < sourceScanIds.Count-1))
+            {
+                ScanIndex += delta;
+                int newScanId = sourceScanIds[ScanIndex];
+                if (newScanId != scanId)
+                {
+                    if (delta < 0)
+                    {
+                        // Choose first scan with a particular scanId by continuing backward until another
+                        // change in scan ID is found.
+                        while (ScanIndex > 0 && sourceScanIds[ScanIndex - 1] == sourceScanIds[ScanIndex])
+                            ScanIndex--;
+                    }
+                    break;
+                }
+            }
+
+            return true;
+        }
+
         public static int FindScanIndex(ChromatogramInfo chromatogramInfo, double retentionTime)
         {
             if (chromatogramInfo.TimeIntensities.ScanIds == null)

@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 
+using pwiz.Common.Graph;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -94,6 +95,7 @@ namespace pwiz.Skyline.Controls.Graphs
         private bool _zoomXAxis;
         private bool _zoomYAxis;
         private readonly MsDataFileScanHelper _msDataFileScanHelper;
+        private readonly FullScanSpectra _spectra;
         private LibraryRankedSpectrumInfo _rmis;
 
         // Most recent SpectrumGraphItem created by RankScan; carries ruler state
@@ -168,6 +170,7 @@ namespace pwiz.Skyline.Controls.Graphs
             _msDataFileScanHelper =
                 new MsDataFileScanHelper(SetSpectra, HandleLoadScanException,
                     false); // We need zero intensity points for proper display
+            _spectra = new FullScanSpectra(_msDataFileScanHelper);
 
             GraphPane.Legend.IsVisible = false;
             // CreateGraph fills in the actual scan title per scan
@@ -944,8 +947,8 @@ namespace pwiz.Skyline.Controls.Graphs
             // Find max values.
             _maxMz = 0;
             _maxIntensity = 0;
-            GetMaxMzIntensity(out _maxMz, out _maxIntensity);
-            GetIonMobilityRange(out _minIonMobility, out _maxIonMobility);
+            _spectra.GetMaxMzIntensity(out _maxMz, out _maxIntensity);
+            _spectra.GetIonMobilityRange(out _minIonMobility, out _maxIonMobility);
             
             _requestedRange = new MzRange(0, _maxMz * 1.1);
             if (Settings.Default.SyncMZScale)
@@ -1434,7 +1437,7 @@ namespace pwiz.Skyline.Controls.Graphs
             for (int i = 0; i < _msDataFileScanHelper.ScanProvider.Transitions.Length; i++)
             {
                 var transition = _msDataFileScanHelper.ScanProvider.Transitions[i];
-                if (!TransitionAppliesToScan(transition))
+                if (!_spectra.AppliesToScan(transition))
                     continue;
                 targetPane.GraphObjList.Add(CreateExtractionBox(transition));
             }
@@ -1446,7 +1449,7 @@ namespace pwiz.Skyline.Controls.Graphs
             for (int i = 0; i < _msDataFileScanHelper.ScanProvider.Transitions.Length; i++)
             {
                 var transition = _msDataFileScanHelper.ScanProvider.Transitions[i];
-                if (!TransitionAppliesToScan(transition))
+                if (!_spectra.AppliesToScan(transition))
                     continue;
                 var labelBuilder = new StringBuilder(transition.Name);
                 if (massErrors != null && showMassError)
@@ -1485,26 +1488,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
             if (_heatMapData == null)
             {
-                var points = new List<Point3D>(5000);
-                foreach (var scan in _msDataFileScanHelper.MsDataSpectra)
-                {
-                    if (!scan.IonMobility.HasValue && scan.IonMobilities == null)
-                        continue;
-                    for (int j = 0; j < scan.Mzs.Length; j++)
-                    {
-                        double mobilityValue = scan.IonMobilities != null
-                            ? scan.IonMobilities[j]
-                            : scan.IonMobility.Mobility.Value;
-                        if (isWatersSonarData)
-                        {
-                            // "mobility" value is actually a bin number, convert to scanning quad m/z filter value
-                            mobilityValue = _msDataFileScanHelper.ScanProvider.SonarBinToPrecursorMz((int)mobilityValue) ?? 0;
-                            Assume.AreNotEqual(mobilityValue,0, @"unexpected bin number in SONAR data");
-                        }
-                        points.Add(new Point3D(scan.Mzs[j],  mobilityValue, scan.Intensities[j]));
-                    }
-                }
-                _heatMapData = new HeatMapData(points,
+                _heatMapData = _spectra.CreateHeatMapData(
                     ((IHeatMapDataProvider)_heatMapPane).HeatMapZAxisName);
             }
 
@@ -1548,21 +1532,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 GraphPane.GraphObjList.Add(driftTimeOutline);
 
                 // Add dashed line at peak center
-                double? peakCenter = null;
-                if (isWatersSonarData)
-                {
-                    // For SONAR, the Y-axis is precursor m/z — show the selected precursor's m/z
-                    var currentTransition = _msDataFileScanHelper.CurrentTransition;
-                    if (currentTransition != null)
-                        peakCenter = currentTransition.PrecursorMz;
-                }
-                else
-                {
-                    // For IM data, show the ion mobility center
-                    var imFilter = _msDataFileScanHelper.CurrentTransition?.IonMobilityInfo;
-                    if (imFilter != null && imFilter.HasIonMobilityValue)
-                        peakCenter = imFilter.IonMobility.Mobility.Value;
-                }
+                double? peakCenter = _spectra.FilterCenter;
                 if (peakCenter.HasValue)
                 {
                     var centerLine = new LineObj(
@@ -1951,32 +1921,8 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private void GetRankedSpectrum()
         {
-            var spectra = _msDataFileScanHelper.MsDataSpectra;
 
-            IList<double> mzs;
-            IList<double> intensities;
-
-            if (spectra.Length == 1 && spectra[0].IonMobilities == null)
-            {
-                mzs = spectra[0].Mzs;
-                intensities = spectra[0].Intensities;
-            }
-            else
-            {
-                // Ion mobility being shown as 2-D spectrum
-                mzs = new List<double>();
-                intensities = new List<double>();
-
-                var fullScans = _msDataFileScanHelper.GetFilteredScans(out var ionMobilityFilterMin, out var ionMobilityFilterMax);
-
-                double minMz;
-                var indices = new int[fullScans.Length];
-                while ((minMz = FindMinMz(fullScans, indices)) < double.MaxValue)
-                {
-                    mzs.Add(minMz);
-                    intensities.Add(SumIntensities(fullScans, minMz, indices, ionMobilityFilterMin, ionMobilityFilterMax));
-                }
-            }
+            _spectra.GetPeaks(out var mzs, out var intensities);
 
             // Save the full spectrum for later use in dotp calculation
             _peaks = new SpectrumPeaksInfo.MI[mzs.Count];
@@ -2006,25 +1952,6 @@ namespace pwiz.Skyline.Controls.Graphs
         }
 
         /// <summary>
-        /// True if the transition belongs to the scan currently being displayed: same chromatogram
-        /// source and same polarity. The displayed transition list can include co-displayed precursors
-        /// of the opposite polarity (e.g. a molecule with both [M+H]+ and [M-H]- precursors), and those
-        /// must be ignored everywhere transitions are enumerated for a single scan (issue #4240).
-        /// All spectra of the displayed scan share one polarity (ion-mobility filtering only selects an
-        /// IM-range subset, never changes polarity), so the scan polarity is simply the first spectrum's.
-        /// </summary>
-        private bool TransitionAppliesToScan(TransitionFullScanInfo transition)
-        {
-            if (transition.Source != _msDataFileScanHelper.Source)
-            {
-                return false;
-            }
-            var spectra = _msDataFileScanHelper.MsDataSpectra;
-            var negativeScan = spectra?.Length > 0 && spectra[0].NegativeCharge;
-            return transition.PrecursorMz.IsNegative == negativeScan;
-        }
-
-        /// <summary>
         /// Create stick graph of a single scan in a specific pane.
         /// </summary>
         private void CreateSingleScanInPane(MSGraphPane targetPane, out double[] massErrors)
@@ -2041,31 +1968,7 @@ namespace pwiz.Skyline.Controls.Graphs
             var allPointList = new PointPairList();
 
             // Assign each point to a transition point list, or else the default point list.
-            IList<double> mzs;
-            IList<double> intensities;
-            var spectra = _msDataFileScanHelper.MsDataSpectra;
-
-            if (spectra.Length == 1 && spectra[0].IonMobilities == null)
-            {
-                mzs = spectra[0].Mzs;
-                intensities = spectra[0].Intensities;
-            }
-            else
-            {
-                // Ion mobility being shown as 2-D spectrum
-                mzs = new List<double>();
-                intensities = new List<double>();
-
-                var fullScans = _msDataFileScanHelper.GetFilteredScans(out var ionMobilityFilterMin, out var ionMobilityFilterMax);
-
-                double minMz;
-                var indices = new int[fullScans.Length];
-                while ((minMz = FindMinMz(fullScans, indices)) < double.MaxValue)
-                {
-                    mzs.Add(minMz);
-                    intensities.Add(SumIntensities(fullScans, minMz, indices, ionMobilityFilterMin, ionMobilityFilterMax));
-                }
-            }
+            _spectra.GetPeaks(out var mzs, out var intensities);
 
             for (int i = 0; i < mzs.Count; i++)
             {
@@ -2076,7 +1979,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 for (int j = 0; j < _msDataFileScanHelper.ScanProvider.Transitions.Length; j++)
                 {
                     var transition = _msDataFileScanHelper.ScanProvider.Transitions[j];
-                    if (!TransitionAppliesToScan(transition) || !transition.MatchMz(mz))
+                    if (!_spectra.AppliesToScan(transition) || !transition.MatchMz(mz))
                         continue;
                     assignedPointList = pointLists[j];
                     break;
@@ -2127,7 +2030,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 for (int i = 0; i < pointLists.Length; i++)
                 {
                     var transition = _msDataFileScanHelper.ScanProvider.Transitions[i];
-                    if (!TransitionAppliesToScan(transition))
+                    if (!_spectra.AppliesToScan(transition))
                         continue;
                     var item = new SpectrumItem(pointLists[i], GetTransitionColor(transition), _msDataFileScanHelper.ScanProvider.Transitions[i].Name, 2);
                     var curveItem = _graphHelper.GraphControl.AddGraphItem(targetPane, item, false);
@@ -2152,125 +2055,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
             if (Settings.Default.ShowFullScanMassError)
             {
-                massErrors = new double[_msDataFileScanHelper.ScanProvider.Transitions.Length];
-
-                //create and initialize a map of transition,accumulator pairs
-                var meanErrorsMap =
-                    new Dictionary<ReferenceValue<Identity>, IntensityAccumulator>(_msDataFileScanHelper.ScanProvider.Transitions.Length);
-                _msDataFileScanHelper.ScanProvider.Transitions
-                    .ForEach(t => meanErrorsMap.Add(t.Id,
-                        new IntensityAccumulator(true, ChromExtractor.summed, t.ProductMz)));
-
-                for (int i = 0; i < mzs.Count; i++)     //accumulate errors for each spectrum point
-                {
-                    _msDataFileScanHelper.ScanProvider.Transitions.ToList()
-                        .FindAll(t => TransitionAppliesToScan(t) && t.MatchMz(mzs[i]))
-                        .ForEach(t => meanErrorsMap[t.Id].AddPoint(mzs[i], intensities[i]));
-                }
-                //move results to the output array
-                for (int i = 0; i < _msDataFileScanHelper.ScanProvider.Transitions.Length; i++)
-                    massErrors[i] = meanErrorsMap[_msDataFileScanHelper.ScanProvider.Transitions[i].Id].MeanMassError;
-            }
-        }
-
-        private static double FindMinMz(MsDataSpectrum[] spectra, int[] indices)
-        {
-            double minMz = double.MaxValue;
-            for (int i = 0; i < indices.Length; i++)
-            {
-                var scan = spectra[i];
-                int indexMz = indices[i];
-                if (indexMz < scan.Mzs.Length)
-                    minMz = Math.Min(minMz, spectra[i].Mzs[indexMz]);
-            }
-            return minMz;
-        }
-
-        private static double SumIntensities(MsDataSpectrum[] spectra, double mz, int[] indices, double ionMobilityFilterMin, double ionMobilityFilterMax)
-        {
-            double intensity = 0;
-            for (int i = 0; i < indices.Length; i++)
-            {
-                var scan = spectra[i];
-                int indexMz;
-                // Sometimes spectra have multiple intensities for a given m/z.  Sum all intensities for that m/z
-                for (indexMz = indices[i]; indexMz < scan.Mzs.Length && scan.Mzs[indexMz] == mz; indexMz++)
-                {
-                    if (scan.IonMobilities != null)
-                    {
-                        if (scan.IonMobilities[indexMz] < ionMobilityFilterMin || scan.IonMobilities[indexMz] > ionMobilityFilterMax)
-                        {
-                            continue;
-                        }
-                    }
-                    intensity += scan.Intensities[indexMz];
-                }
-                indices[i] = indexMz;
-            }
-            return intensity;
-        }
-
-        private void GetMaxMzIntensity(out double maxMz, out double maxIntensity)
-        {
-            var fullScans = _msDataFileScanHelper.GetFilteredScans(out var minIonMobilityVal, out var maxIonMobilityVal);
-            maxMz = 0;
-            maxIntensity = 0;
-
-            double minMz;
-            var indices = new int[fullScans.Length];
-            while ((minMz = FindMinMz(fullScans, indices)) < double.MaxValue)
-            {
-                maxMz = Math.Max(maxMz, minMz);
-                double intensity = SumIntensities(fullScans, minMz, indices, minIonMobilityVal, maxIonMobilityVal);
-                maxIntensity = Math.Max(maxIntensity, intensity);
-            }
-
-            if (maxMz <= 0)
-            {
-                // None of the scans have any peaks in them because they measured no ions. Show the
-                // m/z range that the instrument was scanning so that the axes still get drawn.
-                maxMz = GetMaxScanWindow(fullScans);
-            }
-        }
-
-        /// <summary>
-        /// The highest scan window upper limit declared by any of the spectra, or zero if none of
-        /// them says what m/z range it was measuring.
-        /// </summary>
-        private static double GetMaxScanWindow(IEnumerable<MsDataSpectrum> spectra)
-        {
-            double maxScanWindow = 0;
-            foreach (var spectrum in spectra)
-            {
-                var upperLimit = spectrum.Metadata?.ScanWindowUpperLimit;
-                if (upperLimit.HasValue)
-                    maxScanWindow = Math.Max(maxScanWindow, upperLimit.Value);
-            }
-            return maxScanWindow;
-        }
-
-        private void GetIonMobilityRange(out double minIonMobility, out double maxIonMobility)
-        {
-            minIonMobility = double.MaxValue;
-            maxIonMobility = 0;
-            foreach (var spectrum in _msDataFileScanHelper.MsDataSpectra)
-            {
-                var spectrumMinMobility = Math.Abs(spectrum.MinIonMobility ?? spectrum.IonMobility.Mobility ?? 0);
-                var spectrumMaxMobility = Math.Abs(spectrum.MaxIonMobility ?? spectrum.IonMobility.Mobility ?? 0);
-                if (_msDataFileScanHelper.IsWatersSonarData)
-                {
-                    // For Waters SONAR data we transform the fictitious drift dimension (reported as bin number) into what it really is, precursor m/z
-                    var bin = (int)spectrumMaxMobility;
-                    var sonarBinToPrecursorMz = _msDataFileScanHelper.ScanProvider.SonarBinToPrecursorMz(bin);
-                    Assume.IsTrue(sonarBinToPrecursorMz.HasValue, @"error determining m/z value for SONAR bin #" + bin);
-                    spectrumMaxMobility = sonarBinToPrecursorMz.Value;
-                    bin = (int)spectrumMinMobility;
-                    sonarBinToPrecursorMz = _msDataFileScanHelper.ScanProvider.SonarBinToPrecursorMz(bin);
-                    Assume.IsTrue(sonarBinToPrecursorMz.HasValue, @"error determining m/z value for SONAR bin #" + bin);
-                    spectrumMinMobility = sonarBinToPrecursorMz.Value;
-                }
-                minIonMobility = Math.Min(minIonMobility, spectrumMinMobility);
-                maxIonMobility = Math.Max(maxIonMobility, spectrumMaxMobility);
+                massErrors = _spectra.GetMeanMzs(mzs, intensities);
             }
         }
 
@@ -2353,12 +2138,10 @@ namespace pwiz.Skyline.Controls.Graphs
 
             if (magnifyBtn.Checked)
             {
-                double mz = _msDataFileScanHelper.Source == ChromSource.ms1
-                    ? _msDataFileScanHelper.ScanProvider.Transitions[_msDataFileScanHelper.TransitionIndex].PrecursorMz
-                    : _msDataFileScanHelper.ScanProvider.Transitions[_msDataFileScanHelper.TransitionIndex].ProductMz;
+                _spectra.GetTransitionMzRange(out var minMz, out var maxMz);
                 xScale.MinAuto = xScale.MaxAuto = false;
-                xScale.Min = mz - 1.5;
-                xScale.Max = mz + 3.5;
+                xScale.Min = minMz;
+                xScale.Max = maxMz;
             }
             else if (_requestedRange != null && _requestedRange.Max > _requestedRange.Min)
             {
@@ -2578,33 +2361,11 @@ namespace pwiz.Skyline.Controls.Graphs
                     yScale.MaxAuto = true;
                 }
             }
-            else if (!filterBtn.Checked && !magnifyBtn.Checked)
-            {
-                var margin = 0.1 * (_maxIonMobility - _minIonMobility);
-                yScale.Min = _minIonMobility - margin;
-                yScale.Max = _maxIonMobility + margin;
-            }
             else
             {
-                double minDriftTime, maxDriftTime;
-                bool hasIM = _msDataFileScanHelper.GetIonMobilityFilterDisplayRange(out minDriftTime, out maxDriftTime, _msDataFileScanHelper.Source);
-                // hasIM may be false (e.g. when the originally clicked transition's source
-                // doesn't match the currently selected scan type) and leave the out values
-                // at MaxValue/MinValue, which would invert the Y axis. Require a valid range.
-                if (hasIM && minDriftTime < maxDriftTime &&
-                    minDriftTime > double.MinValue && maxDriftTime < double.MaxValue)
-                {
-                    double range = filterBtn.Checked
-                        ? (maxDriftTime - minDriftTime)/2
-                        : (maxDriftTime - minDriftTime)*2;
-                    yScale.Min = minDriftTime - range;
-                    yScale.Max = maxDriftTime + range;
-                }
-                else
-                {
-                    yScale.Min = 0;
-                    yScale.Max = _maxIonMobility * 1.1;
-                }
+                _spectra.GetIonMobilityAxisRange(filterBtn.Checked, magnifyBtn.Checked, out var min, out var max);
+                yScale.Min = min;
+                yScale.Max = max;
             }
             GraphPane.AxisChange();
         }
@@ -2670,38 +2431,9 @@ namespace pwiz.Skyline.Controls.Graphs
             yScale.MinAuto = yScale.MaxAuto = false;
             _heatMapPane.LockYAxisMinAtZero = false;
 
-            if (!filterBtn.Checked && !magnifyBtn.Checked)
-            {
-                var margin = 0.1 * (_maxIonMobility - _minIonMobility);
-                yScale.Min = _minIonMobility - margin;
-                yScale.Max = _maxIonMobility + margin;
-            }
-            else
-            {
-                double minDriftTime, maxDriftTime;
-                bool validRange = _msDataFileScanHelper.GetIonMobilityFilterDisplayRange(out minDriftTime, out maxDriftTime,
-                    _msDataFileScanHelper.Source) &&
-                    !double.IsNaN(minDriftTime) &&
-                    !double.IsNaN(maxDriftTime) &&
-                    !double.IsInfinity(minDriftTime) &&
-                    !double.IsInfinity(maxDriftTime) &&
-                    minDriftTime > double.MinValue &&
-                    maxDriftTime < double.MaxValue &&
-                    minDriftTime < maxDriftTime;
-                if (validRange)
-                {
-                    double range = filterBtn.Checked
-                        ? (maxDriftTime - minDriftTime) / 2
-                        : (maxDriftTime - minDriftTime) * 2;
-                    yScale.Min = minDriftTime - range;
-                    yScale.Max = maxDriftTime + range;
-                }
-                else
-                {
-                    yScale.Min = 0;
-                    yScale.Max = _maxIonMobility * 1.1;
-                }
-            }
+            _spectra.GetIonMobilityAxisRange(filterBtn.Checked, magnifyBtn.Checked, out var min, out var max);
+            yScale.Min = min;
+            yScale.Max = max;
             _heatMapPane.AxisChange();
         }
 
@@ -2777,31 +2509,8 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public void ChangeScan(int delta)
         {
-            if (_msDataFileScanHelper.MsDataSpectra == null)
-                return;
-            if (_msDataFileScanHelper.ScanIndex + delta < 0 || _msDataFileScanHelper.ScanIndex + delta >= _msDataFileScanHelper.ScanProvider.Times.Count)
-                return;
-
-            var sourceScanIds = _msDataFileScanHelper.TimeIntensities.ScanIds;
-            int scanId = sourceScanIds[_msDataFileScanHelper.ScanIndex];
-            while ((delta < 0 && _msDataFileScanHelper.ScanIndex > 0) || (delta > 0 && _msDataFileScanHelper.ScanIndex < sourceScanIds.Count-1))
-            {
-                _msDataFileScanHelper.ScanIndex += delta;
-                int newScanId = sourceScanIds[_msDataFileScanHelper.ScanIndex];
-                if (newScanId != scanId)
-                {
-                    if (delta < 0)
-                    {
-                        // Choose first scan with a particular scanId by continuing backward until another
-                        // change in scan ID is found.
-                        while (_msDataFileScanHelper.ScanIndex > 0 && sourceScanIds[_msDataFileScanHelper.ScanIndex - 1] == sourceScanIds[_msDataFileScanHelper.ScanIndex])
-                            _msDataFileScanHelper.ScanIndex--;
-                    }
-                    break;
-                }
-            }
-
-            LoadScan(false, Settings.Default.LockYAxis);
+            if (_msDataFileScanHelper.ChangeScan(delta))
+                LoadScan(false, Settings.Default.LockYAxis);
         }
 
         private void comboBoxScanType_SelectedIndexChanged(object sender, EventArgs e)
@@ -3041,141 +2750,18 @@ namespace pwiz.Skyline.Controls.Graphs
 
             // Use the same filter display range as the heatmap for the band
             double filterMin = double.NaN, filterMax = double.NaN, filterPeak = double.NaN;
-            double minDrift, maxDrift;
-            bool validRange = _msDataFileScanHelper.GetIonMobilityFilterDisplayRange(
-                    out minDrift, out maxDrift, _msDataFileScanHelper.Source) &&
-                !double.IsNaN(minDrift) && !double.IsNaN(maxDrift) &&
-                !double.IsInfinity(minDrift) && !double.IsInfinity(maxDrift) &&
-                minDrift > double.MinValue && maxDrift < double.MaxValue &&
-                minDrift < maxDrift;
-            if (validRange)
+            if (_spectra.TryGetFilterBand(out double minDrift, out double maxDrift))
             {
                 filterMin = minDrift;
                 filterMax = maxDrift;
+                filterPeak = _spectra.FilterCenter ?? double.NaN;
             }
 
-            // Peak center is only meaningful when the filter band is shown
-            if (!double.IsNaN(filterMin))
-            {
-                if (_msDataFileScanHelper.IsWatersSonarData)
-                {
-                    // For SONAR, the Y-axis is precursor m/z
-                    var currentTransition = _msDataFileScanHelper.CurrentTransition;
-                    if (currentTransition != null)
-                        filterPeak = currentTransition.PrecursorMz;
-                }
-                else
-                {
-                    var imFilter = _msDataFileScanHelper.CurrentTransition?.IonMobilityInfo;
-                    if (imFilter != null && imFilter.HasIonMobilityValue)
-                        filterPeak = imFilter.IonMobility.Mobility.Value;
-                }
-            }
-
-            // Compute per-transition Y projections for colored curves
-            var transitionCurves = new List<MobilogramCurveSpec>();
-            var transitions = _msDataFileScanHelper.ScanProvider.Transitions;
-            if (transitions.Length > 0)
-            {
-                // Build a dictionary of IM -> summed intensity for each transition
-                var perTransition = new Dictionary<int, Dictionary<float, double>>();
-                // Precompute (low, high, transitionIndex) intervals for matching transitions,
-                // sorted by low edge, so we can binary-search instead of scanning every
-                // transition for every heatmap point.
-                var intervals = new List<(double low, double high, int idx)>();
-                for (int t = 0; t < transitions.Length; t++)
-                {
-                    var tr = transitions[t];
-                    if (!TransitionAppliesToScan(tr) || !tr.ExtractionWidth.HasValue)
-                        continue;
-                    double halfWidth = tr.ExtractionWidth.Value / 2;
-                    intervals.Add((tr.ProductMz.Value - halfWidth, tr.ProductMz.Value + halfWidth, t));
-                    perTransition[t] = new Dictionary<float, double>();
-                }
-
-                if (perTransition.Count > 0)
-                {
-                    intervals.Sort((a, b) => a.low.CompareTo(b.low));
-                    var lows = intervals.Select(v => v.low).ToArray();
-                    // Any candidate interval has low in (mz - maxWidth, mz]. Binary search
-                    // for that small window, then filter by `mz < high`. Typically O(1) per
-                    // point after the binary search.
-                    double maxWidth = intervals.Max(v => v.high - v.low);
-
-                    foreach (var pt in _heatMapData.GetAllPoints())
-                    {
-                        double mz = pt.Point.X;
-                        var im = pt.Point.Y;
-                        double intensity = pt.Point.Z;
-                        // First index with low > mz - maxWidth (all earlier intervals can't reach mz)
-                        int start = Array.BinarySearch(lows, mz - maxWidth);
-                        if (start < 0) start = ~start;
-                        // Walk while low <= mz, adding matches
-                        for (int i = start; i < intervals.Count && intervals[i].low <= mz; i++)
-                        {
-                            if (mz < intervals[i].high)
-                            {
-                                var dict = perTransition[intervals[i].idx];
-                                if (dict.ContainsKey(im))
-                                    dict[im] += intensity;
-                                else
-                                    dict[im] = intensity;
-                            }
-                        }
-                    }
-
-                    // Build sorted IM grid from summed curve for gap detection
-                    var imGrid = _heatMapData.PlotY2D.Select(p => p.Key).ToList(); // already sorted
-
-                    foreach (var kvp in perTransition)
-                    {
-                        if (kvp.Value.Count > 0)
-                        {
-                            // Build curve with zero-bookends at gaps
-                            var sorted = kvp.Value.OrderBy(p => p.Key).ToList();
-                            var curve = new List<KeyValuePair<float, double>>();
-                            for (int j = 0; j < sorted.Count; j++)
-                            {
-                                float im = sorted[j].Key;
-                                int gridIdx = imGrid.BinarySearch(im);
-                                if (gridIdx < 0) gridIdx = ~gridIdx;
-
-                                bool isGap = j == 0 || (gridIdx > 0 &&
-                                    !kvp.Value.ContainsKey(imGrid[gridIdx - 1]));
-                                if (isGap && gridIdx > 0)
-                                    curve.Add(new KeyValuePair<float, double>(imGrid[gridIdx - 1], 0));
-
-                                curve.Add(new KeyValuePair<float, double>(im, sorted[j].Value));
-
-                                bool isEndGap = j == sorted.Count - 1 || (gridIdx < imGrid.Count - 1 &&
-                                    !kvp.Value.ContainsKey(imGrid[gridIdx + 1]));
-                                if (isEndGap && gridIdx < imGrid.Count - 1)
-                                    curve.Add(new KeyValuePair<float, double>(imGrid[gridIdx + 1], 0));
-                            }
-                            transitionCurves.Add(new MobilogramCurveSpec(
-                                transitions[kvp.Key].Name, GetTransitionColor(transitions[kvp.Key]), curve));
-                        }
-                    }
-                }
-            }
-
+            var transitionCurves = _spectra.GetMobilogramCurves(_heatMapData);
             PopulateMobilogramPane(transitionCurves, filterMin, filterMax, filterPeak);
         }
 
-        private readonly struct MobilogramCurveSpec
-        {
-            public readonly string Name;
-            public readonly Color Color;
-            public readonly List<KeyValuePair<float, double>> Data;
-            public MobilogramCurveSpec(string name, Color color, List<KeyValuePair<float, double>> data)
-            {
-                Name = name;
-                Color = color;
-                Data = data;
-            }
-        }
-
-        private void PopulateMobilogramPane(List<MobilogramCurveSpec> transitionCurves,
+        private void PopulateMobilogramPane(List<MobilogramCurve> transitionCurves,
             double filterMin, double filterMax, double filterPeak)
         {
             if (_mobilogramPane == null)
@@ -3220,7 +2806,7 @@ namespace pwiz.Skyline.Controls.Graphs
                         xs[i] = tc.Data[i].Value;   // intensity on X
                         ys[i] = tc.Data[i].Key;     // ion mobility on Y
                     }
-                    var line = new LineItem(tc.Name ?? string.Empty, xs, ys, tc.Color, SymbolType.None, lineWidth);
+                    var line = new LineItem(tc.Transition.Name ?? string.Empty, xs, ys, GetTransitionColor(tc.Transition), SymbolType.None, lineWidth);
                     line.Line.IsAntiAlias = true;
                     line.Symbol.IsVisible = false;
                     _mobilogramPane.CurveList.Add(line);
@@ -3748,7 +3334,7 @@ namespace pwiz.Skyline.Controls.Graphs
             if (!_showIonSeriesAnnotations && !hasMatchedIons && _msDataFileScanHelper.ScanProvider != null)
             {
                 var matchedTransition = _msDataFileScanHelper.ScanProvider.Transitions.FirstOrDefault(
-                    t => TransitionAppliesToScan(t) && t.MatchMz(mz));
+                    t => _spectra.AppliesToScan(t) && t.MatchMz(mz));
                 if (matchedTransition != null)
                     table.AddDetailRow(GraphsResources.GraphFullScan_ToolTip_Transition, matchedTransition.Name, rt);
             }

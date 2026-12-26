@@ -338,6 +338,12 @@ namespace pwiz.SkylineTestUtil
         {
         }
 
+        /// <summary>Lets the host of a test which runs against either user interface do its <see cref="CleanupPersistentDir"/>.</summary>
+        public void CleanupPersistentFiles()
+        {
+            CleanupPersistentDir();
+        }
+
         private static string DownloadZipFile(string targetFolder, string zipPath, string zipFilePath)
         {
             if (!Directory.Exists(targetFolder))

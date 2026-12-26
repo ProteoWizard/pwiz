@@ -536,6 +536,34 @@ namespace pwiz.Skyline.Properties
             }
         }
 
+        /// <summary>
+        /// Remembers the file of the document shown as the most recent one, and its folder as the active one.
+        /// </summary>
+        public void AddToMruList(string path)
+        {
+            ActiveDirectory = Path.GetDirectoryName(path);
+            var mruList = MruList;
+            if (mruList.Count > 0 && Equals(path, mruList[0]))
+                return;
+            mruList.Remove(path);
+            mruList.Insert(0, path);
+            if (mruList.Count > MruMemoryLength)
+                mruList.RemoveRange(MruMemoryLength, mruList.Count - MruMemoryLength);
+        }
+
+        /// <summary>
+        /// The recent files the File menu lists, each with the text of its menu item: its number, which is its
+        /// mnemonic, and its name, or its whole path when it is not in the active folder.
+        /// </summary>
+        public IList<KeyValuePair<string, string>> GetMruMenuItems()
+        {
+            return MruList.Take(MruLength).Select((path, index) =>
+            {
+                string name = ActiveDirectory == Path.GetDirectoryName(path) ? Path.GetFileName(path) : path;
+                return new KeyValuePair<string, string>(path, index < 8 ? string.Format(@"&{0} {1}", index + 1, name) : name);
+            }).ToList();
+        }
+
         [UserScopedSettingAttribute]
         public List<string> MruList
         {
@@ -3282,6 +3310,58 @@ namespace pwiz.Skyline.Properties
     public sealed class SrmSettingsList : SerializableSettingsList<SrmSettings>, ISelfTypedList<SrmSettingsList, SrmSettings>
     {
         public const string EXT_SETTINGS = ".skys";
+
+        /// <summary>
+        /// The settings a user can choose to change a document to: the true default settings, as these can be useful
+        /// for getting everyone using the same settings in an instructional context, then those the user has saved.
+        /// </summary>
+        public IList<SrmSettings> GetChoices()
+        {
+            return new[] { GetDefault() }.Concat(this.Skip(1)).ToList();
+        }
+
+        /// <summary>
+        /// This list with the current settings, those of the open document, kept as the default ones, which new
+        /// documents start with. <paramref name="current"/> is returned with the name the default settings have.
+        /// </summary>
+        public SrmSettingsList StoreCurrent(ref SrmSettings current)
+        {
+            // MakeSavable will also remove any results information
+            var list = this.ChangeItemAt(0, current.MakeSavable(DefaultName));
+            // Document must have the same name as the saved version.
+            if (!Equals(current.Name, DefaultName))
+                current = (SrmSettings) current.ChangeName(DefaultName);
+            return list;
+        }
+
+        /// <summary>
+        /// This list with the saved settings replaced by those a user edited.
+        /// </summary>
+        public SrmSettingsList ChangeSaved(IEnumerable<SrmSettings> listNew, SrmSettings settingsCurrent)
+        {
+            var list = this.ChangeItems(new[] { this[0] }.Concat(listNew)); // Add back default settings.
+            if (!list.TryGetValue(settingsCurrent.GetKey(), out _))
+            {
+                // If the current settings were removed, then make
+                // them the default, and use them to avoid a shift
+                // to some random settings values.
+                list = list.ChangeItemAt(0, settingsCurrent.MakeSavable(DefaultName));
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// For extra safety, make sure the settings do not contain Library instances. Saved settings should always
+        /// have null Libraries, and use the LibraryManager to get the right libraries for the library spec's.
+        /// </summary>
+        public static SrmSettings ClearLibraries(SrmSettings settings)
+        {
+            var lib = settings.PeptideSettings.Libraries;
+            if (lib == null || lib.Libraries.All(library => library == null))
+                return settings;
+            return settings.ChangePeptideSettings(settings.PeptideSettings.ChangeLibraries(
+                lib.ChangeLibraries(new Library[lib.Libraries.Count])));
+        }
         private static readonly SrmSettings DEFAULT = new SrmSettings
             (
                 @"<placeholder>",
@@ -3850,6 +3930,22 @@ namespace pwiz.Skyline.Properties
                     items.Add(item);    // Replaces any item with the same key
                 }
             });
+        }
+
+        /// <summary>
+        /// Writes the items named to a file, for <see cref="ImportFile"/> to read.
+        /// </summary>
+        public void ExportFile(string fileName, IEnumerable<string> names)
+        {
+            var namesSet = names.ToHashSet();
+            var listSave = CreateList(this.Where(item => namesSet.Contains(item.GetKey())));
+            var xmlSerializer = new XmlSerializer(SerialType);
+            using var fileSaver = new FileSaver(fileName);
+            using (var stream = File.OpenWrite(fileSaver.SafeName))
+            {
+                xmlSerializer.Serialize(stream, listSave);
+            }
+            fileSaver.Commit();
         }
 
         protected virtual IList<TItem> DeserializeItems(Stream stream)

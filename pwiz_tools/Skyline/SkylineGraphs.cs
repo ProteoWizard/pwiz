@@ -1873,43 +1873,23 @@ namespace pwiz.Skyline
         /// </summary>
         private SrmDocument PickPeak(SrmDocument document, PickedPeakEventArgs e)
         {
-            document = document.ChangePeak(e.GroupPath, e.NameSet, e.FilePath, e.TransitionId, e.RetentionTime.MeasuredTime, UserSet.TRUE);
+            return PeakBoundsChange.PickPeak(document, e.GroupPath, e.NameSet, e.FilePath, e.TransitionId,
+                e.RetentionTime.MeasuredTime, GetPeakAlignment());
+        }
 
-            var activeTransitionGroup = (TransitionGroupDocNode) document.FindNode(e.GroupPath);
-            var activeChromInfo = TransitionGroupDocNode.FindChromInfo(document, activeTransitionGroup, e.NameSet, e.FilePath);
-
-            document = ChangePeakBounds(document, GetSynchronizedPeakBoundChanges(document,
-                new ChangedPeakBoundsEventArgs(e.GroupPath, null, e.NameSet, e.FilePath,
-                    new ScaledRetentionTime(activeChromInfo.StartRetentionTime.GetValueOrDefault()),
-                    new ScaledRetentionTime(activeChromInfo.EndRetentionTime.GetValueOrDefault()), null,
-                    PeakBoundsChangeType.both), false));
-
-            if (activeTransitionGroup.RelativeRT != RelativeRT.Matching)
+        /// <summary>
+        /// How to map the times of each file to the ones the graphs show, or null when they show measured times.
+        /// </summary>
+        private Func<MsDataFileUri, AlignmentFunction> GetPeakAlignment()
+        {
+            var transformOp = GetRetentionTimeTransformOperation();
+            if (transformOp == null)
+                return null;
+            return filePath =>
             {
-                return document;
-            }
-            var peptide = (PeptideDocNode) document.FindNode(e.GroupPath.Parent);
-            // See if there are any other transition groups that should have their peak bounds set to the same value
-            foreach (var transitionGroup in peptide.TransitionGroups)
-            {
-                if (transitionGroup.RelativeRT != RelativeRT.Matching)
-                {
-                    continue;
-                }
-                var groupPath = new IdentityPath(e.GroupPath.Parent, transitionGroup.TransitionGroup);
-                if (Equals(groupPath, e.GroupPath))
-                {
-                    continue;
-                }
-                var chromInfo = TransitionGroupDocNode.FindChromInfo(document, transitionGroup, e.NameSet, e.FilePath);
-                if (null == chromInfo)
-                {
-                    continue;
-                }
-                document = document.ChangePeak(groupPath, e.NameSet, e.FilePath, null, 
-                    activeChromInfo.StartRetentionTime, activeChromInfo.EndRetentionTime, UserSet.TRUE, activeChromInfo.Identified, true);
-            }
-            return document;
+                transformOp.TryGetRegressionFunction(filePath, out var regression);
+                return regression;
+            };
         }
 
         private void graphChromatogram_ChangedPeakBounds(object sender, ChangedMultiPeakBoundsEventArgs eMulti)
@@ -2073,19 +2053,9 @@ namespace pwiz.Skyline
             if (includeSelf)
                 yield return change;
 
-            var transformOp = GetRetentionTimeTransformOperation();
-            Func<MsDataFileUri, AlignmentFunction> getAlignment = null;
-            if (transformOp != null)
-            {
-                getAlignment = filePath =>
-                {
-                    transformOp.TryGetRegressionFunction(filePath, out var regression);
-                    return regression;
-                };
-            }
             var peakBoundsChange = new PeakBoundsChange(change.GroupPath, change.Transition, change.NameSet,
                 change.FilePath, change.StartTime.MeasuredTime, change.EndTime.MeasuredTime, change.Identified);
-            foreach (var synchronized in PeakBoundsChange.GetSynchronizedChanges(document, peakBoundsChange, getAlignment))
+            foreach (var synchronized in PeakBoundsChange.GetSynchronizedChanges(document, peakBoundsChange, GetPeakAlignment()))
             {
                 // ReSharper disable PossibleInvalidOperationException
                 yield return new ChangedPeakBoundsEventArgs(synchronized.GroupPath, null, synchronized.NameSet,

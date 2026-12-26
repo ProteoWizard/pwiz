@@ -175,12 +175,6 @@
   <data name="StatementCompletionForm_AddDescription_List_view_item_already_has_a_description" xml:space="preserve">
     <value>列表视图项已具备描述</value>
   </data>
-  <data name="StatementCompletionTextBox_CreateListViewItems_Alternative_Names" xml:space="preserve">
-    <value>别名：</value>
-  </data>
-  <data name="StatementCompletionTextBox_CreateListViewItems_Descriptions" xml:space="preserve">
-    <value>描述：</value>
-  </data>
   <data name="UndoRedoList_GetLabelText_Redo__0__Actions" xml:space="preserve">
     <value>恢复{0}动作</value>
   </data>

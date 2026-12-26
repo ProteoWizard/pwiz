@@ -166,9 +166,9 @@ namespace pwiz.SkylineTestFunctional
                 var graphChrom = SkylineWindow.GetGraphChrom("ID12692_01_UCA168_3727_040714");
                 var pane = graphChrom.GraphPane as MSGraphPane;
                 var annotation = pane?.GetAnnotationLabelStrings().First() ?? string.Empty;
-                AssertEx.AreEqual(wantIM, annotation.Contains(ChromGraphItem.FormatIonMobilityValue(expectedIonMobility)),
+                AssertEx.AreEqual(wantIM, annotation.Contains(ChromatogramPeakAnnotations.FormatIonMobility(expectedIonMobility)),
                     "did not find expected IMS information display");
-                AssertEx.AreEqual(wantCCS, annotation.Contains(ChromGraphItem.FormatCollisionCrossSectionValue(expectedIonMobility)),
+                AssertEx.AreEqual(wantCCS, annotation.Contains(ChromatogramPeakAnnotations.FormatCollisionCrossSection(expectedIonMobility)),
                     " did not find expected CCS information display");
             }
             // Simulate click on a peak in GraphChromatogram form.

@@ -632,7 +632,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 foreach (var symbolGroup in selectedPoints.GroupBy(point =>
                 {
                     var pointData = (GraphPointData)point.Tag;
-                    return DotPlotUtil.ResolvePointFormat(colorRows,
+                    return PointFormat.ResolvePointFormat(colorRows,
                         rule => rule.MatchExpression.Matches(document, pointData.Protein, pointData.Peptide, null, null))
                         ?.symbol ?? PointSymbol.Circle;
                 }))
@@ -650,7 +650,7 @@ namespace pwiz.Skyline.Controls.Graphs
             foreach (var point in unmatchedPoints)
             {
                 var pointData = (GraphPointData)point.Tag;
-                var resolved = DotPlotUtil.ResolvePointFormat(colorRows,
+                var resolved = PointFormat.ResolvePointFormat(colorRows,
                     rule => rule.MatchExpression.Matches(document, pointData.Protein, pointData.Peptide, null, null));
                 if (resolved == null)
                     unmatchedOtherPoints.Add(point);
@@ -764,7 +764,7 @@ namespace pwiz.Skyline.Controls.Graphs
             var symbolType = DotPlotUtil.PointSymbolToSymbolType(pointSymbol);
 
             LineItem lineItem;
-            if (DotPlotUtil.IsOutlineVariant(pointSymbol))
+            if (PointFormat.IsOutlineVariant(pointSymbol))
             {
                 lineItem = new LineItem(null, points, Color.Black, symbolType)
                 {
@@ -772,7 +772,7 @@ namespace pwiz.Skyline.Controls.Graphs
                     Symbol = { Border = { IsVisible = true, Color = color }, Fill = new Fill(Color.Transparent), Size = size, IsAntiAlias = true }
                 };
             }
-            else if (DotPlotUtil.HasOutline(pointSymbol))
+            else if (PointFormat.HasOutline(pointSymbol))
             {
                 lineItem = new LineItem(null, points, Color.Black, symbolType)
                 {

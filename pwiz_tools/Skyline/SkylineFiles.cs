@@ -75,8 +75,7 @@ namespace pwiz.Skyline
         private void fileMenu_DropDownOpening(object sender, EventArgs e)
         {
             ToolStripMenuItem menu = fileToolStripMenuItem;
-            List<string> mruList = Settings.Default.MruList;
-            string curDir = Settings.Default.ActiveDirectory;
+            var mruItems = Settings.Default.GetMruMenuItems();
 
             // If an ArdiaAccount is registered, include an "Upload to..." menu item
             ardiaPublishMenuItem.Visible = HasRegisteredArdiaAccount;
@@ -84,31 +83,19 @@ namespace pwiz.Skyline
             int start = menu.DropDownItems.IndexOf(mruBeforeToolStripSeparator) + 1;
             while (!ReferenceEquals(menu.DropDownItems[start], mruAfterToolStripSeparator))
                 menu.DropDownItems.RemoveAt(start);
-            int len = Math.Min(mruList.Count, Settings.Default.MruLength);
-            for (int i = 0; i < len; i++)
+            for (int i = 0; i < mruItems.Count; i++)
             {
-                MruChosenHandler handler = new MruChosenHandler(this, mruList[i]);
-                ToolStripMenuItem item = new ToolStripMenuItem(GetMruName(i, mruList[i], curDir), null,
+                string path = mruItems[i].Key;
+                MruChosenHandler handler = new MruChosenHandler(this, path);
+                ToolStripMenuItem item = new ToolStripMenuItem(mruItems[i].Value, null,
                     handler.ToolStripMenuItemClick);
-                if (!item.Text.EndsWith(mruList[i]))
+                if (!item.Text.EndsWith(path))
                 {
-                    item.ToolTipText = mruList[i];
+                    item.ToolTipText = path;
                 }
                 menu.DropDownItems.Insert(start + i, item);
             }
-            mruAfterToolStripSeparator.Visible = (mruList.Count > 0);
-        }
-
-        private static string GetMruName(int index, string path, string curDir)
-        {
-            string name = path;
-            if (curDir == Path.GetDirectoryName(path))
-                name = Path.GetFileName(path);
-            // Make index 1-based
-            index++;
-            if (index < 9)
-                name = string.Format(@"&{0} {1}", index, name);
-            return name;
+            mruAfterToolStripSeparator.Visible = (mruItems.Count > 0);
         }
 
         private class MruChosenHandler
@@ -1488,21 +1475,7 @@ namespace pwiz.Skyline
         private void SetActiveFile(string path)
         {
             if (!string.IsNullOrEmpty(path))
-            {
-                // Remember the active directory.
-                Settings.Default.ActiveDirectory = Path.GetDirectoryName(path);
-
-                // Store the path in the MRU.
-                List<string> mruList = Settings.Default.MruList;
-                if (mruList.Count == 0 || !Equals(path, mruList[0]))
-                {
-                    mruList.Remove(path);
-                    mruList.Insert(0, path);
-                    int len = Settings.Default.MruMemoryLength;
-                    if (mruList.Count > len)
-                        mruList.RemoveRange(len, mruList.Count - len);
-                }
-            }
+                Settings.Default.AddToMruList(path);
 
             UpdateTitle();
         }
@@ -2873,95 +2846,44 @@ namespace pwiz.Skyline
                 return;
             }
 
-            var missingIrtPeptides = CheckMissingIrtPeptides(DocumentUI).ToArray();
-            if (missingIrtPeptides.Any())
+            var irtMessage = ResultsImport.CheckIrtStandards(DocumentUI, out bool canImport);
+            if (!canImport)
             {
-                var numStandards = RCalcIrt.IrtPeptides(DocumentUI).Count();
-                var numDocument = numStandards - missingIrtPeptides.Length;
-                var numRequired = RCalcIrt.MinStandardCount(numStandards);
-                var message = TextUtil.LineSeparate(
-                    SkylineResources.SkylineWindow_ImportResults_The_following_iRT_standard_peptides_are_missing_from_the_document_,
-                    string.Empty,
-                    TextUtil.LineSeparate(missingIrtPeptides.Select(t=>t.ToString())),
-                    string.Empty,
-                    string.Format(SkylineResources.SkylineWindow_ImportResults_With__0__standard_peptides___1__are_required_with_a_correlation_of__2__,
-                                  numStandards, numRequired, RCalcIrt.MIN_IRT_TO_TIME_CORRELATION));
-                if (numDocument < numRequired)
+                MessageDlg.Show(this, irtMessage);
+                return;
+            }
+            if (irtMessage != null)
+            {
+                using (var dlg = new MultiButtonMsgDlg(irtMessage, MultiButtonMsgDlg.BUTTON_YES, MultiButtonMsgDlg.BUTTON_NO, false))
                 {
-                    message = TextUtil.LineSeparate(
-                        message,
-                        numDocument > 0
-                            ? string.Format(Resources.SkylineWindow_ImportResults_The_document_only_contains__0__of_these_iRT_standard_peptides_, numDocument)
-                            : Resources.SkylineWindow_ImportResults_The_document_does_not_contain_any_of_these_iRT_standard_peptides_,
-                        string.Empty,
-                        Resources.SkylineWindow_ImportResults_Add_missing_iRT_standard_peptides_to_your_document_or_change_the_retention_time_predictor_);
-                    MessageDlg.Show(this, message);
-                    return;
-                }
-                else
-                {
-                    var numExceptions = numDocument - numRequired;
-                    message = TextUtil.LineSeparate(
-                        message,
-                        string.Format(Resources.SkylineWindow_ImportResults_The_document_contains__0__of_these_iRT_standard_peptides_, numDocument),
-                        numExceptions > 0
-                            ? string.Format(Resources.SkylineWindow_ImportResults_A_maximum_of__0__may_be_missing_and_or_outliers_for_a_successful_import_, numExceptions)
-                            : Resources.SkylineWindow_ImportResults_None_may_be_missing_or_outliers_for_a_successful_import_,
-                        string.Empty,
-                        SkylineResources.SkylineWindow_ImportResults_Do_you_want_to_continue_);
-                    using (var dlg = new MultiButtonMsgDlg(message, MultiButtonMsgDlg.BUTTON_YES, MultiButtonMsgDlg.BUTTON_NO, false))
-                    {
-                        if (dlg.ShowDialog(this) == DialogResult.No)
-                            return;
-                    }
+                    if (dlg.ShowDialog(this) == DialogResult.No)
+                        return;
                 }
             }
 
-            var decoyGroup = DocumentUI.PeptideGroups.FirstOrDefault(group => group.IsDecoy);
-            var isDia = Equals(DocumentUI.Settings.TransitionSettings.FullScan.AcquisitionMethod, FullScanAcquisitionMethod.DIA);
-            if (decoyGroup != null)
+            var decoysMessage = ResultsImport.CheckDecoysMatch(DocumentUI);
+            if (decoysMessage != null)
             {
-                decoyGroup.CheckDecoys(DocumentUI, out var numNoSource, out var numWrongTransitionCount, out var proportionDecoysMatch);
-                if ((!decoyGroup.ProportionDecoysMatch.HasValue && proportionDecoysMatch <= 0.99) || // over 99% of decoys must match targets if proportion is not set
-                    (decoyGroup.ProportionDecoysMatch.HasValue && proportionDecoysMatch < decoyGroup.ProportionDecoysMatch)) // proportion of decoys matching targets has decreased since generation
+                using (var dlg = new MultiButtonMsgDlg(decoysMessage,
+                    SkylineResources.SkylineWindow_ImportResults_Generate, SkylineResources.SkylineWindow_ImportResults_Continue, true))
                 {
-                    var sb = new StringBuilder();
-                    sb.AppendLine(decoyGroup.PeptideCount == 1
-                        ? SkylineResources.SkylineWindow_ImportResults_The_document_contains_a_decoy_that_does_not_match_the_targets_
-                        : string.Format(Resources.SkylineWindow_ImportResults_The_document_contains_decoys_that_do_not_match_the_targets__Out_of__0__decoys_, decoyGroup.PeptideCount));
-
-                    sb.AppendLine(string.Empty);
-                    if (numNoSource == 1)
-                        sb.AppendLine(Resources.SkylineWindow_ImportResults_1_decoy_does_not_have_a_matching_target);
-                    else if (numNoSource > 1)
-                        sb.AppendLine(string.Format(Resources.SkylineWindow_ImportResults__0__decoys_do_not_have_a_matching_target, numNoSource));
-                    if (numWrongTransitionCount == 1)
-                        sb.AppendLine(Resources.SkylineWindow_ImportResults_1_decoy_does_not_have_the_same_number_of_transitions_as_its_matching_target);
-                    else if (numWrongTransitionCount > 0)
-                        sb.AppendLine(string.Format(Resources.SkylineWindow_ImportResults__0__decoys_do_not_have_the_same_number_of_transitions_as_their_matching_targets, numWrongTransitionCount));
-                    sb.AppendLine(string.Empty);
-                    sb.AppendLine(SkylineResources.SkylineWindow_ImportResults_Do_you_want_to_generate_new_decoys_or_continue_with_the_current_decoys_);
-                    using (var dlg = new MultiButtonMsgDlg(sb.ToString(),
-                        SkylineResources.SkylineWindow_ImportResults_Generate, SkylineResources.SkylineWindow_ImportResults_Continue, true))
+                    switch (dlg.ShowDialog(this))
                     {
-                        switch (dlg.ShowDialog(this))
-                        {
-                            case DialogResult.Yes:
-                                if (!ShowGenerateDecoysDlg(this))
-                                    return;
-                                break;
-                            case DialogResult.No:
-                                using (var dlg2 = new MultiButtonMsgDlg(
-                                    SkylineResources.SkylineWindow_ImportResults_Are_you_sure__Peak_scoring_models_trained_with_non_matching_targets_and_decoys_may_produce_incorrect_results_,
-                                    MultiButtonMsgDlg.BUTTON_YES, MultiButtonMsgDlg.BUTTON_NO, false))
-                                {
-                                    if (dlg2.ShowDialog(this) == DialogResult.No)
-                                        return;
-                                }
-                                break;
-                            case DialogResult.Cancel:
+                        case DialogResult.Yes:
+                            if (!ShowGenerateDecoysDlg(this))
                                 return;
-                        }
+                            break;
+                        case DialogResult.No:
+                            using (var dlg2 = new MultiButtonMsgDlg(
+                                SkylineResources.SkylineWindow_ImportResults_Are_you_sure__Peak_scoring_models_trained_with_non_matching_targets_and_decoys_may_produce_incorrect_results_,
+                                MultiButtonMsgDlg.BUTTON_YES, MultiButtonMsgDlg.BUTTON_NO, false))
+                            {
+                                if (dlg2.ShowDialog(this) == DialogResult.No)
+                                    return;
+                            }
+                            break;
+                        case DialogResult.Cancel:
+                            return;
                     }
                 }
             }
@@ -3011,15 +2933,7 @@ namespace pwiz.Skyline
                     if (!ImportResultsLockMassDlg.UpdateNamedResultsParameters(this, DocumentUI, ref namedResults))
                         return; // User cancelled, no change
 
-                    ModifyDocument(description, doc =>
-                        {
-                            if (isDia && doc.Molecules.Any(m => m.IsDecoy))
-                            {
-                                doc = doc.ChangeSettings(doc.Settings.ChangePeptideIntegration(i =>
-                                    i.ChangeAutoTrain(PeptideIntegration.AutoTrainType.default_model)));
-                            }
-                            return ImportResults(doc, namedResults, dlg.OptimizationName);
-                        },
+                    ModifyDocument(description, doc => ImportResults(ResultsImport.ChangeAutoTrain(doc), namedResults, dlg.OptimizationName),
                         docPair => dlg.FormSettings.EntryCreator.Create(docPair).Merge(docPair, entryCreatorList));
 
                     // Select the first replicate to which results were added.
@@ -3031,39 +2945,7 @@ namespace pwiz.Skyline
 
         public static bool ShouldPromptForDecoys(SrmDocument doc)
         {
-            if (!Equals(doc.Settings.TransitionSettings.FullScan.AcquisitionMethod,
-                    FullScanAcquisitionMethod.DIA))
-            {
-                // Only prompt to add decoys if the acquisition method is DIA
-                return false;
-            }
-            if (doc.Settings.HasResults)
-            {
-                // If the document already has results, then it's too late to add decoys
-                return false;
-            }
-
-            if (doc.PeptideGroups.Any(nodePepGroup => nodePepGroup.IsDecoy))
-            {
-                // If the document already has decoys, then don't offer to add decoys
-                return false;
-            }
-
-            if (!doc.Peptides.Where(pepDocNode => null == pepDocNode.GlobalStandardType).Skip(20).Any())
-            {
-                // If there are not at least 20 ordinary peptides in the document, then don't offer to
-                // add decoys. AutoTrainModelFunctionalTest has 24 peptides and expects to be prompted.
-                return false;
-            }
-
-            if (doc.Settings.PeptideSettings.Libraries.AnyExplicitPeakBounds())
-            {
-                // Training a peak scoring model does not work if Skyline did not do its own
-                // peak detection
-                return false;
-            }
-
-            return true;
+            return ResultsImport.ShouldPromptForDecoys(doc);
         }
 
         /// <summary>
@@ -3072,22 +2954,7 @@ namespace pwiz.Skyline
         /// </summary>
         private bool CheckForExistingResultsBeforeImporting()
         {
-            var document = DocumentUI;
-            bool promptToSave;
-            if (document.Settings.HasResults)
-            {
-                var measuredResults = document.Settings.MeasuredResults;
-                var extraneousCachedFiles = measuredResults.CachedFilePaths.Select(path => path.GetLocation())
-                    .Except(measuredResults.MSDataFilePaths.Select(path => path.GetLocation())).ToList();
-                promptToSave = extraneousCachedFiles.Any();
-            }
-            else
-            {
-                var skydFilePath = ChromatogramCache.FinalPathForName(DocumentFilePath, null);
-                promptToSave = File.Exists(skydFilePath);
-            }
-
-            if (!promptToSave)
+            if (!ResultsImport.HasOtherCachedResults(DocumentUI, DocumentFilePath))
             {
                 return true;
             }
@@ -3112,56 +2979,16 @@ namespace pwiz.Skyline
         /// </summary>
         public bool CheckRetentionTimeFilter(SrmDocument document, AuditLogEntryCreatorList creatorList)
         {
-            var settings = document.Settings;
-            var fullScan = settings.TransitionSettings.FullScan;
-            if (!fullScan.IsEnabled)
+            switch (ResultsImport.CheckRetentionTimeFilter(document))
             {
-                return true;
-            }
-            if (fullScan.RetentionTimeFilterType != RetentionTimeFilterType.scheduling_windows)
-            {
-                return true;
-            }
-            if (!fullScan.IsEnabledMsMs && !document.MoleculeTransitions.Any(transition => transition.IsMs1))
-            {
-                return true;
-            }
-            var prediction = settings.PeptideSettings.Prediction;
-            if (prediction.RetentionTime != null && prediction.RetentionTime.IsAutoCalculated)
-            {
-                return true;
-            }
-            bool anyImportedResults = settings.HasResults && settings.MeasuredResults.Chromatograms.Any();
-            bool canChooseReplicatesForCalibration = anyImportedResults &&
-                                                        (prediction.UseMeasuredRTs ||
-                                                         prediction.RetentionTime != null &&
-                                                         prediction.RetentionTime.IsAutoCalculated);
-            if (null == prediction.RetentionTime)
-            {
-                // If there are any explicit retention times assume this filtering will be meaningful
-                if (document.Molecules.Any(m => m.ExplicitRetentionTime != null))
+                case RetentionTimeFilterCheck.ok:
                     return true;
-
-                if (!prediction.UseMeasuredRTs || !anyImportedResults)
-                {
+                case RetentionTimeFilterCheck.no_prediction_algorithm:
                     MessageDlg.Show(this, Resources.SkylineWindow_CheckRetentionTimeFilter_NoPredictionAlgorithm);
                     return false;
-                }
-            }
-            else if (!prediction.RetentionTime.IsUsable)
-            {
-                if (!canChooseReplicatesForCalibration)
-                {
-                    if (MultiButtonMsgDlg.Show(this, SkylineResources.SkylineWindow_CheckRetentionTimeFilter_NoReplicatesAvailableForPrediction,
-                        MessageBoxButtons.OKCancel) == DialogResult.Cancel)
-                    {
-                        return false;
-                    }
-                }
-            }
-            if (!canChooseReplicatesForCalibration)
-            {
-                return true;
+                case RetentionTimeFilterCheck.not_calibrated:
+                    return MultiButtonMsgDlg.Show(this, SkylineResources.SkylineWindow_CheckRetentionTimeFilter_NoReplicatesAvailableForPrediction,
+                        MessageBoxButtons.OKCancel) != DialogResult.Cancel;
             }
             using (var dlg = new ChooseSchedulingReplicatesDlg(this))
             {
@@ -3170,13 +2997,6 @@ namespace pwiz.Skyline
                     creatorList.Add(dlg.FormSettings.EntryCreator);
                 return ok;
             }
-        }
-
-        private static IEnumerable<Target> CheckMissingIrtPeptides(SrmDocument document)
-        {
-            var existingPeptides = new LibKeyIndex(document.Molecules.Select(pep=>new LibKey(pep.ModifiedTarget, Adduct.EMPTY).LibraryKey));
-            return RCalcIrt.IrtPeptides(document)
-                .Where(target => !existingPeptides.ItemsMatching(new LibKey(target, Adduct.EMPTY).LibraryKey, false).Any());
         }
 
         public SrmDocument ImportResults(SrmDocument doc, List<KeyValuePair<string, MsDataFileUri[]>> namedResults, string optimize)
@@ -3338,45 +3158,19 @@ namespace pwiz.Skyline
                 }
                 .Run(longWaitBroker =>
                 {
-                    // Remove all replicates to be re-imported
-                    var results = document.Settings.MeasuredResults;
-                    var chromRemaining = results.Chromatograms.Where(chrom => !setReimport.Contains(chrom)).ToArray();
-                    MeasuredResults resultsNew = results.ChangeChromatograms(chromRemaining);
-                    if (chromRemaining.Length > 0)
+                    MeasuredResults resultsNew;
+                    try
                     {
-                        // Optimize the cache using this reduced set to remove their data from the cache
-                        try
-                        {
-                            resultsNew = resultsNew.OptimizeCache(DocumentFilePath, _chromatogramManager.StreamManager,
-                                longWaitBroker);
-                        }
-                        catch (Exception ex)
-                        {
-                            var message = string.Format(SkylineResources.SkylineWindow_ReimportChromatograms_Error_updating_file___0___,
-                                ChromatogramCache.FinalPathForName(DocumentFilePath, null));
-                            MessageDlg.ShowWithException(this, message, ex);
-                            return;
-                        }
+                        resultsNew = ResultsImport.RemoveFromCache(document.Settings.MeasuredResults, setReimport,
+                            DocumentFilePath, _chromatogramManager.StreamManager, longWaitBroker);
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        // Or remove the cache entirely, if everything is being reimported
-                        foreach (var readStream in results.ReadStreams)
-                            readStream.CloseStream();
-
-                        string cachePath = ChromatogramCache.FinalPathForName(DocumentFilePath, null);
-                        try
-                        {
-                            FileEx.SafeDelete(cachePath);
-                        }
-                        catch (Exception ex)
-                        {
-                            MessageDlg.ShowException(this, ex);
-                            return;
-                        }
+                        var message = string.Format(SkylineResources.SkylineWindow_ReimportChromatograms_Error_updating_file___0___,
+                            ChromatogramCache.FinalPathForName(DocumentFilePath, null));
+                        MessageDlg.ShowWithException(this, message, ex);
+                        return;
                     }
-                    // Restore the original set unchanged
-                    resultsNew = resultsNew.ChangeChromatograms(results.Chromatograms);
 
                     // Update the document without adding an undo record, because the only information
                     // to change should be cache related.
@@ -3384,11 +3178,7 @@ namespace pwiz.Skyline
                     do
                     {
                         docCurrent = Document;
-                        docNew = docCurrent.ChangeMeasuredResults(resultsNew);
-                        if (chromRemaining.Length == 0)
-                        {
-                            docNew = docNew.ForgetOriginalMoleculeTargets();
-                        }
+                        docNew = ResultsImport.ChangeToReimport(docCurrent, resultsNew, setReimport);
                     } while (!SetDocument(docNew, docCurrent));
                 });
         }

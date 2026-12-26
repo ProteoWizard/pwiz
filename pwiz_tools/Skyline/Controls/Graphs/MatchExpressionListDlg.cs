@@ -17,12 +17,8 @@
  * limitations under the License.
  */
 using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Text;
-using pwiz.Common.Collections;
 using pwiz.Skyline.Controls.GroupComparison;
+using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Controls.Graphs
@@ -40,56 +36,7 @@ namespace pwiz.Skyline.Controls.Graphs
         }
         private void proteinsTextBox_textChanged(object sender, EventArgs e)
         {
-            ParseToRegex();
-        }
-
-        /// <summary>
-        /// Parse the contents of the text box into a regex where
-        /// each line is one possible case-insensitive match
-        /// e.g. "Cas9\nHsp70" to "(?i)^Cas9$|^Hsp70$"
-        /// </summary>
-        private void ParseToRegex()
-        {
-            var userText = proteinsTextBox.Text;
-            if (string.IsNullOrEmpty(userText))
-            {
-                SetRegexText(string.Empty);
-                return;
-            }
-            var reader = new StringReader(userText);
-            string line;
-            var proteins = new HashSet<string>();
-            while ((line = reader.ReadLine()) != null)
-            {
-                line = line.Trim();
-                if (string.IsNullOrEmpty(line))
-                {
-                    continue;
-                }
-                proteins.Add(line);
-            }
-
-            if (proteins.IsNullOrEmpty())
-            {
-                SetRegexText(string.Empty);
-                return;
-            }
-            var sb = new StringBuilder();
-            var proteinList = proteins.ToList();
-            sb.Append(@"(?i)");
-            sb.Append('^');
-            for (var i = 0; i < proteinList.Count - 1; i++)
-            {
-                var protein = proteinList[i];
-                sb.Append(protein);
-                sb.Append('$');
-                sb.Append('|');
-                sb.Append('^');
-            }
-
-            sb.Append(proteinList.Last());
-            sb.Append('$');
-            SetRegexText(sb.ToString());
+            SetRegexText(MatchExpressionBuilder.ListToRegex(proteinsTextBox.Text));
         }
 
         private void buttonCancel_Click(object sender, EventArgs e)

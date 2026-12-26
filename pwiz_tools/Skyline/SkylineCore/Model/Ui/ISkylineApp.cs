@@ -108,6 +108,13 @@ namespace pwiz.Skyline.Model.Ui
         ActionResult ClickMainMenuItem(string menuPath);
 
         /// <summary>
+        /// Shows the scan at a time on a chromatogram of the chosen replicate's graph, as clicking the chromatogram
+        /// there does: that of the transition, or, for null, of the one most intense at that time. Returns once the
+        /// scan has been read and is shown.
+        /// </summary>
+        void ShowFullScan(double retentionTime, IdentityPath transitionPath);
+
+        /// <summary>
         /// For a screenshot of the window that shows the progress of importing results: from the time the first
         /// file of the import under way, or of the next one, has loaded, the window shows <paramref name="freeze"/>
         /// in place of the import's progress, and the import does not finish until <see cref="ReleaseImportProgress"/>.

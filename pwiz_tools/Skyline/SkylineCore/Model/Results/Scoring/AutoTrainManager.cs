@@ -178,6 +178,20 @@ namespace pwiz.Skyline.Model.Results.Scoring
             return _cachedFeatureScores;
         }
 
+        /// <summary>
+        /// Makes a model the document's peak scoring model, and picks the document's peaks with it.
+        /// </summary>
+        /// <exception cref="InvalidDataException">The model has no scores for some of the document's peaks</exception>
+        public static SrmDocument ReintegrateWithModel(SrmDocument document, PeakScoringModelSpec scoringModel, IProgressMonitor progressMonitor)
+        {
+            var docNew = document.ChangeSettings(document.Settings.ChangePeptideIntegration(i => i.ChangePeakScoringModel(scoringModel)));
+            var resultsHandler = new MProphetResultsHandler(docNew, scoringModel);
+            resultsHandler.ScoreFeatures(progressMonitor);
+            if (resultsHandler.IsMissingScores())
+                throw new InvalidDataException(Resources.ImportPeptideSearchManager_LoadBackground_The_current_peak_scoring_model_is_incompatible_with_one_or_more_peptides_in_the_document_);
+            return resultsHandler.ChangePeaks(progressMonitor);
+        }
+
         // Return the type of peak scoring model that was automatically trained between the previous and current document, if any.
         public static PeptideIntegration.AutoTrainType CompletedType(SrmDocument current, SrmDocument previous)
         {

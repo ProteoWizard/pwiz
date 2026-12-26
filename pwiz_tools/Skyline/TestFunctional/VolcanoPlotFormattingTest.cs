@@ -480,15 +480,15 @@ namespace pwiz.SkylineTestFunctional
                 RunUI(() =>
                 {
                     createExprDlg.MatchSelectedItem =
-                        CreateMatchExpressionDlg.GetMatchOptionStringPair(createExprDlg.MatchItems.ToArray(),
+                        MatchOptionStringPair.Find(createExprDlg.MatchItems.ToArray(),
                             exprInfo.MatchExpression.matchOptions);
 
                     createExprDlg.FoldChangeSelectedItem =
-                        CreateMatchExpressionDlg.GetMatchOptionStringPair(createExprDlg.FoldChangeItems.ToArray(),
+                        MatchOptionStringPair.Find(createExprDlg.FoldChangeItems.ToArray(),
                             exprInfo.MatchExpression.matchOptions);
 
                     createExprDlg.PValueSelectedItem =
-                        CreateMatchExpressionDlg.GetMatchOptionStringPair(createExprDlg.PValueItems.ToArray(),
+                        MatchOptionStringPair.Find(createExprDlg.PValueItems.ToArray(),
                             exprInfo.MatchExpression.matchOptions);
 
                     createExprDlg.Expression = exprInfo.MatchExpression.RegExpr;
@@ -611,7 +611,7 @@ namespace pwiz.SkylineTestFunctional
 
         /// <summary>
         /// Verifies that two overlapping rules each contributing a single, different trait compose
-        /// per-point via <see cref="DotPlotUtil.ResolvePointFormat"/>: points matched by both rules
+        /// per-point via <see cref="PointFormat.ResolvePointFormat"/>: points matched by both rules
         /// take rule A's color and rule B's symbol, while points matched by only one rule take that
         /// rule's single trait plus the render-time defaults for the unset traits.
         ///

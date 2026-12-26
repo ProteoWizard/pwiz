@@ -90,7 +90,7 @@ namespace pwiz.SkylineTest
             dictCCS1.Add(new LibKey(seq2,1),ccs2.ToArray());
             var lib = new List<LibraryIonMobilityInfo> { new LibraryIonMobilityInfo("test", false, dictCCS1) };
 
-            var peptideTimes = CollisionalCrossSectionGridViewDriver.CollectIonMobilitiesAndCollisionalCrossSections(null,
+            var peptideTimes = IonMobilityPrecursorLists.CollectIonMobilitiesAndCollisionalCrossSections(null,
                 lib, 1);
             var validatingIonMobilityPeptides = peptideTimes as ValidatingIonMobilityPrecursor[] ?? peptideTimes.ToArray();
             Assert.AreEqual(2, validatingIonMobilityPeptides.Length);
@@ -101,7 +101,7 @@ namespace pwiz.SkylineTest
             // This time with multiple CCS conformers supported
             lib = new List<LibraryIonMobilityInfo> { new LibraryIonMobilityInfo("test", true, dictCCS1) };
 
-            peptideTimes = CollisionalCrossSectionGridViewDriver.CollectIonMobilitiesAndCollisionalCrossSections(null,
+            peptideTimes = IonMobilityPrecursorLists.CollectIonMobilitiesAndCollisionalCrossSections(null,
                 lib, 1);
             validatingIonMobilityPeptides = peptideTimes as ValidatingIonMobilityPrecursor[] ?? peptideTimes.ToArray();
             Assert.AreEqual(4, validatingIonMobilityPeptides.Length);
@@ -128,7 +128,7 @@ namespace pwiz.SkylineTest
             dictCCS2.Add(new LibKey(seq3, Adduct.SINGLY_PROTONATED), ccs3.ToArray());
 
             lib = new List<LibraryIonMobilityInfo> { new LibraryIonMobilityInfo("test", false, dictCCS2) };
-            peptideTimes = CollisionalCrossSectionGridViewDriver.CollectIonMobilitiesAndCollisionalCrossSections(null,
+            peptideTimes = IonMobilityPrecursorLists.CollectIonMobilitiesAndCollisionalCrossSections(null,
                             lib, 1);
             validatingIonMobilityPeptides = peptideTimes as ValidatingIonMobilityPrecursor[] ?? peptideTimes.ToArray();
             Assert.AreEqual(1, validatingIonMobilityPeptides.Length);

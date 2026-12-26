@@ -406,7 +406,7 @@ namespace pwiz.Skyline.Controls.GroupComparison
             }
 
             // The order matters here, selected points should be highest in the zorder, followed by matched points and other(unmatched) points
-            // Resolve formatting traits per-point independently using DotPlotUtil.ResolvePointFormat.
+            // Resolve formatting traits per-point independently using PointFormat.ResolvePointFormat.
             // Each trait (color, symbol, size, labeled=true) is set by the last matching rule that
             // explicitly provides it — separate rules can control different traits independently, and
             // a rule lower in the list overrides an earlier one (CSS-cascade model).
@@ -426,7 +426,7 @@ namespace pwiz.Skyline.Controls.GroupComparison
             if (selectedPoints.Count > 0)
             {
                 var firstRow = (FoldChangeRow)(selectedPoints[0]).Tag;
-                selectedSymbol = DotPlotUtil.ResolvePointFormat(colorRows,
+                selectedSymbol = PointFormat.ResolvePointFormat(colorRows,
                     rule => rule.MatchExpression.Matches(Document, firstRow.Protein, firstRow.Peptide,
                         firstRow.FoldChangeResult, CutoffSettings))?.symbol ?? PointSymbol.Circle;
             }
@@ -436,7 +436,7 @@ namespace pwiz.Skyline.Controls.GroupComparison
             foreach (var point in otherPoints)
             {
                 var foldChangeRow = (FoldChangeRow)point.Tag;
-                var resolved = DotPlotUtil.ResolvePointFormat(colorRows,
+                var resolved = PointFormat.ResolvePointFormat(colorRows,
                     rule => rule.MatchExpression.Matches(Document, foldChangeRow.Protein,
                         foldChangeRow.Peptide, foldChangeRow.FoldChangeResult, CutoffSettings));
                 if (resolved == null)
@@ -531,7 +531,7 @@ namespace pwiz.Skyline.Controls.GroupComparison
             var symbolType = DotPlotUtil.PointSymbolToSymbolType(pointSymbol);
 
             LineItem lineItem;
-            if (DotPlotUtil.IsOutlineVariant(pointSymbol))
+            if (PointFormat.IsOutlineVariant(pointSymbol))
             {
                 lineItem = new LineItem(null, points, Color.Black, symbolType)
                 {
@@ -539,7 +539,7 @@ namespace pwiz.Skyline.Controls.GroupComparison
                     Symbol = { Border = { IsVisible = true, Color = color }, Fill = new Fill(Color.Transparent), Size = size, IsAntiAlias = true }
                 };
             }
-            else if (DotPlotUtil.HasOutline(pointSymbol))
+            else if (PointFormat.HasOutline(pointSymbol))
             {
                 lineItem = new LineItem(null, points, Color.Black, symbolType)
                 {

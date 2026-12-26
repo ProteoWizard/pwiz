@@ -39,7 +39,7 @@ namespace pwiz.Skyline.Controls.Graphs
 {
     public partial class AlignmentForm : FormEx
     {
-        private readonly BindingList<DataRow> _dataRows = new BindingList<DataRow>
+        private readonly BindingList<LibraryRunAlignment> _dataRows = new BindingList<LibraryRunAlignment>
                                                               {
                                                                   AllowEdit = false,
                                                                   AllowNew = false,
@@ -148,11 +148,11 @@ namespace pwiz.Skyline.Controls.Graphs
             zedGraphControl.GraphPane.CurveList.Clear();
             zedGraphControl.GraphPane.GraphObjList.Clear();
             zedGraphControl.IsZoomOnMouseCenter = true;
-            if (!(bindingSource.Current is DataRow))
+            if (!(bindingSource.Current is LibraryRunAlignment))
             {
                 return;
             }
-            var currentRow = (DataRow) bindingSource.Current;
+            var currentRow = (LibraryRunAlignment) bindingSource.Current;
             var alignedFile = currentRow.AlignedRetentionTimes;
             if (alignedFile == null)
             {
@@ -232,7 +232,7 @@ namespace pwiz.Skyline.Controls.Graphs
             _rowUpdateQueue.Add(() => AlignDataRowAsync(dataRow, index, cancellationToken));
         }
 
-        private void AlignDataRowAsync(DataRow dataRow, int index, CancellationToken cancellationToken)
+        private void AlignDataRowAsync(LibraryRunAlignment dataRow, int index, CancellationToken cancellationToken)
         {
             try
             {
@@ -350,215 +350,19 @@ namespace pwiz.Skyline.Controls.Graphs
                 UpdateRows();
         }
 
-        private IList<DataRow> GetRows()
+        private IList<LibraryRunAlignment> GetRows()
         {
             var targetKey = comboAlignAgainst.SelectedItem as DataFileKey?;
             if (!targetKey.HasValue)
             {
-                return new DataRow[0];
+                return Array.Empty<LibraryRunAlignment>();
             }
-            var target = targetKey.Value.RetentionTimeSource;
-            if (target == null)
-                return new DataRow[0];
-            var documentRetentionTimes = Document.Settings.DocumentRetentionTimes;
-            var dataRows = new List<DataRow>();
-            foreach (var retentionTimeSource in GetRetentionTimeSources())
-            {
-                if (target.Name == retentionTimeSource.Name)
-                {
-                    continue;
-                }
-                dataRows.Add(new DataRow(Document.Settings, target, retentionTimeSource));
-            }
-            return dataRows;
+            return LibraryRunAlignment.AlignRuns(Document.Settings, targetKey.Value.RetentionTimeSource);
         }
 
         private IEnumerable<RetentionTimeSource> GetRetentionTimeSources()
         {
-            return Document.Settings.PeptideSettings.Libraries.Libraries.Where(lib => true == lib?.IsLoaded)
-                .SelectMany(lib => lib.ListRetentionTimeSources());
-        }
-
-        internal struct DataRow : IEquatable<DataRow>
-        {
-            public DataRow(SrmSettings settings, RetentionTimeSource target, RetentionTimeSource timesToAlign) : this()
-            {
-                DocumentRetentionTimes = settings.DocumentRetentionTimes;
-                Target = target;
-                Source = timesToAlign;
-                Assume.IsNotNull(target, @"target");
-                TargetTimes = GetFirstRetentionTimes(settings, target);
-                SourceTimes = GetFirstRetentionTimes(settings, timesToAlign);
-                AlignedRetentionTimes = AlignedRetentionTimes.AlignLibraryRetentionTimes(GetFirstRetentionTimes(settings, target), GetFirstRetentionTimes(settings, timesToAlign), DocumentRetentionTimes.REFINEMENT_THRESHOLD, RegressionMethodRT.linear, CancellationToken.None);
-                var regressionLine =
-                    (AlignedRetentionTimes.RegressionRefined ?? AlignedRetentionTimes.Regression)
-                    ?.Conversion as RegressionLine;
-                if (regressionLine != null)
-                {
-                    Alignment = new RetentionTimeAlignment(XmlNamedElement.NAME_INTERNAL, regressionLine);
-                }
-            }
-
-            internal DocumentRetentionTimes DocumentRetentionTimes { get; private set; }
-            internal RetentionTimeSource Target { get; private set; }
-            internal RetentionTimeSource Source { get; private set; }
-            internal RetentionTimeAlignment Alignment { get; private set; }
-            internal IDictionary<Target, double> TargetTimes { get; private set; }
-            internal IDictionary<Target, double> SourceTimes { get; private set; }
-            public AlignedRetentionTimes AlignedRetentionTimes { get; set; }
-
-            public String DataFile { get { return Source.Name; } }
-            public string Library { get { return Source.Library; } }
-            public RegressionLine RegressionLine
-            {
-                get 
-                { 
-                    if (AlignedRetentionTimes != null)
-                    {
-                        var regression = AlignedRetentionTimes.RegressionRefined ?? AlignedRetentionTimes.Regression;
-                        if (regression != null)
-                        {
-                            var regressionLine = regression.Conversion as RegressionLineElement;
-                            if(regressionLine != null)
-                                return new RegressionLine(regressionLine.Slope, regressionLine.Intercept);
-                        }
-                    }
-                    if (Alignment != null)
-                    {
-                        return Alignment.RegressionLine;
-                    }
-                    return null;
-                }
-            }
-            public double? Slope
-            {
-                get
-                {
-                    var regressionLine = RegressionLine;
-                    if (regressionLine != null)
-                    {
-                        return regressionLine.Slope;
-                    }
-                    return null;
-                }
-            }
-            public double? Intercept
-            {
-                get
-                {
-                    var regressionLine = RegressionLine;
-                    if (regressionLine != null)
-                    {
-                        return regressionLine.Intercept;
-                    }
-                    return null;
-                }
-            }
-            public double? CorrelationCoefficient
-            {
-                get
-                {
-                    if (AlignedRetentionTimes == null)
-                    {
-                        return null;
-                    }
-                    return AlignedRetentionTimes.RegressionRefinedStatistics.R;
-                }
-            }
-            public int? OutlierCount
-            {
-                get
-                {
-                    if (AlignedRetentionTimes == null)
-                    {
-                        return null;
-                    }
-                    return AlignedRetentionTimes.OutlierIndexes.Count;
-                }
-            }
-            public double? UnrefinedSlope
-            {
-                get
-                {
-                    if (AlignedRetentionTimes == null)
-                    {
-                        return null;
-                    }
-                    var regressionLine = AlignedRetentionTimes.Regression.Conversion as RegressionLineElement;
-                    return regressionLine != null ? regressionLine.Slope : null;
-                }
-            }
-            public double? UnrefinedIntercept
-            {
-                get
-                {
-                    if (AlignedRetentionTimes == null)
-                    {
-                        return null;
-                    }
-                    var regressionLine = AlignedRetentionTimes.Regression.Conversion as RegressionLineElement;
-                    return regressionLine != null ? regressionLine.Intercept : null;
-                }
-            }
-            public double? UnrefinedCorrelationCoefficient
-            {
-                get
-                {
-                    if (AlignedRetentionTimes == null)
-                    {
-                        return null;
-                    }
-                    return AlignedRetentionTimes.RegressionStatistics.R;
-                }
-            }
-            public int? PointCount
-            {
-                get
-                {
-                    if (AlignedRetentionTimes == null)
-                    {
-                        return null;
-                    }
-                    return AlignedRetentionTimes.RegressionStatistics.Peptides.Count;
-                }
-            }
-
-            private static IDictionary<Target, double> GetFirstRetentionTimes(
-                SrmSettings settings, RetentionTimeSource retentionTimeSource)
-            {
-                var libraryRetentionTimes = settings.PeptideSettings.Libraries.IsLoaded ? 
-                    settings.GetRetentionTimes(MsDataFileUri.Parse(retentionTimeSource.Name)) : null;
-                if (null == libraryRetentionTimes)
-                {
-                    return new Dictionary<Target, double>();
-                }
-                return libraryRetentionTimes.GetFirstRetentionTimes();
-            }
-
-            public bool Equals(DataRow other)
-            {
-                return Equals(DocumentRetentionTimes, other.DocumentRetentionTimes) && Equals(Target, other.Target) && Equals(Source, other.Source) && Equals(Alignment, other.Alignment) && Equals(TargetTimes, other.TargetTimes) && Equals(SourceTimes, other.SourceTimes) && Equals(AlignedRetentionTimes, other.AlignedRetentionTimes);
-            }
-
-            public override bool Equals(object obj)
-            {
-                return obj is DataRow other && Equals(other);
-            }
-
-            public override int GetHashCode()
-            {
-                unchecked
-                {
-                    var hashCode = (DocumentRetentionTimes != null ? DocumentRetentionTimes.GetHashCode() : 0);
-                    hashCode = (hashCode * 397) ^ (Target != null ? Target.GetHashCode() : 0);
-                    hashCode = (hashCode * 397) ^ (Source != null ? Source.GetHashCode() : 0);
-                    hashCode = (hashCode * 397) ^ (Alignment != null ? Alignment.GetHashCode() : 0);
-                    hashCode = (hashCode * 397) ^ (TargetTimes != null ? TargetTimes.GetHashCode() : 0);
-                    hashCode = (hashCode * 397) ^ (SourceTimes != null ? SourceTimes.GetHashCode() : 0);
-                    hashCode = (hashCode * 397) ^ (AlignedRetentionTimes != null ? AlignedRetentionTimes.GetHashCode() : 0);
-                    return hashCode;
-                }
-            }
+            return LibraryRunAlignment.ListRuns(Document.Settings);
         }
 
         internal struct DataFileKey : IEquatable<DataFileKey>

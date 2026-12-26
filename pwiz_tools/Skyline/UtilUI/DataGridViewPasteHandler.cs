@@ -228,7 +228,7 @@ namespace pwiz.Skyline.UtilUI
                             break;
                         }
                         var column = columnsByDisplayIndex[iCol];
-                        if (column.ReadOnly)
+                        if (column.ReadOnly || row.Cells[column.Index].ReadOnly)
                         {
                             continue;
                         }

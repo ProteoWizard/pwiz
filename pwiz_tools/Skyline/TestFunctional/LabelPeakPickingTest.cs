@@ -194,7 +194,7 @@ namespace pwiz.SkylineTestFunctional
             RemoveHeavyPeptides();
             SetStandardType(IsotopeLabelType.heavy.Name);
             ImportFiles();
-            EditPeakScoringModelDlg.HistogramGroup[] analyteHeavyHistogramsOnly = null;
+            ScoreHistogramGroup[] analyteHeavyHistogramsOnly = null;
             RunEditPeakScoringDlg(null, editDlg =>
             {
                 editDlg.SelectedModelItem = MProphetPeakScoringModel.NAME;
@@ -219,7 +219,7 @@ namespace pwiz.SkylineTestFunctional
             RemoveImportedResults();
             SetStandardType(IsotopeLabelType.light.Name);
             ImportFiles();
-            EditPeakScoringModelDlg.HistogramGroup[] standardLightHistogramsOnly = null;
+            ScoreHistogramGroup[] standardLightHistogramsOnly = null;
             RunEditPeakScoringDlg(null, editDlg =>
             {
                 editDlg.SelectedModelItem = MProphetPeakScoringModel.NAME;
@@ -252,7 +252,7 @@ namespace pwiz.SkylineTestFunctional
             RemoveImportedResults();
             SetStandardType(Resources.LabelTypeComboDriver_LoadList_none);
             ImportFiles();
-            EditPeakScoringModelDlg.HistogramGroup[] analyteNoneHistogramsOnly = null;
+            ScoreHistogramGroup[] analyteNoneHistogramsOnly = null;
             RunEditPeakScoringDlg(null, editDlg =>
             {
                 editDlg.SelectedModelItem = MProphetPeakScoringModel.NAME;
@@ -343,22 +343,15 @@ namespace pwiz.SkylineTestFunctional
             WaitForCondition(2 * 60 * 1000, () => SkylineWindow.Document.Settings.MeasuredResults.IsLoaded);    // 2 minutes
         }
 
-        protected EditPeakScoringModelDlg.HistogramGroup GetHistogramForScore(EditPeakScoringModelDlg editDlg, Type scoreType)
+        protected ScoreHistogramGroup GetHistogramForScore(EditPeakScoringModelDlg editDlg, Type scoreType)
         {
             int index = GetIndex(editDlg, scoreType);
             return GetHistogramForScoreIndex(editDlg, index);
         }
 
-        protected EditPeakScoringModelDlg.HistogramGroup GetHistogramForScoreIndex(EditPeakScoringModelDlg editDlg, int scoreIndex)
+        protected ScoreHistogramGroup GetHistogramForScoreIndex(EditPeakScoringModelDlg editDlg, int scoreIndex)
         {
-            EditPeakScoringModelDlg.HistogramGroup scoreHistograms;
-            editDlg.GetPoints(
-                scoreIndex,
-                out scoreHistograms,
-                out _,
-                out _,
-                out _);
-            return scoreHistograms;
+            return editDlg.GetHistograms(scoreIndex).Scores;
         }
 
         protected void VerifyScores(EditPeakScoringModelDlg editDlg,

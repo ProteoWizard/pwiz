@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+using pwiz.Skyline.Model.Lib;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -106,7 +107,7 @@ namespace pwiz.Skyline.SettingsUI
             foreach (string path in fileNames)
             {
                 bool validExtension = false;
-                foreach (string extResult in BuildLibraryDlg.RESULTS_EXTS)
+                foreach (string extResult in LibraryInputFiles.Extensions)
                 {
                     if (PathEx.HasExtension(path, extResult))
                     {

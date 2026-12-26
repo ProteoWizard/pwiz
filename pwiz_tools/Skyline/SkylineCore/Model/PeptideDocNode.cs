@@ -783,6 +783,34 @@ namespace pwiz.Skyline.Model
             }
         }
 
+        /// <summary>
+        /// True if a precursor has siblings with the same charge state, whose transitions can be kept the same as its own, and
+        /// if those siblings must be in-synch, then only if they are not.
+        /// For small molecules, true only if all transitions are precursor transitions
+        /// </summary>
+        public bool HasSiblingsToSynch(SrmSettings settings, TransitionGroupDocNode nodeGroup, bool mustBeInSynch)
+        {
+            if (Children.Count <= 1 || !IsSynchable(settings, nodeGroup))
+                return false;
+            var transitionGroup = nodeGroup.TransitionGroup;
+            var adductNoLabels = transitionGroup.PrecursorAdduct.Unlabeled; // If adduct contains an isotope label, ignore label for comparison purposes
+            return TransitionGroups.Any(sibling =>
+                !ReferenceEquals(transitionGroup, sibling.TransitionGroup) &&
+                Equals(adductNoLabels, sibling.TransitionGroup.PrecursorAdduct.Unlabeled) &&
+                !(mustBeInSynch && nodeGroup.EquivalentChildren(sibling)) &&
+                (!transitionGroup.IsCustomIon ||
+                 sibling.TransitionGroup.IsCustomIon && IsSynchable(settings, sibling) &&
+                 transitionGroup.CustomMolecule.ParsedMolecule.IsMassOnly == sibling.TransitionGroup.CustomMolecule.ParsedMolecule.IsMassOnly));
+        }
+
+        // For small molecules, only precursor transitions can be synchronized
+        private bool IsSynchable(SrmSettings settings, TransitionGroupDocNode nodeGroup)
+        {
+            return !nodeGroup.TransitionGroup.IsCustomIon ||
+                   nodeGroup.GetPrecursorChoices(settings, ExplicitMods, false).Concat(nodeGroup.Children)
+                       .Cast<TransitionDocNode>().All(nodeTran => nodeTran.Transition.IsPrecursor());
+        }
+
         public IEnumerable<TransitionDocNode> QuantifiableTransitions
         {
             get

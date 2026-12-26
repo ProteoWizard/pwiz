@@ -4789,9 +4789,14 @@ namespace pwiz.Skyline
         /// <summary>
         /// Saves <paramref name="doc"/> to <paramref name="outFile"/> and returns the document saved: on a
         /// "Save As", one whose document-specific spectral library is renamed for the new file, as the
-        /// library files are copied to that name.
+        /// library files are copied to that name; and when the results cache file was optimized, one whose
+        /// results read the optimized file.
         /// </summary>
-        public SrmDocument SaveDocument(SrmDocument doc, string outFile, TextWriter outText)
+        /// <param name="doc">The document to save</param>
+        /// <param name="outFile">The file to save it to</param>
+        /// <param name="outText">Where to write progress and errors</param>
+        /// <param name="streamManager">Has the open files of the document's results; the default one when null</param>
+        public SrmDocument SaveDocument(SrmDocument doc, string outFile, TextWriter outText, IStreamManager streamManager = null)
         {
             // Make sure the containing directory is created
             string dirPath = Path.GetDirectoryName(outFile);
@@ -4823,11 +4828,9 @@ namespace pwiz.Skyline
                 {
                     if (settings.MeasuredResults.IsLoaded)
                     {
-                        FileStreamManager fsm = FileStreamManager.Default;
-                        settings.MeasuredResults.OptimizeCache(outFile, fsm);
-
-                        //don't worry about updating the document with the results of optimization
-                        //as is done in SkylineFiles
+                        var resultsNew = settings.MeasuredResults.OptimizeCache(outFile, streamManager ?? FileStreamManager.Default);
+                        if (!ReferenceEquals(resultsNew, settings.MeasuredResults))
+                            doc = doc.ChangeMeasuredResults(resultsNew);
                     }
                 }
                 else

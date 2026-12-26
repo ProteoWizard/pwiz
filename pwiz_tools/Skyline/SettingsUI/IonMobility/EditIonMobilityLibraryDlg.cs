@@ -56,12 +56,6 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
         //an old one, or editing an old one
         private readonly string _editingName = string.Empty;
 
-        public const int COLUMN_TARGET = 0;
-        public const int COLUMN_ADDUCT = 1;
-        public const int COLUMN_CCS = 2;
-        public const int COLUMN_ION_MOBILITY = 3;
-        public const int COLUMN_ION_MOBILITY_UNITS = 4;
-        public const int COLUMN_HIGH_ENERGY_OFFSET = 5;
 
 
         public EditIonMobilityLibraryDlg(IonMobilityLibrarySpec library, IEnumerable<IonMobilityLibrarySpec> existingLibs,
@@ -91,8 +85,8 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
 
             if (smallMoleculeUI)
             {
-                gridViewIonMobilities.Columns[COLUMN_TARGET].HeaderText = IonMobilityResources.EditIonMobilityLibraryDlg_EditIonMobilityLibraryDlg_Molecule;
-                gridViewIonMobilities.Columns[COLUMN_ADDUCT].HeaderText = Resources.EditIonMobilityLibraryDlg_EditIonMobilityLibraryDlg_Adduct;
+                gridViewIonMobilities.Columns[IonMobilityPrecursorLists.COLUMN_TARGET].HeaderText = IonMobilityResources.EditIonMobilityLibraryDlg_EditIonMobilityLibraryDlg_Molecule;
+                gridViewIonMobilities.Columns[IonMobilityPrecursorLists.COLUMN_ADDUCT].HeaderText = Resources.EditIonMobilityLibraryDlg_EditIonMobilityLibraryDlg_Adduct;
             }
 
             if (library != null && !library.IsNone)
@@ -441,21 +435,21 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
                     const int COLUMN_COUNT = 4;
                     var valstrs = new string[COLUMN_COUNT];
                     double value;
-                    if ((row.Cells[COLUMN_CCS].FormattedValue == null) ||
-                        !double.TryParse(row.Cells[COLUMN_CCS].FormattedValue.ToString(),
+                    if ((row.Cells[IonMobilityPrecursorLists.COLUMN_CCS].FormattedValue == null) ||
+                        !double.TryParse(row.Cells[IonMobilityPrecursorLists.COLUMN_CCS].FormattedValue.ToString(),
                             out value))
                     {
                         value = -1;
                     }
-                    valstrs[COLUMN_CCS] = value.ToString(CultureInfo.InvariantCulture);
-                    if ((row.Cells[COLUMN_HIGH_ENERGY_OFFSET].FormattedValue == null) ||
-                        !double.TryParse(row.Cells[COLUMN_HIGH_ENERGY_OFFSET].FormattedValue.ToString(),
+                    valstrs[IonMobilityPrecursorLists.COLUMN_CCS] = value.ToString(CultureInfo.InvariantCulture);
+                    if ((row.Cells[IonMobilityPrecursorLists.COLUMN_HIGH_ENERGY_OFFSET].FormattedValue == null) ||
+                        !double.TryParse(row.Cells[IonMobilityPrecursorLists.COLUMN_HIGH_ENERGY_OFFSET].FormattedValue.ToString(),
                             out value))
                     {
                         value = -1;
                     }
-                    valstrs[COLUMN_HIGH_ENERGY_OFFSET] = value.ToString(CultureInfo.InvariantCulture);
-                    valstrs[COLUMN_TARGET] = (row.Cells[COLUMN_TARGET].FormattedValue ?? string.Empty).ToString();
+                    valstrs[IonMobilityPrecursorLists.COLUMN_HIGH_ENERGY_OFFSET] = value.ToString(CultureInfo.InvariantCulture);
+                    valstrs[IonMobilityPrecursorLists.COLUMN_TARGET] = (row.Cells[IonMobilityPrecursorLists.COLUMN_TARGET].FormattedValue ?? string.Empty).ToString();
                     string valstr = TextUtil.SpaceSeparate(valstrs);
                     if (existingLines.TryGetValue(valstr, out _))
                     {
@@ -493,38 +487,6 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
                     ? IonMobilityResources.EditIonMobilityLibraryDlg_UpdateNumPrecursorIons__0__Precursor_Ion
                     : IonMobilityResources.EditIonMobilityLibraryDlg_UpdateNumPrecursorIons__0__Precursor_Ions,
                 LibraryMobilitiesFlat.Count);
-        }
-
-        public static string ValidateUniquePrecursors(IEnumerable<ValidatingIonMobilityPrecursor> precursorIonMobilities, out List<ValidatingIonMobilityPrecursor> minimalSet)
-        {
-            var dict = IonMobilityLibrary.FlatListToMultiConformerDictionary(precursorIonMobilities);
-            minimalSet = IonMobilityLibrary.MultiConformerDictionaryToFlatList(dict); // The conversion to dict removed any duplicates
-            var multiConformers = new HashSet<LibKey>();
-            foreach (var pair in dict)
-            {
-                if (pair.Value.Count > 1)
-                    multiConformers.Add(pair.Key);
-            }
-
-            var multiConformersCount = multiConformers.Count;
-
-            if (multiConformersCount > 0)
-            {
-                if (multiConformersCount == 1)
-                {
-                    return string.Format(Resources.EditIonMobilityLibraryDlg_ValidateUniquePrecursors_The_ion__0__has_multiple_ion_mobility_values__Skyline_supports_multiple_conformers__so_this_may_be_intentional_,
-                        multiConformers.First());
-                }
-                if (multiConformersCount < 15)
-                {
-                    return TextUtil.LineSeparate(Resources.EditIonMobilityLibraryDlg_ValidateUniquePrecursors_The_following_ions_have_multiple_ion_mobility_values__Skyline_supports_multiple_conformers__so_this_may_be_intentional_,
-                        string.Empty,
-                        TextUtil.LineSeparate(multiConformers.Select(c => c.ToString())));
-                }
-                return string.Format(Resources.EditIonMobilityLibraryDlg_ValidateUniquePrecursors_This_list_contains__0__ions_with_multiple_ion_mobility_values__Skyline_supports_multiple_conformers__so_this_may_be_intentional_,
-                    multiConformersCount);
-            }
-            return null;
         }
 
         private void btnImportFromLibrary_Click(object sender, EventArgs e)
@@ -572,7 +534,7 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
 
         public string GetTargetDisplayName(int row)
         {
-            return _gridViewLibraryDriver.GetCellFormattedValue(COLUMN_TARGET, row);
+            return _gridViewLibraryDriver.GetCellFormattedValue(IonMobilityPrecursorLists.COLUMN_TARGET, row);
         }
 
         #endregion
@@ -605,7 +567,7 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
                     if (!longWaitDlg.IsCanceled && dict != null)
                     {
                         // Preserve existing values that weren't updated by this search
-                        dict = MergeWithExisting(LibraryMobilitiesFlat, dict);
+                        dict = IonMobilityPrecursorLists.MergeWithExisting(LibraryMobilitiesFlat, dict);
                         // And update display
                         UpdateMeasuredDriftTimesControl(dict);
                     }
@@ -615,42 +577,6 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
             {
                 MessageDlg.ShowException(this, ex);
             }
-        }
-
-        public static Dictionary<LibKey, IonMobilityAndCCS> MergeWithExisting(IList<ValidatingIonMobilityPrecursor> previous, Dictionary<LibKey, IonMobilityAndCCS> dict)
-        {
-            if (previous.Any()) // Any existing entries?
-            {
-                // Add any existing values that weren't updated to this dictionary
-                // Also check for equivalent (varying precision modifications) precursors in the document, prefer the existing version 
-                var found = LibKeyMap<IonMobilityAndCCS>.FromDictionary(dict); // LibKeyMap can match modifications written at varying precisions
-                foreach (var existing in previous)
-                {
-                    // Determine whether the document uses a different representation of the same precursor
-                    var match = found.KeyPairsMatching(existing.Precursor, true).ToArray();
-                    if (match.Length == 0)
-                    {
-                        // Document did not contain the library precursor, retain it
-                        dict.Add(existing.Precursor, existing.GetIonMobilityAndCCS());
-                    }
-                    else
-                    {
-                        // Document contained the library precursor, but is it using same modification precision etc?
-                        if (!dict.ContainsKey(existing.Precursor))
-                        {
-                            // Document and library use different representation of precursor
-                            // Prefer the one already in the library
-                            foreach (var kvp in match)
-                            {
-                                dict.Remove(kvp.Key);
-                                dict.Add(existing.Precursor, kvp.Value);
-                            }
-                        }
-                    }
-                }
-            }
-
-            return dict;
         }
 
         private void UpdateMeasuredDriftTimesControl(Dictionary<LibKey, IonMobilityAndCCS> ionMobilities)
@@ -672,7 +598,7 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
             cbOffsetHighEnergySpectra.Enabled = btnUseResults.Enabled = btnImportFromLibrary.Enabled = gridViewIonMobilities.Enabled =
                 (IonMobilityLibrary != null); // Need a database before we can populate it
 
-            _gridViewLibraryDriver.SetColumnVisibility(COLUMN_HIGH_ENERGY_OFFSET, cbOffsetHighEnergySpectra.Checked);
+            _gridViewLibraryDriver.SetColumnVisibility(IonMobilityPrecursorLists.COLUMN_HIGH_ENERGY_OFFSET, cbOffsetHighEnergySpectra.Checked);
         }
 
         private void cbOffsetHighEnergySpectra_CheckedChanged(object sender, EventArgs e)
@@ -697,31 +623,7 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
             GridView.DoPaste(MessageParent, ValidateRow,
                 values =>
                 {
-                    var columnCount = values.Length;
-                    var target = _targetResolver.TryResolveTarget(values[EditIonMobilityLibraryDlg.COLUMN_TARGET], out _)  ?? new Target(values[EditIonMobilityLibraryDlg.COLUMN_TARGET]);
-                    var precursorAdduct = columnCount <= EditIonMobilityLibraryDlg.COLUMN_ADDUCT ? Adduct.EMPTY : 
-                        target.IsProteomic
-                            ? Adduct.FromStringAssumeProtonated(values[EditIonMobilityLibraryDlg.COLUMN_ADDUCT]) // e.g. "1" -> M+H
-                            : Adduct.FromStringAssumeChargeOnly(values[EditIonMobilityLibraryDlg.COLUMN_ADDUCT]); // e.g. "1" -> M+
-                    var ccs = columnCount <= EditIonMobilityLibraryDlg.COLUMN_CCS || string.IsNullOrEmpty(values[EditIonMobilityLibraryDlg.COLUMN_CCS])
-                        ? 0
-                        : double.Parse(values[EditIonMobilityLibraryDlg.COLUMN_CCS]);
-                    var im = columnCount <= EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY || string.IsNullOrEmpty(values[EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY])
-                        ? 0
-                        : double.Parse(values[EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY]);
-                    var units = columnCount > EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY_UNITS ?
-                        IonMobilityFilter.IonMobilityUnitsFromL10NString(values[EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY_UNITS]) :
-                        eIonMobilityUnits.none;
-                    var offset = columnCount <= EditIonMobilityLibraryDlg.COLUMN_HIGH_ENERGY_OFFSET || string.IsNullOrEmpty(values[EditIonMobilityLibraryDlg.COLUMN_HIGH_ENERGY_OFFSET])
-                        ? 0
-                        : double.Parse(values[EditIonMobilityLibraryDlg.COLUMN_HIGH_ENERGY_OFFSET]);
-                    mMeasuredCollisionalCrossSectionsNew.Add(new ValidatingIonMobilityPrecursor(
-                        target,
-                        precursorAdduct,
-                        ccs,
-                        im,
-                        offset,
-                        units));
+                    mMeasuredCollisionalCrossSectionsNew.Add(IonMobilityPrecursorLists.ParseRow(values, _targetResolver));
                 }
             );
             SetTablePrecursors(mMeasuredCollisionalCrossSectionsNew);
@@ -734,7 +636,7 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
 
         public void SetTablePrecursors(IEnumerable<ValidatingIonMobilityPrecursor> tableIons)
         {
-            string message = EditIonMobilityLibraryDlg.ValidateUniquePrecursors(tableIons, out var minimalIons); // check for conflicts, strip out dupes
+            string message = IonMobilityPrecursorLists.ValidateUniquePrecursors(tableIons, out var minimalIons); // check for conflicts, strip out dupes
             Populate(minimalIons);
             if (message != null)
             {
@@ -773,7 +675,7 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
                             int fileCount = library.FileCount ?? 0;
                             if (fileCount != 0)
                             {
-                                peptideCollisionalCrossSections = CollectIonMobilitiesAndCollisionalCrossSections(monitor, GetIonMobilityProviders(library), fileCount);
+                                peptideCollisionalCrossSections = IonMobilityPrecursorLists.CollectIonMobilitiesAndCollisionalCrossSections(monitor, IonMobilityPrecursorLists.GetIonMobilityProviders(library), fileCount);
                                 if (peptideCollisionalCrossSections != null)
                                 {
                                     var found = peptideCollisionalCrossSections.ToArray();
@@ -789,7 +691,7 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
                                             if (!dict.ContainsKey(libkey)) // Not expecting multiple conformers from a spectral library
                                                 dict.Add(libkey, value);
                                         }
-                                        dict = EditIonMobilityLibraryDlg.MergeWithExisting(existing, dict);
+                                        dict = IonMobilityPrecursorLists.MergeWithExisting(existing, dict);
                                         var updated = new List<ValidatingIonMobilityPrecursor>();
                                         foreach (var kvp in dict)
                                         {
@@ -841,119 +743,6 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
 
 
 
-        private static IEnumerable<IIonMobilityInfoProvider> GetIonMobilityProviders(Library library)
-        {
-            int? fileCount = library.FileCount;
-            if (!fileCount.HasValue)
-                yield break;
-
-            for (int i = 0; i < fileCount.Value; i++)
-            {
-                LibraryIonMobilityInfo ionMobilities;
-                if (library.TryGetIonMobilityInfos(null, i, out ionMobilities))
-                    yield return ionMobilities;
-            }
-        }
-
-        public static IEnumerable<ValidatingIonMobilityPrecursor> CollectIonMobilitiesAndCollisionalCrossSections(IProgressMonitor monitor,
-                                      IEnumerable<IIonMobilityInfoProvider> providers,
-                                      int countProviders)
-        {
-            IProgressStatus status = new ProgressStatus(IonMobilityResources.CollisionalCrossSectionGridViewDriver_ProcessIonMobilityValues_Reading_ion_mobility_information);
-            var peptideIonMobilities = new List<ValidatingIonMobilityPrecursor>();
-            int runCount = 0;
-            foreach (var ionMobilityInfoProvider in providers)
-            {
-                if ((monitor != null ) && monitor.IsCanceled)
-                    return null;
-                runCount++;
-                if (ionMobilityInfoProvider != null)
-                {
-                    if (monitor != null)
-                    {
-                        var message = string.Format(IonMobilityResources.CollisionalCrossSectionGridViewDriver_ProcessDriftTimes_Reading_ion_mobility_data_from__0__, ionMobilityInfoProvider.Name);
-                        monitor.UpdateProgress(status = status.ChangeMessage(message));
-                    }
-                    foreach (var ionMobilityList in ionMobilityInfoProvider.GetIonMobilityDict())
-                    {
-                        if (ionMobilityInfoProvider.SupportsMultipleConformers)
-                        {
-                            foreach (var ionMobilityInfo in ionMobilityList.Value)
-                            {
-                                if (ionMobilityList.Key.IsSmallMoleculeKey)
-                                    peptideIonMobilities.Add(new ValidatingIonMobilityPrecursor(ionMobilityList.Key.SmallMoleculeLibraryAttributes,
-                                        ionMobilityList.Key.Adduct,
-                                        ionMobilityInfo.CollisionalCrossSectionSqA??0, 
-                                        ionMobilityInfo.IonMobility.Mobility??0,
-                                        ionMobilityInfo.HighEnergyIonMobilityValueOffset ?? 0, 
-                                        ionMobilityInfo.IonMobility.Units));
-                                else
-                                    peptideIonMobilities.Add(new ValidatingIonMobilityPrecursor(ionMobilityList.Key.Target,
-                                        ionMobilityList.Key.Adduct,
-                                        ionMobilityInfo.CollisionalCrossSectionSqA ?? 0,
-                                        ionMobilityInfo.IonMobility.Mobility ?? 0,
-                                        ionMobilityInfo.HighEnergyIonMobilityValueOffset ?? 0,
-                                        ionMobilityInfo.IonMobility.Units));
-                            }
-                        }
-                        else
-                        {
-                            // If there is more than one value, just average them
-                            double totalCCS = 0;
-                            double totalIonMobility = 0;
-                            double totalHighEnergyOffset = 0;
-                            var countCCS = 0;
-                            var countIM = 0;
-                            var units = eIonMobilityUnits.none;
-                            foreach (var ionMobilityInfo in ionMobilityList.Value)
-                            {
-                                if (ionMobilityInfo.IonMobility.Units != eIonMobilityUnits.none)
-                                {
-                                    // Just deal with first-seen units in the unlikely case of a mix
-                                    if (units == eIonMobilityUnits.none)
-                                        units = ionMobilityInfo.IonMobility.Units;
-                                    if (units == ionMobilityInfo.IonMobility.Units)
-                                    {
-                                        if (ionMobilityInfo.IonMobility.HasValue)
-                                        {
-                                            totalIonMobility += ionMobilityInfo.IonMobility.Mobility ?? 0;
-                                            totalHighEnergyOffset += ionMobilityInfo.HighEnergyIonMobilityValueOffset ?? 0;
-                                            countIM++;
-                                        }
-                                    }
-                                }
-                                if (ionMobilityInfo.HasCollisionalCrossSection)
-                                {
-                                    totalCCS += ionMobilityInfo.CollisionalCrossSectionSqA.Value;
-                                    countCCS++;
-                                }
-                            }
-                            if (countIM > 0 || countCCS > 0)
-                            {
-                                var collisionalCrossSection = countCCS > 0 ? totalCCS / countCCS : 0;
-                                var ionMobility = countIM > 0 ? totalIonMobility / countIM : 0;
-                                var highEnergyIonMobilityOffset = countIM > 0 ? totalHighEnergyOffset / countIM : 0;
-                                if (ionMobilityList.Key.IsSmallMoleculeKey)
-                                    peptideIonMobilities.Add(new ValidatingIonMobilityPrecursor(ionMobilityList.Key.SmallMoleculeLibraryAttributes, 
-                                        ionMobilityList.Key.Adduct, 
-                                        collisionalCrossSection, ionMobility, highEnergyIonMobilityOffset, units));
-                                else
-                                    peptideIonMobilities.Add(new ValidatingIonMobilityPrecursor(ionMobilityList.Key.Target, 
-                                        ionMobilityList.Key.Adduct, 
-                                        collisionalCrossSection, ionMobility, highEnergyIonMobilityOffset, units));
-                            }
-                        }
-                    }
-                }
-                if (monitor != null)
-                    monitor.UpdateProgress(status = status.ChangePercentComplete(runCount * 100 / countProviders));
-            }
-
-            if (monitor != null)
-                monitor.UpdateProgress(status.Complete());
-
-            return peptideIonMobilities;
-        }
     }
 
 
@@ -970,160 +759,9 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
             _targetResolver = targetResolver;
         }
 
-        public static string ValidateRow(object[] columns, int lineNumber, TargetResolver targetResolver, out int badCell)
-        {
-            badCell = 0;
-            if (columns.Length < 3)
-            {
-                return Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_pasted_text_must_at_a_minimum_contain_columns_for_peptide_and_adduct__along_with_collisional_cross_section_and_or_ion_mobility_;
-            }
-
-            var targetObj = columns[EditIonMobilityLibraryDlg.COLUMN_TARGET] as Target;
-            var target = columns[EditIonMobilityLibraryDlg.COLUMN_TARGET] == null
-                ? String.Empty
-                : columns[EditIonMobilityLibraryDlg.COLUMN_TARGET].ToString();
-            var isPeptide = FastaSequence.IsValidPeptideSequence(target);
-            var adduct = columns[EditIonMobilityLibraryDlg.COLUMN_ADDUCT] == null
-                ? String.Empty
-                : columns[EditIonMobilityLibraryDlg.COLUMN_ADDUCT].ToString();
-            var collisionalCrossSection = columns[EditIonMobilityLibraryDlg.COLUMN_CCS] == null
-                ? null
-                : columns[EditIonMobilityLibraryDlg.COLUMN_CCS].ToString();
-            var ionMobility = (columns.Length > EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY) &&
-                              columns[EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY] != null
-                ? columns[EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY].ToString()
-                : string.Empty;
-            var highEnergyOffset = (columns.Length > EditIonMobilityLibraryDlg.COLUMN_HIGH_ENERGY_OFFSET) &&
-                                   columns[EditIonMobilityLibraryDlg.COLUMN_HIGH_ENERGY_OFFSET] != null
-                ? columns[EditIonMobilityLibraryDlg.COLUMN_HIGH_ENERGY_OFFSET].ToString()
-                : string.Empty;
-            var units = (columns.Length > EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY_UNITS) &&
-                        columns[EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY_UNITS] != null
-                ? columns[EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY_UNITS].ToString()
-                : string.Empty;
-
-            var messages = new List<string>();
-
-            if (string.IsNullOrWhiteSpace(target))
-            {
-                messages.Add(string.Format(Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Missing_peptide_sequence_on_line__0__, lineNumber));
-                badCell = EditIonMobilityLibraryDlg.COLUMN_TARGET;
-            }
-            else if (!isPeptide && 
-                     targetResolver.TryResolveTarget(target, out _) == null && 
-                     targetResolver.TryResolveTarget(targetObj?.ToSerializableString(), out _) == null)
-            {
-                messages.Add(string.Format(Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_text__0__is_not_a_valid_peptide_sequence_on_line__1__, target, lineNumber));
-                badCell = EditIonMobilityLibraryDlg.COLUMN_TARGET;
-            }
-            else if (isPeptide)
-            {
-                try
-                {
-                    columns[EditIonMobilityLibraryDlg.COLUMN_TARGET] =
-                        SequenceMassCalc.NormalizeModifiedSequence(target);
-                }
-                catch (Exception x)
-                {
-                    messages.Add(x.Message);
-                    badCell = EditIonMobilityLibraryDlg.COLUMN_TARGET;
-                }
-            }
-
-            if (string.IsNullOrWhiteSpace(adduct))
-            {
-                messages.Add(string.Format(Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Missing_adduct_description_on_line__0_, lineNumber));
-                badCell = EditIonMobilityLibraryDlg.COLUMN_ADDUCT;
-            }
-            else if (!Adduct.TryParse(adduct, out var parsedAdduct))
-            {
-                messages.Add(string.Format(Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Could_not_parse_adduct_description___0___on_line__1_, adduct, lineNumber));
-                badCell = EditIonMobilityLibraryDlg.COLUMN_ADDUCT;
-            }
-            else if (Math.Abs(parsedAdduct.AdductCharge) > TransitionGroup.MAX_PRECURSOR_CHARGE || parsedAdduct.AdductCharge == 0)
-            {
-                messages.Add(string.Format(
-                    Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow__0__is_not_a_valid_charge__Precursor_charges_must_be_integers_with_absolute_value_between_1_and__1__,
-                    parsedAdduct.AdductCharge, TransitionGroup.MAX_PRECURSOR_CHARGE));
-            }
-
-            if (string.IsNullOrWhiteSpace(collisionalCrossSection) && string.IsNullOrWhiteSpace(ionMobility))
-            {
-                messages.Add(string.Format(Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Missing_collisional_cross_section_value_on_line__0__, lineNumber));
-                badCell = EditIonMobilityLibraryDlg.COLUMN_CCS;
-            }
-            else if (!string.IsNullOrWhiteSpace(collisionalCrossSection))
-            {
-                double dCollisionalCrossSection;
-                if (!double.TryParse(collisionalCrossSection, out dCollisionalCrossSection))
-                {
-                    messages.Add(string.Format(IonMobilityResources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Invalid_number_format__0__for_collisional_cross_section_on_line__1__,
-                        collisionalCrossSection,
-                        lineNumber));
-                    badCell = EditIonMobilityLibraryDlg.COLUMN_CCS;
-                }
-                else if (dCollisionalCrossSection < 0)
-                {
-                    messages.Add(string.Format(IonMobilityResources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_collisional_cross_section__0__must_be_greater_than_zero_on_line__1__,
-                        dCollisionalCrossSection,
-                        lineNumber));
-                    badCell = EditIonMobilityLibraryDlg.COLUMN_CCS;
-                }
-            }
-
-            if (string.IsNullOrWhiteSpace(ionMobility) && string.IsNullOrWhiteSpace(collisionalCrossSection))
-            {
-                messages.Add(string.Format(Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Missing_ion_mobility_value_on_line__0__, lineNumber));
-                badCell = EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY;
-            }
-            else if (!string.IsNullOrWhiteSpace(ionMobility))
-            {
-                double dIonMobility;
-                if (!double.TryParse(ionMobility, out dIonMobility))
-                {
-                    messages.Add(string.Format(IonMobilityResources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Invalid_number_format__0__for_ion_mobility_on_line__1__,
-                        ionMobility,
-                        lineNumber));
-                    badCell = EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY;
-                }
-                else if (dIonMobility <= 0)
-                {
-                    if (dIonMobility == 0 || 
-                        !IonMobilityFilter.TryParseIonMobilityUnits(units, out var unitsType) || // No units declared
-                        !IonMobilityFilter.AcceptNegativeMobilityValues(unitsType)) // Negative values inappropriate for these units
-                    {
-                        messages.Add(string.Format(IonMobilityResources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_ion_mobility_value___0___on_line__1__must_be_greater_than_zero,
-                            dIonMobility,
-                            lineNumber));
-                    }
-                }
-            }
-
-            if (!string.IsNullOrWhiteSpace(highEnergyOffset) && !double.TryParse(highEnergyOffset, out _))
-            {
-                messages.Add(string.Format(Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Cannot_read_high_energy_ion_mobility_offset_value___0___on_line__1__,
-                    highEnergyOffset,
-                    lineNumber));
-                badCell = EditIonMobilityLibraryDlg.COLUMN_HIGH_ENERGY_OFFSET;
-            }
-
-            if (!string.IsNullOrEmpty(units) && !IonMobilityFilter.TryParseIonMobilityUnits(units, out var _))
-            {
-                messages.Add(string.Format(IonMobilityResources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Unrecognized_ion_mobility_units___0___on_line__1_,
-                    units,
-                    lineNumber));
-                // Inform the user of the strings we will accept
-                messages.Add(string.Format(IonMobilityResources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Supported_units_include___0_,
-                    string.Join(@",", IonMobilityFilter.KnownIonMobilityTypes)));
-                badCell = EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY_UNITS;
-            }
-
-            return messages.Any() ? TextUtil.LineSeparate(messages) : null;
-        }
-
         public bool ValidateRow(object[] columns, IWin32Window parent, int lineNumber)
         {
-            string message = ValidateRow(columns, lineNumber, _targetResolver, out _);
+            string message = IonMobilityPrecursorLists.ValidateRow(columns, lineNumber, _targetResolver, out _);
             if (message == null)
                 return true;
             MessageDlg.Show(parent, message);
@@ -1146,7 +784,7 @@ namespace pwiz.Skyline.SettingsUI.IonMobility
             {
                 cells.Add(row.Cells[i].Value);
             }
-            var errorText = ValidateRow(cells.ToArray(), rowIndex, _targetResolver, out var badCol);
+            var errorText = IonMobilityPrecursorLists.ValidateRow(cells.ToArray(), rowIndex, _targetResolver, out var badCol);
             if (errorText != null)
             {
                 bool messageShown = false;

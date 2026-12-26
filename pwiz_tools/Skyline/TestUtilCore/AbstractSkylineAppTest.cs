@@ -21,6 +21,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -148,16 +149,31 @@ namespace pwiz.SkylineTestUtil
                 millis, @"Expecting the background proteome to be loaded");
         }
 
-        /// <summary>Waits until <paramref name="condition"/> holds, and fails with <paramref name="message"/> if it does not in time.</summary>
-        protected static void WaitForCondition(Func<bool> condition, int millis = WAIT_TIME_MILLIS, string message = null)
+        /// <summary>Waits until <paramref name="condition"/> holds, and fails with <paramref name="message"/> and what
+        /// the open dialogs say if it does not in time.</summary>
+        protected void WaitForCondition(Func<bool> condition, int millis = WAIT_TIME_MILLIS, string message = null)
         {
             var stopwatch = Stopwatch.StartNew();
             while (!condition())
             {
                 if (stopwatch.ElapsedMilliseconds > millis)
-                    Assert.Fail(@"{0} after {1} seconds", message ?? @"Condition not met", millis / 1000);
+                {
+                    Assert.Fail(@"{0} after {1} seconds with open windows: {2}", message ?? @"Condition not met", millis / 1000,
+                        string.Join(Environment.NewLine, App.OpenWindows.Select(DescribeWindow)));
+                }
                 Thread.Sleep(SLEEP_MILLIS);
             }
+        }
+
+        private static string DescribeWindow(IUiWindow window)
+        {
+            var message = window.GetFormInfo().DetailedMessage;
+            if (string.IsNullOrEmpty(message))
+            {
+                // Text enough to tell what a wait dialog is doing
+                message = string.Join(@" | ", window.GetTexts().Take(6));
+            }
+            return window.FormId + @" " + message;
         }
     }
 }

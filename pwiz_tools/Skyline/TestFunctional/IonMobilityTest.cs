@@ -141,7 +141,7 @@ namespace pwiz.SkylineTestFunctional
                 BuildValidatingIonMobilityPeptide("EALDFFAR", Adduct.SINGLY_PROTONATED, 110.6867676, 14.3, HIGH_ENERGY_DRIFT_TIME_OFFSET_MSEC), // CCS conflict, should be tossed
                 BuildValidatingIonMobilityPeptide("EALDFFAR", Adduct.DOUBLY_PROTONATED, 90.6867676, 7.3, HIGH_ENERGY_DRIFT_TIME_OFFSET_MSEC), // Different charge, should be retained
             };
-            var message = EditIonMobilityLibraryDlg.ValidateUniquePrecursors(ionMobilityPeptides, out var minimalSet); // Check for conflicts, strip out dupes
+            var message = IonMobilityPrecursorLists.ValidateUniquePrecursors(ionMobilityPeptides, out var minimalSet); // Check for conflicts, strip out dupes
 
             AssertEx.AreComparableStrings(Resources.EditIonMobilityLibraryDlg_ValidateUniquePrecursors_The_ion__0__has_multiple_ion_mobility_values__Skyline_supports_multiple_conformers__so_this_may_be_intentional_,
                 message);
@@ -619,7 +619,7 @@ namespace pwiz.SkylineTestFunctional
         {
             var dtValues = InitializeIonMobilityTestColumns();
             dtValues[errCol] = errVal;
-            var message = CollisionalCrossSectionGridViewDriverBase<ValidatingIonMobilityPrecursor>.ValidateRow(dtValues,
+            var message = IonMobilityPrecursorLists.ValidateRow(dtValues,
                 1, TargetResolver.EMPTY, out _);
             if (string.IsNullOrEmpty(expectedMessage))
                 AssertEx.AreEqualLines(string.Empty, message ?? string.Empty);
@@ -641,7 +641,7 @@ namespace pwiz.SkylineTestFunctional
             peptides.Add(BuildValidatingIonMobilityPeptide(seq, Adduct.SINGLY_PROTONATED, 1, .5,HIGH_ENERGY_DRIFT_OFFSET_MSEC));
             peptides.Add(BuildValidatingIonMobilityPeptide(seq, Adduct.DOUBLY_PROTONATED, 2.1, 1.52, HIGH_ENERGY_DRIFT_OFFSET_MSEC));
             peptides.Add(BuildValidatingIonMobilityPeptide(seq, Adduct.SINGLY_PROTONATED, 1.1, .52, HIGH_ENERGY_DRIFT_OFFSET_MSEC)); // Multiple conformers
-            var message = EditIonMobilityLibraryDlg.ValidateUniquePrecursors(peptides, out var peptideSet);
+            var message = IonMobilityPrecursorLists.ValidateUniquePrecursors(peptides, out var peptideSet);
             AssertEx.AreEqual(message, string.Format(Resources.EditIonMobilityLibraryDlg_ValidateUniquePrecursors_The_ion__0__has_multiple_ion_mobility_values__Skyline_supports_multiple_conformers__so_this_may_be_intentional_,
                 peptides.First().Precursor));
             AssertEx.AreEqual(3, peptideSet.Count);
@@ -650,7 +650,7 @@ namespace pwiz.SkylineTestFunctional
             string seqB = seq + "L";
             peptides.Add(BuildValidatingIonMobilityPeptide(seqB, Adduct.SINGLY_PROTONATED, 1.1, 3.3, HIGH_ENERGY_DRIFT_OFFSET_MSEC));
             peptides.Add(BuildValidatingIonMobilityPeptide(seqB, Adduct.SINGLY_PROTONATED, 1.2, 3.4, HIGH_ENERGY_DRIFT_OFFSET_MSEC));
-            message = EditIonMobilityLibraryDlg.ValidateUniquePrecursors(peptides, out peptideSet);
+            message = IonMobilityPrecursorLists.ValidateUniquePrecursors(peptides, out peptideSet);
             AssertEx.Contains(message,
                 Resources.EditIonMobilityLibraryDlg_ValidateUniquePrecursors_The_following_ions_have_multiple_ion_mobility_values__Skyline_supports_multiple_conformers__so_this_may_be_intentional_);
 
@@ -660,7 +660,7 @@ namespace pwiz.SkylineTestFunctional
                 peptides.Add(BuildValidatingIonMobilityPeptide(seqB, Adduct.SINGLY_PROTONATED, n, (n+1)*.5, HIGH_ENERGY_DRIFT_OFFSET_MSEC));
                 peptides.Add(BuildValidatingIonMobilityPeptide(seqB, Adduct.SINGLY_PROTONATED, n + 1, (n+2)*.5, HIGH_ENERGY_DRIFT_OFFSET_MSEC));
             }
-            message = EditIonMobilityLibraryDlg.ValidateUniquePrecursors(peptides, out peptideSet);
+            message = IonMobilityPrecursorLists.ValidateUniquePrecursors(peptides, out peptideSet);
             const int lineNumber = 1;
             AssertEx.Contains(message,
                 string.Format(Resources.EditIonMobilityLibraryDlg_ValidateUniquePrecursors_This_list_contains__0__ions_with_multiple_ion_mobility_values__Skyline_supports_multiple_conformers__so_this_may_be_intentional_,
@@ -691,50 +691,50 @@ namespace pwiz.SkylineTestFunctional
             });
 
 
-            TestParser(EditIonMobilityLibraryDlg.COLUMN_ADDUCT, "99",String.Format(
+            TestParser(IonMobilityPrecursorLists.COLUMN_ADDUCT, "99",String.Format(
                 Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow__0__is_not_a_valid_charge__Precursor_charges_must_be_integers_with_absolute_value_between_1_and__1__,
                 99, TransitionGroup.MAX_PRECURSOR_CHARGE));
-            AssertEx.Contains(CollisionalCrossSectionGridViewDriverBase<ValidatingIonMobilityPrecursor>.ValidateRow(new[] { "", "" }, lineNumber, TargetResolver.EMPTY, out _),
+            AssertEx.Contains(IonMobilityPrecursorLists.ValidateRow(new[] { "", "" }, lineNumber, TargetResolver.EMPTY, out _),
                 Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_pasted_text_must_at_a_minimum_contain_columns_for_peptide_and_adduct__along_with_collisional_cross_section_and_or_ion_mobility_);
-            TestParser(EditIonMobilityLibraryDlg.COLUMN_TARGET, "",
+            TestParser(IonMobilityPrecursorLists.COLUMN_TARGET, "",
                 string.Format(Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Missing_peptide_sequence_on_line__0__, lineNumber));
-            TestParser(EditIonMobilityLibraryDlg.COLUMN_TARGET, "$%$%!",
+            TestParser(IonMobilityPrecursorLists.COLUMN_TARGET, "$%$%!",
                 string.Format(Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_text__0__is_not_a_valid_peptide_sequence_on_line__1__, "$%$%!", lineNumber));
-            TestParser(EditIonMobilityLibraryDlg.COLUMN_ADDUCT, "dog",
+            TestParser(IonMobilityPrecursorLists.COLUMN_ADDUCT, "dog",
                 string.Format(Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Could_not_parse_adduct_description___0___on_line__1_, "dog", lineNumber));
-            TestParser(EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY, (17.9).ToString(CultureInfo.CurrentCulture), null);
-            TestParser(EditIonMobilityLibraryDlg.COLUMN_ADDUCT, "",
+            TestParser(IonMobilityPrecursorLists.COLUMN_ION_MOBILITY, (17.9).ToString(CultureInfo.CurrentCulture), null);
+            TestParser(IonMobilityPrecursorLists.COLUMN_ADDUCT, "",
                 string.Format(Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Missing_adduct_description_on_line__0_, lineNumber));
 
             object[] column = { "1" };
-            AssertEx.Contains(CollisionalCrossSectionGridViewDriverBase<ValidatingIonMobilityPrecursor>.ValidateRow(column, 1, targetResolver, out _),
+            AssertEx.Contains(IonMobilityPrecursorLists.ValidateRow(column, 1, targetResolver, out _),
                 Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_pasted_text_must_at_a_minimum_contain_columns_for_peptide_and_adduct__along_with_collisional_cross_section_and_or_ion_mobility_);
 
             var dtValues = InitializeIonMobilityTestColumns();
-            dtValues[EditIonMobilityLibraryDlg.COLUMN_CCS] =
-                dtValues[EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY] = "";
+            dtValues[IonMobilityPrecursorLists.COLUMN_CCS] =
+                dtValues[IonMobilityPrecursorLists.COLUMN_ION_MOBILITY] = "";
             AssertEx.Contains(
-                CollisionalCrossSectionGridViewDriverBase<ValidatingIonMobilityPrecursor>.ValidateRow(dtValues,
+                IonMobilityPrecursorLists.ValidateRow(dtValues,
                     1, TargetResolver.EMPTY, out _), string.Format(Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Missing_collisional_cross_section_value_on_line__0__, lineNumber));
             AssertEx.Contains(
-                CollisionalCrossSectionGridViewDriverBase<ValidatingIonMobilityPrecursor>.ValidateRow(dtValues,
+                IonMobilityPrecursorLists.ValidateRow(dtValues,
                     1, TargetResolver.EMPTY, out _), string.Format(Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Missing_ion_mobility_value_on_line__0__, lineNumber));
 
             dtValues = InitializeIonMobilityTestColumns();
-            dtValues[EditIonMobilityLibraryDlg.COLUMN_ADDUCT] = "M+H";
-            AssertEx.IsNull(CollisionalCrossSectionGridViewDriverBase<ValidatingIonMobilityPrecursor>.ValidateRow(dtValues, lineNumber, TargetResolver.EMPTY, out _));
+            dtValues[IonMobilityPrecursorLists.COLUMN_ADDUCT] = "M+H";
+            AssertEx.IsNull(IonMobilityPrecursorLists.ValidateRow(dtValues, lineNumber, TargetResolver.EMPTY, out _));
 
             dtValues = InitializeIonMobilityTestColumns();
-            dtValues[EditIonMobilityLibraryDlg.COLUMN_HIGH_ENERGY_OFFSET] = "zeke"; // HighEnergyDriftTimeOffsetMsec
-            AssertEx.Contains(CollisionalCrossSectionGridViewDriverBase<ValidatingIonMobilityPrecursor>.ValidateRow(dtValues, lineNumber, TargetResolver.EMPTY, out _),
+            dtValues[IonMobilityPrecursorLists.COLUMN_HIGH_ENERGY_OFFSET] = "zeke"; // HighEnergyDriftTimeOffsetMsec
+            AssertEx.Contains(IonMobilityPrecursorLists.ValidateRow(dtValues, lineNumber, TargetResolver.EMPTY, out _),
                 string.Format(Resources.CollisionalCrossSectionGridViewDriverBase_ValidateRow_Cannot_read_high_energy_ion_mobility_offset_value___0___on_line__1__,
                     "zeke", lineNumber));
 
-            dtValues[EditIonMobilityLibraryDlg.COLUMN_HIGH_ENERGY_OFFSET] = ""; // HighEnergyDriftTimeOffset
-            AssertEx.IsNull(CollisionalCrossSectionGridViewDriverBase<ValidatingIonMobilityPrecursor>.ValidateRow(dtValues, lineNumber, TargetResolver.EMPTY, out _));
+            dtValues[IonMobilityPrecursorLists.COLUMN_HIGH_ENERGY_OFFSET] = ""; // HighEnergyDriftTimeOffset
+            AssertEx.IsNull(IonMobilityPrecursorLists.ValidateRow(dtValues, lineNumber, TargetResolver.EMPTY, out _));
 
-            dtValues[EditIonMobilityLibraryDlg.COLUMN_HIGH_ENERGY_OFFSET] = "1"; // HighEnergyDriftTimeOffset (usually negative, but we don't demand it)
-            AssertEx.IsNull(CollisionalCrossSectionGridViewDriverBase<ValidatingIonMobilityPrecursor>.ValidateRow(dtValues, lineNumber, TargetResolver.EMPTY, out _));
+            dtValues[IonMobilityPrecursorLists.COLUMN_HIGH_ENERGY_OFFSET] = "1"; // HighEnergyDriftTimeOffset (usually negative, but we don't demand it)
+            AssertEx.IsNull(IonMobilityPrecursorLists.ValidateRow(dtValues, lineNumber, TargetResolver.EMPTY, out _));
 
             var pep = BuildValidatingIonMobilityPeptide(string.Empty, Adduct.EMPTY, 0, 0, 0);
             AssertEx.Contains(pep.Validate(), Resources.ValidatingIonMobilityPeptide_ValidateSequence_A_modified_peptide_sequence_is_required_for_each_entry_);
@@ -766,12 +766,12 @@ namespace pwiz.SkylineTestFunctional
         private static string[] InitializeIonMobilityTestColumns()
         {
             var dtValues = new string[] {null, null, null, null, null, null};
-            dtValues[EditIonMobilityLibraryDlg.COLUMN_TARGET] = "JKLM";
-            dtValues[EditIonMobilityLibraryDlg.COLUMN_ADDUCT] = "+2";
-            dtValues[EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY] = (0.2).ToString(CultureInfo.CurrentCulture);
-            dtValues[EditIonMobilityLibraryDlg.COLUMN_CCS] = "1";
-            dtValues[EditIonMobilityLibraryDlg.COLUMN_HIGH_ENERGY_OFFSET] = (-0.1).ToString(CultureInfo.CurrentCulture);
-            dtValues[EditIonMobilityLibraryDlg.COLUMN_ION_MOBILITY_UNITS] = @"ドリフト時間(ms)"; // Japanese, tests our ability to handle cross-culture imports
+            dtValues[IonMobilityPrecursorLists.COLUMN_TARGET] = "JKLM";
+            dtValues[IonMobilityPrecursorLists.COLUMN_ADDUCT] = "+2";
+            dtValues[IonMobilityPrecursorLists.COLUMN_ION_MOBILITY] = (0.2).ToString(CultureInfo.CurrentCulture);
+            dtValues[IonMobilityPrecursorLists.COLUMN_CCS] = "1";
+            dtValues[IonMobilityPrecursorLists.COLUMN_HIGH_ENERGY_OFFSET] = (-0.1).ToString(CultureInfo.CurrentCulture);
+            dtValues[IonMobilityPrecursorLists.COLUMN_ION_MOBILITY_UNITS] = @"ドリフト時間(ms)"; // Japanese, tests our ability to handle cross-culture imports
             return dtValues;
         }
 

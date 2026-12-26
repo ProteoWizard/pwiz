@@ -842,56 +842,10 @@ namespace pwiz.Skyline.Controls.Graphs
             return null;
         }
 
-        public string FormatTimeLabel(double time, float? massError, double dotProduct, IonMobilityFilter ionMobilityfilter)
+        private string FormatTimeLabel(double time, float? massError, double dotProduct, IonMobilityFilter ionMobilityFilter)
         {
-            // ReSharper disable LocalizableElement
-            var lines = new List<string> {string.Format($"{{0:F0{Settings.Default.ChromatogramDisplayRTDigits}}}", time)};
-            if (massError.HasValue && !_isSummary)
-                lines.Add(string.Format("{0}{1} ppm", (massError.Value > 0 ? "+" : string.Empty), massError.Value));
-            if (dotProduct != 0)
-                lines.Add(string.Format("({0} {1:F02})", _isFullScanMs ? "idotp" : "dotp", dotProduct));
-
-            // Ion mobility values
-            if (ionMobilityfilter.IonMobility.HasValue && !_isSummary && 
-                ionMobilityfilter.IonMobilityUnits != eIonMobilityUnits.waters_sonar && // SONAR data isn't really ion mobility, it just uses some of the same filter mechanisms
-                (Settings.Default.ShowCollisionCrossSection || Settings.Default.ShowIonMobility))
-            {
-                if (Settings.Default.ShowCollisionCrossSection && 
-                    ionMobilityfilter.IonMobilityUnits != eIonMobilityUnits.compensation_V) // CCS isn't measurable with FAIMS
-                {
-                    var ccsString = FormatCollisionCrossSectionValue(ionMobilityfilter);
-                    lines.Add(ccsString);
-                }
-                if (Settings.Default.ShowIonMobility)
-                {
-                    var imString = FormatIonMobilityValue(ionMobilityfilter);
-                    lines.Add(string.Format("IM {0}", imString));
-                }
-            }
-
-            // N.B.you might expect use of TextUtil.LineSeparate() here, but this string is parsed
-            // elsewhere with the expectation of \n as separator rather than \r\n
-            return string.Join("\n", lines); 
-
-            // ReSharper restore LocalizableElement
-        }
-
-        public static string FormatIonMobilityValue(IonMobilityFilter ionMobilityFilter)
-        {
-            var imString = ionMobilityFilter.IonMobility.HasValue
-                ? string.Format(@"{0:F02} {1}",
-                    ionMobilityFilter.IonMobility.Mobility, 
-                    IonMobilityValue.GetUnitsString(ionMobilityFilter.IonMobilityUnits).Replace(@"^2", @"²")) // Make "Vs/cm^2" into "Vs/cm²" to agree with CCS "Å²"
-                : @"IM unknown"; // Should never happen
-            return imString;
-        }
-
-        public static string FormatCollisionCrossSectionValue(IonMobilityFilter ionMobilityFilter)
-        {
-            var ccsString = ionMobilityFilter.CollisionalCrossSectionSqA.HasValue
-                ? string.Format(@"CCS {0:F02} Å²", ionMobilityFilter.CollisionalCrossSectionSqA.Value)
-                : @"CCS unknown"; // Should never happen, except for very old data
-            return ccsString;
+            return ChromatogramPeakAnnotations.FormatPeakLabel(time, _isSummary ? null : massError, dotProduct, _isFullScanMs,
+                _isSummary ? IonMobilityFilter.EMPTY : ionMobilityFilter);
         }
 
         public IdentityPath FindIdentityPath(TextObj label)
@@ -1194,12 +1148,8 @@ namespace pwiz.Skyline.Controls.Graphs
             ScanName = scanName;
         }
 
-        public FullScanInfo(ChromatogramInfo chromInfo, TransitionDocNode nodeTran) : this(chromInfo, nodeTran.FragmentIonName)
+        public FullScanInfo(ChromatogramInfo chromInfo, TransitionDocNode nodeTran) : this(chromInfo, TransitionFullScanInfo.GetName(nodeTran))
         {
-            if (nodeTran.Transition.Adduct != Adduct.SINGLY_PROTONATED) // Positive singly charged is uninteresting
-                ScanName += Transition.GetChargeIndicator(nodeTran.Transition.Adduct);
-            if (nodeTran.Transition.MassIndex != 0)
-                ScanName += Environment.NewLine + Transition.GetMassIndexText(nodeTran.Transition.MassIndex);
         }
     }
 }

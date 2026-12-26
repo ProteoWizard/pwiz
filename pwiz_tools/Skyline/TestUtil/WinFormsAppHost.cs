@@ -60,6 +60,12 @@ namespace pwiz.SkylineTestUtil
             // so a portable test named for a tutorial is not held to it here either
             public override bool AuditLogCompareLogs => false;
 
+            protected override void CleanupPersistentDir()
+            {
+                _test.TestFilesDirs = TestFilesDirs;
+                _test.CleanupPersistentFiles();
+            }
+
             protected override void DoTest()
             {
                 // The files this test unzipped are the ones the hosted test reads

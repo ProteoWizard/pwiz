@@ -42,6 +42,54 @@ namespace pwiz.Skyline.Model.Results
         public double? ExtractionWidth;
         public IonMobilityFilter IonMobilityInfo;
         public Identity Id;  // ID of the associated TransitionDocNode
+
+        public static TransitionFullScanInfo Create(Identity transitionId, string name, ChromatogramInfo chromatogramInfo, Color color)
+        {
+            return new TransitionFullScanInfo
+            {
+                Name = name,
+                Source = chromatogramInfo.Source,
+                TimeIntensities = chromatogramInfo.TimeIntensities,
+                Color = color,
+                PrecursorMz = chromatogramInfo.PrecursorMz,
+                ProductMz = chromatogramInfo.ProductMz,
+                ExtractionWidth = chromatogramInfo.ExtractionWidth,
+                IonMobilityInfo = chromatogramInfo.GetIonMobilityFilter(),
+                Id = transitionId
+            };
+        }
+
+        /// <summary>
+        /// The name a full-scan graph labels the transition with: its ion, charge and isotope.
+        /// </summary>
+        public static string GetName(TransitionDocNode nodeTran)
+        {
+            var name = nodeTran.FragmentIonName;
+            if (nodeTran.Transition.Adduct != Adduct.SINGLY_PROTONATED) // Positive singly charged is uninteresting
+                name += Transition.GetChargeIndicator(nodeTran.Transition.Adduct);
+            if (nodeTran.Transition.MassIndex != 0)
+                name += Environment.NewLine + Transition.GetMassIndexText(nodeTran.Transition.MassIndex);
+            return name;
+        }
+
+        /// <summary>
+        /// The other transitions of the precursor, as measured at an optimization step.
+        /// </summary>
+        public static IEnumerable<TransitionFullScanInfo> GetOtherTransitionsAtStep(ChromatogramGroupInfo groupInfo,
+            TransitionGroupDocNode nodeGroup, TransitionDocNode nodeTranExclude, float mzMatchTolerance,
+            OptimizableRegression optimizationFunction, int step, Color color)
+        {
+            foreach (var nodeTran in nodeGroup.Transitions)
+            {
+                if (ReferenceEquals(nodeTran, nodeTranExclude))
+                    continue;
+                var chromatogramInfo = groupInfo.GetAllTransitionInfo(nodeTran, mzMatchTolerance, optimizationFunction, TransformChrom.raw)
+                    .GetChromatogramForStep(step);
+                if (chromatogramInfo != null)
+                    yield return Create(nodeTran.Id, GetName(nodeTran), chromatogramInfo, color);
+            }
+        }
+
         public bool MatchMz(double mz)
         {
             return mz >= ProductMz.Value - ExtractionWidth / 2 &&

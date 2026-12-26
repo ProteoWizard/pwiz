@@ -18,20 +18,22 @@
  * limitations under the License.
  */
 
+using pwiz.Skyline.UtilUI;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
+using SkylineTool;
+using ZedGraph;
 using pwiz.Common.DataBinding.Controls.Editor;
 using pwiz.Skyline.Controls.Databinding.AuditLog;
 using pwiz.Skyline.Controls.Graphs;
+using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Ui;
 using pwiz.Skyline.Model.Util.Extensions;
-using SkylineTool;
-using ZedGraph;
 using Label = ZedGraph.Label;
 
 namespace pwiz.Skyline.ToolsUI
@@ -143,6 +145,28 @@ namespace pwiz.Skyline.ToolsUI
                 _cancellationToken);
         }
 
+        public void ShowFullScan(double retentionTime, IdentityPath transitionPath)
+        {
+            var window = JsonUiService.InvokeOnUiThread(() =>
+            {
+                Window.ShowGraphChrom(Window.SelectedGraphChromName, true);
+                return Window;
+            });
+            DialogWatcher.EnsureCompleted(DialogWatcher.WaitUntil(window,
+                () => !JsonToolServer.IsChromatogramUpdatePending(window), _cancellationToken));
+            DialogWatcher.EnsureCompleted(DialogWatcher.PerformAction(window, () =>
+            {
+                var graphChrom = window.GetGraphChrom(window.SelectedGraphChromName);
+                if (graphChrom == null || !graphChrom.ShowFullScan(retentionTime, transitionPath?.Child))
+                {
+                    throw new ArgumentException(string.Format(
+                        @"No chromatogram shown in the chosen replicate can show a full scan at retention time {0}.", retentionTime));
+                }
+            }, _cancellationToken));
+            DialogWatcher.EnsureCompleted(DialogWatcher.WaitUntil(window,
+                () => window.GraphFullScan?.IsComplete != false && !JsonToolServer.IsChromatogramUpdatePending(window), _cancellationToken));
+        }
+
         public void FreezeImportProgress(ImportProgressFreeze freeze)
         {
             // The window opens once the import has started, which may be after this returns
@@ -246,6 +270,16 @@ namespace pwiz.Skyline.ToolsUI
             throw new NotSupportedException(@"A WinForms window is captured whole.");
         }
 
+        public byte[] GetTargetTipImage(IdentityPath path)
+        {
+            throw new NotSupportedException(@"A WinForms data tip is not captured.");
+        }
+
+        public ActionResult DragTarget(IdentityPath path, IdentityPath targetPath)
+        {
+            throw new NotSupportedException(@"Drag and drop in the WinForms Targets tree is not automated.");
+        }
+
         public ActionResult DockAtEdge(string edge)
         {
             throw new NotSupportedException(@"A WinForms panel is docked by restoring a layout.");
@@ -259,6 +293,20 @@ namespace pwiz.Skyline.ToolsUI
         public ActionResult DragGraphXAxis(double xMin, double xMax)
         {
             throw new NotSupportedException(@"A drag beneath the axis of a WinForms graph is not automated.");
+        }
+
+        public ActionResult ClickPeakLabel(double time)
+        {
+            // The labels are there once the graph is up to date and drawn
+            GetGraphPanes();
+            return InvokeOnForm(form =>
+            {
+                var graph = (Controls.Graphs.GraphChromatogram) form.Form;
+                var peakTime = graph.FindAnnotatedPeakRetentionTime(time, out var nodeGroup, out var nodeTran);
+                if (peakTime.IsZero)
+                    throw new InvalidOperationException(@"The graph of the form " + FormId + @" labels no peak at " + time + @".");
+                graph.FirePickedPeak(nodeGroup, nodeTran, peakTime);
+            });
         }
 
         public ActionResult ZoomGraphX(double xMin, double xMax)
@@ -306,7 +354,16 @@ namespace pwiz.Skyline.ToolsUI
             WhenFormReady(form => form.IsGraphComplete && !(Program.MainWindow?.IsGraphUpdatePending ?? false));
             IList<GraphPaneInfo> panes = null;
             DialogWatcher.EnsureCompleted(InvokeOnForm(form =>
-                panes = form.FindGraph().Control.MasterPane.PaneList.Select(DescribePane).ToList()));
+            {
+                var masterPane = form.FindGraph().Control.MasterPane;
+                // Some panes add their labels only while drawing, and a window off the screen is never painted
+                if (masterPane.Rect.Width >= 1 && masterPane.Rect.Height >= 1)
+                    masterPane.GetImage().Dispose();
+                panes = masterPane.PaneList.Select(DescribePane).ToList();
+                // A title above all of the panes, as the full scan graph's
+                if (panes.Count > 0 && string.IsNullOrEmpty(panes[0].Title))
+                    panes[0].Title = VisibleText(masterPane.Title);
+            }));
             return panes;
         }
 
@@ -351,7 +408,19 @@ namespace pwiz.Skyline.ToolsUI
             return window.PerformAction(() => UiActions.SendKeyStroke.InvokeNow(window.FindElement(controlId ?? string.Empty, UiActions.SendKeyStroke), keyStroke));
         }
 
-        public string[] GetOptions(string controlId) => Resolve().GetOptions(controlId);
+        public ActionResult SendText(string controlId, string text)
+        {
+            var window = Resolve();
+            return window.PerformAction(() => UiActions.SendText.InvokeNow(window.FindElement(controlId ?? string.Empty, UiActions.SendText), text));
+        }
+
+        public string[] GetOptions(string controlId)
+        {
+            // A graph's lists, as the spectra of Library Match, are there once it shows the current selection
+            if (Resolve() is StandaloneForm { Form: IUpdatesAsynchronously })
+                WhenFormReady(_ => !(Program.MainWindow?.IsGraphUpdatePending ?? false));
+            return Resolve().GetOptions(controlId);
+        }
 
         public ActionResult CheckItem(string controlId, string item, bool isChecked)
         {
@@ -435,6 +504,17 @@ namespace pwiz.Skyline.ToolsUI
             });
         }
 
+        public ActionResult ClickCell(string gridId, int column, int row)
+        {
+            return InvokeOnForm(form =>
+            {
+                var grid = form.FindGrid(gridId);
+                UiActions.SetCurrentCellAddress.InvokeNow(grid, new[] { column, row });
+                // The space bar presses the button or follows the link of the current cell
+                grid.SendKeyStrokeNow(@"Space");
+            });
+        }
+
         public ActionResult SelectGridRows(string gridId, int[] rows)
         {
             WhenGridComplete(gridId, null);
@@ -444,7 +524,14 @@ namespace pwiz.Skyline.ToolsUI
         public ActionResult SetGridText(string gridId, string text)
         {
             return InvokeOnForm(form =>
-                UiActions.SetGridText.InvokeNow(form.FindGrid(gridId), text ?? string.Empty));
+            {
+                var grid = form.FindGrid(gridId);
+                // PasteDlg finds the proteins of peptides pasted, which it does not do for text put in its cells
+                if (grid.DataGridView.FindForm() is PasteDlg)
+                    grid.PasteNow(text ?? string.Empty);
+                else
+                    UiActions.SetGridText.InvokeNow(grid, text ?? string.Empty);
+            });
         }
 
         public ActionResult DismissWithButton(string button) => Resolve().DismissWithButton(button);

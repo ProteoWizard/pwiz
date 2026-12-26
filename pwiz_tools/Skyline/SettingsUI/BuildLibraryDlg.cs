@@ -57,43 +57,6 @@ namespace pwiz.Skyline.SettingsUI
     public partial class BuildLibraryDlg : FormEx, IMultipleViewProvider
     {
         public BuildLibraryGridView Grid { get; }
-        public static string[] RESULTS_EXTS =>
-            ProgramContext.ModeUI == SrmDocument.DOCUMENT_TYPE.small_molecules ? RESULTS_EXTS_SMALL_MOL : RESULTS_EXTS_PEPTIDES;
-
-        public static readonly string[] RESULTS_EXTS_PEPTIDES =
-        {
-            BiblioSpecLiteBuilder.EXT_DAT,
-            BiblioSpecLiteBuilder.EXT_PEP_XML,
-            BiblioSpecLiteBuilder.EXT_PEP_XML_ONE_DOT,
-            BiblioSpecLiteBuilder.EXT_MZID,
-            BiblioSpecLiteBuilder.EXT_MZID_GZ,
-            BiblioSpecLiteBuilder.EXT_XTAN_XML,
-            BiblioSpecLiteBuilder.EXT_PROTEOME_DISC,
-            BiblioSpecLiteBuilder.EXT_PROTEOME_DISC_FILTERED,
-            BiblioSpecLiteBuilder.EXT_PILOT,
-            BiblioSpecLiteBuilder.EXT_PILOT_XML,
-            BiblioSpecLiteBuilder.EXT_PRIDE_XML,
-            BiblioSpecLiteBuilder.EXT_IDP_XML,
-            BiblioSpecLiteBuilder.EXT_SQT,
-            BiblioSpecLiteBuilder.EXT_SSL,
-            BiblioSpecLiteBuilder.EXT_PERCOLATOR,
-            BiblioSpecLiteBuilder.EXT_PERCOLATOR_XML,
-            BiblioSpecLiteBuilder.EXT_MAX_QUANT,
-            BiblioSpecLiteBuilder.EXT_WATERS_MSE,
-            BiblioSpecLiteBuilder.EXT_PROXL_XML,
-            BiblioSpecLiteBuilder.EXT_TSV,
-            BiblioSpecLiteBuilder.EXT_MZTAB,
-            BiblioSpecLiteBuilder.EXT_MZTAB_TXT,
-            BiblioSpecLiteBuilder.EXT_OPEN_SWATH,
-            BiblioSpecLiteBuilder.EXT_SPECLIB,
-            BiblioSpecLiteBuilder.EXT_PARQUET,
-        };
-
-        public static readonly string[] RESULTS_EXTS_SMALL_MOL =
-        {
-            BiblioSpecLiteBuilder.EXT_SSL,
-        };
-
         /// <summary>The pages, in the order of the hidden tabs; which ones a build visits depends on its source.</summary>
         public enum Pages { properties, files, predict_for, library_model, fasta, modifications, search_settings }
 
@@ -315,23 +278,7 @@ namespace pwiz.Skyline.SettingsUI
                     List<Target> targetPeptidesChosen = null;
                     if (cbFilter.Checked)
                     {
-                        targetPeptidesChosen = new List<Target>();
-                        var doc = _documentUiContainer.Document;
-                        foreach (PeptideDocNode nodePep in doc.Peptides)
-                        {
-                            // Add light modified sequences
-                            targetPeptidesChosen.Add(nodePep.ModifiedTarget);
-                            // Add heavy modified sequences
-                            foreach (var nodeGroup in nodePep.TransitionGroups)
-                            {
-                                if (nodeGroup.TransitionGroup.LabelType.IsLight)
-                                    continue;
-                                targetPeptidesChosen.Add(doc.Settings.GetModifiedSequence(nodePep.Peptide.Target,
-                                    nodeGroup.TransitionGroup.LabelType,
-                                    nodePep.ExplicitMods,
-                                    SequenceModFormatType.lib_precision));
-                            }
-                        }
+                        targetPeptidesChosen = LibraryInputFiles.GetTargetPeptides(_documentUiContainer.Document);
                     }
 
                     Builder = new BiblioSpecLiteBuilder(name, outputPath, InputFileNames.ToArray(), targetPeptidesChosen)
@@ -1179,9 +1126,9 @@ namespace pwiz.Skyline.SettingsUI
 
         public static string[] ShowAddFile(Form parent, String initialDirectory)
         {
-            var wildExts = new string[RESULTS_EXTS.Length];
+            var wildExts = new string[LibraryInputFiles.Extensions.Length];
             for (int i = 0; i < wildExts.Length; i++)
-                wildExts[i] = @"*" + RESULTS_EXTS[i];
+                wildExts[i] = @"*" + LibraryInputFiles.Extensions[i];
 
             // Adjust the button text for small molecule UI
             var buttonText = parent is FormEx formEx ?
@@ -1244,7 +1191,8 @@ namespace pwiz.Skyline.SettingsUI
                 try
                 {
                     var inputFiles = new List<string>();
-                    longWaitDlg.PerformWork(this, 800, broker => FindInputFiles(dirPath, inputFiles, broker));
+                    longWaitDlg.PerformWork(this, 800, broker => LibraryInputFiles.Find(dirPath, inputFiles,
+                        SettingsUIResources.BuildLibraryDlg_FindInputFiles_Finding_library_input_files_in, broker));
                     AddInputFiles(inputFiles);
                 }
                 catch (Exception x)
@@ -1275,87 +1223,18 @@ namespace pwiz.Skyline.SettingsUI
             }
         }
 
-        private static void FindInputFiles(string dir, ICollection<string> inputFiles, ILongWaitBroker broker)
-        {
-            broker.ProgressValue = 0;
-            FindInputFiles(dir, inputFiles, broker, 0, 100);
-        }
-
-        private static void FindInputFiles(string dir, ICollection<string> inputFiles,
-            ILongWaitBroker broker, double start, double stop)
-        {
-            broker.Message = TextUtil.LineSeparate(SettingsUIResources.BuildLibraryDlg_FindInputFiles_Finding_library_input_files_in,
-                                                   PathEx.ShortenPathForDisplay(dir));
-
-            string[] fileNames = Directory.GetFiles(dir);
-            Array.Sort(fileNames);
-            string[] dirs = Directory.GetDirectories(dir);
-            Array.Sort(dirs);
-
-            double startSub = start;
-            double increment = (stop - start) / (dirs.Length + 1);
-
-            const string extPep = BiblioSpecLiteBuilder.EXT_PEP_XML_ONE_DOT;
-            const string extIdp = BiblioSpecLiteBuilder.EXT_IDP_XML;
-            bool hasIdp = fileNames.Contains(f => PathEx.HasExtension(f, extIdp));
-
-            foreach (string fileName in fileNames)
-            {
-                if (IsValidInputFile(fileName))
-                {
-                    // If the directory has any .idpXML files, then do not add the
-                    // supporting .pepXML files.
-                    if (!hasIdp || !PathEx.HasExtension(fileName, extPep))
-                        inputFiles.Add(fileName);
-                }
-                if (broker.IsCanceled)
-                    return;
-            }
-
-            startSub += increment;
-            broker.ProgressValue = (int) startSub;
-
-            foreach (string dirSub in dirs)
-            {
-                FindInputFiles(dirSub, inputFiles, broker, startSub, startSub + increment);
-                if (broker.IsCanceled)
-                    return;
-                startSub += increment;
-                broker.ProgressValue = (int)startSub;
-            }
-        }
-
         public void AddInputFiles(IEnumerable<string> fileNames)
         {
             InputFileNames = AddInputFiles(this, InputFileNames, fileNames);
         }
 
-        public static void CheckInputFiles(IEnumerable<string> inputFileNames, IEnumerable<string> fileNames, bool performDDASearch, out List<string> filesNew, out List<string> filesError)
-        {
-            filesNew = new List<string>(inputFileNames);
-            filesError = new List<string>();
-            foreach (var fileName in fileNames)
-            {
-                if (IsValidInputFile(fileName, performDDASearch))
-                {
-                    if (!filesNew.Contains(fileName))
-                        filesNew.Add(fileName);
-                }
-                else
-                {
-                    if (!filesError.Contains(fileName))
-                        filesError.Add(fileName);
-                }
-            }
-        }
-
         private string[] AddInputFiles(Form parent, IEnumerable<string> inputFileNames, IEnumerable<string> fileNames)
         {
-            CheckInputFiles(inputFileNames, fileNames, false, out var filesNew, out var filesError);
+            LibraryInputFiles.Check(inputFileNames, fileNames, false, out var filesNew, out var filesError);
 
             if (filesError.Count > 0)
             {
-                var filesLib = filesError.Where(IsLibraryFile).ToArray();
+                var filesLib = filesError.Where(LibraryInputFiles.IsLibraryFile).ToArray();
                 if (filesError.Count == filesLib.Length)
                 {
                     // All files are library files (e.g. msp, sptxt, etc)
@@ -1397,7 +1276,7 @@ namespace pwiz.Skyline.SettingsUI
 
         public static string[] AddInputFiles(Form parent, IEnumerable<string> inputFileNames, IEnumerable<string> fileNames, bool performDDASearch = false)
         {
-            CheckInputFiles(inputFileNames, fileNames, performDDASearch, out var filesNew, out var filesError);
+            LibraryInputFiles.Check(inputFileNames, fileNames, performDDASearch, out var filesNew, out var filesError);
 
             if (filesError.Count == 1)
             {
@@ -1414,26 +1293,6 @@ namespace pwiz.Skyline.SettingsUI
             }
 
             return filesNew.ToArray();
-        }
-
-        private static bool IsValidInputFile(string fileName, bool performDDASearch = false)
-        {
-            if (performDDASearch)
-                return true; // these are validated in OpenFileDialog
-            else
-            {
-                foreach (string extResult in RESULTS_EXTS)
-                {
-                    if (PathEx.HasExtension(fileName, extResult))
-                        return true;
-                }
-            }
-            return fileName.EndsWith(BiblioSpecLiteSpec.EXT);
-        }
-
-        private static bool IsLibraryFile(string fileName)
-        {
-            return LibrarySpec.CreateFromPath(@"__internal__", fileName) != null;
         }
 
         private void textPath_TextChanged(object sender, EventArgs e)

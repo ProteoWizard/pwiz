@@ -548,7 +548,7 @@ namespace pwiz.Skyline.FileUI
                 return;
             }
 
-            var missingFiles = FindMissingFiles(SelectedChromatograms);
+            var missingFiles = ResultsImport.FindMissingFiles(DocumentUIContainer.DocumentFilePath, SelectedChromatograms);
             if (missingFiles.Length > 0)
             {
                 var sb = new StringBuilder();
@@ -638,34 +638,6 @@ namespace pwiz.Skyline.FileUI
                     }
                 }
             }
-        }
-
-        private string[] FindMissingFiles(IEnumerable<ChromatogramSet> chromatogramSets)
-        {
-            string documentPath = DocumentUIContainer.DocumentFilePath;
-            string cachePath = ChromatogramCache.FinalPathForName(documentPath, null);
-
-            // Collect all missing paths
-            var listPathsMissing = new List<string>();
-            // Avoid checking paths multiple times for existence
-            var setPaths = new HashSet<string>();
-            foreach (var filePath in chromatogramSets.SelectMany(set => set.MSDataFilePaths))
-            {
-                MsDataFilePath msDataFilePath = filePath as MsDataFilePath;
-                if (null == msDataFilePath)
-                {
-                    continue;
-                }
-                string filePathPart = msDataFilePath.FilePath;
-                if (setPaths.Contains(filePathPart))
-                    continue;
-                setPaths.Add(filePathPart);
-                if (ChromatogramSet.GetExistingDataFilePath(cachePath, msDataFilePath) != null)
-                    continue;
-                listPathsMissing.Add(filePathPart);
-            }
-            listPathsMissing.Sort();
-            return listPathsMissing.ToArray();
         }
 
         private bool InListUpdate { get; set; }

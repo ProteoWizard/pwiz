@@ -163,6 +163,12 @@
   <data name="ProteinAssociation_CalculateProteinOrGeneGroups_Calculating_gene_groups" xml:space="preserve">
     <value>Calculating gene groups</value>
   </data>
+  <data name="StatementCompletionItem_Alternative_Names" xml:space="preserve">
+    <value>Alternative Names:</value>
+  </data>
+  <data name="StatementCompletionItem_Descriptions" xml:space="preserve">
+    <value>Descriptions:</value>
+  </data>
   <data name="ViewLibraryDlg_EnsureDigested_An_error_occurred_while_trying_to_process_the_file__0__" xml:space="preserve">
     <value>An error occurred while trying to process the file {0}.</value>
   </data>

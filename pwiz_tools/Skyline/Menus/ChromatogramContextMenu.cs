@@ -21,14 +21,15 @@ using System.Linq;
 using System.Windows.Forms;
 using pwiz.Common.Chemistry;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.UtilUI;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.SeqNode;
 using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.RetentionTimes;
+using pwiz.Skyline.Model.RetentionTimes.PeakImputation;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.UtilUI;
 
 namespace pwiz.Skyline.Menus
 {
@@ -73,7 +74,7 @@ namespace pwiz.Skyline.Menus
 
             originalPeakMenuItem.Checked = set.ShowOriginalPeak;
             menuStrip.Items.Insert(iInsert++, originalPeakMenuItem);
-            exemplaryPeakMenuItem.Checked = IsShowImputedPeak(DocumentUI);
+            exemplaryPeakMenuItem.Checked = ImputedPeak.IsShown(DocumentUI);
             menuStrip.Items.Insert(iInsert++, exemplaryPeakMenuItem);
 
             menuStrip.Items.Insert(iInsert++, retentionTimesContextMenuItem);
@@ -709,16 +710,5 @@ namespace pwiz.Skyline.Menus
         }
 
         #endregion
-
-        /// <summary>
-        /// Returns true if the imputed peak boundaries should be shown for a particular document.
-        /// If <see cref="Settings.ShowExemplaryPeakBounds"/> is null, then the imputed bounds should
-        /// only be shown if the document has some peak imputation settings.
-        /// </summary>
-        public static bool IsShowImputedPeak(SrmDocument document)
-        {
-            return Settings.Default.ShowExemplaryPeakBounds ??
-                   document.Settings.PeptideSettings.Imputation.HasImputation;
-        }
     }
 }

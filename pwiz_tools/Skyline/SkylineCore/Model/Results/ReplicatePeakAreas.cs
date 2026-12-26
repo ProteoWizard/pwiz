@@ -148,7 +148,8 @@ namespace pwiz.Skyline.Model.Results
             {
                 var precursorPath = selection.GetPrecursorPath(precursor);
                 var colors = ColorScheme.CurrentColorScheme.TransitionColors;
-                int iColor = 0;
+                // The products shown by themselves keep the colors they have beside the precursor's isotope peaks
+                int iColor = Transitions == TransitionDisplay.Products ? precursor.Transitions.Count(transition => transition.IsMs1) : 0;
                 var transitions = Transitions.GetTransitions(Document.Settings, precursor)
                     .Where(transition => !QuantitativeOnly || transition.IsQuantitative(Document.Settings)).ToList();
                 foreach (var transition in transitions)

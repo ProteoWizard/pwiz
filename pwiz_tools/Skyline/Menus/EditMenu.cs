@@ -171,65 +171,8 @@ namespace pwiz.Skyline.Menus
                     undoText = node.Text;
             }
 
-            var removedNodes = new List<DocNode>();
-            ModifyDocument(string.Format(MenusResources.SkylineWindow_EditDelete_Delete__0__, undoText), doc =>
-            {
-                bool canSynchSiblings = !doc.Settings.PeptideSettings.Quantification.SimpleRatios;
-                var listRemoveParams = new List<RemoveParams>();    // Keep removals in order
-                var dictRemove = new Dictionary<int, RemoveParams>();   // Minimize removal operations
-                var setRemove = new HashSet<int>(); // Keep track of what is being removed
-                foreach (TreeNodeMS nodeTree in SequenceTree.SelectedNodes)
-                {
-                    var node = nodeTree as SrmTreeNode;
-                    if (node == null)
-                        continue;
-
-                    int indexRemove = node.Model.Id.GlobalIndex;
-                    setRemove.Add(indexRemove);
-
-                    IdentityPath path = node.Path;
-
-                    IdentityPath parentPath = path.Parent;
-                    int indexParent = parentPath.IsRoot
-                        ? -1
-                        : parentPath.GetIdentity(parentPath.Length - 1).GlobalIndex;
-
-                    // If parent is being removed, ignore this element
-                    if (setRemove.Contains(indexParent))
-                        continue;
-                    removedNodes.Add(node.Model);
-                    RemoveParams removeParams;
-                    if (!dictRemove.TryGetValue(indexParent, out removeParams))
-                    {
-                        removeParams = new RemoveParams(parentPath);
-                        listRemoveParams.Add(removeParams);
-                        dictRemove.Add(indexParent, removeParams);
-                    }
-                    removeParams.RemoveIds.Add(indexRemove);
-                }
-
-                foreach (var removeParams in listRemoveParams)
-                {
-                    var nodeParent = doc.FindNode(removeParams.ParentPath);
-                    if (canSynchSiblings && nodeParent is TransitionGroupDocNode)
-                        doc = (SrmDocument)doc.RemoveAllSynched(removeParams.ParentPath.Parent, removeParams.ParentPath.Child, removeParams.RemoveIds);
-                    else if (nodeParent != null)
-                        doc = (SrmDocument)doc.RemoveAll(removeParams.ParentPath, removeParams.RemoveIds);
-                }
-                return doc;
-            }, docPair => AuditLogEntry.CreateDeleteNodesEntry(docPair, removedNodes.Select(node => AuditLogEntry.GetNodeName(docPair.OldDoc, node).ToString()), removedNodes.Count));
-        }
-
-        private class RemoveParams
-        {
-            public RemoveParams(IdentityPath parentPath)
-            {
-                ParentPath = parentPath;
-                RemoveIds = new HashSet<int>();
-            }
-
-            public IdentityPath ParentPath { get; private set; }
-            public ICollection<int> RemoveIds { get; private set; }
+            DocNodeDeleter.DeleteSelectedNodes(SkylineWindow, string.Format(MenusResources.SkylineWindow_EditDelete_Delete__0__, undoText),
+                SequenceTree.SelectedNodes.OfType<SrmTreeNode>().Select(node => node.Path));
         }
 
         private static int CompareNodeBounds(TreeNode x, TreeNode y)

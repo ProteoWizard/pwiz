@@ -130,30 +130,6 @@
   <data name="CollisionalCrossSectionGridViewDriver_AddSpectralLibrary_The_library__0__does_not_contain_ion_mobility_information_" xml:space="preserve">
     <value>库{0}不包含离子迁移信息。</value>
   </data>
-  <data name="CollisionalCrossSectionGridViewDriver_ProcessDriftTimes_Reading_ion_mobility_data_from__0__" xml:space="preserve">
-    <value>从{0}读取离子迁移数据。</value>
-  </data>
-  <data name="CollisionalCrossSectionGridViewDriver_ProcessIonMobilityValues_Reading_ion_mobility_information" xml:space="preserve">
-    <value>离子迁移信息阅读中</value>
-  </data>
-  <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_Invalid_number_format__0__for_collisional_cross_section_on_line__1__" xml:space="preserve">
-    <value>第 {1} 行上的碰撞横截面的数字格式{0}无效。</value>
-  </data>
-  <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_Invalid_number_format__0__for_ion_mobility_on_line__1__" xml:space="preserve">
-    <value>第 {1} 行中的离子迁移数值格式 {0} 无效。</value>
-  </data>
-  <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_Supported_units_include___0_" xml:space="preserve">
-    <value>支持的单位包括：{0}</value>
-  </data>
-  <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_collisional_cross_section__0__must_be_greater_than_zero_on_line__1__" xml:space="preserve">
-    <value>第 {1} 行上的碰撞横截面 {0} 必须大于零。</value>
-  </data>
-  <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_The_ion_mobility_value___0___on_line__1__must_be_greater_than_zero" xml:space="preserve">
-    <value>第 {1} 行的离子迁移值“{0}”必须大于零</value>
-  </data>
-  <data name="CollisionalCrossSectionGridViewDriverBase_ValidateRow_Unrecognized_ion_mobility_units___0___on_line__1_" xml:space="preserve">
-    <value>第 {1} 行的离子迁移单位“{0}”无法识别</value>
-  </data>
   <data name="EditIonMobilityLibraryDlg_btnBrowseDb_Click_Are_you_sure_you_want_to_open_a_new_ion_mobility_library_file___Any_changes_to_the_current_library_will_be_lost_" xml:space="preserve">
     <value>您是否确定想要打开一个新的离子迁移库文件？ 任何对当前库的修改都将丢失。</value>
   </data>

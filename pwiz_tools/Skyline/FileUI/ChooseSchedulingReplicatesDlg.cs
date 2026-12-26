@@ -101,27 +101,11 @@ namespace pwiz.Skyline.FileUI
                 var measuredResults = document.Settings.MeasuredResults;
                 if (null != measuredResults)
                 {
-                    var replicateNames = new List<string>();
-                    var chromatogramSets = measuredResults.Chromatograms.ToArray();
-                    for (int replicateIndex = 0; replicateIndex < chromatogramSets.Length; replicateIndex++)
-                    {
-                        var chromatogramSet = chromatogramSets[replicateIndex];
-                        bool useForFilter = checkedReplicates.Any(chromSetCompare
-                            => ReferenceEquals(chromSetCompare, chromatogramSet));
-
-                        if (useForFilter)
-                            replicateNames.Add(chromatogramSet.Name);
-
-                        if (useForFilter != chromatogramSet.UseForRetentionTimeFilter)
-                        {
-                            chromatogramSets[replicateIndex] =
-                                chromatogramSet.ChangeUseForRetentionTimeFilter(useForFilter);
-                        }
-                    }
+                    var replicateNames = checkedReplicates.Select(replicate => replicate.Name).ToList();
                     // TODO: is this ok? Modifying the doc here means we either dont log here but in the other ModifyDoc
                     // TODO: or we create an entry here, which means choosing scheduling replicates is considered a separate action from importing results
                     SchedulingReplicates = new ChooseSchedulingReplicatesSettings(replicateNames);
-                    document = document.ChangeMeasuredResults(measuredResults.ChangeChromatograms(chromatogramSets));
+                    document = ResultsImport.ChangeRetentionTimeFilterReplicates(document, replicateNames);
                 }
                 return document;
             });
@@ -226,16 +210,5 @@ namespace pwiz.Skyline.FileUI
         {
             get { return SchedulingReplicates; }
         }
-    }
-
-    public class ChooseSchedulingReplicatesSettings : AuditLogOperationSettings<ChooseSchedulingReplicatesSettings>
-    {
-        public ChooseSchedulingReplicatesSettings(List<string> replicateNames)
-        {
-            ReplicateNames = replicateNames;
-        }
-
-        [Track]
-        public List<string> ReplicateNames { get; private set; }
     }
 }

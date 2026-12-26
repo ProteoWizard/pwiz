@@ -66,6 +66,15 @@ namespace pwiz.Skyline.Model.Ui
         /// </summary>
         byte[] GetControlImage(string controlId);
 
+        /// <summary>The data tip that shows when the mouse rests on a target, alone, as a PNG image. For the Targets tree.</summary>
+        byte[] GetTargetTipImage(IdentityPath path);
+
+        /// <summary>
+        /// Drags a target of the Targets tree and drops it on another, which it then goes before, where the tree lets
+        /// the user do so.
+        /// </summary>
+        ActionResult DragTarget(IdentityPath path, IdentityPath targetPath);
+
         /// <summary>
         /// Docks the panel along an edge of the main window, Left, Right, Top or Bottom, in a pane of its own, as
         /// a user does who drags the panel's caption to that edge.
@@ -89,6 +98,12 @@ namespace pwiz.Skyline.Model.Ui
         /// a user does who integrates the peak between two retention times of a chromatogram graph.
         /// </summary>
         ActionResult DragGraphXAxis(double xMin, double xMax);
+
+        /// <summary>
+        /// Clicks the label of the peak nearest a retention time in the window's chromatogram graph, as a user does to
+        /// integrate that peak in place of the one integrated now.
+        /// </summary>
+        ActionResult ClickPeakLabel(double time);
 
         /// <summary>
         /// The texts the window shows for the user to read rather than act on, such as its labels and the messages
@@ -116,6 +131,12 @@ namespace pwiz.Skyline.Model.Ui
         /// does while the control has the focus: Enter on a list's selected item opens it, as a double-click does.
         /// </summary>
         ActionResult SendKeyStroke(string controlId, string keyStroke);
+
+        /// <summary>
+        /// Types text on a control, as the keyboard does while the control has the focus: on the Targets tree, on its
+        /// blank element at the end, a target to add, or on a protein or peptide list, its new name.
+        /// </summary>
+        ActionResult SendText(string controlId, string text);
 
         /// <summary>The choices a control offers.</summary>
         string[] GetOptions(string controlId);
@@ -145,6 +166,9 @@ namespace pwiz.Skyline.Model.Ui
         /// can show, whether or not the cell shows the ones before it.
         /// </summary>
         ActionResult ClickCellImage(string gridId, int column, int row, int image);
+
+        /// <summary>Clicks a cell of a dialog's grid that is a button, as "...", or a link.</summary>
+        ActionResult ClickCell(string gridId, int column, int row);
 
         /// <summary>
         /// Selects these rows of a grid and no others, as clicking the first row's header and Ctrl+clicking the

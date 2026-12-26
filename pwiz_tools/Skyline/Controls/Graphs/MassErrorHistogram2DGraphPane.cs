@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 
+using pwiz.Common.Graph;
 using System;
 using System.Collections.Generic;
 using System.Drawing;

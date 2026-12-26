@@ -121,6 +121,9 @@ namespace pwiz.Skyline.FileUI
                     _changingOptimizeSettings = true;
                     _minimizeResults.Settings = value;
                     _minStatistics = null; // Reset so IsComplete waits for new worker
+                    // The savings shown until now are not those of the new settings
+                    lblSpaceSavings.Text = string.Format(
+                        FileUIResources.BackgroundWorker_UpdateStatistics_Computing_space_savings__0__complete, 0);
                     // ReSharper disable once PossibleNullReferenceException
                     cbxDiscardUnmatchedChromatograms.Checked = Settings.DiscardUnmatchedChromatograms;
                     if (Settings.NoiseTimeRange.HasValue)
