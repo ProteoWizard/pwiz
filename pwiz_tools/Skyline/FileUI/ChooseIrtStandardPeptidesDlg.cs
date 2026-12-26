@@ -65,7 +65,7 @@ namespace pwiz.Skyline.FileUI
             comboExisting.SelectedIndex = 0;
 
             PeptideGroupDocNode[] proteinsContainingCommonIrts, proteinsNotContainingCommonIrts;
-            CreateIrtCalculatorDlg.SeparateProteinGroups(peptideGroups, out proteinsContainingCommonIrts, out proteinsNotContainingCommonIrts);
+            ImportAssayLibraryHelper.SeparateProteinGroups(peptideGroups, out proteinsContainingCommonIrts, out proteinsNotContainingCommonIrts);
             foreach (var protein in proteinsContainingCommonIrts.Concat(proteinsNotContainingCommonIrts))
                 comboProteins.Items.Add(new PeptideGroupItem(protein));
             

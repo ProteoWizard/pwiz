@@ -42,7 +42,7 @@ namespace pwiz.Skyline.SettingsUI.Irt
 {
     public partial class CalibrateIrtDlg : FormEx
     {
-        public const int MIN_STANDARD_PEPTIDES = 5;
+        public const int MIN_STANDARD_PEPTIDES = IrtStandard.MIN_STANDARD_PEPTIDES;
         public const int MIN_SUGGESTED_STANDARD_PEPTIDES = 10;
 
         private readonly CalibrationGridViewDriver _gridViewDriver;

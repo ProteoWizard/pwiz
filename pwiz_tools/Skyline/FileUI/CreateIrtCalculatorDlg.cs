@@ -47,28 +47,6 @@ namespace pwiz.Skyline.FileUI
         private List<SpectrumMzInfo> _librarySpectra;
         private List<DbIrtPeptide> _dbIrtPeptides;
 
-        private static int CompareNames(PeptideGroupDocNode group1, PeptideGroupDocNode group2)
-        {
-            return string.Compare(group1.Name, group2.Name, CultureInfo.CurrentCulture, CompareOptions.None);
-        }
-
-        public static void SeparateProteinGroups(IEnumerable<PeptideGroupDocNode> proteins,
-            out PeptideGroupDocNode[] standardProteins, out PeptideGroupDocNode[] nonStandardProteins)
-        {
-            var standardProteinsList = new List<PeptideGroupDocNode>();
-            var nonStandardProteinsList = new List<PeptideGroupDocNode>();
-            foreach (var protein in proteins.Where(protein => protein.MoleculeCount >= CalibrateIrtDlg.MIN_STANDARD_PEPTIDES))
-            {
-                if (protein.Molecules.Select(pep => pep.ModifiedTarget).Count(IrtStandard.AnyContains) >= CalibrateIrtDlg.MIN_STANDARD_PEPTIDES)
-                    standardProteinsList.Add(protein);
-                else
-                    nonStandardProteinsList.Add(protein);
-            }
-            standardProteinsList.Sort(CompareNames);
-            standardProteins = standardProteinsList.ToArray();
-            nonStandardProteins = nonStandardProteinsList.ToArray();
-        }
-
         public CreateIrtCalculatorDlg(SrmDocument document, string documentFilePath, IList<RetentionScoreCalculatorSpec> existing, IEnumerable<PeptideGroupDocNode> peptideGroups)
         {
             Document = document;
@@ -78,7 +56,7 @@ namespace pwiz.Skyline.FileUI
             _librarySpectra = new List<SpectrumMzInfo>();
             _dbIrtPeptides = new List<DbIrtPeptide>();
             PeptideGroupDocNode[] proteinsContainingCommonIrts, proteinsNotContainingCommonIrts;
-            SeparateProteinGroups(peptideGroups, out proteinsContainingCommonIrts, out proteinsNotContainingCommonIrts);
+            ImportAssayLibraryHelper.SeparateProteinGroups(peptideGroups, out proteinsContainingCommonIrts, out proteinsNotContainingCommonIrts);
             comboBoxProteins.Items.AddRange(proteinsContainingCommonIrts);
             comboBoxProteins.Items.AddRange(proteinsNotContainingCommonIrts);
             if (proteinsContainingCommonIrts.Any())
@@ -168,10 +146,7 @@ namespace pwiz.Skyline.FileUI
                                    irtType == IrtType.separate_list ? textNewDatabase.Text :
                                     textNewDatabaseProteins.Text;
             var calculator = new RCalcIrt(textCalculatorName.Text, databaseFileName);
-            // CONSIDER: Probably can't use just a static default like 10 below
-            var retentionTimeRegression = new RetentionTimeRegression(calculator.Name, calculator, null, null, RetentionTimeRegression.DEFAULT_WINDOW, new List<MeasuredRetentionTime>());
-            var docNew = Document.ChangeSettings(Document.Settings.ChangePeptidePrediction(prediction =>
-                prediction.ChangeRetentionTime(retentionTimeRegression)));
+            var docNew = ImportAssayLibraryHelper.ChangeIrtCalculator(Document, calculator);
             // Import transition list of standards, if applicable
             if (irtType == IrtType.separate_list)
             {
@@ -187,12 +162,14 @@ namespace pwiz.Skyline.FileUI
                     List<MeasuredRetentionTime> irtPeptides;
                     List<TransitionImportErrorInfo> errorList;
                     var inputs = new MassListInputs(textImportText.Text);
-                    docNew = docNew.ImportMassList(inputs, null, out selectPath, out irtPeptides, out _librarySpectra, out errorList);
+                    var docCalculator = docNew;
+                    docNew = docCalculator.ImportMassList(inputs, null, out selectPath, out irtPeptides, out _librarySpectra, out errorList);
                     if (errorList.Any())
                     {
-                        // Allow the user to assign column types
-                        var importer = docNew.PreImportMassList(inputs, null, true, SrmDocument.DOCUMENT_TYPE.none, true, ModeUI);
-                        using (var columnDlg = new ImportTransitionListColumnSelectDlg(importer, docNew, inputs, selectPath, false))
+                        // Allow the user to assign column types, starting again from the document without the standards
+                        // that had no errors, which would otherwise be added twice
+                        var importer = docCalculator.PreImportMassList(inputs, null, true, SrmDocument.DOCUMENT_TYPE.none, true, ModeUI);
+                        using (var columnDlg = new ImportTransitionListColumnSelectDlg(importer, docCalculator, inputs, null, false))
                         {
                             if (columnDlg.ShowDialog(this) == DialogResult.OK)
                             {

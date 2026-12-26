@@ -17,6 +17,9 @@ namespace pwiz.Skyline.Model.Irt
     [XmlRoot("irt_standard")]
     public class IrtStandard : XmlNamedElement
     {
+        /// <summary>The fewest standard peptides an iRT calculator can have.</summary>
+        public const int MIN_STANDARD_PEPTIDES = 5;
+
         public static IrtStandard AUTO => new IrtStandard(IrtResources.IrtStandard_AUTO_Automatic, null, null, Array.Empty<DbIrtPeptide>());
         public static IrtStandard EMPTY => new IrtStandard(AuditLogStrings.None, null, null, Array.Empty<DbIrtPeptide>());
 

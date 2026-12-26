@@ -41,7 +41,7 @@ internal sealed class MultiButtonMsgDlg : MessageDialog
     /// </summary>
     public static Task<MessageResult> ShowYesNoCancel(Window owner, string message, string yesText, string noText)
     {
-        var buttonTexts = new Dictionary<MessageResult, string> { { MessageResult.Yes, yesText }, { MessageResult.No, noText } };
+        var buttonTexts = new Dictionary<MessageResult, string> { { MessageResult.Yes, ToAccessText(yesText) }, { MessageResult.No, ToAccessText(noText) } };
         return new MultiButtonMsgDlg(message, MessageButtons.YesNoCancel, MessageResult.Yes, buttonTexts).ShowMessage(owner);
     }
 
@@ -70,10 +70,16 @@ internal sealed class MultiButtonMsgDlg : MessageDialog
     /// </summary>
     public static Task<bool> ShowOkCancel(Window owner, string message, string okText)
     {
-        var buttonTexts = new Dictionary<MessageResult, string> { { MessageResult.Ok, okText } };
+        var buttonTexts = new Dictionary<MessageResult, string> { { MessageResult.Ok, ToAccessText(okText) } };
         return new MultiButtonMsgDlg(message, MessageButtons.OkCancel, MessageResult.Ok, buttonTexts).ShowMessage(owner)
             .ContinueWith(task => task.Result == MessageResult.Ok,
                 CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
+    // Skyline's resources mark a button's access key as WinForms does, with "&", and Avalonia marks it with "_"
+    private static string ToAccessText(string text)
+    {
+        return text.Replace(@"_", @"__").Replace(@"&&", "\0").Replace('&', '_').Replace("\0", @"&");
     }
 
     /// <summary>Asks the question over <paramref name="owner"/>; the task gives true for OK.</summary>

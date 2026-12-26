@@ -2196,11 +2196,7 @@ namespace pwiz.Skyline
             {
                 return;
             }
-            else
-            {
-                FileEx.SafeDelete(AssayLibraryFileName);
-                FileEx.SafeDelete(Path.ChangeExtension(AssayLibraryFileName, BiblioSpecLiteSpec.EXT_REDUNDANT));
-            }
+            DocumentAssayLibrary.Delete();
             ImportMassList(inputs, description, true);
         }
 
@@ -2481,19 +2477,19 @@ namespace pwiz.Skyline
             }
         }
 
+        private DocumentAssayLibrary DocumentAssayLibrary
+        {
+            get { return new DocumentAssayLibrary(DocumentFilePath); }
+        }
+
         public string AssayLibraryFileName
         {
-            get
-            {
-                var docLib = BiblioSpecLiteSpec.GetLibraryFileName(DocumentFilePath);
-                // ReSharper disable once AssignNullToNotNullAttribute
-                return Path.Combine(Path.GetDirectoryName(docLib), Path.GetFileNameWithoutExtension(docLib) + BiblioSpecLiteSpec.ASSAY_NAME + BiblioSpecLiteSpec.EXT);
-            }
+            get { return DocumentAssayLibrary.FilePath; }
         }
 
         public string AssayLibraryName
         {
-            get { return Path.GetFileNameWithoutExtension(DocumentFilePath) + BiblioSpecLiteSpec.ASSAY_NAME; }
+            get { return DocumentAssayLibrary.Name; }
         }
 
         private bool ImportMassListIrts(ref SrmDocument doc, IEnumerable<MeasuredRetentionTime> irtPeptides,
@@ -2587,10 +2583,7 @@ namespace pwiz.Skyline
                     }
                 }
 
-                var calculator = new RCalcIrt(AssayLibraryName, AssayLibraryFileName);
-                // CONSIDER: Probably can't use just a static default like 10 below
-                retentionTimeRegression = new RetentionTimeRegression(calculator.Name, calculator, null, null, RetentionTimeRegression.DEFAULT_WINDOW, new List<MeasuredRetentionTime>());
-                doc = doc.ChangeSettings(doc.Settings.ChangePeptidePrediction(prediction => prediction.ChangeRetentionTime(retentionTimeRegression)));
+                doc = ImportAssayLibraryHelper.ChangeIrtCalculator(doc, new RCalcIrt(AssayLibraryName, AssayLibraryFileName));
             }
             
             var oldPeptides = db.ReadPeptides().ToList();
@@ -2643,25 +2636,15 @@ namespace pwiz.Skyline
                 return false;
             }
 
-            librarySpectra = SpectrumMzInfo.RemoveDuplicateSpectra(librarySpectra);
-
-            indexOldLibrary = doc.Settings.PeptideSettings.Libraries.LibrarySpecs.IndexOf(spec => spec != null && spec.FilePath == AssayLibraryFileName);
+            var library = DocumentAssayLibrary;
+            indexOldLibrary = library.IndexInDocument(doc);
             var libraryLinkedToDoc = indexOldLibrary != -1;
-            if (libraryLinkedToDoc)
-            {
-                var oldName = doc.Settings.PeptideSettings.Libraries.LibrarySpecs[indexOldLibrary].Name;
-                var libraryOld = doc.Settings.PeptideSettings.Libraries.GetLibrary(oldName);
-                var additionalSpectra = SpectrumMzInfo.GetInfoFromLibrary(libraryOld);
-                additionalSpectra = SpectrumMzInfo.RemoveDuplicateSpectra(additionalSpectra);
-                librarySpectra = SpectrumMzInfo.MergeWithOverwrite(librarySpectra, additionalSpectra);
-                foreach (var stream in libraryOld.ReadStreams)
-                    stream.CloseStream();
-            }
+            librarySpectra = library.MergeSpectra(doc, librarySpectra);
 
-            var libraryExists = File.Exists(AssayLibraryFileName);
+            var libraryExists = File.Exists(library.FilePath);
             if (!assayLibrary && libraryExists && !libraryLinkedToDoc)
             {
-                var replaceLibraryMessage = string.Format(Resources.SkylineWindow_ImportMassList_There_is_an_existing_library_with_the_same_name__0__as_the_document_library_to_be_created___Overwrite_this_library_or_skip_import_of_library_intensities_, AssayLibraryName);
+                var replaceLibraryMessage = string.Format(Resources.SkylineWindow_ImportMassList_There_is_an_existing_library_with_the_same_name__0__as_the_document_library_to_be_created___Overwrite_this_library_or_skip_import_of_library_intensities_, library.Name);
                 // If the document does not have an assay library linked to it, then ask if user wants to delete the one that we have found
                 var replaceLibraryResult = MultiButtonMsgDlg.Show(this, replaceLibraryMessage,
                     SkylineResources.SkylineWindow_ImportMassList__Overwrite, SkylineResources.SkylineWindow_ImportMassList__Skip, true);
@@ -2675,35 +2658,22 @@ namespace pwiz.Skyline
 
             // Delete the existing library; either it's not tied to the document or we've already extracted the spectra
             if (!assayLibrary && libraryExists)
+                library.Delete();
+            using (var longWaitDlg = new LongWaitDlg(this))
             {
-                FileEx.SafeDelete(AssayLibraryFileName);
-                FileEx.SafeDelete(Path.ChangeExtension(AssayLibraryFileName, BiblioSpecLiteSpec.EXT_REDUNDANT));
-            }
-            using (var blibDb = BlibDb.CreateBlibDb(AssayLibraryFileName))
-            {
-                docLibrarySpec = new BiblioSpecLiteSpec(AssayLibraryName ?? Path.GetFileNameWithoutExtension(AssayLibraryFileName), AssayLibraryFileName);
-                using (var longWaitDlg = new LongWaitDlg(this))
-                {
-                    longWaitDlg.Text = SkylineResources.SkylineWindow_ImportMassListIntensities_Creating_Spectral_Library;
-                    var docNew = doc;
-                    BiblioSpecLiteLibrary docLibraryNew = null;
-                    var docLibrarySpec2 = docLibrarySpec;
-                    var indexOldLibrary2 = indexOldLibrary;
-                    longWaitDlg.PerformWork(this, 1000, progressMonitor =>
-                    {
-                        IProgressStatus status = new ProgressStatus(Resources .BlibDb_CreateLibraryFromSpectra_Creating_spectral_library_for_imported_transition_list);
-                        docLibraryNew = blibDb.CreateLibraryFromSpectra(docLibrarySpec2, librarySpectra, AssayLibraryName ?? Path.GetFileNameWithoutExtension(AssayLibraryFileName), progressMonitor, ref status);
-                        if (docLibraryNew == null)
-                            return;
-                        var newSettings = docNew.Settings.ChangePeptideLibraries(libs => libs.ChangeLibrary(docLibraryNew, docLibrarySpec2, indexOldLibrary2));
-                        progressMonitor.UpdateProgress(status = status.ChangeMessage(SkylineResources.SkylineWindow_ImportMassList_Finishing_up_import).ChangePercentComplete(0));
-                        docNew = docNew.ChangeSettings(newSettings, new SrmSettingsChangeMonitor(progressMonitor, Resources.LibraryManager_LoadBackground_Updating_library_settings_for__0_, status));
-                    });
-                    doc = docNew;
-                    docLibrary = docLibraryNew;
-                    if (docLibrary == null)
-                        return false;
-                }
+                longWaitDlg.Text = SkylineResources.SkylineWindow_ImportMassListIntensities_Creating_Spectral_Library;
+                var docCurrent = doc;
+                SrmDocument docNew = null;
+                BiblioSpecLiteSpec docLibrarySpecNew = null;
+                BiblioSpecLiteLibrary docLibraryNew = null;
+                var indexOldLibrary2 = indexOldLibrary;
+                longWaitDlg.PerformWork(this, 1000, progressMonitor =>
+                    docNew = library.Create(docCurrent, librarySpectra, indexOldLibrary2, progressMonitor, out docLibrarySpecNew, out docLibraryNew));
+                if (docNew == null)
+                    return false;
+                doc = docNew;
+                docLibrarySpec = docLibrarySpecNew;
+                docLibrary = docLibraryNew;
             }
             return true;
         }

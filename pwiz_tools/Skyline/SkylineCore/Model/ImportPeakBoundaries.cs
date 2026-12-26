@@ -331,6 +331,56 @@ namespace pwiz.Skyline.Model
             return modifiedDocument.ChangeAuditLogEntry(auditLogEntry);
         }
 
+        /// <summary>
+        /// The questions to ask the user before an import goes on without what the file names and the document does
+        /// not have: one each for its peptides, its files and its charge states, where there are any.
+        /// </summary>
+        public IEnumerable<string> GetUnrecognizedMessages()
+        {
+            if (UnrecognizedPeptides.Any())
+            {
+                yield return GetUnrecognizedMessage(UnrecognizedPeptides.Keys,
+                    Resources.PeakBoundaryImporter_UnrecognizedPeptidesCancel_The_following_peptide_in_the_peak_boundaries_file_was_not_recognized_,
+                    Resources.PeakBoundaryImporter_UnrecognizedPeptidesCancel_Continue_peak_boundary_import_ignoring_this_peptide_,
+                    ModelResources.SkylineWindow_ImportPeakBoundaries_The_following__0__peptides_in_the_peak_boundaries_file_were_not_recognized__,
+                    ModelResources.SkylineWindow_ImportPeakBoundaries_Continue_peak_boundary_import_ignoring_these_peptides_);
+            }
+            if (UnrecognizedFiles.Any())
+            {
+                yield return GetUnrecognizedMessage(UnrecognizedFiles.Keys,
+                    Resources.PeakBoundaryImporter_UnrecognizedPeptidesCancel_The_following_file_name_in_the_peak_boundaries_file_was_not_recognized_,
+                    Resources.PeakBoundaryImporter_UnrecognizedPeptidesCancel_Continue_peak_boundary_import_ignoring_this_file_,
+                    ModelResources.SkylineWindow_ImportPeakBoundaries_The_following__0__file_names_in_the_peak_boundaries_file_were_not_recognized_,
+                    ModelResources.SkylineWindow_ImportPeakBoundaries_Continue_peak_boundary_import_ignoring_these_files_);
+            }
+            if (UnrecognizedChargeStates.Any())
+            {
+                // The text of these two resources is the reverse of their use: "these" for one and "this" for many
+                yield return GetUnrecognizedMessage(UnrecognizedChargeStates.Keys.Select(chargeState => chargeState.PrintLine(' ')).ToList(),
+                    ModelResources.PeakBoundaryImporter_UnrecognizedPeptidesCancel_The_following_peptide__file__and_charge_state_combination_was_not_recognized_,
+                    ModelResources.PeakBoundaryImporter_UnrecognizedPeptidesCancel_Continue_peak_boundary_import_ignoring_these_charge_states_,
+                    ModelResources.PeakBoundaryImporter_UnrecognizedPeptidesCancel_The_following__0__peptide__file__and_charge_state_combinations_were_not_recognized_,
+                    ModelResources.PeakBoundaryImporter_UnrecognizedPeptidesCancel_Continue_peak_boundary_import_ignoring_this_charge_state_);
+            }
+        }
+
+        private static string GetUnrecognizedMessage(ICollection<string> items, string singularMessage, string singularQuestion,
+            string pluralMessageFormat, string pluralQuestion)
+        {
+            const int maxItems = 10;
+            bool isSingular = items.Count == 1;
+            var sb = new StringBuilder();
+            sb.AppendLine(isSingular ? singularMessage : string.Format(pluralMessageFormat, items.Count));
+            sb.AppendLine();
+            foreach (var item in items.Take(maxItems))
+                sb.AppendLine(item);
+            if (items.Count > maxItems)
+                sb.AppendLine(@"...");
+            sb.AppendLine();
+            sb.Append(isSingular ? singularQuestion : pluralQuestion);
+            return sb.ToString();
+        }
+
         private static void AddMessageInfo<T>(IList<MessageInfo> messageInfos, MessageType type, SrmDocument.DOCUMENT_TYPE docType, IEnumerable<T> items)
         {
             messageInfos.AddRange(items.Select(item => new MessageInfo(type, docType, item)));

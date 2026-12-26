@@ -19,7 +19,6 @@
  */
 
 using System.Globalization;
-using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -46,7 +45,6 @@ internal sealed class AddPeakCompareDlg : Window
     private const string ADD_ITEM = "<Add...>";
     private const string EDIT_CURRENT = "<Edit current...>";
     private const string EDIT_LIST = "<Edit list...>";
-    private const int MAX_UNRECOGNIZED_SHOWN = 10;
 
     private readonly MainWindow _mainWindow;
     private readonly SrmDocument _document;
@@ -194,8 +192,8 @@ internal sealed class AddPeakCompareDlg : Window
 
     /// <summary>
     /// The warnings the user may cancel the comparison at, as AddPeakCompareDlg.OkDialog shows them: the
-    /// chromatograms the file gives no boundaries for, then, as PeakBoundaryImporterUI.UnrecognizedPeptidesCancel,
-    /// the peptides, files and charge states in the file the document does not have.
+    /// chromatograms the file gives no boundaries for, then the peptides, files and charge states in the file the
+    /// document does not have.
     /// </summary>
     private static IEnumerable<string> Warnings(ComparePeakBoundaries comparer)
     {
@@ -205,51 +203,8 @@ internal sealed class AddPeakCompareDlg : Window
                 "The imported file does not contain any peak boundaries for {0} transition group / file pairs.  These chromatograms will be treated as if no boundary was selected.",
                 comparer.CountMissing);
         }
-        var importer = comparer.Importer;
-        if (importer == null)
-            yield break;
-        if (importer.UnrecognizedPeptides.Any())
-        {
-            yield return UnrecognizedMessage(importer.UnrecognizedPeptides.Keys.ToList(),
-                "The following peptide in the peak boundaries file was not recognized:",
-                "Continue peak boundary import ignoring this peptide?",
-                "The following {0} peptides in the peak boundaries file were not recognized:",
-                "Continue peak boundary import ignoring these peptides?");
-        }
-        if (importer.UnrecognizedFiles.Any())
-        {
-            yield return UnrecognizedMessage(importer.UnrecognizedFiles.Keys.Select(file => file.ToString()).ToList(),
-                "The following file name in the peak boundaries file was not recognized:",
-                "Continue peak boundary import ignoring this file?",
-                "The following {0} file names in the peak boundaries file were not recognized:",
-                "Continue peak boundary import ignoring these files?");
-        }
-        if (importer.UnrecognizedChargeStates.Any())
-        {
-            // The singular and plural questions are crossed in Skyline's resources, and kept so
-            yield return UnrecognizedMessage(importer.UnrecognizedChargeStates.Keys.Select(charge => charge.PrintLine(' ')).ToList(),
-                "The following peptide, file, and charge state combination was not recognized:",
-                "Continue peak boundary import ignoring these charge states?",
-                "The following {0} peptide, file, and charge state combinations were not recognized:",
-                "Continue peak boundary import ignoring this charge state?");
-        }
-    }
-
-    // As PeakBoundaryImporterUI.ShowMissingMessage: the first of the items, under a line saying what they are and
-    // over the question
-    private static string UnrecognizedMessage(IList<string> items, string firstSingular, string lastSingular,
-        string firstPluralFormat, string lastPlural)
-    {
-        var sb = new StringBuilder();
-        sb.AppendLine(items.Count == 1 ? firstSingular : string.Format(CultureInfo.CurrentCulture, firstPluralFormat, items.Count));
-        sb.AppendLine();
-        foreach (var item in items.Take(MAX_UNRECOGNIZED_SHOWN))
-            sb.AppendLine(item);
-        if (items.Count > MAX_UNRECOGNIZED_SHOWN)
-            sb.AppendLine(@"...");
-        sb.AppendLine();
-        sb.Append(items.Count == 1 ? lastSingular : lastPlural);
-        return sb.ToString();
+        foreach (var message in comparer.Importer?.GetUnrecognizedMessages() ?? Enumerable.Empty<string>())
+            yield return message;
     }
 
     /// <summary>Shows the warnings one at a time, closing with the comparison once the user accepts them all.</summary>

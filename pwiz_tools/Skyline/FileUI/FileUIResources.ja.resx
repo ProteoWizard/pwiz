@@ -530,18 +530,6 @@
   <data name="OpenDataSourceDialog_populateListViewFromDirectory_Retry" xml:space="preserve">
     <value>再試行</value>
   </data>
-  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_Continue_peak_boundary_import_ignoring_these_charge_states_" xml:space="preserve">
-    <value>これらの電荷状態を無視してピーク境界のインポートを続行しますか？</value>
-  </data>
-  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_Continue_peak_boundary_import_ignoring_this_charge_state_" xml:space="preserve">
-    <value>この電荷状態を無視してピーク境界のインポートを続行しますか？</value>
-  </data>
-  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_The_following__0__peptide__file__and_charge_state_combinations_were_not_recognized_" xml:space="preserve">
-    <value>次の{0}ペプチド、ファイル、電荷状態の組み合わせが認識されませんでした：</value>
-  </data>
-  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_The_following_peptide__file__and_charge_state_combination_was_not_recognized_" xml:space="preserve">
-    <value>次のペプチド、ファイル、電荷状態の組み合わせが認識されませんでした：</value>
-  </data>
   <data name="PublishDocumentDlg_addSubFolders_Error_retrieving_server_folders" xml:space="preserve">
     <value>サーバーフォルダの取得エラー：</value>
   </data>
@@ -610,18 +598,6 @@
   </data>
   <data name="SkylineWindow_ImportMassList__0__transitions_contained_errors__Skip_these__0__transitions_and_import_the_rest_" xml:space="preserve">
     <value>{0}トランジションにはエラーが含まれていました。これらの{0}トランジションをスキップし、残りをインポートしますか？</value>
-  </data>
-  <data name="SkylineWindow_ImportPeakBoundaries_Continue_peak_boundary_import_ignoring_these_files_" xml:space="preserve">
-    <value>これらのファイルを無視してピーク境界のインポートを続行しますか？</value>
-  </data>
-  <data name="SkylineWindow_ImportPeakBoundaries_Continue_peak_boundary_import_ignoring_these_peptides_" xml:space="preserve">
-    <value>これらのペプチドを無視してピーク境界のインポートを続行しますか？</value>
-  </data>
-  <data name="SkylineWindow_ImportPeakBoundaries_The_following__0__file_names_in_the_peak_boundaries_file_were_not_recognized_" xml:space="preserve">
-    <value>ピーク境界ファイル内の以下の{0}ファイル名が認識されませんでした：</value>
-  </data>
-  <data name="SkylineWindow_ImportPeakBoundaries_The_following__0__peptides_in_the_peak_boundaries_file_were_not_recognized__" xml:space="preserve">
-    <value>ピーク境界ファイル内の以下の{0}ペプチドが認識されませんでした：</value>
   </data>
   <data name="SkypSupport_Download_Downloading__0__from__1_" xml:space="preserve">
     <value>{0}を{1}からダウンロードしています</value>

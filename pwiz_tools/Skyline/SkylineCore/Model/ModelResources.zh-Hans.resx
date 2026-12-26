@@ -562,6 +562,18 @@
   <data name="PeakBoundaryImporter_Import_Peptide_has_unrecognized_modifications__0__at_line__1_" xml:space="preserve">
     <value>第 {1}行肽段有未识别修饰{0}</value>
   </data>
+  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_Continue_peak_boundary_import_ignoring_these_charge_states_" xml:space="preserve">
+    <value>忽视这些电荷态，继续峰边界导入？</value>
+  </data>
+  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_Continue_peak_boundary_import_ignoring_this_charge_state_" xml:space="preserve">
+    <value>忽视该电荷态，继续峰边界导入？</value>
+  </data>
+  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_The_following__0__peptide__file__and_charge_state_combinations_were_not_recognized_" xml:space="preserve">
+    <value>以下{0}肽段、文件和电荷态组合未被验证：</value>
+  </data>
+  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_The_following_peptide__file__and_charge_state_combination_was_not_recognized_" xml:space="preserve">
+    <value>以下肽段、文件和电荷态组合未被验证：</value>
+  </data>
   <data name="PeakBoundsMatch_PeakBoundsMatch_Unable_to_read_apex_retention_time_value_for_peptide__0__of_file__1__" xml:space="preserve">
     <value>无法针对文件{1}中的肽段{0}读取顶点保留时间值。</value>
   </data>
@@ -654,6 +666,18 @@
   </data>
   <data name="SkylineVersion_GetCurrentVersionName_Latest___0__" xml:space="preserve">
     <value>最新 ({0})</value>
+  </data>
+  <data name="SkylineWindow_ImportPeakBoundaries_Continue_peak_boundary_import_ignoring_these_files_" xml:space="preserve">
+    <value>继续峰边界导入忽视这些文件？</value>
+  </data>
+  <data name="SkylineWindow_ImportPeakBoundaries_Continue_peak_boundary_import_ignoring_these_peptides_" xml:space="preserve">
+    <value>继续峰边界导入忽视这些肽段？</value>
+  </data>
+  <data name="SkylineWindow_ImportPeakBoundaries_The_following__0__file_names_in_the_peak_boundaries_file_were_not_recognized_" xml:space="preserve">
+    <value>峰边界文件中的下列 {0} 个文件名称没有被识别：</value>
+  </data>
+  <data name="SkylineWindow_ImportPeakBoundaries_The_following__0__peptides_in_the_peak_boundaries_file_were_not_recognized__" xml:space="preserve">
+    <value>峰边界文件中的下列 {0} 个肽段没有被识别：</value>
   </data>
   <data name="SkylineWindow_OpenFile_The_file_you_are_trying_to_open____0____does_not_appear_to_be_a_Skyline_document__Skyline_documents_normally_have_a___1___or___2___filename_extension_and_are_in_XML_format_" xml:space="preserve">
     <value>您尝试打开的文件（“{0}”）似乎不是 Skyline 文档。Skyline 文档通常具有“{1}”或“{2}”文件扩展名，并且是 XML 格式。</value>

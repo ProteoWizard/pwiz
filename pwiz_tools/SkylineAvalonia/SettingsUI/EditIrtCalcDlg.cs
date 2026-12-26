@@ -662,7 +662,7 @@ internal sealed class EditIrtCalcDlg : Window
         _standardPeptides.AddRange(dbPeptides.Where(peptide => peptide.Standard).Select(peptide => new DbIrtPeptide(peptide)));
         _libraryPeptides.Clear();
         _libraryPeptides.AddRange(dbPeptides.Where(peptide => !peptide.Standard).Select(peptide => new DbIrtPeptide(peptide)));
-        _regressionType.SelectedItem = db.RegressionType;
+        _regressionType.SelectedItem = db.RegressionType ?? IrtRegressionType.DEFAULT;
         _redundant.IsChecked = db.Redundant;
         ChangeDb(path, db, dbPeptides.Select(peptide => new DbIrtPeptide(peptide)).ToArray());
         var duplicates = IrtDb.CheckForDuplicates(_standardPeptides, _libraryPeptides);

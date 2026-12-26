@@ -27,6 +27,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util.Extensions;
 
@@ -34,10 +36,13 @@ namespace pwiz.SkylineAvalonia.FileUI;
 
 /// <summary>
 /// What <see cref="ImportTransitionListColumnSelectDlg"/> closes with: the document with the transition list
-/// added, the target to select in it, the meaning chosen for each column and the text of the list as shown.
+/// added, the target to select in it, the meaning chosen for each column, the text of the list as shown, and
+/// the iRT values, library intensities and proteins the list has.
 /// </summary>
 internal sealed record TransitionListImport(SrmDocument Document, IdentityPath? SelectPath,
-                                            IList<string> ColumnTypes, string ListText);
+                                            IList<string> ColumnTypes, string ListText,
+                                            List<MeasuredRetentionTime> IrtPeptides, List<SpectrumMzInfo> LibrarySpectra,
+                                            List<PeptideGroupDocNode> PeptideGroups);
 
 /// <summary>
 /// As Skyline's ImportTransitionListColumnSelectDlg: the first lines of a transition list, each column under
@@ -309,11 +314,14 @@ internal sealed class ImportTransitionListColumnSelectDlg : Window
         string title = Title ?? string.Empty;
         SrmDocument document;
         IdentityPath? selectPath;
+        List<MeasuredRetentionTime> irtPeptides;
+        List<SpectrumMzInfo> librarySpectra;
         List<TransitionImportErrorInfo> errors;
+        List<PeptideGroupDocNode> peptideGroups;
         var missingColumns = _selections.GetMissingEssentialColumns();
         try
         {
-            document = _selections.Import(null, out selectPath, out _, out _, out errors, out _);
+            document = _selections.Import(null, out selectPath, out irtPeptides, out librarySpectra, out errors, out peptideGroups);
         }
         catch (Exception e)
         {
@@ -340,7 +348,7 @@ internal sealed class ImportTransitionListColumnSelectDlg : Window
         {
             await MessageDialog.ShowAsync(this, pwiz.Skyline.Properties.Resources.PasteDlg_ShowNoErrors_No_errors, title);
         }
-        return new TransitionListImport(document, selectPath, _selections.ColumnTypes, ListText());
+        return new TransitionListImport(document, selectPath, _selections.ColumnTypes, ListText(), irtPeptides, librarySpectra, peptideGroups);
     }
 
     // The list as shown, for the audit log

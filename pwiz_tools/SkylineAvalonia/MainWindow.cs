@@ -499,6 +499,9 @@ internal sealed partial class MainWindow : Window
         importResults.Click += (_, _) => ImportResults();
         var import = new MenuItem { Header = "_Import" };
         import.Items.Add(importResults);
+        var importPeakBoundaries = new MenuItem { Header = "Peak _Boundaries..." };
+        importPeakBoundaries.Click += async (_, _) => await ImportPeakBoundariesAsync();
+        import.Items.Add(importPeakBoundaries);
         var importPeptideSearch = new MenuItem { Header = "_Peptide Search..." };
         importPeptideSearch.Click += (_, _) => ShowImportPeptideSearchDlg();
         import.Items.Add(importPeptideSearch);
@@ -1168,10 +1171,10 @@ internal sealed partial class MainWindow : Window
     /// <see cref="FileUI.ImportTransitionListColumnSelectDlg"/> for the user to say what its columns mean, and
     /// on OK adds its targets to the document after the selected one, as one change, and selects the first
     /// added. For new molecules whose transitions the document's settings would choose otherwise, it offers
-    /// that, as SkylineWindow.HandleSmallMoleculeAutomanage does. Skyline's offers to make an iRT calculator or
-    /// a spectral library of the list's values are not here yet.
+    /// that, as SkylineWindow.HandleSmallMoleculeAutomanage does. For iRT values and library intensities in the
+    /// list, it makes the offers of <see cref="FileUI.MassListLibraryImport"/>.
     /// </summary>
-    internal void ImportMassList(MassListInputs inputs, string description)
+    internal async void ImportMassList(MassListInputs inputs, string description)
     {
         if (Document is not { } docCurrent)
             return;
@@ -1189,30 +1192,29 @@ internal sealed partial class MainWindow : Window
         if (importer == null)
             return;
         var dlg = new FileUI.ImportTransitionListColumnSelectDlg(importer, docCurrent, insertPath);
-        dlg.ShowDialog<FileUI.TransitionListImport?>(this).ContinueWith(task =>
+        if (await dlg.ShowDialog<FileUI.TransitionListImport?>(this) is not { } import || ReferenceEquals(import.Document, docCurrent))
+            return;
+        var docNew = import.Document;
+        var offer = new SmallMoleculeAutoManageOffer(importer, docCurrent, docNew);
+        if (offer.IsOffered)
         {
-            if (task.Result is not { } import || ReferenceEquals(import.Document, docCurrent))
+            var answer = await MultiButtonMsgDlg.ShowYesNoCancel(this, offer.Prompt, SkylineResources.SkylineWindow_ImportMassList_Enable,
+                SkylineResources.SkylineWindow_ImportMassList_Disable);
+            // Cancel adds nothing, as in Skyline
+            if (answer == MessageResult.Cancel)
                 return;
-            var offer = new SmallMoleculeAutoManageOffer(importer, docCurrent, import.Document);
-            if (!offer.IsOffered)
-            {
-                AddMassList(import, import.Document, docCurrent, description);
-                return;
-            }
-            MultiButtonMsgDlg.ShowYesNoCancel(this, offer.Prompt, SkylineResources.SkylineWindow_ImportMassList_Enable,
-                SkylineResources.SkylineWindow_ImportMassList_Disable).ContinueWith(answer =>
-            {
-                // Cancel adds nothing, as in Skyline
-                if (answer.Result == MessageResult.Cancel)
-                    return;
-                AddMassList(import, answer.Result == MessageResult.No ? import.Document : offer.ManagedDocument, docCurrent, description);
-            }, TaskScheduler.FromCurrentSynchronizationContext());
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+            if (answer != MessageResult.No)
+                docNew = offer.ManagedDocument;
+        }
+        var libraryImport = new FileUI.MassListLibraryImport(this, import, docNew);
+        if (await libraryImport.OfferAsync())
+            AddMassList(import, libraryImport, docCurrent, description);
     }
 
     /// <summary>The document with an imported transition list's targets, as one change, and the first added selected.</summary>
-    private void AddMassList(FileUI.TransitionListImport import, SrmDocument docNew, SrmDocument docCurrent, string description)
+    private void AddMassList(FileUI.TransitionListImport import, FileUI.MassListLibraryImport libraryImport, SrmDocument docCurrent, string description)
     {
+        var docNew = libraryImport.Document;
         if (!ReferenceEquals(Document, docCurrent))
         {
             _ = MessageDialog.ShowAsync(this, "The document changed while the transition list was being imported. Try again.", AppName);
@@ -1228,10 +1230,17 @@ internal sealed partial class MainWindow : Window
                     TextUtil.ToCsvLine(import.ColumnTypes.Select(columnType => "'" + columnType + "'"))),
                 import.ListText,
             };
+            var entryCreators = new pwiz.Skyline.Model.AuditLog.AuditLogEntryCreatorList();
+            if (libraryImport.IsLibraryCreated)
+            {
+                entryCreators.Add(new pwiz.Skyline.Model.AuditLog.MessageInfo(
+                    pwiz.Skyline.Model.AuditLog.MessageType.imported_spectral_library_intensities, docPair.NewDocumentType));
+            }
             return pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSingleMessageEntry(
                 new pwiz.Skyline.Model.AuditLog.MessageInfo(pwiz.Skyline.Model.AuditLog.MessageType.imported_transition_list, docPair.NewDocumentType),
-                TextUtil.LineSeparate(extraInfo.Where(info => !string.IsNullOrEmpty(info))));
+                TextUtil.LineSeparate(extraInfo.Where(info => !string.IsNullOrEmpty(info)))).Merge(docPair, entryCreators);
         });
+        libraryImport.UpdateSettingsLists();
         // The lists added show their molecules
         foreach (var group in docNew.MoleculeGroups)
         {
@@ -1240,6 +1249,51 @@ internal sealed partial class MainWindow : Window
         }
         if (import.SelectPath != null)
             Select(new[] { import.SelectPath });
+    }
+
+    /// <summary>
+    /// File > Import > Peak Boundaries..., as SkylineWindow.ImportPeakBoundaries: the peaks of the document's results
+    /// given the boundaries in a text file, as one change, after asking about what in the file the document does not have.
+    /// </summary>
+    private async Task ImportPeakBoundariesAsync()
+    {
+        if (Document is not { } document || !document.Settings.HasResults)
+        {
+            await MessageDialog.ShowAsync(this,
+                pwiz.Skyline.Properties.Resources.SkylineWindow_ShowChromatogramFeaturesDialog_The_document_must_have_imported_results_, AppName);
+            return;
+        }
+        string description = SkylineResources.SkylineWindow_ImportPeakBoundaries_Import_PeakBoundaries;
+        string? path = await FileDialogs.ShowOpenFileDialog(this, new FileDialogOptions { Title = description, Filter = TextUtil.FileDialogFiltersAll() });
+        if (path == null)
+            return;
+        var modeUI = ModeUI;
+        var importer = new PeakBoundaryImporter(document);
+        try
+        {
+            var modifiedDocument = await Task.Run(() =>
+                importer.ModifyDocument(modeUI, path, new StatusBarProgressMonitor(this), Helpers.CountLinesInFile(path)));
+            ShowStatus(string.Empty);
+            foreach (var message in importer.GetUnrecognizedMessages())
+            {
+                if (!await MultiButtonMsgDlg.ShowOkCancel(this, message))
+                    return;
+            }
+            if (modifiedDocument == null)
+                return;
+            if (!ReferenceEquals(Document, document))
+            {
+                await MessageDialog.ShowAsync(this, SkylineResources.SkylineWindow_ImportPeakBoundaries_Unexpected_document_change_during_operation, AppName);
+                return;
+            }
+            _documentWindow.ModifyDocument(description, _ => modifiedDocument.Document, _ => modifiedDocument.AuditLogEntry);
+        }
+        catch (Exception e)
+        {
+            ShowStatus(string.Empty);
+            await MessageDialog.ShowAsync(this, TextUtil.LineSeparate(string.Format(CultureInfo.CurrentCulture,
+                SkylineResources.SkylineWindow_ImportPeakBoundariesFile_Failed_reading_the_file__0__, path), e.Message), AppName);
+        }
     }
 
     /// <summary>
@@ -3235,7 +3289,7 @@ internal sealed partial class MainWindow : Window
         return await SaveToAsync(DocumentFilePath);
     }
 
-    private async Task<bool> SaveAsAsync()
+    internal async Task<bool> SaveAsAsync()
     {
         if (Document == null)
             return false;

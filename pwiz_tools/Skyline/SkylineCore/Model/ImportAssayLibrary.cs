@@ -18,8 +18,12 @@
  */
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Model.Util.Extensions;
@@ -62,6 +66,43 @@ namespace pwiz.Skyline.Model
                                                     x.Message);
                 throw new IOException(message, x);
             }
+        }
+
+        /// <summary>
+        /// The document with <paramref name="calculator"/> as its retention time predictor.
+        /// </summary>
+        public static SrmDocument ChangeIrtCalculator(SrmDocument document, RCalcIrt calculator)
+        {
+            var retentionTimeRegression = new RetentionTimeRegression(calculator.Name, calculator, null, null,
+                RetentionTimeRegression.DEFAULT_WINDOW, new List<MeasuredRetentionTime>());
+            return document.ChangeSettings(document.Settings.ChangePeptidePrediction(prediction =>
+                prediction.ChangeRetentionTime(retentionTimeRegression)));
+        }
+
+        /// <summary>
+        /// The proteins with enough peptides to be the standards of an iRT calculator: those with enough peptides of
+        /// known iRT standards, by name, and the others.
+        /// </summary>
+        public static void SeparateProteinGroups(IEnumerable<PeptideGroupDocNode> proteins,
+            out PeptideGroupDocNode[] standardProteins, out PeptideGroupDocNode[] nonStandardProteins)
+        {
+            var standardProteinsList = new List<PeptideGroupDocNode>();
+            var nonStandardProteinsList = new List<PeptideGroupDocNode>();
+            foreach (var protein in proteins.Where(protein => protein.MoleculeCount >= IrtStandard.MIN_STANDARD_PEPTIDES))
+            {
+                if (protein.Molecules.Select(pep => pep.ModifiedTarget).Count(IrtStandard.AnyContains) >= IrtStandard.MIN_STANDARD_PEPTIDES)
+                    standardProteinsList.Add(protein);
+                else
+                    nonStandardProteinsList.Add(protein);
+            }
+            standardProteinsList.Sort(CompareNames);
+            standardProteins = standardProteinsList.ToArray();
+            nonStandardProteins = nonStandardProteinsList.ToArray();
+        }
+
+        private static int CompareNames(PeptideGroupDocNode group1, PeptideGroupDocNode group2)
+        {
+            return string.Compare(group1.Name, group2.Name, CultureInfo.CurrentCulture, CompareOptions.None);
         }
     }
 }

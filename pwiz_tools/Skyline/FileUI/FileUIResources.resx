@@ -532,18 +532,6 @@ Would you like to remove some or all of this suffix to shorten the names used in
   <data name="OpenDataSourceDialog_populateListViewFromDirectory_Retry" xml:space="preserve">
     <value>Retry</value>
   </data>
-  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_Continue_peak_boundary_import_ignoring_these_charge_states_" xml:space="preserve">
-    <value>Continue peak boundary import ignoring these charge states?</value>
-  </data>
-  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_Continue_peak_boundary_import_ignoring_this_charge_state_" xml:space="preserve">
-    <value>Continue peak boundary import ignoring this charge state?</value>
-  </data>
-  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_The_following__0__peptide__file__and_charge_state_combinations_were_not_recognized_" xml:space="preserve">
-    <value>The following {0} peptide, file, and charge state combinations were not recognized:</value>
-  </data>
-  <data name="PeakBoundaryImporter_UnrecognizedPeptidesCancel_The_following_peptide__file__and_charge_state_combination_was_not_recognized_" xml:space="preserve">
-    <value>The following peptide, file, and charge state combination was not recognized:</value>
-  </data>
   <data name="PublishDocumentDlg_addSubFolders_Error_retrieving_server_folders" xml:space="preserve">
     <value>Error retrieving server folders:</value>
   </data>
@@ -612,18 +600,6 @@ Would you like to remove some or all of this suffix to shorten the names used in
   </data>
   <data name="SkylineWindow_ImportMassList__0__transitions_contained_errors__Skip_these__0__transitions_and_import_the_rest_" xml:space="preserve">
     <value>{0} transitions contained errors. Skip these {0} transitions and import the rest?</value>
-  </data>
-  <data name="SkylineWindow_ImportPeakBoundaries_Continue_peak_boundary_import_ignoring_these_files_" xml:space="preserve">
-    <value>Continue peak boundary import ignoring these files?</value>
-  </data>
-  <data name="SkylineWindow_ImportPeakBoundaries_Continue_peak_boundary_import_ignoring_these_peptides_" xml:space="preserve">
-    <value>Continue peak boundary import ignoring these peptides?</value>
-  </data>
-  <data name="SkylineWindow_ImportPeakBoundaries_The_following__0__file_names_in_the_peak_boundaries_file_were_not_recognized_" xml:space="preserve">
-    <value>The following {0} file names in the peak boundaries file were not recognized:</value>
-  </data>
-  <data name="SkylineWindow_ImportPeakBoundaries_The_following__0__peptides_in_the_peak_boundaries_file_were_not_recognized__" xml:space="preserve">
-    <value>The following {0} peptides in the peak boundaries file were not recognized:</value>
   </data>
   <data name="SkypSupport_Download_Downloading__0__from__1_" xml:space="preserve">
     <value>Downloading {0} from {1}</value>
